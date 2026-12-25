@@ -31,7 +31,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
-| Sound without DirectX | DirectSound | Own mixer, always 44100 Hz stereo; a new volume is reached within 6 ms instead of at once. The quality "3D" is calculated after measurements of DirectSound on Windows 11 (within 0.15 dB); sound cards of that time with 3D sound of their own may have sounded different. There is no music yet | no |
+| Sound without DirectX | DirectSound | Own mixer, always 44100 Hz stereo; a new volume is reached within 6 ms instead of at once. The quality "3D" is calculated after measurements of DirectSound on Windows 11 (within 0.15 dB); sound cards of that time with 3D sound of their own may have sounded different. | no |
+| Music without DirectX | After a pause it goes on up to a buffer further on, and it can repeat old parts when the computer is too busy | It goes on exactly where it was; a computer that is too busy gives a short silence | no |
 | End of a CD track | Starts the track again | Left out: music comes from files, retail does not play it from the CD either | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 

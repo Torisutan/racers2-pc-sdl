@@ -179,6 +179,7 @@ set(LR2_SOURCES
     src/sound/SoundEngine.cpp
     src/sound/SoundFile.cpp
     src/sound/SoundMixer.cpp
+    src/sound/Music.cpp
     src/sound/Sound3D.cpp
     src/network/Network.cpp
     src/platform/sdl/File.cpp
@@ -309,9 +310,9 @@ set(LR2_SOURCES
     src/unknown/tu_00487860.cpp
 )
 
-# Without DirectX these files stay out; music and network then have versions that do nothing and the sounds go to the mixer, in the same place of the list.
+# Without DirectX these files stay out; sounds and music go to the mixer, the network then has a version that does nothing, in the same place of the list.
 if(NOT LR2_DIRECTX)
-    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/CdMusic\\.cpp$" "src/sound/NoMusic.cpp")
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/CdMusic\\.cpp$" "src/sound/MixerMusic.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundOutputStereo\\.cpp$" "src/sound/SoundOutputMixer.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
     list(REMOVE_ITEM LR2_SOURCES

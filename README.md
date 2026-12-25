@@ -21,7 +21,7 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture or sound yet. Needed: a C++17 compiler, CMake, Ninja, SDL3
+On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture yet. Needed: a C++17 compiler, CMake, Ninja, SDL3
 and libvorbis.
 
 ```
@@ -70,8 +70,8 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 ## Tests
 
 - `tools/mathtest`: maths functions against the original source built with Visual C++ 6
-- `tools/soundtest`: the mixer and the reader for sound files, number by number, without a sound card
-- `tools/gametest`: parts of the game that the port has beyond the original; with `/gamesounds`, started in the game's folder, all its sound files
+- `tools/soundtest`: the mixer, the music player and the readers for their files, number by number, without a sound card
+- `tools/gametest`: parts of the game that the port has beyond the original; with `/gamesounds` or `/gamemusic`, started in the game's folder, all its sound or music files
 - `tools/platformtest`: files, threads, time, settings, keyboard, controllers and sound card of the platform layer (`include/Platform*.h`), also on Linux
 - `tools/retailtest`: collision and physics against the code in the retail exe, or without it against `reference.txt`, checksums of the
   original's results: `retailtest -reference tools/retailtest/reference.txt`

@@ -249,6 +249,8 @@ void cPS2SoundInterface::MasterPauseSounds(int pause)
 #ifdef LR2_DIRECTX
     if (m_music)
         m_music->Pause(pause);
+#else
+    gMusicPlayer.Pause(pause != 0);
 #endif
 }
 
@@ -1061,6 +1063,8 @@ void cPS2SoundInterface::Suspend()
             m_commentary->ReleasePlaybackBuffer();
         if (m_useStreamingMusic && m_music)
             m_music->ReleasePlaybackBuffer();
+#else
+        gMusicPlayer.Stop();
 #endif
 
         int i;

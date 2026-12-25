@@ -19,6 +19,7 @@ void cSoundOutputMixer::FillOutput(void *data, short *out, int frames)
 cSoundOutputMixer::cSoundOutputMixer(cSoundInterface::SoundQuality quality) : m_quality(quality), m_audible(false)
 {
     m_status = 0;
+    m_mixer.SetMusic(&gMusicPlayer);
     Initialise(0);
 }
 

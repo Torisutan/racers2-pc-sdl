@@ -7,8 +7,11 @@
 #include <vector>
 #include "ControlGeneric.h"
 #include "File.h"
+#include "FileData.h"
 #include "InputDevice.h"
 #include "InputManager.h"
+#include "Music.h"
+#include "PlatformFile.h"
 #include "PlatformTime.h"
 #include "SecondaryControls.h"
 #include "SoundMixer.h"
@@ -153,11 +156,94 @@ static void TestGameSounds()
     CHECK(sounds > 0);
 }
 
-// Without arguments no game data is needed. "/gamesounds", started in the folder of the game, tests its sound files.
+// Every music file of the game. 32-bit Windows compares with the decoder of the original; the number at the end is the same everywhere.
+static void TestGameMusic()
+{
+    int      files = 0;
+    uint32_t sum = 2166136261u;
+    static short block[cMusicFile::MAX_FRAMES * 2];
+    for (const char *name : { "menu", "bonus", "sandybay", "arctic", "dino", "mars", "xalax" }) {
+        for (int track = 1; track <= 5; track++) {
+            char path[80];
+            snprintf(path, sizeof(path), "game data\\music\\%s.%d", name, track);
+            if (!PlatformPathExists(path))
+                continue;
+            cMusicFile music;
+            if (!music.Open(path)) {
+                printf("cannot be read: %s\n", path);
+                failed = 1;
+                continue;
+            }
+            files++;
+#ifdef LR2_DIRECTX
+            // The original's player without a sound card: its headers are filled in here as OpenWaveFile does it.
+            cStreamingMusic original("no such file", 1, 0);
+            cPlatformFile  *file = PlatformOpenFile(path, FILE_MODE_READ);
+            std::vector<unsigned char> start(1024);
+            const int read = PlatformReadFile(file, start.data(), 1024);
+            int place = 12;
+            while (place + 8 < read && memcmp(&start[(size_t)place], "data", 4) != 0) {
+                const cFileReader chunk(&start[(size_t)place + 4], 4);
+                const int size = cFileReader(chunk).Int();
+                if (memcmp(&start[(size_t)place], "fmt ", 4) == 0)
+                    memcpy(&original.m_format, &start[(size_t)place + 8], 0x32);
+                place += 8 + size;
+            }
+            original.m_file = file;
+            original.m_dataSize = cFileReader(&start[(size_t)place + 4], 4).Int();
+            original.m_dataOffset = (unsigned int)place + 8;
+            original.m_filePosition = 0;
+            original.m_loop = 1;
+            original.m_samplesPerBlockTwice = original.m_samplesPerBlock * 2;
+            original.m_blockHeaderSize = original.m_format.nBlockAlign - original.m_samplesPerBlock;
+            original.m_ring = (sStreamingMusicRing *)GlobalAlloc(GPTR, (SIZE_T)(original.m_format.nBlockAlign + original.m_samplesPerBlockTwice * 2) + sizeof(sStreamingMusicRing));
+            original.Rewind();
+            original.m_ring->m_block = original.m_ring->m_data;
+            original.m_ring->m_samples = (short *)&original.m_ring->m_data[original.m_format.nBlockAlign];
+            original.m_numBlocks = (original.m_dataSize + original.m_format.nBlockAlign - 1) / original.m_format.nBlockAlign;
+            original.m_numSamples = (original.m_dataSize - original.m_numBlocks * original.m_blockHeaderSize) * 2;
+            if (original.m_numSamples != music.Frames() * 2) {
+                printf("%s: %d samples instead of %d\n", path, music.Frames() * 2, original.m_numSamples);
+                failed = 1;
+            }
+            static short theirs[cMusicFile::MAX_FRAMES * 2];
+#endif
+            bool same = true;
+            for (int left = music.Frames() + 5000; left > 0;) {         // beyond the end, where it starts again
+                const int frames = music.ReadBlock(block);
+                if (frames == 0) {
+                    printf("ends too early: %s\n", path);
+                    failed = 1;
+                    break;
+                }
+                left -= frames;
+                for (int i = 0; i < frames * 2; i++)
+                    sum = (sum ^ (uint16_t)block[i]) * 16777619u;
+#ifdef LR2_DIRECTX
+                original.ReadSamples(theirs, frames * 2);
+                same = same && memcmp(theirs, block, (size_t)frames * 4) == 0;
+#endif
+            }
+            if (!same) {
+                printf("not as in the original: %s\n", path);
+                failed = 1;
+            }
+        }
+    }
+#ifdef LR2_DIRECTX
+    printf("music compared with the original\n");
+#endif
+    printf("%d music files read, sum %08x\n", files, (unsigned int)sum);
+    CHECK(files > 0);
+}
+
+// Without arguments no game data is needed. "/gamesounds" and "/gamemusic", started in the folder of the game, test its sound and music files.
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
         TestGameSounds();
+    else if (argc > 1 && strcmp(argv[1], "/gamemusic") == 0)
+        TestGameMusic();
     else
         TestNewControllers();
     puts(failed ? "game: FAILED" : "game: ok");

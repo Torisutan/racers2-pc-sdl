@@ -104,7 +104,9 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
   wheels that used a deleted collision object, flares of deleted thrusters (`docs/BUGS.md`)
 - [x] Quitting at any moment of a race no longer uses deleted memory: track and world go first (`cGameManager::LeaveWorld`), as when leaving
   them for the menu. Tested at ten moments; not yet tested in the hub worlds, which need a player
-- [ ] Music: the ADPCM files, decoded in a thread of its own, compared with the decoder of the original
+- [x] Music: the ADPCM files, decoded in a thread of its own (`src/sound/Music.cpp`). All 27 files give the same samples as the decoder of
+  the original (`gametest /gamemusic`, compared in 32-bit Windows)
+- [ ] Look again at how many samples of a loud race are cut off at the limit, now that the music is added
 - [ ] `/soundfile FILE` writes the sound of a race into a file, for tests: the same on every system
 - [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go
 - [ ] Movies: the MPEG-1 files of the game decoded to pictures and sound, tested without a renderer. The port plays none at the moment
