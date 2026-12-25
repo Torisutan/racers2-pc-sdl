@@ -9,7 +9,7 @@ void PlatformShutdown();
 
 // `id` names the program among those that run on the computer. Where a system cannot tell, it is always the only copy.
 int  PlatformIsOnlyCopy(const char *id);
-void PlatformShowOtherCopy(const char *id, const char *title);
+int  PlatformShowOtherCopy(const char *id, const char *title);      // brings its window to the front; 0 = it has none
 
 struct sPlatformWindow {
     const char *id;

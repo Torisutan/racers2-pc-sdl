@@ -843,16 +843,20 @@ int cPS2Renderer::Initialise()
     window.height = Height;
     window.fullScreen = windowed == 0;
     window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
-    if (!PlatformOpenWindow(window))
+    if (!PlatformOpenWindow(window)) {
+        SetStartError("The window could not be opened.");
         return 0;
+    }
     if (windowed == 0)
         PlatformShowCursor(0);
     FPUSaveState();
     FPUSetLowPrecisionMode();
 
     pD3D = Direct3DCreate8(D3D_SDK_VERSION);
-    if (pD3D == 0 || EnumerateAdapters() == 0 || adapterCount < 1)
+    if (pD3D == 0 || EnumerateAdapters() == 0 || adapterCount < 1) {
+        SetStartError("DirectX 8 finds no graphics card that it can use.");
         return 0;
+    }
 
     // The first adapter with hardware transform and lighting, unless the command line names one.
     int adapter;
@@ -885,8 +889,10 @@ int cPS2Renderer::Initialise()
         Hz = 0;
         if (FindDisplayMode(&Width, &Height, &BPP, &Hz) != 1) {
             BPP = 16;
-            if (FindDisplayMode(&Width, &Height, &BPP, &Hz) != 1)
+            if (FindDisplayMode(&Width, &Height, &BPP, &Hz) != 1) {
+                SetStartError("The screen has no mode with at most %d x %d pixels. Try /windowed.", Width, Height);
                 return 0;
+            }
         }
     }
 
@@ -915,8 +921,10 @@ int cPS2Renderer::Initialise()
         field_7f4 = 0;
         presentParameters.BackBufferCount = 1;
         g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, (HWND)PlatformNativeWindow(), field_7f0, &presentParameters, &pDevice);
-        if (g_hr != D3D_OK)
+        if (g_hr != D3D_OK) {
+            SetStartError("DirectX 8 cannot draw in the window (error %08lx).", (unsigned long)g_hr);
             return 0;
+        }
     } else {
         field_7f4 = 1;
         if (g_screenSize->antiAliasing == 1) {
@@ -935,6 +943,7 @@ int cPS2Renderer::Initialise()
             presentParameters.BackBufferCount = 1;
         g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, (HWND)PlatformNativeWindow(), field_7f0, &presentParameters, &pDevice);
         if (g_hr != D3D_OK) {
+            const HRESULT first = g_hr;
             // The mode did not work: fall back to 640 x 480 in 16 bits.
             Width = 640;
             Height = 480;
@@ -946,8 +955,10 @@ int cPS2Renderer::Initialise()
             presentParameters.BackBufferHeight = displayMode.Height;
             presentParameters.BackBufferFormat = displayMode.Format;
             g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, (HWND)PlatformNativeWindow(), field_7f0, &presentParameters, &pDevice);
-            if (g_hr != D3D_OK)
+            if (g_hr != D3D_OK) {
+                SetStartError("DirectX 8 cannot switch to full screen (errors %08lx and %08lx). Try /windowed.", (unsigned long)first, (unsigned long)g_hr);
                 return 0;
+            }
         }
         SetScreenMode(g_screenSize, (int)displayMode.Width, (int)displayMode.Height, BPP, windowed == 0);
     }
@@ -959,8 +970,10 @@ int cPS2Renderer::Initialise()
     transforms.storedWorld._33 = 1.0f;
     transforms.storedWorld._44 = 1.0f;
     DetectNVidia();
-    if (InitialiseTextureFormats() == 0)
+    if (InitialiseTextureFormats() == 0) {
+        SetStartError("The graphics card has no texture format that the game can use.");
         return 0;
+    }
 
     defaultViewport = CreateViewport(cRect(0, 0, (int)displayMode.Width, (int)displayMode.Height));
     if (defaultViewport == ~0u)

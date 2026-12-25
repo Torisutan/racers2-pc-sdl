@@ -17,6 +17,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Music and commentary files | Opened exclusively | Opened for shared reading | no |
 | Clock | The CPU's cycle counter, measured against the system clock for a quarter of a second at the start | The system's clock | no |
 | Detail of a new game | From the measured speed of the CPU, different from start to start (5 or 6 of 10 on a PC of today) | The highest | yes, as when set by hand: up to 2 it means 4 cars, up to 4 it means 6, and boulders depend on it |
+| Second copy of the game | `/multi` lets it start beside a first one, but the copy with `/multi` keeps out later ones without it. If the first one has no window, the second ends without a word | A copy with `/multi` keeps nobody out. A message if the first one has no window | no |
+| No window or no usable graphics card at the start | Ends without a word | Ends with a message that names the cause | no |
 | Priority of the process | High during the measurement, then normal | As it was started | no |
 | File that another program holds | Waits for ever until it is free | Gives up after two seconds, as if the file were missing | no |
 | World file that ends too early or has no layer manager | Reads past the end of the data | Ends with a message | no |

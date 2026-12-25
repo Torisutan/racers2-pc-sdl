@@ -40,7 +40,7 @@ int PlatformIsOnlyCopy([[maybe_unused]] const char *id)
 #endif
 }
 
-void PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] const char *title)
+int PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] const char *title)
 {
 #ifdef SDL_PLATFORM_WINDOWS
     HWND window = FindWindowA(id, title);
@@ -48,8 +48,10 @@ void PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] con
         if (IsIconic(window))
             ShowWindow(window, SW_RESTORE);
         SetForegroundWindow(window);
+        return 1;
     }
 #endif
+    return 0;
 }
 
 int PlatformOpenWindow(const sPlatformWindow &window)
