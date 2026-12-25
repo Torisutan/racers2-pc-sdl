@@ -133,7 +133,7 @@ void cBodypartManager::InitialiseObject()
             int  cache = 0;
             cAsciiParser::GetNextString(pos, end, name, 1, 1, 1);
             if (set == 0) {
-                int length = strlen(name);
+                int length = (int)strlen(name);
                 if (length > 5 && strcmp(&name[length - 5], "store") == 0) {
                     cache = 1;
                     char *p = &name[length - 6];

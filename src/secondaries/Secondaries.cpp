@@ -37,6 +37,7 @@ static const sPoint MemCardMessageBoxPos(0.5f, 0.5f);   // 0x00561b30
 #include "GameData.h"      // gpGameData @0x0053e3bc -- holds the stored sound settings at +0x98/+0x9c
 
 #include "Secondaries.h"   // cSecondaryManager spine (this TU owns most methods + the hand-managed dtor)
+#include "DebugHandling.h"
 
 static int LoadSaveDataBuffer[0x9df0 / 4];   // 0x00561b60
 static cNVRInterface::sResource *pNVRResource;   // 0x0056b950
@@ -1102,6 +1103,7 @@ void cSecondaryManager::SetRaceData()
                 numHumans = 1;
                 break;
             }
+            [[fallthrough]];
         case 5:
             gpRaceData->m_numRacers = 2;
             numHumans = 1;
@@ -1911,7 +1913,8 @@ void cSecondaryManager::LoadLanguageStrings()
             if (!(languages & (1 << i))) {
                 m_languageStrings[i] = 0;
             } else {
-                sprintf(fileName.name, "%s.%s", LocalisationFileRootName.path, LocalisationFileExtensions[i]);
+                if (snprintf(fileName.name, sizeof(fileName.name), "%s.%s", LocalisationFileRootName.path, LocalisationFileExtensions[i]) >= (int)sizeof(fileName.name))
+                    Fatal("File name too long: %s", LocalisationFileRootName.path);
                 cFile file(fileName.name, kFileRead, 0);
                 int size = file.Size();
                 file.Read(block, size, 1);

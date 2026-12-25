@@ -342,7 +342,7 @@ void cTextString::SetText(unsigned short *s, int flags, float f)
             if (mgr != 0)
                 idx = mgr->GetSpecialCharIconIndex(p, len);
             if (idx > -1) {
-                specialIdx[specialCount++] = out - text;
+                specialIdx[specialCount++] = (unsigned char)(out - text);
                 *out = idx + 0xD903;
                 out++;
             } else if (*p != 0x0A) {
@@ -1067,7 +1067,7 @@ float cTextString::CalcStringWidth()
     }
     while (*p != 0) {
         int len = 1;
-        float charW;
+        float charW = 0.0f;
         if (i == nextSpecial) {
             specialIdxPos++;
             if (specialIdxPos < specialCount)

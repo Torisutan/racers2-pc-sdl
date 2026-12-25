@@ -996,6 +996,8 @@ void cWaterFall::UpdateModel()
         dv = -m_init.f_b4;
         offset = vb->GetTextureCoordsOffset() + 4;
         break;
+    default:   // the port: unset in retail
+        return;
     }
 
     float wrap = 8.0f;

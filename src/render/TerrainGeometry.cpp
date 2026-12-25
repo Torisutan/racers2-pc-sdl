@@ -198,7 +198,7 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                 }
             }
         }
-        group.SetNumPrimitives((index - firstIndex) / 3);
+        group.SetNumPrimitives((int)((index - firstIndex) / 3));
         group.SetNumVertices(numVertices);
 
         int middleGridX = FloatToInt(middle.x * terrain.m_invGridSizeX - 0.5f);

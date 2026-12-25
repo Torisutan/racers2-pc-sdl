@@ -327,6 +327,7 @@ int cWeaponNemesis::UpdateObject(float dt)
         break;
     default:
         f188 = 2;
+        [[fallthrough]];
     case 2:
         m_stateTime += dt;
         m_f1a4 += dt * m_growRate;

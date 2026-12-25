@@ -275,7 +275,7 @@ void cObjectList::RenderAllObjects(float subFrame)
                 int index = 0;
                 int numObjects = NumOfWorldObjects;
                 if (gpRenderer->SkyBoxClearsZBuffer()) {
-                    cObject *object;
+                    cObject *object = 0;
                     for (; index < numObjects; index++) {
                         object = MainpObjectList[index];
                         if (!(object->m_State.sleepRender | object->m_State.editorSleepAll) && object->m_renderObject != 0)
@@ -285,7 +285,8 @@ void cObjectList::RenderAllObjects(float subFrame)
                     gpRenderer->SetStencilBuffer(1);
                     gpRenderer->SetStencilTestOp(STENCIL_TEST_ALWAYS);
                     gpRenderer->SetStencilWriteOp(2, 1, 0);
-                    object->Render();
+                    if (object != 0)
+                        object->Render();
                     gpRenderer->RenderCache(1);
                     gpRenderer->SetStencilBuffer(0);
                     gpRenderer->SetZBuffer(1);

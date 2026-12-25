@@ -46,7 +46,14 @@
 - [x] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed
   memory. The first 700 steps of all five demo races have no findings with GCC, and none about unset values with Clang; Clang's
   address check ran on demo 3 only. Menus, saving and driving by hand are not covered. What the original leaves unset is in `BUGS.md`
-- [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
+- [x] Warnings raised in CMake: `/W3`; `-Wall -Wextra -Wformat=2 -Woverloaded-virtual`, Clang `-Wshorten-64-to-32`, GCC
+  `-Wduplicated-branches`. No compiler has any left, with optimisation as well
+- [ ] `Compiler.h` no longer included by force
+- [ ] Casts to types with a higher alignment, mostly vertex data (67, `-Wcast-align=strict`): aarch64, PSP and Wii care
+- [ ] Classes with virtual functions but no virtual destructor (108, `-Wnon-virtual-dtor`)
+- [ ] Parameters nobody uses (260), then without `-Wno-unused-parameter`
+- [ ] Casts that drop `const` (50, `-Wcast-qual`) and names that hide others (120, `-Wshadow`, MSVC `/W4`)
+- [ ] Numbers changing type unseen (about 1400, `-Wconversion -Wsign-conversion -Wdouble-promotion`), step by step
 - [ ] Skinning compared with the original number by number
 
 ## Sound and video (step 7)

@@ -122,7 +122,7 @@ static const bool separateBlocks = false;
 // ::operator new  (OG FUN_004a4190, 0x004a4190, 23 bytes)
 void *operator new(size_t size)
 {
-    return cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "Memory for New");
+    return cMemorySystem::GetMemorySys()->GetMemoryHigh((unsigned int)size, "Memory for New");
 }
 
 // ::operator delete  (OG FUN_004a41b0, 0x004a41b0, 18 bytes)

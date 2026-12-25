@@ -98,12 +98,11 @@ struct scList16 {
             return 1;
         }
         Node *node = &nodes[cursor->next];
-        int found;
-        while (node != sentinel && (found = node->value) < value) {
+        while (node != sentinel && node->value < value) {
             cursor = &nodes[cursor->next];
             node = &nodes[node->next];
         }
-        if (found == value && unique)
+        if (node != sentinel && node->value == value && unique)
             return 0;
         if (IsFull())
             return 0;
@@ -360,7 +359,7 @@ struct scColl {
     }
     // [inferred] name. Drop the edge a contact record belongs to. An inline around ReleaseEdge: retail calls ReleaseEdge in
     // scTriangle::Intersect 0x0050c8ce, where VC6 would expand it if it stood there directly.
-    void RemoveEdgeCollision(cCollisionInfo *contact) { ReleaseEdge(contact - GetEdgeRecord(0)); }
+    void RemoveEdgeCollision(cCollisionInfo *contact) { ReleaseEdge((int)(contact - GetEdgeRecord(0))); }
     // [inferred] name. An edge takes over the contacts of its two corners.
     void ReleasePointContacts(const scVertex *v0, const scVertex *v1) { // 0x0050bf30
         int slot = FindPoint(v0);

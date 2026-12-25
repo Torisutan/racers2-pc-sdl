@@ -87,6 +87,7 @@ struct cRenderGroup {
         case 3: numIndices = f0 * 2; break;
         case 4: numIndices = f0 + 1; break;
         case 5: numIndices = f0; break;
+        default: numIndices = 0; break;   // the port: unset in retail
         }
         return numIndices;
     }

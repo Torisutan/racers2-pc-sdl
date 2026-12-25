@@ -23,7 +23,6 @@
 // FirstTime and FlipFlop are the PS2's names for the two statics.
 int cGameLoopTimeController::UpdateNewFrame(float &delta)
 {
-    int late = 0;
     int newFrame = 0;
     if (g_pauseMode.m_active) {
         delta = 0.0f;
@@ -56,17 +55,11 @@ int cGameLoopTimeController::UpdateNewFrame(float &delta)
         newFrame = 1;
     if (m_f0 == sec && m_f1 < usec)
         newFrame = 1;
-    if ((sec - m_f2) * 1000000 - m_f3 + usec > 1000000)
-        late = 1;
-    else if (newFrame)
+    if ((sec - m_f2) * 1000000 - m_f3 + usec <= 1000000 && newFrame)   // more than a second late: go on from now
         return 1;
     delta = (float)(((m_f0 - sec) * 1000000 + (m_f1 - usec)) * cAtomPhysics::PhysicsFPS) / 1e6f;
-    if (delta < 0.0f || delta > 1.001f) {
-        if (late)
-            delta = 0.0f;
-        else
-            delta = 0.0f;
-    }
+    if (delta < 0.0f || delta > 1.001f)
+        delta = 0.0f;
     m_f2 = sec;
     m_f3 = usec;
     return 0;

@@ -36,7 +36,9 @@ static unsigned seed;
 static Test *first;
 static std::vector<unsigned> results[2];
 static std::vector<unsigned> portable;      // of the last run: what does not depend on addresses
+#ifdef WITH_ORIGINAL
 static int hits;
+#endif
 
 Test::Test(const char *n, void (*b)()) : name(n), body(b), next(0)
 {
@@ -63,7 +65,11 @@ void Write(const void *data, int size)
     portable.insert(portable.end(), out.end() - (size + 3) / 4, out.end());
 }
 
+#ifdef WITH_ORIGINAL
 void Hit(int result) { hits += !original && result != 0; }
+#else
+void Hit(int) {}      // counted only beside the original
+#endif
 
 unsigned Next()
 {
@@ -92,10 +98,12 @@ float Size(float range)
 
 using namespace retail;
 
+#ifdef WITH_ORIGINAL
 static bool Same(unsigned a, unsigned b)
 {
     return a == b || ((a & 0x7fffffff) > 0x7f800000 && (b & 0x7fffffff) > 0x7f800000) || ((a | b) & 0x7fffffff) == 0;
 }
+#endif
 
 // The checksum treats as equal what Same does.
 static void AddToSum(unsigned &sum)
@@ -133,6 +141,7 @@ static bool Wanted(const Test *test, int names, char **name)
     return wanted;
 }
 
+#ifdef WITH_ORIGINAL
 static int CompareWithOriginal(int calls, int names, char **name)
 {
     int failed = 0, count = 0;
@@ -181,6 +190,7 @@ static int CompareWithOriginal(int calls, int names, char **name)
     printf("%d of %d the same, %d calls each\n", count - failed, count, calls * 3);
     return failed ? 1 : 0;
 }
+#endif
 
 static bool SumsOf(Test *test, bool useOriginal, unsigned (&sums)[BLOCKS])
 {
@@ -195,6 +205,7 @@ static bool SumsOf(Test *test, bool useOriginal, unsigned (&sums)[BLOCKS])
     return ok;
 }
 
+#ifdef WITH_ORIGINAL
 static int WriteReference(const char *path)
 {
     FILE *file = fopen(path, "wb");
@@ -216,6 +227,7 @@ static int WriteReference(const char *path)
         }
     return fclose(file) ? 2 : 0;
 }
+#endif
 
 static int CompareWithReference(const char *path, int names, char **name)
 {

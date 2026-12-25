@@ -103,7 +103,7 @@ int CmdLine_GetArgInt(const char *arg)
                 break;
             p++;
         } while (p < (unsigned char *)&buf[15]);
-        return atol((char *)p);
+        return (int)atol((char *)p);
     }
     return 0;
 }

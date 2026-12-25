@@ -41,7 +41,7 @@ void cMaterialProps::SetAnimName(const char *name)
 int cTexture::LoadNormalMapFile(const char *name, cTGABitmap &bitmap)
 {
     char mipName[136];
-    int len = strlen(name);
+    int len = (int)strlen(name);
     fmemcpy(mipName, name, len + 1);
     char *extension = &mipName[len - 4];
     strcpy(extension, "_NM");
@@ -63,7 +63,7 @@ int cTexture::LoadNormalMapFile(const char *name, cTGABitmap &bitmap)
 int cTexture::LoadMIPFile(const char *name, cTGABitmap &bitmap)
 {
     char mipName[132];
-    int len = strlen(name);
+    int len = (int)strlen(name);
     fmemcpy(mipName, name, len + 1);
     strcpy(&mipName[len - 4], MIPExtention);
     if (!bitmap.LoadFile(mipName, 0)) {
@@ -84,7 +84,7 @@ int cTexture::Load()
     static const char *pSuffixes[6] = { "_RT.TGA", "_LF.TGA", "_DN.TGA", "_UP.TGA", "_BK.TGA", "_FR.TGA" };   // 0x0054a50c
     m_delayedLoad = 0;
     if (m_name[0]) {
-        int len = strlen(m_name);
+        int len = (int)strlen(m_name);
         cTGABitmap bitmap;
         if (m_type == 9) {
             int i;
@@ -256,7 +256,7 @@ int cMultiFrameTexture::Load()
     file.Read(buffer, file.Size(), 1);
     file.CloseFile();
     strcpy(fileName, m_name);
-    for (int i = strlen(m_name) - 1; i > 0; i--) {
+    for (int i = (int)strlen(m_name) - 1; i > 0; i--) {
         if (fileName[i] == '\\') {
             filePart = &fileName[i + 1];
             break;
@@ -548,7 +548,7 @@ void cRenderer::SetDefaultEnvironmentMap(const cModelResources &res, int flag)
             cTexture *tex = GetTexture(res.GetTexture(j));
             if (tex != 0) {
                 char *name = tex->m_name;
-                int len = strlen(name);
+                int len = (int)strlen(name);
                 name += len;
                 if (len > 7) {
                     int k;
@@ -577,7 +577,7 @@ void cRenderer::SetDefaultEnvironmentMap(const cModelResources &res, int flag)
 int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
 {
     char fileName[140];
-    int len = strlen(name);
+    int len = (int)strlen(name);
     int load = delayedFlag != 1;
     fmemcpy(fileName, name, len + 1);
     strupr(fileName);
@@ -598,13 +598,13 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
     } else {
         if (UseHighResolutionTextures() == 1) {
             int i;
-            for (i = strlen(fileName); i >= 0; i--)
+            for (i = (int)strlen(fileName); i >= 0; i--)
                 if (fileName[i] == '\\')
                     break;
             i++;
             strcpy(&fileName[i], "HighRes\\");
             strcpy(&fileName[i + 8], &name[i]);
-            int highResLen = strlen(fileName);
+            int highResLen = (int)strlen(fileName);
             strcpy(&fileName[highResLen - 4], MIPExtention);
             if (!FileExists(fileName))
                 fmemcpy(fileName, name, len + 1);

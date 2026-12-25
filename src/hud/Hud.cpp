@@ -1510,8 +1510,8 @@ void cHUD::UpdateNetworkRaceResultsText()
     cFont *font = gTheGameManager.m_fontMgr->m_fonts[3];
 
     for (int i = 0; i < numRacers; i++) {
-        cCheckPointObjectInfo *info;
-        sPlayerName *name;
+        cCheckPointObjectInfo *info = 0;
+        sPlayerName *name = 0;
         for (int j = 0; j < numRacers; j++) {
             cLegoRacer *racer = gpRaceData->m_racers[j];
             cGeneralMobile *mobile = racer->m_mobile;
@@ -1522,6 +1522,8 @@ void cHUD::UpdateNetworkRaceResultsText()
                 name = network->FindPlayerName(racer->m_networkPlayerId);
             }
         }
+        if (info == 0)   // the port: nobody has this place
+            continue;
         m_texts[i + 3]->SetFont(*font);
         m_texts[i + 3]->SetText(name->name, 1, 0.0f);
         m_texts[i + 3]->SetPosition(namePos, -1);

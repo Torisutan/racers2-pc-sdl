@@ -286,9 +286,6 @@ void cLegoMiniFig::InitialiseObject()
         PickExpression(0);
         PickTorso(curTorso, 0);
         PickLegs(curLegs);
-    } else if (initFace == -1) {
-        torsoTex = defTex[0];
-        PickTorso(curTorso, figType);
     } else {
         torsoTex = defTex[0];
         PickTorso(curTorso, figType);

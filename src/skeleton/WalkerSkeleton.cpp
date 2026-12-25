@@ -233,7 +233,7 @@ int cWalkerSkeleton::PreventCollisionImpulse(cCollisionInfo *info)
 
     if (m_msgTarget) {
         sPhysicalSurfaceProps &surface = m_msgTarget->m_surfaceFX;
-        gTheGameManager.m_screenPrint->PrintSpec(0, "");
+        gTheGameManager.m_screenPrint->PrintSpec(0, "%s", "");
         if (other == gpRaceData->m_terrain) {
             Vector at = *GetPosition();
             Vector support, normal;

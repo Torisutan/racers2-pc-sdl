@@ -63,13 +63,13 @@ float cMouseDevice::GetAxisValue(int axis)
     int hasAxis = 1;
     switch (axis) {
     case 0:
-        value = state.lX;
+        value = (float)state.lX;
         break;
     case 1:
-        value = state.lY;
+        value = (float)state.lY;
         break;
     case 2:
-        value = state.lZ;
+        value = (float)state.lZ;
         break;
     default:
         hasAxis = 0;

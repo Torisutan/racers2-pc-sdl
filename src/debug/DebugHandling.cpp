@@ -82,7 +82,7 @@ void WriteErrorMessage(const char *msg, int)
         return;
     LogInit();
     cFile f(gDebugFilename, kFileAppend, 0);
-    f.Write(msg, strlen(msg));
+    f.Write(msg, (int)strlen(msg));
     f.Write("\r\n", 2);
 }   // ~cFile (0x004a22d0) on scope exit; no explicit CloseFile in the OG
 
@@ -93,9 +93,10 @@ void Fatal(const char *fmt, ...)
     char buf[256];
     va_list ap;
     va_start(ap, fmt);
-    vsprintf(buf, fmt, ap);
-    if (strlen(buf) > 0x100)
-        Fatal("TempString too small in Fatal()");
+    int length = vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    if (length >= (int)sizeof(buf))
+        strcpy(buf, "TempString too small in Fatal()");
     WriteErrorMessage(buf, 1);
     ShowFatalMessageBox(buf);
     __break();
@@ -108,8 +109,9 @@ void MyPrintf(const char *fmt, ...)
     char buf[256];
     va_list ap;
     va_start(ap, fmt);
-    vsprintf(buf, fmt, ap);
-    if (strlen(buf) > 0x100)
+    int length = vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    if (length >= (int)sizeof(buf))
         Fatal("TempString too small in MyPrintf()");
     WriteErrorMessage(buf, 0);
     cApplication::GetApp()->DisplayStringToWindow(buf);

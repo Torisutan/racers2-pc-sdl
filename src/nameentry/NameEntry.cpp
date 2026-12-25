@@ -643,7 +643,7 @@ void cNameEntry::Begin(int id, const sPoint &position, unsigned short *name, int
     while (*end != 0)
         end++;
     unsigned short *letters = alphabet;
-    int count = end - alphabet;
+    int count = (int)(end - alphabet);
     m_lastRow = (count + 9) / 10;
     int perRow = count / m_lastRow;
     int extra = count - perRow * m_lastRow;

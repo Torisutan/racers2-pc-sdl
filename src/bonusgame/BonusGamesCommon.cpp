@@ -1018,11 +1018,11 @@ void cBonusGameManager::GetMapDotPosition(sPoint &out, const Vector &pos)
 
 void cBonusGameManager::LoadPickups()
 {
-    char name[16];
+    char name[24];
 
     m_numPickups = 0;
     while (1) {
-        sprintf(name, "pickup%i", m_numPickups);
+        snprintf(name, sizeof(name), "pickup%i", m_numPickups);
         cObject *obj = cObject::GetcObject(String24(name), 0, 0);
         if (obj == 0)
             break;

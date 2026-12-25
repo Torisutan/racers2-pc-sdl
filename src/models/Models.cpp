@@ -52,7 +52,7 @@
 #include "SkinProcess.h"   // cRenderSkin (ctor 0x004e7f10 parses the SKN0 chunk against the model)
 
 // MyPrintf — global debug printf (declared-only, cdecl varargs).
-void MyPrintf(const char *fmt, ...);   // 0x004ab3b0
+#include "DebugHandling.h"
 
 const float cModel::MAX_RADIUS = 10000.0f;   // 0x00535458 (LR2.MAP)
 // The .MDL debug format string used by the collision-regen path (@0x00549bdc).
@@ -83,8 +83,8 @@ int cModelFileInfo::IsModelSame(const char *name)
 {
     if (cApplication::GetApp()->IsEditor() == 0)
         return _stricmp(name, this->name) == 0;
-    int nameLen = strlen(name);
-    int recLen = strlen(this->name);
+    int nameLen = (int)strlen(name);
+    int recLen = (int)strlen(this->name);
     if (_strnicmp(name, this->name, nameLen) == 0) {
         if (nameLen == recLen)
             return 1;

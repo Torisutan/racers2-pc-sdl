@@ -560,7 +560,7 @@ int InvisibleGridCheck(int x, int z)
 void cOcclusionDeterminer::CreateStaticInformation(cTerrain2 &terrain)
 {
     cApplication::GetApp()->DisplayStatus("Generating occlusion information, please wait ...");
-    float start = (int)gpTimer()->GetTimeInMilliSeconds();
+    float start = (float)(int)gpTimer()->GetTimeInMilliSeconds();
     m_polygonVertices = new cSourceVertexBuffer(1, 0x1000, 0, 4);
     m_gridVertices = new cSourceVertexBuffer(1, 0x121, 0, 4);
 

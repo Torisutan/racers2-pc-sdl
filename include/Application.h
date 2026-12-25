@@ -1,6 +1,8 @@
 #ifndef LR2_APPLICATION_H
 #define LR2_APPLICATION_H
 
+#include "PrintfFormat.h"
+
 // cApplication -- the engine's application base (Load World.cpp TU; PS2 __vt__12cApplication @0x39ba00,
 // PC base vtable 0x00534a2c). The game derives cLegoRacer2Application (PC vtable 0x00534994, defined in
 // src/loadworld/LoadWorld.cpp) and GetApp() returns that singleton as a cApplication*.
@@ -36,7 +38,7 @@ struct cApplication {
     virtual void SaveConfigFile() {}                                  // slot 1
     virtual ~cApplication() {}                                        // slot 2  (??_G 0x0049a6b0)
     virtual float GetVersionNumber() const;                           // slot 3
-    virtual void DisplayStatus(const char *fmt, ...) const {}               // slot 4  (__cdecl: variadic)
+    virtual void LR2_PRINTF(2, 3) DisplayStatus(const char *fmt, ...) const {}               // slot 4  (__cdecl: variadic)
     virtual int  IsEditor() const { return 0; }                       // slot 5
     virtual int  ForceMainLoop() const { return 0; }                  // slot 6
     virtual int  DoNotProcessAppMainLoop() const { return 0; }        // slot 7

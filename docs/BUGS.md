@@ -34,6 +34,10 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   transparency of the sea's material (`cSea::InitialiseObject` 0x004fde10 leaves what is on the stack).
 - **After a crash the driver leans forwards or backwards by chance**: `cLegoNormalRacer::UpdateObject` (0x00447735) passes the
   direction of the hit without setting it. The driver now always leans back.
+- **Long messages are written past the end of their buffer**: `Fatal` (0x004ab2a0), `MyPrintf` (0x004ab3b0), `PrintSpec` (0x0045f950) and
+  `ReportDirectSoundError` (0x005032f0) check the length only afterwards. They now cut the text off.
+- **The brightness of the hot fragments of an explosion** multiplies 0 by a value nobody set in the middle of their life
+  (`RenderDirectly` 0x004716e0), which goes wrong if that is infinite or not a number. It is 0 now.
 
 ## Open
 

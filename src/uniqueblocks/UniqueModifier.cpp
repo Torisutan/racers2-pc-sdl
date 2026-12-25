@@ -410,13 +410,7 @@ void cLegoUniqueBlocks::GridAlignUniqueModel(sUniqueBlockData *data, int rotatio
     float layersPerUnit = 1.0f / m_gridHeight;
     size -= low;
 
-    int onGrid[2];
     int i;
-    for (i = 0; i < 2; i++) {
-        float extent = i == 0 ? size.x : size.z;
-        if (FloatToInt(extent * cellsPerUnit) * m_gridSize != extent)
-            onGrid[i] = 0;
-    }
 
     Vector centre = size;
     centre *= 0.5f;

@@ -47,6 +47,7 @@ int cAnimMaster::UpdateObject(float dt)
     switch (m_mode) {
     case 2:
         ProcessAutoAnimation(dt);
+        [[fallthrough]];
     case 1: {
         int reset = 0;
         if (m_owner->m_skelFlags & 0x4000) {
@@ -140,7 +141,7 @@ void cAnimMaster::SetupAllAnimsInSkeleton()
     m_numAnims = header.numAnims;
     sAnimListEntry *entry = (sAnimListEntry *)(data + header.animOffset);
 
-    int len = strlen(m_owner->m_skeletonFile.name);
+    int len = (int)strlen(m_owner->m_skeletonFile.name);
     int last = 0;
     for (int i = 0; i < len; i++) {
         if (m_owner->m_skeletonFile.name[i] == '\\')

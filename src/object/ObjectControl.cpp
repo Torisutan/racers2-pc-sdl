@@ -362,7 +362,7 @@ void cObjectList::InitialiseAllObjects()
         do {
             cObject *obj = cObjectList::MainpObjectList[i];
             if (obj->m_State.active) {
-                cApplication::GetApp()->DisplayStatus(obj->m_objName.d);
+                cApplication::GetApp()->DisplayStatus("%s", obj->m_objName.d);
                 obj->InitialiseObject();
             }
             i++;
@@ -409,7 +409,7 @@ void cObjectList::ReInitialiseAllObjects()
         do {
             cObject *obj = cObjectList::MainpObjectList[i];
             if (obj->m_State.active && obj->ReInitialisable() != 0) {
-                cApplication::GetApp()->DisplayStatus(obj->m_objName.d);
+                cApplication::GetApp()->DisplayStatus("%s", obj->m_objName.d);
                 obj->InitialiseObject();
             }
             i++;

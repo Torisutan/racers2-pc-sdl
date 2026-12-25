@@ -1110,7 +1110,7 @@ void cCredits::InitText()
     line->Init(0x3bf, text, 0.0f, 0);
     line++;
 
-    count = line - lines;
+    count = (int)(line - lines);
     if (count > 180)
         Fatal("Too Many Strings in credits.");
     float framesPerSecond = (float)cAtomPhysics::PhysicsFPS;

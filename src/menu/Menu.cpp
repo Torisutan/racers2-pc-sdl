@@ -1586,6 +1586,7 @@ int cMenuManager::SelectMenuItem()
                 break;
             }
             // no race chosen yet: draw one
+            [[fallthrough]];
         case 4:
             if (gpRaceData->m_numLeagueRaces < 10) {
                 int choice[2] = { 0, 0 };             // [0] index into worlds, [1] track of that world

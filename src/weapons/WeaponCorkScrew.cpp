@@ -533,6 +533,7 @@ int cWeaponCorkScrew::UpdateObject(float dt)
         if (device != 0)
             device->ApplyJolt(1.0f);
         sub208->SetPhysicsGroup(m_target->m_i60);
+        [[fallthrough]];
     case 2: {
         pos = m_hold;
         held = *m_target->GetOrientation();
@@ -554,6 +555,7 @@ int cWeaponCorkScrew::UpdateObject(float dt)
         next.AddScaled(dt, m_vel);
         sub208->SetSensorPosition(next, m_up, m_vel);
     }
+        [[fallthrough]];
     case 3: {
         int buttons = m_target->GetControlData(0)->GetButtons();
         m_up.x += (m_groundUp.x - m_up.x) * dt * 10.0f;

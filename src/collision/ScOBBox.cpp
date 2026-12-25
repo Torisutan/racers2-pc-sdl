@@ -193,6 +193,7 @@ int scOBox::Intersect(scSphere &sphere, int reversed)
         if (depth[2] < smallest)
             outside = 4;
     }
+        [[fallthrough]];
     case 1:
     case 2:
     case 4: {

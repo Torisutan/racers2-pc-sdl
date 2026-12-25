@@ -119,7 +119,7 @@ void cPS2SoundInterface::CdSetVol(float left, float right)
             details.paDetails = &volume;
             if (mixerGetControlDetails((HMIXEROBJ)mixer, &details, MIXER_GETCONTROLDETAILSF_VALUE))
                 Fatal("Unable to get volume from mixer device");
-            volume = left * 65535.0f;
+            volume = (DWORD)(left * 65535.0f);
             if (volume > 0xffff)
                 Fatal("Range check failed %u", volume);
             if (mixerSetControlDetails((HMIXEROBJ)mixer, &details, MIXER_SETCONTROLDETAILSF_VALUE))

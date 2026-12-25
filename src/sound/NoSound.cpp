@@ -27,7 +27,7 @@ struct cNoSound : cSoundInterface {
     float m_musicVolume[2];
 
     cNoSound() : m_volume{ 1.0f, 1.0f }, m_musicVolume{ 0.0f, 0.0f } {}
-    void GetQuality(SoundQuality &quality) override { quality = (SoundQuality)3; }      // 3 = no sound
+    void GetQuality(SoundQuality &quality) override { quality = SOUND_QUALITY_NONE; }
     void SetQuality(SoundQuality) override {}
     void CreateSoundSample() override {}
     void UpdateSoundSystem(int) override {}

@@ -305,15 +305,6 @@ void cWeaponSlizer::Launch()
     m_sndFly->StartSound();
 }
 
-// Launch angle for each combination of the four direction bits: 1 left, 2 right, 4 forwards, 8 backwards. Nothing
-// reads it; name, bit meaning and the first (zero) entry are [inferred].
-static float SlizerLaunchAngle[16] = {   // 0x00576698
-    0.0f,        -PI / 2.0f,          PI / 2.0f,           0.0f,
-    0.0f,        -PI / 4.0f,          PI / 4.0f,           0.0f,
-    -PI,         -(3.0f * PI) / 4.0f, -(3.0f * PI) / 4.0f, 0.0f,
-    0.0f,        0.0f,                0.0f,                0.0f
-};
-
 // cWeaponSlizer::GetLaunchRotation()  (OG 0x0048bee0, 0x23 bytes) -- half a turn while the racer holds the
 // look-back button, so the disk leaves backwards.
 float cWeaponSlizer::GetLaunchRotation()

@@ -95,7 +95,7 @@ cClassRegistration::cClassRegistration(const char *name)
     g_classRegister.Register(this);
 }
 
-extern void Fatal(const char *fmt, ...);   // 0x004ab2a0 (Debug Handling.cpp; byte-DONE)
+#include "DebugHandling.h"
 
 // cClassRegister::ObjectFactory(const String24&, int, void*, int)  (OG 0x004bd1b0, 0x45 bytes; PS2
 // ObjectFactory__14cClassRegisterFRC8String24iPvi 0x00230ec0) -- look the class name up in the global
@@ -111,6 +111,6 @@ void *cClassRegister::ObjectFactory(const String24 &name, int type, void *data, 
     if (reg != 0)
         return reg->MakeGameObj(type, data);
     if (flag != 0)
-        Fatal("Unknown object class name '%s'", &name);
+        Fatal("Unknown object class name '%s'", name.d);
     return 0;
 }

@@ -42,29 +42,6 @@ void cWeaponIcespikes::DeactivateWeapon()
 
 #include "Random.h"   // cRandomWrapper::GetRandomWrapper 0x004b99b0
 
-// One signed random draw in [-k, +k], with the RNG's enable flag (+0x48) short-circuiting to zero.
-// Written as ONE inline helper on purpose: the OG calls an out-of-line copy (0x0043bcb0) at three sites and
-// expands it in place at the other four, which is MSVC's inliner running out of budget inside a function
-// this size -- not two different source constructs. The same compiler on the same shape should split the
-// same way.
-static inline float RandSigned(float k)
-{
-    cRandomWrapper *w = cRandomWrapper::GetRandomWrapper();
-    if (w->m_randomEnabled == 0)
-        return 0.0f;
-    float x = w->a0.GetScaledRand(k);
-    return (x + x) - k;
-}
-
-// The corner jitter: the OG CALLS cRandqfloat::rand (0x0043bcb0) here instead of expanding the LCG.
-static inline float RandJitter(float k)
-{
-    cRandomWrapper *w = cRandomWrapper::GetRandomWrapper();
-    if (w->m_randomEnabled == 0)
-        return 0.0f;
-    float x = w->a0.rand() * k;
-    return (x + x) - k;
-}
 
 #include "FloatToInt.h"      // FloatToInt (the shard fade)
 

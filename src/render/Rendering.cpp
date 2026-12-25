@@ -674,43 +674,43 @@ float cPS2Renderer::GetProjectedSize(float size, float depth)
 // cPS2Renderer::TransformVector(const Vector&,Vector&)  (0x004ddb70, slot 23; PS2 0x00311e70). Takes a point into view
 // space with the world*view matrix. Inline assembly: the matrix is read off the global renderer, not `this`, and the three
 // sums run side by side on the x87 stack. The next two functions do the same sums in C++, one after the other.
-void cPS2Renderer::TransformVector(const Vector &in, Vector &out)
+void cPS2Renderer::TransformVector(const Vector &point, Vector &result)
 {
     __asm {
-        mov   edx, in
-        mov   eax, out
+        mov   edx, point
+        mov   eax, result
         fld   dword ptr [edx]
-        fmul  gMDRenderer.transforms.worldView._11
+        fmul  dword ptr gMDRenderer.transforms.worldView._11
         fld   dword ptr [edx]
-        fmul  gMDRenderer.transforms.worldView._12
+        fmul  dword ptr gMDRenderer.transforms.worldView._12
         fld   dword ptr [edx]
-        fmul  gMDRenderer.transforms.worldView._13
+        fmul  dword ptr gMDRenderer.transforms.worldView._13
         fld   dword ptr [edx+4]
-        fmul  gMDRenderer.transforms.worldView._21
+        fmul  dword ptr gMDRenderer.transforms.worldView._21
         fld   dword ptr [edx+4]
-        fmul  gMDRenderer.transforms.worldView._22
+        fmul  dword ptr gMDRenderer.transforms.worldView._22
         fld   dword ptr [edx+4]
-        fmul  gMDRenderer.transforms.worldView._23
+        fmul  dword ptr gMDRenderer.transforms.worldView._23
         fxch  st(2)
         faddp st(5), st
         faddp st(3), st
         faddp st(1), st
         fld   dword ptr [edx+8]
-        fmul  gMDRenderer.transforms.worldView._31
+        fmul  dword ptr gMDRenderer.transforms.worldView._31
         fld   dword ptr [edx+8]
-        fmul  gMDRenderer.transforms.worldView._32
+        fmul  dword ptr gMDRenderer.transforms.worldView._32
         fld   dword ptr [edx+8]
-        fmul  gMDRenderer.transforms.worldView._33
+        fmul  dword ptr gMDRenderer.transforms.worldView._33
         fxch  st(2)
         faddp st(5), st
         faddp st(3), st
         faddp st(1), st
         fxch  st(2)
-        fadd  gMDRenderer.transforms.worldView._41
+        fadd  dword ptr gMDRenderer.transforms.worldView._41
         fxch  st(1)
-        fadd  gMDRenderer.transforms.worldView._42
+        fadd  dword ptr gMDRenderer.transforms.worldView._42
         fxch  st(2)
-        fadd  gMDRenderer.transforms.worldView._43
+        fadd  dword ptr gMDRenderer.transforms.worldView._43
         fxch  st(1)
         fstp  dword ptr [eax]
         fstp  dword ptr [eax+8]

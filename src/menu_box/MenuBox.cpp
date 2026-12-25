@@ -32,7 +32,6 @@
 // 0x005301d4 / 0x005301d8 sit next to this TU's pi slot (0x005301c8), i.e. in this compiland's own
 // .rdata: file-local consts, like PI. 0x0052fa14 is the shared pooled 0.15f literal.
 // Ported 2026-12-09 from Shank-Mods/racers2 (menupanel.cpp, reference only), rewritten to this tree's rules.
-const float g_twoPi5611c0 = PI + PI;           // 0x005611c0  2*PI, no consumer beyond the run [inferred]
 const float g_half5301d4 = 0.5f;               // 0x005301d4  [inferred]
 const float g_pt35_5301d8 = 0.35f;             // 0x005301d8  [inferred]
 float g_flt561170 = g_half5301d4 * 0.15f;      // 0x00561170  = 0.075f  (init 0x00417a30)

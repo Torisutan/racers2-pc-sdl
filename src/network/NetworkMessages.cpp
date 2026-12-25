@@ -172,8 +172,8 @@ long cNetworkManager::ProcessMessage(sNetworkMessage* msg)
     }
     case DPN_MSGID_SEND_COMPLETE: {
         DPNMSG_SEND_COMPLETE *complete = (DPNMSG_SEND_COMPLETE *)msg->data;
-        msgTable.SetResult((unsigned short)complete->pvUserContext, complete->hResultCode);
-        pendingTable.ReleasePendingMessage((unsigned short)complete->pvUserContext, 1);
+        msgTable.SetResult((unsigned short)(UINT_PTR)complete->pvUserContext, complete->hResultCode);
+        pendingTable.ReleasePendingMessage((unsigned short)(UINT_PTR)complete->pvUserContext, 1);
         break;
     }
     case DPN_MSGID_RECEIVE: {
@@ -804,7 +804,7 @@ void cNetworkManager::SendRequestedControlData(int *msg, int sender)
 {
     sNetworkControlMessage reply;
     unsigned int tracker;
-    if (GetLocalPlayerRecord()->GetNewestSentFrame() >= msg[1]) {
+    if (GetLocalPlayerRecord()->GetNewestSentFrame() >= (unsigned int)msg[1]) {
         reply.frame = msg[1];
         cController *controller = GetLocalPlayerRecord()->controller;
         reply.data = *(const cControlData *)controller->GetData(msg[1]);

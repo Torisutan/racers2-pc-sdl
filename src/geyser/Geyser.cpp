@@ -14,7 +14,7 @@
 #include "EffectsManager.h"
 #include "GameControl.h"
 #include "MathsConstants.h"
-extern void Fatal(const char *fmt, ...);   // 0x004ab2a0 (Debug Handling.cpp)
+#include "DebugHandling.h"
 // The starvation message. Our text was
 // "Not enough Particals to generate a Geyser\n" (0 occurrences in the whole image); the OG pushes
 // 0x0054788c at 0x00477ed0, i.e. "...the Geyser effect\r\n" -- a CR+LF terminator, not a bare LF.

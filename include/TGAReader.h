@@ -133,15 +133,7 @@ struct cTGABitmap : cBitmap {
     int  LoadFile(const char *name, int flags);   // 0x004f54a0  (PS2 LoadFile__10cTGABitmapFPCci)
     int  SaveFile(const char *name);              // 0x004f5a10
     void ReleaseBitmap();   // 0x004f59c0  (PS2 ReleaseBitmap__10cTGABitmapFv 0x2111b0)
-    // [inferred] name and inline form. The pixel buffer, chosen by colour-map type with both arms alike (as in
-    // GetBitmapData): PS2 ReleaseBitmap 0x002111b0 repeats the choice at each use, the PC keeps one dead compare.
-    void *GetBuffer()
-    {
-        if (colorMapType == 1)
-            return buf4;
-        else
-            return buf4;
-    }
+    void *GetBuffer() { return buf4; }   // [inferred] name
     unsigned int GetBitmapData(int x, int y);   // 0x004f5c40
     // 0x004f5cc0 (PS2 GetPixelColor__10cTGABitmapFii). Returns the colour BY VALUE: PC ret 12 = hidden result
     // pointer + x + y; the PS2 body fills its result pointer the same way.

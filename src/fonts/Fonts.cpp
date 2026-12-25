@@ -49,7 +49,7 @@ int cFont::Load(int fontSlot, const char *name, unsigned char *charOrder, int ch
         for (unsigned int j = 0; j < sizeof(LastCharacters) - 1; j++, index++)
             order[LastCharacters[j]] = index;
     } else {
-        int length = strlen((char *)charOrder);
+        int length = (int)strlen((char *)charOrder);
         unsigned char index = 0;
         for (int i = 0; i < length; i++, index++) {
             order[charOrder[i]] = index;
@@ -147,10 +147,10 @@ int cFont::Load(int fontSlot, const char *name, unsigned char *charOrder, int ch
             fmemcpy((unsigned char *)texturePage.GetData() + ((y + row + 1) * m_textureSize + x + 1) * bytes,
                     source + ((bottom - row) * bitmap.GetWidth() + left) * bytes, (cellWidth - 2) * bytes);
         glyph->texture = texture;
-        glyph->u = x + 1;
-        glyph->v = y + 1;
-        glyph->width = width + 1;
-        glyph->height = cellHeight - 2;
+        glyph->u = (float)(x + 1);
+        glyph->v = (float)(y + 1);
+        glyph->width = (float)(width + 1);
+        glyph->height = (float)(cellHeight - 2);
         x += cellWidth;
         count++;
     }
@@ -182,8 +182,8 @@ int cFont::Load(int fontSlot, const char *name, unsigned char *charOrder, int ch
     slot = fontSlot;
     m_bitsPerPixel = bytes * 8;
     m_numGlyphs = count;
-    maxCharWidth = maxWidth - 2;
-    charHeight = height;
+    maxCharWidth = (float)(maxWidth - 2);
+    charHeight = (float)height;
     SetSize(1.0f, 1.0f);
     spaceWidth = maxCharWidth * 0.25f;
     SetBaseline(1.0f);

@@ -56,7 +56,7 @@ struct cPrimitiveBuffer {
     ePrimitiveType GetType() const { return m_type; }
     int GetNumIndices() const { return numIndices; }
     const unsigned short *GetIndices() const { return indexBase; }
-    int GetNumIndicesUsed() const { return nextIndex - indexBase; }
+    int GetNumIndicesUsed() const { return (int)(nextIndex - indexBase); }
     void AddIndices(const unsigned short *indices, int count)
     {
         fmemcpy(nextIndex, indices, count * sizeof(unsigned short));

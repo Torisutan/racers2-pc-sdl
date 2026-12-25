@@ -417,6 +417,7 @@ int cWeaponThunderBall::UpdateObject(float dt)
         state = 4;
         m_stage = 4;
 
+        [[fallthrough]];
     case 4:
         GenerateVertices(m_radius, 2);
         m_radius += m_growth;

@@ -580,7 +580,7 @@ float cSpline::GetPointAtDistance(Vector &out, float distance, int &section)
 
     int sections = m_numSections;
     float total = 0.0f;
-    float start;
+    float start = 0.0f;
     int i = 0;
     if (!m_closed)
         sections--;

@@ -108,12 +108,11 @@ struct scList32 {
             return 1;
         }
         scNode32 *node = &nodes[cursor->next];
-        int found;
-        while (node != sentinel && (found = node->value) < value) {
+        while (node != sentinel && node->value < value) {
             cursor = &nodes[cursor->next];
             node = &nodes[node->next];
         }
-        if (found == value && unique)
+        if (node != sentinel && node->value == value && unique)
             return 0;
         if (IsFull())
             return 0;

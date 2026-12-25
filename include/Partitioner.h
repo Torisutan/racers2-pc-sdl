@@ -24,6 +24,7 @@ struct cCollisionInfo;
 // sites; PS2 inlines both, so LR2.MAP attests only GetInfo/GetObject.]
 struct scInfoList : scListPtr {
     scInfoList(scNodeBuffer *buffer);           // 0x004f5140  scListPtr(buffer, 0) + own vtable
+    using scListPtr::Add;
     int   Add(scPartitionerInfo *info);         // 0x004f5160  base Add -> GetTag; returns the index
     int   Remove(scPartitionerInfo *info);      // 0x004f5180  base Remove, then returns -1
     void *GetInfo(int index) const;             // 0x004f5190  base GetItem

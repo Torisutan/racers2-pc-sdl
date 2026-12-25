@@ -80,7 +80,7 @@ int scZSpanList::Intersect(scPartitionerInfo *info, cAtomPhysics **out, int max)
             *dst++ = ((cCollisionObject *)master->GetObject(GetInfoTag(node)))->m_atom;
         }
     }
-    return dst - out;
+    return (int)(dst - out);
 }
 
 // scXSpanList::Intersect(scPartitionerInfo*, int*, int)  (OG 0x00508290, 0x93 bytes; PS2 0x002cc260) -- collect the
@@ -100,7 +100,7 @@ int scXSpanList::Intersect(scPartitionerInfo *info, cAtomPhysics **out, int max)
             *dst++ = ((cCollisionObject *)master->GetObject(GetInfoTag(node)))->m_atom;
         }
     }
-    return dst - out;
+    return (int)(dst - out);
 }
 
 // scTestList::AddNewTest(int, int)  (OG 0x00507910, 0xeb bytes) -- queue a pair if its groups may collide. 0 if the
@@ -462,7 +462,7 @@ int MergeMatchingValues(cAtomPhysics **out, cAtomPhysics *const *begin, cAtomPhy
         if (FoundValue(*scan, otherBegin, otherEnd))
             *dst++ = *scan;
     }
-    return dst - out;
+    return (int)(dst - out);
 }
 
 // scPartitionerMobile::GetMobilesInArea(scPartitionerInfo*, void*)  (OG 0x00507e10, 0x43 bytes; PS2 0x002cb7c0) --

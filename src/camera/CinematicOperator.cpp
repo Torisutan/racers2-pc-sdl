@@ -647,12 +647,6 @@ void cCinematicOperator::UpdateCamTargetPosition(float dt)
     }
 }
 
-// [inferred] ProcessNormalRacerCamera compares two vectors with this same tolerance.
-static inline bool ComponentsDiffer(float first, float second)
-{
-    return fabsf(first - second) > 0.0001f;
-}
-
 // The sign bit is cleared through an int, the CarFAbs shape of Car.cpp. Both names [inferred].
 static inline float TargetFAbs(float x)
 {

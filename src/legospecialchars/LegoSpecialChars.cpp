@@ -165,7 +165,3 @@ void cLegoSpecialCharManager::Initialise()
 
     gOverlayManager.RegisterSpecialCharManager(this);
 }
-
-// The file-local PI is read at 0x00530994. VC6 emits the initializer at 0x004334b0
-// and its jump thunk at 0x004334a0. The constant name is [inferred].
-const float legoSpecialCharsTwoPi = PI + PI;  // 0x0056be50

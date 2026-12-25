@@ -186,7 +186,7 @@ int cTGABitmap::SaveFile(const char *name)
     sBitmapInfo info;
     cFile file(name, kFileWrite, &opened);
     int isMip = 0;
-    int len = strlen(name);
+    int len = (int)strlen(name);
     if (len > 4 && strcmp(&name[len - 4], ".MIP") == 0)
         isMip = 1;
     if (opened == 1) {
@@ -247,15 +247,8 @@ int cTGABitmap::SaveFile(const char *name)
 // Retail reads the rows the same way with and without a palette.
 unsigned int cTGABitmap::GetBitmapData(int x, int y)
 {
-    unsigned char *data;
-    int stride;
-    if (colorMapType == 1) {
-        data = (unsigned char *)buf4;
-        stride = m_width * (bitsPerPixel >> 3);
-    } else {
-        data = (unsigned char *)buf4;
-        stride = m_width * (bitsPerPixel >> 3);
-    }
+    unsigned char *data = (unsigned char *)buf4;
+    int stride = m_width * (bitsPerPixel >> 3);
     switch (bitsPerPixel >> 3) {
     case 1:
         return data[stride * y + x];

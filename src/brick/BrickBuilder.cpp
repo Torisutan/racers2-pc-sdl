@@ -989,6 +989,7 @@ unsigned cBrickManager::FindBestGridPos(int col, int flags, sBCDGridVector &pos,
         case 1:
             if (score == 0)
                 score = 2;
+            [[fallthrough]];
         default:
             stop = 1;
             break;

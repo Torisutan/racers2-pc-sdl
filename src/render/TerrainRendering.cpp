@@ -351,11 +351,11 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
                 fild  row
                 mov   edx, line
                 fld   st(0)
-                fadd  s_originZ
+                fadd  dword ptr s_originZ
                 fxch  st(1)
-                fmul  s_terrainUvScale.y
+                fmul  dword ptr s_terrainUvScale.y
                 fxch  st(1)
-                fmul  s_terrainScale.z
+                fmul  dword ptr s_terrainScale.z
                 fxch  st(1)
                 fstp  dword ptr [edx+20h]
                 fstp  dword ptr [edx+8]
@@ -369,18 +369,18 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
                     mov   ecx, point
                     fild  word ptr [ecx]
                     movsx eax, byte ptr [ecx+2]
-                    fmul  s_terrainScale.y
+                    fmul  dword ptr s_terrainScale.y
                     mov   normalX, eax
                     fild  column
                     movsx eax, byte ptr [ecx+3]
                     mov   edx, target
                     mov   normalY, eax
                     fld   st(0)
-                    fadd  s_originX
+                    fadd  dword ptr s_originX
                     fxch  st(1)
-                    fmul  s_terrainUvScale.x
+                    fmul  dword ptr s_terrainUvScale.x
                     fxch  st(1)
-                    fmul  s_terrainScale.z
+                    fmul  dword ptr s_terrainScale.z
                     fxch  st(1)
                     fstp  dword ptr [edx+1ch]
                     movsx eax, byte ptr [ecx+4]
@@ -389,11 +389,11 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
                     fstp  dword ptr [edx+4]
                     mov   ax, word ptr [ecx+6]
                     fild  normalX
-                    fmul  s_normalScale.x
+                    fmul  dword ptr s_normalScale.x
                     fild  normalY
-                    fmul  s_normalScale.y
+                    fmul  dword ptr s_normalScale.y
                     fild  normalZ
-                    fmul  s_normalScale.z
+                    fmul  dword ptr s_normalScale.z
                     fxch  st(1)
                     fstp  dword ptr [edx+10h]
                     and   eax, 0fh
@@ -415,11 +415,11 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
                 fild  row
                 mov   edx, line
                 fld   st(0)
-                fadd  s_originZ
+                fadd  dword ptr s_originZ
                 fxch  st(1)
-                fmul  s_terrainUvScale.y
+                fmul  dword ptr s_terrainUvScale.y
                 fxch  st(1)
-                fmul  s_terrainScale.z
+                fmul  dword ptr s_terrainScale.z
                 fxch  st(1)
                 fstp  dword ptr [edx+20h]
                 fstp  dword ptr [edx+8]
@@ -433,18 +433,18 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
                     mov   ecx, point
                     fild  word ptr [ecx]
                     movsx eax, byte ptr [ecx+2]
-                    fmul  s_terrainScale.y
+                    fmul  dword ptr s_terrainScale.y
                     mov   normalX, eax
                     fild  column
                     movsx eax, byte ptr [ecx+3]
                     mov   edx, target
                     mov   normalY, eax
                     fld   st(0)
-                    fadd  s_originX
+                    fadd  dword ptr s_originX
                     fxch  st(1)
-                    fmul  s_terrainUvScale.x
+                    fmul  dword ptr s_terrainUvScale.x
                     fxch  st(1)
-                    fmul  s_terrainScale.z
+                    fmul  dword ptr s_terrainScale.z
                     fxch  st(1)
                     fstp  dword ptr [edx+1ch]
                     movsx eax, byte ptr [ecx+4]
@@ -453,11 +453,11 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
                     fstp  dword ptr [edx+4]
                     mov   ax, word ptr [ecx+6]
                     fild  normalX
-                    fmul  s_normalScale.x
+                    fmul  dword ptr s_normalScale.x
                     fild  normalY
-                    fmul  s_normalScale.y
+                    fmul  dword ptr s_normalScale.y
                     fild  normalZ
-                    fmul  s_normalScale.z
+                    fmul  dword ptr s_normalScale.z
                     fxch  st(1)
                     fstp  dword ptr [edx+10h]
                     shl   eax, 1ch

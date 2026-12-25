@@ -469,6 +469,7 @@ int cWeaponBloodhound::UpdateObject(float dt)
         m_sectionNode = ai->m_sectionNode;
         f188 = 2;
     }
+        [[fallthrough]];
     case 2: {
         if (m_time > m_FlareStartTime) {
             m_enginePower += dt;

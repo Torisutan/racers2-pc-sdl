@@ -1,5 +1,7 @@
 #ifndef LR2_GAMECONTROL_H
 #define LR2_GAMECONTROL_H
+
+#include "PrintfFormat.h"
 #include "LayoutCheck.h"
 
 #include "LegoSpecialChars.h"   // cLegoSpecialCharManager -- real Load/UnloadTextures (0x433680/0x433700)
@@ -49,7 +51,7 @@ struct cScreenPrint : cObject { void FixUpFonts();                     // 0x0045
     cScreenPrint(sInitScreenPrint &init);          // 0x0045f770 (PS2 0x00278280)
     virtual int ReInitialisable() { return 0; }   // slot 5, 0x00403910 (folded; PS2 0x002786d0)
     int  GetObjectSize();                          // slot 20 (PS2 0x002786e0)
-    void PrintSpec(int idx, const char *format, ...);    // 0x0045f950 (PS2 0x002785a0)
+    void PrintSpec(int idx, const char *format, ...) LR2_PRINTF(3, 4);    // 0x0045f950 (PS2 0x002785a0)
     void ClearString(int idx);   // 0x0045f930 (PS2 0x278560) blank string[idx] via SetText(-1,0,0)
     // 0x0045f900 -- set string[idx] to an ASCII text, guarded on a current font existing. THE NAME IS A
     // REPO-LOCAL PLACEHOLDER, NOT ORACLE-ATTESTED: PS2 screenprint.cpp order puts nothing here (its

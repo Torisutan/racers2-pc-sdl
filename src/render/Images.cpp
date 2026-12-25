@@ -42,13 +42,13 @@ static int ReadBitmapInfo(const char *name, sBitmapInfo *info)
     char fileName[260];
     strcpy(fileName, name);
     int i;
-    for (i = strlen(fileName); i >= 0; i--)
+    for (i = (int)strlen(fileName); i >= 0; i--)
         if (fileName[i] == '.')
             break;
     if (i > 0) {
         strcpy(&fileName[i], ".BIF");
         if (!FileExists(fileName)) {
-            for (i = strlen(fileName); i >= 0; i--)
+            for (i = (int)strlen(fileName); i >= 0; i--)
                 if (fileName[i] == '\\')
                     break;
             strcpy(&fileName[i + 1], "ALL FILES.BIF");
@@ -209,7 +209,7 @@ int cRenderer::CreateMipMaps(const char *name, const char *extension, cTGABitmap
     char fileName[260];
     int i;
     strcpy(fileName, name);
-    for (i = strlen(fileName); i >= 0; i--) {
+    for (i = (int)strlen(fileName); i >= 0; i--) {
         if (fileName[i] == '.') {
             strcpy(&fileName[i], extension);
             strupr(fileName);
@@ -267,7 +267,7 @@ int cRenderer::CreateMipMaps(const char *name, const char *extension, cTGABitmap
         CreateMipLevel(i, bitmap);
     bitmap.SaveFile(fileName);
 
-    for (i = strlen(fileName); i > 0; i--)
+    for (i = (int)strlen(fileName); i > 0; i--)
         if (fileName[i] == '.')
             break;
     bitmap.colorMapType = 1;
@@ -306,7 +306,7 @@ int cRenderer::CreateNormalMap(const char *name, cTGABitmap &bitmap)
                 right = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
                 index = pixels[(y + 1) % height * width + x];
                 below = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
-            } else if (bitmap.GetBitsPerPixel() == 32) {
+            } else {   // 32, checked above
                 cBGRA *pixels = (cBGRA *)bitmap.GetMipMapData();
                 here = pixels[y * width + x].a * (1.0f / 255.0f);
                 right = pixels[y * width + (x + 1) % width].a * (1.0f / 255.0f);

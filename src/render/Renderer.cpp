@@ -49,7 +49,7 @@ void cPrimitiveBuffer::SetRectangleStripIndices(int width, int height)
     unsigned short top = 0;
     unsigned short bottom = top + width;
     int needed = (2 * width + 1) * rows;
-    int used = nextIndex - p;
+    int used = (int)(nextIndex - p);
     if (used < needed)
         nextIndex = p + needed;
 
@@ -197,6 +197,7 @@ cBGRA cRenderer::ConvertHSVToBGR(int h, int s, int v)
 
     int r, g, b;
     switch (sec) {
+    default:   // the port: unset in retail, for example for 360 degrees
     case 0x0000: r = v; g = t; b = p; break;
     case 0x0400: r = q; g = v; b = p; break;
     case 0x0800: r = p; g = v; b = t; break;
@@ -650,10 +651,10 @@ void cRenderer::RenderLink(cRenderLink &link)
         } else {
             cTextureBlends oldBlends;
             const cTextureBlend &forcedTexture = object->m_forcedTexture;
-            cMaterial *material;
-            int blendMode;
-            float alpha;
-            int oldMaterial;
+            cMaterial *material = 0;
+            int blendMode = 0;
+            float alpha = 0.0f;
+            int oldMaterial = -1;
             if (IsFading(*object)) {
                 material = GetMaterial(GetMaterialIndex(*group));
                 StartFade(*material, *object, blendMode, alpha);

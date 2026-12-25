@@ -270,7 +270,7 @@ struct cLegoCar : cCar {
 // Fatal(const char*,...) -- Debug Handling.cpp, 0x004ab2a0 (varargs; the true LR2.MAP signature).
 // Declared-only here so the call emits a masked reloc. Other TUs declare it locally too, with varying
 // arity (ObjectControl.cpp `Fatal(const char*)`, UniqueBlocks.h `FatalError`); same address either way.
-extern void Fatal(const char *fmt, ...);
+#include "DebugHandling.h"
 
 // cCarShellManager -- the car's detachable-shell/brick bookkeeping, same TU as cLegoCar (Lego Car.cpp).
 // Four owned pointers checked by FatalIfInitialised, in the OG's test order: +0x4, +0x0, +0x14, +0xc.

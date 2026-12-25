@@ -1463,7 +1463,6 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     sHMapPoint *points = (sHMapPoint *)memory->GetMemoryHigh(gridPoints * m_numGrids * sizeof(sHMapPoint), "Mip0 sHMapPoint Data");
     m_mip0Points = points;
-    int total = 0;
     int offset = 0;
     for (g = 0; g < m_numGrids; g++, offset += gridPoints, grid++) {
         int used[16];
@@ -1497,7 +1496,6 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
             }
         }
         FillGridPixels(bitmap, g, numLayers);
-        total += numLayers;
         grid->mip[0].points = &points[offset];
         grid->mip[0].width = m_gridSpanX;
         grid->mip[0].height = m_gridSpanZ;

@@ -138,7 +138,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
     if (terrain != 0)
         new (terrain) scTerrain;
     sFileTree treeHeader;
-    sFileMesh terrainHeader;
+    sFileMesh terrainHeader = {};
     if (hasTree)
         treeHeader.Read(file, tree);
     if (hasTerrain) {

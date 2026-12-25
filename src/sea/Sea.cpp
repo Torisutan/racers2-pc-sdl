@@ -453,6 +453,7 @@ void cSea::CreateRequiredGrids()
 
     cSeaGrid *g = buffer;
     sSeaPoint size;
+    info = terrain->GetGridInfo(0, 0);   // all are the same size; the port: unset in retail for a sea without grids
     size = sSeaPoint(info->corners[6].x, info->corners[6].z);
     size -= sSeaPoint(info->corners[0].x, info->corners[0].z);
     size *= 2.0f;

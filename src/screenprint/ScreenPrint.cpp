@@ -117,9 +117,9 @@ void cScreenPrint::PrintSpec(int idx, const char *format, ...)
     char text[0x200];
     va_list args;
     va_start(args, format);
-    vsprintf(text, format, args);
+    int length = vsnprintf(text, sizeof(text), format, args);
     va_end(args);
-    if (strlen(text) > sizeof(text))
+    if (length >= (int)sizeof(text))
         Fatal("TempString too small in ScreenPrinter()");
     SetStringText((unsigned char *)text, idx);
 }

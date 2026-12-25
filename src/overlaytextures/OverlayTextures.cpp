@@ -810,7 +810,7 @@ void cOverlayTextureManager::LoadSecondaryBackGroundTextures()
         int slot = 0xe9;
         for (int c = 0; c < 4; c++) {
             sprintf(fn.name, "Game Data\\Frontend\\Background\\%s\\Back%s1.tga", "PC", colours[c]);
-            int len = strlen(fn.name);
+            int len = (int)strlen(fn.name);
             for (int n = 0; n < 4; n++) {
                 fn.name[len - 5] = (char)('1' + n);
                 m_tex[slot].m_handle = gpRenderer->LoadTexture(fn.name, 0, -1, 1, 1);
@@ -933,7 +933,7 @@ void cOverlayTextureManager::LoadLoadingScreenTextures(int world)
         }
 
         sprintf(path.name, "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Backgrounds\\%s\\Loading %s 01.tga", "PC", worldName);
-        int len = strlen(path.name);
+        int len = (int)strlen(path.name);
         for (int i = 0; i < 4; i++) {
             path.name[len - 5] = (char)('1' + i);
             m_tex[0x10e + i].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);

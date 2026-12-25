@@ -16,7 +16,7 @@
 
 // The shared batch-draw vtable view RenderDirectly vcalls (SetBatchMode/BeginBatch/DrawItem).
 
-extern void Fatal(const char *fmt, ...);        // 0x004ab2a0 (assert/fatal-error printf)
+#include "DebugHandling.h"
 // cRenderer::LoadTexture view (loads a named texture -> handle); uniquely named to avoid touching the spine.
 
 // cEffectDustPuffs — flat layout (the cEffectRenderer base is abstract, vtable-only). 512 particle slots.

@@ -21,7 +21,12 @@ struct cObject;
 struct Vector;
 
 struct cSoundInterface {
-    enum SoundQuality { SoundQuality_unreconstructed };   // cSoundInterface::SoundQuality (enumerators not attested)
+    enum SoundQuality {   // names [inferred]
+        SOUND_QUALITY_BASIC = 0,
+        SOUND_QUALITY_STEREO = 1,
+        SOUND_QUALITY_3D = 2,
+        SOUND_QUALITY_NONE = 3
+    };
 
     virtual ~cSoundInterface() {}                                            // slot  0
     virtual void Suspend() {}                                                // slot  1 (+0x04)

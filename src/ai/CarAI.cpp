@@ -1368,6 +1368,7 @@ void cCarAIObject::ExaminePerception()
                     case 6:
                         if (m_state == 9 && m_targets[i].m_distance < m_perceptionRange / 2.0f)
                             DoObstacleAvoid();
+                        [[fallthrough]];
                     default:
                         done = 0;
                         break;

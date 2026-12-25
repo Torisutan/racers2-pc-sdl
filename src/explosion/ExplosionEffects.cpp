@@ -460,9 +460,9 @@ void cExplosionBlastRing::Render()
     for (int i = 0; i < 25; i++, angle += angStep) {   // 25 angles x 2 radii = a CLOSED ring (v25 == v0)
         // PS2 0x2ecb20 renders the ring update as Vector += with a literal 0.0 y (pfVar2[1] = pfVar2[1] + 0.0):
         // the inline operator+= is what keeps the OG's y self-moves (mov esi,[eax-8] / mov [eax-8],esi).
-        float sn = Sin(angle);
+        float sn = (float)Sin(angle);
         *p = *centre; p++;
-        float cs = Cos(angle);
+        float cs = (float)Cos(angle);
         p[-1] += Vector(sn * m_radius, 0.0f, cs * m_radius);
         *p = *centre; p++;
         p[-1] += Vector(sn * outer, 0.0f, cs * outer);
@@ -629,6 +629,7 @@ void cExplosionHotFragments::RenderDirectly(void *)
     } else {
         float hold = life * 0.65f;
         if (hold > age) {
+            glowScale = 0.0f;   // the port: unset in retail
             glow = 0.0f;
             shimmer = 1.0f;
         } else {

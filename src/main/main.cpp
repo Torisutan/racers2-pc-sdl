@@ -67,9 +67,9 @@ int GameMain(int argc, char **argv)
     int high = CmdLine_HasArg("/highqualitysound");
     int low = CmdLine_HasArg("/lowqualitysound");
     if (high && !low)
-        cSoundInterface::GetSoundSystem(1)->SetQuality((cSoundInterface::SoundQuality)2);
+        cSoundInterface::GetSoundSystem(1)->SetQuality(cSoundInterface::SOUND_QUALITY_3D);
     else if (low && !high)
-        cSoundInterface::GetSoundSystem(1)->SetQuality((cSoundInterface::SoundQuality)0);
+        cSoundInterface::GetSoundSystem(1)->SetQuality(cSoundInterface::SOUND_QUALITY_BASIC);
 
     while (HandleEvents())
         AppMainLoop();

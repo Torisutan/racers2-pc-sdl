@@ -244,7 +244,7 @@ void ReportDirectSoundError(HRESULT result, const char *format, ...)
     va_list arguments;
 
     va_start(arguments, format);
-    vsprintf(text, format, arguments);
+    vsnprintf(text, sizeof(text), format, arguments);
     va_end(arguments);
     MyPrintf("%s:0x%08x:%s", text, result, GetDirectSoundErrorText(result));
 }

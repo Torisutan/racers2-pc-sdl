@@ -134,7 +134,7 @@ void cCarBrickManager::InitialiseObject()
                 int type;
                 char *name = blocks->GetName(placed->uniqueId, type);
                 cRenderObject *render = m_car->cObject::m_renderObject;
-                int length = strlen(name);
+                int length = (int)strlen(name);
                 const char *shadow = 0;
                 m_carModel = render->m_model;
                 render->m_model = model;

@@ -66,7 +66,7 @@ void ShutdownSoundSystem()
     }
 }
 
-void MyPrintf(const char *fmt, ...);   // 0x004ab3b0
+#include "DebugHandling.h"
 
 cSoundOutput *gpSoundOutput = 0;   // 0x00653124
 
@@ -125,7 +125,7 @@ void cPS2SoundInterface::Initialise()
 
     cMemorySystem::GetMemorySys()->engineShutdown = 1;
     switch (m_quality) {
-    case 0:
+    case SOUND_QUALITY_BASIC:
         gpSoundOutput = new cSoundOutputBasic((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0) {
             m_noOutput = 1;
@@ -135,17 +135,17 @@ void cPS2SoundInterface::Initialise()
             }
         }
         break;
-    case 1:
+    case SOUND_QUALITY_STEREO:
         gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0)
-            SetQuality((SoundQuality)0);
+            SetQuality(SOUND_QUALITY_BASIC);
         break;
-    case 2:
+    case SOUND_QUALITY_3D:
         gpSoundOutput = new cSoundOutput3D((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0)
-            SetQuality((SoundQuality)1);
+            SetQuality(SOUND_QUALITY_STEREO);
         break;
-    case 3:
+    case SOUND_QUALITY_NONE:
         m_noOutput = 1;
         if (gpSoundOutput) {
             delete gpSoundOutput;
@@ -155,7 +155,7 @@ void cPS2SoundInterface::Initialise()
     default:
         gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0)
-            SetQuality((SoundQuality)0);
+            SetQuality(SOUND_QUALITY_BASIC);
         break;
     }
     cMemorySystem::GetMemorySys()->engineShutdown = 0;
@@ -1059,7 +1059,7 @@ void cPS2SoundInterface::Restore()
 {
     cMemorySystem::GetMemorySys()->engineShutdown = 1;
     switch (m_quality) {
-    case 0:
+    case SOUND_QUALITY_BASIC:
         gpSoundOutput = new cSoundOutputBasic((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0) {
             m_noOutput = 1;
@@ -1069,17 +1069,17 @@ void cPS2SoundInterface::Restore()
             }
         }
         break;
-    case 1:
+    case SOUND_QUALITY_STEREO:
         gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0)
-            SetQuality((SoundQuality)0);
+            SetQuality(SOUND_QUALITY_BASIC);
         break;
-    case 2:
+    case SOUND_QUALITY_3D:
         gpSoundOutput = new cSoundOutput3D((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0)
-            SetQuality((SoundQuality)1);
+            SetQuality(SOUND_QUALITY_STEREO);
         break;
-    case 3:
+    case SOUND_QUALITY_NONE:
         m_noOutput = 1;
         if (gpSoundOutput) {
             delete gpSoundOutput;
@@ -1089,7 +1089,7 @@ void cPS2SoundInterface::Restore()
     default:
         gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
         if (gpSoundOutput->m_status == 0)
-            SetQuality((SoundQuality)0);
+            SetQuality(SOUND_QUALITY_BASIC);
         break;
     }
     cMemorySystem::GetMemorySys()->engineShutdown = 0;

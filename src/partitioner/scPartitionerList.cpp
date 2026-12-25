@@ -98,7 +98,7 @@ void *scNodeBuffer::GetItem(int index)
 // scNodeBuffer::GetTag(scNodePtr*)  (OG 0x005074f0, 0x1d bytes) — node's index within the pool. [inferred]
 int scNodeBuffer::GetTag(scNodePtr *node)
 {
-    return node - pool;
+    return (int)(node - pool);
 }
 
 // scNodeBuffer::Delete(scNodePtr*&)  (OG 0x005074b0, 0x40 bytes) — unlink the node, push it onto the

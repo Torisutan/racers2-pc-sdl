@@ -672,13 +672,13 @@ void cSandyBonusGame::StateDrivingSolo(float dt)
 
 void cSandyBonusGame::LoadPickups()
 {
-    char name[16];
+    char name[24];
 
     m_numPickups = 0;
     // while (1), NOT for (;;): VC6 rotates the for(;;) form (forwarding the 0 into the first sprintf); the
     // OG keeps the unrotated loop with the jmp back to the top. PS2 0x316860 is a while(true).
     while (1) {
-        sprintf(name, "pickup%i", m_numPickups);
+        snprintf(name, sizeof(name), "pickup%i", m_numPickups);
         cObject *obj = cObject::GetcObject(String24(name), 0, 0);
         if (obj == 0)
             break;

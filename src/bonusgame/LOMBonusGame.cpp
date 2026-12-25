@@ -41,11 +41,7 @@ void cMarsBonusGame::Begin(int arg)
 void cMarsBonusGame::Restart()
 {
     cBonusGameManager::Restart();
-    if (f7c != 0) {
-        count = 10;
-    } else {
-        count = 10;
-    }
+    count = 10;
     f70 = 5;
     f64 = f68;
     f94 = 1;

@@ -231,11 +231,7 @@ void sLegoControllerMappings::MapController(cController *controller)
         controller->AddNewMapping(mapper);
     }
 
-    unsigned char pauseButton;
-    if (m_device == 1)
-        pauseButton = 1;
-    else if (m_device == 3)
-        pauseButton = 8;
+    unsigned char pauseButton = m_device == 1 ? 1 : 8;   // 1: keyboard, 3: controller; nothing else is used
     mapper.a = 9;
     mapper.d = pauseButton;
     mapper.type = 3;

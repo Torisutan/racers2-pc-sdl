@@ -435,8 +435,8 @@ int cStreamingMusic::DecodeBlock()
             delta[channel] = 16;
         if (nibble & 8)
             nibble -= 16;
-        int value = (sample[previous] * coefficients1[predictor[channel]]
-                   + sample[beforePrevious] * coefficients2[predictor[channel]] >> 8) + step * nibble;
+        int value = ((sample[previous] * coefficients1[predictor[channel]]
+                    + sample[beforePrevious] * coefficients2[predictor[channel]]) >> 8) + step * nibble;
         if (value > 32767)
             value = 32767;
         else if (value < -32768)

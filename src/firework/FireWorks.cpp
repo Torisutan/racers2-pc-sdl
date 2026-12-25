@@ -384,6 +384,7 @@ int cFireWork::Update()
         m_rocketPos = m_pos;
         m_rocketVel = speed;
         m_active++;
+        [[fallthrough]];
     case 2:
     case 3:
         if (m_active == 2) {
@@ -395,6 +396,7 @@ int cFireWork::Update()
         if (!(m_rocketVel.y < 0.0f))
             break;
         m_active++;
+        [[fallthrough]];
     case 4:
         switch (m_f2c) {
         case 1:
@@ -444,6 +446,7 @@ int cFireWork::Update()
             }
             break;
         }
+        [[fallthrough]];
     case 5:
         p = m_trail;
         for (i = 0; i < 256; i++, p++) {

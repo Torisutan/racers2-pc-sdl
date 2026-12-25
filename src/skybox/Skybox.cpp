@@ -75,7 +75,7 @@ void cSkyBox::InitialiseObject()
         cTexture *tex = gpRenderer->GetTexture(model->m_resources.GetTexture(texture));
         if (tex != 0) {
             char *name = tex->m_name;
-            int len = strlen(name);
+            int len = (int)strlen(name);
             name += len;
             if (len > 7) {
                 int side;

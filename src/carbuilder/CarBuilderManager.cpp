@@ -193,8 +193,6 @@ static const Vector ThreeDCameraCircleCentre(0.0f, 5.0f, 0.0f);         // 0x005
 static const Vector ThreeDCameraTargetOffset(0.0f, 2.0f, 0.0f);         // 0x005714c8  <- stub 0x00467670
 // Turning angles of the 3D camera. Names [inferred].
 static const float ThreeDCameraTurnRate = PI * 0.2f;             // 0x005715b8
-static const float ThreeDCameraTurnStep = PI * 0.1f;             // 0x005714ac
-static const float ThreeDCameraTwoTurns = PI * 4.0f;             // 0x005715f4
 static const Vector ThreeDCameraUpDir(0.0f, 1.0f, 0.0f);                // 0x005715d0  <- stub 0x00467730 [inferred binding]
 static const Vector CarDisplayCarPosition(0.0f, 1000.0f, -2000.0f);     // 0x005715e8  <- stub 0x00467760
 static const cRGBA CarBuilderAmbLightCol(100, 100, 100, 255);   // 0x005714b0  the builder's grey ambient light
@@ -812,8 +810,8 @@ struct cBricksLeftText { void SetText(const char *s, int a, int b); };   // cTex
 // bricks-left counter text string (@+0x88). Body-confirmed == PS2.
 void cCarBuilderManager::SetBricksLeftText()
 {
-    char buf[12];
-    sprintf(buf, "x%d", 0x14 - m_brickMgr->numActiveBricks);
+    char buf[16];
+    snprintf(buf, sizeof(buf), "x%d", 0x14 - m_brickMgr->numActiveBricks);
     m_texts[5]->SetText((unsigned char *)buf, 8, 0.0f);
 }
 
@@ -1419,13 +1417,10 @@ void cCarBuilderManager::BuildScrollingMenu()
         menu->AddItem(CarBuilderMenuItems[i], 1);
 
     cScrollingMenu::sInitScrollingMenuItem item;
-    int onlyWorld = -1;
     int world;
     for (world = 0; world < 5; world++) {
         int bit = 1 << world;
         if (bit & m_mode) {
-            if (m_mode != -1)
-                onlyWorld = world;
             int column = m_mode == -1 ? bit : 1;
             int first = FirstCarsPerWorld[world];
             int last = first + NumCarsPerWorld[world] - 1;
@@ -1475,7 +1470,6 @@ void cCarBuilderManager::BuildScrollingMenu()
             remainder[world] = numBricks[world] - groupSize[world] * numGroups[world];
         }
 
-        int numTicks[5] = { 0, 0, 0, 0, 0 };
         int left[5];
         int error[5];
         for (world = 0; world < 5; world++) {
@@ -1487,7 +1481,6 @@ void cCarBuilderManager::BuildScrollingMenu()
             }
         }
 
-        int tickIds[5];
         for (i = 0; i < numBlocks; i++) {
             int worlds = blocks->GetWorldMask(i) & m_mode;
             if (worlds) {
@@ -1521,18 +1514,6 @@ void cCarBuilderManager::BuildScrollingMenu()
                     if (ticks != 0 && type != 0) {
                         MakeTickMenuItem(brickType + 3, item);
                         menu->AddItem(item, ticks);
-                        for (world = 0; world < 5; world++) {
-                            if (ticks & (1 << world)) {
-                                int column = onlyWorld == -1 ? world : onlyWorld;
-                                numTicks[column]++;
-                                if (!(numTicks[column] & 1) || numTicks[column] == numGroups[column]) {
-                                    if (numTicks[column] == numGroups[column])
-                                        tickIds[world] = 1;
-                                    else
-                                        tickIds[world] = (numTicks[column] >> 1) + 1;
-                                }
-                            }
-                        }
                     }
                 }
             }

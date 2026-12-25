@@ -110,6 +110,7 @@ int cBattleManager::UpdateObject(float dt)
         }
         // the fight is on already
 
+        [[fallthrough]];
     case 3: {
         int numOut = 0;
         for (i = 0; i < gpRaceData->m_numRacers; i++) {
@@ -145,7 +146,7 @@ int cBattleManager::UpdateObject(float dt)
                     y = 0.75f;
                 gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x210, sPoint(0.5f, y), 0.8f);
             } else {
-                int me;
+                int me = 0;   // the port: unset in retail if nobody has won
                 for (i = 0; i < gpRaceData->m_numRacers; i++) {
                     if (gpRaceData->m_racers[i]->m_raceResult == 1)
                         me = i;
