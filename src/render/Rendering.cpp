@@ -42,6 +42,7 @@
 //        +0x3c s15 CreateDevice.
 // ============================================================================================
 
+#include "FloatBits.h"
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
 #include "PortableMaths.h"
 #include "StateHash.h"
@@ -316,8 +317,8 @@ void cPS2Renderer::SetProjectionMatrix(float scale, float fovX, float fovY, floa
 // (D3DRS_FOGSTART=36 / D3DRS_FOGEND=37, DWord-encoded floats) through the write-through cache.
 void cPS2Renderer::SetFogRange(float start, float end)
 {
-    SetRenderState(D3DRS_FOGSTART, *(DWord *)&start);
-    SetRenderState(D3DRS_FOGEND, *(DWord *)&end);
+    SetRenderState(D3DRS_FOGSTART, FloatBits(start));
+    SetRenderState(D3DRS_FOGEND, FloatBits(end));
 }
 
 // cPS2Renderer::SetZBuffer  (0x004dc7f0; PS2 name) -- enable/disable the depth
@@ -1297,7 +1298,7 @@ void cPS2Renderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
     SetTransparency(transparency);
     SetRenderState(D3DRS_ZWRITEENABLE, 0);
     renderSetupCache.ApplyStage(blends, 0);
-    if (*(int *)&overlay->angle != 0) {
+    if (FloatBits(overlay->angle) != 0) {
         float angle = -overlay->angle;
         float s = (float)Sin(angle);
         float c = (float)Cos(angle);
@@ -1769,7 +1770,7 @@ void cPS2Renderer::RenderParticle(cParticle &particle)
     const D3DMATRIX &toScreen = gMDRenderer.transforms.worldToScreen;
     screen.z = (position->x * toScreen._13 + toScreen._43 + position->y * toScreen._23) +
                (position->z * toScreen._33 + particle.m_depthBias);
-    if (*(int *)&screen.z < *(int *)&transforms.nearClipDistance)
+    if (FloatBits(screen.z) < FloatBits(transforms.nearClipDistance))
         return;
     screen.x = position->x * toScreen._11 + position->y * toScreen._21 + position->z * toScreen._31 + toScreen._41;
     screen.y = position->x * toScreen._12 + position->y * toScreen._22 + position->z * toScreen._32 + toScreen._42;
@@ -1781,11 +1782,11 @@ void cPS2Renderer::RenderParticle(cParticle &particle)
     float height = particle.m_f3c;
     width *= scale;
     height *= scale;
-    if (*(int *)&width < *(int *)&minSize)
+    if (FloatBits(width) < FloatBits(minSize))
         return;
     float limit = particle.m_size;
     limit *= viewportHalfSize.x;
-    if (*(int *)&width > *(int *)&limit) {
+    if (FloatBits(width) > FloatBits(limit)) {
         float ratio = limit / width;
         width *= ratio;
         height *= ratio;
@@ -1794,19 +1795,19 @@ void cPS2Renderer::RenderParticle(cParticle &particle)
     // Floats compared as integers, as long as they are not both negative.
     float right = screen.x + width;
     float edge = right;
-    if (*(int *)&edge <= *(int *)&viewportMin.x)
+    if (FloatBits(edge) <= FloatBits(viewportMin.x))
         return;
     float bottom = screen.y + height;
     edge = bottom;
-    if (*(int *)&edge <= *(int *)&viewportMin.y)
+    if (FloatBits(edge) <= FloatBits(viewportMin.y))
         return;
     float left = screen.x - width;
     edge = left;
-    if (*(int *)&edge >= *(int *)&viewportMax.x)
+    if (FloatBits(edge) >= FloatBits(viewportMax.x))
         return;
     float top = screen.y - height;
     edge = top;
-    if (*(int *)&edge >= *(int *)&viewportMax.y)
+    if (FloatBits(edge) >= FloatBits(viewportMax.y))
         return;
 
     sParticleVertex *vertices = AllocateParticleVertices();
@@ -1848,10 +1849,10 @@ void cPS2Renderer::RenderParticle(cParticle &particle)
 
     float rhw = 1.0f / screen.z;
     DWORD colour = *(DWORD *)&particle.m_tint;
-    *(DWord *)&vertices[0].u = *(DWord *)&vertices[2].u = *(DWord *)&particle.m_tex.m_uv[0].u;
-    *(DWord *)&vertices[0].v = *(DWord *)&vertices[1].v = *(DWord *)&particle.m_tex.m_uv[0].v;
-    *(DWord *)&vertices[1].u = *(DWord *)&vertices[3].u = *(DWord *)&particle.m_tex.m_uv[1].u;
-    *(DWord *)&vertices[2].v = *(DWord *)&vertices[3].v = *(DWord *)&particle.m_tex.m_uv[1].v;
+    vertices[0].u = vertices[2].u = particle.m_tex.m_uv[0].u;
+    vertices[0].v = vertices[1].v = particle.m_tex.m_uv[0].v;
+    vertices[1].u = vertices[3].u = particle.m_tex.m_uv[1].u;
+    vertices[2].v = vertices[3].v = particle.m_tex.m_uv[1].v;
     for (sParticleVertex *vertex = &vertices[3]; vertex >= vertices; vertex--) {
         vertex->z = screen.z;
         vertex->rhw = rhw;
@@ -1941,7 +1942,7 @@ void cPS2Renderer::ApplyMaterial(cRenderGroup &group)
         SetRenderState(D3DRS_COLORVERTEX, 0);
     }
     pDevice->SetMaterial(&currentMaterial);
-    SetRenderState(D3DRS_SPECULARENABLE, *(int *)&currentMaterial.Power == 0 ? 0 : specularEnabled);
+    SetRenderState(D3DRS_SPECULARENABLE, FloatBits(currentMaterial.Power) == 0 ? 0 : specularEnabled);
     SetTransparency(material->props.m_blendMode);
 }
 
@@ -1951,7 +1952,7 @@ void cPS2Renderer::ApplyMaterial(int index)
     cMaterial *material = GetMaterial(index);
     material->GetDeviceMaterial(&currentMaterial);
     pDevice->SetMaterial(&currentMaterial);
-    SetRenderState(D3DRS_SPECULARENABLE, *(int *)&currentMaterial.Power == 0 ? 0 : specularEnabled);
+    SetRenderState(D3DRS_SPECULARENABLE, FloatBits(currentMaterial.Power) == 0 ? 0 : specularEnabled);
     SetTransparency(material->props.m_blendMode);
 }
 

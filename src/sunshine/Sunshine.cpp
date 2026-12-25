@@ -1,3 +1,4 @@
+#include "FloatBits.h"
 #include "Sunshine.h"
 #include "Overlay.h"   // gOverlayManager (0x00655228, declared in its compiland header)
 #include "ArrayConstruct.h"
@@ -132,8 +133,8 @@ void cSunFlare::InitialiseObject()
 // The absolute value by clearing the sign bit, as in Wheel.cpp. [inferred]
 static inline float FloatAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 #define MAX(a, b) ((a) > (b) ? (a) : (b))   // [inferred] both values are worked out again after the compare
 

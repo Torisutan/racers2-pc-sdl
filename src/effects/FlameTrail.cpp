@@ -1,6 +1,7 @@
 // Flame Trail.cpp — cEffectFlameTrails (car flame-trail particle effect). PS2 twin Flame Trail.cpp /
 // cEffectFlameTrails. Backend base. Created by cEffectsManager::InitialiseObject (+0x88, new 0x4440).
 
+#include "FloatBits.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include <math.h>
 #include "FlameTrail.h"
@@ -92,9 +93,9 @@ int cEffectFlameTrails::Update()
         for (int j = 0; j < tr->m_count; j++) {
             float &width = tr->m_points[j].m_width;
             width -= dt;
-            if (*(unsigned int *)&width & 0x80000000)   // the sign bit: burnt out
+            if (FloatBits(width) & 0x80000000)   // the sign bit: burnt out
                 width = 0.0f;
-            alive |= *(int *)&width;
+            alive |= FloatBits(width);
         }
         if (alive == 0) {
             if (field4 > 1) {
@@ -433,8 +434,8 @@ void cEffectFlameTrails::ExtendTrail(Vector &pos, Vector &dir, int half, sFlameT
 // is what keeps the three normalised components stored on the PC.
 static inline float FlameFAbs(float x)   // [inferred]
 {
-    int i = *(int *)&x & 0x7fffffff;
-    return *(float *)&i;
+    int i = FloatBits(x) & 0x7fffffff;
+    return BitsToFloat(i);
 }
 
 int cEffectFlameTrails::IsFlameVertical(Vector d)

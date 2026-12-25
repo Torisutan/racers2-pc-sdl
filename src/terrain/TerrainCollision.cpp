@@ -5,6 +5,7 @@
 // Fields shared with cTerrain2 (see TerrainGeneric.cpp): +0x138/13c/140 axis scales,
 // +0x15c/160 grid dims, +0x16c min height, +0x170 max height.
 
+#include "FloatBits.h"
 #include "Maths.h"   // Vector - spine type (was a local POD copy; the OG Vector has ctors)
 #include "MathsConstants.h"
 #include "FloatToInt.h"
@@ -238,8 +239,8 @@ int cTerrain2::GetTerrainCoverage(const Vector &pos, float radius, int &minX, in
 // [inferred] fabs on the bits of the float, as the other collision files do it.
 static inline float SupportFAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // PC 0x004c4200, PAL 0x00310530.

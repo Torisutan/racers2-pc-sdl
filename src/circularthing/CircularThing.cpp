@@ -1,6 +1,7 @@
 // Circular Thing.cpp — cCircularThing (radial icon selector for the front-end menus). PS2 twin
 // Circular Thing.cpp / cCircularThing. Backend base. See include/CircularThing.h for the layout.
 
+#include "FloatBits.h"
 #include "CircularThing.h"
 #include "PortableMaths.h"
 #include <string.h>
@@ -54,8 +55,8 @@ static const sPoint CircularThingShadowOffsetMult(0.015f, 0.04f);  // 0x0055e620
 // The absolute value by clearing the sign bit, as in Menu.cpp and MenuItems.cpp. [inferred]
 static inline float FloatAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // cCircularThing::ReturnOverlays(int,int,int)  (OG 0x004126e0, 0x8b bytes; PS2 0x00317af0) — hand the

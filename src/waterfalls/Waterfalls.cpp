@@ -1,5 +1,6 @@
 // Waterfalls.cpp — cWaterFall / cSteamPoint object-registry factories. PS2 twin Waterfalls.cpp. Backend base.
 
+#include "FloatBits.h"
 #include "Camera.h"   // gCurrentCamera @0x00679ef0 + cCamera::GetZOrder 0x004ba370
 #include "PortableMaths.h"
 #include "Application.h"   // cApplication::GetApp() @0x0049a760 -- the canonical static getter
@@ -439,7 +440,7 @@ int cSteamPoint::UpdateObject(float dt)
                 colour.b = (unsigned char)((colour.b * scale) >> 8);
                 colour.a = (unsigned char)((colour.a * scale) >> 8);
             }
-            if ((*(unsigned int *)&size & 0x80000000) == 0 && age < m_lifeEnd) {
+            if ((FloatBits(size) & 0x80000000) == 0 && age < m_lifeEnd) {
                 if (moving == 1)
                     p->m_pos += p->m_vel;
                 p->m_tint = colour;
@@ -763,8 +764,8 @@ void cSteamPoint::UpdatePosAndOri()
 // is what an inline helper taken BY VALUE produces. Same idiom as CarFAbs in src/car/LegoCar.cpp.
 static inline float WFAbs(float f)
 {
-    int bits = *(int *)&f & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(f) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 #include <math.h>

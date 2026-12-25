@@ -1,6 +1,8 @@
 #ifndef LR2_POINT_H
 #define LR2_POINT_H
 
+#include "FloatBits.h"
+
 
 // sPoint — the engine's 2-float UI/overlay point (position, size, clip corner). PS2 oracle: appears
 // only as a parameter type (0 methods), e.g. cOverlay::SetPosition(const sPoint&) /
@@ -9,8 +11,8 @@
 // NetworkControl.h and Overlay.cpp; unified here.
 static inline float PointAbs(float value)   // [inferred]
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 struct sPoint {

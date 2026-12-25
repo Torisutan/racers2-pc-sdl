@@ -1,4 +1,5 @@
 
+#include "FloatBits.h"
 #include "FileData.h"
 #include "Object.h"   // cObject spine -- the real base methods (InitialiseObject 0x004a2f10 / ShutDownObject 0x004a2fe0)
 // TerrainGeneric.cpp — cTerrain2 (terrain subsystem, bulk). PS2 twin: Terrain Generic.cpp / cTerrain2 (LR2.MAP).
@@ -1571,8 +1572,8 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
 
 static inline float TerrainAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // [inferred] The same two tests as in Waterfalls.cpp (cSteamPoint's constructor); InitialiseObject 0x004c8ced expands them.

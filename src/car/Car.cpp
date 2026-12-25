@@ -1,5 +1,6 @@
 // Car.cpp — cCar. PS2 twin Car.cpp / cCar. Backend base.
 
+#include "FloatBits.h"
 #include "Car.h"
 #include "ControlData.h"
 #include "ControlInterface.h"
@@ -36,8 +37,8 @@
 // src/collision/ScOBBox.cpp): that keeps the original in eax and masks a copy in edx, as the OG does.
 static inline float CarFAbs(float x)
 {
-    int i = *(int *)&x & 0x7fffffff;
-    return *(float *)&i;
+    int i = FloatBits(x) & 0x7fffffff;
+    return BitsToFloat(i);
 }
 
 float cCar::GetEngineTorque(float f, float revs)

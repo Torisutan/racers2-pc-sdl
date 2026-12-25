@@ -1,6 +1,7 @@
 // Script Trigger Manager.cpp — cTriggerManager. PS2 twin Script Trigger Manager.cpp / cTriggerManager.
 // Backend base.
 
+#include "FloatBits.h"
 #include "ScriptTriggerManager.h"
 #include "PortableMaths.h"
 #include "InitCObject.h"      // sInitCObject
@@ -172,9 +173,9 @@ int cTriggerManager::UpdateObject(float dt)
         m_rippleClock = s;
 
         float t = (float)Sin(s * PI * 0.25f) * 0.05f;
-        int   b = *(int *)&t & 0x7fffffff;              // |t|, done on the bits
+        int   b = FloatBits(t) & 0x7fffffff;              // |t|, done on the bits
 
-        float a = *(float *)&b + m_ripplePhase;
+        float a = BitsToFloat(b) + m_ripplePhase;
         m_ripplePhase = a;
         if (a < 0.0f)
             m_ripplePhase = a + 1.0f;

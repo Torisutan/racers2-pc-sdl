@@ -10,6 +10,7 @@
 
 // The engine operator new (0x004a4190).
 
+#include "FloatBits.h"
 #include "File.h"           // cFile (the script file), FileAccessType
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->GetMemory/FreeMemory
 #include "MathsConstants.h"
@@ -248,8 +249,8 @@ void cEventList::KeywordSpinner()
 // |x| as the OG spells it: clear bit 31 of the float's own stack slot (`fabs()` would emit the x87 fabs).
 static inline float ScriptAbs(float v)
 {
-    int bits = *(int *)&v & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(v) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 

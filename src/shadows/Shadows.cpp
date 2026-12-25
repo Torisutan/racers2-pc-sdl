@@ -30,6 +30,7 @@
 typedef unsigned long DWord;
 
 // cRenderer god-object spine (this TU owns the shadow-list slice: terrainShadowList @+0x4c4).
+#include "FloatBits.h"
 #include "FileRecord.h"
 #include "Renderer.h"
 #include "MathsConstants.h"
@@ -78,8 +79,8 @@ static_assert(sizeof(sShadowEdge) == 0x24, "the table is read from the file as a
 
 static inline float ShadowAbs(float value)   // [inferred]
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 static inline int SameVector(const Vector &a, const Vector &b)   // [inferred]
@@ -376,11 +377,11 @@ void cModel::BuildShadowVolume(cRenderObject &object) const
             int start;
             for (sShadowEdge *edge = (sShadowEdge *)m_shadowInfo->m_edges; edge < end; edge++) {
                 int lit = 0;
-                if (!(*(unsigned int *)&Facing[edge->face[0]] & 0x80000000)) {
+                if (!(FloatBits(Facing[edge->face[0]]) & 0x80000000)) {
                     lit = 1;
                     start = edge->reversed[0];
                 }
-                if (edge->count == 2 && !(*(unsigned int *)&Facing[edge->face[1]] & 0x80000000)) {
+                if (edge->count == 2 && !(FloatBits(Facing[edge->face[1]]) & 0x80000000)) {
                     if (lit == 0) {
                         start = edge->reversed[1];
                         lit = 1;

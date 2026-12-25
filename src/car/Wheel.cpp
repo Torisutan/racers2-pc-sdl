@@ -1,5 +1,6 @@
 // Wheel.cpp — cWheel. PS2 twin Wheel.cpp / cWheel. Backend base.
 
+#include "FloatBits.h"
 #include "Wheel.h"
 #include "PortableMaths.h"
 #include "Car.h"
@@ -238,8 +239,8 @@ void cWheel::GetWheelDirection(Quaternion &direction, int relative)
 // PC 0x004cd3e0, PAL 0x002229c0. Advance the spring travel, steer, and wheel spin.
 static inline float WheelAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 void cWheel::MoveTheWheel(float length, float roadTorque)

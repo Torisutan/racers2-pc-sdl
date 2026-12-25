@@ -2,6 +2,7 @@
 // all found in scShape.cpp). PC cluster ~0x004f91f0-0x004f96xx, audited BY ADDRESS. scShape owns an scAABBtree
 // @+0, an scTerrain @+4, and two heap buffers @+8/@+0xc. Backend: base.
 
+#include "FloatBits.h"
 #include "scFileRead.h"    // scShape
 #include "ScSphere.h"
 #include "MathsConstants.h"
@@ -10,8 +11,8 @@
 // [inferred] PC clears the binary32 sign bit; PAL uses the scalar ABS operation.
 static inline float ShapeAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // PC 0x004fa2b0, PAL 0x00263420.

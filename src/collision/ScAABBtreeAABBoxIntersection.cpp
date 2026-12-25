@@ -1,5 +1,6 @@
 // scAABBtree AABBox Intersection.cpp - scAABBtree box and sphere queries. PC 0x00509a90-0x0050acff. Backend: base.
 
+#include "FloatBits.h"
 #include "scFileRead.h"    // scAABBtree
 #include "ScSphere.h"
 #include "MathsConstants.h"
@@ -7,8 +8,8 @@
 // [inferred] PC clears the binary32 sign bit; PAL uses the scalar ABS operation.
 static inline float TreeFAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // scAABBtree::Intersect(scOBox&, scColl&)  (OG 0x00509a90, 0x1b0 bytes; PS2 0x0036e860) -- gather the triangles near

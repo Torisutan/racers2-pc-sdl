@@ -1,6 +1,7 @@
 // Loading Screens.cpp — cLoadingScreensManager (loading-screen overlay/brick animation manager). PS2 twin
 // Loading Screens.cpp / cLoadingScreensManager. Backend base. See include/LoadingScreens.h for the anchor.
 
+#include "FloatBits.h"
 #include "Timing.h"
 #include "LoadingScreens.h"
 #include "Overlay.h"          // cOverlay::Free (0x4b2e00) — the overlay array elements
@@ -207,8 +208,8 @@ static inline float RandomRange(float low, float high)
 // [inferred] fabs on the bits of the float, as the OG does it (`and reg,7fffffffh`).
 static inline float BitAbs(float v)
 {
-    unsigned int bits = *(unsigned int *)&v & 0x7fffffff;
-    return *(float *)&bits;
+    unsigned int bits = FloatBits(v) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // cLoadingScreensManager::UpdateBricks(float)  (OG 0x00433aa0, 0x1a9; PS2 0x0036def0) -- a brick that has reached its target

@@ -26,7 +26,7 @@ static inline int ClipRayAxis(float position, float direction, float low, float 
     float t0 = ((low - position) / direction);
     float t1 = ((high - position) / direction);
     if (t0 > t1)
-        SwapFloats(t0, t1)
+        SwapFloats(t0, t1);
     if (t0 > farthest || t1 < nearest)
         return 0;
     if (t0 > nearest)

@@ -1,3 +1,4 @@
+#include "FloatBits.h"
 #include "LegoTerrain.h"
 #include "PortableMaths.h"
 // Lego Wheel.cpp - cLegoWheel. PS2 twin Lego Wheel.cpp / cLegoWheel. Backend base.
@@ -14,8 +15,8 @@
 
 static inline float LegoWheelAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // PC 0x0044c750, PAL 0x00354400. LEGO wheels take motor torque only with a live contact.

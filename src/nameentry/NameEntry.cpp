@@ -1,5 +1,6 @@
 // Name Entry.cpp — cNameEntry. PS2 twin Name Entry.cpp / cNameEntry. Backend base.
 
+#include "FloatBits.h"
 #include "NameEntry.h"
 #include "Overlay.h"        // cTextString (the char-grid cells @+0x104) + cOverlay (the special buttons @+0x1cc)
 #include "MathsConstants.h"
@@ -322,8 +323,8 @@ void cNameEntry::FindMenuItemBounds()
 // The absolute value by clearing the sign bit, as the helpers in Car.cpp and ScMesh.cpp do. [inferred]
 static inline float FloatAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // cNameEntry::Update(int&, const sEdgeControlData&)  (0x00424d70, PS2 0x00320650) -- move about the keys by mouse, by the

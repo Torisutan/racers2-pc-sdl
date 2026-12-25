@@ -1,5 +1,6 @@
 // Sea.cpp - cSea and its object-registry factory.
 
+#include "FloatBits.h"
 #include <math.h>
 #include "PortableMaths.h"
 #include "Sea.h"
@@ -296,7 +297,7 @@ void cSea::RenderGrid(cSeaGrid *g)
                         sHMapPoint *height = heights[j] + offset;
                         for (int column = halfColumns; column > 0; column--, height++) {
                             float depth = pos.y - f_228 * height->height;
-                            if (*(unsigned int *)&depth & 0x80000000)
+                            if (FloatBits(depth) & 0x80000000)
                                 packedColor.a = 0x40;
                             else if (depth > threshold2)
                                 packedColor.a = 0xff;

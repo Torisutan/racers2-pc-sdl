@@ -38,6 +38,7 @@
 //                               ^ 719 vs 2732 (ratio 0.26): size does NOT corroborate, arity/order do
 // ALL SIZES ABOVE ARE end_address-DERIVED, not adjacent-entry deltas.
 
+#include "FloatBits.h"
 #include "Maths.h"           // Vector
 #include "CollisionSystem.h" // scOBox (scSphere is forward-declared there, defined below)
 #include "MathsConstants.h"
@@ -139,8 +140,8 @@ void scOBox::FindMax(const Vector &dir, Vector *out) const
 // An in-place `*(int*)&f &= mask` collapses to `and dword ptr [esp],mask` and is 19 instructions short.
 static inline float OBoxFAbs(float f)
 {
-    int i = *(int *)&f & 0x7fffffff;
-    return *(float *)&i;
+    int i = FloatBits(f) & 0x7fffffff;
+    return BitsToFloat(i);
 }
 
 // Keep the contact that was just written, unless the list is full. [inferred]
@@ -154,7 +155,7 @@ static inline void AddContact()
 // The sign bit of a float. [inferred]
 static inline int IsNegative(float f)
 {
-    return *(unsigned int *)&f >> 31;
+    return (unsigned int)FloatBits(f) >> 31;
 }
 
 // scOBox::Intersect(scSphere&, int)  (OG 0x00505630, 0x481; PS2 0x0034e6a0) -- the contact of a sphere with the box.

@@ -1,3 +1,4 @@
+#include "FloatBits.h"
 #include "ScMesh.h"
 #include "ScSphere.h"
 #include "CollisionSystem.h"
@@ -169,14 +170,14 @@ int scTriangle::Intersect(const scSphere &sphere, float distance, scColl &coll) 
 // (0x0050c888..0x0050c89b, and eax,0x7fffffff) and compares against a float, not fabs()'s double.
 static inline float TriangleFAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // [inferred] The sign bit of a by-value copy (0x0050d7f3..0x0050d7fb).
 static inline int IsNegative(float value)
 {
-    return *(unsigned int *)&value & 0x80000000;
+    return FloatBits(value) & 0x80000000;
 }
 
 // scTriangle::FindMin(const Vector&) const  (PC 0x0050c390; LR2.MAP FindMin__10scTriangleCFRC6Vector, which the
@@ -469,15 +470,15 @@ int scTriangle::FastOverlap(const scOBox &box, sTriBoxOverlapData *data) const
         return 0;
     data++;
 
-    *(unsigned int *)&dot11 &= 0x7fffffff;
-    *(unsigned int *)&dot21 &= 0x7fffffff;
+    dot11 = BitsToFloat(FloatBits(dot11) & 0x7fffffff);
+    dot21 = BitsToFloat(FloatBits(dot21) & 0x7fffffff);
     Vector edge1(e1x, e1y, e1z);
     Vector edge2(e2x, e2y, e2z);
     if (data->SetEdgeAxis(axis0, edge1, extentY * dot21 + extentZ * dot11, corner, edge2))
         return 0;
     data++;
-    *(unsigned int *)&dot12 &= 0x7fffffff;
-    *(unsigned int *)&dot22 &= 0x7fffffff;
+    dot12 = BitsToFloat(FloatBits(dot12) & 0x7fffffff);
+    dot22 = BitsToFloat(FloatBits(dot22) & 0x7fffffff);
     if (data->SetEdgeAxis(axis0, edge2, extentY * dot22 + extentZ * dot12, corner, edge1))
         return 0;
     data++;
@@ -488,8 +489,8 @@ int scTriangle::FastOverlap(const scOBox &box, sTriBoxOverlapData *data) const
     if (data->SetEdgeAxis(axis0, edge3, extentY * dot23 + extentZ * dot13, corner, edge1))
         return 0;
     data++;
-    *(unsigned int *)&dot01 &= 0x7fffffff;
-    *(unsigned int *)&dot02 &= 0x7fffffff;
+    dot01 = BitsToFloat(FloatBits(dot01) & 0x7fffffff);
+    dot02 = BitsToFloat(FloatBits(dot02) & 0x7fffffff);
     if (data->SetEdgeAxis(axis1, edge1, extentX * dot21 + extentZ * dot01, corner, edge2))
         return 0;
     data++;

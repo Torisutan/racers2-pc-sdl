@@ -1,5 +1,6 @@
 // Weapon Slizer.cpp — cWeaponSlizer. PS2 twin Weapon Slizer.cpp / cWeaponSlizer. Backend base.
 
+#include "FloatBits.h"
 #include "InitSoundEffect.h"   // sInitSoundEffect -- the four preload descriptors
 #include "PortableMaths.h"
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
@@ -635,8 +636,8 @@ int cWeaponSlizer::UpdatePhysics()
 
 static inline float SensorAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // cWeaponSensor::PreventCollisionImpulse(cCollisionInfo*)  (OG 0x0048d6c0, 0x16a; PS2 0x002fd680) -- cMobilePhysics

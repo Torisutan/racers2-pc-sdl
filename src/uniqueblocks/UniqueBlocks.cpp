@@ -33,17 +33,16 @@ char gBrickDirNames[6][0x18] = { "CHASSIS", "SQUARE", "SLOPED", "WEIRD", "WINDOW
 //
 // The two bit-casts below are NOT that kind of workaround: `scale` and `offset` are genuinely floats in the
 // parsed record (ParseUniqueBricksLine writes SCA/OFF as floats), and AddName copies their BIT PATTERNS into
-// the record without touching the FPU -- the OG emits plain `mov` for all four fields. Reading them through
-// `*(const int*)&` is what expresses that, and it keeps the integer moves.
+// the record without touching the FPU -- the OG emits plain `mov` for all four fields.
 void cLegoUniqueBlocks::AddName(const sUniqueBlockDataFromUBFile& data)
 {
     int n = m_numBlocks;
     m_blocks[n].active = 0;
     memcpy(m_blocks[n].name.name, data.name, 0x80);
     m_blocks[n].type = data.dirIndex;
-    *(int *)&m_blocks[n].scale = *(const int*)&data.scale;
+    m_blocks[n].scale = data.scale;
     m_blocks[n].ori = data.ori;
-    *(int *)&m_blocks[n].offset = *(const int*)&data.offset;
+    m_blocks[n].offset = data.offset;
     m_blocks[n].worldMask = 0;
     m_numBlocks = m_numBlocks + 1;
 }

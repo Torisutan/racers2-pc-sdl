@@ -16,8 +16,12 @@ const float TWOPI = PI + PI;
 const float MPS_TO_MPH = 60.0f * 60.0f / 1609.0f;
 const float MPS_TO_KPH = 60.0f * 60.0f / 1000.0f;
 
-// Exchange two floats through their bits: the three xors in 0x004f8470 and in each axis of 0x0050ad60. A macro of three statements: as an
-// inline function or as one expression RayTriangleIntersect 0x004f8470 gets too small an inline budget [inferred, inlining evidence only].
-#define SwapFloats(a, b) { *(int *)&(a) ^= *(int *)&(b); *(int *)&(b) ^= *(int *)&(a); *(int *)&(a) ^= *(int *)&(b); }
+// The original exchanged them through their bits, with three xors (0x004f8470 and each axis of 0x0050ad60).
+inline void SwapFloats(float &a, float &b)
+{
+    const float old = a;
+    a = b;
+    b = old;
+}
 
 #endif

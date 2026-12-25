@@ -1,5 +1,6 @@
 // Lego Car.cpp — cLegoCar. PS2 twin Lego Car.cpp / cLegoCar. Backend base.
 
+#include "FloatBits.h"
 #include "LegoCar.h"
 #include "RenderGroup.h"   // ManageTextureAnimation model walk
 #include "CollisionSystem.h"   // cCollisionSystem::{FreeMemory,Delete,ChangeShell}, pCollisionSystem
@@ -906,8 +907,8 @@ void cLegoCar::PinkEffectRepair()
 // masked int; no helper spelling tried reproduces the FPU round trip.
 static inline float CarFAbs(float f)
 {
-    int i = *(int *)&f & 0x7fffffff;
-    return *(float *)&i;
+    int i = FloatBits(f) & 0x7fffffff;
+    return BitsToFloat(i);
 }
 
 
@@ -984,7 +985,7 @@ cCarShellManager::cCarShellManager()
     m_carShell   = 0;
     m_shellObj   = 0;
     m_shell      = 0;
-    *(int *)&m_shellSize = 0;     // integer zero store (`mov [esi+0x30],eax` with the shared xor'd eax)
+    m_shellSize = 0.0f;
 }
 
 void cCarShellManager::FatalIfInitialised() const

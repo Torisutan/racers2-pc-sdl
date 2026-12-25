@@ -35,7 +35,9 @@
 - [x] Bit fields in structures read from files (`sInitTerrain2`, `sPhysicalSurfaceProps`): big-endian compilers number the bits from
   the other end
 - [x] Memory sizes of arrays of pointers: the lists of all objects and the steam particles had 4 bytes for each
-- [ ] Floats read as integers (`include/FloatBits.h`), other accesses through a pointer of the wrong type, unaligned reads
+- [x] Floats read as integers go through `include/FloatBits.h`
+- [ ] Other accesses through a pointer of the wrong type (GCC lists them with `-Wstrict-aliasing=2`), unaligned reads, and numbers put
+  together from bytes in an order that depends on the computer: colours, smaller pictures of a texture, sounds
 - [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
 - [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed memory
 - [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers

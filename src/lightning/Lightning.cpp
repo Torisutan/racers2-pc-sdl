@@ -1,5 +1,6 @@
 // Lightning.cpp — the segmented lightning effect and its object factory.
 
+#include "FloatBits.h"
 #include "Lightning.h"
 #include "PortableMaths.h"
 #include "Camera.h"        // gCurrentCamera -> m_cullingPlanes (cCullingPlanes)
@@ -400,8 +401,8 @@ cClassRegistration *pRegisterLightning = &gRegisterLightning;   // 0x0054b974
 
 static inline float LightningAbs(float value)   // [inferred]
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // cLightningThread::Update()  (OG 0x004fce60, 0x598; PS2 0x00370f40) -- lay the bolt's points along the straight line from

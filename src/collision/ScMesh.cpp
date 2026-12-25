@@ -1,3 +1,4 @@
+#include "FloatBits.h"
 #include "ScMesh.h"
 #include "ScSphere.h"
 #include "MathsConstants.h"
@@ -48,8 +49,8 @@ void scMesh::Allocate(int nVerts, int nTris)
 // [inferred] The PC inlines a binary32 sign-bit clear for the plane test.
 static inline float MeshFAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // PC 0x004fb180, PAL 0x00261240. As below, for the triangles in `list` only.

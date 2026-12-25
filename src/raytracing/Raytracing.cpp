@@ -1,5 +1,6 @@
 // Raytracing.cpp -- grid walks along a line. Backend base.
 
+#include "FloatBits.h"
 #include "Raytracing.h"
 #include "FloatToInt.h"
 #include "MathsConstants.h"
@@ -8,8 +9,8 @@ static const float MinDirection = 0.001f;   // [inferred] name: a smaller step c
 
 inline float Absolute(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // PC 0x004f8470, PS2 0x002fee30 -- ray (pos, t * dir) against triangle (a, b, c). The plane's distance has to lie between
@@ -29,7 +30,7 @@ int RayTriangleIntersect(const Vector &pos, const Vector &dir, const Vector &a, 
     float value = a.DotProduct(normal);
     float plane = value;
     if (low > high)
-        SwapFloats(low, high)
+        SwapFloats(low, high);
     if (value >= low && value <= high) {
         Vector cross;
         cross.CrossProduct(dir, ab);
@@ -37,14 +38,14 @@ int RayTriangleIntersect(const Vector &pos, const Vector &dir, const Vector &a, 
         low = a.Dot(cross);
         high = c.Dot(cross);
         if (low > high)
-            SwapFloats(low, high)
+            SwapFloats(low, high);
         if (value >= low && value <= high) {
             cross.CrossProduct(dir, bc);
             value = pos.Dot(cross);
             low = b.Dot(cross);
             high = a.Dot(cross);
             if (low > high)
-                SwapFloats(low, high)
+                SwapFloats(low, high);
             if (value >= low && value <= high) {
                 Vector ca = a;
                 ca.x -= c.x;
@@ -55,7 +56,7 @@ int RayTriangleIntersect(const Vector &pos, const Vector &dir, const Vector &a, 
                 low = c.Dot(cross);
                 high = b.Dot(cross);
                 if (low > high)
-                    SwapFloats(low, high)
+                    SwapFloats(low, high);
                 if (value >= low && value <= high) {
                     float distance = plane - pos.Dot(normal);
                     float slope = dir.Dot(normal);

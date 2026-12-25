@@ -7,6 +7,7 @@
 // forced-texture @+0x1c4/+0x1c8, forced-material @+0x1cc.
 
 // cLegoRacer (flat) + cLegoRacerVT (primary-vtable placeholder view) — the spine types.
+#include "FloatBits.h"
 #include "LegoRacer.h"
 #include "FMemcpy.h"   // fmemcpy (GhostLapChecker copies the whole record buffer)
 #include "GameControl.h"    // g_controlInterface @0x0054a330 + cGameManager::UnassignController
@@ -901,8 +902,8 @@ int cLegoRacer::UpdateObject(float dt)
 // instruction instead, which is NOT what the bytes do.
 __inline float CamAbs(float v)
 {
-    int bits = *(int *)&v & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(v) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 

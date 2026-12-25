@@ -1,5 +1,6 @@
 // Shooting Stars.cpp — cShootingStars sky effect. PS2 twin Shooting Stars.cpp. Backend base.
 
+#include "FloatBits.h"
 #include "ShootingStars.h"
 #include "PortableMaths.h"
 #include "Camera.h"
@@ -166,7 +167,7 @@ int cShootingStars::UpdateObject(float dt)
         int i;
         cShootingStar *star;
         for (i = 0, star = buffer; i < init.numStars; i++, star++) {
-            if (~*(unsigned int *)&star->age & 0x80000000) {   // the sign bit clear: on its way
+            if (~FloatBits(star->age) & 0x80000000) {   // the sign bit clear: on its way
                 Vector velocity = direction;
                 star->age += cAtomPhysics::PhysicsDeltaMS;
                 if (star->age < 250.0f) {

@@ -19,6 +19,7 @@
 // Note GetMemorySys is a STATIC MEMBER, not a free function, and Alloc's real name/signature is
 // GetMemoryHigh(unsigned, char *). Collapsed 2026-07-30 (alias closure).
 
+#include "FloatBits.h"
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
 #include "RenderGroup.h"   // cRenderGroup spine (this TU is its PS2 home; def moved to the shared header)
 #include "RenderObject.h"  // canonical cBoundingBox
@@ -371,8 +372,8 @@ void cModelResources::Reset()
 // Absolute value of a float with its sign bit masked off. Name [inferred].
 static inline float ModelsAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // Two vectors equal within 0.0001. Name [inferred]; expanded in CopyWithOffset with a zero vector on the left, which is
@@ -1083,7 +1084,7 @@ void cModel::Render(cRenderObject &obj)
 
 // [inferred names] What a render object says about its fade; both builds test the word, not the float.
 static inline float GetFadeAmount(const cRenderObject &object) { return object.m_fadeAmount; }
-static inline int IsFading(const cRenderObject &object) { return *(const int *)&object.m_fadeAmount != 0; }
+static inline int IsFading(const cRenderObject &object) { return FloatBits(object.m_fadeAmount) != 0; }
 // [inferred] The matching getter of cRenderGroup::SetMaterial. cRenderer::RenderLink 0x004bda20 and cModel::RenderDirectly
 // 0x004a7510 both need it as a function that returns the short: only then the material gets its register before the object.
 static inline short GetMaterialIndex(const cRenderGroup &group) { return (short)group.f4; }

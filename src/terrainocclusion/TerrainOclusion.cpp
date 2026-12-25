@@ -14,6 +14,7 @@
 // only the .cpp basename resolves to a compiland, six files include the header, and the goldens are
 // addressed under src/terrainocclusion/goldens/. Renaming either would cost real edits to fix nothing.
 
+#include "FloatBits.h"
 #include "TerrainOcclusion.h"
 #include "Point.h"
 #include "Raytracing.h"   // RayTriangleIntersect 0x004f8470 (RayIntersectCell)
@@ -64,8 +65,8 @@ static int                   Occluded;            // 0x0067ba68
 // [inferred] The same tests as in Terrain Generic.cpp and Waterfalls.cpp; the constructor expands them at 0x004d3088.
 static inline float OcclusionAbs(float value)
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 static inline int SameVector(const Vector &a, const Vector &b)

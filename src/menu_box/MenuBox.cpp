@@ -1,6 +1,7 @@
 // Menu Box.cpp — cMenuBoxManager (fixed bank of 6 cMenuBox widgets). PS2 oracle: Menu Box.cpp.
 // See include/MenuBox.h for layout/anchors. Backend base.
 
+#include "FloatBits.h"
 #include <string.h>
 #include "MenuBox.h"
 #include "Overlay.h"         // sOverlayProps + cOverlay + cBGRA + cOverlayManager::GetOverlay (0x4b33b0)
@@ -761,8 +762,8 @@ void cMenuBox::SetUpMenuBoxOverlays(int style, const sPoint &centre, const sPoin
 // The absolute value by clearing the sign bit, as the helpers in Car.cpp and ScMesh.cpp do. [inferred]
 static inline float FloatAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 
 // cMenuBox::Update(float)  (0x00418280, PS2 0x00318f30) -- start an animation when the framed menu changes or the framed

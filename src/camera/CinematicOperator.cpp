@@ -4,6 +4,7 @@
 // sCinematicShot is an embedded member at +0x1c; every field is a named member -- no offset casts left;
 // DoFirstPersonView's gap G2 closed 2026-12-05).
 
+#include "FloatBits.h"
 #include "CinematicOperator.h"   // cCinematicOperator / sCinematicShot (+ Maths, MobilePhysics, Camera,
 #include "PortableMaths.h"
                                   // CinematicCamera, CinematicSpline)
@@ -655,8 +656,8 @@ static inline bool ComponentsDiffer(float first, float second)
 // The sign bit is cleared through an int, the CarFAbs shape of Car.cpp. Both names [inferred].
 static inline float TargetFAbs(float x)
 {
-    int i = *(int *)&x & 0x7fffffff;
-    return *(float *)&i;
+    int i = FloatBits(x) & 0x7fffffff;
+    return BitsToFloat(i);
 }
 
 static inline bool TargetComponentsDiffer(float first, float second)

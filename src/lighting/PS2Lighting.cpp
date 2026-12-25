@@ -21,6 +21,7 @@
 //
 // The golden that lived here moved with the code and was re-blessed under the corrected mangled name.
 
+#include "FloatBits.h"
 #include "PS2Renderer.h"  // gMDRenderer (0x0058b140): pDevice @+0x7b0, the sPCLight pool @+0xc6290
 #include "Lighting.h"
 #include <float.h>
@@ -93,8 +94,8 @@ void cPS2Renderer::ReleaseLight(unsigned int id)
 
 static inline float LightingAbs(float value)   // [inferred]
 {
-    int bits = *(int *)&value & 0x7fffffff;
-    return *(float *)&bits;
+    int bits = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(bits);
 }
 
 // [inferred] name. The zero vector on the left gives 0 - x, as in cRenderGroup::CopyWithOffset 0x004a9300.

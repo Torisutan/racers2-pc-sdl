@@ -2,6 +2,7 @@
 // PS2 oracle: Control Generic.cpp (LR2.MAP). Backend sp5/8966 /O2.
 // See include/ControlGeneric.h for the PC cluster map + how the TU was located.
 
+#include "FloatBits.h"
 #include "ControlGeneric.h"
 #include "Timing.h"
 #include "MemorySystem.h"
@@ -481,8 +482,8 @@ void cControlInterface::SetPaused(int paused)
 // The absolute value by clearing the sign bit, as in Menu.cpp and MenuBox.cpp. [inferred]
 static inline float FloatAbs(float value)
 {
-    int magnitude = *(int *)&value & 0x7fffffff;
-    return *(float *)&magnitude;
+    int magnitude = FloatBits(value) & 0x7fffffff;
+    return BitsToFloat(magnitude);
 }
 // [inferred] The ramps below stop at a limit.
 static inline float FloatMin(float a, float b) { return a < b ? a : b; }
