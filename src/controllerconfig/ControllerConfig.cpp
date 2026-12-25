@@ -84,7 +84,6 @@ static sButtonString KeyboardLookupTable[256] = {   // 0x0055ed50
     sButtonString("", -1), sButtonString("", -1), sButtonString("", -1), sButtonString("", -1)
 };
 
-void operator delete(void *p);   // 0x004a41b0
 
 // cControllerConfig::HasOtherPlayerAlreadyMappedThisButton(int, int, eDeviceType) const  (OG 0x00416aa0,
 // 0x5c bytes; PS2 0x32aff0) — unless the device is the sentinel type 3, scan the two player banks of the live
@@ -434,7 +433,7 @@ int cControllerConfig::Update(int &result, const sEdgeControlData &ec)
         }
 
         if (HasOtherPlayerAlreadyMappedThisButton(button, axis, device) == 0 && button < count
-            && button != gTheGameManager.m_secondaryMgr->m_controls->GetPauseButton(device)) {
+            && button != (int)gTheGameManager.m_secondaryMgr->m_controls->GetPauseButton(device)) {
             int option = m_i178;
             int first;
             sLegoControllerMappings::sMapping *mappings;

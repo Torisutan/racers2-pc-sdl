@@ -40,8 +40,6 @@
 #include "MathsConstants.h"
 
 cNetworkManager *gpNetworkManager = &NetworkManager;   // 0x00549fbc
-#pragma intrinsic(strlen)   // the OG inlines strlen as repne scasb
-#pragma intrinsic(strcpy)   // and the strlen + rep-movs copy
 
 cNetworkManager NetworkManager;   // 0x00654768
 

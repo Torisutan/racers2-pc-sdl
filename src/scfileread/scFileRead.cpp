@@ -1,98 +1,261 @@
-// scFile Read.cpp — cCollisionShell binary reader (PS2 twin scFile Read.cpp). Backend base.
+// scFile Read.cpp — the collision shells of the model files.
+//
+// Retail reads the COLD chunk of a model as it is and turns the offsets in it into pointers (cCollisionShell::Read 0x004fa8f0,
+// scShape::Read 0x004fa930, scAABBtree::Read 0x004fa9a0, scMesh::Read 0x004faa90, scTerrain::Read 0x004fad30,
+// scTriangle::ResetIndices 0x004fa9e0, scChilds::Read 0x004fa790). That only works with 32-bit pointers in little-endian
+// memory, so the port reads the chunk number by number and lays the shell out anew in one block.
 
 #include "scFileRead.h"
-#include "MathsConstants.h"
-// scMesh::Read is the shared sub-reader both scShape children forward into (scAABBtree at +8,
-// scTerrain at +4). Included HERE rather than from scFileRead.h so the header's closure -- and
-// therefore the gate blast radius -- stays exactly as it was.
+#include "FileData.h"
 #include "ScMesh.h"
-#include "ScSphere.h"   // scSphere (0x14) -- scShape::Read publishes the sphere array
+#include "ScSphere.h"
 
-// scChilds -- the hierarchy node at cCollisionShell+0x38. TU-LOCAL VIEW, declaration only:
-// [declared-only] the definition of Read lives in src/collision/ScHierarchy.cpp, the compiland
-// LR2.MAP owns it to. Renamed from cCollisionShell::LinkChildren at t1241 -- see that file.
-// scChilds: include/CollisionSystem.h (03.12.2026).
+#include <new>
 
-// cCollisionShell::Read(char*)  (OG 0x004fa8f0, 0x35) -- clear buf+0x4c; bail (return 0) unless the shell's tag
-// (@+0) is 0x82; else read the shape (sub-reader @+0x4) from buf+0x50, then link the children (@+0x38) over the
-// returned cursor.
-int cCollisionShell::Read(char *buf)
+// The sizes in the file.
+enum {
+    FILE_TREE_SIZE = 0x100,
+    FILE_TERRAIN_SIZE = 0x14,
+    FILE_VERTEX_SIZE = 0x18
+};
+
+static Vector ReadVector(cFileReader &file)
 {
-    // The buffer is a serialized cCollisionShell image: clear its +0x4c slot, read the shape past the
-    // 0x50-byte header.
-    ((cCollisionShell *)buf)->m_unk4c = 0;
-    if (m_type != 0x82)
+    const float x = file.Float();
+    const float y = file.Float();
+    const float z = file.Float();
+    return Vector(x, y, z);
+}
+
+// The four words of a mesh. The two addresses are those of the program that wrote the file; the one of the vertices is the
+// base of the corners of the triangles.
+struct sFileMesh {
+    uint32_t vertices;
+    int      numVertices;
+    int      numTriangles;
+
+    void Read(cFileReader &file)
+    {
+        file.Skip(4);
+        vertices = file.Unsigned();
+        numVertices = file.Int();
+        numTriangles = file.Int();
+    }
+};
+
+// The triangles and vertices of a mesh, after the block in which its four words are.
+static void ReadMesh(cFileReader &file, cBlockLayout &layout, const sFileMesh &header, scMesh *mesh)
+{
+    if (header.numTriangles < 0 || header.numVertices < 0) {
+        file.failed = true;
+        return;
+    }
+    scTriangle *triangles = layout.Take<scTriangle>(header.numTriangles);
+    scVertex *vertices = layout.Take<scVertex>(header.numVertices);
+    for (int i = 0; i < header.numTriangles && !file.failed; i++) {
+        uint32_t corner[3];
+        for (int k = 0; k < 3; k++) {
+            corner[k] = (file.Unsigned() - header.vertices) / FILE_VERTEX_SIZE;
+            if (corner[k] >= (uint32_t)header.numVertices)
+                file.failed = true;
+        }
+        const Vector normal = ReadVector(file);
+        const float planeK = file.Float();
+        if (triangles != 0 && !file.failed) {
+            scTriangle *triangle = new (&triangles[i]) scTriangle;
+            triangle->v0 = &vertices[corner[0]];
+            triangle->v1 = &vertices[corner[1]];
+            triangle->v2 = &vertices[corner[2]];
+            triangle->normal = normal;
+            triangle->planeK = planeK;
+        }
+    }
+    for (int i = 0; i < header.numVertices && !file.failed; i++) {
+        const Vector a = ReadVector(file);
+        const Vector b = ReadVector(file);
+        if (vertices != 0)
+            new (&vertices[i]) scVertex(a, b);
+    }
+    if (mesh != 0) {
+        mesh->m_triangles = triangles;
+        mesh->m_vertices = vertices;
+        mesh->m_numTriangles = header.numTriangles;
+        mesh->m_numVertices = header.numVertices;
+    }
+}
+
+struct sFileTree {
+    int       numNodes;
+    sFileMesh mesh;
+
+    void Read(cFileReader &file, scAABBtree *tree)
+    {
+        file.Skip(4);
+        numNodes = file.Int();
+        mesh.Read(file);
+        const Vector centre = ReadVector(file);
+        const Vector halfSize = ReadVector(file);
+        file.Skip(FILE_TREE_SIZE - 0x30);   // what follows is worked out again (GetSubdivisionInfo)
+        if (tree != 0) {
+            tree->m_box.m_centre = centre;
+            tree->m_box.m_halfSize = halfSize;
+        }
+    }
+};
+
+static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
+{
+    if (file.Int() != 0x82) {
+        file.failed = true;
         return 0;
-    int r = m_shape.Read((int)(buf + sizeof(cCollisionShell)));
-    return m_childs.Read(r);
+    }
+    cCollisionShell *shell = layout.Take<cCollisionShell>(1);
+    if (shell != 0)
+        new (shell) cCollisionShell;
+
+    const bool hasTree = file.Unsigned() != 0;
+    const bool hasTerrain = file.Unsigned() != 0;
+    file.Skip(8);
+    const int numSpheres = file.Int();
+    const int numBoxes = file.Int();
+    const float radius = file.Float();
+    const Vector low = ReadVector(file);
+    const Vector high = ReadVector(file);
+    file.Skip(8);
+    const int numPhysics = file.Int();
+    file.Skip(4);
+    const int numShells = file.Int();
+    file.Skip(4);
+    if (numSpheres < 0 || numBoxes < 0 || numPhysics < 0 || numShells < 0)
+        file.failed = true;
+    if (file.failed)
+        return 0;
+
+    scAABBtree *tree = hasTree ? layout.Take<scAABBtree>(1) : 0;
+    scTerrain *terrain = hasTerrain ? layout.Take<scTerrain>(1) : 0;
+    if (tree != 0)
+        new (tree) scAABBtree;
+    if (terrain != 0)
+        new (terrain) scTerrain;
+    sFileTree treeHeader;
+    sFileMesh terrainHeader;
+    if (hasTree)
+        treeHeader.Read(file, tree);
+    if (hasTerrain) {
+        file.Skip(FILE_TERRAIN_SIZE - 0x10);
+        terrainHeader.Read(file);
+    }
+
+    scSphere *spheres = layout.Take<scSphere>(numSpheres);
+    for (int i = 0; i < numSpheres && !file.failed; i++) {
+        const Vector centre = ReadVector(file);
+        const float size = file.Float();
+        const float squared = file.Float();
+        if (spheres != 0) {
+            scSphere *sphere = new (&spheres[i]) scSphere;
+            sphere->centre = centre;
+            sphere->radius = size;
+            sphere->radiusSquared = squared;
+        }
+    }
+    scOBox *boxes = layout.Take<scOBox>(numBoxes);
+    for (int i = 0; i < numBoxes && !file.failed; i++) {
+        Vector part[5];
+        for (int k = 0; k < 5; k++)
+            part[k] = ReadVector(file);
+        if (boxes != 0) {
+            scOBox *box = new (&boxes[i]) scOBox;
+            box->m_centre = part[0];
+            for (int k = 0; k < 3; k++)
+                box->m_axis[k] = part[1 + k];
+            box->m_halfExtent = part[4];
+        }
+    }
+
+    if (hasTree) {
+        if (treeHeader.numNodes < 0) {
+            file.failed = true;
+            return 0;
+        }
+        unsigned short *nodes = layout.Take<unsigned short>(treeHeader.numNodes);
+        for (int i = 0; i < treeHeader.numNodes && !file.failed; i++) {
+            const uint16_t node = file.Word();
+            if (nodes != 0)
+                nodes[i] = node;
+        }
+        if (tree != 0) {
+            tree->m_nodes = nodes;
+            tree->m_numNodes = treeHeader.numNodes;
+        }
+        ReadMesh(file, layout, treeHeader.mesh, tree != 0 ? &tree->m_mesh : 0);
+        if (tree != 0)
+            tree->GetSubdivisionInfo();
+    }
+    if (hasTerrain)
+        ReadMesh(file, layout, terrainHeader, terrain != 0 ? &terrain->m_mesh : 0);
+
+    if (shell != 0) {
+        shell->m_shape.m_tree = tree;
+        shell->m_shape.m_terrain = terrain;
+        shell->m_shape.m_spheres = spheres;
+        shell->m_shape.m_boxes = boxes;
+        shell->m_shape.m_numSpheres = numSpheres;
+        shell->m_shape.m_numBoxes = numBoxes;
+        shell->m_bound.radius = radius;
+        shell->m_bound.min = low;
+        shell->m_bound.max = high;
+        shell->m_childs.m_numPhysics = numPhysics;
+        shell->m_childs.m_numShells = numShells;
+    }
+    if (numShells == 0)
+        return shell;
+
+    scPhysics *physics = layout.Take<scPhysics>(numPhysics);
+    for (int i = 0; i < numPhysics && !file.failed; i++) {
+        const Vector position = ReadVector(file);
+        Matrix rotation;
+        for (int k = 0; k < 9; k++)
+            rotation.m[k] = file.Float();
+        if (physics != 0) {
+            scPhysics *entry = new (&physics[i]) scPhysics;
+            entry->pos = position;
+            entry->mat = rotation;
+        }
+    }
+    int *index = layout.Take<int>(numPhysics);
+    for (int i = 0; i < numPhysics && !file.failed; i++) {
+        const int child = file.Int();
+        if (child < 0 || child >= numShells)
+            file.failed = true;
+        if (index != 0)
+            index[i] = child;
+    }
+    cCollisionShell **shells = layout.Take<cCollisionShell *>(numShells);
+    file.Skip(4 * (size_t)numShells);
+    for (int i = 0; i < numShells && !file.failed; i++) {
+        cCollisionShell *child = ReadShell(file, layout);
+        if (shells != 0)
+            shells[i] = child;
+    }
+    if (shell != 0) {
+        shell->m_childs.m_physics = physics;
+        shell->m_childs.m_index = index;
+        shell->m_childs.m_shells = shells;
+    }
+    return shell;
 }
 
-
-int scShape::Read(int cursor)
+// The shell of a COLD chunk in one block from the high heap, or 0 if the chunk is damaged. `size` is the size of the block.
+cCollisionShell *cCollisionShell::Read(const void *chunk, int chunkSize, unsigned int &size)
 {
-    if (m_tree != 0) { m_tree = (scAABBtree *)cursor; cursor += 0x100; }
-    if (m_terrain != 0) { m_terrain = (scTerrain *)cursor; cursor += 0x14; }
-    m_spheres = m_numSpheres != 0 ? (scSphere *)cursor : 0;
-    cursor = cursor + m_numSpheres * sizeof(scSphere);
-    m_boxes = m_numBoxes != 0 ? (scOBox *)cursor : 0;
-    cursor = cursor + m_numBoxes * sizeof(scOBox);
-    if (m_tree != 0) cursor = m_tree->Read(cursor);
-    if (m_terrain != 0)
-        cursor = m_terrain->Read(cursor);
-    return cursor;
-}
-
-// scAABBtree::Read(char*)  (OG 0x004fa9a0, 0x31; PS2 0x00268d60, 0x64) -- publish the node array over the
-// cursor when the node count (@+4) is non-zero, hand the advanced cursor to the owned scMesh (@+8), then
-// recompute the subdivision info. Returns the mesh's cursor, NOT the tree's: the OG parks the mesh result
-// in edi across the GetSubdivisionInfo call and returns that.
-int scAABBtree::Read(int cursor)
-{
-    int n = m_numNodes;
-    m_nodes = n != 0 ? (unsigned short *)cursor : 0;
-    int r = m_mesh.Read(cursor + n * sizeof(unsigned short));
-    GetSubdivisionInfo();
-    return r;
-}
-
-
-// scMesh::Read(char*)  (OG 0x004faa90, 0x44; PS2 0x00268dd0, 0x138) -- publish the mesh's two arrays over
-// the cursor: triangles (count @+0xc, stride 0x1c) at @+0, then vertices (count @+8, stride 0x18) at @+4.
-// Each pointer is stored only when its count is non-zero, otherwise 0. Before overwriting the vertex
-// pointer it grabs the OLD one and hands it to ResetTriangleIndices, which is what lets every triangle
-// rebase its three vertex pointers from the old base onto the new one. Returns the cursor past both arrays.
-int scMesh::Read(int cursor)
-{
-    m_triangles = m_numTriangles ? (scTriangle *)cursor : 0;
-    cursor += m_numTriangles * sizeof(scTriangle);
-    scVertex *old = m_vertices;
-    m_vertices = m_numVertices ? (scVertex *)cursor : 0;
-    int vertexBytes = m_numVertices * sizeof(scVertex);
-    ResetTriangleIndices(old);
-    return cursor + vertexBytes;
-}
-
-// scMesh::ResetTriangleIndices(scVertex*)  (OG 0x004faa50, 0x37) -- walk the triangle array @+0 (count
-// @+0xc, stride 0x1c) and let every triangle rebase its three vertex pointers from the OLD vertex base,
-// passed in, onto the NEW one that scMesh::Read has just written to @+4. Named from the oracle's
-// ADDRESS-LESS symbol list (ResetTriangleIndices__6scMeshFP8scVertex, scFile Read.cpp): the PS2 inlined
-// it, so it has no call-tree node, and its single scVertex* argument matches the OG ret 4.
-void scMesh::ResetTriangleIndices(scVertex *oldBase)
-{
-    for (int i = 0; i < m_numTriangles; i++)
-        m_triangles[i].ResetIndices(m_vertices, oldBase);
-}
-
-// scTriangle::ResetIndices(scVertex*, scVertex*)  (OG 0x004fa9e0, 0x6a) -- a triangle stores its three
-// corners as POINTERS into the mesh's vertex array (@+0/+4/+8). After a load moves that array, each
-// pointer is converted back to an index against the old base and re-formed against the new one. The OG
-// spells that as three copies of the same delta-divide-remultiply, which is what real pointer arithmetic
-// on a 0x18-byte type compiles to: the 0x2aaaaaab reciprocal plus `sar edx,2` is a signed divide by 0x18,
-// and `lea edx,[edx+edx*2]` + `lea eax,[base+edx*8]` is the multiply back.
-void scTriangle::ResetIndices(scVertex *newBase, scVertex *oldBase)
-{
-    scVertex **v = (scVertex **)this;
-    v[0] = newBase + (v[0] - oldBase);
-    v[1] = newBase + (v[1] - oldBase);
-    v[2] = newBase + (v[2] - oldBase);
+    size = 0;
+    cFileReader count(chunk, chunkSize);
+    cBlockLayout layout;
+    ReadShell(count, layout);
+    if (count.failed)
+        return 0;
+    cBlockLayout filled(cMemorySystem::GetMemorySys()->GetMemoryHigh((unsigned int)layout.used, "New Collision Data"));
+    cFileReader file(chunk, chunkSize);
+    size = (unsigned int)layout.used;
+    return ReadShell(file, filled);
 }

@@ -29,8 +29,6 @@ cInputManager *g_inputManager = &g_theInputManager;   // 0x00549e80
 
 static HRESULT gInputLastHR;   // 0x00653114  result of the last DirectInput call
 #include <string.h>
-#pragma intrinsic(memset)
-#pragma intrinsic(strcpy)
 
 // Turns force feedback on or off on every device that has it. (OG 0x004af000)
 int cInputManager::Reset(int mode)
@@ -126,7 +124,7 @@ int cInputManager::Initialise()
     // shape that could NOT stay metric-neutral: __imp__SetActiveWindow@4 joins the 21 Win32 imports the
     // tree already carries unresolved (its sibling __imp__SetForegroundWindow@4 is one of them), which
     // is how imports are accounted here -- see docs/ai/imports.md.
-    if (!CmdLine_HasArg((char *)"/background"))
+    if (!CmdLine_HasArg("/background"))
         SetActiveWindow((HWND)PlatformNativeWindow());
 
     IDirectInput8 **ppdi = &di;

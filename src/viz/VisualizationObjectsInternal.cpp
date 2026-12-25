@@ -56,8 +56,6 @@ int vzConeInum = 0;   // 0x006fc184
 // VizCubeGeneric(Vector*,int&,unsigned short*,int&)  (OG 0x00501e70, 0x17f; PS2 twin VizCubeGeneric)
 // PS2 shape: a function-local static table of the 8 unit-cube corners (guarded dynamic init: Vector has
 // a ctor) and a constant 36-entry index table, both copied out.
-// The copy of the index table is inline assembly (this one only): the count goes through its frame slot, and the
-// `rep movsd` has no guard and no byte tail. memcpy adds the tail, a copy loop stays a loop or gets a guard.
 int VizCubeGeneric(Vector *v, int &numVerts, unsigned short *indices, int &numIndices)
 {
     static Vector V[8] = {                              // 0x006fb838
@@ -74,13 +72,8 @@ int VizCubeGeneric(Vector *v, int &numVerts, unsigned short *indices, int &numIn
     numVerts = 8;
     for (int i = 0; i < numVerts; i++)
         v[i] = V[i];
-    int count = numIndices / 2;     // two indices per dword
-    __asm {
-        mov   ecx, count
-        mov   edi, indices
-        mov   esi, offset I
-        rep   movsd
-    }
+    for (int j = 0; j < numIndices; j++)
+        indices[j] = I[j];
     return 1;
 }
 

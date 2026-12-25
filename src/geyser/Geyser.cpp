@@ -231,7 +231,7 @@ void cGeyserObject::Render()
         // gpRenderer for the DrawBatch dispatch. Written as one nested expression MSVC hoists the
         // `device`/vtable load above the inner call (13 control-flow diffs).
         int v = gpRenderer->GetZOrder(&m_pos);
-        gpRenderer->device->DrawBatch(4, 0, this, v);
+        gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, v);
     }
 }
 

@@ -98,8 +98,7 @@ void cSplineSkeleton::SetSplineAndSkeleton(cSpline *spline, cSkeleton *skel)
     m_splineLength = v;
 }
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cRegisterSplineSkeleton::MakeGameObj(int, void*)  (OG 0x004d6a00, 0x25 bytes; PS2 0x002c69d0) - allocate a
 // cSplineSkeleton (0xc0) and construct it from the init blob; null on alloc fail. Body-confirmed vs PS2
@@ -154,7 +153,7 @@ int cRegisterSplineSkeleton::ConvertInitDataToNewFormat(void *data, unsigned int
 // whose slot 1 is MakeGameObj 0x004d6a00 and slot 3 ConvertInitDataToNewFormat 0x004d6a30).
 
 inline cRegisterSplineSkeleton::cRegisterSplineSkeleton()
-    : cClassRegistration((char *)"cSplineSkeleton")
+    : cClassRegistration("cSplineSkeleton")
 {
 }
 

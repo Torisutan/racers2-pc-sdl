@@ -89,6 +89,7 @@ struct cBitmap {
 // Mip-map settings of an image, kept in its .BIF text file and behind the header of a .MIP file. The four
 // texts ReadBitmapInfo 0x004da9f0 looks up name the fields. [inferred] names.
 struct sBitmapInfo {
+    enum { MAGIC = 'A' | 'I' << 8 | 'F' << 16 | '1' << 24 };
     int m_magic;                  // +0x00  'AIF1'
     int m_mipMaps;                // +0x04
     int m_recommendCompression;   // +0x08
@@ -98,7 +99,7 @@ struct sBitmapInfo {
     int GetAllowCompression() const { return m_allowCompression; }
     int GetAlphaChannel() const { return m_alphaChannel; }
     // Both users (SaveFile 0x004f5a2b, CreateMipMaps 0x004da60d) store the same five values.
-    sBitmapInfo() : m_magic('1FIA'), m_mipMaps(0), m_recommendCompression(0), m_allowCompression(1), m_alphaChannel(0) {}
+    sBitmapInfo() : m_magic(MAGIC), m_mipMaps(0), m_recommendCompression(0), m_allowCompression(1), m_alphaChannel(0) {}
 };
 
 // The 18-byte Targa file header. Names [inferred] from the file format.

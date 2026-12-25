@@ -14,7 +14,6 @@ struct cCamera;
 #include "RaceData.h"   // sRaceData *gpRaceData @0x0053e3c0 (canonical, PS2-attested layout)
 // g_viewportCameras: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
 
-void operator delete(void *p);              // 0x004a41b0
 
 // cCinematicGameInterface -- the abstract game interface the cinematic director calls (PS2: CinematicDirector.cpp,
 // ~cCinematicGameInterface 0x278fa0, __vt 0x39bc20). PC base vtable 0x005324a0: slot 0 = the (ICF-folded) ??_G

@@ -247,7 +247,7 @@ void cCarBuilderManager::Initialise(cFont *font, int world)
 // 14 fixed-width name slots: load a cModel for each non-empty name (null handle for empty ones).
 void cCarBuilderManager::LoadWheelModels()
 {
-    void *buf = cMemorySystem::GetMemorySys()->GetMemoryHigh(0x38, "Stored wheel models for car builder");
+    void *buf = cMemorySystem::GetMemorySys()->GetMemoryHigh(14 * sizeof(cModel *), "Stored wheel models for car builder");
     m_wheelModels = (cModel **)buf;
     for (int i = 0; i < 14; i++) {
         if (gLegoWheelModelFileNames[i].name[0] != '\0')
@@ -451,7 +451,7 @@ void cCarBuilderManager::End()
             m_texts[i + 4] = 0;
         }
     }
-    for (i = 3; i >= 0; i--) {
+    for (int i = 3; i >= 0; i--) {
         if (m_texts[i] != 0) {
             m_texts[i]->Free();
             m_texts[i] = 0;
@@ -739,7 +739,7 @@ int cCarBuilderManager::GetChassisIndexFromChassisName(char *name)
             return i;
         p++;
         i++;
-    } while ((int)p < (int)end);   // signed compare (`jl`), as the OG
+    } while (p < end);
     return -1;
 }
 
@@ -1521,13 +1521,11 @@ void cCarBuilderManager::BuildScrollingMenu()
                     if (ticks != 0 && type != 0) {
                         MakeTickMenuItem(brickType + 3, item);
                         menu->AddItem(item, ticks);
-                        int halfTicks = 0;
                         for (world = 0; world < 5; world++) {
                             if (ticks & (1 << world)) {
                                 int column = onlyWorld == -1 ? world : onlyWorld;
                                 numTicks[column]++;
                                 if (!(numTicks[column] & 1) || numTicks[column] == numGroups[column]) {
-                                    halfTicks |= 1 << world;
                                     if (numTicks[column] == numGroups[column])
                                         tickIds[world] = 1;
                                     else

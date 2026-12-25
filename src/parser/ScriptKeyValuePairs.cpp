@@ -13,12 +13,11 @@
 // ignores `this`. Backend sp5.
 
 #include <string.h>
-#pragma intrinsic(strcmp)
 
 // The current-token buffer is cEventList::m_Keyword (class static, EventList.h; PS2 ValueForKey strcmp(0x4836c0)).
 
 // KeyValuePair -- { keyword string, token id }, null-key terminated. (Retail: struct KeyValuePair.)
-struct KeyValuePair { char *Key; int Value; };
+struct KeyValuePair { const char *Key; int Value; };
 
 // Token category selectors (the switch labels; retail: NPC_TOKENS, SHOT_TOKENS, ...). PRIMARY = default.
 enum eTokenCategory {

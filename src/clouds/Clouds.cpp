@@ -8,9 +8,7 @@
 #include "Random.h"
 #include <math.h>
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
-extern void  operator delete(void *p);                         // 0x004a41b0
+#include <new>
 
 // cClouds::cClouds(sInitClouds&)  (OG 0x0046a940, 0x134; PS2 0x2f5010) -- keep the descriptor and count the clouds.
 // Below detail level 8 every level takes a tenth of them away.
@@ -102,7 +100,7 @@ sCloudQuad::sCloudQuad() : m_kind(2), m_flags(0)
 void cClouds::ShutDownObject()
 {
     if (m_clouds != 0)
-        operator delete(m_clouds);
+        delete[] m_clouds;
     m_clouds = 0;
     gpRenderer->UnloadTexture(tex1e4, 1);
     gpRenderer->UnloadTexture(tex1e0, 1);
@@ -179,7 +177,7 @@ int cClouds::UpdateObject(float dt)
 
 
 inline cRegisterClouds::cRegisterClouds()
-    : cClassRegistration((char *)"cClouds")
+    : cClassRegistration("cClouds")
 {
 }
 
@@ -249,7 +247,7 @@ void cClouds::Render()
                     corner.y = cloud->m_pos.y + x * x * curve + z * z * curve;
                 }
                 int z = gpRenderer->GetZOrder(&cloud->m_pos);
-                gpRenderer->AddSorted(3, 0, &cloud->m_quad, z);
+                gpRenderer->AddSorted(RENDER_TYPE_3, 0, &cloud->m_quad, z);
             }
         }
     }

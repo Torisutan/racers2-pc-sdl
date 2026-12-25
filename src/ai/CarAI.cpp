@@ -62,7 +62,6 @@ void cCarAIObject::InitialiseObject()
     ResetObject();
 }
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // AI tuning globals (PC reads these; the PS2 build folds them into the literal `x + 0.75`). [inferred names]
 #include "BuilderCommon.h"   // g_one52f2d0 @0x0052f2d0 (same float; DAT_ was a dup)
@@ -158,10 +157,10 @@ void cCarAIObject::MrHatesHatesYouAll()
     // control word's bits 13.. (object category 3).
     cLegoCar *mobile = (cLegoCar *)m_mobile;
     if ((unsigned char)mobile->m_State.flags13_20 == 3) {
-        void *packet[2];
-        packet[0] = mobile->racer;
-        packet[1] = (void *)8;
-        gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerDemandsWeapon, (void *)packet);
+        sRacerDemandsWeapon packet;
+        packet.racer = mobile->racer;
+        packet.weapon = 8;
+        gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerDemandsWeapon, &packet);
         gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerFiresWeapon,
                             ((cLegoCar *)m_mobile)->racer);
     }
@@ -1339,7 +1338,7 @@ void cCarAIObject::ExaminePerception()
             done = 0;
             int i = 0;
             while (i < m_numTargets) {
-                unsigned int objControl = m_targets[i].c->m_owner->m_State.m_flags;
+                unsigned int objControl = m_targets[i].c->m_owner->m_State.GetWord();
                 m_tracked = m_targets[i].c;
                 char type = (char)(objControl >> 13);
                 if (type == PerceptPriority[p]) {

@@ -8,7 +8,7 @@
 #include <string.h>
 #include <stdlib.h>
 
-static char *gCommandLine = (char *)"";      // in lower case
+static const char *gCommandLine = "";      // in lower case
 
 // Port. An argument with a space in it gets its quotes back.
 void CmdLine_Set(int argc, char **argv)
@@ -37,7 +37,7 @@ void CmdLine_Set(int argc, char **argv)
 
 // FUN_004b49e0 -- case-insensitive substring search: find `needle` in `haystack`, returning a pointer
 // into the haystack. The original searched lower-cased copies of 256 bytes.
-char *CmdLine_FindArg(char *haystack, char *needle)
+static const char *CmdLine_FindArg(const char *haystack, const char *needle)
 {
     for (;; haystack++) {
         int i = 0;
@@ -51,7 +51,7 @@ char *CmdLine_FindArg(char *haystack, char *needle)
 }
 
 // FUN_004b4a60 -- is `arg` present on the process command line?
-int CmdLine_HasArg(char *arg)
+int CmdLine_HasArg(const char *arg)
 {
     return CmdLine_FindArg(gCommandLine, arg) != 0;
 }
@@ -59,12 +59,12 @@ int CmdLine_HasArg(char *arg)
 // FUN_004b4a80 -- read the value that follows `arg` on the command line into `out` (max outsize-1
 // chars + NUL). Skips one leading space, honours a single pair of double-quotes (so a quoted value may
 // contain spaces), and stops at the first unquoted space/quote or the end of the command line.
-int CmdLine_GetArgValue(char *arg, char *out, int outsize)
+int CmdLine_GetArgValue(const char *arg, char *out, int outsize)
 {
-    char *end = gCommandLine + strlen(gCommandLine);
+    const char *end = gCommandLine + strlen(gCommandLine);
     int i = 0;
     int quoted = 0;
-    char *p = CmdLine_FindArg(gCommandLine, arg);
+    const char *p = CmdLine_FindArg(gCommandLine, arg);
     if (p == 0)
         return 0;
     p += strlen(arg);
@@ -93,7 +93,7 @@ int CmdLine_GetArgValue(char *arg, char *out, int outsize)
 }
 
 // FUN_004b4b30 -- read `arg`'s value and parse the first run of digits in it as an integer.
-int CmdLine_GetArgInt(char *arg)
+int CmdLine_GetArgInt(const char *arg)
 {
     char buf[16];
     unsigned char *p = (unsigned char *)buf;

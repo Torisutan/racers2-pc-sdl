@@ -61,7 +61,7 @@ struct cMenuItem {
     sPoint    bounds2Min;        // +0x38  a SECOND bbox, reset to the same inverted {1,1}/{0,0} pair by
     sPoint    bounds2Max;        // +0x40  cMenuItem::FindMenuItemBounds 0x00419a30. Role [inferred]/TODO.
     cMenuItem(int a);                                       // 0x004196f0
-    ~cMenuItem();                                           // 0x00419730  non-virtual; compiler restores vt_cMenuItem @+0
+    virtual ~cMenuItem();                                           // 0x00419730  non-virtual; compiler restores vt_cMenuItem @+0
     // Where the item is drawn. Name [inferred]; expanded five times in cMenuManager::CreateMenu (0x00420103).
     void GetMenuItemBounds(sPoint &mn, sPoint &mx) const { mn = boundsMin; mx = boundsMax; }
     void Begin();                                           // 0x00419740
@@ -107,17 +107,12 @@ struct cSlider : cMenuItem {
     // +0x6c..+0x87: three text strings then four overlays. FindMenuItemBounds 0x0041aab0 walks all SEVEN
     // as one pointer run from +0x6c, so the block is a UNION with a 7-slot view (2026-11-30). texts[2]
     // (+0x74) is the message string SetMessageText drives (was the lone `f74` member).
-    union {
-        struct {
-            cTextString *texts[3];        // +0x6c..+0x77  [2] = the message text string
-            cOverlay *overlay[4];         // +0x78..+0x87  the four overlays. Attested: ctor 0x0041a2f0 zeroes
-                            // +0x78/+0x7c/+0x80/+0x84; sibling 0x0041a810 walks FOUR pointers from +0x78;
-                            // SetSliderPosition 0x0041a7c0 calls overlay[3] (+0x84)->SetPosition.
-                            // With this member the struct measures 0x88 == the attested size (the
-                            // `push 0x88; call operator new 0x004a4190` operand at 0x0041c8aa).
-        };
-        void *subObjects[7];      // +0x6c  the same seven slots as one run
-    };
+    cTextString *texts[3];        // +0x6c..+0x77  [2] = the message text string
+    cOverlay *overlay[4];         // +0x78..+0x87  the four overlays. Attested: ctor 0x0041a2f0 zeroes
+                    // +0x78/+0x7c/+0x80/+0x84; sibling 0x0041a810 walks FOUR pointers from +0x78;
+                    // SetSliderPosition 0x0041a7c0 calls overlay[3] (+0x84)->SetPosition.
+                    // With this member the struct measures 0x88 == the attested size (the
+                    // `push 0x88; call operator new 0x004a4190` operand at 0x0041c8aa).
     cSlider();                                           // 0x0041a2f0
     // 0x0041a340 (PS2 Begin__7cSliderFiRC6sPointffP8String24iif)
     void Begin(int id, const sPoint &pos, float value, float step, struct String24 *messages, int leftText, int rightText, float width);

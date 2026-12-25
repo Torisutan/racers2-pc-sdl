@@ -13,6 +13,6 @@ extern int cRegisterMiniFig_vt;      // 0x00531028
 
 // The character-name table a minifig descriptor's index selects (PS2 MiniFigCharacters; PC 0x00541f10:
 // "alexis sanister", "rocket racer", "postman", ...).
-extern char *MiniFigCharacters[];   // 0x00541f10
+extern const char *MiniFigCharacters[];   // 0x00541f10
 
 #endif // LR2_CDFMINIFIGS_H

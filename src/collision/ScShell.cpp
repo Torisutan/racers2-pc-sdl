@@ -10,7 +10,6 @@
 #include "Maths.h"              // Vector / Matrix — the transform cCollisionObject::Update stores
 #include "MathsConstants.h"
 
-extern void operator delete(void *p);   // 0x004a41b0 engine op-delete
 
 // cCollisionShell embedded sub-objects (declared-only views, reloc-masked): an scShape record @+0x4 and an
 // scChilds collection @+0x38, torn down by the shell dtor.

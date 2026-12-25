@@ -36,6 +36,7 @@ public:
     cSpecialCharManager() : m_numIcons(0), m_numStrings(0) {}
     virtual void Initialise() = 0;
     virtual void ShutDown() = 0;
+    virtual ~cSpecialCharManager() {}
     sSpecialCharIcon*   m_icons[20]; // +0x04
     int                 m_numIcons;  // +0x54
     sSpecialCharString* m_strings[16]; // +0x58

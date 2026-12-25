@@ -137,7 +137,7 @@ void cWeaponBloodhound::UseWeapon()
     SetPosition(*m_target->GetPosition());
     cEffectFlares *flares = gTheGameManager.m_effectsMgr->flares;
     sInitFlare flare;
-    flare.f0c = (int)this;
+    flare.parent = this;
     flare.pos = m_FlareOffset;
     m_flareSlot = flares->StartFlare(flare);
     if (m_flareSlot != -1)
@@ -252,7 +252,7 @@ void cWeaponBloodhound::Render()
         }
         tri = m_burst;
         for (i = 0; i < 8; i++, tri++)
-            gpRenderer->AddSorted(3, 0, tri, 0x64);
+            gpRenderer->AddSorted(RENDER_TYPE_3, 0, tri, 0x64);
     }
     m_newBurst = 0;
 }

@@ -7,7 +7,6 @@
 
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem + StopSound (slot 15, vtable +0x3c)
 #include "Renderer.h"         // cRenderer::UnloadTexture (0x4c0ee0) / UnloadMaterial (0x4c1050)
-void operator delete(void *p);// 0x004a41b0
 
 // cLegoWeapon base ShutDownObject (called qualified via its 0x451be0 thunk); uniquely named view to dodge dup.
 #include "LegoWeapon.h"   // cLegoWeapon base -- ShutDownObject 0x00451be0 (was a local cTBWeaponBaseSD view)   // cLegoWeapon::ShutDownObject 0x00451be0

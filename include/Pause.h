@@ -24,7 +24,7 @@ struct cPauseMode : cObject {
     float    m_timeBlock;       // +0x70  no new pause before this time (-1.0 = off)
     cPauseModeController *m_controller;   // +0x74
 
-    cPauseMode(sInitCObject *init);                            // 0x004bb6f0
+    cPauseMode(sInitCObject init);                            // 0x004bb6f0
     void RegisterPMController(cPauseModeController *c);        // 0x004bb740
     void UnregisterPMController(cPauseModeController *c);      // 0x004bb750
     void PauseGame(cObject *obj);       // 0x004bb760 (PS2 0x002da3c0)

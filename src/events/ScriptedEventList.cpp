@@ -9,14 +9,12 @@
 //   +0x68  u32   m_triggerIndex   (actor index of the trigger object; 0xd == "none/invalid")
 //   +0x6c  char* m_actors         (actor array base; stride 0x94; actor[0] = skeleton pointer)
 
-void operator delete(void *p);  // 0x004a41b0
 
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
 #include <string.h>
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
 #include "RaceStartConstants.h"
-#pragma intrinsic(strcmp)   // GetEventList's name compare is MSVC's inline (2-bytes-at-a-time) strcmp
 
 #include "SoundEffect.h"   // cSoundEffect -- the per-actor emitters (StartSound slot 13, SetPitch slot 7)
 
@@ -50,12 +48,12 @@ void operator delete(void *p);  // 0x004a41b0
 
 #include "EventList.h"   // cEventList god-object spine (this TU owns the runtime methods)
 #include "ScriptedEvents.h" // cScriptedEvent -- the collected events
-#include "SplineLinker.h"  // cSplineLinker (cObject base: m_State.m_flags flag word)
+#include "SplineLinker.h"  // cSplineLinker (cObject base: m_State.GetWord() flag word)
 #include "LegoRacer.h"     // cLegoRacer m_playerSlot / m_camera / m_camOneShot / m_mobile
 #include "GenMobile.h"     // cGeneralMobile (cObject base) -- the racer's m_mobile
 #include "StoryControl.h"  // sRaceData / RaceData() -- per-player m_viewport
 #include <stddef.h>          // offsetof (layout asserts in LegoNormalRacer.h)
-#include "Skeleton.h"        // cSkeleton (cObject chain: m_State.m_flags; m_animMaster @+0x1e4)
+#include "Skeleton.h"        // cSkeleton (cObject chain: m_State.GetWord(); m_animMaster @+0x1e4)
 #include "Minifigs.h"        // cLegoMiniFig::skeleton
 #include "LegoNormalRacer.h" // cLegoNormalRacer::m_miniFig @+0x1f4
 #include "MenuCtor.h"
@@ -73,7 +71,6 @@ float cEventList::m_TimeStamp;
 char  cEventList::m_Keyword[0x40];
 
 // Event objects in the collected-event array @+0x5b8: ShutDownObject fires vtable slot 2 (byte 8) then deletes each.
-struct cEvEventObj { virtual void e0(); virtual void e1(); virtual void Teardown(); };  // slot 2 (byte 8)
 
 // cEventList::InitialiseObject()  (OG 0x0047f0b0, 0x263 bytes; PS2 0x002d6890, vtable slot 4) -- once: the twelve
 // script actors and the two spline linkers, then the script itself (outside a story session only in
@@ -95,12 +92,12 @@ void cEventList::InitialiseObject()
             Build();
 
         for (i = 0; i < eventCount; i++) {
-            cScriptedEvent *ev = (cScriptedEvent *)events[i];
+            cScriptedEvent *ev = events[i];
             if (ev->m_type != 2)
                 ev->Initialise();
         }
         for (i = 0; i < eventCount; i++) {
-            cScriptedEvent *ev = (cScriptedEvent *)events[i];
+            cScriptedEvent *ev = events[i];
             if (ev->m_type == 2)
                 ev->Initialise();
         }
@@ -125,10 +122,10 @@ void cEventList::ShutDownObject()
         m_actors[i].Shutdown();
 
     for (i = eventCount - 1; i >= 0; i--)
-        ((cEvEventObj *)events[i])->Teardown();
+        events[i]->Shutdown();
 
     for (i = eventCount - 1; i >= 0; i--)
-        operator delete(events[i]);
+        delete events[i];
 
     cSoundInterface *ss = cSoundInterface::GetSoundSystem(1);
     for (i = m_numSounds - 1; i >= 0; i--)
@@ -144,7 +141,7 @@ void cEventList::ShutDownObject()
 
 // cEventList::GetActorSkeleton(int) const  (OG 0x004801a0, 0x13 bytes; PS2 0x2d8310) -- return the skeleton
 // pointer of actor `actor` (the first field of its 0x94-byte record in the actor array @+0x6c).
-void *cEventList::GetActorSkeleton(int actor) const
+cSkeleton *cEventList::GetActorSkeleton(int actor) const
 {
     return m_actors[actor].m_skeleton;
 }
@@ -152,12 +149,9 @@ void *cEventList::GetActorSkeleton(int actor) const
 // cEventList::GetTriggerObject() const  (OG 0x004801e0, 0x15 bytes; PS2 0x2d8390) -- return the trigger
 // object's skeleton. The trigger index @+0x68 is a slot into the actor array; when it names a real actor
 // (<= 0xc) resolve it to that actor's skeleton (actor[idx][0]), otherwise return the raw index unchanged.
-unsigned int cEventList::GetTriggerObject() const
+cObject *cEventList::GetTriggerObject() const
 {
-    unsigned int idx = m_triggerIndex;
-    if (idx <= 0xc)   // OG emits `cmp 0xc; ja` (idx>0xc skips), not `cmp 0xd; jae`
-        idx = (unsigned int)m_actors[idx].m_skeleton;
-    return idx;
+    return m_trigger.IsActor() ? m_actors[m_trigger.actor].m_skeleton : m_trigger.object;
 }
 
 // cEventList::IsRunning() const  (OG 0x004801c0, 0x20 bytes) — true while the event list is in any of
@@ -174,7 +168,7 @@ int cEventList::IsRunning() const
 // object index (@+0x68) has been set.
 int cEventList::HasValidTriggerObject() const
 {
-    return m_triggerIndex != 0;
+    return m_trigger.object != 0 || m_trigger.actor != 0;
 }
 
 // cEventList::StartSound(int) const  (OG 0x0047fe40, 0x1c bytes; PS2 0x2d7ed0) -- play the sound of actor
@@ -397,7 +391,7 @@ static sInitCObject init(10, String24("NoName"), String24(""));
 // and the file-static init block; idle state, no actors/sounds/events, skip + fade-on-end enabled, the yes/no
 // scratch cleared, the script's file name copied in, the list named "noname".
 cEventList::cEventList(sFileName &name)
-    : cObject(7, &init, 0), m_state(0), m_triggerIndex(0), m_numActors(0), m_numSounds(0),
+    : cObject(7, &init, 0), m_state(0), m_numActors(0), m_numSounds(0),
       eventCount(0), m_endTime(0), m_skipEnabled(1), m_fadeOnEnd(1), m_cutScene(0), m_restoreRacer(0),
       m_restoreCamera(0), scriptName(name), m_name("noname"), m_continuationScript(0), m_jumpPoint(0)
 {
@@ -408,14 +402,6 @@ cEventList::~cEventList()
 {
 }
 
-// A pending scripted event as ExecutePendingEvents sees it: a polymorphic object (vtable @+0) whose action is
-// vtable slot 0, with its run-state at +4 (5 = "ready to fire this frame").
-struct cPendingEvent {
-    virtual void Fire();
-    int   m_runState;   // +4  5 = ready to fire this frame
-    float m_time;       // +8  timestamp on the script clock
-};
-
 // cEventList::ExecutePendingEvents()  (OG 0x0047f6e0, 0x45 bytes; PS2 0x2d7250) — walk the collected event array
 // (@+0x5b8) from the current index (@+0x9bc) to eventCount (@+0x9b8); for every event whose state (@+4) is 5,
 // fire it via vtable slot 0, advancing the index as we go. Index + count are re-read each iteration.
@@ -424,9 +410,9 @@ void cEventList::ExecutePendingEvents()
 {
     if (m_eventCursor < eventCount) {
         do {
-            cPendingEvent *ev = (cPendingEvent *)events[m_eventCursor];
-            if (ev->m_runState == 5)
-                ev->Fire();
+            cScriptedEvent *ev = events[m_eventCursor];
+            if (ev->m_type == 5)
+                ev->Execute();
             ++m_eventCursor;
         } while (m_eventCursor < eventCount);
     }
@@ -457,10 +443,10 @@ void cEventList::FlushPositionEvents()
 {
     if (m_clock <= m_endTime) {
         while (m_eventCursor < eventCount) {
-            cPendingEvent *ev = (cPendingEvent *)events[m_eventCursor];
+            cScriptedEvent *ev = events[m_eventCursor];
             if (ev->m_time > m_clock)
                 break;
-            ev->Fire();
+            ev->Execute();
             ++m_eventCursor;
         }
         if (m_skipEnabled != 0) {
@@ -476,9 +462,9 @@ void cEventList::FlushPositionEvents()
         }
     } else {
         while (m_eventCursor < eventCount) {
-            cPendingEvent *ev = (cPendingEvent *)events[m_eventCursor];
+            cScriptedEvent *ev = events[m_eventCursor];
             ++m_eventCursor;
-            ev->Fire();
+            ev->Execute();
         }
         DeActivate();
     }
@@ -783,7 +769,7 @@ void cEventList::PushEvents(float from, float by)
     int first = FindEventWithTime(from);
     if (first != -1) {
         for (int i = first; i < eventCount; i++) {
-            cScriptedEvent *event = (cScriptedEvent *)events[i];
+            cScriptedEvent *event = events[i];
             event->SetTime(event->GetTime() + by);
         }
     }
@@ -795,7 +781,7 @@ void cEventList::PushEvents(float from, float by)
 int cEventList::FindEventWithTime(float time)
 {
     for (int i = 0; i < eventCount; i++) {
-        if (((cScriptedEvent *)events[i])->m_time >= time)
+        if (events[i]->m_time >= time)
             return i;
     }
     return -1;
@@ -810,14 +796,14 @@ void cEventList::StretchEvents(float start, float oldEnd, float newEnd)
     if (i == -1)
         return;
     float scale = (newEnd - start) / (oldEnd - start);
-    cScriptedEvent *event = (cScriptedEvent *)events[i];
+    cScriptedEvent *event = events[i];
     float time = event->GetTime();
     while (time < oldEnd) {
         event->SetTime((time - start) * scale + start);
         event->Stretch(scale);
         if (++i >= eventCount)
             break;
-        event = (cScriptedEvent *)events[i];
+        event = events[i];
         time = event->GetTime();
     }
 }

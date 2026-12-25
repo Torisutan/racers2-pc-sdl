@@ -22,7 +22,6 @@
 // fabs as an INTRINSIC (the single x87 fabs opcode, not a CRT call) -- cSlider::FindNearestNotchValue
 // wants `d9 e1` inline on the value already in ST(0).
 #include <math.h>
-#pragma intrinsic(fabs)
 
 #include "SoundInterface.h"
 #include "Menu.h"   // NiceRedColour / NiceBlueColour
@@ -232,15 +231,14 @@ void cSlider::FindMenuItemBounds()
     // INDEX INITIALISED FIRST: the OG emits `xor edi,edi` before `lea ebx,[esi+0x6c]`, so the counter
     // must be declared ahead of the walking pointer.
     int i = 0;
-    void **slot = subObjects;   // texts[3] then overlay[4], walked as one 7-slot run
-    for (; i < 7; i++, slot++) {
+    for (; i < 7; i++) {   // texts[3], then overlay[4]
         if (i < 3) {
-            cTextString *t = (cTextString *)*slot;
+            cTextString *t = texts[i];
             if (t->text[0] == 0)
                 continue;
             t->GetStringBounds(mn, mx);
         } else {
-            ((cOverlay *)*slot)->GetOverlayBounds(mn, mx);
+            overlay[i - 3]->GetOverlayBounds(mn, mx);
         }
         if (mn.x < boundsMin.x)
             boundsMin.x = mn.x;

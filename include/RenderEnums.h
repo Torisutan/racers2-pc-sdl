@@ -47,7 +47,15 @@ enum eMapType {
 enum eBitmapType { BITMAP_TYPE_0 = 0, BITMAP_TYPE_1 = 1, BITMAP_TYPE_2 = 2 };
 
 // Type attested by the render-cache Add methods. Enumerator spelling [inferred].
-enum eRenderType { RENDER_TYPE_0 = 0, RENDER_TYPE_1 = 1, RENDER_TYPE_2 = 2 };   // 2: cScriptTrigger::Render marker
+// What an entry of a render cache draws (cRenderer::RenderLink 0x004bda20). Spellings [inferred].
+enum eRenderType {
+    RENDER_TYPE_0 = 0,   // a render group of an object
+    RENDER_TYPE_1 = 1,   // an object's whole model
+    RENDER_TYPE_2 = 2,   // a particle
+    RENDER_TYPE_3 = 3,   // a polygon
+    RENDER_TYPE_4 = 4,   // an effect renderer
+    RENDER_TYPE_5 = 5    // an effect object
+};
 
 // How far the renderer has gone to save video memory. LR2.MAP names the type (cRenderer::SetVideoRAMScheme); the nine steps are
 // those of DegradeVideoRAMScheme 0x004dc250. Enumerator spellings are [inferred].

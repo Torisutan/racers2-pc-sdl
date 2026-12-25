@@ -52,7 +52,7 @@ void cBonusVortex::ShutDownObject()   // = ShutDownObject (cObject vtable slot 7
     cGeneralStatic::ShutDownObject();   // cGeneralStatic::ShutDownObject PC 0x004bcef0 / PS2 0x00303170
     for (int i = 5; i >= 0; i--)
         gpRenderer->UnloadTexture(texA[i], 1);
-    for (i = 15; i >= 0; i--)
+    for (int i = 15; i >= 0; i--)
         gpRenderer->UnloadTexture(texB[i], 1);
 }
 
@@ -198,7 +198,7 @@ void cBonusVortex::Render()
             quad->v[3].pos = rings[i + 1][next];
             quad->m_material = texB[(m_frame + i) % 16];
             cRenderer *renderer = gpRenderer;
-            renderer->device->DrawBatch(3, 0, quad, 0x64);
+            renderer->AddSorted(RENDER_TYPE_3, 0, quad, 0x64);
         }
     }
 
@@ -211,7 +211,7 @@ void cBonusVortex::Render()
             quad->v[2].pos = point[1];
             quad->v[3].pos = point[3];
             cRenderer *renderer = gpRenderer;
-            renderer->device->DrawBatch(3, 0, quad, 0x64);
+            renderer->AddSorted(RENDER_TYPE_3, 0, quad, 0x64);
         }
     }
 }

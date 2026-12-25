@@ -248,7 +248,7 @@ void cObjectList::RenderAllObjects(float subFrame)
     MoveRenderObjectsToSubFrame(subFrame);
     if (rendering == 1) {
         unsigned int i;
-        unsigned int firstCamera = -1;
+        unsigned int firstCamera = 0xffffffffu;
         for (i = 0; i < NumOfWorldObjects; i++) {
             if ((MainpObjectList[i]->m_objType >> 8) < 3)
                 continue;
@@ -257,7 +257,7 @@ void cObjectList::RenderAllObjects(float subFrame)
                 break;
             if (camera->m_active == 0 || camera->m_State.active)
                 continue;
-            if (firstCamera == -1)
+            if (firstCamera == 0xffffffffu)
                 firstCamera = i;
             camera->Use();
             if (camera->m_affectsWorld != 0) {
@@ -329,7 +329,8 @@ void cObjectList::RenderAllObjects(float subFrame)
                 props.i44 = 0;
                 props.colour = cBGRA(0xffffffff);
                 gpRenderer->SetZBuffer(0);
-                for (int level = 0; level < 32; level++) {
+                int level;
+                for (level = 0; level < 32; level++) {
                     props.corner[0] = sPoint(0.0f, level * (1.0f / 32.0f));
                     props.corner[1] = sPoint(1.0f / 32.0f / 1.33f, (level + 1) * (1.0f / 32.0f));
                     gpRenderer->SetStencilWriteOp(2, 2, level);

@@ -14,7 +14,6 @@
 
 #include <limits.h>
 #include <math.h>
-#pragma intrinsic(sqrt)
 
 static int TerrainCollisionHollowedPoints[90]; // 0x0067a51c
 
@@ -63,11 +62,11 @@ int cTerrain2::BuildCollisionVertices(scTerrain &terrain, int minX, int minZ, in
                 }
             }
             if (grid == 0) {
-                grid = (sGridInfo *)GetHeightMapGrid(x, z);
+                grid = GetHeightMapGrid(x, z);
                 mip = &grid->mip[0];
                 mip->SetMipEdges(NullMip);
             }
-            const sHMapPoint &point = ((const sHMapPoint *)mip->points)
+            const sHMapPoint &point = mip->points
                                      [(z - grid->originZ) * mip->width + x - grid->originX];
             *hollow = point.hollow;
             if (*hollow == 0)
@@ -266,7 +265,7 @@ int cTerrain2::GetSupportPoint(const Vector &pos, Vector &support, Vector &norma
     Vector *corner = corners;
     for (int i = x; i <= x + 1; i++) {
         for (int j = z; j <= z + 1; j++) {
-            *point = (const sHMapPoint *)GetHeightmapPoint(i, j);
+            *point = GetHeightmapPoint(i, j);
             corner->x = ((float)i - m_centerX) * m_scale.x;
             corner->y = (float)(*point)->height * m_scale.y;
             corner->z = ((float)j - m_centerZ) * m_scale.z;
@@ -376,7 +375,7 @@ int cTerrain2::GetCornerPoints(int gx, int gz, Vector *out)
         return 0;
     if (gz >= m_dimZ - 1)
         return 0;
-    sGridInfo *grid = (sGridInfo *)GetHeightMapGrid(gx, gz);
+    sGridInfo *grid = GetHeightMapGrid(gx, gz);
     if (gx - grid->originX + 1 >= m_gridSpanX || gz - grid->originZ + 1 >= m_gridSpanZ)
         grid = 0;
     float x0 = ((float)gx - m_centerX) * m_scale.x;
@@ -385,20 +384,20 @@ int cTerrain2::GetCornerPoints(int gx, int gz, Vector *out)
     float z1 = z0 + m_scale.z;
     sHMapPoint *points[2][2];
     if (grid == 0) {
-        points[0][0] = (sHMapPoint *)GetHeightmapPoint(gx, gz);
-        points[0][1] = (sHMapPoint *)GetHeightmapPoint(gx, gz + 1);
-        points[1][0] = (sHMapPoint *)GetHeightmapPoint(gx + 1, gz);
-        points[1][1] = (sHMapPoint *)GetHeightmapPoint(gx + 1, gz + 1);
+        points[0][0] = GetHeightmapPoint(gx, gz);
+        points[0][1] = GetHeightmapPoint(gx, gz + 1);
+        points[1][0] = GetHeightmapPoint(gx + 1, gz);
+        points[1][1] = GetHeightmapPoint(gx + 1, gz + 1);
     } else {
         gx -= grid->originX;
         gz -= grid->originZ;
         sMapGrid *map = &grid->mip[0];
         static signed char NullMip[4] = {0, 0, 0, 0};   // 0x0067a688
         map->SetMipEdges(NullMip);
-        points[0][0] = (sHMapPoint *)map->points + map->width * gz + gx;
-        points[0][1] = (sHMapPoint *)map->points + map->width * (gz + 1) + gx;
-        points[1][0] = (sHMapPoint *)map->points + map->width * gz + gx + 1;
-        points[1][1] = (sHMapPoint *)map->points + map->width * (gz + 1) + gx + 1;
+        points[0][0] = map->points + map->width * gz + gx;
+        points[0][1] = map->points + map->width * (gz + 1) + gx;
+        points[1][0] = map->points + map->width * gz + gx + 1;
+        points[1][1] = map->points + map->width * (gz + 1) + gx + 1;
     }
     out->x = x0;
     out->z = z0;

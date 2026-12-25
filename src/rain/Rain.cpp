@@ -54,7 +54,7 @@ void cWorldRain::RenderDirectly(void *pView)
         Vector zero(0.0f, 0.0f, 0.0f);
         gpRenderer->SetWorldMatrix(&identity, &zero);
         lights.mask = 0;
-        gpRenderer->SetupLights(&Vector(0.0f, 0.0f, 0.0f), 0.0f, 0, lights);
+        gpRenderer->SetupLights(&zero, 0.0f, 0, lights);
 
         Vector streak = eye;
         streak -= origin;
@@ -606,7 +606,7 @@ void cWorldRain::Render()
             drops[i].overlay2->SetVisibility(drops[i].visible);
         }
         cRenderer *renderer = gpRenderer;
-        renderer->device->DrawBatch(4, 0, this, 1);
+        renderer->AddSorted(RENDER_TYPE_4, 0, this, 1);
     }
 
     if (thunderTimer <= 0 && thunderTimer > -50 && flashEnabled == 1) {

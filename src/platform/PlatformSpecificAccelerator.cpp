@@ -18,22 +18,28 @@ cPlatformSpecificAccelerator *GetPlatformSpecificAccelerator()
     return &accelerator;
 }
 
+// A position in the space of a bone to that of the skeleton.
+static inline Vector ToSkeletonSpace(const Vector &p, const Matrix &rot, const Vector &trans)
+{
+    const float *m = (const float *)&rot;
+    return Vector(p.x * m[0] + p.y * m[1] + p.z * m[2] + trans.x,
+                  p.x * m[3] + p.y * m[4] + p.z * m[5] + trans.y,
+                  p.x * m[6] + p.y * m[7] + p.z * m[8] + trans.z);
+}
+
 // cPCPlatformSpecificAccelerator::SkeletalPreRender(cRenderSkin *)  (OG 0x004f5dd0; PS2 twin of the PS2 subclass) --
-// cRenderSkin::ProcessBlendVertices and UpdateModel in one. The two inner loops are inline assembly: 0x004e8090 does the
-// same sums in compiled code, one after the other; here three sums run side by side on the x87 stack.
+// cRenderSkin::ProcessBlendVertices and UpdateModel in one. In the original the two inner loops are inline assembly; the
+// order of the additions here is that of the assembly.
 int cPCPlatformSpecificAccelerator::SkeletalPreRender(cRenderSkin *skin)
 {
     Matrix rots[64];
     Vector trans[64];
     float weightScale = 1.0f / 256.0f;
-    float weight;
 
     if (skin->dirty == 0)
         return 1;
 
     skin->dirty = 0;
-    Matrix *allRots = rots;
-    Vector *allTrans = trans;
 
     int n;
     cBone *bone = skin->skel->m_animBuf;
@@ -50,134 +56,27 @@ int cPCPlatformSpecificAccelerator::SkeletalPreRender(cRenderSkin *skin)
     sBlendVertex *vertex = skin->verts;
     for (n = skin->vertexCount; n > 0; n--) {
         sBlendInfluence *influence = vertex->inf;
-        Matrix *rot = &rots[influence->bone];
-        Vector *tr = &trans[influence->bone];
-        __asm {
-            mov  edx, influence
-            mov  eax, vertex
-            sub  ebx, ebx
-            mov  ecx, rot
-            fild word ptr [edx+0Ch]
-            mov  word ptr [eax+2Eh], bx
-            fmul weightScale
-            fld  dword ptr [edx]
-            fmul dword ptr [ecx]
-            fld  dword ptr [edx]
-            fmul dword ptr [ecx+0Ch]
-            fld  dword ptr [edx]
-            fmul dword ptr [ecx+18h]
-            fld  dword ptr [edx+4]
-            fmul dword ptr [ecx+4]
-            fld  dword ptr [edx+4]
-            fmul dword ptr [ecx+10h]
-            fld  dword ptr [edx+4]
-            fmul dword ptr [ecx+1Ch]
-            fxch st(2)
-            faddp st(5), st
-            faddp st(3), st
-            faddp st(1), st
-            fld  dword ptr [edx+8]
-            fmul dword ptr [ecx+8]
-            fld  dword ptr [edx+8]
-            fmul dword ptr [ecx+14h]
-            fld  dword ptr [edx+8]
-            fmul dword ptr [ecx+20h]
-            fxch st(2)
-            faddp st(5), st
-            mov  ecx, tr
-            faddp st(3), st
-            faddp st(1), st
-            fxch st(2)
-            fadd dword ptr [ecx]
-            fxch st(1)
-            fadd dword ptr [ecx+4]
-            fxch st(2)
-            fadd dword ptr [ecx+8]
-            fxch st(1)
-            cmp  word ptr [eax+2Ch], 1
-            jg   blend
-            fstp dword ptr [eax+20h]
-            fstp dword ptr [eax+28h]
-            fstp dword ptr [eax+24h]
-            fstp weight
-            jmp  done
-            blend:
-            fmul st, st(3)
-            fxch st(1)
-            fmul st, st(3)
-            fxch st(2)
-            fmul st, st(3)
-            fxch st(1)
-            fstp dword ptr [eax+20h]
-            mov  bx, word ptr [eax+2Ch]
-            fstp dword ptr [eax+24h]
-            add  edx, 10h
-            fstp dword ptr [eax+28h]
-            dec  ebx
-            fstp weight
-            next:
-            movsx eax, word ptr [edx+0Eh]
-            mov  ecx, eax
-            imul eax, 0Ch
-            imul ecx, 24h
-            add  eax, allTrans
-            fild word ptr [edx+0Ch]
-            add  ecx, allRots
-            fmul weightScale
-            fld  dword ptr [edx]
-            fmul dword ptr [ecx]
-            fld  dword ptr [edx]
-            fmul dword ptr [ecx+0Ch]
-            fld  dword ptr [edx]
-            fmul dword ptr [ecx+18h]
-            fld  dword ptr [edx+4]
-            fmul dword ptr [ecx+4]
-            fld  dword ptr [edx+4]
-            fmul dword ptr [ecx+10h]
-            fld  dword ptr [edx+4]
-            fmul dword ptr [ecx+1Ch]
-            fxch st(2)
-            faddp st(5), st
-            faddp st(3), st
-            faddp st(1), st
-            fld  dword ptr [edx+8]
-            fmul dword ptr [ecx+8]
-            fld  dword ptr [edx+8]
-            fmul dword ptr [ecx+14h]
-            fld  dword ptr [edx+8]
-            fmul dword ptr [ecx+20h]
-            fxch st(2)
-            faddp st(5), st
-            faddp st(3), st
-            mov  ecx, vertex
-            faddp st(1), st
-            fxch st(2)
-            fadd dword ptr [eax]
-            fxch st(1)
-            fadd dword ptr [eax+4]
-            fxch st(2)
-            fadd dword ptr [eax+8]
-            fxch st(1)
-            fmul st, st(3)
-            fxch st(1)
-            fmul st, st(3)
-            fxch st(2)
-            fmul st, st(3)
-            fxch st(1)
-            fadd dword ptr [ecx+20h]
-            fxch st(1)
-            fadd dword ptr [ecx+24h]
-            fxch st(2)
-            fadd dword ptr [ecx+28h]
-            fxch st(1)
-            fstp dword ptr [ecx+20h]
-            add  edx, 10h
-            fstp dword ptr [ecx+28h]
-            dec  ebx
-            fstp dword ptr [ecx+24h]
-            fstp weight
-            jnz  next
-            done:
+        vertex->pad2e = 0;
+        if (vertex->count <= 1) {
+            vertex->out = ToSkeletonSpace(influence->pos, rots[influence->bone], trans[influence->bone]);
+        } else {
+            float weight = influence->weight * weightScale;
+            Vector sum = ToSkeletonSpace(influence->pos, rots[influence->bone], trans[influence->bone]);
+            sum.x *= weight;
+            sum.y *= weight;
+            sum.z *= weight;
+            for (int i = vertex->count - 1; i > 0; i--) {
+                influence++;
+                weight = influence->weight * weightScale;
+                Vector part = ToSkeletonSpace(influence->pos, rots[influence->bone], trans[influence->bone]);
+                part.x *= weight;
+                part.y *= weight;
+                part.z *= weight;
+                sum.x += part.x;
+                sum.y += part.y;
+                sum.z += part.z;
+            }
+            vertex->out = sum;
         }
         vertex++;
     }
@@ -193,26 +92,10 @@ int cPCPlatformSpecificAccelerator::SkeletalPreRender(cRenderSkin *skin)
             sBlendVertex *vertices = skin->verts;
             Vector *dest = buffer->GetVector(0);
             int stride = buffer->GetVertexSize();
-        __asm {
-            mov  edi, dest
-            mov  esi, lookup
-            mov  edx, count
-            sub  edi, stride
-            next2:
-            movsx eax, word ptr [esi]
-            add  esi, 2
-            imul eax, 30h
-            add  edi, stride
-            add  eax, vertices
-            mov  ecx, [eax+20h]
-            dec  edx
-            mov  [edi], ecx
-            mov  ebx, [eax+24h]
-            mov  ecx, [eax+28h]
-            mov  [edi+4], ebx
-            mov  [edi+8], ecx
-            jnz  next2
-        }
+            for (int i = 0; i < count; i++) {
+                *dest = vertices[lookup[i]].out;
+                dest = (Vector *)((char *)dest + stride);
+            }
             buffer->Close(1);
         }
         buffer->SetDirectAccess(0);

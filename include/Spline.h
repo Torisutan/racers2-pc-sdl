@@ -48,7 +48,7 @@ struct cSpline : cObject {
     float CalculateSplineLength();                // 0x004d1a20 (PS2 0x0021b0f0)
     float ReCalculateSplineLength();              // 0x004d1a70 (PS2 0x0021B180)
     float CalculateCurveLength(int section, float end, float start, int cacheLength); // 0x004d1aa0 (PS2 0x0021b1d0)
-    void  MakeModel(class cModel *pModel);        // 0x004d2670 (PS2 0x0021BFB0; PAV -> class-tagged cModel)
+    void  MakeModel(struct cModel *pModel);        // 0x004d2670 (PS2 0x0021BFB0; PAV -> class-tagged cModel)
     void  MakeSectionVertices(int &idx, int seg) const;   // 0x004d1980 (LR2.MAP 13976)
     void  GetPoint(Vector &out, int section, float t) const;       // 0x004d0f60 (PS2 0x0021a480)
     void  GetDirection(Vector &out, int section, float t) const;   // 0x004d11c0 (PS2 0x0021a7a0)
@@ -77,7 +77,7 @@ struct cSpline : cObject {
     Vector       m_cachedPoints[16];   // +0x74
     float        m_cachedLengths[16];  // +0x134
     cCubicSpline *m_cubic;        // +0x174 the basis the ctor allocates [inferred name]
-    class cModel *m_model;        // +0x178 the preview model MakeModel fills [inferred name]
+    struct cModel *m_model;        // +0x178 the preview model MakeModel fills [inferred name]
 };
 LR2_CHECK(offsetof(cSpline, m_sections) == 0x58);
 LR2_CHECK(sizeof(cSpline) == 0x17c);

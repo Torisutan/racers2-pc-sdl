@@ -32,7 +32,7 @@ target_compile_definitions(racers2_settings INTERFACE
 if(MSVC)
     # The code is written for Visual C++ 6: a variable of a for loop lives on after the loop, string literals
     # go to char *. /fp:precise and x87-free arithmetic: SSE2 is what the other targets have too.
-    target_compile_options(racers2_settings INTERFACE /MP /permissive /Zc:forScope- /Zc:strictStrings- /Zc:wchar_t-
+    target_compile_options(racers2_settings INTERFACE /MP /permissive- /Zc:wchar_t-
         /fp:precise /arch:SSE2 /W1 /Zi)
     target_link_options(racers2 PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /MAP)
 else()

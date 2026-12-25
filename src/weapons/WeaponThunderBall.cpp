@@ -242,7 +242,6 @@ void cWeaponThunderBall::UseWeapon()
 
 #include "GameData.h"   // gpRaceData @0x0053e3c0 -- racer count at +0x18, racer array at +0x28
 
-#pragma intrinsic(sqrt)
 
 // cWeaponThunderBall::GenerateVertices(float, int)  (OG 0x0048f850, 0x39d; PS2 GenerateVertices__18cWeaponThunderBallFfi
 // 0x00302210) -- fade the material with the brightness, then write the sphere: mode 0 builds it, with normals and texture
@@ -363,7 +362,7 @@ void cWeaponThunderBall::Render()
         if (z < 0)
             z = 0;
         // gpRenderer is RE-READ here -- the OG loads 0x00549dfc a SECOND time (Rule 6).
-        gpRenderer->AddSorted(5, 0, this, z);
+        gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, z);
     }
 }
 

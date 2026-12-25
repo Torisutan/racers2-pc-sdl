@@ -29,7 +29,13 @@ struct sInitNPCTextManager : sInitCObject {
 // overload has a type identity distinct from the internal StartNPCText(int,int,float,int); int does not
 // implicitly convert to an enum, so a call resolves to the right one by argument type.
 enum eNPCType     { eNPCType_unreconstructed };
-enum eNPCTextType { eNPCTextType_unreconstructed };
+enum eNPCTextType {   // spellings [inferred]
+    NPC_TEXT_TYPE_0,
+    NPC_TEXT_TYPE_1,
+    NPC_TEXT_TYPE_CHARACTER_BUILDER,
+    NPC_TEXT_TYPE_CAR_BUILDER,
+    NPC_TEXT_TYPE_4
+};
 
 struct cNPCTextManager : cObject {
     cTextBoxManager *renderer;      // +0x58  the text-box manager

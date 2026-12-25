@@ -6,8 +6,6 @@
 #include "MobilePhysics.h"   // cAtomPhysics::Physics30FPSRatio and Maths.h PI
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-extern void  operator delete(void *p);                         // 0x004a41b0
 
 // The render group (+0x1bc) is torn down through its shared teardown helper (0x004a7cc0) before being freed.
 #include "VertexBuffer.h"     // cVertexBuffer -- the +0x1c0 vertex buffer
@@ -110,9 +108,8 @@ void cSea::ShutDownObject()
     gpRenderer->UnloadTexture(tex1e0, 1);
     gpRenderer->UnloadTexture(tex1dc, 1);
     gpRenderer->UnloadMaterial(material);
-    void *buf = buffer;
-    if (buf != 0) {
-        operator delete(buf);
+    if (buffer != 0) {
+        delete[] buffer;
         buffer = 0;
     }
     cObject::ShutDownObject();
@@ -173,7 +170,7 @@ int cRegisterSea::ConvertInitDataToNewFormat(void *data, unsigned int &, int ver
 void cSea::Render()
 {
     if (terrain) {
-        gpRenderer->AddSorted(5, 0, this, (gpRenderer->device->field1c - 3) << gpRenderer->device->field14);
+        gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, (gpRenderer->sortedCache->tableSize - 3) << gpRenderer->sortedCache->field14);
     }
 }
 
@@ -288,9 +285,9 @@ void cSea::RenderGrid(cSeaGrid *g)
             for (int k = 0; k < 2; k++) {
                 sHMapPoint *heights[2];
                 sMapGrid *grid = &terrain->GetGridInfo(gx, gz + k)->mip[2];
-                heights[0] = (sHMapPoint *)grid->points;
+                heights[0] = grid->points;
                 grid = &terrain->GetGridInfo(gx + 1, gz + k)->mip[2];
-                heights[1] = (sHMapPoint *)grid->points;
+                heights[1] = grid->points;
                 int offset = 0;
                 for (int row = halfRows; row > 0; row--) {
                     pos.x = g->pos.x;
@@ -716,7 +713,7 @@ void cSea::CreateRequiredGrids()
 // pushes 0x260, the cSea object size this header already records.
 
 inline cRegisterSea::cRegisterSea()
-    : cClassRegistration((char *)"cSea")
+    : cClassRegistration("cSea")
 {
 }
 

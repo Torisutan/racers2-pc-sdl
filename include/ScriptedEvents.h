@@ -4,6 +4,7 @@
 
 #include "Maths.h"   // Vector in sInitCinematicEvent
 #include "String24.h" // cTextBoxEvent::m_text
+#include "ScriptObject.h"
 
 // Scripted Events.cpp — the cScriptedEvent Command-pattern hierarchy (~24 event subclasses each with a
 // small ctor(sInit&) + tiny virtual Execute()/Stretch). PS2 oracle: Scripted Events.cpp. PC cluster
@@ -16,46 +17,81 @@
 // compiler emits every vptr store. (08.12.2026: the dead F/VPTR_BASE/VPTR macros and the hand vt_ externs
 // of the old view model were removed; the vtable addresses are kept as a table further down.)
 
-// f4 is the event's start time: it lands in cScriptedEvent::m_time, which GetNextEventTime and
-// cCinematicEvent::Initialise compare/subtract as a float (fld/fcomp).
-struct sInitScriptedEvent { int f0; float f4; int f8, fc, f10, f14, f18, f1c, f20, f24, f28; };
-
-// sInitActorLinkEvent -- LR2.MAP names cActorLinkEvent's init record distinctly from sInitScriptedEvent,
-// exactly as it does for sInitCinematicEvent below. Same TU ("Scripted Events.cpp") for both, so the
-// owner field does NOT separate them here; what does is how the bodies read their argument:
-//
-//   sInitScriptedEvent&  -> cYesNoEvent / cCameraShakeEvent / cSparkyMenuEvent ctors (56B on PS2, 0x1e on
-//                           PC): each reads EXACTLY TWO fields, +0x00 and +0x04, and nothing further.
-//   sInitActorLinkEvent& -> cActorLinkEvent ctor (96B on PS2, 0x4d on PC): reads SEVEN fields, +0x00,
-//                           +0x04, +0x08, +0x0c, +0x10, +0x14, +0x18.
-//
-// The oracle's type split lines up with the observed field extent, which corroborates that the split is
-// real rather than a demangler quirk. It is NOT proof of the layout: the fields below are only the ones
-// the single reader touches, and the struct's true extent past +0x18 is UNATTESTED (no
-// sInitActorLinkEvent::sInitActorLinkEvent symbol exists in the map, unlike sInitCinematicEvent's).
-// Safe as written because nothing in the tree constructs or aggregate-initialises one -- it is only ever
-// taken by reference. TODO: size/extent if a constructor or an allocation site ever turns up.
-struct sInitActorLinkEvent {
-    int f0, f4, f8, fc;
-    Vector offset;   // +0x10 [inferred name] copied whole into cActorLinkEvent::m_offset (OG 12-byte struct copy)
+// What the parser (Script Parsing.cpp) hands to the constructors of the events: the script and the time of every event, and what
+// the kind of event needs besides. Retail passes them all as eleven ints.
+struct sInitScriptedEvent {
+    struct cEventList *owner;
+    float              time;
+};
+struct sInitValueEvent : sInitScriptedEvent { int value; };   // sound, screen fade, jibber
+struct sInitTextBoxEvent : sInitScriptedEvent {
+    int      npcType;
+    String24 text;
+    float    duration;
+};
+struct sInitAnimationEvent : sInitScriptedEvent {
+    struct cScriptActor *actor;
+    String24             name;
+    float                duration;
+    float                speed;
+};
+struct sInitExpressionEvent : sInitScriptedEvent {
+    struct cScriptActor *actor;
+    int                  expression;
+    float                blend;
+};
+struct sInitActorPositionEvent : sInitScriptedEvent {
+    struct cScriptActor *actor;
+    struct cObject      *marker;
+};
+struct sInitActorMotionEvent : sInitScriptedEvent {
+    struct cScriptActor *actor;
+    struct cObject      *spline;
+};
+struct sInitActorLinkEvent : sInitScriptedEvent {
+    struct cScriptActor         *actor;
+    const struct cMobilePhysics *mobile;
+    Vector                       offset;
+};
+struct sInitSmokeEvent : sInitScriptedEvent { struct cObject *object; };
+struct sInitSpinnerEvent : sInitScriptedEvent {
+    struct cObject *spinner;
+    float           value;
+};
+struct sInitRenderSleepEvent : sInitScriptedEvent {
+    struct cObject *object;
+    int             sleep;
+};
+struct sInitMobilePositionEvent : sInitScriptedEvent {
+    struct cObject *mobile;
+    struct cObject *source;
+};
+struct sInitMobileMotionEvent : sInitScriptedEvent {
+    int             linker;
+    struct cObject *mobile;
+    struct cObject *spline;
+    int             mode;
+    float           duration;
+};
+struct sInitMobileFadeEvent : sInitScriptedEvent {
+    struct cObject *mobile;
+    int             fade;
 };
 
-struct sBlk6 { int a[6]; };   // 24-byte struct-copy -> REP MOVSD
+
 
 // sInitCinematicEvent — LR2.MAP names cCinematicEvent's init record distinctly from sInitScriptedEvent,
 // and it is genuinely larger (out to +0x48). The first three fields line up with every other event's.
 struct cEventList;
-struct sInitCinematicEvent {
+struct sInitCinematicEvent : sInitScriptedEvent {
     // Typed from the writer (cEventList::KeywordCinematic, PS2 0x2dc3f0: atof into +0x10/+0x1c/+0x48, three-float
     // vectors into +0x24/+0x30/+0x3c) and the reader (cCinematicEvent's ctor copies each into the matching
     // sCinematicShot field). Names follow those shot fields [inferred].
-    cEventList *owner;                // +0x00  shared with sInitScriptedEvent
-    float  time;                      // +0x04
     int    type;                      // +0x08  -> sCinematicShot::type
     int    zoomType;                  // +0x0c  -> zoomType
     float  zoomValue;                 // +0x10  -> zoomValue
-    int    object;                    // +0x14  actor slot (< 0xc) or cObject* -> cCinematicEvent::m_objectRef
-    int    target;                    // +0x18  same, -> m_targetRef
+    sScriptObject object;             // -> cCinematicEvent::m_objectRef
+    sScriptObject target;             // -> m_targetRef
     float  endTime;                   // +0x1c  -> endTime
     int    mode;                      // +0x20  -> mode
     Vector objPos;                    // +0x24  -> objPos
@@ -121,82 +157,83 @@ struct cScriptedEvent {
     int         m_type;   // +0x04  event-type id
     float       m_time;   // +0x08  init.f4 -- start time on the script clock (fld'd by GetNextEventTime)
     cEventList *m_list;   // +0x0c  init.f0 -- the owning event list
-    cScriptedEvent(int type, sInitScriptedEvent &init)
-        : m_type(type), m_time(init.f4), m_list((cEventList *)init.f0) {}
+    cScriptedEvent(int type, const sInitScriptedEvent &init)
+        : m_type(type), m_time(init.time), m_list(init.owner) {}
     float GetTime() const { return m_time; }       // [inferred], inline in cEventList::PushEvents
     void  SetTime(float time) { m_time = time; }   // [inferred]
     virtual void Execute() = 0;          // slot 0
     virtual void Initialise() {}         // slot 1  (0x004038d0 in the base table)
     virtual void Shutdown() {}           // slot 2  (0x004038d0)
     virtual void Stretch(float s) {}     // slot 3  (0x00403930)
+    virtual ~cScriptedEvent() {}
 };
 
 struct cTextBoxEvent : cScriptedEvent {          // type 0x2
     int   m_npcType;    // +0x10  -1 -> 0x3d in Execute
     String24 m_text;    // +0x14  the localisation key (24-byte REP MOVSD from init+0xc)
     float m_duration;   // +0x2c  <0 = run until the next text-box event
-    cTextBoxEvent(sInitScriptedEvent &init);   // 0x00480880
+    cTextBoxEvent(const sInitTextBoxEvent &init);   // 0x00480880
     void Initialise();                         // 0x004808d0 (PS2 0x2d8d20)  slot 1
     void Execute();                            // 0x004809b0
 };
 struct cAnimationEvent : cScriptedEvent {        // type 0x3
     cScriptActor *m_actor;     // +0x10
-    sBlk6         m_anim;      // +0x14  animation name (String24 by value)
+    String24      m_anim;      // +0x14  animation name (String24 by value)
     float         m_duration;  // +0x2c
     float         m_speed;     // +0x30
-    cAnimationEvent(sInitScriptedEvent &init);   // 0x004809e0
+    cAnimationEvent(const sInitAnimationEvent &init);   // 0x004809e0
     void Execute();                              // 0x00480a30
     void Stretch(float s);                       // 0x00480a50
 };
 struct cSoundEvent : cScriptedEvent {            // type 0x0
     int m_sound;        // +0x10
-    cSoundEvent(sInitScriptedEvent &init);       // 0x00480400
+    cSoundEvent(const sInitValueEvent &init);       // 0x00480400
     void Execute();                              // 0x00480430
 };
 struct cExpressionEvent : cScriptedEvent {       // type 0x4
     cScriptActor *m_actor;       // +0x10
     int           m_expression;  // +0x14
     float         m_blend;       // +0x18  SetNextExpression's float; scaled by Stretch
-    cExpressionEvent(sInitScriptedEvent &init);  // 0x00480a70
+    cExpressionEvent(const sInitExpressionEvent &init);  // 0x00480a70
     void Execute();                              // 0x00480ab0
     void Stretch(float s);                       // 0x00480ad0
 };
 struct cActorLinkEvent : cScriptedEvent {        // type 0x7
     cScriptActor *m_actor;       // +0x10
-    void         *m_mobile;      // +0x14  the cMobilePhysics to link to
+    const struct cMobilePhysics *m_mobile;      // +0x14  the cMobilePhysics to link to
     Vector        m_offset;      // +0x18  link offset, passed to LinkToMobile
-    cActorLinkEvent(sInitActorLinkEvent &init);  // 0x00480ba0
+    cActorLinkEvent(const sInitActorLinkEvent &init);  // 0x00480ba0
     void Execute();                              // 0x00480bf0
 };
 struct cActorPositionEvent : cScriptedEvent {    // type 0x5
     cScriptActor *m_actor;       // +0x10
     cDirectionalObj *m_marker;   // +0x14  position @+0x58 / orientation @+0x64 (PS2 twin: SetPosition/SetOrientation of them)
-    cActorPositionEvent(sInitScriptedEvent &init);   // 0x00480ae0
+    cActorPositionEvent(const sInitActorPositionEvent &init);   // 0x00480ae0
     void Execute();                                  // 0x00480b20
 };
 struct cActorMotionEvent : cScriptedEvent {      // type 0x6
     cScriptActor *m_actor;       // +0x10
     cSpline      *m_spline;      // +0x14
-    cActorMotionEvent(sInitScriptedEvent &init);     // 0x00480b50
+    cActorMotionEvent(const sInitActorMotionEvent &init);     // 0x00480b50
     void Execute();                                  // 0x00480b90
 };
 struct cYesNoEvent : cScriptedEvent {            // type 0x8
-    cYesNoEvent(sInitScriptedEvent &init);           // 0x00480c10
+    cYesNoEvent(const sInitScriptedEvent &init);           // 0x00480c10
     void Execute();                                  // 0x00480c40
 };
 struct cScreenFadeEvent : cScriptedEvent {       // type 0x9
     int m_fade;                  // +0x10
-    cScreenFadeEvent(sInitScriptedEvent &init);      // 0x00480c50
+    cScreenFadeEvent(const sInitValueEvent &init);      // 0x00480c50
     void Execute();                                  // 0x00480c80
 };
 struct cCameraShakeEvent : cScriptedEvent {      // type 0xa
-    cCameraShakeEvent(sInitScriptedEvent &init);     // 0x00480ca0
+    cCameraShakeEvent(const sInitScriptedEvent &init);     // 0x00480ca0
     void Execute();                                  // 0x00480cd0
 };
 struct cSpinnerEvent : cScriptedEvent {          // type 0xc
     cSpinner *m_spinner;         // +0x10
     float     m_value;           // +0x14  pushed into the spinner's +0x64
-    cSpinnerEvent(sInitScriptedEvent &init);         // 0x00480cf0
+    cSpinnerEvent(const sInitSpinnerEvent &init);         // 0x00480cf0
     void Execute();                                  // 0x00480d30
 };
 struct cMobileMotionEvent : cScriptedEvent {     // type 0xe
@@ -205,40 +242,40 @@ struct cMobileMotionEvent : cScriptedEvent {     // type 0xe
     cSpline        *m_spline;    // +0x18
     int             m_mode;      // +0x1c
     float           m_duration;  // +0x20  divided by Stretch
-    cMobileMotionEvent(sInitScriptedEvent &init);    // 0x00480d40
+    cMobileMotionEvent(const sInitMobileMotionEvent &init);    // 0x00480d40
     void Execute();                                  // 0x00480d90
     void Stretch(float f);                           // 0x00480db0
 };
 struct cMobilePositionEvent : cScriptedEvent {   // type 0xd
     cGeneralMobile  *m_target;   // +0x10  its cMobilePhysics (+0x58) slots 8/9 take the source's pose
     cDirectionalObj *m_source;   // +0x14
-    cMobilePositionEvent(sInitScriptedEvent &init);  // 0x00480dc0
+    cMobilePositionEvent(const sInitMobilePositionEvent &init);  // 0x00480dc0
     void Execute();                                  // 0x00480e00
 };
 struct cJibberEvent : cScriptedEvent {           // type 0x11
     int m_jibber;                // +0x10
-    cJibberEvent(sInitScriptedEvent &init);          // 0x00480e50
+    cJibberEvent(const sInitValueEvent &init);          // 0x00480e50
     void Execute();                                  // 0x00480e80
 };
 struct cRenderSleepEvent : cScriptedEvent {      // type 0x12
     cObject *m_target;           // +0x10  its flag word (+0x08) gets bits 2/3
     int      m_sleep;            // +0x14
-    cRenderSleepEvent(sInitScriptedEvent &init);     // 0x00480e90
+    cRenderSleepEvent(const sInitRenderSleepEvent &init);     // 0x00480e90
     void Execute();                                  // 0x00480ed0
 };
 struct cSmokeEvent : cScriptedEvent {            // type 0xb
     cPositionalObj *m_target;    // +0x10  smoke fires at its +0x58 position
-    cSmokeEvent(sInitScriptedEvent &init);           // 0x00480f40
+    cSmokeEvent(const sInitSmokeEvent &init);           // 0x00480f40
     void Execute();                                  // 0x00480f70
 };
 struct cSparkyMenuEvent : cScriptedEvent {       // type 0x13
-    cSparkyMenuEvent(sInitScriptedEvent &init);      // 0x00480f90
+    cSparkyMenuEvent(const sInitScriptedEvent &init);      // 0x00480f90
     void Execute();                                  // 0x00480fc0
 };
 struct cMobileFadeEvent : cScriptedEvent {       // type 0xf
     cObject *m_target;           // +0x10
     int      m_fade;             // +0x14
-    cMobileFadeEvent(sInitScriptedEvent &init);      // 0x00480fd0
+    cMobileFadeEvent(const sInitMobileFadeEvent &init);      // 0x00480fd0
     void Execute();                                  // 0x00481010
 };
 
@@ -253,25 +290,21 @@ struct cCinematicEvent : cScriptedEvent {
     sCinematicShot m_shot;          // +0x10
     // +0x6c / +0x70: the shot's object / target reference. Below 0xc it is an actor slot of the owning
     // event list (Execute resolves GetActorSkeleton(slot) + 0x58); otherwise a cObject pointer.
-    cObject *m_objectRef;           // +0x6c
-    cObject *m_targetRef;           // +0x70
+    sScriptObject m_objectRef;           // +0x6c
+    sScriptObject m_targetRef;           // +0x70
     int      m_ownsCameraSpline;    // +0x74  m_shot.cameraSpline made by MakePath (Shutdown deletes it)
     int      m_ownsTarget;          // +0x78  m_shot.target / targetSpline made here (Shutdown deletes them)
-    cCinematicEvent(sInitCinematicEvent &init);   // 0x00480480 (PS2 0x002d8680)
+    cCinematicEvent(const sInitCinematicEvent &init);   // 0x00480480 (PS2 0x002d8680)
     void Initialise();              // 0x004805d0 (PS2 0x2d8920)  slot 1
     void Shutdown();                // 0x00480800 (PS2 0x2d8be0)  slot 2
     void Execute();                 // 0x00480540 (PS2 0x2d8860)  slot 0
     void Stretch(float s);          // 0x00480860 (PS2 Stretch__15cCinematicEventFf, inlined there) slot 3
-    int  MakePath(void *obj);       // 0x004807d0 (PS2 MakePath__15cCinematicEventFP7cObject)
-    int  MakePhysics(cObject *obj);  // 0x004806f0 (PS2 MakePhysics__15cCinematicEventFP7cObject)
+    struct cCinematicSpline *MakePath(cObject *obj);       // 0x004807d0 (PS2 MakePath__15cCinematicEventFP7cObject)
+    struct cAtomPhysics *MakePhysics(cObject *obj);  // 0x004806f0 (PS2 MakePhysics__15cCinematicEventFP7cObject)
 };
 LR2_CHECK((unsigned)&((cCinematicEvent *)0)->m_shot == 0x10);
-LR2_CHECK((unsigned)&((cCinematicEvent *)0)->m_ownsTarget == 0x78);
+LR2_CHECK((unsigned)&((cCinematicEvent *)0)->m_ownsTarget == 0x80);   // 0x78 in retail, whose two references are one int each
 
-// Owned plain buffer deleted by cCinematicEvent::Shutdown [inferred type — only its deletion is observed].
-// A user-declared (empty) dtor is what makes VC6 keep `delete`'s own null-check instead of folding it into
-// the caller's `if (ptr)` guard, which is what the OG does.
-struct cCinematicBuffer { ~cCinematicBuffer() {} };
 
 
 #endif // LR2_SCRIPTEDEVENTS_H

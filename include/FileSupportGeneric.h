@@ -4,6 +4,6 @@
 #define LR2_FILESUPPORTGENERIC_H
 
 // LR2.MAP gCompressInfName (object,global, File Support Generic.cpp .sdata): the compression index name.
-extern char *gCompressInfName;   // 0x005498ec
+extern const char *gCompressInfName;   // 0x005498ec
 
 #endif // LR2_FILESUPPORTGENERIC_H

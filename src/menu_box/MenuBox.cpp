@@ -141,7 +141,7 @@ void cMenuBox::ReturnOverlays()
         if (shadowsB[i] != 0) { shadowsB[i]->Free(); shadowsB[i] = 0; }
         if (overlaysB[i] != 0) { overlaysB[i]->Free(); overlaysB[i] = 0; }
     }
-    for (i = 8; i >= 0; i--) {
+    for (int i = 8; i >= 0; i--) {
         if (shadowsA[i] != 0) { shadowsA[i]->Free(); shadowsA[i] = 0; }
         if (overlaysA[i] != 0) { overlaysA[i]->Free(); overlaysA[i] = 0; }
     }
@@ -181,8 +181,7 @@ void cMenuBox::ClearMenuBox()
     tabSizeCur = t;
 }
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cMenuBoxManager::Initialise()  (OG 0x00419410, 0x59 bytes) — reset the manager's scalar state, then lazily
 // create + initialise the 6 cMenuBox slots (allocate 0x108, construct, initialise); finally seed box[1]'s

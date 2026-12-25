@@ -4,7 +4,6 @@
 #include "String24.h"
 #include "MathsConstants.h"
 
-#pragma intrinsic(memset, strcpy)
 
 // Clears the buffer and copies the name in. (OG 0x004a2130; PS2 0x00219d10)
 String24::String24(const char *s)

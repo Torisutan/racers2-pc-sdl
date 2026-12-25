@@ -139,6 +139,3 @@ void cSpecialCharManager::SetSpecialCharOverlayInfo(int index, cTextString* text
     props.texture = icon->rect;
 }
 
-// The file-local PI is read at 0x005365ec. VC6 emits the initializer at 0x004c4ea0
-// and its jump thunk at 0x004c4e90. The constant name is [inferred].
-const float specialCharsTwoPi = PI + PI;  // 0x0067a690

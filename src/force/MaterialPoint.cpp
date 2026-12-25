@@ -7,7 +7,7 @@
 #include "Maths.h"   // Vector
 #include "MathsConstants.h"
 
-#include "Object.h"          // cObject::m_State.m_flags (the body owner's flag word)
+#include "Object.h"          // cObject::m_State.GetWord() (the body owner's flag word)
 #include "MobilePhysics.h"   // cAtomPhysics -- the contacted body: IsMobile (slot 0), GetPosition (slot 5),
                              // GetRotationMat (slot 6). The PS2 twins call the same three slots (+8/+0x1c/+0x20
                              // with its two-entry vtable header); the TU-local cAtomPhysicsBodyV view is retired.
@@ -94,17 +94,10 @@ void cMaterialPoint::CacheAccelVec()
 //
 // NB the mangling has no `C` before the `F` (GetWorldAcceleration__14cMaterialPointFR6Vector), so unlike
 // the sibling GetWorldVel this one is NOT const.
-// Control bits 1 and 4 of the owner. The OG takes the word's address first, so this is an inline of the class at
-// cObject+0x08 (cObjectControl on PS2, not modelled yet). Name [inferred].
-static inline bool IsHeld(const unsigned int *control)
-{
-    return ((*control & 2) | ((*control >> 3) & 2)) != 0;
-}
-
 void cMaterialPoint::GetWorldAcceleration(Vector &out)
 {
     cMobilePhysics *body = (cMobilePhysics *)m_body;
-    if (f28 != 0 || IsHeld(&body->m_owner->m_State.m_flags)) {
+    if (f28 != 0 || body->m_owner->m_State.IsSleeping()) {
         out = Vector(0.0f, 0.0f, 0.0f);
     } else {
         out.SetScaled(body->m_accumFC, body->m_invMass);

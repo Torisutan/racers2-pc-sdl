@@ -10,7 +10,6 @@
 // cWeaponPickup : cGeneralStatic (primary vtable 0x00533a38 @+0) + secondary interface (vtable 0x005339e8
 // @+0x58). Multiple inheritance. Registered "cWeaponPickup"@0x548b88, size 0xd0, made via new(0xd0)+ctor
 // 0x00489220. Base dtor cGeneralStatic::~ = 0x004a3db0.
-void operator delete(void *p);          // 0x004a41b0
 #include "InitGeneralStatic.h"
 // The ctor passes the record straight on as a sInitGeneralStatic; no member of its own is used [inferred base].
 struct sInitWeaponPickup : sInitGeneralStatic {
@@ -34,7 +33,7 @@ struct cWeaponPickup : cGeneralStatic {
     int             m_status;      // +0xb4  SetStatus mode (0..3); UpdateObject switches on it
     float           m_stateTimer;  // +0xb8  per-status timer (2.0f / 0 / 10.0f seeds)
     int             m_fBC;         // +0xbc  InitialiseObject 0; role unattested
-    cGeneralMobile *m_spawn;       // +0xc0  the visible brick (cObject slots 0/4/7, m_State.m_flags, m_collObj)
+    cGeneralMobile *m_spawn;       // +0xc0  the visible brick (cObject slots 0/4/7, m_State.GetWord(), m_collObj)
     float           m_spin;        // +0xc4  UpdateFloatingBrick spin angle
     float           m_bobPhase;    // +0xc8  UpdateFloatingBrick bob phase
     cSoundEffect   *m_sound;       // +0xcc  looping pickup sound (PlayPickupSound slot 13; StopSound on shutdown)

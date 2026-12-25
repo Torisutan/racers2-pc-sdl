@@ -13,7 +13,6 @@ struct cLapTimer;
 
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys / FreeMemory (ShutDownObject frees the LapTimesMemStore)
 
-void operator delete(void *p);                   // 0x004a41b0
 
 // (cLapTimerSub, the placeholder-virtual view of the pooled timers, retired 03.12.2026: the manager now
 // reaches them as real cLapTimer* through the cObject vtable -- InitialiseObject/ShutDownObject and delete.)

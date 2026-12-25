@@ -14,15 +14,12 @@
 #include "MathsConstants.h"
 #include "Camera.h"          // g_screenSize, the display settings
 
-char *g_savedGamesDir = "Saved Games";   // 0x00549788
-char *g_configFileName = "LR2.cfg";   // 0x0054978c
+const char *g_savedGamesDir = "Saved Games";   // 0x00549788
+const char *g_configFileName = "LR2.cfg";   // 0x0054978c
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
-void operator delete(void *p);
+#include <new>
 
 #include <string.h>
-#pragma intrinsic(memset)
 #include "Application.h"
 
 // ==================================================================================================
@@ -109,7 +106,6 @@ struct sConfigRecord {
 #include "FMemcpy.h"
 #include "InitCObject.h"    // cObjectControl, the control word of a world file record
 #include "Renderer.h"       // gpRenderer -- the detail level
-#pragma intrinsic(strcmp, memcpy)
 #include "PlatformFile.h"
 
 // cApplication::~cApplication() [scalar deleting destructor]  (??_G, OG 0x0049a6b0, 0x20 bytes) --
@@ -219,7 +215,7 @@ int cLegoRacer2Application::GetMaxcObjects() const { return 0x5dc; }
 const char *cLegoRacer2Application::GetAppName() const { return "LEGO Racers 2"; }
 
 // cLegoRacer2Application::memGetHeapSize() const  (OG FUN_0049a7e0, slot 19) -- game heap size (25 MiB).
-unsigned int cLegoRacer2Application::memGetHeapSize() const { return 0x1900000; }
+unsigned int cLegoRacer2Application::memGetHeapSize() const { return 0x1900000 / 4 * sizeof(void *); }
 
 // cLegoRacer2Application::RenderingOptions()  (OG 0x0049a800, slot 36; its dialog 0x0049a820)
 // The original opened a dialog with these check boxes for /options, and only then read them from the registry. The port reads
@@ -323,30 +319,23 @@ void cLegoWorld::InitialiseObject()
     char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(fileSize, LoadingMessage);
     file.Read(buffer, fileSize, 1);
 
-    // First pass: flag24 marks the records to leave out. The file starts with two ints. Nothing reads the two sizes;
-    // retail computes them all the same.
+    // First pass: bit 24 of the control word (cObjectControl::flag24) marks the records to leave out. The file starts with
+    // two ints.
     char *data = buffer + 8;
-    int   keptSize = 0;
-    int   skippedSize = 0;
     char *end = buffer + fileSize;
     while (data < end) {
         sWorldObjectHeader *header = (sWorldObjectHeader *)data;
         data += sizeof(sWorldObjectHeader);
         int size = *(int *)data;
         data += sizeof(int);
-        cObjectControl *control = (cObjectControl *)data;
+        sInitCObject *init = (sInitCObject *)data;
         data += size;
         int skip = 0;
         if (strcmp(header->m_className.d, "cAIQuad") == 0)
             skip = 1;
-        else if (control->flags26_27 != 0 && gpRenderer->m_detailLevel <= 1)
+        else if ((init->ctl & 3 << 26) != 0 && gpRenderer->m_detailLevel <= 1)
             skip = 1;
-        if (skip == 1) {
-            control->flag24 = 1;
-        } else {
-            control->flag24 = 0;
-            keptSize += size + 0x24;
-        }
+        init->ctl = (init->ctl & ~(1 << 24)) | skip << 24;
     }
 
     // Second pass: copy the others, packed, and remember where each one starts.
@@ -362,9 +351,7 @@ void cLegoWorld::InitialiseObject()
         data += sizeof(int);
         sInitCObject *init = (sInitCObject *)data;
         data += size;
-        if (((cObjectControl *)init)->flag24) {
-            skippedSize += size + 0x24;
-        } else {
+        if (!(init->ctl & 1 << 24)) {
             int recordSize = size + 0x24;
             fmemcpy(dest, header, recordSize);
             m_records[m_numRecords] = (sWorldObjectRecord *)dest;
@@ -427,7 +414,7 @@ void cLegoWorld::LoadLayerMask(const String24 &name, int on)
 
     for (int i = 0; i < m_numRecords; i++) {
         sInitCObject *init = &m_records[i]->m_init;
-        unsigned char layer = init->control.m_layer;
+        unsigned char layer = init->GetLayer();
         if (mask.IsLayerOn(layer)) {
             const String24 &cls = m_records[i]->m_className;
             m_objects[m_numObjects] = (cObject *)g_classRegister.ObjectFactory(

@@ -7,8 +7,7 @@
 #include "RaceStartConstants.h"
 #include <math.h>        // sqrt
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // The registration object; its inline ctor is the load-time initializer. Name [inferred].
 cRegisterBergAIObject RegisterBergAIObject;   // 0x0056f748
@@ -184,10 +183,10 @@ void cBergAIObject::BergSMASH()
         }
     }
     cBergSkeleton *skel = (cBergSkeleton *)m_mobile;
-    int payload[2];
-    payload[0] = (int)skel->m_racer;
-    payload[1] = 9;
-    gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerDemandsWeapon, payload);
+    sRacerDemandsWeapon payload;
+    payload.racer = skel->m_racer;
+    payload.weapon = 9;
+    gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerDemandsWeapon, &payload);
     gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerFiresWeapon,
         ((cBergSkeleton *)m_mobile)->m_racer);
     float c = m_smashCooldown - 0.05f;
@@ -542,7 +541,7 @@ void cBergAIObject::ExaminePerception()
             done = 0;
             int i = 0;
             while (i < m_numTargets) {
-                unsigned int objControl = m_targets[i].c->m_owner->m_State.m_flags;
+                unsigned int objControl = m_targets[i].c->m_owner->m_State.GetWord();
                 m_tracked = m_targets[i].c;
                 char type = (char)(objControl >> 13);
                 if (type == PerceptPriority[p]) {

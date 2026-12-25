@@ -10,8 +10,7 @@
 #include "MobilePhysics.h"   // cAtomPhysics::PhysicsFPS
 #include "VertexBuffer.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cRegisterWaterSheet::MakeGameObj(int, void*)  (OG 0x4f8290, 0x25 bytes) — allocate a cWaterSheet (0x3a8) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterWaterSheet::MakeGameObj by unique object size 0x3a8.
@@ -434,7 +433,6 @@ void cWaterSheet::UpdateVertexBuffer()
 
 
 
-#pragma intrinsic(sqrt)
 
 // cWaterSheet::Render()  (OG 0x004f8050, 0x157; PS2 0x2c9220; vtable slot 12) -- when the sheet's sphere is in view, pick the level of
 // detail from the camera distance in radii (under 2, 4, 8, else the coarsest), rebuild the buffer if it changed,
@@ -469,7 +467,7 @@ void cWaterSheet::Render()
             RenderDirectly(0);
         } else {
             int zOrder = GetZOrder();
-            gpRenderer->device->DrawBatch(5, 0, this, zOrder);
+            gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, zOrder);
         }
     }
 }
@@ -488,8 +486,8 @@ void cWaterSheet::Render()
 // really is a z-order.
 int cWaterSheet::GetZOrder()
 {
-    sRenderContext *dev = gpRenderer->device;
-    return (dev->field1c - 1) << dev->field14;
+    const cSortedRenderCache *cache = gpRenderer->sortedCache;
+    return (cache->tableSize - 1) << cache->field14;
 }
 
 // RenderDirectly drives four real cRenderer virtuals (Renderer.h): SetWorldMatrix(const Quaternion*,const Vector*)
@@ -522,7 +520,7 @@ void cWaterSheet::RenderDirectly(void *)
 
 
 inline cRegisterWaterSheet::cRegisterWaterSheet()
-    : cClassRegistration((char *)"cWaterSheet")
+    : cClassRegistration("cWaterSheet")
 {
 }
 

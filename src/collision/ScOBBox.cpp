@@ -207,7 +207,7 @@ int scOBox::Intersect(scSphere &sphere, int reversed)
         contact.normal *= sign;
         contact.normalCopy = contact.normal;
         contact.hitPoint = sphere.centre;
-        contact.f4a &= ~2;
+        contact.triangleFeature = 0;
         contact.hitPoint.AddScaled(radius - depth[axis], contact.normal);
         if (reversed) {
             contact.hitPoint.AddScaled(contact.dist, contact.normalCopy);
@@ -244,7 +244,7 @@ int scOBox::Intersect(scSphere &sphere, int reversed)
         contact.normalCopy = nearest;
         contact.hitPoint = sphere.centre;
         contact.hitPoint.AddScaled(radius - contact.dist, contact.normalCopy);
-        contact.f4a &= ~2;
+        contact.triangleFeature = 0;
         if (reversed) {
             contact.hitPoint.AddScaled(contact.dist, contact.normalCopy);
             contact.normal *= -1.0f;

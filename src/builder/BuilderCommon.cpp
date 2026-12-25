@@ -351,7 +351,7 @@ void cStaticOverlayManager::Destroy()
 // name (m_names[i] @+0x200) matches `name`, or 0. PC-outlined helper (no PS2 twin: PS2 inlined this
 // search into Show/EndBuild). `this` is spilled to the stack across the strcmp (which clobbers ecx) and reloaded
 // to index m_overlays on the hit; m_count is hoisted (loop-invariant); strcmp inlines to the 2-byte compare.
-cOverlay* cStaticOverlayManager::FindOverlayByName(char* name)
+cOverlay* cStaticOverlayManager::FindOverlayByName(const char *name)
 {
     for (int i = 0; i < m_count; i++) {
         if (strcmp(name, m_names[i]) == 0)
@@ -525,7 +525,7 @@ int cScrollingMenu::GetCurrentSelection(sScrollingMenuItem& out)
     out.f04 = m_curItem->f40;
     out.type = m_curTier;
     out.texPage = m_curItem->texPage;
-    out.f10 = (int)m_curItem->model;
+    out.model = m_curItem->model;
     out.car = m_curItem->car;
     out.scale = m_curItem->scale;
     return 1;

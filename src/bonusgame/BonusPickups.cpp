@@ -2,7 +2,6 @@
 
 #include "BonusPickups.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 // placement new now comes from CollisionSystem.h (included here); a second definition is C2084.
 
 // The registry entry of this file, constructed at start-up by 0x00496490.

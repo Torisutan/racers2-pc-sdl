@@ -121,7 +121,7 @@ struct cSecondaryManager : cObject {
                                  //        as the slider's entry count (<= 1 skips the slider)
     int  m_keyboardLayout;       // +0x4cc column of the key label table, set by FindKeyboardLayoutType [name inferred]
     void *m_languageBlock;       // +0x4d0 allocated localisation block
-    int   m_languageStrings[9];  // +0x4d4 per-language string handles (end = 0x4f8 = GetObjectSize)
+    char *m_languageStrings[9];  // +0x4d4 per-language string handles (end = 0x4f8 = GetObjectSize)
 
     void StartMenu(int menuType);                              // 0x00427d90
     void StartCharacterBuilder(int a);                         // 0x00429730 (state 6)

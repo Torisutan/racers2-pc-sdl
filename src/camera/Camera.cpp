@@ -13,7 +13,6 @@
 // src/camera/goldens/ and the evidence preserved in status.json. USE THE Write/Edit TOOLS FOR SOURCE --
 // never `io.open(path,'w').write(...)`. ***
 
-void operator delete(void *p);                   // @0x004a41b0
 
 #include "Camera.h"   // cCamera spine (this TU owns the accessor/dtor bodies below)
 #include "PortableMaths.h"
@@ -118,7 +117,7 @@ void cCamera::SetCameraActive()
 
 // cRegisterCamera::cRegisterCamera()  (OG 0x004b9a50, 0x1a bytes) -- the 0x1a registration idiom for "cCamera".
 inline cRegisterCamera::cRegisterCamera()
-    : cClassRegistration((char *)"cCamera")
+    : cClassRegistration("cCamera")
 {
 }
 

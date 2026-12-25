@@ -20,4 +20,14 @@ extern String24 LRMSG_HitBonusPickup;        // 0x00576f68  "HIT A BONUS PICKUP"
 extern String24 LRMSG_HitRacer;              // 0x00577030  "HIT A RACER"
 extern String24 LRMSG_HitIceSpike;           // 0x00576f98  "HIT AN ICE SPIKE"
 
+// The parameters of LRMSG_PlayerWantsWeapon and LRMSG_PlayerDemandsWeapon; the one of LRMSG_PlayerFiresWeapon is the racer.
+struct sRacerWantsWeapon {
+    struct cLegoRacer    *racer;
+    struct cWeaponPickup *pickup;
+};
+struct sRacerDemandsWeapon {
+    struct cLegoRacer *racer;
+    int                weapon;
+};
+
 #endif // LR2_LEGOOBJECTMESSAGES_H

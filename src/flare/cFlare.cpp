@@ -6,8 +6,7 @@
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190, DONE)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cFlare::InitialiseObject()  (OG 0x0043c650, 0x8e bytes; PS2 0x35bc20, vtable slot 4) -- if this flare has
 // no active handle yet (@+0x58 == -1), fill an sInitFlare from the descriptor block at @+0x44 and hand it to
@@ -206,7 +205,7 @@ struct cRegisterFlare : cClassRegistration {
 };
 
 inline cRegisterFlare::cRegisterFlare()
-    : cClassRegistration((char *)"cFlare")
+    : cClassRegistration("cFlare")
 {
 }
 
@@ -279,7 +278,7 @@ struct cRegisterFlareCircle : cClassRegistration {
 };
 
 inline cRegisterFlareCircle::cRegisterFlareCircle()
-    : cClassRegistration((char *)"cFlareCircle")
+    : cClassRegistration("cFlareCircle")
 {
 }
 

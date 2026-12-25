@@ -265,7 +265,7 @@ struct cOverlayManager : cObject {
     cLocalisationStringsManager *locMgr;   // +0x24948  (Register/UnregisterLocalisationManager)
     cSpecialCharManager *specialMgr;       // +0x2494c  (RegisterSpecialCharManager)
 
-    cOverlayManager(sInitCObject *init);                               // 0x004b30c0 (PS2 0x0022db40)
+    cOverlayManager(sInitCObject init);                               // 0x004b30c0 (PS2 0x0022db40)
     cTextString *GetTextString(const sTextStringProps &props, int slot);  // 0x004b3470
     cOverlay  *GetOverlay(const sOverlayProps &props);                  // 0x004b33b0
     cOverlay  *CopyOverlay(cOverlay *overlay);                          // LR2.MAP, unused; return type [inferred]

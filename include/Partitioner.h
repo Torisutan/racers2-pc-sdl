@@ -52,7 +52,7 @@ struct scPartitioner {
     void UpdateMobile(scPartitionerInfo *info);     // 0x004f5340
 
     void Intersect();                               // 0x004f5370
-    int  GetClosestMobiles(const Vector &v, float radius, void *out); // 0x004f53a0
+    int  GetClosestMobiles(const Vector &v, float radius, struct cAtomPhysics **out, int max); // 0x004f53a0
     unsigned RayIntersect(const Vector &a, const Vector &b, cCollisionInfo &ci); // 0x004f53e0
     void BuildObjectList(int &);                                        // LR2.MAP, unused; return type [inferred]
     void DrawPartitionInfo(cCollisionObject *);                         // LR2.MAP, unused; return type [inferred]

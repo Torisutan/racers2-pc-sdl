@@ -127,6 +127,5 @@ struct cLegoBrickObject : cGeneralStatic {
 LR2_CHECK(sizeof(cGeneralStatic) == 0xb4);
 LR2_CHECK(sizeof(cLegoBrickObject) == 0x104);
 
-void operator delete(void *p);   // 0x004a41b0
 
 #endif // LEGOBRICKS_H

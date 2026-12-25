@@ -30,7 +30,7 @@
 // sInitAtomPhysics; only the model changes per row (PS2 re-copies the 0x80-byte name at the row head).
 void cCarDisplay::Initialise()
 {
-    m_bricks = (cLegoBrickObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x90,
+    m_bricks = (cLegoBrickObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(36 * sizeof(cLegoBrickObject *),
                                                          "lego brick array in Car Display in car builder");
     for (int i = 0; i < 36; i++)
         m_bricks[i] = cLegoBrickUtils::CreateALegoBrick();

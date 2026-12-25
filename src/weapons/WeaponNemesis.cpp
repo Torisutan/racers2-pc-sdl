@@ -369,8 +369,7 @@ int cWeaponNemesis::PreparePhysics()
 
     float reachSquared = m_EffectRadius;
     reachSquared *= reachSquared;
-    static cAtomPhysics *pPhysObs[128];   // 0x00575698; the first word carries the capacity in
-    *(int *)pPhysObs = 128;
+    static cAtomPhysics *pPhysObs[128];   // 0x00575698; retail passes the capacity in the first word
 
     int i;
     for (i = 0; i < gpRaceData->m_numRacers; i++) {
@@ -399,7 +398,7 @@ int cWeaponNemesis::PreparePhysics()
         }
     }
 
-    int count = pCollisionSystem->GetClosestMobiles(m_origin, m_EffectRadius, pPhysObs);
+    int count = pCollisionSystem->GetClosestMobiles(m_origin, m_EffectRadius, pPhysObs, 128);
     cAtomPhysics **object = pPhysObs;
     for (i = 0; i < count; i++, object++) {
         cAtomPhysics *body = *object;
@@ -542,7 +541,7 @@ void cWeaponNemesis::Render()
                 quad->v[3].pos = WhorlPoints[i + 1][next];
                 quad->m_material = m_textures[(m_firstPicture + j) % 16];
                 cRenderer *renderer = gpRenderer;
-                renderer->device->DrawBatch(3, 0, quad, 0x64);
+                renderer->AddSorted(RENDER_TYPE_3, 0, quad, 0x64);
             }
         }
 
@@ -555,7 +554,7 @@ void cWeaponNemesis::Render()
                 quad->v[2].pos = point[1];
                 quad->v[3].pos = point[3];
                 cRenderer *renderer = gpRenderer;
-                renderer->device->DrawBatch(3, 0, quad, 0x64);
+                renderer->AddSorted(RENDER_TYPE_3, 0, quad, 0x64);
             }
         }
     }

@@ -9,7 +9,7 @@
 #include "GenMobile.h"   // cGeneralMobile::ShutDownObject base teardown (0x4bcef0) + operator delete (0x4a41b0)
 #include <math.h>
 #include "MathsConstants.h"
-#include "skeleton.h"
+#include "Skeleton.h"
 #include "File.h"
 #include "MemorySystem.h"
 #include "Models.h"      // cModel::m_skin
@@ -17,14 +17,13 @@
 #include "Bone.h"        // cBone -- RefreshSkeletonForNewFrame walks the bone array
 
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // cSkeleton::PreRenderFunc()  (OG 0x004c1e70) -- skin the attached model if the skeleton moved since the last draw.
 // The platform accelerator gets the first try; when it returns 0 the skin does the work itself.
 void cSkeleton::PreRenderFunc()
 {
     m_skelFlags |= 0x4000;
-    if ((m_skelFlags & 0x2000) && (m_skelFlags & 0x1000) && (m_skelFlags & 4) != 1)
+    if ((m_skelFlags & 0x2000) && (m_skelFlags & 0x1000))   // retail also asks for (flags & 4) != 1, which is always true
     {
         if (m_attachment)
         {
@@ -56,7 +55,7 @@ void cSkeleton::ShutDownObject()
     cGeneralMobile::ShutDownObject();
     m_animMaster->ShutDownObject();
     delete m_animMaster;
-    operator delete(m_animBuf);
+    delete[] m_animBuf;
 }
 
 // cSkeleton::RefreshSkeletonForNewFrame()  (OG 0x004c22c0, 0x1e4; PS2 0x0021fd70) -- rebuild every bone's world
@@ -90,7 +89,7 @@ void cSkeleton::RefreshSkeletonForNewFrame()
         parentPos = pos;
     }
 }
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cRegisterSkeleton::MakeGameObj(int, void*)  (OG 0x004c2d90, 0x25 bytes) — allocate a cSkeleton (0x2a4 = its
 // GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x2a4.
@@ -121,7 +120,7 @@ int cRegisterSkeleton::GetVersionNum()
 // / cRegisterFlare / cRegisterFlareCircle. The registry objects are not pooled together.**
 
 inline cRegisterSkeleton::cRegisterSkeleton()
-    : cClassRegistration((char *)"cSkeleton")
+    : cClassRegistration("cSkeleton")
 {
 }
 

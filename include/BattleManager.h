@@ -36,18 +36,6 @@ struct cLegoRacer;
 // (0x8c -> 0x84, 0x78 -> 0x70), the documented PS2 = PC + 8.
 // (Former cBattleView: its slot 33 is cNetworkManager::SetBroadcastingControlData(int) on gpNetworkManager @0x00549fbc
 // -- PS2 EndBattle vcalls +0x8c = PS2 slot 33 of __vt__15cNetworkManager; retired 2026-12-11.)
-struct cBattleRacer {   // each session racer; slot 28 (+0x70)
-    virtual void r00();virtual void r01();virtual void r02();virtual void r03();virtual void r04();
-    virtual void r05();virtual void r06();virtual void r07();virtual void r08();virtual void r09();
-    virtual void r10();virtual void r11();virtual void r12();virtual void r13();virtual void r14();
-    virtual void r15();virtual void r16();virtual void r17();virtual void r18();virtual void r19();
-    virtual void r20();virtual void r21();virtual void r22();virtual void r23();virtual void r24();
-    virtual void r25();virtual void r26();virtual void r27();
-    virtual void EndBattleNotify();       // slot 28 -> +0x70
-    // Non-virtual, on the same object: cLegoRacer::FreezePlayer (also in LegoRacer.h, but
-    // cLegoRacer is only forward-declared here).
-    void FreezePlayer(int freeze);        // 0x004496a0
-};
 
 
 // One racer's battle scoreboard entry (cBattleManager +0x60, stride 0xc, one per session racer slot).

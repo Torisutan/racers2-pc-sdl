@@ -36,8 +36,8 @@ cEffectFlameTrails::cEffectFlameTrails() : field4(0), primitive(0)
 void cEffectFlameTrails::Render()
 {
     if (field4 > 0) {
-        gpRenderer->AddSorted(4, 0, this,
-                              ((gpRenderer->device->field1c - 1) << gpRenderer->device->field14) - 1);
+        gpRenderer->AddSorted(RENDER_TYPE_4, 0, this,
+                              ((gpRenderer->sortedCache->tableSize - 1) << gpRenderer->sortedCache->field14) - 1);
     }
 }
 

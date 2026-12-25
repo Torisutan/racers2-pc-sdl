@@ -84,7 +84,7 @@ struct cSourceVertexBuffer {
     {
         Setup(flags, vertices, uvCount, align);
         cMemorySystem *ms = cMemorySystem::GetMemorySys();
-        m_data = (char *)ms->GetMemoryHigh(field1a * size10, (char *)"cSourceVertexBuffer");
+        m_data = (char *)ms->GetMemoryHigh(field1a * size10, "cSourceVertexBuffer");
         m_ownsData = 1;
     }
     ~cSourceVertexBuffer()

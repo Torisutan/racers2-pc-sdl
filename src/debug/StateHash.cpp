@@ -47,9 +47,9 @@ static void AddMobile(const cMobilePhysics &body)
 
 int StateHash_GetSeed(unsigned int &seed)
 {
-    static int given = CmdLine_HasArg((char *)"/seed");
+    static int given = CmdLine_HasArg("/seed");
     if (given)
-        seed = (unsigned int)CmdLine_GetArgInt((char *)"/seed");
+        seed = (unsigned int)CmdLine_GetArgInt("/seed");
     return given;
 }
 
@@ -60,8 +60,8 @@ static char *&PicturesLeft()
     static char *next = 0;
     if (next == 0) {
         next = list;
-        if (CmdLine_HasArg((char *)"/pictures"))
-            CmdLine_GetArgValue((char *)"/pictures", list, sizeof(list));
+        if (CmdLine_HasArg("/pictures"))
+            CmdLine_GetArgValue("/pictures", list, sizeof(list));
     }
     return next;
 }
@@ -86,12 +86,12 @@ void StateHash_Step(unsigned int step)
     if (state == 0) {
         char name[260];
         state = 2;
-        if (CmdLine_HasArg((char *)"/statehash") && CmdLine_GetArgValue((char *)"/statehash", name, sizeof(name))) {
+        if (CmdLine_HasArg("/statehash") && CmdLine_GetArgValue("/statehash", name, sizeof(name))) {
             file = fopen(name, "w");
             if (file)
                 state = 1;
         }
-        steps = CmdLine_HasArg((char *)"/steps") ? CmdLine_GetArgInt((char *)"/steps") : 0;
+        steps = CmdLine_HasArg("/steps") ? CmdLine_GetArgInt("/steps") : 0;
     }
     // On a busy computer many steps may pass before the next picture is drawn. If none is drawn at all, it ends with code 3.
     if (state == 3 && (*PicturesLeft() == 0 || (int)step >= steps + 600))
@@ -100,7 +100,7 @@ void StateHash_Step(unsigned int step)
         return;
 
     sHash = 2166136261u;
-    static int detail = CmdLine_HasArg((char *)"/detail") ? CmdLine_GetArgInt((char *)"/detail") : 0;   // each body for the first N steps
+    static int detail = CmdLine_HasArg("/detail") ? CmdLine_GetArgInt("/detail") : 0;   // each body for the first N steps
     int bodies = 0;
     for (unsigned int i = 0; i < cObjectList::NumPhysicalObjects; i++) {
         const cAtomPhysics *physics = cObjectList::MainpPhysicalList[i]->m_physics;
@@ -112,7 +112,7 @@ void StateHash_Step(unsigned int step)
             if ((int)step < detail) {
                 const cObject &object = *cObjectList::MainpPhysicalList[i];
                 fprintf(file, "  %u %d %s type %d flags %x quat %.9g %.9g %.9g %.9g pos %.9g %.9g %.9g mom %.9g %.9g %.9g ang %.9g %.9g %.9g\n", step, bodies,
-                        object.m_objName.d, object.m_objType, object.m_State.m_flags, ((const Vector &)body.quat).x, ((const Vector &)body.quat).y, ((const Vector &)body.quat).z, body.quat.w, body.pos.x, body.pos.y, body.pos.z,
+                        object.m_objName.d, object.m_objType, object.m_State.GetWord(), ((const Vector &)body.quat).x, ((const Vector &)body.quat).y, ((const Vector &)body.quat).z, body.quat.w, body.pos.x, body.pos.y, body.pos.z,
                         body.m_linMomentum.x, body.m_linMomentum.y, body.m_linMomentum.z,
                         body.m_angMomentum.x, body.m_angMomentum.y, body.m_angMomentum.z);
             }

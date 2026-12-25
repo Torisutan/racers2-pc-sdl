@@ -199,10 +199,10 @@ void cWeaponSlizer::LoadSounds()
     ss->SfxAddSound(&BounceInit, this, 0);
     ss->SfxAddSound(&FireInit, this, 0);
     ss->SfxAddSound(&ExplodeInit, this, 0);
-    m_sndFly    = ss->SfxGetSound(this, &String24("SL_FLY"));
-    m_sndBounce = ss->SfxGetSound(this, &String24("SL_BOUNCE"));
-    m_sndFire   = ss->SfxGetSound(this, &String24("SL_FIRE"));
-    m_snd2cb4   = ss->SfxGetSound(this, &String24("SL_EXPLODE"));
+    m_sndFly    = ss->SfxGetSound(this, "SL_FLY");
+    m_sndBounce = ss->SfxGetSound(this, "SL_BOUNCE");
+    m_sndFire   = ss->SfxGetSound(this, "SL_FIRE");
+    m_snd2cb4   = ss->SfxGetSound(this, "SL_EXPLODE");
 }
 
 // cWeaponSlizer::FreeSounds()  (OG 0x0048d3e0, 0x17 bytes; PS2 0x002fd3d0) — hand this weapon back to the
@@ -468,7 +468,7 @@ void cWeaponSlizer::Render()
         cParticle *e = m_trailParticles[i];
         if (e != 0 && e->m_visible != 0) {
             int z = gpRenderer->GetZOrder(&e->m_pos);
-            gpRenderer->AddSorted(2, 0, e, z);
+            gpRenderer->AddSorted(RENDER_TYPE_2, 0, e, z);
         }
     }
 
@@ -501,7 +501,7 @@ void cWeaponSlizer::Render()
                 v[3].colour = colour;
             }
             int z = gpRenderer->GetZOrder(&v[0].pos);
-            gpRenderer->AddSorted(3, 0, seg, z);
+            gpRenderer->AddSorted(RENDER_TYPE_3, 0, seg, z);
         }
     }
 }

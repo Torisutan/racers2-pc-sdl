@@ -32,7 +32,6 @@ float cScriptActor::m_Speed = 0.0f;   // 0x00572b58
 // InitialiseObject (slot 4). +0x08 takes an UNGUARDED `or 0x400000` and a GUARDED bit-2 set (the
 // m_State.sleepUpdate bitfield store); +0x9c (m_flags) an `and ~2`. (Three views retired 2026-12-11.)
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // cScriptActor::cScriptActor()  (OG 0x0047c060, 0x2b bytes; PS2 0x2ea350) -- no model, no actor type, empty names.
 cScriptActor::cScriptActor()

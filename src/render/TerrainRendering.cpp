@@ -21,8 +21,7 @@ void SetGridMipEdges(cTerrain2 *terrain)
         for (int z = 0; z < terrain->m_gridCols; z++, grid++) {
             int level = grid->mipLevel;
             if (level != -1 && level < terrain->m_maxMipLevels - 1) {
-                signed char edges[4];
-                *(int *)edges = 0;
+                signed char edges[4] = { 0, 0, 0, 0 };
                 if (x > 0) {
                     int neighbour = grid[-cols].mipLevel;
                     if (neighbour != -1 && neighbour > level)
@@ -254,7 +253,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                         vertex = (sTerrainVertex *)data;
                                         for (sGridInfo **g = batch; g < end; g++) {
                                             sMapGrid *mip = &(*g)->mip[(*g)->mipLevel];
-                                            sHMapPoint *point = (sHMapPoint *)mip->points;
+                                            sHMapPoint *point = mip->points;
                                             sTerrainVertex *last = vertex + mip->height * mip->width;
                                             for (; vertex < last; vertex++, point++)
                                                 SetLayerColour(vertex, point, shift);
@@ -276,7 +275,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                         sTerrainScreenVertex *out = (sTerrainScreenVertex *)data;
                                         for (sGridInfo **g = batch; g < end; g++) {
                                             sMapGrid *mip = &(*g)->mip[(*g)->mipLevel];
-                                            sHMapPoint *point = (sHMapPoint *)mip->points;
+                                            sHMapPoint *point = mip->points;
                                             sTerrainScreenVertex *last = out + mip->height * mip->width;
                                             for (; out < last; out++, point++)
                                                 SetLayerAlpha(out, point, shift);
@@ -335,7 +334,7 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
     unsigned short near0 = numVertices;
     unsigned short far0 = near0 + width;
     unsigned short *index = field_c7ee8->indexBase + numIndices;
-    const sHMapPoint *point = (const sHMapPoint *)map->points;
+    const sHMapPoint *point = map->points;
     int step = 1 << level;
     int rows = height << level;
     int columns = width << level;
@@ -489,7 +488,7 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
         else
             stripStart = index - 1;
         unsigned short *firstIndex = index;
-        const sHMapPoint *corner = (const sHMapPoint *)map->points + width + 1;
+        const sHMapPoint *corner = map->points + width + 1;
         int hole = corner->topFlag;
         for (z = 0; z < lastRow; z++) {
             for (x = 0; x < width - 1; x++) {
@@ -708,7 +707,7 @@ void cPS2Renderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const 
                         vertices->SetVertex(numVertices);
                         int z;
                         for (z = lowZ; z <= highZ; z++) {
-                            point = (const sHMapPoint *)map->points + z * map->width + lowX;
+                            point = map->points + z * map->width + lowX;
                             worldZ = ((z << level) + offsetZ) * scale.z;
                             int mapX = firstMapX;
                             do {
@@ -726,7 +725,7 @@ void cPS2Renderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const 
                             for (z = lowZ; z < highZ; z++) {
                                 unsigned short near0 = numVertices + (z - lowZ) * columns;
                                 unsigned short far0 = near0 + columns;
-                                point = (const sHMapPoint *)map->points + (z + 1) * map->width + lowX + 1;
+                                point = map->points + (z + 1) * map->width + lowX + 1;
                                 for (int x = lowX; x < highX; x++) {
                                     if (!point->topFlag) {
                                         *index++ = near0;
@@ -803,7 +802,7 @@ void cPS2Renderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const 
             lowX = lastX;
         if (lowZ > lastZ)
             lowZ = lastZ;
-        point = (const sHMapPoint *)map->points + lowZ * map->width + lowX;
+        point = map->points + lowZ * map->width + lowX;
         worldZ = (lowZ + offsetZ) * scale.z;
         result->y = (short)point->height * scale.y + lift;
         result->x = (lowX + offsetX) * scale.x;

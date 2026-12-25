@@ -19,21 +19,16 @@
 // header carries only the Textures.cpp material/texture surface.
 
 // The 0x4c-byte material-property block (19 dwords), copied by value in cMaterial::Allocate.
-// +0x48 (w[18]) = the material's blend mode [name inferred]: cEffectSkidmarks::RenderDirectly forces it to 2 for the
-// cork-furrow second pass and restores 6. Layout-neutral anonymous-union view (03.12.2026).
+// +0x48 (word 18) = the material's blend mode [name inferred]: cEffectSkidmarks::RenderDirectly forces it to 2 for the
+// cork-furrow second pass and restores 6.
 struct cMatPropBlock {
-    cMatPropBlock() {}   // not initialised; the colours in the union have constructors
-    union {
-        int w[19];
-        struct {
-            // [inferred] Four RGBA groups. Begin/SetLightColour (PAL 2b4780/2b4c50)
-            // clear the first two and illuminate the fourth, at +0x30.
-            sColour m_colour0, m_colour10, m_colour20, m_lightColour;
-            float m_unknown40;  // +0x40  a float: PS2 cGreenHudArrowThing::InitialiseObject 0x33e490 stores 10.0f (0x41200000)
-            float m_unknown44;  // +0x44  a float: cWaterSheet::InitialiseObject 0x004f71f0 compares it with 0.01f
-            int m_blendMode;    // +0x48
-        };
-    };
+    cMatPropBlock() {}  // not initialised
+    // [inferred] Four RGBA groups. Begin/SetLightColour (PAL 2b4780/2b4c50)
+    // clear the first two and illuminate the fourth, at +0x30.
+    sColour m_colour0, m_colour10, m_colour20, m_lightColour;
+    float m_unknown40;  // +0x40  a float: PS2 cGreenHudArrowThing::InitialiseObject 0x33e490 stores 10.0f (0x41200000)
+    float m_unknown44;  // +0x44  a float: cWaterSheet::InitialiseObject 0x004f71f0 compares it with 0.01f
+    int m_blendMode;    // +0x48
 };
 
 #include "Texture.h"   // cBaseTexture / cTexture / cPS2Texture (split out 04.12.2026 so Rendering.cpp can see them)
@@ -103,7 +98,7 @@ struct cMaterialProps {
     void SetLightColour(const sColour &colour) {
         props.m_lightColour = colour;
     }
-    void SetAnimName(char *name);                          // 0x004c04e0  strcpy name -> this+0x4c [inferred]
+    void SetAnimName(const char *name);                          // 0x004c04e0  strcpy name -> this+0x4c [inferred]
 };
 
 // cMaterial — a renderer material record; 0x5c-byte stride in cRenderer's material array (the

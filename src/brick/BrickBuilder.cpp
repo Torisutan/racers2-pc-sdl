@@ -95,7 +95,7 @@ void cBrickManager::InitialiseObject()
     currentBrick = 0;
     fadingBrickIdx = -1;
     field_19c = 0;
-    brickList = (cLegoBrickObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x90, "lego brick array in brickmanager");
+    brickList = (cLegoBrickObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(36 * sizeof(cLegoBrickObject *), "lego brick array in brickmanager");
     field_1a4 = 0;
     for (i = 0; i < 36; i++)
         brickList[brickListCount++] = cLegoBrickUtils::CreateALegoBrick();

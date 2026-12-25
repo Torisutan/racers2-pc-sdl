@@ -29,7 +29,6 @@
 #include "RenderObject.h"   // cBoulderObject::Render
 #include "Models.h"   // cBoulderObject::Render
 #include "ActiveLights.h"   // cBoulderObject::Render
-#include "RenderContext.h"   // cBoulderObject::Render
 #include "Random.h"        // cRandomWrapper::GetRandomWrapper
 #include "MathsConstants.h"
 
@@ -58,7 +57,7 @@ void cExplosionFireball::Reinitialise()
 // (vtable slot 5): `mov eax,[ecx]; jmp [eax+0x14]`.
 void cExplosionFireball::Shutdown()
 {
-    ((cEffectObj *)this)->Reinitialise();
+    Reinitialise();
 }
 
 // [inferred] name and form, as in Flare FX.cpp and Sparkles.cpp: the PS2 copies the colour into a by-value argument.
@@ -114,13 +113,12 @@ void cExplosionFireball::Render()
 {
     if (particle != 0) {
         int v = gpRenderer->GetZOrder(&m_pos);
-        gpRenderer->AddSorted(2, 0, particle, v);
+        gpRenderer->AddSorted(RENDER_TYPE_2, 0, particle, v);
     }
 }
 
 
 #include <math.h>
-#pragma intrinsic(sqrt)
 #include "Camera.h"   // gCurrentCamera (0x00679ef0) + cCamera::m_affectsWorld (+0x1cc)
 
 // 0x0052f49c (= 0.25f, PoolConstants.h:56) is NOT declared as an extern here on purpose -- see the
@@ -257,7 +255,7 @@ void cExplosionScreenFlash::Render()
 void cExplosionSmokingDebris::Render()
 {
     int v = gpRenderer->GetZOrder(m_debris->GetPosition());
-    gpRenderer->AddSorted(4, 0, this, v);
+    gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, v);
 }
 
 // cExplosionSmokingDebris::Initialise()  (OG 0x00472110, 0x0f bytes) — clear the whole particle
@@ -370,7 +368,7 @@ void cExplosionSmokingDebris::Initiate(const Vector &pos, cModel *model, float l
     for (int i = 0; i < 110; i++)
         particles[i] = 0;
     m_pos = pos;
-    ((cEffectObj *)this)->Update();
+    Update();
 }
 
 // cExplosionBlastRing::Initialise()  (OG 0x00471b80, 0x3d bytes) — reset all 24 ring-segment
@@ -481,7 +479,7 @@ void cExplosionBlastRing::Render()
         for (int j = 0; j < 4; j++)
             rec->v[j].colour = (j & 2) ? ca : cb;
         int z = gpRenderer->GetZOrder(&rec->v[0].pos);
-        gpRenderer->AddSorted(3, 0, rec, z);
+        gpRenderer->AddSorted(RENDER_TYPE_3, 0, rec, z);
     }
 }
 
@@ -602,7 +600,7 @@ void cExplosionHotFragments::Render()
         float radius = MAX(particles[0]->m_f38, particles[0]->m_f3c) + d.GetLength();
         if (IsSphereInside(gCurrentCamera->m_cullingPlanes, &m_pos, radius)) {
             int v = gpRenderer->GetZOrder(&m_pos);
-            gpRenderer->AddSorted(4, 0, this, v);
+            gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, v);
         }
     }
 }
@@ -656,7 +654,7 @@ void cExplosionHotFragments::RenderDirectly(void *)
 // PS2 0x002ec590; folded with the fireball one
 void cExplosionHotFragments::Shutdown()
 {
-    ((cEffectObj *)this)->Reinitialise();
+    Reinitialise();
 }
 
 // cExplosionHotFragments::Update()  (OG 0x004714d0, 0xf3; vtable slot 1) -- age the burst; when it
@@ -779,7 +777,7 @@ void cExplosionHotFragments::Initiate(const Vector &pos, float speed, float life
         slot++;
     }
     this->count = i;
-    ((cEffectObj *)this)->Update();
+    Update();
 }
 
 // cExplosionSmokingDebris::Reinitialise()  (OG 0x00472120, 0x88 bytes; PS2 0x002ed380) — free and null all 110
@@ -1030,7 +1028,7 @@ void cBoulderObject::Render()
             return;
         }
         int z = gpRenderer->GetZOrder(GetPosition());
-        gpRenderer->AddSorted(5, 0, this, z);
+        gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, z);
     }
 }
 

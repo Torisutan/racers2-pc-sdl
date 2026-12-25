@@ -165,6 +165,5 @@ LR2_CHECK(offsetof(cWeaponsManager, m_bonusRenderer) == 0x2f8);
 LR2_CHECK(offsetof(cWeaponsManager, m_numPickups) == 0x394);
 LR2_CHECK(sizeof(cWeaponsManager) == 0x498);
 
-void operator delete(void *p);           // 0x004a41b0
 
 #endif // LR2_WEAPONSMANAGER_H

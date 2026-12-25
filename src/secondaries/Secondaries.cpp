@@ -149,7 +149,7 @@ const char *SaveGameFileName = "GameSave";
 // cCamera::m_active (+0x1c0) / m_affectsWorld (+0x1cc) are real members of include/Camera.h since 02.12.2026.
 // cObjectControl -- the packed state dword every cObject carries at +0x08 (canonical model:
 // src/object/ObjectControl.cpp, TU-local there too). bit4 = editor-sleep-all.
-// (The former TU-local cObjHeadView is gone: include/Object.h names cObject::m_State.m_flags @+0x08 since
+// (The former TU-local cObjHeadView is gone: include/Object.h names cObject::m_State.GetWord() @+0x08 since
 // the 27.11.2026 spine run, so the control word is reached through the real base.)
 
 // The object at 0x005544a8 is the cMENU manager (`g_menuManager`), NOT the secondary manager -- that one is
@@ -163,7 +163,6 @@ const char *SaveGameFileName = "GameSave";
 // twin @0x00298ac0. So the two yes/no-submenu accessors below are forwarders reading the MENU manager's
 // +0x208/+0x210 — exactly as their PS2 twins read the same global (iRam004326a0).
 // g_menuManager: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
-void operator delete(void *p);                  // 0x004a41b0
 
 // cSecondaryManager::~cSecondaryManager() [scalar deleting destructor]  (??_G, OG 0x00427070, 0x1e bytes)
 // Compiler-emitted from the virtual dtor below since 2026-12-04 (label ??_GcSecondaryManager@@UAEPAXI@Z):
@@ -207,7 +206,6 @@ cSecondaryManager::~cSecondaryManager()
 //   B18 0x004175d0 (cLegoCheatDetector::Initialise, ECX already live so MSVC omits the `mov`) then
 //       BeginLoadGame 0x00429400 on `this`.
 // ============================================================================
-void *operator new(unsigned int n);   // 0x004a4190 (the OG's only allocator; 10 call sites here)
 
 #include "NPC.h"            // NPCInfo @0x00543728 -- the NPC records (name +0xc, car +0x10)
 #include "CharacterInfo.h"  // sCharacterInfo -- the minifig a racer wears
@@ -1027,7 +1025,7 @@ void cSecondaryManager::CopyDataToSaveToBuffer()
 // role are shared.
 int cSecondaryManager::CopyLoadedDataFromBuffer()
 {
-    if (LoadSaveDataBuffer[0x1fed] != 0xf00cf00c)       // buffer + 0x7fb4 -- GATE 1 (magic)
+    if ((unsigned int)LoadSaveDataBuffer[0x1fed] != 0xf00cf00cu)       // buffer + 0x7fb4 -- GATE 1 (magic)
         return 0;
     int sum1 = ((cSecondaryManager *)this)->CalculateCheckSum(LoadSaveDataBuffer, 0x7fb8);
     if (LoadSaveDataBuffer[0x1fee] != sum1)             // buffer + 0x7fb8 -- GATE 2 (checksum 1)
@@ -1905,7 +1903,7 @@ void cSecondaryManager::LoadLanguageStrings()
                 int size = file.Size();
                 file.Read(block, size, 1);
                 file.CloseFile();
-                m_languageStrings[i] = (int)block;
+                m_languageStrings[i] = block;
                 block += 0x1d4c0;
             }
         }
@@ -1918,13 +1916,8 @@ void cSecondaryManager::LoadLanguageStrings()
 void cSecondaryManager::DestroyLanguageStrings()
 {
     if (m_languageBlock != 0) {
-        int *p = &m_languageStrings[8];
-        int i = 9;
-        do {
-            *p = 0;
-            p = p - 1;
-            i = i - 1;
-        } while (i != 0);
+        for (int i = 8; i >= 0; i--)
+            m_languageStrings[i] = 0;
         if (m_languageBlock != 0) {
             cMemorySystem *m = cMemorySystem::GetMemorySys();   // receiver first (OG re-loads the ptr after)
             m->FreeMemory(m_languageBlock);
@@ -1939,9 +1932,9 @@ void cSecondaryManager::DestroyLanguageStrings()
 // the RHS (handle = table[lang]). Body-confirmed vs PS2 0x2a73e0.
 void cSecondaryManager::SetNewLanguage(int lang)
 {
-    int handle = 0;
+    char *handle = 0;
     if (m_frontEndLoaded == 0 || (handle = m_languageStrings[lang]) != 0) {
-        gOverlayManager.locMgr->LoadLocalisationFile(lang, (void *)handle, 0x10);
+        gOverlayManager.locMgr->LoadLocalisationFile(lang, handle, 0x10);
         (&gTheGameManager)->SetDefaultPlayerNames();
     }
 }

@@ -103,10 +103,8 @@ void vizAddMesh(const Vector &pos, const Matrix &ori, const Vector &scale, int m
         cRenderGroup *mesh = pvizModel->m_detailLevels->groups;
         cVertexBuffer *vertices = mesh->fc;
         cPrimitiveBuffer *indices = mesh->f10;
-        if (vizOutline)
-            mesh->m_flags.m_all |= 0x6;
-        else
-            mesh->m_flags.m_all &= ~0x6;
+        mesh->m_flags.m_flag1 = vizOutline != 0;
+        mesh->m_flags.m_flag2 = vizOutline != 0;
         vizVertexPack.SetBuffer(vertices);
         vizTrianglePack.SetBuffer(indices);
         int nVerts = mesh->f2;
@@ -157,12 +155,13 @@ void vizReset()
 // magic-number reciprocal with the sign-bit correction. Write the plain division; MSVC re-derives it.
 //
 // The two trailing all-zero calls are the OG's own reset, not dead code: they are reproduced verbatim.
-void vizEntry_004e8890(int a, int b, int c, int d, int e, int f, int g, int h)
+static void vizEntry_004e8890(const Vector &pos, const Matrix &ori, const Vector &scale, Vector *vertices, int numVertices,
+                              unsigned short *indices, int numIndices, int mode)
 {
     if (vizActive_004e86b0()) {
-        vizSetVertexPack((Vector *)d, e, 12);
-        vizSetTrianglePack((unsigned short *)f, g / 3, 6);
-        vizAddMesh(*(const Vector *)a, *(const Matrix *)b, *(const Vector *)c, h);   // 0x004e8720
+        vizSetVertexPack(vertices, numVertices, 12);
+        vizSetTrianglePack(indices, numIndices / 3, 6);
+        vizAddMesh(pos, ori, scale, mode);   // 0x004e8720
         vizSetVertexPack(0, 0, 0);
         vizSetTrianglePack(0, 0, 0);
     }
@@ -212,8 +211,8 @@ void vizAddCylinder(const Vector &from, const Vector &dir, float radius, float l
         Matrix ori;
         ori.CreateReorientationMatrix(up, dir);
         int v = vizCameraInCylinder(from, dir, radius, length);
-        vizEntry_004e8890((int)&from, (int)&ori, (int)&scale,
-                          (int)vzCylinderV, vzCylinderVnum, (int)vzCylinderI, vzCylinderInum, v);
+        vizEntry_004e8890(from, ori, scale,
+                          vzCylinderV, vzCylinderVnum, vzCylinderI, vzCylinderInum, v);
     }
 }
 
@@ -224,8 +223,8 @@ void vizAddSphere(const Vector &centre, float radius)
         cIdentityMatrix ori;
         Vector scale(radius, radius, radius);
         int v = vizCameraInSphere(centre, radius);
-        vizEntry_004e8890((int)&centre, (int)&ori, (int)&scale,
-                          (int)vzSphereV, vzSphereVnum, (int)vzSphereI, vzSphereInum, v);
+        vizEntry_004e8890(centre, ori, scale,
+                          vzSphereV, vzSphereVnum, vzSphereI, vzSphereInum, v);
     }
 }
 

@@ -8,7 +8,6 @@
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // The Berg actor's descriptor (LR2.MAP InitBerg).
 sInitSkeleton g_bergInit = sInitSkeleton(   // 0x00572850
@@ -159,10 +158,10 @@ cSkeleton *cActorFactory::NewRocketRacer()
     if (m_rocketRacer == 0) {
         cBodypartManager *mgr = gTheGameManager.m_bodypartMgr;
         int partId;
-        g_rocketRacerInit.head = mgr->GetHeadID((char *)"rocket racer", partId);
+        g_rocketRacerInit.head = mgr->GetHeadID("rocket racer", partId);
         g_rocketRacerInit.face = g_rocketRacerInit.head;
-        g_rocketRacerInit.torso = mgr->GetTorsoID((char *)"rocket racer", partId);
-        g_rocketRacerInit.legs = mgr->GetLegsID((char *)"rocket racer");
+        g_rocketRacerInit.torso = mgr->GetTorsoID("rocket racer", partId);
+        g_rocketRacerInit.legs = mgr->GetLegsID("rocket racer");
         m_rocketRacer = new cLegoMiniFig(g_rocketRacerInit);
         m_rocketRacer->m_State.SetFlag22(1);
         m_rocketRacer->SetStartPosition(Vector(0.0f, 0.0f, 0.0f), Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f));
@@ -181,11 +180,11 @@ cSkeleton *cActorFactory::NewSparky()
     if (m_sparky == 0) {
         cBodypartManager *mgr = gTheGameManager.m_bodypartMgr;
         int partId;
-        int headId = mgr->GetHeadID((char *)"sparky", partId);
+        int headId = mgr->GetHeadID("sparky", partId);
         g_sparkyInit.head = headId;
         g_sparkyInit.face = headId;
-        g_sparkyInit.torso = mgr->GetTorsoID((char *)"sparky", partId);
-        g_sparkyInit.legs = mgr->GetLegsID((char *)"sparky");
+        g_sparkyInit.torso = mgr->GetTorsoID("sparky", partId);
+        g_sparkyInit.legs = mgr->GetLegsID("sparky");
         m_sparky = new cLegoMiniFig(g_sparkyInit);
         m_sparky->m_State.SetFlag22(1);
         m_sparky->SetStartPosition(Vector(0.0f, 0.0f, 0.0f), Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f));
@@ -204,8 +203,8 @@ cSkeleton *cActorFactory::NewAlienQueen()
     if (m_alienQueen == 0) {
         cBodypartManager *mgr = gTheGameManager.m_bodypartMgr;
         int partId;
-        g_alienQueenInit.head = mgr->GetHeadID((char *)"rigel", partId);
-        g_alienQueenInit.torso = mgr->GetTorsoID((char *)"rigel", partId);
+        g_alienQueenInit.head = mgr->GetHeadID("rigel", partId);
+        g_alienQueenInit.torso = mgr->GetTorsoID("rigel", partId);
         g_alienQueenInit.face = -1;
         m_alienQueen = new cLegoMiniFig(g_alienQueenInit);
         m_alienQueen->m_State.SetFlag22(1);
@@ -225,10 +224,10 @@ cSkeleton *cActorFactory::NewSanister()
     if (m_sanister == 0) {
         cBodypartManager *mgr = gTheGameManager.m_bodypartMgr;
         int partId;
-        g_sanisterInit.head = mgr->GetHeadID((char *)"sam sanister", partId);
+        g_sanisterInit.head = mgr->GetHeadID("sam sanister", partId);
         g_sanisterInit.face = g_sanisterInit.head;
-        g_sanisterInit.torso = mgr->GetTorsoID((char *)"sam sanister", partId);
-        g_sanisterInit.legs = mgr->GetLegsID((char *)"sam sanister");
+        g_sanisterInit.torso = mgr->GetTorsoID("sam sanister", partId);
+        g_sanisterInit.legs = mgr->GetLegsID("sam sanister");
         m_sanister = new cLegoMiniFig(g_sanisterInit);
         m_sanister->m_State.SetFlag22(1);
         m_sanister->SetStartPosition(Vector(0.0f, 0.0f, 0.0f), Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f));

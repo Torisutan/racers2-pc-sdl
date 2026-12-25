@@ -10,7 +10,6 @@
 // cThePits : cGeneralStatic (primary vtable 0x00531cf0 @+0) + secondary interface (vtable 0x00531ca0
 // @+0x58). Multiple inheritance (PS2 @88@PreventCollisionImpulse thunk). Registered "cThePits", size
 // 0xb4, made via new(0xb4)+ctor 0x00451b30. Base dtor cGeneralStatic::~ = 0x004a3db0.
-void operator delete(void *p);          // 0x004a41b0
 // The registry init block handed to MakeGameObj. The ctor passes it unchanged to cGeneralStatic; own members,
 // if any, are never read. [inferred base]
 struct sInitThePits : sInitGeneralStatic {

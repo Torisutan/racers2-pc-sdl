@@ -106,7 +106,7 @@ int cGameController::Init(const DIDEVICEINSTANCEA *lpddi)
 {
     IDirectInputDevice8 *localDev;
 
-    if (!CmdLine_HasArg((char *)"/background"))
+    if (!CmdLine_HasArg("/background"))
         SetForegroundWindow((HWND)PlatformNativeWindow());
     if (m_initialised != 0)
         Shutdown();
@@ -226,7 +226,7 @@ cGameController::cGameController()
 // OG 0x004ed850
 void cGameController::Shutdown()
 {
-    if (!CmdLine_HasArg((char *)"/background"))
+    if (!CmdLine_HasArg("/background"))
         SetForegroundWindow((HWND)PlatformNativeWindow());
     Acquire();
     ReleaseEffects();

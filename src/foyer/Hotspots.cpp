@@ -50,7 +50,7 @@ int cFoyerHotSpot::GetObjectSize()
 // cRegisterFoyerHotSpot -- the object-registry factory for cFoyerHotSpot (LR2.MAP MakeGameObj__21cRegisterFoyerHotSpotFiPv,
 // Hotspots.cpp). TU-local like the other registration classes.
 struct cRegisterFoyerHotSpot : cClassRegistration {
-    cRegisterFoyerHotSpot() : cClassRegistration((char *)"cFoyerHotSpot") {}
+    cRegisterFoyerHotSpot() : cClassRegistration("cFoyerHotSpot") {}
     void *MakeGameObj(int version, void *initData);   // 0x0043c280 (PS2 0x002964b0)
 };
 

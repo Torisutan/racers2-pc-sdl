@@ -12,8 +12,7 @@
 #include "MiniFigConstants.h"
 #include "RaceStartConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // The story-manager singleton @0x554484 (same object g_storyMgr points at, viewed here for its continuation-
 // script query). Local declared-only view — masked reloc.
@@ -149,7 +148,7 @@ int cScriptTrigger::UpdateObject(float dt)
             break;
         case 0: {
             m_showMarker = 0;
-            cObject *object = (cObject *)m_onEnter->GetTriggerObject();
+            cObject *object = m_onEnter->GetTriggerObject();
             if (inside != 0 && object->IsVisible() != 0) {
                 cControlData data;
                 g_controlInterface->ReadController(racer, &data, 0, 1);
@@ -219,7 +218,7 @@ void cScriptTrigger::Render()
     if (state.sleepRender | state.editorSleepAll)
         return;
 
-    cObject *trig = (cObject *)m_onEnter->GetTriggerObject();
+    cObject *trig = m_onEnter->GetTriggerObject();
     Vector v = *trig->m_physics->GetPosition();
     v.y += g_three_53325c;
 

@@ -154,8 +154,7 @@ void cWaterFall::RenderDirectly(void *ctx)
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_END_PARTICLES);
 }
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cRegisterWaterFall::MakeGameObj(int, void*)  (OG 0x004cfe30, 0x25 bytes) — allocate a cWaterFall (0x4dc) and
 // construct from init data; null on alloc fail. Correlated to PS2 by unique object size 0x4dc.
@@ -180,11 +179,11 @@ void cWaterFall::FreeParticles()
         gParticleManager.FreeParticle(particlesA[i]);
         particlesA[i] = 0;
     }
-    for (i = 0; i < 0x20; i++) {
+    for (int i = 0; i < 0x20; i++) {
         gParticleManager.FreeParticle(particlesB[i]);
         particlesB[i] = 0;
     }
-    for (i = 0; i < 0x40; i++) {
+    for (int i = 0; i < 0x40; i++) {
         gParticleManager.FreeParticle(particlesC[i]);
         particlesC[i] = 0;
     }
@@ -528,7 +527,7 @@ void cSteamPoint::InitialiseObject()
     m_texture = gpRenderer->LoadTexture("game data\\common\\effects\\common\\textures\\smoke1.tga", 0, -1, 1, 1);
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
     cParticle **p = (cParticle **)ms->GetMemoryHigh(m_numParticles << 2,
-                                                    (char *)"Steam point particles");
+                                                    "Steam point particles");
     m_particles = p;
     for (int i = 0; i < m_numParticles; i++, p++)
         *p = 0;
@@ -600,7 +599,7 @@ void cWaterFall::Render()
         if (z < 0)
             z = 0;
 
-        gpRenderer->AddSorted(5, 0, this, z);
+        gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, z);
     }
 }
 
@@ -617,7 +616,7 @@ void cSteamPoint::Render()
         // gpRenderer is loaded TWICE by the OG (Rule 6) -- and unlike ThunderBall there is no `z -= 10`.
         int z = gpRenderer->GetZOrder(&m_init.m_pos);
         cRenderer *renderer = gpRenderer;
-        renderer->device->DrawBatch(5, 0, this, z);
+        renderer->AddSorted(RENDER_TYPE_5, 0, this, z);
     }
 }
 
@@ -640,7 +639,7 @@ void cSteamPoint::Render()
 // has NOT been located. cRegisterSteamPoint is still a bare struct.**
 
 inline cRegisterWaterFall::cRegisterWaterFall()
-    : cClassRegistration((char *)"cWaterFall")
+    : cClassRegistration("cWaterFall")
 {
 }
 
@@ -662,7 +661,7 @@ cClassRegistration *pRegisterWaterFall = &gRegisterWaterFall;   // 0x0054aaa0
 // scattered (0x0056ccb0-trio, 0x0067a3f8, 0x0067bb40, 0x006f9ac0, 0x006f99d0).**
 
 inline cRegisterSteamPoint::cRegisterSteamPoint()
-    : cClassRegistration((char *)"cSteamPoint")
+    : cClassRegistration("cSteamPoint")
 {
 }
 
@@ -769,7 +768,6 @@ static inline float WFAbs(float f)
 }
 
 #include <math.h>
-#pragma intrinsic(sqrt)
 
 #define MIN(a, b)   (((a) < (b)) ? (a) : (b))   // [inferred], as in FlameTrail.cpp
 #define MAX(a, b)   (((a) > (b)) ? (a) : (b))

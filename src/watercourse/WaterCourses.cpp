@@ -5,10 +5,8 @@
 #include "MathsConstants.h"
 #include "PrimitiveBuffer.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
-extern void  operator delete(void *p);   // 0x004a41b0
 #include "Object.h"   // cObject::RenderDirectly(void*) -- vtable slot 13 at +0x34
 #include "Renderer.h"
 
@@ -189,7 +187,7 @@ void cWaterCourse::Render()
     if (m_init.m_material.props.m_blendMode == 0) {
         RenderDirectly(0);
     } else {
-        gpRenderer->AddSorted(5, 0, this, (gpRenderer->device->field1c - 2) << gpRenderer->device->field14);
+        gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, (gpRenderer->sortedCache->tableSize - 2) << gpRenderer->sortedCache->field14);
     }
 }
 
@@ -308,7 +306,7 @@ cWaterCourseGrid::cWaterCourseGrid()
 // factory 0x00501af0 records.
 
 inline cRegisterWaterCourse::cRegisterWaterCourse()
-    : cClassRegistration((char *)"cWaterCourse")
+    : cClassRegistration("cWaterCourse")
 {
 }
 
@@ -406,7 +404,7 @@ void cWaterCourseGrid::CentreGeometry(Vector &offset)
         max *= 0.5f;
         min += max;
         m_vertexBuffer->SetVertex(0);
-        for (i = 0; i < count; i++) {
+        for (int i = 0; i < count; i++) {
             *m_vertexBuffer->GetVector() -= min;
             m_vertexBuffer->SetNextVertex();
         }

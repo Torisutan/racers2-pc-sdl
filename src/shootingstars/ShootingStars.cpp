@@ -5,7 +5,6 @@
 #include "Camera.h"
 #include "MathsConstants.h"
 
-extern void operator delete(void *p);   // 0x004a41b0
 
 // The render group (+0x94) is torn down through its shared teardown helper (0x004a7cc0) before being freed.
 #include "RenderGroup.h"   // cRenderGroup spine -- ~cRenderGroup() 0x004a7cc0 (shared prim teardown)
@@ -33,9 +32,8 @@ void cShootingStars::ShutDownObject()
         renderGroup = 0;
     }
     gpRenderer->UnloadMaterial(material);
-    void *buf = buffer;
-    if (buf != 0) {
-        operator delete(buf);
+    if (buffer != 0) {
+        delete[] buffer;
         buffer = 0;
     }
     cObject::ShutDownObject();            // cObject::ShutDownObject 0x004a2fe0 (real base teardown)
@@ -44,7 +42,7 @@ void cShootingStars::ShutDownObject()
 // cShootingStars::Render()  (OG 0x00479a90, 0x29 bytes) -- queue the stars with the last depth of the sorted cache.
 void cShootingStars::Render()
 {
-    gpRenderer->AddSorted(5, 0, this, (gpRenderer->device->field1c - 1) << gpRenderer->device->field14);
+    gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, (gpRenderer->sortedCache->tableSize - 1) << gpRenderer->sortedCache->field14);
 }
 
 // The registry entry of this file, constructed at start-up by 0x00479b50.
@@ -74,8 +72,7 @@ cClassRegistration *pRegisterShootingStars = &gRegisterShootingStars;   // 0x005
 // The two spellings are codegen-identical here (both push the address), so the match cannot tell them
 // apart; the ORACLE decides, and the pointer form is what is written.
 //
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 void *cRegisterShootingStars::MakeGameObj(int version, void *initData)
 {

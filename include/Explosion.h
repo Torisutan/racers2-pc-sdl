@@ -22,25 +22,57 @@
 #include "Renderer.h"   // cRenderer spine + gpRenderer @0x00549dfc
 #include "Maths.h"      // Vector -- now held by value (cExplosionFireball/BlastRing/SmokingDebris/ScreenFlash)
 
-// A fixed-capacity pool of same-type effect objects (one per type, embedded in the manager).
+#include "EffectRenderer.h"
+
+// Shared base of the explosion effects (PS2 cExplosionRenderer). The out-of-line PC constructor is 0x00473aa0.
+struct cExplosionRenderer : cEffectRenderer {
+    int m_active;   // +0x04  cleared by the ctor; the manager sets it when an element is taken from its pool
+
+    cExplosionRenderer() : m_active(0) {}       // 0x00473aa0, the copy cExplosionManager::Initialise calls
+    virtual void Reinitialise() {}              // slot 5: PS2 cExplosionRenderer::Reinitialise (empty)
+};
+
+// A pool of effects of one type. The manager goes through the elements by the size of the type.
 struct cExplosionList {
-    void *base;        // +0x00  contiguous array of `capacity` effect objects
+    cExplosionRenderer *base;   // +0x00  array of `capacity` effects
     int   stride;      // +0x04  sizeof one element
     int   capacity;    // +0x08
     int   activeCount; // +0x0c
 
-    // Header inlines, like GetElement: cExplosionManager::Shutdown 0x00473c80 expands Destroy five times and calls the
-    // copies 0x00473ec0 and 0x00473b30 once its inline budget is spent.
-    void *GetElementByIndex(int idx)    // 0x00473b30  base+stride*idx, or 0 if idx>=capacity  [inferred]
+    // 0x00473b30: the element, or 0 if idx >= capacity [inferred]
+    cExplosionRenderer *GetElementByIndex(int idx)
     {
         if (idx >= capacity)
             return 0;
-        return (char *)base + stride * idx;
+        return (cExplosionRenderer *)((char *)base + (size_t)stride * idx);
     }
-    inline void Create(void *elements, int size, int count);   // [inferred], expanded in cExplosionManager::Initialise
-    inline void Destroy();              // 0x00473ec0  Shutdown() every element, free the pool   [inferred]
-    inline struct cEffectObj *GetElement();  // PS2 GetElement__14cExplosionListFv 0x002f04e0 (multidef =
-                                             // header inline); claim the first free element. Defined below.
+    inline cExplosionRenderer *GetElement();   // PS2 0x002f04e0 GetElement__14cExplosionListFv: claims the first free element
+};
+
+// The pool with its type, which making and deleting the array needs.
+template <class T> struct cExplosionPool : cExplosionList {
+    T *Element(int idx) { return static_cast<T *>(GetElementByIndex(idx)); }
+
+    // [inferred] name; expanded in cExplosionManager::Initialise 0x00473250.
+    void Create(int count)
+    {
+        base = new T[count];
+        stride = sizeof(T);
+        capacity = count;
+        activeCount = 0;
+        for (int i = 0; i < capacity; i++)
+            GetElementByIndex(i)->Initialise();
+    }
+    // 0x00473ec0: shut down every element, free the pool [inferred]
+    void Destroy()
+    {
+        if (base != 0) {
+            for (int i = capacity - 1; i >= 0; i--)
+                GetElementByIndex(i)->Shutdown();
+            delete[] static_cast<T *>(base);
+            base = 0;
+        }
+    }
 };
 
 // 0x00473210 is NOT a free helper -- it is cExplosionManager::ReinitialiseElements, declared as a
@@ -54,68 +86,27 @@ struct cExplosionList {
 // ReinitialiseElements__17cExplosionManagerFiP14cExplosionList. The callee ends `ret 8`, which
 // fits BOTH conventions and therefore proves nothing on its own; the CALLERS are the evidence.
 
-// Polymorphic effect instance. Only the vtable + the +0x04 active flag are touched by the
-// manager; the six declared-only virtuals reproduce the exact vtable-slot call offsets
-// (Update slot1/+4, Render slot2/+8, Shutdown slot4/+0x10, Reinitialise slot5/+0x14).
-struct cEffectObj {
-    virtual void Initialise();     // slot 0  (+0x00)
-    virtual int  Update();         // slot 1  (+0x04)  returns 0 when the effect has finished
-    virtual void Render();         // slot 2  (+0x08)
-    virtual void slot3() {}          // slot 3  (+0x0c)
-    virtual void Shutdown();       // slot 4  (+0x10)
-    virtual void Reinitialise();   // slot 5  (+0x14)
-    int active_flag;               // +0x04  set to 0 when returned to its pool
-};
-
-// [inferred] name and inline form: take over a new array of effects and initialise each of them. Retail shows the function in
-// pools 3 to 6 of cExplosionManager::Initialise 0x00473250: the four stores go through the list pointer that the call of
-// GetElementByIndex takes as `this`, the loop has no entry test, and that call is not expanded, which VC6 does only inside another inline.
-inline void cExplosionList::Create(void *elements, int size, int count)
-{
-    base = elements;
-    stride = size;
-    capacity = count;
-    activeCount = 0;
-    for (int i = 0; i < capacity; i++) {
-        cEffectObj *element = (cEffectObj *)GetElementByIndex(i);
-        element->Initialise();
-    }
-}
-
-inline void cExplosionList::Destroy()
-{
-    if (base != 0) {
-        for (int i = capacity - 1; i >= 0; i--) {
-            cEffectObj *element = (cEffectObj *)GetElementByIndex(i);
-            element->Shutdown();
-        }
-        ::operator delete(base);
-        base = 0;
-    }
-}
-
 // cExplosionList::GetElement()  (PS2 0x002f04e0, LR2.MAP "multidef" -> header inline; PC inlines it into
 // cExplosionManager::AddToList 0x00473f00). Statement shape copied from the PS2 twin: early-out when the
 // pool is full, then walk the elements by the runtime stride and claim the first inactive one.
-inline cEffectObj *cExplosionList::GetElement()
+inline cExplosionRenderer *cExplosionList::GetElement()
 {
-    cEffectObj *e = (cEffectObj *)base;
     if (activeCount == capacity)
         return 0;
     for (int i = 0; i < capacity; i++) {
-        if (e->active_flag == 0) {
-            e->active_flag = 1;
-            return e;
+        cExplosionRenderer *element = GetElementByIndex(i);
+        if (element->m_active == 0) {
+            element->m_active = 1;
+            return element;
         }
-        e = (cEffectObj *)((char *)e + stride);
     }
     return 0;
 }
 
 // One entry of the manager's active list: {owning pool, live effect instance} (8 bytes).
 struct sActiveEntry {
-    void      *pool;   // +0x00  cExplosionList* the element came from
-    cEffectObj *elem;  // +0x04
+    cExplosionList     *pool;   // +0x00  the pool the element came from
+    cExplosionRenderer *elem;   // +0x04
 };
 
 // Explosion effect manager — only the active-list view (first three fields) is modelled here.
@@ -125,13 +116,13 @@ struct cExplosionManager {
     int           activeCount;// +0x08
     // LAYOUT 03.12.2026 (ExplosionManager.cpp raw cleanup). Pool order/strides from Initialise; texture
     // roles from the three LoadTexture paths (names [inferred]).
-    cExplosionList m_fireballs;       // +0x0c  pool 0  cExplosionFireball (stride 0x30, 0x20)
-    cExplosionList m_hotFragments;    // +0x1c  pool 1  cExplosionHotFragments (stride 0xfcc, 8)
-    cExplosionList m_blastRings;      // +0x2c  pool 2  cExplosionBlastRing (stride 0xac8, 8)
-    cExplosionList m_campFires;           // +0x3c  pool 3  cExplosionCampFire (stride 8, 0x10)
-    cExplosionList m_smokingDebris;   // +0x4c  pool 4  cExplosionSmokingDebris (stride 0x1fc, 0x20)
-    cExplosionList m_screenFlash;     // +0x5c  pool 5  cExplosionScreenFlash (1)
-    cExplosionList m_sparks;           // +0x6c  pool 6  cExplosionSparks (stride 8, 8)
+    cExplosionPool<struct cExplosionFireball> m_fireballs;   // +0x0c  pool 0  cExplosionFireball (stride 0x30, 0x20)
+    cExplosionPool<struct cExplosionHotFragments> m_hotFragments;   // +0x1c  pool 1  cExplosionHotFragments (stride 0xfcc, 8)
+    cExplosionPool<struct cExplosionBlastRing> m_blastRings;   // +0x2c  pool 2  cExplosionBlastRing (stride 0xac8, 8)
+    cExplosionPool<struct cExplosionCampFire> m_campFires;   // +0x3c  pool 3  cExplosionCampFire (stride 8, 0x10)
+    cExplosionPool<struct cExplosionSmokingDebris> m_smokingDebris;   // +0x4c  pool 4  cExplosionSmokingDebris (stride 0x1fc, 0x20)
+    cExplosionPool<struct cExplosionScreenFlash> m_screenFlash;   // +0x5c  pool 5  cExplosionScreenFlash (1)
+    cExplosionPool<struct cExplosionSparks> m_sparks;   // +0x6c  pool 6  cExplosionSparks (stride 8, 8)
     int            m_ringTex[16];     // +0x7c  ring01..ring16.tga
     int            m_texExplosion;    // +0xbc  explosion2\combined.tga (fireball elements)
     int            m_texFireball;     // +0xc0  fireball\combined.tga (volcanic boulder)
@@ -142,8 +133,8 @@ struct cExplosionManager {
     // [inferred] Drop one entry of the active list; the last one before `end` takes its place.
     void RemoveFromList(sActiveEntry *entry, sActiveEntry *&end)
     {
-        cExplosionList *list = (cExplosionList *)entry->pool;
-        entry->elem->active_flag = 0;
+        cExplosionList *list = entry->pool;
+        entry->elem->m_active = 0;
         list->activeCount--;
         if (entry < end - 1)
             *entry = *(end - 1);
@@ -153,7 +144,7 @@ struct cExplosionManager {
     void  Render();          // 0x00473c60  call Render() on every active element
     void  Shutdown();        // 0x00473c80 (PS2 0x002effa0 Shutdown__17cExplosionManagerFv; cEffectsManager teardown)
     int   Update();          // 0x00473bf0  call Update() on every active element; swap-remove dead; ret 0
-    void *AddToList(cExplosionList *list);  // 0x00473f00  claim a free pool slot + track it [inferred]
+    cExplosionRenderer *AddToList(cExplosionList *list);  // 0x00473f00  claim a free pool slot + track it [inferred]
     cExplosionManager();     // 0x004731f0  clears active(+0) + 7 pool-slot heads (+0xc stride 0x10)
     void  Initialise();      // 0x00473250  build the whole subsystem once, else re-init every
                         //   pool. Non-virtual: the manager is never vtable-reached (zero absolute
@@ -202,21 +193,7 @@ LR2_CHECK((unsigned)&((cExplosionManager *)0)->m_reskinned == 0xcc);
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
 
 // cEffectRenderer -> cExplosionRenderer: the REAL abstract bases of the effect family (04.12.2026).
-// PC vtable 0x00532db0 (cExplosionRenderer): slots 0/1/2/4 = _purecall 0x0051a08f, slot 3 = the empty
-// RenderDirectly stub 0x00403930 (PS2 cEffectRenderer::RenderDirectly, 8 B), slot 5 = the empty
-#include "EffectRenderer.h"
-
-// Shared intermediate base (PS2 cExplosionRenderer). The out-of-line PC constructor is 0x00473aa0.
-// Its field initializer and derived-class inlining under SP5 /Ob2 reproduce the original constructor stores.
-struct cExplosionRenderer : cEffectRenderer {
-    int field4;   // +0x04  cleared by the ctor; the manager zeroes it when an element returns to its pool
-
-    cExplosionRenderer() : field4(0) {}         // 0x00473aa0, the copy cExplosionManager::Initialise calls
-    virtual void Reinitialise() {}              // slot 5: PS2 cExplosionRenderer::Reinitialise (empty)
-};
-
-// cExplosionFireball — one explosion-effect subclass. Modelled non-polymorphic (fields only);
-// the one virtual dispatch (Shutdown's tail-call) goes through the cEffectObj vtable cast.
+// cExplosionFireball — one explosion-effect subclass.
 struct cExplosionFireball : cExplosionRenderer {
     cExplosionFireball() {}
     cParticle *particle;  // +0x08  owned while the effect is live (Initiate / Update / Reinitialise)

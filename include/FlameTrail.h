@@ -46,7 +46,6 @@ LR2_CHECK(sizeof(sFlameTrail) == 0x220);
 
 // sRenderContext — the render context/viewport hanging off cRenderer+0x7c. Render dispatches the trail batch
 // through vtable slot 0; the last arg is a fold mask built from the context's +0x14/+0x1c fields.
-#include "RenderContext.h"   // sRenderContext (DrawBatch slot 0 + field14/field1c) — spine value
 
 // cRenderer — the resource-manager singleton (*(cRenderer**)0x00549dfc). Shutdown releases the flame trails'
 // 8 textures + material back to it (same singleton as [[render-subsystem]] / cBonusGameManager::FreeTextures).

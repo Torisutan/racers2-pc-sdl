@@ -10,7 +10,6 @@
 #include "Textures.h"
 #include <string.h>
 
-void *operator new(unsigned int size);   // 0x004a4190
 
 // 0x004e8ea0, PAL __ct__7cSkyBoxFP11sInitSkyBox (inlined there into the factory).
 cSkyBox::cSkyBox(sInitSkyBox *init)
@@ -18,7 +17,9 @@ cSkyBox::cSkyBox(sInitSkyBox *init)
 {
     if (m_State.GetEditorSleepAll() == 0)
         gpRenderer->SetSkyBoxClearsZBuffer(1);
-    CreateRenderObject(init->modelFile, &Vector(0.0f, 0.0f, 0.0f), &Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f), 1);
+    const Vector origin(0.0f, 0.0f, 0.0f);
+    const Quaternion level(origin, 1.0f);
+    CreateRenderObject(init->modelFile, &origin, &level, 1);
 }
 
 // 0x004e8f80, PAL 0x003027f0. Slot 41 controls whether the sky clears depth.
@@ -70,7 +71,7 @@ void cSkyBox::InitialiseObject()
         }
     }
     for (int texture = 0; texture < model->m_resources.m_numTextures; texture++) {
-        static char *pSuffixes[6] = { "_RT.TGA", "_LF.TGA", "_DN.TGA", "_UP.TGA", "_BK.TGA", "_FR.TGA" };   // 0x0054afdc
+        static const char *pSuffixes[6] = { "_RT.TGA", "_LF.TGA", "_DN.TGA", "_UP.TGA", "_BK.TGA", "_FR.TGA" };   // 0x0054afdc
         cTexture *tex = gpRenderer->GetTexture(model->m_resources.GetTexture(texture));
         if (tex != 0) {
             char *name = tex->m_name;

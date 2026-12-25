@@ -10,8 +10,6 @@
 // This TU's one 2*PI is MathsConstants.h's TWOPI [inferred]: start-up initializer 0x004fc760 -> 0x006f9a50.
 // The following thread initializer also reads this TU's PI.
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-extern void  operator delete(void *p);                         // 0x004a41b0
 #include "RenderGroup.h"   // cRenderGroup spine -- ~cRenderGroup() 0x004a7cc0 (shared prim teardown)
 
 // 0x004fd630. The threads' point arrays construct themselves; the descriptor starts from its defaults.
@@ -62,15 +60,15 @@ void cLightning::Render()
     if (visible) {
         if (particles[0] != 0) {
             int z = gpRenderer->GetZOrder(&descriptor.start);
-            gpRenderer->AddSorted(5, 0, this, z);
+            gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, z);
         }
         if (particles[0] != 0) {
             int z = gpRenderer->GetZOrder(&descriptor.start);
-            gpRenderer->AddSorted(2, 0, particles[0], z);
+            gpRenderer->AddSorted(RENDER_TYPE_2, 0, particles[0], z);
         }
         if (particles[1] != 0) {
             int z = gpRenderer->GetZOrder(&descriptor.end);
-            gpRenderer->AddSorted(2, 0, particles[1], z);
+            gpRenderer->AddSorted(RENDER_TYPE_2, 0, particles[1], z);
         }
     }
 }
@@ -393,7 +391,7 @@ int cLightning::UpdateObject(float dt)
 
 // 0x004fdcc0. Register the name stored at 0x0054b9a0.
 inline cRegisterLightning::cRegisterLightning()
-    : cClassRegistration((char *)"cLightning")
+    : cClassRegistration("cLightning")
 {
 }
 

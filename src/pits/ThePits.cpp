@@ -64,7 +64,6 @@ void cThePits::InitialiseObject()
 // ANCHORED 2026-08-05 by the Tier B anchor sweep (prologue `PUSH ESI` / `JZ +4; OR AL,4; MOV [reg],EAX` /
 // `push 0xb4` at start+0x16 / `CALL 0x004a4190`). Same shape as cRegisterGoldenBrick::MakeGameObj 0x0043b4b0,
 // plus the flag-set preamble that the GoldenBrick factory does not have.
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 void *cRegisterThePits::MakeGameObj(int version, void *initData)
 {
@@ -93,7 +92,7 @@ void *cRegisterThePits::MakeGameObj(int version, void *initData)
 // already-byte-matched body above. Recorded as an observation; the initialiser is unaffected.**
 
 inline cRegisterThePits::cRegisterThePits()
-    : cClassRegistration((char *)"cThePits")
+    : cClassRegistration("cThePits")
 {
 }
 

@@ -51,7 +51,7 @@ void *cRegisterPatch::MakeGameObj(int version, void *initData)
 //   mov  dword ptr [0x0067a480],0x005365c0  -- the REGISTRY's own vtable at object+0; NO SLOTS READ
 
 inline cRegisterPatch::cRegisterPatch()
-    : cClassRegistration((char *)"cPatch")
+    : cClassRegistration("cPatch")
 {
 }
 

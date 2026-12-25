@@ -359,7 +359,7 @@ cWheel::cWheel(sInitWheel &init)
 // cWheel object size this file's byte-matched factory and cWheel::GetObjectSize both record.
 
 inline cRegisterWheel::cRegisterWheel()
-    : cClassRegistration((char *)"cWheel")
+    : cClassRegistration("cWheel")
 {
 }
 

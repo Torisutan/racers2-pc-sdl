@@ -9,10 +9,9 @@
 #include "InitSoundEffect.h" // sInitSoundEffect (the 0x118 registration block)
 #include "FileName.h"         // sDirectoryName (0x80) -- the second function-local static in InitialiseObject
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 // placement new now comes from CollisionSystem.h (included here); a second definition is C2084.
 
-#include "GenMobile.h"        // cGeneralMobile: the m_spawn object (cObject slots, m_State.m_flags, m_collObj, Set*)
+#include "GenMobile.h"        // cGeneralMobile: the m_spawn object (cObject slots, m_State.GetWord(), m_collObj, Set*)
 #include "RaceData.h"         // gpRaceData->m_gameMode (the InitialiseObject tail test)
 #include "WeaponsManager.h"   // cWeaponsManager::RenderPickupBand + g_weaponsManager @0x005544a4
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
@@ -89,7 +88,7 @@ void *cRegisterWeaponPickup::MakeGameObj(int version, void *initData)
 // `push <name>` comes BEFORE `mov ecx,<global>`: the argument is pushed first, the receiver loaded second.
 
 inline cRegisterWeaponPickup::cRegisterWeaponPickup()
-    : cClassRegistration((char *)"cWeaponPickup")
+    : cClassRegistration("cWeaponPickup")
 {
 }
 

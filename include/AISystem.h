@@ -13,7 +13,6 @@
 
 #include "Object.h"   // cObject spine -- the real base teardown (cObject::ShutDownObject 0x004a2fe0)
 
-void operator delete(void *p);                   // 0x004a41b0
 
 #include "String24.h"   // String24 value type + its const char* ctor (0x004a2130)
 #include "ClassRegistration.h"   // cClassRegistration -- the attested base of every cRegisterX factory
@@ -56,7 +55,7 @@ struct Vector;   // Maths.h — only referenced (incomplete type suffices for th
 // @+0x1f4). The cObject base is attested by the chain cBonusAIObject : cLegoAIObject : cAIObject : cObject
 // (BonusAIObject.h). Member names [inferred].
 // `c` RETYPED 02.12.2026 (Car AI.cpp raw cleanup): cCarAIObject::UseStealth reads c->+4->+8, i.e.
-// cAtomPhysics::m_owner then cObject::m_State.m_flags, and UpdateLockedState compares c against the
+// cAtomPhysics::m_owner then cObject::m_State.GetWord(), and UpdateLockedState compares c against the
 // tracked percept body @+0x284 (itself dispatched through cAtomPhysics-style slot 5 GetPos). a/b untouched.
 struct sAITargetSlot {
     float m_distance;                           // +0x00  UseThunderball compares it with 4096.0f [inferred]
@@ -244,7 +243,7 @@ struct cKillSphere : cObject {
         m_centre = init->centre;
         m_radius = init->radius;
         m_radiusSq = m_radius * m_radius;
-        m_layer = init->control.m_layer;
+        m_layer = init->GetLayer();
     }
     Vector m_centre;                 // +0x58
     float  m_radius;                 // +0x64  drawn by UpdateObject
@@ -377,7 +376,7 @@ struct cKillBox : cObject {
     {
         m_centre = init->centre;
         m_size = init->size;
-        m_layer = init->control.m_layer;
+        m_layer = init->GetLayer();
     }
     Vector  m_centre;                // +0x58
     Vector  m_size;                  // +0x64  full extent [inferred]

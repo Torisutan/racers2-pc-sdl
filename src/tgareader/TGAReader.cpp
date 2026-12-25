@@ -38,14 +38,13 @@ int cTGABitmap::LoadFile(const char *name, int flags)
     m_height = header.height;
     bitsPerPixel = header.bitsPerPixel;
     SetNumColours(header.colourMapLength[0] | ((header.colourMapLength[1] & 1) << 8));
-    if (cApplication::GetApp()->IsEditor() && header.idLength > sizeof(idField))
-        Fatal("ID field too large in TGA");
+    static_assert(sizeof(idField) >= 255, "an ID field has at most 255 bytes");
     file.Read(idField, header.idLength, 1);
     size -= header.idLength;
     sBitmapInfo *info = &defaultInfo;
     if (header.idLength == sizeof(sBitmapInfo)) {
         info = (sBitmapInfo *)idField;
-        if (info->m_magic != '1FIA')
+        if (info->m_magic != sBitmapInfo::MAGIC)
             info = &defaultInfo;
     }
     SetRecommendCompression(info->m_recommendCompression);

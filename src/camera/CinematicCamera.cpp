@@ -10,12 +10,11 @@
 #include <stdlib.h>            // atoi
 #include <string.h>            // strrchr
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // cRegisterCinematicCamera::cRegisterCinematicCamera()  (OG 0x0045b200, 0x1a bytes) -- the 0x1a registration
 // idiom: pushes "cCinematicCamera" and builds the registry object 0x0056f868 (PS2 register_camera).
 inline cRegisterCinematicCamera::cRegisterCinematicCamera()
-    : cClassRegistration((char *)"cCinematicCamera")
+    : cClassRegistration("cCinematicCamera")
 {
 }
 
@@ -86,9 +85,9 @@ void cCinematicCamera::SetSpline(cSpline *s)
 // cCinematicCamera member in CinematicCamera.cpp, so the definition belongs beside its sibling SetSpline
 // (CLAUDE.md: one OG .obj = one src/ file). The `cCinCameraSpline` view in include/CinematicDirector.h is
 // KEPT -- CinematicDirector.cpp still calls through it, which is the project's declared-only-view idiom.
-int cCinematicCamera::GetSpline()
+cCinematicSpline *cCinematicCamera::GetSpline()
 {
-    return (int)m_spline;
+    return m_spline;
 }
 
 // cCinematicCamera::GetTrackPosition(const Vector&)  (OG 0x0045b660, 0x8f bytes) -- project a world point
@@ -146,7 +145,7 @@ void cCinematicCamera::SetTrackSpline(const cSpline *track)
 // This TU has exactly ONE dynamic initialiser, so there is no `$E` label to mis-pair.
 
 inline cRegisterCinematicTarget::cRegisterCinematicTarget()
-    : cClassRegistration((char *)"cCinematicTarget")
+    : cClassRegistration("cCinematicTarget")
 {
 }
 
@@ -221,8 +220,8 @@ cCinematicTarget::cCinematicTarget(sInitCinematicTarget *init)
 }
 
 // cNULLCinematicCamera::cNULLCinematicCamera()  (OG 0x0045b780, 0xc6 bytes) -- built from a default record.
-cNULLCinematicCamera::cNULLCinematicCamera()
-    : cCinematicCamera(&sInitCinematicCamera())
+cNULLCinematicCamera::cNULLCinematicCamera(sInitCinematicCamera init)
+    : cCinematicCamera(&init)
 {
 }
 

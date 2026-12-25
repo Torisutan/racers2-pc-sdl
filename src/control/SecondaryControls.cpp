@@ -153,7 +153,7 @@ void cSecondaryControls::Initialise()
 
         if (i != 3) {
             g_controlInterface->AssignControls(cObj, i, 0, 0);
-            cController *ctrl = g_controlInterface->GetController(cObj, (void *)i, 0, 1);
+            cController *ctrl = g_controlInterface->GetController(cObj, i, 0, 1);
             ctrl->isNull = 1;
         } else {
             g_controlInterface->AssignControls(cObj, 3, 1, 0);

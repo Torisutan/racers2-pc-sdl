@@ -155,10 +155,10 @@ void cLegoRacer::SetRacerControl(int mode)
 }
 
 // cLegoRacer::SetForcedTexture(...) [inferred] — OG 0x44ace0. Copy a 2-int texture override to +0x1c4/+0x1c8.
-void cLegoRacer::SetForcedTexture(const int *texPair)
+void cLegoRacer::SetForcedTexture(const cTextureBlend &texture)
 {
-    m_forcedTexture.mode = texPair[0];
-    m_forcedTexture.word1 = texPair[1];
+    m_forcedTexture.m_mapType = texture.m_mapType;
+    m_forcedTexture.m_state = texture.m_state;
 }
 
 // cLegoRacer::SetForcedMaterial(int) [inferred] — OG 0x44ad00. Store the material override @+0x1cc.
@@ -167,8 +167,8 @@ void cLegoRacer::SetForcedMaterial(int material) { m_forcedMaterial = material; 
 // cLegoRacer::ResetForcedTexture() — OG 0x44ad10. Clear the forced texture (@+0x1c4 int, @+0x1c8 word) to -1.
 void cLegoRacer::ResetForcedTexture()
 {
-    m_forcedTexture.mode = -1;
-    m_forcedTexture.texture = -1;
+    m_forcedTexture.m_mapType = -1;
+    m_forcedTexture.m_state.m_texture = -1;
 }
 
 // cLegoRacer::ResetForcedMaterial() — OG 0x44ad30. Clear the forced material @+0x1cc to -1.
@@ -376,7 +376,7 @@ void cLegoRacer::StartSequenceInitiated()
     obj->StartSequenceInitiated();
 }
 
-char *RacerSoundFiles[6] = {
+const char *RacerSoundFiles[6] = {
     "Game Data\\sounds\\common\\Checkpt.vag",
     "Game Data\\sounds\\fanfare\\ff_flap.vag",
     "Game Data\\sounds\\fanfare\\ff_win.vag",
@@ -592,7 +592,7 @@ void cLegoRacer::InitialiseObject()
         cInputDevice *device = 0;
         cController *controller = g_controlInterface->GetController(this, 0, 0, 1);
         if (controller != 0)
-            device = (cInputDevice *)controller->GetRealDevice();
+            device = controller->GetRealDevice();
         if (device != 0)
             device->SwitchForceFeedBack(1);
 
@@ -721,7 +721,7 @@ void cLegoRacer::ShutDownObject()
     RemoveSounds();
     cController *c = g_controlInterface->GetController(this, 0, 0, 1);
     if (c != 0) {
-        cInputDevice *dev = (cInputDevice *)c->GetRealDevice();
+        cInputDevice *dev = c->GetRealDevice();
         if (dev != 0) {
             dev->RemoveAllForces();
             dev->SwitchForceFeedBack(0);
@@ -907,7 +907,6 @@ __inline float CamAbs(float v)
 
 
 #include <math.h>
-#pragma intrinsic(sqrt)
 
 // Pool constants this body needs that include/PoolConstants.h does not declare.
 
@@ -1217,7 +1216,7 @@ void cLegoRacer::TriggerShield(float duration)
         return;
 
     sRacerForcedTexture tex(1, (short)m_shieldTexture, 0, 0);
-    SetForcedTexture(&tex.mode);
+    SetForcedTexture(tex);
     SetForcedMaterial(m_shieldMaterial);
     UpdateShield();
     m_shieldTimeLeft = 2.5f;
@@ -1227,10 +1226,6 @@ void cLegoRacer::TriggerShield(float duration)
 // [inferred] the 8-byte outgoing argument the "HIT A PICKUP" arm builds on the stack -- the ENTIRE
 // frame (`sub esp,8`). It is the SAME struct src/weapons/WeaponsManager.cpp calls sWmMsgParam and
 // reads back for PLAYER WANTS WEAPON; spelled locally rather than promoted, since neither TU owns it.
-struct sRacerWantsWeapon {
-    void *racer;    // +0x00
-    void *extra;    // +0x04
-};
 
 // [inferred] the object at 0x005544b4. **DELIBERATELY NOT NAMED**: three TUs already spell this global
 // three different ways (g_gravitySource5544b4 in LegoCar.cpp, g_bonusOwner5544b4, g_bonusTimerObj5544b4),
@@ -1257,7 +1252,7 @@ void cLegoRacer::ProcessMessage(String24 &msg, void *param)
         if (o == 0 || o->m_mode != 2) {
             sRacerWantsWeapon s;
             s.racer = this;
-            s.extra = param;
+            s.pickup = (cWeaponPickup *)param;
             gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerWantsWeapon, &s);
         }
     }
@@ -1311,11 +1306,11 @@ void cLegoRacer::ProcessMessage(String24 &msg, void *param)
 // end of the recording stop. The final record is spaced by m_lap frames instead of 3.
 void cRacerGhostCar::OverlayGhostDataForFrame(cLegoRacer *racer)
 {
-    if (m_writeIndex == m_numRecords) {
+    if (m_writeIndex == (unsigned int)m_numRecords) {
         m_state = 0;
         racer->m_f70 = 1.0f;
     } else {
-        int step = (m_writeIndex >= m_numRecords - 1) ? m_lap : 3;
+        int step = (m_writeIndex >= (unsigned int)(m_numRecords - 1)) ? m_lap : 3;
         if (m_frameCount % step == 0) {
             m_samplePos = m_records[m_writeIndex].pos;
             m_sampleDir = m_records[m_writeIndex].dir;

@@ -5,7 +5,7 @@
 #include "RaceStartConstants.h"
 
 inline cRegisterAwardDisplay::cRegisterAwardDisplay()
-    : cClassRegistration((char *)"cAwardDisplay")
+    : cClassRegistration("cAwardDisplay")
 {
 }
 

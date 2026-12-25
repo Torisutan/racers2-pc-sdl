@@ -30,7 +30,7 @@ int cEffectSkidmarks::Update()
 void cEffectSkidmarks::Render()
 {
     if (m_renderGroup->f0 > 0)
-        gpRenderer->AddSorted(4, 0, this, (gpRenderer->device->field1c - 1) << gpRenderer->device->field14);
+        gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, (gpRenderer->sortedCache->tableSize - 1) << gpRenderer->sortedCache->field14);
 }
 
 // cEffectSkidmarks::RenderDirectly(void *)  (OG 0x0047a920, 0x6f bytes; vtable slot 3, and the header's
@@ -122,7 +122,7 @@ void cEffectSkidmarks::Shutdown()
         break;
     }
     gpRenderer->UnloadMaterial(m_material);
-    operator delete(m_tracks);
+    delete[] m_tracks;
     m_tracks = 0;
 }
 

@@ -40,7 +40,6 @@ const char *TeleportVideoNames[5] = {   // 0x0053eb08
     "Game Data\\Movies\\MARS.mpg",
     "Game Data\\Movies\\XALAX.mpg"
 };
-#pragma intrinsic(memset)
 
 // ===================== cGoldenBrickAwards =====================
 

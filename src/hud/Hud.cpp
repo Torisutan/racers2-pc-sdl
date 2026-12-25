@@ -124,7 +124,7 @@ void cHUD::InitialiseObject()
                                                 0.0f, 0.0f, 0),
                                1.0f, MatDiag(1.0f, 1.0f, 1.0f)),
             "game data\\HUD\\3D arrow\\3d arrow.md2");
-        init.control.flags13_20 = 1;
+        init.SetFlags13_20(1);
         m_arrow = new cGreenHudArrowThing(9, &init);
         m_arrow->InitialiseObject();
         m_arrow->m_State.SetFlag22(1);
@@ -184,7 +184,7 @@ void cHUD::InitialiseObject()
     props.colour = cBGRA(255, 255, 255, 0);
     props.angle = 0.0f;
     props.flags = 0;
-    for (i = 0; i < 6; i++) {
+    for (int i = 0; i < 6; i++) {
         m_overlays[3 + i] = gOverlayManager.GetOverlay(props);
         m_overlays[3 + i]->SetVisibility(0);
         m_overlays[3 + i]->SetLayer(2);
@@ -200,7 +200,7 @@ void cHUD::InitialiseObject()
     props.corner[1] = props.corner[0];
     props.corner[1] += digitSize;
     props.texture = textures->GetTexture(30);
-    for (i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++) {
         m_overlays[10 + i] = gOverlayManager.GetOverlay(props);
         m_overlays[10 + i]->SetVisibility(0);
         m_overlays[10 + i]->SetLayer(1);
@@ -289,7 +289,7 @@ void cHUD::InitialiseObject()
         }
         props.i44 = 7;
         props.flags = 1;
-        for (i = 0; i < 8; i++) {
+        for (int i = 0; i < 8; i++) {
             m_overlays[26 + i] = gOverlayManager.GetOverlay(props);
             m_overlays[26 + i]->SetVisibility(0);
             m_overlays[26 + i]->SetLayer(2);
@@ -537,7 +537,6 @@ int cHUD::GetSTNDTHTextID(int place)
     return id;
 }
 
-void operator delete(void* p);                  // 0x004a41b0
 
 
 // cHUD::~cHUD()  (real destructor, OG 0x0042e060, 0xa bytes) — reset vptr to cHUD's vtable, tail-call the
@@ -1125,9 +1124,8 @@ void cHUD::UpdateSpeedo()
                               //   one function in one TU is C2084. Same signature, same body -- no behavior
                               //   change for the InitialiseObject placement new that follows.
 
-extern void *operator new(unsigned int size);                      // engine op-new wrapper (OG 0x004a4190)
 #if !defined(LR2_COLLISIONSYSTEM_H)
-inline void *operator new(unsigned int, void *p) { return p; }     // placement new
+#include <new>
 #endif
 
 // The .data buffer at 0x00553888 -- the engine's DEFAULT / "no object named" sentinel (established at tick

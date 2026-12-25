@@ -201,7 +201,7 @@ LR2_CHECK(sizeof(cCarAIObject) == 0x32c);
 // cRegisterCarAIObject — object-registry factory for cCarAIObject (PS2 cRegisterCarAIObject, Car AI.cpp).
 #include "ClassRegistration.h"   // cClassRegistration
 struct cRegisterCarAIObject : cClassRegistration {    // vtable 0x00532170
-    cRegisterCarAIObject() : cClassRegistration((char *)"cCarAIObject") {}   // inlined in the start-up code 0x00455c50
+    cRegisterCarAIObject() : cClassRegistration("cCarAIObject") {}   // inlined in the start-up code 0x00455c50
     void *MakeGameObj(int version, void *initData);   // 0x00455c70  new(0x32c) + cCarAIObject ctor
 };
 

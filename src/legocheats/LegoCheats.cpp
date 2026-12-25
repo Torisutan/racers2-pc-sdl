@@ -285,6 +285,8 @@ void cLegoCheatDetector::ActivateCheat(eLegoCheats cheat)
                 changed = 1;
             }
             break;
+        default:
+            break;
         }
     }
 

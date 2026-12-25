@@ -14,7 +14,6 @@
 #include "Particles.h"    // gParticleManager @0x0067a318 -- the lazy-init guard reads its cObject `active` bit
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // cEffectsManager::cEffectsManager(sInitEffectsManager*)  (OG 0x00470c80, 0x27; PS2
 // __15cEffectsManagerP19sInitEffectsManager) -- build the cObject base as a category-9 object with no physics,
@@ -31,7 +30,7 @@ cEffectsManager::~cEffectsManager() {}
 
 // cEffectsManager::InitialiseObject()  (OG 0x00470ce0, slot 4; PS2 cEffectsManager::InitialiseObject
 // @0x2cf650) -- build all 13 sub-effects, once. The whole construction block is skipped when the cObject
-// "already built" flag (m_State.m_flags bit 0x800000) is set, so a re-init only runs the tail: the base
+// "already built" flag (m_State.GetWord() bit 0x800000) is set, so a re-init only runs the tail: the base
 // cObject init, the explosion manager's Initialise, a Reset of the three skid-trail flavours (note the
 // order -- skidmarks, ICE CRACKS, then cork furrow, which is NOT the creation order) and a dust-puff purge.
 //
@@ -115,28 +114,28 @@ void cEffectsManager::ShutDownObject()
     explosion->Shutdown();
     delete explosion;
     flameTrails->Shutdown();
-    ::operator delete(flameTrails);
+    delete flameTrails;
     flares->Shutdown();
-    ::operator delete(flares);
+    delete flares;
     firework->Shutdown();
     delete firework;
     geyser->Shutdown();
     delete geyser;
     dustPuffs->Shutdown();
-    ::operator delete(dustPuffs);
+    delete dustPuffs;
     iceCracks->Shutdown();
-    ::operator delete(iceCracks);
+    delete iceCracks;
     corkFurrow->Shutdown();
-    ::operator delete(corkFurrow);
+    delete corkFurrow;
     skidmarks->Shutdown();
-    ::operator delete(skidmarks);
+    delete skidmarks;
     camShaker->Shutdown();
     delete camShaker;
     sparkles->Shutdown();
-    ::operator delete(sparkles);
+    delete sparkles;
     carSmoke->Shutdown();
-    ::operator delete(carSmoke);
-    ::operator delete(wind);
+    delete carSmoke;
+    delete wind;
     cObject::ShutDownObject();                      // cObject::ShutDownObject 0x004a2fe0 (real base teardown)
 }
 

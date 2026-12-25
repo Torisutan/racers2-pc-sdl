@@ -65,10 +65,10 @@ void scZSpanList::Intersect(scTestList *tests)
 
 // scZSpanList::Intersect(scPartitionerInfo*, int*, int)  (OG 0x005081f0, 0x93 bytes; PS2 0x002cc150) -- collect the
 // physics object of every mobile whose Z span overlaps info's, at most `max` of them. Returns the count.
-int scZSpanList::Intersect(scPartitionerInfo *info, int *out, int max)
+int scZSpanList::Intersect(scPartitionerInfo *info, cAtomPhysics **out, int max)
 {
-    int *dst = out;
-    int *end = out + max;
+    cAtomPhysics **dst = out;
+    cAtomPhysics **end = out + max;
     for (scNodePtr *node = head; node != 0; node = node->next) {
         float lo = GetZmin(node);
         float hi = GetZmax(node);
@@ -77,7 +77,7 @@ int scZSpanList::Intersect(scPartitionerInfo *info, int *out, int max)
         if (hi >= info->minZ) {
             if (dst == end)
                 break;
-            *dst++ = (int)((cCollisionObject *)master->GetObject(GetInfoTag(node)))->m_atom;
+            *dst++ = ((cCollisionObject *)master->GetObject(GetInfoTag(node)))->m_atom;
         }
     }
     return dst - out;
@@ -85,10 +85,10 @@ int scZSpanList::Intersect(scPartitionerInfo *info, int *out, int max)
 
 // scXSpanList::Intersect(scPartitionerInfo*, int*, int)  (OG 0x00508290, 0x93 bytes; PS2 0x002cc260) -- collect the
 // physics object of every mobile whose X span overlaps info's, at most `max` of them. Returns the count.
-int scXSpanList::Intersect(scPartitionerInfo *info, int *out, int max)
+int scXSpanList::Intersect(scPartitionerInfo *info, cAtomPhysics **out, int max)
 {
-    int *dst = out;
-    int *end = out + max;
+    cAtomPhysics **dst = out;
+    cAtomPhysics **end = out + max;
     for (scNodePtr *node = head; node != 0; node = node->next) {
         float lo = GetXmin(node);
         float hi = GetXmax(node);
@@ -97,7 +97,7 @@ int scXSpanList::Intersect(scPartitionerInfo *info, int *out, int max)
         if (hi >= info->minX) {
             if (dst == end)
                 break;
-            *dst++ = (int)((cCollisionObject *)master->GetObject(GetInfoTag(node)))->m_atom;
+            *dst++ = ((cCollisionObject *)master->GetObject(GetInfoTag(node)))->m_atom;
         }
     }
     return dst - out;
@@ -322,8 +322,7 @@ int scZSpanList::GetInfoTag(scNodePtr *node)
 // reproduces. No frame; `this` comes back in eax.
 scTest::scTest()
 {
-    pair.obj1 = 0;
-    pair.obj0 = 0;
+    packed = 0;
 }
 
 // scTest::scTest(int)  (OG 0x005077c0, 0x13 bytes: `8b 44 24 04 | 56 | 8b f1 | 50 | e8 <rel32> |
@@ -353,8 +352,7 @@ scTest::scTest(int first, int second)
         second ^= first;
         first ^= second;
     }
-    pair.obj1 = (unsigned short)second;    // the LARGER  -- retail stores +2 FIRST (`66 89 70 02`)
-    pair.obj0 = (unsigned short)first;     // the SMALLER -- then +0 (`66 89 10`)
+    packed = (int)((unsigned int)second << 16 | (first & 0xffff));
 }
 
 // scTest::operator <(const scTest&) const  (OG 0x00507800, 0x24 bytes)
@@ -397,12 +395,12 @@ int scTest::GetTest() const
 // only the address-less symbols), so their ps2_addr is empty BY REASON OF INLINING.
 int scTest::GetObj0() const
 {
-    return pair.obj0;
+    return packed & 0xffff;
 }
 
 int scTest::GetObj1() const
 {
-    return pair.obj1;
+    return (int)((unsigned int)packed >> 16);
 }
 
 // scTest::Reset(int)  (Reset__6scTestFi, MAP:10744) -- store the packed key. This symbol has NO PC
@@ -443,9 +441,9 @@ void *scTestList::GetInfo(int index) const
 // 8b 54 24 04 | 39 10 | 74 0a | 83 c0 04 | 3b c1 | 75 f5 | 33 c0 | c3 | b8 01 00 00 00 | c3` -- note the
 // VALUE is loaded once, into edx, AFTER the entry test, and the back edge jumps to the compare rather
 // than to the load, so the source must not re-derive it per iteration.
-int FoundValue(int value, int *begin, int *end)
+int FoundValue(const cAtomPhysics *value, cAtomPhysics *const *begin, cAtomPhysics *const *end)
 {
-    for (int *scan = begin; scan != end; ++scan)
+    for (cAtomPhysics *const *scan = begin; scan != end; ++scan)
     {
         if (*scan == value)
         {
@@ -456,10 +454,11 @@ int FoundValue(int value, int *begin, int *end)
 }
 
 // MergeMatchingValues(int*,int*,int*,int*,int*)  (OG 0x00507dc0, 0x4b bytes; PS2 0x002cb740)
-int MergeMatchingValues(int *out, int *begin, int *end, int *otherBegin, int *otherEnd)
+int MergeMatchingValues(cAtomPhysics **out, cAtomPhysics *const *begin, cAtomPhysics *const *end,
+                        cAtomPhysics *const *otherBegin, cAtomPhysics *const *otherEnd)
 {
-    int *dst = out;
-    for (int *scan = begin; scan != end; ++scan) {
+    cAtomPhysics **dst = out;
+    for (cAtomPhysics *const *scan = begin; scan != end; ++scan) {
         if (FoundValue(*scan, otherBegin, otherEnd))
             *dst++ = *scan;
     }
@@ -468,14 +467,12 @@ int MergeMatchingValues(int *out, int *begin, int *end, int *otherBegin, int *ot
 
 // scPartitionerMobile::GetMobilesInArea(scPartitionerInfo*, void*)  (OG 0x00507e10, 0x43 bytes; PS2 0x002cb7c0) --
 // query both axes into the caller's buffer, one after the other, and keep what both found.
-int scPartitionerMobile::GetMobilesInArea(scPartitionerInfo *info, void *out)
+int scPartitionerMobile::GetMobilesInArea(scPartitionerInfo *info, cAtomPhysics **out, int max)
 {
-    int *first = (int *)out;
-    int max = *first;
-    int count = xList.Intersect(info, first, max);
-    int *second = first + count;
+    int count = xList.Intersect(info, out, max);
+    cAtomPhysics **second = out + count;
     int otherCount = zList.Intersect(info, second, max - count);
-    return MergeMatchingValues(first, first, second, second, second + otherCount);
+    return MergeMatchingValues(out, out, second, second, second + otherCount);
 }
 
 // scPartitionerMobile::RayIntersect(scPartitionerInfo*, const Vector&, const Vector&, cCollisionInfo&)
@@ -483,12 +480,11 @@ int scPartitionerMobile::GetMobilesInArea(scPartitionerInfo *info, void *out)
 unsigned scPartitionerMobile::RayIntersect(scPartitionerInfo *info, const Vector &a, const Vector &dir,
                                            cCollisionInfo &ci)
 {
-    int found[256];
-    found[0] = 256;
-    int count = GetMobilesInArea(info, found);
+    cAtomPhysics *found[256];
+    int count = GetMobilesInArea(info, found, 256);
     unsigned hit = 0;
     for (int i = 0; i < count; i++) {
-        if (((cAtomPhysics *)found[i])->m_collObj->RayIntersect(a, dir, ci))
+        if (found[i]->m_collObj->RayIntersect(a, dir, ci))
             hit = 1;
     }
     return hit;

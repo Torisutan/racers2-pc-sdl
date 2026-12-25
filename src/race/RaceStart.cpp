@@ -15,7 +15,6 @@
 #include "Foyer.h"         // cDirectionalObj
 #include "ClassRegistration.h"
 
-void operator delete(void* p);                  // 0x004a41b0
 
 // cRaceStartPos -- a start-grid marker of the world file: a directional object with its own vtable (0x0052f7f4) and
 // nothing added. Its GetObjectSize shares 0x0040ed50 with cDirectionalObj's.
@@ -36,13 +35,12 @@ cRegisterRaceStartPos RegisterRaceStartPos;   // 0x0055e248
 void *cRegisterRaceStartPos::MakeGameObj(int version, void *initData)
 {
     sInitDirectionalObj *init = (sInitDirectionalObj *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cRaceStartPos(init);
 }
 
-int CmdLine_HasArg(char *arg);                   // 0x004b4a60 [inferred PC name]
-int CmdLine_GetArgValue(char *arg, char *out, int outsize); // 0x004b4a80 [inferred PC name]
+int CmdLine_HasArg(const char *arg);                   // 0x004b4a60 [inferred PC name]
+int CmdLine_GetArgValue(const char *arg, char *out, int outsize); // 0x004b4a80 [inferred PC name]
 
 // Start-light timing and power constants [names inferred].
 static const float kStartScriptDelay = 0.0f;          // 0x0052f7b8
@@ -599,11 +597,10 @@ void cStartLights::Render()
         return;
     if (!IsSphereInside(gCurrentCamera->m_cullingPlanes, &m_particles[0]->m_pos, 10.0f))
         return;
-    gpRenderer->AddSorted(4, 0, this, key);
+    gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, key);
 }
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // The runtime-filled .data owner-name buffer at 0x00553888 — NOT a string literal (it lives in .data and is
 // non-printable at rest). cCheckPointSupervisor::InitialiseObject 0x004bc050 passes the same buffer.

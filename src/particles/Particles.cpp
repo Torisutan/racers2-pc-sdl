@@ -117,8 +117,6 @@ cParticle *cParticleManager::GetParticle()
     return p;
 }
 
-extern void operator delete(void *);   // engine op-delete (OG FUN_004a41b0)
-extern void *operator new(unsigned int);  // engine op-new (OG FUN_004a4190)
 
 // cParticleManager::InitialiseObject()  (OG 0x004bd2e0, ~0x9a bytes) — allocate the 4000-slot
 // particle pool (0x68 bytes/slot), construct each slot's inner array, then thread every slot onto the
@@ -129,16 +127,16 @@ void cParticleManager::InitialiseObject()
     cObject::InitialiseObject();
     poolBase = new cParticle[4000];
     activeHead = 0;
-    freeHead = (cParticle *)poolBase;
+    freeHead = poolBase;
 
-    cParticle *cur = (cParticle *)poolBase;
+    cParticle *cur = poolBase;
     for (int i = 0; i < 4000; i++) {
         cur->prev = prev;
         cur->next = cur + 1;
         prev = cur;
         cur++;
     }
-    ((cParticle *)poolBase)[3999].next = 0;
+    poolBase[3999].next = 0;
 }
 
 
@@ -148,7 +146,7 @@ void cParticleManager::InitialiseObject()
 void cParticleManager::ShutDownObject()
 {
     if (poolBase != 0) {
-        ::operator delete(poolBase);
+        delete[] poolBase;
         poolBase = 0;
     }
     cObject::ShutDownObject();            // 0x004a2fe0

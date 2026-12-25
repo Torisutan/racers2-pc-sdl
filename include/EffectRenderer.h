@@ -10,6 +10,7 @@ struct cEffectRenderer {
     virtual void Render() = 0;
     virtual void RenderDirectly(void *) {}
     virtual void Shutdown() = 0;
+    virtual ~cEffectRenderer() {}   // the port: retail has no destructor in the table
 };
 
 #endif

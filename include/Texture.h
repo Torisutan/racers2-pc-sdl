@@ -27,16 +27,10 @@ struct cBaseTexture {
     // as FOUR separate field clears of the flag halfword -- &0xfffe, &0xfffd, &0xffc3, &0xc03f -- i.e.
     // fields of width 1, 1, 4 and 8 at bits 0, 1, 2 and 6. Names of bit0/bit1/bits 6..13 from their
     // PC readers (above); bits 2..5 have no reader yet [name inferred].
-    union {
-        unsigned char  byte6;
-        unsigned short flags6;
-        struct {
-            unsigned short m_inUse       : 1;   // bit 0
-            unsigned short m_delayedLoad : 1;   // bit 1
-            unsigned short m_bits2       : 4;   // bits 2..5   [role unknown]
-            unsigned short m_hash        : 8;   // bits 6..13  ComputeHash(name)
-        };
-    };
+    unsigned short m_inUse       : 1;   // bit 0
+    unsigned short m_delayedLoad : 1;   // bit 1
+    unsigned short m_bits2       : 4;   // bits 2..5   [role unknown]
+    unsigned short m_hash        : 8;   // bits 6..13  ComputeHash(name)
 
     void SetHash(unsigned char hash) { m_hash = hash; }   // [inferred]
     // [inferred, inlining evidence only] cRenderer::CreateTGATexture 0x004bfb50 needs the value returned by an inline.
@@ -60,16 +54,11 @@ struct cTexture : cBaseTexture {
     short          m_height;                           // +0x8a  [inferred] signed: movsx load 0x004d9130
     short          m_type;                             // +0x8c  map type (eMapType)
     short          m_i8e;                              // +0x8e  cleared by Initialise
-    union {                                            // +0x90  bit0 = in-use guard, bit1 = default sky box
-        unsigned short m_texFlags;                     //        (word view: Initialise)
-        unsigned char  m_texFlagsLo;                   //        (byte view: IsTextureTheSame / UsesDefaultSkyBox)
-        struct {                                       //        (fields: set by 0x004d9970, levels read by 0x004d9050)
-            unsigned short m_texInUse       : 1;
-            unsigned short m_defaultSkyBox  : 1;
-            unsigned short m_bitsPerPixel   : 7;       // bits 2..8   [inferred]
-            unsigned short m_mipLevels      : 7;       // bits 9..15  [inferred]
-        };
-    };
+    // +0x90, set by 0x004d9970, levels read by 0x004d9050
+    unsigned short m_texInUse       : 1;
+    unsigned short m_defaultSkyBox  : 1;
+    unsigned short m_bitsPerPixel   : 7;       // bits 2..8   [inferred]
+    unsigned short m_mipLevels      : 7;       // bits 9..15  [inferred]
     // True when `name`/`hash`/`type` all match this in-use texture. __thiscall.
     int IsTextureTheSame(const char *name, unsigned int hash, int type);   // 0x004bffd0
     int LoadMIPFile(const char *name, struct cTGABitmap &bitmap);           // 0x004bfa60 (PS2 LoadMIPFile__8cTextureFPCcR10cTGABitmap)

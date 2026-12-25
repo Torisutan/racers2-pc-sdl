@@ -49,7 +49,7 @@ LR2_CHECK(sizeof(cBergAIObject) == 0x2e8);
 // cRegisterBergAIObject — object-registry factory for cBergAIObject (PS2 cRegisterBergAIObject, Berg AI.cpp).
 #include "ClassRegistration.h"
 struct cRegisterBergAIObject : cClassRegistration {
-    cRegisterBergAIObject() : cClassRegistration((char *)"cBergAIObject") {}
+    cRegisterBergAIObject() : cClassRegistration("cBergAIObject") {}
     void *MakeGameObj(int version, void *initData);   // 0x00453450  new(0x2e8) + cBergAIObject ctor
 };
 

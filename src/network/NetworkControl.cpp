@@ -81,10 +81,10 @@ void cNetworkControl::GetMyDataFromGameManager()
 
 // cNetworkControl::GetPlayerName(int)  (OG 0x00494cd0, 0x34 bytes)
 // Return a pointer to player idx's name if the record is active and in range, else 0.
-int cNetworkControl::GetPlayerName(int idx)
+sPlayerName *cNetworkControl::GetPlayerName(int idx)
 {
     if ((m_players[idx].m_dataFlags & 1) && idx < m_numPlayers)
-        return (int)&m_players[idx].m_name;
+        return &m_players[idx].m_name;
     return 0;
 }
 
@@ -125,7 +125,7 @@ void cNetworkControl::ClearNetPlayerData()
         fmemset(&m_players[i], 0, sizeof(sNetPlayer));
         m_players[i].m_id = -1;
         m_players[i].m_finished = 0;
-        m_players[i].m_deathTime = -1;
+        m_players[i].m_deathTime = 0xffffffffu;
     }
 }
 
@@ -428,9 +428,6 @@ void cNetworkControl::ProcessClient(float dt)
 // the AI during a race (clearing the player record), then run the server or the client state machine.
 int cNetworkControl::UpdateObject(float dt)
 {
-    static float s_time;   // 0x00578070  only ever added to [inferred name]
-    s_time += dt;
-
     if (m_initialised == 7 && (m_netMode == 1 || m_netMode == 2)) {
         gpNetworkManager->Update();
         m_tracker.UpdateTrackers();
@@ -445,14 +442,14 @@ int cNetworkControl::UpdateObject(float dt)
     if ((m_serverState >= 7 && m_serverState < 10) || (m_clientState >= 9 && m_clientState < 12)) {
         for (int i = 0; i < gpRaceData->m_numRacers; i++) {
             int idx = FindPlayer(gpRaceData->m_racers[i]->GetNetworkPlayerId());
-            if (m_players[idx].m_deathTime != -1) {
-                if (m_players[idx].m_deathTime <= g_controlInterface->GetRealTimeInputFrame() - g_controlInterface->GetInputDelay()) {
+            if (m_players[idx].m_deathTime != 0xffffffffu) {
+                if (m_players[idx].m_deathTime <= (unsigned int)(g_controlInterface->GetRealTimeInputFrame() - g_controlInterface->GetInputDelay())) {
                     gpRaceData->m_racers[i]->SetRacerControl(2);
-                    m_players[idx].m_deathTime = -1;
+                    m_players[idx].m_deathTime = 0xffffffffu;
                     fmemset(&m_players[idx], 0, sizeof(sNetPlayer));
                     m_players[idx].m_id = -1;
                     m_players[idx].m_timerArmed = 0;
-                    m_players[idx].m_deathTime = -1;
+                    m_players[idx].m_deathTime = 0xffffffffu;
                 }
             }
         }
@@ -512,7 +509,7 @@ void cNetworkControl::MaintainPlayerData(float dt)
                             fmemset(&m_players[i], 0, sizeof(sNetPlayer));
                             m_players[i].m_id = -1;
                             m_players[i].m_timerArmed = 0;
-                            m_players[i].m_deathTime = -1;
+                            m_players[i].m_deathTime = 0xffffffffu;
                         }
                     }
                 } else {
@@ -529,7 +526,7 @@ void cNetworkControl::MaintainPlayerData(float dt)
                     fmemset(&m_players[j], 0, sizeof(sNetPlayer));
                     m_players[j].m_id = ids[i];
                     m_players[j].m_timerArmed = 0;
-                    m_players[i].m_deathTime = -1;
+                    m_players[i].m_deathTime = 0xffffffffu;
                     j = 8;
                 }
             }

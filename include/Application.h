@@ -36,7 +36,7 @@ struct cApplication {
     virtual void SaveConfigFile() {}                                  // slot 1
     virtual ~cApplication() {}                                        // slot 2  (??_G 0x0049a6b0)
     virtual float GetVersionNumber() const;                           // slot 3
-    virtual void DisplayStatus(char *fmt, ...) const {}               // slot 4  (__cdecl: variadic)
+    virtual void DisplayStatus(const char *fmt, ...) const {}               // slot 4  (__cdecl: variadic)
     virtual int  IsEditor() const { return 0; }                       // slot 5
     virtual int  ForceMainLoop() const { return 0; }                  // slot 6
     virtual int  DoNotProcessAppMainLoop() const { return 0; }        // slot 7
@@ -67,7 +67,7 @@ struct cApplication {
     // PC body 0x0040ec90 = `lea eax,[ecx+4]; ret` (ICF-shared) -> the address of the display triple.
     virtual const sAppGraphicsSettings &GetGraphicsSettings() const { return m_graphicsSettings; }  // slot 32
     virtual void SetGraphicsSettings(const sAppGraphicsSettings &s, int apply);  // slot 33
-    virtual void DisplayStringToWindow(char *s) {}                    // slot 34
+    virtual void DisplayStringToWindow(const char *s) {}                    // slot 34
     virtual void RegenerateCollisionData(const char *name, cModel *model) {}     // slot 35
     virtual void RenderingOptions() {}                                // slot 36
     virtual int  RenderInBackground() { return 1; }                   // slot 37

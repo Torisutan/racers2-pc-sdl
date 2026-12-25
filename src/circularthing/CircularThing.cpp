@@ -258,7 +258,7 @@ int cCircularThing::SetUpIconsForMenu(int menu)
     GrabOverlays(0);
 
     cOverlayTextureManager *tbl = gTheGameManager.m_overlayTextureMgr;
-    for (i = 0; i < 6; i++) {
+    for (int i = 0; i < 6; i++) {
         if (e[i] != -1.0f) {
             if (a[i] != 0)
                 a[i]->props.texture = tbl->m_tex[ids[i]];

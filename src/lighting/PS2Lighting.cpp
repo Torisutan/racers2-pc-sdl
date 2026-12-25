@@ -353,7 +353,8 @@ void cPointLight::SetLightInfo()
     rec->Attenuation1 = m_range.attenuation;
     rec->Attenuation2 = 0.0f;
     rec->Falloff = 1.0f;
-    gMDRenderer.CommitLight(m_lightIndex, &m_position, &Vector(0.0f, 0.0f, 0.0f), m_range.range);
+    const Vector direction(0.0f, 0.0f, 0.0f);
+    gMDRenderer.CommitLight(m_lightIndex, &m_position, &direction, m_range.range);
 }
 
 // cSpotLight::SetLightInfo()  (OG 0x004befe0, 0xbd bytes, ends `c3` at 0x004bf09c) -- push the spot light's

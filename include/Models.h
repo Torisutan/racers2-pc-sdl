@@ -177,7 +177,6 @@ LR2_CHECK((unsigned)&((cModel *)0)->m_unknown3c == 0x3c);
 // cCollisionSystem::FreeMemory(cCollisionShell*&) — STATIC (the twin passes no `this`).
 extern void ModelCollisionFreeMemory(void **shell);                    // 0x004b9890
 // The global renderer is declared once in Renderer.h as gpRenderer (0x00549dfc).
-void operator delete(void *p);                // 0x004a41b0
 
 // cModelFileInfo: PC tracker strides 0x88 bytes; name occupies +4..+0x83.
 // PC returns a full-width truth value. Member names inferred from readers.

@@ -17,7 +17,6 @@
 static const char MIPExtention[] = ".MIP";   // 0x005363c0
 
 // strcmp / strcpy inlined as MSVC intrinsics (unrolled compare / strlen + rep movs, as the OG does).
-#pragma intrinsic(strcmp, strcpy)
 
 // cBaseTexture::ComputeHash(const char*)  (OG 0x004bffb0, 0x1f bytes)
 // Name hash: sum of the (signed) name bytes, masked to a byte. Static (__cdecl, no `this`); the
@@ -32,7 +31,7 @@ int cBaseTexture::ComputeHash(const char *name)
 
 // cMaterialProps::SetAnimName(char*) [inferred]  (OG 0x004c04e0, 0x2b bytes)
 // Copy the material name into the record's name field @+0x4c (inline strcpy).
-void cMaterialProps::SetAnimName(char *name)
+void cMaterialProps::SetAnimName(const char *name)
 {
     strcpy(this->name, name);
 }
@@ -82,7 +81,7 @@ int cTexture::LoadMIPFile(const char *name, cTGABitmap &bitmap)
 // Read the image file (six faces for a cube map, a normal map for a bump map) and upload it.
 int cTexture::Load()
 {
-    static char *pSuffixes[6] = { "_RT.TGA", "_LF.TGA", "_DN.TGA", "_UP.TGA", "_BK.TGA", "_FR.TGA" };   // 0x0054a50c
+    static const char *pSuffixes[6] = { "_RT.TGA", "_LF.TGA", "_DN.TGA", "_UP.TGA", "_BK.TGA", "_FR.TGA" };   // 0x0054a50c
     m_delayedLoad = 0;
     if (m_name[0]) {
         int len = strlen(m_name);
@@ -329,9 +328,7 @@ cMaterial *cRenderer::GetMaterial(int index)
 // string @+8, and the map type @+0x8c. Flags@+6 bit0 = in-use; @+0x90 bit0 = a second in-use guard.
 int cTexture::IsTextureTheSame(const char *name, unsigned int hash, int type)
 {
-    unsigned short flags = flags6;
-    if ((flags & 1) && (m_texFlagsLo & 1) &&
-        (unsigned int)((flags & 0x3fc0) >> 6) == hash) {
+    if (m_inUse && m_texInUse && m_hash == hash) {
         if (strcmp(m_name, name) == 0 &&
             m_type == type)
             return 1;
@@ -532,7 +529,7 @@ void cRenderer::SetDelayedTextureLoading(int flag)
     if (flag == 0) {
         for (int i = 0; i < bindCount; i++) {
             cBaseTexture *tex = binds[i].tex;
-            if ((tex->byte6 & 2) == 2)
+            if (tex->m_delayedLoad)
                 tex->Load();
         }
     }
@@ -544,7 +541,7 @@ void cRenderer::SetDelayedTextureLoading(int flag)
 // the "env map present" flag and gives up; all six found stores the argument and sets the flag.
 void cRenderer::SetDefaultEnvironmentMap(const cModelResources &res, int flag)
 {
-    static char *pSuffixes[6] = { "_FR.", "_BK.", "_UP.", "_DN.", "_LF.", "_RT." };   // 0x0054a524
+    static const char *pSuffixes[6] = { "_FR.", "_BK.", "_UP.", "_DN.", "_LF.", "_RT." };   // 0x0054a524
     for (int i = 0; i < 6; i++) {
         int j = 0;
         while (j < res.m_numTextures) {
@@ -737,23 +734,12 @@ int cRenderer::LoadMaterial(cMaterialProps *props, int flag)
     return 0;
 }
 
-// [inferred helper name] PAL LoadMaterial 0x20ed60 returns the first unequal
-// property-word pointer, or null after the complete walk. PC 0x4c05e0 retains
-// this pointer-result check before comparing the animation names.
-static inline const int *FindUnequalMaterialWord(const int *p, const int *q, const int *end)
-{
-    for (; p != end; ++p, ++q)
-        if (*p != *q)
-            return p;
-    return 0;
-}
-
 // PC 0x4c05e0; signature attested in LR2.MAP, body inlined in PAL LoadMaterial.
 int cMaterial::IsMaterialTheSame(const cMaterialProps &other)
 {
     if (inUse == 0 || maptype == 0)
         return 0;
-    if (FindUnequalMaterialWord(props.w, other.props.w, props.w + 19) != 0)
+    if (memcmp(&props, &other.props, sizeof(cMatPropBlock)) != 0)
         return 0;
     return strcmp(name, other.name) == 0;
 }

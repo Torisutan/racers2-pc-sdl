@@ -7,7 +7,6 @@
 #include <math.h>
 #include "StoryControl.h"   // g_storyMgr @0x554484 + cStoryManager::UnregisterGoldenBrick (0x411230)
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 
 // cGoldenBrick base-ctor scaffolding. On PS2 the base is one call cGeneralStatic::cGeneralStatic(eObjType,
@@ -308,7 +307,7 @@ void cGoldenBrick::Render()
             bob += BrickBobStep;
         }
         int z = gpRenderer->GetZOrder(GetPosition());
-        gpRenderer->AddSorted(5, 0, this, z);
+        gpRenderer->AddSorted(RENDER_TYPE_5, 0, this, z);
     }
 }
 

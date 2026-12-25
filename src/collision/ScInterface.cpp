@@ -72,13 +72,6 @@ void cCollisionInfo::SwapObjects(Vector *offset, cAtomPhysics *a, cAtomPhysics *
     bodyB = previous;
 }
 
-// cCollisionSystem::FixUpPointers(cCollisionShell*)  (OG 0x004b97f0, 0x16 bytes)
-void *cCollisionSystem::FixUpPointers(cCollisionShell *shell)
-{
-    InitCollisionSystem();
-    return pCollisionSystem->FixUpPointersInternal(shell);
-}
-
 // cCollisionSystem::Add(cCollisionShell*, cAtomPhysics*)  (OG 0x004b9810, 0x1b bytes)
 void *cCollisionSystem::Add(cCollisionShell *shell, cAtomPhysics *atom)
 {
@@ -101,17 +94,17 @@ void cCollisionSystem::EnableCollisions(cCollisionObject *obj)
 }
 
 // cCollisionSystem::Delete(cCollisionObject*&)  (OG 0x004b9870, 0x16 bytes)
-int cCollisionSystem::Delete(cCollisionObject *&obj)
+void cCollisionSystem::Delete(cCollisionObject *&obj)
 {
     InitCollisionSystem();
-    return pCollisionSystem->DeleteInternal(obj);
+    pCollisionSystem->DeleteInternal(obj);
 }
 
 // cCollisionSystem::FreeMemory(cCollisionShell*&)  (OG 0x004b9890, 0x16 bytes)
-int cCollisionSystem::FreeMemory(cCollisionShell *&shell)
+void cCollisionSystem::FreeMemory(cCollisionShell *&shell)
 {
     InitCollisionSystem();
-    return pCollisionSystem->FreeMemoryInternal(shell);
+    pCollisionSystem->FreeMemoryInternal(shell);
 }
 
 // cCollisionSystem::AddTerrain(cTerrain2*)  (OG 0x004b98b0, 0x16 bytes)

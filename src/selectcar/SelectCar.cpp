@@ -34,7 +34,6 @@ static const Vector CarSelectDirLight2Dir(-0.707f, 0.0f, -0.707f);   // 0x0056ba
 // (same distinct global slot as Select Racer.cpp — NOT g_menuManager@0x5544a8; the Return* callees pin it).
 // g_secondaryManager: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
 
-void operator delete(void *p);            // 0x004a41b0  (the raw deallocator; display is deleted in ShutDown)
 
 // cCarSelect::Initialise(cFont *font)  (OG 0x0042b710, 0x53 bytes, ends 0x0042b762 then thirteen `90`;
 // PS2 0x0031dda0, 0x54) — store the menu font at the cMenuItem slot +0x18, then allocate the single

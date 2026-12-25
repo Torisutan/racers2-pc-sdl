@@ -142,7 +142,6 @@ LR2_CHECK(sizeof(sSlizerTrailPoly) == 0x38);
 // No-arg ctor 0x0048d590 (PS2 cWeaponSensor() 0x002fd410, eObjType 0xb), pc_size 0x2a; object size 0x1a0,
 // made by cWeaponSlizer::InitialiseObject from its own record DefaultSensorInit.
 // Base dtor cGeneralMobile::~ = 0x004bcea0.
-void operator delete(void *p);          // 0x004a41b0
 // **CONVERTED TO REAL MULTIPLE INHERITANCE 2026-08-06** (was a flat view with hand-written `RealDtor()` /
 // `ScalarDeletingDtor()` method names and manual vtable stores). Deriving for real is what makes MSVC emit
 // the three destructor symbols retail has, INCLUDING the one that cannot be hand-written:

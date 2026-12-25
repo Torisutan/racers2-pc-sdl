@@ -1,6 +1,7 @@
 #ifndef LR2_LEGORACER_H
 #define LR2_LEGORACER_H
 #include "LayoutCheck.h"
+#include "TextureBlends.h"
 
 #include "Renderer.h"   // cRenderer spine + gpRenderer (0x00549dfc)
 #include "RaceData.h"   // sRacePlayerRecord (sInitLegoRacer)
@@ -35,24 +36,14 @@ struct cRacerGhostCar;
 // [inferred] the 8-byte forced-texture override (cLegoRacer +0x1c4). SetForcedTexture copies it as two
 // dwords, ResetForcedTexture clears `mode` (dword) and `texture` (WORD) to -1, the ctor 0x004484b0 seeds
 // b6/b7 = 0x0f / 3. Same shape as cLegoMiniFig's pair (Minifigs.cpp).
-struct sRacerForcedTexture {
-    sRacerForcedTexture() {}
-    // The "no override" value cLegoMiniFig's ctor (0x0044f450) seeds: mode/texture -1, b6/b7 = 0x0f / 3.
-    sRacerForcedTexture(int Mode, short Texture, char B6, char B7) : mode(Mode)
+struct sRacerForcedTexture : cTextureBlend {   // map type -1 = no override, 1 = shield; texture -1 = none
+    sRacerForcedTexture(int mode, short texture, unsigned char b6, unsigned char b7)
     {
-        texture = Texture;
-        b6 = B6;
-        b7 = B7;
+        m_mapType = mode;
+        m_state.m_texture = texture;
+        m_state.m_b6 = b6;
+        m_state.m_b7 = b7;
     }
-    int mode;                        // +0x00  -1 = no override, 1 = shield
-    union {
-        int word1;                   // +0x04  the second dword as SetForcedTexture copies it
-        struct {
-            short texture;           // +0x04  texture id, -1 = none
-            char  b6;                // +0x06
-            char  b7;                // +0x07
-        };
-    };
 };
 LR2_CHECK(sizeof(sRacerForcedTexture) == 8);
 
@@ -298,7 +289,7 @@ struct cLegoRacer : cObject {
     void SetRacerControl(int mode);                // 0x449640
     void ChangeCurrentMobile(cGeneralMobile *from, cGeneralMobile *to);  // 0x4496d0
     void FreezePlayer(int freeze);                 // 0x4496a0
-    void SetForcedTexture(const int *texPair);     // 0x44ace0 [inferred]
+    void SetForcedTexture(const cTextureBlend &texture);     // 0x44ace0 [inferred]
     void SetForcedMaterial(int material);          // 0x44ad00 [inferred]
     void ResetForcedTexture();                     // 0x44ad10
     void ResetForcedMaterial();                    // 0x44ad30
@@ -352,7 +343,7 @@ inline cInputDevice *cLegoRacer::GetForceFeedbackDevice()
     cController *controller = g_controlInterface->GetController(this, 0, 0, 1);
     if (controller == 0)
         return 0;
-    cInputDevice *device = (cInputDevice *)controller->GetRealDevice();
+    cInputDevice *device = controller->GetRealDevice();
     if (device == 0)
         return 0;
     if (device->IsAForceFeedbackDevice())
@@ -400,7 +391,7 @@ struct cRacerGhostCar {
 LR2_CHECK(offsetof(cRacerGhostCar, m_mode) == 0x46530);
 LR2_CHECK(sizeof(cRacerGhostCar) == 0x46538);
 
-extern char *RacerSoundFiles[6];      // 0x00542c98 [inferred] indexed by eRacerSounds
+extern const char *RacerSoundFiles[6];      // 0x00542c98 [inferred] indexed by eRacerSounds
 
 
 #endif // LR2_LEGORACER_H

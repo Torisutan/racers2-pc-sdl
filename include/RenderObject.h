@@ -8,7 +8,6 @@
 // (~cRenderObject 0x0020cf70). The RealDtor 0x004a9870 just stores the vtable and returns (no
 // cObject base dtor call — cRenderObject is a lightweight root, not a cObject-derived game object).
 
-void operator delete(void *p);                        // 0x004a41b0
 #include "Maths.h"   // Vector / Quaternion by value (position, orientation, bbox)
 #include "ActiveLights.h"
 #include "TextureBlends.h" // cTextureBlend forced override at +0xac
@@ -44,9 +43,10 @@ struct cRenderObject {
     // [inferred] The same for a render object whose place and model come later: cGoldenBrick::InitialiseObject 0x0043b550
     // expands it and builds the name in place (0x0043b5aa). Every store lies before the vtable's, so all are initialisers;
     // the flags start with bit 3 (sphere clipped) set and bits 0-2, 4 and 5 clear.
-    cRenderObject(struct cObject *owner, const char *name)
+    cRenderObject(struct cObject *owner, const char *name, int ownsModel = 0)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(Vector(0.0f, 0.0f, 0.0f), 1.0f),
-          m_position(0.0f, 0.0f, 0.0f), m_forcedMaterial(-1), m_flags((m_flags & ~0x37) | 8), m_fadeAmount(0.0f),
+          m_position(0.0f, 0.0f, 0.0f), m_forcedMaterial(-1), m_ownsModel(ownsModel), m_shadowable(0),
+          m_shadowRegistered(0), m_sphereClip(1), m_forcedOverride(0), m_flag5(0), m_fadeAmount(0.0f),
           m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)), m_fadeNear(DefaultFadeFront),
           m_fadeFar(DefaultFadeBack), m_bbox(0) {}
     // Default fade distances (LR2.MAP Render Object.cpp; were g_fadeNear549c74 / g_fadeFar549c78).
@@ -63,17 +63,12 @@ struct cRenderObject {
     // +0xb4 flag word. Bitfields in the original: the PS2 ctor 0x003076a0 inserts bits 0..5 one at a time
     // (lw/and/or/sw each), the PC ctor 0x004c8e90 merges them (and ~0x37; xor ownsModel&1; or 8). The rest
     // of the tree masks m_flags directly, so both views share the word. Bit names [inferred] from the uses.
-    union {
-        unsigned int m_flags;
-        struct {
-            unsigned int m_ownsModel : 1;         // bit 0  ShutDown frees the model
-            unsigned int m_shadowable : 1;        // bit 1
-            unsigned int m_shadowRegistered : 1;  // bit 2
-            unsigned int m_sphereClip : 1;        // bit 3  set by the ctor
-            unsigned int m_forcedOverride : 1;    // bit 4  SetForcedMaterial / SetForcedTexture
-            unsigned int m_flag5 : 1;              // bit 5  cleared by the ctor [role unknown]
-        };
-    };
+    unsigned int m_ownsModel : 1;         // bit 0  ShutDown frees the model
+    unsigned int m_shadowable : 1;        // bit 1
+    unsigned int m_shadowRegistered : 1;  // bit 2
+    unsigned int m_sphereClip : 1;        // bit 3  set by the ctor
+    unsigned int m_forcedOverride : 1;    // bit 4  SetForcedMaterial / SetForcedTexture
+    unsigned int m_flag5 : 1;              // bit 5  cleared by the ctor [role unknown]
     float    m_depth;              // +0xb8  depth source without a bbox (cModel::Render) [inferred]
     float    m_shadowSignificance; // +0xbc  cached by RenderShadow
     float    m_fadeAmount;         // +0xc0, cObject::IsVisible computes the fade fraction
@@ -100,12 +95,9 @@ struct cRenderObject {
     void SetForcedMaterial(int material)
     {
         m_forcedMaterial = material;
-        if (m_forcedMaterial == -1 && m_forcedTexture.m_mapType == -1)
-            m_flags &= ~0x10;
-        else
-            m_flags |= 0x10;
+        UpdateForcedMaterialFlag();
     }
-    void  SetForcedTexture(cTextureBlend &texture);   // 0x004aa2a0 (PS2 0x0020d8e0)
+    void  SetForcedTexture(const cTextureBlend &texture);   // 0x004aa2a0 (PS2 0x0020d8e0)
     static void ChangeDetailLevel(int level);         // 0x004aa300 (PS2 0x0020d980)
     void  SetPosition(const Vector &pos);             // 0x004a9d90  (render-obj pos @+0x9c..+0xa4)
     void  SetOrientation(const Quaternion &rot);      // 0x004a9ff0  (render-obj quat @+0x8c..+0x98)

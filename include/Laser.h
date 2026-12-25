@@ -37,7 +37,6 @@ struct cQuadRing {
 };
 LR2_CHECK(sizeof(cQuadRing) == 0x384);   // cLaserEffect::Render stride
 
-void operator delete(void *p);        // 0x004a41b0 (engine op delete, __cdecl)
 
 #include "Waveforms.h"   // cWaveForm (the alpha curve @+0xa8) + sInitWaveForm (@+0x94)
 

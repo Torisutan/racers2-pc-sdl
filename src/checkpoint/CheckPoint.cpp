@@ -28,7 +28,7 @@ cCheckPoint::cCheckPoint(sInitCheckPoint &init)
     for (int j = 3; j >= 0; --j)
         m_linkWeights[j] = init.linkWeights[j];
 
-    cLayerMask layer((unsigned char)init.control.m_layer);
+    cLayerMask layer(init.GetLayer());
     m_supervisor = static_cast<cCheckPointSupervisor *>(cObject::GetcObject(init.owner, 1, &layer));
     m_supervisor->RegisterCheckPoint(this);
 }
@@ -610,7 +610,7 @@ void cCheckPointSupervisor::InitialiseObject()
 // The SIBLING REGISTRY in this same TU is written directly below (37m).
 
 inline cRegisterCheckPoint::cRegisterCheckPoint()
-    : cClassRegistration((char *)"cCheckPoint")
+    : cClassRegistration("cCheckPoint")
 {
 }
 
@@ -643,7 +643,7 @@ cClassRegistration *pRegisterCheckPoint = &gRegisterCheckPoint;   // 0x0054a3e0
 // records.
 
 inline cRegisterCheckPointSupervisor::cRegisterCheckPointSupervisor()
-    : cClassRegistration((char *)"cCheckPointSupervisor")
+    : cClassRegistration("cCheckPointSupervisor")
 {
 }
 
@@ -675,7 +675,7 @@ int cRegisterCheckPointSupervisor::ConvertInitDataToNewFormat(void *data, unsign
 {
     if (version < 2) {
         sInitCObject *init = (sInitCObject *)data;
-        sprintf(init->name.d, "CP Supervisor %i", init->control.m_layer);
+        sprintf(init->name.d, "CP Supervisor %i", init->GetLayer());
         return 1;
     }
     return 0;

@@ -26,10 +26,10 @@ struct sButtonString {
     unsigned short m_name[16];   // +0x00  ASCII widened to 16-bit, zero-terminated
     int   m_value;      // +0x20
     // Widens the ASCII name, terminator included; a null name gives "". Out-of-line copy 0x004132c0.
-    sButtonString(char *name, int value)
+    sButtonString(const char *name, int value)
     {
         if (name != 0) {
-            char *s = name;
+            const char *s = name;
             unsigned short *d = m_name;
             do {
                 *d++ = *s;

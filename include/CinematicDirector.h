@@ -24,7 +24,7 @@ struct cCinematicDirector : cObject {
     virtual ~cCinematicDirector();                  // 0x0045b9d0 (vtable 0x0053241c; compiler-generated ??_G 0x0045b9b0)
     static cCinematicDirector *Instance();          // 0x0045ba20 (Meyers singleton)
     static void Delete();                           // 0x0045ba70 (static teardown of the singleton)
-    void SetViewportShot(int shot, void *shotData);  // 0x0045bcc0 (thiscall; shotData = sCinematicShot&)
+    void SetViewportShot(int shot, const struct sCinematicShot &shotData);  // 0x0045bcc0
     void SetViewportState(int stateId, int mode);   // 0x0045bc10 (thiscall)
     int  GetViewportState(int viewport) const;      // 0x0045c210 (PS2 GetViewportState__18cCinematicDirectorCFi)
     void SetViewportReplaySpeed(int viewport, float speed);   // 0x0045bca0

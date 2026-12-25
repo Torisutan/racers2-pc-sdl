@@ -191,7 +191,6 @@ void cLegoUniqueBlocks::ShutDownUniqueModelBlocks()
 }
 
 #include <string.h>
-#pragma intrinsic(strlen)
 
 #include "RenderGroup.h"   // cRenderGroup — the texture-slot table UniquePinTypeTextureExists walks
 
@@ -329,7 +328,6 @@ void cLegoUniqueBlocks::RotateUniqueModel(sUniqueBlockData *data, int rotation)
             vb->SetVertex(0);
             int n = vb->GetNumVertices();
             for (int j = 0; j < n; j++) {
-                Vector *v = vb->GetVector();   // not used
                 cTextureUV *uv = vb->GetTextureCoord(stage);
                 switch (rotation) {
                 case 1: {
@@ -583,7 +581,6 @@ void cLegoUniqueBlocks::CentreUniqueModel(sUniqueBlockData *data)
 }
 
 #include <math.h>
-#pragma intrinsic(fabs)
 
 // cLegoUniqueBlocks::GetPointOnGridFromRenderGroup(cRenderGroup*, Vector&)  (OG 0x00405ab0, 0x240; PS2
 // 0x002bd360) -- bound the group's vertices; per horizontal axis the extent must be a near-whole number of

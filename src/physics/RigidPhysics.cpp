@@ -152,7 +152,7 @@ int cMobilePhysics::StandardUpdatePhysics()
 // PC 0x004a6710. Inlined at the start of PAL StandardUpdatePhysics.
 void cMobilePhysics::CheckIfObjectCanSleepNow()
 {
-    if (flags & 2) {
+    if (m_flag1) {
         float vz = m_vel.z;
         float vy = m_vel.y;
         float vx = m_vel.x;
@@ -165,7 +165,7 @@ void cMobilePhysics::CheckIfObjectCanSleepNow()
             }
         }
     }
-    flags &= ~2;
+    m_flag1 = 0;
 }
 
 // PC 0x004a6a60, PAL 0x00215130.
@@ -175,7 +175,7 @@ void cMobilePhysics::TryToSleep()
         if (m_vel.x * m_vel.x + m_vel.y * m_vel.y + m_vel.z * m_vel.z <= m_SleepingMinVelSq) {
             float speed = m_angVel.x * m_angVel.x + m_angVel.y * m_angVel.y + m_angVel.z * m_angVel.z;
             if (speed < m_SleepingMinwSq) {
-                flags |= 2;
+                m_flag1 = 1;
                 return;
             }
             if (speed < m_DampingMinwSq) {
@@ -185,7 +185,7 @@ void cMobilePhysics::TryToSleep()
             }
         }
     }
-    flags &= ~2;
+    m_flag1 = 0;
 }
 
 int cMobilePhysics::AttachedUpdatePhysics()
@@ -221,7 +221,7 @@ void cMobilePhysics::BumpMobilePhysicsValue()
 void cMobilePhysics::InitMobilePhysics(cObject *owner)
 {
     Vector zero(0.0f, 0.0f, 0.0f);
-    flags &= ~2;
+    m_flag1 = 0;
     m_linMomentum = zero;
     m_angMomentum = zero;
     m_vel = zero;
@@ -523,7 +523,7 @@ void cMobilePhysics::UnlinkFromParentPhysics(int keepPose)
         momentum.z = mass * velWS.z;
         m_angMomentum = Vector(0.0f, 0.0f, 0.0f);
         StoreCurrentInvI();
-        cMobilePhysics *parent = (cMobilePhysics *)GetpParentPhysics();
+        cMobilePhysics *parent = GetpParentPhysics();
         if (parent->IsMobile(0) == 0)
             m_angVel = Vector(0.0f, 0.0f, 0.0f);
         else

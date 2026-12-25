@@ -11,9 +11,7 @@ int g_cinematicZoomTable[9] = {   // 0x00543610
 };
 cCinematicGameInterface *g_dirShotPool;   // 0x0056fb34
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
-void operator delete(void *p);                                 // 0x004a41b0
+#include <new>
 cCinematicDirector *cCinematicDirector::m_pInstance;                       // 0x0056f988
 
 // The director's cObject init block: PS2 LR2.MAP:23844 names it `init` (.bss, 0x34, CinematicDirector.cpp);
@@ -77,7 +75,6 @@ void cCinematicDirector::Delete()
 }
 
 #include <string.h>
-#pragma intrinsic(memcpy)
 // The 23-dword default-shot template at 0x0056fa28 is the SAME object ScriptedEvents.h types as
 // `cCinematicOperator::m_ClearShot` (attested) (0x17 == 23 == the "Blk23" in that name). This TU used to declare
 // it locally as `const int g_viewportShotTemplate[0x17]`, which -- different name AND different type,
@@ -148,9 +145,9 @@ void cCinematicDirectorImp::InitOperators()
 // descriptor into a viewport record: copy the 23-dword (0x5c) shot blob into the record's shot area (@rec+0x20),
 // then reconfigure the record inner (@rec+4, method 0x45ca30). Records are stride 0x100 in the sub-object @+0x58,
 // re-read fresh for each access (matching the OG's reload of this->+0x58 after the rep-movsd).
-void cCinematicDirector::SetViewportShot(int shot, void *shotData)
+void cCinematicDirector::SetViewportShot(int shot, const sCinematicShot &shotData)
 {
-    memcpy(&m_imp->m_viewports[shot].m_shot, shotData, 0x17 * 4);
+    m_imp->m_viewports[shot].m_shot = shotData;
     m_imp->m_viewports[shot].InitializeShot();
 }
 
@@ -189,9 +186,9 @@ void cCinematicDirectorImp::SetShotParameters(sCinematicShot *shot)
 {
     switch (shot->type) {
     case 0: {
-        int spline = shot->camera->GetSpline();
+        cCinematicSpline *spline = shot->camera->GetSpline();
         if (spline != 0) {
-            shot->cameraSpline = (cCinematicSpline *)spline;
+            shot->cameraSpline = spline;
             shot->type = 8;
             shot->zoomType = 1;
             return;

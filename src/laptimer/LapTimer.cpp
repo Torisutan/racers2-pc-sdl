@@ -56,7 +56,7 @@ void cLapTimerManager::ShutDownObject()
     for (int i = 7; i >= 0; i--)
         m_timers[i]->ShutDownObject();
     cObject::ShutDownObject();
-    for (i = 7; i >= 0; i--)
+    for (int i = 7; i >= 0; i--)
         delete m_timers[i];
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
     ms->FreeMemory(m_memStore);
@@ -152,7 +152,6 @@ void cTimerText::ConvertTimeToText(float time)
 }
 
 #include <stdio.h>
-extern void *operator new(unsigned int size);                      // engine op-new wrapper (OG 0x004a4190)
 
 // The runtime-filled .data name buffer at 0x00553888 — NOT a string literal. Shared with
 // cCheckPointSupervisor::InitialiseObject 0x004bc050 and the two Race*.cpp InitialiseObjects; note it lands
@@ -164,7 +163,7 @@ void cLapTimerManager::InitialiseObject()
 {
     if (!m_State.flag23) {
         m_memStore = (float *)
-            cMemorySystem::GetMemorySys()->GetMemoryHigh(0x1e0, (char *)"LapTimesMemStore");
+            cMemorySystem::GetMemorySys()->GetMemoryHigh(0x1e0, "LapTimesMemStore");
         sInitCObject init(0xe, String24(""),
                           m_objName);
         sInitLapTimer arg(init);

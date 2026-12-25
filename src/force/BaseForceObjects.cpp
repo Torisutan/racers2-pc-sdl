@@ -4,7 +4,7 @@
 #include "Maths.h"   // Vector + Matrix; operator*=(const Matrix&) @0x004a4e00 is the transform below
 #include "MobilePhysics.h"
 #include "CollisionSystem.h"
-#include "Object.h"   // cObject::m_State.m_flags -- the contacted body owner's control word
+#include "Object.h"   // cObject::m_State.GetWord() -- the contacted body owner's control word
 #include "MathsConstants.h"
 
 const float cPassiveForceObject::m_MaxContactDepth = 0.03f;         // 0x005368d8 (PS2 0x003878e8)
@@ -14,16 +14,16 @@ const float cPassiveForceObject::m_MaxContactNormalSpeed = 0.3f;   // 0x005368dc
 void cPassiveForceObject::SetupContactPoints(cCollisionInfo *info)
 {
     for (int i = 0; i < 2; ++i) {
-        cAtomPhysics *body = info->bodies[i];
+        cAtomPhysics *body = i == 0 ? info->bodyA : info->bodyB;
         const Vector *hitPoint = i == 0 ? &info->hitPoint : &info->secondHitPoint;
         Vector pos = *hitPoint;
-        cAtomPhysics *parent = (cAtomPhysics *)body->GetpParentPhysics();
+        cAtomPhysics *parent = body->GetpParentPhysics();
         while (parent) {
             Vector offset;
             ((cMobilePhysics *)body)->GetRelativeAttachedPos(offset);
             pos += offset;
             body = parent;
-            parent = (cAtomPhysics *)body->GetpParentPhysics();
+            parent = body->GetpParentPhysics();
         }
         if (body->IsMobile(0) != 0)
             pos.TransposedMatMul(*body->GetRotationMat());
@@ -59,16 +59,6 @@ void cPassiveForceObject::GetWorldVelocityDiff(Vector &out)
     out.y -= other.y;
     out.z -= other.z;
 }
-
-// A contacted physics body reached through a force-object's contact record. Slot 0 (vtable byte 0) returns
-// whether the body is active; its @+4 sub-object holds the sleep/awake flags @+8. Placeholder-virtual view --
-// only slot 0 is exercised. [inferred slot name]
-struct cForceContactBody {
-    virtual int IsActive(int a);   // vtable slot 0 (byte 0)
-    // The body is a cMobilePhysics: the PS2 twin of ApplyForce renders this tail call as
-    // TryToSleep__14cMobilePhysicsFv. Declared-only (masked reloc); a direct __thiscall, not a slot.
-    void TryToSleep();             // 0x004a6a60
-};
 
 // cPassiveForceObject::ForceObjectIsSleeping()  (OG 0x004cd820, 0x47 bytes; PS2 0x212410) — walk the (up to 2)
 // contact records @this+4 (stride 0xb ints): a force object is NOT sleeping as soon as a contacted body is

@@ -102,7 +102,7 @@ LR2_CHECK(sizeof(cModelAndSpotLight) == 0xe4);
 
 
 inline cRegisterLightDir::cRegisterLightDir()
-    : cClassRegistration((char *)"cDirectionalLight")   // 0x0054b9ec, read from retail .rdata
+    : cClassRegistration("cDirectionalLight")   // 0x0054b9ec, read from retail .rdata
 {
 }
 
@@ -137,7 +137,7 @@ int cRegisterLightDir::ConvertInitDataToNewFormat(void *, unsigned int &rInitFla
 
 
 inline cRegisterLightPoint::cRegisterLightPoint()
-    : cClassRegistration((char *)"cPointLight")   // 0x0054ba00
+    : cClassRegistration("cPointLight")   // 0x0054ba00
 {
 }
 
@@ -152,7 +152,7 @@ void *cRegisterLightPoint::MakeGameObj(int, void *initData)
 
 
 inline cRegisterLightSpot::cRegisterLightSpot()
-    : cClassRegistration((char *)"cSpotLight")    // 0x0054ba0c
+    : cClassRegistration("cSpotLight")    // 0x0054ba0c
 {
 }
 
@@ -167,7 +167,7 @@ void *cRegisterLightSpot::MakeGameObj(int, void *initData)
 
 
 inline cRegisterModelAndSpotLight::cRegisterModelAndSpotLight()
-    : cClassRegistration((char *)"cModelAndSpotLight")   // 0x0054ba18
+    : cClassRegistration("cModelAndSpotLight")   // 0x0054ba18
 {
 }
 
@@ -226,7 +226,7 @@ void cModelAndSpotLight::ShutDownObject()
 
 
 inline cRegisterAmbientLight::cRegisterAmbientLight()
-    : cClassRegistration((char *)"cAmbientLight")       // 0x0054ba2c
+    : cClassRegistration("cAmbientLight")       // 0x0054ba2c
 {
 }
 

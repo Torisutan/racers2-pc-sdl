@@ -24,8 +24,8 @@
 // It is left top-level here because nesting it would retitle the extern in an already-blessed TU; recorded
 // so the eventual promotion pass knows the attested shape.  [TODO(nest)]
 struct sInitFlare {
-    Vector        pos;      // +0x00  world position (parent-relative when f0c != 0)
-    int           f0c;      // +0x0c  parent pointer; 0 = free-standing; zeroed by the ctor
+    Vector        pos;      // +0x00  world position (parent-relative with a parent)
+    struct cObject *parent;    // +0x0c  parent pointer; 0 = free-standing; zeroed by the ctor
     unsigned char col[4];   // +0x10  colour; ctor-initialised to 0xffffffff (callers channel-swap)
     float         size;     // +0x14  ctor default 0.5f; written to BOTH particle scale fields
     int           type;     // +0x18  flare texture index (0..2)
@@ -33,8 +33,8 @@ struct sInitFlare {
 };
 inline sInitFlare::sInitFlare()
 {
-    f0c = 0;
-    *(int *)col = -1;
+    parent = 0;
+    col[0] = col[1] = col[2] = col[3] = 0xff;
     size = 0.5f;
     type = 0;
 }
@@ -45,7 +45,7 @@ inline sInitFlare::sInitFlare()
 // InitialiseObject 0x00470ce0, byte-matched). Plain floats keep it trivially constructible.
 struct sFlareContainer {
     cParticle   *particle;      // +0x00  (StartFlare stores GetParticle(); Shutdown hands it to FreeParticle)
-    int          parent;        // +0x04  copied from sInitFlare::f0c (+0x0c)
+    struct cObject *parent;     // +0x04  copied from sInitFlare::parent (+0x0c)
     float        px, py, pz;    // +0x08..+0x13  parent-relative position (only written when parent != 0)
     cBGRA        colour;        // +0x14  full-brightness colour
 };

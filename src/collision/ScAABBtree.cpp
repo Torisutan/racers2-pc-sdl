@@ -3,7 +3,6 @@
 // scAABBtree owns tri/vertex heap data (Reset frees + clears it) plus an scMesh sub-object @+8. Backend: base.
 
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys (0x4a3ed0) / FreeMemory (0x4a4150)
-extern void operator delete(void *p);   // 0x004a41b0 (unused here, kept for parity)
 
 #include "ScMesh.h"   // scMesh spine (Delete 0x004fb050 / Reset 0x004fb040)   // scMesh::Delete 0x004fb050 / Reset 0x004fb040 (scMesh @+8)
 

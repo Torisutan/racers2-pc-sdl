@@ -29,7 +29,6 @@
 #include "RaceStartConstants.h"
 #include "MiniFigConstants.h"
 
-void operator delete(void* p);                  // 0x004a41b0
 
 // The manager singleton. DEFINED HERE as its single LR2.MAP owner: the oracle carries
 // `gTheGameManager (object,global) found in Game Control.cpp` and `004325F0 00009BC8 .bss` -- a
@@ -79,7 +78,6 @@ sRaceData *gpRaceData = &gTheGameManager.m_raceData;                       // 0x
 // returns int); FUN_004b4a80 = copy the override into a caller buffer (__cdecl). World-name string literals +
 // the "%s.wrl" save-path format live in the .rdata pool. A 128-byte sDirName path buffer holds the result.
 #include <string.h>
-#pragma intrinsic(strcpy)
 
 // cGameManager::GetWorldName(int)  (OG 0x00408910, 0xdf bytes; PS2 0x2b8880) -- build the save-file world path.
 // t1174 SIZE CORRECTED, and all three candidate values were in circulation at once: the ledger row said
@@ -274,20 +272,6 @@ void cGameManager::DestroyTrack()
 }
 
 // ---- cGameManager::ShutDownObject() support types ---------------------------------------------
-// [inferred] placeholder-virtual view of the child at this+0xb4. Measured: it is torn down with ONE
-// primary-vtable call at SLOT 1 (+0x04) and then a RAW operator delete -- no deleting dtor and no
-// destructor call at all. The PS2 twin dispatches the same teardown through an INTERIOR vptr
-// ([obj+0x98], slot 3), so the child is multiply derived; the PC slot is mapped by BEHAVIOUR, never
-// by equal slot index (packet section 8d). THE ORACLE NAME OF THE SLOT-1 CALLEE IS UNRESOLVED -- it
-// is on the packet's "still unknown" list -- so V0/Slot1 are positional placeholders, not names.
-// Slot 0 is never called by this function. (Tension worth recording, NOT resolved here: this TU's
-// DONE DestroyEverPresentThings 0x0040a1d0 reaches the same +0xb4 slot as cLegoSpecialCharManager
-// and calls its NON-virtual UnloadTextures -- a different call, so the two do not conflict.)
-struct cFieldB4View {
-    virtual void V0();     // slot 0 (+0x00)  [placeholder -- never called here]
-    virtual void Slot1();  // slot 1 (+0x04)  [placeholder -- callee identity TODO]
-};
-
 // [inferred] views for the five teardown slots whose destructor runs DIRECTLY -- a plain 5-byte call,
 // never a vcall -- onto the image-wide 1-byte ret stub 0x00479030 (rowed DONE as cMenuItem::ShutDown,
 // the ICF hub; here it stands for ~cLoadingScreensManager, ~cStoryManager, ~cOverlayTextureManager,
@@ -389,8 +373,8 @@ void cGameManager::ShutDownObject()
     // 8. +0xb4 field_b4 -- shape B: ONE vcall at primary slot 1, then a RAW operator delete (no dtor
     //    at all -- the pointer is re-read but NOT re-tested, so there is only the outer guard), null.
     if (m_specialCharMgr != 0) {
-        ((cFieldB4View *)m_specialCharMgr)->Slot1();
-        operator delete(m_specialCharMgr);
+        m_specialCharMgr->ShutDown();
+        delete m_specialCharMgr;
         m_specialCharMgr = 0;
     }
 
@@ -1496,7 +1480,7 @@ void cGameManager::InitialiseObject()
         int i;
         for (i = 0; i < 8; i++) {
             g_controlInterface->AssignControls(this, i, 1, 0);
-            m_controllers[i] = g_controlInterface->GetController(this, (void *)i, 0, 1);
+            m_controllers[i] = g_controlInterface->GetController(this, i, 0, 1);
         }
         InitialiseGameData();
         InitialiseRaceData();

@@ -68,8 +68,8 @@ int cCar::DetachWheels()
     g_controlInterface->ReadController(this, &controls, 0, 0);
 
     if (controls.m_buttons[1] & 8) {
-        cSoundInterface::GetSoundSystem(1)->SfxGetSound(this, &String24("Bill"))->StopSound();
-        cSoundInterface::GetSoundSystem(1)->SfxGetSound(this, &String24("Frank"))->StopSound();
+        cSoundInterface::GetSoundSystem(1)->SfxGetSound(this, "Bill")->StopSound();
+        cSoundInterface::GetSoundSystem(1)->SfxGetSound(this, "Frank")->StopSound();
         return 1;
     }
     return 0;
@@ -79,7 +79,6 @@ int cCar::DetachWheels()
 // editor, its four wheels at the corners of the body: the front pair steers, the rear pair brakes and drives.
 void *cRegisterCar::MakeGameObj(int version, void *initData)
 {
-    int isEditor = cApplication::GetApp()->IsEditor();   // not used
     sInitCar *carInit = (sInitCar *)initData;
     cCar *car = new cCar(carInit);
     if (cApplication::GetApp()->IsEditor())
@@ -282,7 +281,7 @@ void cCar::ZeroKineticEnergy()
 // symbol. cRegisterCar::MakeGameObj is NOT reconstructed here (PS2 size 0x780 -- a separate target).
 
 inline cRegisterCar::cRegisterCar()
-    : cClassRegistration((char *)"cCar")
+    : cClassRegistration("cCar")
 {
 }
 

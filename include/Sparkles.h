@@ -12,7 +12,6 @@
 
 // sRenderContext — the render context/viewport hanging off cRenderer+0x7c; Render dispatches the effect batch
 // through its vtable slot 0.
-#include "RenderContext.h"   // sRenderContext (DrawBatch slot 0) — spine value
 
 // cRenderer (@0x00549dfc) — Initialise loads the sparkle texture, Shutdown returns it, Render draws through +0x7c.
 #include "Renderer.h"   // cRenderer spine (device @+0x7c, UnloadTexture/LoadTexture)

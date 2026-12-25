@@ -11,8 +11,7 @@
 
 static int g_reverbValue = 1;   // 0x0054225c
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // t1295 DEPARTURE NOTE [renamed-from]: cSpotLightLinker::cSpotLightLinker(sInitSpotLightLinker*)
 // (0x00501b40) and cRegisterSpotLightLinker::MakeGameObj(int,void*) (0x00501d80) USED TO BE DEFINED
@@ -48,7 +47,7 @@ struct cRegisterReverbInit : cClassRegistration {
 // the OG pushes lives at 0x00542288 and reads "cReverbInit" -- then overwrites the base vtable with this
 // class's own, 0x00531298. `push <name>` comes BEFORE `mov ecx,<global>`: argument first, receiver second.
 inline cRegisterReverbInit::cRegisterReverbInit()
-    : cClassRegistration((char *)"cReverbInit")
+    : cClassRegistration("cReverbInit")
 {
 }
 
@@ -58,7 +57,7 @@ cClassRegistration *pRegisterReverbInit = &gRegisterReverbInit;   // 0x00542268
 // cRegisterReverbGateway -- the factory for cReverbGateway (LR2.MAP MakeGameObj__22cRegisterReverbGatewayFiPv,
 // cReverbArea.cpp). TU-local like cRegisterReverbInit.
 struct cRegisterReverbGateway : cClassRegistration {
-    cRegisterReverbGateway() : cClassRegistration((char *)"cReverbGateway") {}
+    cRegisterReverbGateway() : cClassRegistration("cReverbGateway") {}
     void *MakeGameObj(int version, void *initData);   // 0x0043cf40 (PS2 0x00357280)
 };
 
@@ -98,7 +97,7 @@ int cReverbGateway::UpdateObject(float dt)
 // cRegisterReverbArea -- the factory for cReverbArea (LR2.MAP MakeGameObj__19cRegisterReverbAreaFiPv,
 // cReverbArea.cpp). TU-local like its two siblings.
 struct cRegisterReverbArea : cClassRegistration {
-    cRegisterReverbArea() : cClassRegistration((char *)"cReverbArea") {}
+    cRegisterReverbArea() : cClassRegistration("cReverbArea") {}
     void *MakeGameObj(int version, void *initData);   // 0x0043ced0 (PS2 0x00357800)
 };
 cRegisterReverbArea gRegisterReverbArea;          // 0x0056cd58
@@ -111,8 +110,7 @@ cClassRegistration *pRegisterReverbArea = &gRegisterReverbArea;   // 0x00542260
 // budget left. It stands here because a new inline in InitCObject.h reaches nearly every file.
 static inline void SetSleepingUpdate(sInitCObject &init, int sleep)
 {
-    if (init.control.m_bit2 != (unsigned int)sleep)
-        init.control.m_bit2 = sleep;
+    init.SetSleepingUpdate(sleep);
 }
 void *cRegisterReverbArea::MakeGameObj(int version, void *initData)
 {

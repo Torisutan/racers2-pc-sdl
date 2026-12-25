@@ -18,7 +18,7 @@ cController::cController(int dev)
     : state(1), p4(0), p8(0), dataBuffer(0), mapCount(0), f168(0), mapMax(-1), deviceId(dev), isNull(dev == 0), f178(0)
 {
     if (dev != 0)
-        dataBuffer = (cControlData *)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x10000, (char *)"Controller Data");
+        dataBuffer = (cControlData *)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x10000, "Controller Data");
 }
 
 // GetMapping(unsigned int index)  (OG FUN_004b7e30, 0x004b7e30, 0xe bytes; PS2 cController::GetMapping)
@@ -29,9 +29,6 @@ cControllerMapper *cController::GetMapping(unsigned int index)
     return &mappings[index];
 }
 
-// --- cross-TU globals used by GetRealDevice ---------------------------------------------------
-// Device-info singleton (pointer stored at 0x54a330); real device ids at +0x5c / +0x60.
-struct sControlDevInfo { char pad[0x5c]; int dev1; int dev2; };
 #include "ControlInterface.h"   // cControlInterface spine
 // Device resolver singleton (pointer stored at 0x549e80); virtual slot 4 (vtable+0x10) resolves.
 #include "InputManager.h"   // g_inputManager @0x00549e80 -- GetDevice (virtual slot 4)
@@ -40,16 +37,16 @@ struct sControlDevInfo { char pad[0x5c]; int dev1; int dev2; };
 // GetRealDevice()  (OG FUN_004b7dd0, 0x004b7dd0, 0x5e bytes; PS2 cController::GetRealDevice 0x21cb10)
 // Resolve mapping[0]'s device kind to a concrete device handle. f168 overrides; kind 1/2 read the
 // device-info singleton, kind 3 delegates to the resolver's virtual, else 0.
-int cController::GetRealDevice()
+cInputDevice *cController::GetRealDevice()
 {
     if (mapCount == 0) return 0;
     cControllerMapper *m = GetMapping(0);
     if (f168 != 0) return f168;
     int kind = m->key;
     switch (kind) {
-    case 1: return ((sControlDevInfo *)g_controlInterface)->dev1;
-    case 2: return ((sControlDevInfo *)g_controlInterface)->dev2;
-    case 3: return (int)g_inputManager->GetDevice(m->b, 3);
+    case 1: return g_controlInterface->m_device1;
+    case 2: return g_controlInterface->m_device2;
+    case 3: return g_inputManager->GetDevice(m->b, 3);
     }
     return 0;
 }
@@ -79,12 +76,11 @@ void cControlInterface::Shutdown()
     }
 }
 
-extern void *operator new(unsigned size);   // FUN_004a4190 ("Memory for New")
 
 // cControlInterface::GetController(owner, mode, createFlag, deviceId)  (OG FUN_004b7f60, 0x004b7f60,
 // 0xa3 bytes; PS2 0x21ccf0) - find the controller registered for (owner,mode); on miss, if createFlag
 // and there's room (<12), allocate + construct one, tag it, and append.
-cController *cControlInterface::GetController(void *owner, void *mode, int createFlag, int deviceId)
+cController *cControlInterface::GetController(void *owner, int mode, int createFlag, int deviceId)
 {
     int i = 0;
     if (count > 0) {
@@ -230,7 +226,7 @@ char *cController::GetData(unsigned index)
 // AssignObject(owner, mode, unused)  (OG 0x004b7d80, 0x11 bytes; LR2.MAP, unused on PS2)
 // Stash the requesting object + mode on the controller (p4/p8). The 3rd arg is consumed (ret 0xc) but
 // unused - GetController passes 0, the assign-controls path passes 1.
-void cController::AssignObject(void *owner, void *mode, int unused)
+void cController::AssignObject(void *owner, int mode, int unused)
 {
     p4 = owner;
     p8 = mode;
@@ -286,7 +282,7 @@ void cController::AddNewMapping(const cControllerMapper &m)
 // invoked on the incoming `this`.
 void cControlInterface::ReassignController(void *a, void *b, int c, int d)
 {
-    GetController(a, (void *)c, 0, 1)->AssignObject(b, (void *)d, 1);
+    GetController(a, c, 0, 1)->AssignObject(b, d, 1);
 }
 
 // cControlInterface::AssignControls(cObject*, int, int, int)  (OG 0x004b8040, 0x1d1 bytes; PS2 0x0021ce50) -- make the
@@ -294,7 +290,7 @@ void cControlInterface::ReassignController(void *a, void *b, int c, int d)
 // joypad when that joypad is present, else fixed keys.
 void cControlInterface::AssignControls(void *owner, int mode, int deviceId, int useDefaults)
 {
-    GetController(owner, (void *)mode, 1, deviceId)->f168 = 0;
+    GetController(owner, mode, 1, deviceId)->f168 = 0;
     if (useDefaults != 0) {
         cControllerMapper buttons[12];
         cControllerMapper axes[2];
@@ -349,7 +345,7 @@ void cControlInterface::AssignControls(void *owner, int mode, int deviceId, int 
 // mapping ref is pushed FIRST (outer-call argument), the same interleave as ReassignController.
 void cControlInterface::AddNewMapping(void *owner, int mode, const cControllerMapper &m)
 {
-    GetController(owner, (void *)mode, 0, 1)->AddNewMapping(m);
+    GetController(owner, mode, 0, 1)->AddNewMapping(m);
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -535,7 +531,7 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
         cControllerMapper *mapping = controller->GetMapping(i);
         cInputDevice *device;
         if (controller->f168 != 0) {
-            device = (cInputDevice *)controller->f168;
+            device = controller->f168;
         } else {
             switch (mapping->key) {
             case 3:
@@ -751,7 +747,7 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
 {
     static cControlData neutral;
     unsigned int frame = (unsigned int)field18 / fieldC;
-    cController *controller = GetController(obj, (void *)mode, 0, 1);
+    cController *controller = GetController(obj, mode, 0, 1);
     cControlData &out = *(cControlData *)data;
     out = neutral;
     if (controller != 0) {

@@ -28,7 +28,6 @@
 #include "MathsConstants.h"
 
 #include "ShadowInfo.h"     // sShadowInfo (0x38; hoisted 2026-12-04 from the local views here + Shadows.cpp)
-extern void *operator new(unsigned int size);      // engine op-new wrapper (OG 0x004a4190)
 
 // cApplication viewed via its vtable: GetApp()@0x4a760 returns the singleton; slot 5 (byte +0x14) is a
 // no-arg int mode query the model-name compare consults (0 => case-insensitive exact match; else prefix +
@@ -36,18 +35,15 @@ extern void *operator new(unsigned int size);      // engine op-new wrapper (OG 
 #include "Application.h"   // canonical cApplication view + GetApp() 0x0049a760; slot 5 = IsEditor (model-name mode query)
 
 #include <string.h>
-extern "C" int _strnicmp(const char *a, const char *b, unsigned int n);
-#pragma intrinsic(strlen)
 
 #include "Models.h"   // cModel spine (this TU is its LR2.MAP home; def moved to the shared header 2026-07-20)
 
 // ---- cModel::Read scaffolding (the model-load factory streams a .MDL file's chunks) ----
 #include "Renderer.h"   // cRenderer::SetDelayedTextureLoading (Read's delayed-tex bracket)
 #include "File.h"        // cFile (ctor/Read/SeekCurrent/CloseFile/~) — Read streams the .MDL chunks
-#include "CollisionSystem.h"   // cCollisionSystem::FixUpPointers (ReadCollisionData fixes up the loaded shell)
+#include "CollisionSystem.h"   // cCollisionShell::Read, Copy
 #include <string.h>      // (kept for parity with the OG's inline string ops)
 
-extern void *operator new(unsigned int size);   // engine op-new (0x004a4190)
 
 // cRenderSkin — canonical definition lives in SkinProcess.h (its own TU's home). This was a .cpp-LOCAL
 // duplicate until 2026-08-01; the spine ratchet flagged it as soon as the real header appeared.
@@ -260,22 +256,20 @@ void cModel::ResetCollData(void *shell, int size)
 
 // cModel::ReadCollisionData(cFile&, tag, size)  (OG 0x004a80c0, 0x71 bytes; PS2 cModel::ReadCollisionData 0x20ad90) —
 // consume a COLD chunk: drop any existing collision shell, and (for a non-empty COLD chunk) allocate `size` bytes,
-// stream the shell in, and fix up its internal pointers. Returns 2 for an empty chunk, else FixUpPointers' success.
+// stream the shell in, and build the shell from it. Returns 2 for an empty chunk, 0 for a damaged one.
 int cModel::ReadCollisionData(cFile &f, unsigned tag, int size)
 {
     ResetCollData(0, 0);
     if (tag != 0x444c4f43)                 // 'COLD'
         return 0;
-    m_collSize = size;
-    if (size == 0) {
-        m_collShell = 0;
+    if (size == 0)
         return 2;
-    }
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
-    void *buf = ms->GetMemoryHigh(m_collSize, "New Collision Data");
-    m_collShell = (cCollisionShell *)buf;
-    f.Read(buf, m_collSize, 1);
-    return cCollisionSystem::FixUpPointers((cCollisionShell *)m_collShell) != 0;
+    void *chunk = ms->GetMemory(size, "Temporary collision data");
+    f.Read(chunk, size, 1);
+    m_collShell = cCollisionShell::Read(chunk, size, m_collSize);
+    ms->FreeMemory(chunk);
+    return m_collShell != 0;
 }
 
 // cModel::SetShadowable(enable, name, flag)  (OG 0x004a9630, 0x4f bytes) — PS2 cModel::SetShadowable 0x20cbf0.
@@ -548,8 +542,6 @@ inline void cModel::AllocateRenderGroups(int level, int count)
 void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
 {
     int platformGeometry = 0;
-    int totalVertices = 0;
-    int totalGroups = 0;
     unsigned tag;
     int size;
 
@@ -654,7 +646,6 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
             }
             AllocateRenderGroups(level, numGroups);
             cRenderGroup *group = DetailLevel(level).groups;
-            totalGroups += numGroups;
 
             for (int g = 0; g < numGroups; g++, group++) {
                 cTextureBlends &blends = group->m_textureBlends;
@@ -722,7 +713,6 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                     source.m_ownsData = 0;
                     file.Read(source.m_data, source.GetNumVertices() * source.GetVertexSize(), 1);
                     int flags = gpRenderer->GetAdditionalVertexFlags(blends.m_mapTypes);
-                    totalVertices += source.GetNumVertices();
                     group->SetVertexBuffer(gpRenderer->CreateVertexBuffer(
                         source.GetFlags() | flags, source.GetNumVertices(), (char)blends.m_b7, changes));
                     group->GetVertexBuffer()->AddVertices(source, 0);
@@ -751,10 +741,10 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                 }
 
                 if (platformGeometry == 1) {
-                    int geometry = gpRenderer->GetPlatformSpecificGeometry((void *)m_unknown1c, level, g);
+                    unsigned short *geometry = gpRenderer->GetPlatformSpecificGeometry(m_unknown1c, level, g);
                     file.SeekCurrent(numIndices * 2);
                     group->SetPrimitiveBuffer(gpRenderer->CreatePrimitiveBuffer((ePrimitiveType)6, 0));
-                    group->GetPrimitiveBuffer()->indexBase = (unsigned short *)geometry;
+                    group->GetPrimitiveBuffer()->indexBase = geometry;
                 } else {
                     group->SetPrimitiveBuffer(gpRenderer->CreatePrimitiveBuffer((ePrimitiveType)type, numIndices));
                     cPrimitiveBuffer *primitives = group->GetPrimitiveBuffer();
@@ -851,10 +841,7 @@ cModel &cModel::operator=(const cModel &other)
         *m_shadowInfo = *other.m_shadowInfo;
     }
     if (m_collShell && m_collSize > 0) {
-        cMemorySystem *ms = cMemorySystem::GetMemorySys();
-        m_collShell = (cCollisionShell *)ms->GetMemoryHigh(m_collSize, "New Collision Data");
-        fmemcpy(m_collShell, other.m_collShell, m_collSize);
-        cCollisionSystem::FixUpPointers(m_collShell);
+        m_collShell = other.m_collShell->Copy("New Collision Data", m_collSize);
     } else {
         m_collShell = 0;
         m_collSize = 0;
@@ -891,7 +878,7 @@ void cModel::RenderShadowVolume(cRenderObject &object) const
         radius += 50.0f;
         if (IsSphereInside(gCurrentCamera->m_cullingPlanes, &object.m_position, radius)) {
             cRenderer *renderer = gpRenderer;
-            renderer->shadowCache->Add((eRenderType)1, &object, 0, 0);
+            renderer->shadowCache->Add(RENDER_TYPE_1, &object, 0, 0);
         }
     }
 }
@@ -924,7 +911,7 @@ void cModel::Render(cRenderObject &obj)
 {
     Vector position;
     int clipped = SphereClipped(gCurrentCamera, &obj.m_position, m_radius);
-    obj.m_flags = (obj.m_flags & ~8) | ((clipped & 1) << 3);
+    obj.m_sphereClip = clipped & 1;
     int zOrder;
     if (obj.m_bbox != 0)
         zOrder = gpRenderer->GetZOrder(obj.GetCentreOffset());
@@ -950,11 +937,11 @@ void cModel::Render(cRenderObject &obj)
                                   offset->y + obj.m_position.y,
                                   offset->z + obj.m_position.z);
                 int z = gpRenderer->GetZOrder(gCurrentCamera->GetZOrder(&position));
-                gpRenderer->AddSorted(0, (int)&obj, group, z);
+                gpRenderer->AddSorted(RENDER_TYPE_0, &obj, group, z);
             }
         } else {
             for (; group < end; ++group)
-                gpRenderer->AddSorted(0, (int)&obj, group, zOrder);
+                gpRenderer->AddSorted(RENDER_TYPE_0, &obj, group, zOrder);
         }
     } else {
         cRenderGroup *group = detail->groups;
@@ -962,9 +949,9 @@ void cModel::Render(cRenderObject &obj)
         for (; group < end; ++group) {
             cMaterial *material = gpRenderer->GetMaterial((short)group->f4);
             if (material->props.m_blendMode != 0)
-                gpRenderer->AddSorted(0, (int)&obj, group, zOrder);
+                gpRenderer->AddSorted(RENDER_TYPE_0, &obj, group, zOrder);
             else
-                gpRenderer->groupedCache->Add((eRenderType)0, &obj, group, FirstTexture(group->m_textureBlends));
+                gpRenderer->groupedCache->Add(RENDER_TYPE_0, &obj, group, FirstTexture(group->m_textureBlends));
         }
     }
 }

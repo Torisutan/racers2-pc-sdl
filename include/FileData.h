@@ -1,0 +1,108 @@
+#ifndef LR2_FILEDATA_H
+#define LR2_FILEDATA_H
+
+#include "FloatBits.h"
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+// The game's files are little-endian images of the structures of the 32-bit original, pointers included. These two take
+// them apart and put them together number by number, so the result does not depend on the byte order, the alignment or
+// the size of a pointer of the computer.
+
+// Reads one number after the other. Behind the end of the data everything is 0 and `failed` is set.
+struct cFileReader {
+    const unsigned char *data;
+    size_t               size;
+    size_t               pos;
+    bool                 failed;
+
+    cFileReader(const void *image, size_t bytes) : data((const unsigned char *)image), size(bytes), pos(0), failed(false) {}
+
+    // The next `bytes` bytes, or 0 if there are fewer.
+    const unsigned char *Take(size_t bytes)
+    {
+        if (failed || bytes > size - pos) {
+            failed = true;
+            return 0;
+        }
+        const unsigned char *result = data + pos;
+        pos += bytes;
+        return result;
+    }
+    void Skip(size_t bytes) { Take(bytes); }
+
+    uint8_t Byte()
+    {
+        const unsigned char *p = Take(1);
+        return p ? p[0] : 0;
+    }
+    int8_t   SignedByte() { return (int8_t)Byte(); }
+    uint16_t Word()
+    {
+        const unsigned char *p = Take(2);
+        return p ? (uint16_t)(p[0] | p[1] << 8) : 0;
+    }
+    int16_t  Short() { return (int16_t)Word(); }
+    uint32_t Unsigned()
+    {
+        const unsigned char *p = Take(4);
+        return p ? p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24 : 0;
+    }
+    int32_t Int() { return (int32_t)Unsigned(); }
+    float   Float() { return BitsToFloat(Int()); }
+    void    Bytes(void *out, size_t bytes)
+    {
+        const unsigned char *p = Take(bytes);
+        if (p)
+            memcpy(out, p, bytes);
+        else
+            memset(out, 0, bytes);
+    }
+};
+
+// Writes one number after the other into memory that is large enough.
+struct cFileWriter {
+    unsigned char *data;
+    size_t         pos;
+
+    cFileWriter(void *image) : data((unsigned char *)image), pos(0) {}
+
+    void Byte(unsigned int value) { data[pos++] = (unsigned char)value; }
+    void Short(unsigned int value)
+    {
+        Byte(value & 0xff);
+        Byte(value >> 8 & 0xff);
+    }
+    void Int(uint32_t value)
+    {
+        Short(value & 0xffff);
+        Short(value >> 16);
+    }
+    void Float(float value) { Int((uint32_t)FloatBits(value)); }
+    void Zeros(size_t bytes)
+    {
+        memset(data + pos, 0, bytes);
+        pos += bytes;
+    }
+};
+
+// Lays several arrays into one block of memory, each at an address that suits its type. Without a block it only counts, so
+// the same code gives the size first and fills the block after.
+struct cBlockLayout {
+    void  *block;
+    size_t used;
+
+    cBlockLayout(void *memory = 0) : block(memory), used(0) {}
+
+    template <class T> T *Take(size_t count)
+    {
+        used = (used + alignof(T) - 1) / alignof(T) * alignof(T);
+        void *place = block ? (char *)block + used : 0;
+        used += count * sizeof(T);
+        return count != 0 ? static_cast<T *>(place) : 0;
+    }
+};
+
+#endif // LR2_FILEDATA_H

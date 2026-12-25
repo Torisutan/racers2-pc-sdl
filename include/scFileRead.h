@@ -153,12 +153,7 @@ struct scAABBtree {
     }
     ~scAABBtree();                 // 0x00508ec0  (PS2 __dt__10scAABBtreeFv; non-virtual)
     void Reset();                  // 0x00508e50  (PS2 Reset__10scAABBtreeFv)
-    int  Read(int cursor);          // 0x004fa9a0  (PS2 0x00268d60, 0x64)
     void GetSubdivisionInfo();      // 0x00508ee0  (PS2 0x002698d0, 0x4f4)
-    // 0x004facd0 (PS2 Write__10scAABBtreeFPcRii 0x00269400, 0x120). Copies the node array (count @+4,
-    // pointer @+0) at STRIDE 2 -- `shl eax,1` -- which is the same stride scAABBtree::Read advances the
-    // cursor by (`lea eax,[ecx+eax*2]`), then hands the advanced cursor to the mesh at +8.
-    int  Write(char *buf, int &total, int mode);   // 0x004facd0
     // The corners of the box. [inferred], inline in scShape::GetPmin and GetPmax.
     Vector GetPmin() const
     {
@@ -242,10 +237,6 @@ struct scTerrain {
     scTerrain() { Reset(); }
     ~scTerrain();                  // 0x004fae20  (PS2 __dt__9scTerrainFv; non-virtual)
     void Build(cTerrain2 *t);      // 0x004faef0  (PS2 Build__9scTerrainFP9cTerrain2)
-    int  Read(int cursor);       // 0x004fad30  (PS2 0x00269520)
-    // 0x004fade0 (PS2 Write__9scTerrainFPcRii 0x00269780, 0xa8). A pure forwarder to scMesh::Write on
-    // the mesh at +4 -- the exact analogue of scTerrain::Read, which is also a bare forward.
-    int  Write(char *buf, int &total, int mode);   // 0x004fade0
     int Intersect(const scSphere &sphere);       // 0x004fae40
     int Intersect(scSphere &sphere, scColl &coll); // 0x004fae70
     int Intersect(scOBox &box, scColl &coll);     // 0x004faea0

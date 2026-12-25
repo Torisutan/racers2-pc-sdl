@@ -78,9 +78,9 @@ void cBonusGameManager::InitialiseObject()
         sound->SfxAddSound(&scoreInit, this, 0);
         sound->SfxAddSound(&guardInit, this, 0);
         sound->SfxAddSound(&warnInit, this, 0);
-        objRef = sound->SfxGetSound(this, &String24("BONUS_SCORE"));
-        soundRefE8 = sound->SfxGetSound(this, &String24("BONUS_GUARD"));
-        soundRefEC = sound->SfxGetSound(this, &String24("TIMER_WARN"));
+        objRef = sound->SfxGetSound(this, "BONUS_SCORE");
+        soundRefE8 = sound->SfxGetSound(this, "BONUS_GUARD");
+        soundRefEC = sound->SfxGetSound(this, "TIMER_WARN");
     }
     cObject::InitialiseObject();
     statePhase = 8;
@@ -431,7 +431,7 @@ void cBonusGameManager::Begin(int arg)
     racer->FreezePlayer(1);
 
     if (gpRaceData->m_storyActive != 0) {
-        char *name = "bonus_intro_2";
+        const char *name = "bonus_intro_2";
         if (arg == 0)
             name = "bonus_intro_1";
         eventList = cEventList::GetEventList(name);

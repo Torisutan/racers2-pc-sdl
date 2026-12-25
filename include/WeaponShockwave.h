@@ -9,7 +9,6 @@
 #include "SoundInterface.h"           // cSoundInterface::GetSoundSystem + StopSound (slot 15)
 #include "RenderGroup.h"              // cRenderGroup spine (the ring's render group @+4; dtor 0x4a7cc0)
 #include "Particles.h"                // gParticleManager (0x67a318) + cParticleManager::FreeParticle (0x4bd590)
-void operator delete(void *p);        // 0x004a41b0
 
 // cLegoWeapon base — only the non-virtual ShutDownObject teardown is needed (called qualified, direct reloc).
 #include "LegoWeapon.h"   // cLegoWeapon base -- ShutDownObject 0x00451be0 (was a local cWeaponBaseSD view)   // cLegoWeapon::ShutDownObject 0x00451be0 (declared-only)

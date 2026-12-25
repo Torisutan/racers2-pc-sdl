@@ -207,8 +207,10 @@ void cShockwaveRing::RenderDirectly(void *ctx)
     FillRingVertexBuffer(m_renderGroup->fc, seg->m_radius, seg->m_height, 1, seg->m_phase);
     float c = seg->m_halfColour;
     gpRenderer->GetMaterial(m_material)->SetLightColour(sColour(c, c, 0.0f, c));
-    gpRenderer->SetWorldMatrix(&Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f), &seg->m_position);
-    gpRenderer->SetupLights(&Vector(0.0f, 0.0f, 0.0f), 0.0f, 0, lights);
+    const Vector origin(0.0f, 0.0f, 0.0f);
+    const Quaternion level(origin, 1.0f);
+    gpRenderer->SetWorldMatrix(&level, &seg->m_position);
+    gpRenderer->SetupLights(&origin, 0.0f, 0, lights);
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);
 }
 
@@ -415,7 +417,7 @@ void cShockwaveParticles::Render(Vector &pos)
 {
     m_position = pos;
     int z = gpRenderer->GetZOrder(&m_position);
-    gpRenderer->AddSorted(4, 0, this, z);
+    gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, z);
 }
 
 // cWeaponShockwave::CalculateRingColour(float)  (OG 0x0048ada0, 0x77 bytes; PS2 0x002e6e10) -- the ring's
@@ -444,7 +446,7 @@ void cShockwaveRing::Render(float radius, float height, float colour, int phase,
         seg->m_position = pos;
         seg->m_height = height;
         int z = gpRenderer->GetZOrder(&pos);
-        gpRenderer->AddSorted(4, (int)seg, this, z);
+        gpRenderer->AddSorted(RENDER_TYPE_4, seg, this, z);
         m_counter++;
     }
 }

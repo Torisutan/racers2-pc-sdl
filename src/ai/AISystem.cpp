@@ -18,8 +18,7 @@ static unsigned short pIndices[36] = {   // 0x0054a14c
 short g_AIQuadMaterial;   // 0x00679bc4
 short g_AIQuadTexture;   // 0x00679c44
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 #include "FileName.h"   // sDirectoryName + its const char* ctor FUN_004a2320
 #include <math.h>         // sqrt (cAIObject::ApproxCollisionPredict)
@@ -89,9 +88,9 @@ void *cRegisterKillSphereSupervisor::MakeGameObj(int version, void *initData)
 // always run the cObject base teardown. The material/texture live in two file-scope globals shared by all quads.
 void cAIQuad::ShutDownObject()
 {
-    if (cApplication::GetApp()->IsEditor() != 0 && ((int)((cObject *)this)->m_renderObject) != 0) {
-        ((cRenderObject *)((void *)((cObject *)this)->m_renderObject))->ShutDown();
-        ((cObject *)this)->DeleteRenderObject();   // 0x004aa530 attested cObject::DeleteRenderObject
+    if (cApplication::GetApp()->IsEditor() != 0 && m_renderObject != 0) {
+        m_renderObject->ShutDown();
+        DeleteRenderObject();   // 0x004aa530 attested cObject::DeleteRenderObject
         gpRenderer->UnloadMaterial(g_AIQuadMaterial);
         gpRenderer->UnloadTexture(g_AIQuadTexture, 1);
     }
@@ -120,7 +119,6 @@ cAIQuad::~cAIQuad()
 {
 }
 
-#pragma intrinsic(memset)
 
 // cKillSphereSupervisor::cKillSphereSupervisor(sInitCObject&)  (OG 0x004b5460, 0x27; PS2 0x002c2da0)
 cKillSphereSupervisor::cKillSphereSupervisor(sInitCObject &init)
@@ -147,7 +145,7 @@ void cKillSphereSupervisor::ShutDownObject()
     for (int i = 0; i < 0x40; i++)
         if (m_spheres[i] != 0)
             m_spheres[i]->ShutDownObject();   // cObject slot 7 = ShutDownObject (virtual)
-    for (i = 0; i < 0x40; i++)
+    for (int i = 0; i < 0x40; i++)
         if (m_boxes[i] != 0)
             m_boxes[i]->ShutDownObject();   // cObject slot 7 = ShutDownObject (virtual)
     cObject::ShutDownObject();
@@ -843,7 +841,7 @@ void cAISection::InitialiseObject()
     for (i = 0; i < 8; i++)
         m_nodes[i] = init->nodes[i];
     if (cApplication::GetApp()->IsEditor() == 0) {
-        cLayerMask mask((unsigned char)init->control.m_layer);
+        cLayerMask mask(init->GetLayer());
         m_obj58 = cObject::GetcObject(init->owner, 1, &mask);
         ((cAISupervisor *)m_obj58)->RegisterAISection(this);
     }
@@ -873,7 +871,7 @@ void cAIObject::PerceiveEnvironment()
         cAtomPhysics *phys = obj->m_physics;
         if (phys == 0 || (unsigned char)obj->m_State.flags13_20 == 1 || obj->m_renderObject == 0 || phys == myPhys)
             continue;
-        if (phys->GetpParentPhysics() == (int)myPhys)
+        if (phys->GetpParentPhysics() == myPhys)
             continue;
         Vector off = *phys->GetPosition();
         off -= myPos;
@@ -1152,7 +1150,7 @@ int cRegisterAISupervisor::ConvertInitDataToNewFormat(void *data, unsigned int &
 {
     if (version < 2) {
         sInitCObject *init = (sInitCObject *)data;
-        sprintf(init->name.d, "AI Supervisor Layer %i", init->control.m_layer);
+        sprintf(init->name.d, "AI Supervisor Layer %i", init->GetLayer());
         return 1;
     }
     return 0;
@@ -1185,7 +1183,7 @@ int cRegisterAISupervisor::ConvertInitDataToNewFormat(void *data, unsigned int &
 // includers, so all of them are re-gated after this change.
 
 inline cRegisterAISupervisor::cRegisterAISupervisor()
-    : cClassRegistration((char *)"cAISupervisor")
+    : cClassRegistration("cAISupervisor")
 {
 }
 
@@ -1199,31 +1197,31 @@ cRegisterAISupervisor gRegisterAISupervisor;      // 0x00679c28
 // instructions are reloc operands -- so the strings are the identity evidence.
 
 inline cRegisterAISection::cRegisterAISection()
-    : cClassRegistration((char *)"cAISection")
+    : cClassRegistration("cAISection")
 {
 }
 cRegisterAISection gRegisterAISection;            // 0x00679c08   init 0x004b6d00
 
 inline cRegisterAIQuad::cRegisterAIQuad()
-    : cClassRegistration((char *)"cAIQuad")
+    : cClassRegistration("cAIQuad")
 {
 }
 cRegisterAIQuad gRegisterAIQuad;                  // 0x00679ba8   init 0x004b6d70
 
 inline cRegisterKillSphere::cRegisterKillSphere()
-    : cClassRegistration((char *)"cKillSphere")
+    : cClassRegistration("cKillSphere")
 {
 }
 cRegisterKillSphere gRegisterKillSphere;          // 0x00679bc8   init 0x004b6dd0
 
 inline cRegisterKillBox::cRegisterKillBox()
-    : cClassRegistration((char *)"cKillBox")
+    : cClassRegistration("cKillBox")
 {
 }
 cRegisterKillBox gRegisterKillBox;                // 0x00679b88   init 0x004b6e80
 
 inline cRegisterKillSphereSupervisor::cRegisterKillSphereSupervisor()
-    : cClassRegistration((char *)"cKillSphereSupervisor")
+    : cClassRegistration("cKillSphereSupervisor")
 {
 }
 cRegisterKillSphereSupervisor gRegisterKillSphereSupervisor;   // 0x00679be8   init 0x004b6f50
@@ -1232,8 +1230,7 @@ cRegisterKillSphereSupervisor gRegisterKillSphereSupervisor;   // 0x00679be8   i
 void *cRegisterKillSphere::MakeGameObj(int version, void *initData)
 {
     sInitKillSphere *init = (sInitKillSphere *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cKillSphere(init);
 }
 
@@ -1241,8 +1238,7 @@ void *cRegisterKillSphere::MakeGameObj(int version, void *initData)
 void *cRegisterKillBox::MakeGameObj(int version, void *initData)
 {
     sInitKillBox *init = (sInitKillBox *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cKillBox(init);
 }
 
@@ -1287,7 +1283,8 @@ void cAIQuad::InitialiseObject()
             (Vector &)m_corners[i] = init->corners[i];
         m_direction = init->direction;
         m_model = 0;
-        CreateRenderObject(gAIControlPointModel679c48, &Vector(0.0f, 0.0f, 0.0f), &DefaultOrientation, 1);
+        const Vector origin(0.0f, 0.0f, 0.0f);
+        CreateRenderObject(gAIControlPointModel679c48, &origin, &DefaultOrientation, 1);
         m_model = new cModel;
         MakeModel();
         m_renderObject->m_model = m_model;

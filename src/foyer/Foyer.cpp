@@ -18,9 +18,9 @@
 // The registration object (PS2 .bss RegisterFoyerStartPos 0x004282c0, sib #39906): its ctor is the dynamic
 // initializer 0x0043a1e0 (jmp thunk 0x0043a1d0), the first code of foyer.obj. Discovery Foyer.md.
 cRegisterFoyerStartPos RegisterFoyerStartPos;   // 0x0056cb90
-#include "foyer.h"
+#include "Foyer.h"
 
-char *Positions[8] = {   // 0x00530c7c
+const char *Positions[8] = {   // 0x00530c7c
     "intro3_workman2pos",
     "default_workman2pos",
     "intro3_postmanpos",
@@ -30,34 +30,34 @@ char *Positions[8] = {   // 0x00530c7c
     "intro3_policemanpos",
     "default_policemanpos"
 };
-char *ScriptNames[5] = {   // 0x00541c0c
+const char *ScriptNames[5] = {   // 0x00541c0c
     "jump short",
     "jump full",
     "go away",
     "no jump",
     "defeat bosses"
 };
-char *ScriptNamePrefixes[5] = {   // 0x00541c20
+const char *ScriptNamePrefixes[5] = {   // 0x00541c20
     "sandy",
     "arctic",
     "dino",
     "lom",
     "cc"
 };
-char *ScriptNameDirs[5] = {   // 0x00541c34
+const char *ScriptNameDirs[5] = {   // 0x00541c34
     "sandy island",
     "arctic",
     "adventurers",
     "mars",
     "carcraze"
 };
-char *Triggers[4] = {   // 0x00541c48
+const char *Triggers[4] = {   // 0x00541c48
     "workmanchallenge",
     "postmanchallenge",
     "firemanchallenge",
     "policemanchallenge"
 };
-char *Racers[4] = {   // 0x00541c58
+const char *Racers[4] = {   // 0x00541c58
     "workman2",
     "postman",
     "fireman",
@@ -642,15 +642,14 @@ void cFoyerManager::DestroyJumpPointScripts(int world)
 // FALL-THROUGH arm is the "Default Jump Point" one. Both arms carry their OWN sprintf, so the format
 // string is not hoisted into a variable.
 #include <string.h>
-#pragma intrinsic(strcmp)
 #include <stdio.h>
 // **RETURNS int, NOT bool, AND THE CALLER IS THE PROOF**: the OG tests the result with `test eax,eax`.
 // A `bool` return would have produced `test al,al` -- measured, one instruction, 98.6% vs 100.0%.
 // src/platform/CmdLine.cpp declares it `bool`; that TU's own golden cannot tell the two apart (its
 // returns write the whole of eax), so the conflict is RECORDED here and on the row rather than silently
 // changed in a byte-DONE TU that this tick did not measure.
-int  CmdLine_HasArg(char *arg);                            // 0x004b4a60 (src/platform/CmdLine.cpp)
-int  CmdLine_GetArgValue(char *arg, char *out, int size);  // 0x004b4a80
+int  CmdLine_HasArg(const char *arg);                            // 0x004b4a60 (src/platform/CmdLine.cpp)
+int  CmdLine_GetArgValue(const char *arg, char *out, int size);  // 0x004b4a80
 
 // TU-LOCAL, INVENTED NAMES: three parallel tables of `char *`, no oracle symbol for any of them.
 
@@ -827,7 +826,7 @@ void cFoyerManager::SetChallengePositions(int mode)
     if (mode == 1
         && gTheGameManager.GetStoryManager()->m_current.m_trackLock.HasWorldBeenVisited(0)) {
         cEventList *events = cEventList::GetEventList("intro");
-        cSkeleton *sparky = (cSkeleton *)events->GetActorSkeleton(1);
+        cSkeleton *sparky = events->GetActorSkeleton(1);
         cDirectionalObj *marker = (cDirectionalObj *)cObject::GetcObject(String24("intro2_sparkypos"), 1, 0);
         sparky->SetPosition(marker->m_position);
         sparky->SetOrientation(marker->m_orientation);

@@ -60,7 +60,7 @@ static void W(const sPhysicalSurfaceProps &p)
 static void W(const cMaterialPoint &p) { Whole(&p, sizeof(p)), W(p.m_pos), W(p.m_accel), W(p.m_relPos), W((int)p.f28); }
 static void WriteBody(const cMobilePhysics &p)
 {
-    W((int)p.flags), W(p.quat), W(p.pos), W(p.mat), W(p.m_linMomentum), W(p.m_angMomentum), W(p.m_vel), W(p.m_angVel);
+    W((int)(p.m_immobile | p.m_flag1 << 1)), W(p.quat), W(p.pos), W(p.mat), W(p.m_linMomentum), W(p.m_angMomentum), W(p.m_vel), W(p.m_angVel);
     W(p.m_matD8), W(p.m_accumFC), W(p.m_accum108);
 }
 static void W(const cForceContact &f) { Whole(&f, sizeof(f)), W(f.pts[0]), W(f.pts[1]), W(f.m_force), W(f.m_transform), W((int)f.m_bc); }
@@ -138,11 +138,11 @@ static scOBox Box(float range)
 
 static scSphere Sphere(float range) { Vector centre = V(range); return scSphere(centre, 0.25f + 2 * Fraction()); }
 
-static void Clear(cCollisionInfo &info) { memset(&info, 0, sizeof(info)); info.dist = 1.0f; }
+static void Clear(cCollisionInfo &info) { memset((void *)&info, 0, sizeof(info)); info.dist = 1.0f; }
 
 static void ResetManager()
 {
-    memset(&manager, 0, sizeof(manager.contacts[0]) * 40);
+    memset((void *)&manager, 0, sizeof(manager.contacts[0]) * 40);
     manager.numContacts = 0;
 }
 static void WriteManager()
@@ -242,7 +242,7 @@ TEST(OBox_Overlap)
     scOBox a = Box(2), b = Box(2);
     Vector offset, axes[15];
     float overlaps[15] = {};
-    memset(axes, 0, sizeof(axes));
+    memset((void *)axes, 0, sizeof(axes));
     int r = (a MEMBER(0x00505ae0, &scOBox::Overlap))(b, offset, axes, overlaps);
     Hit(r);
     W(r), W(offset), W(axes), W(overlaps);
@@ -326,7 +326,7 @@ TEST(Triangle_FastOverlap)
     MakeTriangles(3);
     scOBox b = Box(2);
     sTriBoxOverlapData data[13];
-    memset(data, 0, sizeof(data));
+    memset((void *)data, 0, sizeof(data));
     int r = (triangles[0] MEMBER(0x0050cdb0, &scTriangle::FastOverlap))(b, data);
     Hit(r);
     W(r);
@@ -455,8 +455,8 @@ static void WriteList()
 TEST(Tree_GetSubdivisionInfo)
 {
     scAABBtree &tree = MakeTree();
-    memset(tree.m_corners, 0, sizeof(tree.m_corners));
-    memset(tree.m_cornerPairs, 0, sizeof(tree.m_cornerPairs));
+    memset((void *)tree.m_corners, 0, sizeof(tree.m_corners));
+    memset((void *)tree.m_cornerPairs, 0, sizeof(tree.m_cornerPairs));
     for (int i = 0; i < 3; i++) {
         float size = (1 + Below(64)) * 0.125f;
         (&tree.m_box.m_halfSize.x)[i] = kind ? size : size * (1.0f + Fraction());
@@ -612,7 +612,7 @@ struct Body {
         for (int row = 0; row < 3; row++)
             for (int col = 0; col < 3; col++)
                 inertia.m[row * 3 + col] = r.m[row] * d.x * r.m[col] + r.m[3 + row] * d.y * r.m[3 + col] + r.m[6 + row] * d.z * r.m[6 + col];
-        memset(&info, 0, sizeof(info));
+        memset((void *)&info, 0, sizeof(info));
         info.linearMomentum = &linear, info.angularMomentum = &angular, info.inverseInertia = &inertia;
         info.inverseMass = 1.0f / (1.0f + 500.0f * Fraction()), info.restitution = Fraction();
     }
@@ -720,7 +720,7 @@ TEST(Mobile_TryToSleep)
     cMobilePhysics &p = MakeMobile(0);
     p.m_vel = V(0.4f), p.m_angVel = V(5);
     (p MEMBER(0x004a6a60, &cMobilePhysics::TryToSleep))();
-    Hit(p.flags & 2);
+    Hit(p.m_flag1);
     WriteMobile(p);
 }
 TEST(MoveEmbeddedMobiles)
@@ -765,7 +765,7 @@ static cSpline &MakeSpline()
 TEST(CubicSpline_CreateBasisMatrix)
 {
     cCubicSpline c(0, 0);
-    memset(&c, 0, sizeof(c));
+    memset((void *)&c, 0, sizeof(c));
     c.m_type = Below(4), c.m_tension = Fraction();
     (c MEMBER(0x004d1610, &cCubicSpline::CreateBasisMatrix))();
     (c MEMBER(0x004d17d0, &cCubicSpline::CreateFirstDerivative))();
@@ -1005,7 +1005,7 @@ TEST(LegoCar_CollisionCallBack)
     info.impulse = V(100);
     car.f_220 = Fraction(), car.f_22c = Below(8) ? 0.0f : 0.1f;
     cPhysicsCollInfo coll;
-    memset(&coll, 0, sizeof(coll));
+    memset((void *)&coll, 0, sizeof(coll));
     coll.v14 = V(100), coll.v20 = V(100);
     VIRTUAL(0x00444a00, car, cLegoCar, CollisionCallBack)(&info, coll);
     Hit(car.f_230 != 0);
@@ -1061,7 +1061,7 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
     t.m_gridSpanX = t.m_gridSpanZ = SPAN;
     t.m_grids = grids, t.m_heightMap = map;
     t.m_minHeight = Below(1000), t.m_maxHeight = 1000 + Below(4000);
-    memset(grids, 0, sizeof(grids)), memset(map, 0, sizeof(map));
+    memset((void *)grids, 0, sizeof(grids)), memset(map, 0, sizeof(map));
     int rough = 1 + Below(2000);
     for (int i = 0; i < POINTS * POINTS; i++) {
         map[i].height = (unsigned short)(1000 + Below(rough));
@@ -1073,7 +1073,7 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
     for (int g = 0; g < GRIDS * GRIDS; g++) {
         sGridInfo &grid = grids[g];
         grid.originX = (short)(g / GRIDS * (SPAN - 1)), grid.originZ = (short)(g % GRIDS * (SPAN - 1));
-        grid.mip[0].points = (int)points[g], grid.mip[0].width = grid.mip[0].height = SPAN;
+        grid.mip[0].points = points[g], grid.mip[0].width = grid.mip[0].height = SPAN;
         for (int z = 0; z < SPAN; z++)
             for (int x = 0; x < SPAN; x++)
                 points[g][z * SPAN + x] = map[(grid.originZ + z) * POINTS + grid.originX + x];
@@ -1092,14 +1092,14 @@ TEST(Terrain_Lookups)
 {
     cTerrain2 &t = MakeTerrain();
     int a = Below(33), b = Below(33);
-    W(((t MEMBER(0x004cb680, &cTerrain2::GetHeightMapGrid))(a, b) - (int)t.m_grids) / (int)sizeof(sGridInfo));
-    W((int)*(t MEMBER(0x004cb630, &cTerrain2::GetHeightmapPoint))(a, b));
+    W((int)((t MEMBER(0x004cb680, &cTerrain2::GetHeightMapGrid))(a, b) - t.m_grids));
+    W((int)(t MEMBER(0x004cb630, &cTerrain2::GetHeightmapPoint))(a, b)->height);
     Vector v;
     (t MEMBER(0x004ca630, &cTerrain2::GetVertexPos))(a, b, (unsigned short)Next(), v), W(v);
     (t MEMBER(0x004c9260, &cTerrain2::CalcSurfaceNormal))(v, a, b), W(v);
     W((t MEMBER(0x004c4140, &cTerrain2::GetPmin))()), W((t MEMBER(0x004c41a0, &cTerrain2::GetPmax))());
     Vector corners[4];
-    memset(corners, 0, sizeof(corners));
+    memset((void *)corners, 0, sizeof(corners));
     a = Below(36) - 2, b = Below(36) - 2;
     W((t MEMBER(0x004c3f40, &cTerrain2::GetCornerPoints))(a, b, corners)), W(corners);
     int area[4] = {};
@@ -1134,8 +1134,8 @@ static scTerrain &MakeCollisionTerrain()
     cTerrain2 &t = MakeTerrain();
     if (!terrain.m_mesh.m_vertices)
         terrain.Build(&t);
-    memset(terrain.m_mesh.m_vertices, 0, 0x5a * sizeof(scVertex));
-    memset(terrain.m_mesh.m_triangles, 0, 0x90 * sizeof(scTriangle));
+    memset((void *)terrain.m_mesh.m_vertices, 0, 0x5a * sizeof(scVertex));
+    memset((void *)terrain.m_mesh.m_triangles, 0, 0x90 * sizeof(scTriangle));
     manager.numContacts = 0;
     return terrain;
 }
@@ -1152,7 +1152,7 @@ TEST(Terrain_BuildCollisionTerrain)
     for (int i = 0; i < terrain.m_mesh.m_numTriangles; i++) {
         const scTriangle &triangle = terrain.m_mesh.m_triangles[i];
         for (int k = 0; k < 3; k++)
-            W((int)(triangle.vertices[k] - terrain.m_mesh.m_vertices));
+            W((int)(triangle.GetVertex(k) - terrain.m_mesh.m_vertices));
         W(triangle.normal), W(triangle.planeK);
     }
 }

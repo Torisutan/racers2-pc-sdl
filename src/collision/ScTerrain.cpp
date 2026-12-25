@@ -2,7 +2,6 @@
 // Build / GetPmin / GetPmax). PC cluster ~0x004faexx-0x004faf5x, audited BY ADDRESS. An scTerrain holds the
 // source cTerrain2 (@+0) and wraps an scMesh (@+4) as its collision geometry. Backend: base.
 
-extern void operator delete(void *p);   // parity
 
 #include "Terrain2.h"         // cTerrain2::GetPmin/GetPmax 0x004c4140/0x004c41a0, BuildCollisionTerrain 0x004c4cb0
 #include "ScMesh.h"           // scMesh spine (Delete / Allocate / Intersect x2), scColl

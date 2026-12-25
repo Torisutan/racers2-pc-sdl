@@ -92,7 +92,7 @@ struct cParticleManager : cObject {
 
     int              rendererCount;  // +0x58
     cEffectRenderer *renderers[16];  // +0x5c .. +0x9c
-    void            *poolBase;       // +0x9c  particle pool allocation
+    cParticle       *poolBase;       // +0x9c  particle pool allocation
     cParticle       *activeHead;     // +0xa0
     cParticle       *freeHead;       // +0xa4
     int              _unka8;         // +0xa8  [untouched; size 0xac = GetObjectSize]

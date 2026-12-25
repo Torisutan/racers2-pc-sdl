@@ -300,7 +300,7 @@ struct cPS2Renderer : cRenderer {
     virtual struct cPS2VertexBuffer *GetShadowBuffer() { return field_c7eec; }   // slot  86  -> PC 0x004ac0d0
     virtual int InitialisePlatformSpecificGeometry(struct cFile *, struct cModel *, unsigned int, int, int, int) { return 0; }   // slot  87  -> PC 0x004ac0e0
     virtual void DeletePlatformSpecificGeometry(struct cModel *) {}   // slot  88  -> PC 0x00403930
-    virtual int GetPlatformSpecificGeometry(void *, int, int) { return 0; }   // slot  89  -> PC 0x004abdd0
+    virtual unsigned short *GetPlatformSpecificGeometry(int, int, int) { return 0; }   // slot  89  -> PC 0x004abdd0
     virtual void SetMapTypeTransform(eMapType, Matrix &, Vector &);   // slot  90  -> PC 0x004e18a0
     virtual int GetNumScreenResolutions();   // slot  91  -> PC 0x004ad5a0
     virtual void GetScreenResolution(int, int &, int &, int &, int &);   // slot  92  -> PC 0x004ad5c0

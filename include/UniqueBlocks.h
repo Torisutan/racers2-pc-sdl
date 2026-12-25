@@ -15,7 +15,6 @@
 // record fields (this + 0x??? + idx*0x13c): +0x1fc active, +0x328 brickScale(float), +0x32c oriIndex,
 // +0x330 brickOffset(float), +0x334 worldMask.
 
-void operator delete(void *p);              // 0x004a41b0 (engine op delete, __cdecl)
 
 // cBrickCollisionData (Brick Collision.cpp) — the per-world collision database owned by cLegoUniqueBlocks
 // (@this+0x27a04). Ctor stores the owner @+0 and allocates a 140000-byte voxel-flag grid @+4; the teardown
@@ -61,7 +60,7 @@ struct cBrickCollisionData {
     void ReadBrickCollisionData();   // 0x004035d0 (PS2 ReadBrickCollisionData__19cBrickCollisionDataFv)
     static void RotateGridCoords(const sBCDGridVector &dims, sBCDGridVector &out,
                                  const sBCDGridVector &in, int ori);   // 0x00403530 (PS2 0x002d3720; static, __cdecl)
-    int GetVoxelFlags(int block, int rot, const sBCDGridVector &pos);   // 0x004036d0 (PS2 0x002d3930)
+    const unsigned char *GetVoxelFlags(int block, int rot, const sBCDGridVector &pos);   // 0x004036d0 (PS2 0x002d3930)
     // 0x00403770 -- the 25-byte thiscall FORWARDER over GetVoxelFlags that the voxel-grid walkers call:
     // `e8 e50d0000` @0x00402986 and `e8 850c0000` @0x00402ae6, each preceded by `8b 4c 24 1c`
     // mov ecx,[esp+0x1c] (the collisionData spill) so the RECEIVER IS THIS CLASS -- the body hands ECX

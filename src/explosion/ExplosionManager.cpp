@@ -31,15 +31,6 @@
 // cExplosionBlastRing vtable (PC 0x00532e98).
 
 
-// The inline form of cExplosionList::GetElementByIndex used at the manager's foreach call sites
-// (early-return guard so the inlined layout is `jl compute; xor; jmp`, matching OG).
-static __inline cEffectObj *ExplosionElement(cExplosionList *l, int i)
-{
-    if (i >= l->capacity)
-        return 0;
-    return (cEffectObj *)((char *)l->base + l->stride * i);
-}
-
 // cExplosionManager::ReinitialiseElements(int, cExplosionList*)  (OG 0x00473210, 0x34 bytes)
 // — Reinitialise() the first `count` elements. Element fetch is the guarded index expression
 // inlined (not a call). __thiscall member: the body never reads `this`, so the CALLEE bytes are
@@ -48,7 +39,7 @@ static __inline cEffectObj *ExplosionElement(cExplosionList *l, int i)
 void cExplosionManager::ReinitialiseElements(int count, cExplosionList *list)
 {
     for (int i = 0; i < count; i++)
-        ExplosionElement(list, i)->Reinitialise();
+        list->GetElementByIndex(i)->Reinitialise();
 }
 
 // cExplosionManager::cExplosionManager()  (OG 0x004731f0, 0x1c; PS2 __ct__17cExplosionManagerFv 0x2eedd0) —
@@ -107,13 +98,13 @@ void cExplosionManager::Initialise()
         activeCap += sparkCount;
         active = new sActiveEntry[activeCap];
 
-        m_fireballs.Create(new cExplosionFireball[fireballCount], sizeof(cExplosionFireball), fireballCount);
-        m_hotFragments.Create(new cExplosionHotFragments[hotFragmentCount], sizeof(cExplosionHotFragments), hotFragmentCount);
-        m_blastRings.Create(new cExplosionBlastRing[blastRingCount], sizeof(cExplosionBlastRing), blastRingCount);
-        m_campFires.Create(new cExplosionCampFire[campFireCount], sizeof(cExplosionCampFire), campFireCount);
-        m_smokingDebris.Create(new cExplosionSmokingDebris[debrisCount], sizeof(cExplosionSmokingDebris), debrisCount);
-        m_screenFlash.Create(new cExplosionScreenFlash[screenFlashCount], sizeof(cExplosionScreenFlash), screenFlashCount);
-        m_sparks.Create(new cExplosionSparks[sparkCount], sizeof(cExplosionSparks), sparkCount);
+        m_fireballs.Create(fireballCount);
+        m_hotFragments.Create(hotFragmentCount);
+        m_blastRings.Create(blastRingCount);
+        m_campFires.Create(campFireCount);
+        m_smokingDebris.Create(debrisCount);
+        m_screenFlash.Create(screenFlashCount);
+        m_sparks.Create(sparkCount);
 
         m_texExplosion = gpRenderer->LoadTexture("game data\\common\\textures\\explosion2\\combined.tga", 0, -1, 1, 1);
         m_texFireball = gpRenderer->LoadTexture("game data\\common\\effects\\common\\textures\\fireball\\combined.tga", 0, -1, 1, 1);
@@ -127,7 +118,7 @@ void cExplosionManager::Initialise()
         static sFileName SoundFileName("Game Data\\sounds\\common\\lavashot.vag");
         cSoundInterface *sound = cSoundInterface::GetSoundSystem(1);
         for (int j = 0; j < debrisCount; j++) {
-            cExplosionSmokingDebris *debris = (cExplosionSmokingDebris *)m_smokingDebris.GetElementByIndex(j);
+            cExplosionSmokingDebris *debris = m_smokingDebris.Element(j);
 
             sprintf(ExplosionObjectGM.name.d, "Explosion Boulder %d", j);
             debris->SetDebrisObject(new cBoulderObject(8, &ExplosionObjectGM));
@@ -141,7 +132,7 @@ void cExplosionManager::Initialise()
             debris->GetSound()->SetFlags(0x180);
             debris->GetSound()->SetObjectDistances(150.0f, 250.0f);
         }
-        m_debrisModel = ((cExplosionSmokingDebris *)m_smokingDebris.GetElementByIndex(0))->GetDebrisObject()->m_renderObject->m_model;
+        m_debrisModel = (m_smokingDebris.Element(0))->GetDebrisObject()->m_renderObject->m_model;
     } else {
         ReinitialiseElements(fireballCount, &m_fireballs);
         ReinitialiseElements(hotFragmentCount, &m_hotFragments);
@@ -192,7 +183,7 @@ void cExplosionManager::Shutdown()
     cSoundInterface *sound = cSoundInterface::GetSoundSystem(1);
     int i;
     for (i = 31; i >= 0; i--) {
-        cExplosionSmokingDebris *debris = (cExplosionSmokingDebris *)m_smokingDebris.GetElementByIndex(i);
+        cExplosionSmokingDebris *debris = m_smokingDebris.Element(i);
         sound->SfxRemoveSound(debris->GetSound());
         debris->GetDebrisObject()->m_renderObject->m_model = m_debrisModel;
         debris->GetDebrisObject()->ShutDownObject();
@@ -212,7 +203,7 @@ void cExplosionManager::Shutdown()
     m_hotFragments.Destroy();
     m_fireballs.Destroy();
     if (active != 0) {
-        ::operator delete(active);
+        delete[] active;
         active = 0;
     }
     m_reskinned = 0;
@@ -221,12 +212,12 @@ void cExplosionManager::Shutdown()
 // cExplosionManager::AddToList(cExplosionList*)  (OG 0x00473f00, ~0x70 bytes) — scan `list`
 // for the first free element (its +4 flag == 0), claim it (flag = 1), record {list, element} in
 // the active list, and return it. Returns 0 if the active list is full or the pool is exhausted.
-void *cExplosionManager::AddToList(cExplosionList *list)
+cExplosionRenderer *cExplosionManager::AddToList(cExplosionList *list)
 {
     // PS2 twin (inlined into InitiateFireball 0x002f0430): full -> 0, else GetElement() and record it.
     if (activeCount == activeCap)
         return 0;
-    cEffectObj *e = list->GetElement();
+    cExplosionRenderer *e = list->GetElement();
     if (e != 0) {
         active[activeCount].pool = list;
         active[activeCount].elem = e;
@@ -261,9 +252,9 @@ void *cExplosionManager::AddToList(cExplosionList *list)
 void cExplosionManager::InitiateScreenFlash(cBGRA colour, const Vector *at, float in, float out)
 {
     cExplosionList *pool = &m_screenFlash;
-    cExplosionScreenFlash *sf = (cExplosionScreenFlash *)AddToList(pool);
+    cExplosionScreenFlash *sf = static_cast<cExplosionScreenFlash *>(AddToList(pool));
     if (sf == 0)
-        sf = (cExplosionScreenFlash *)ExplosionElement(pool, 0);
+        sf = m_screenFlash.Element(0);
     sf->Init4730e0(colour, 1.0f, 1.0f / (cAtomPhysics::PhysicsFPS * in), at, out);
 }
 
@@ -281,7 +272,7 @@ void cExplosionManager::InitiateBlastRing(const Vector &pos, float scale, float 
                                           const Vector *axis)
 {
     cExplosionBlastRing *ring =
-        (cExplosionBlastRing *)AddToList(&m_blastRings);
+        static_cast<cExplosionBlastRing *>(AddToList(&m_blastRings));
     if (ring != 0)
         ring->Initiate(pos, scale * 50.0f, radius, cAtomPhysics::PhysicsFPS * speed, delay,
                        60.0f, 0x10, m_ringTex, inner, outer, axis);
@@ -304,7 +295,7 @@ void cExplosionManager::InitiateHotFragments(const Vector &pos, float scale, flo
                                              int count, cBGRA colour, float life)
 {
     cExplosionHotFragments *hf =
-        (cExplosionHotFragments *)AddToList(&m_hotFragments);
+        static_cast<cExplosionHotFragments *>(AddToList(&m_hotFragments));
     if (hf != 0)
         hf->Initiate(pos, scale * 0.15f, cAtomPhysics::PhysicsFPS * speed,
                      m_texSnowflake, count, colour, life);
@@ -325,7 +316,7 @@ void cExplosionManager::InitiateHotFragments(const Vector &pos, float scale, flo
 void cExplosionManager::InitiateFireball(const Vector &pos, float scale)
 {
     cExplosionFireball *fb =
-        (cExplosionFireball *)AddToList(&m_fireballs);
+        static_cast<cExplosionFireball *>(AddToList(&m_fireballs));
     if (fb != 0)
         fb->Initiate(pos, 80.0f, 0x10, m_texExplosion);
 }
@@ -392,7 +383,7 @@ void cExplosionManager::InitiateSmokingDebris(const Vector &pos, float scale, in
         // declared before the loop starts ebp's live range above the guard and forces a prologue push.
         for (int i = 0; i < count; i++) {
             cExplosionSmokingDebris *d =
-                (cExplosionSmokingDebris *)AddToList(&m_smokingDebris);
+                static_cast<cExplosionSmokingDebris *>(AddToList(&m_smokingDebris));
             if (d != 0)
                 d->Initiate(pos, model, 0.0f, 1, m_texSnowflake, 20.0f, 1.0f);
         }
@@ -419,7 +410,7 @@ void cExplosionManager::InitiateVolanicBoulder(const Vector &pos, float d, float
         if (model == 0)
             model = m_debrisModel;   // +0xc8 default debris model
         cExplosionSmokingDebris *boulder =
-            (cExplosionSmokingDebris *)AddToList(&m_smokingDebris);
+            static_cast<cExplosionSmokingDebris *>(AddToList(&m_smokingDebris));
         if (boulder != 0)
             boulder->Initiate(pos, model, 100.0f, 8, m_texFireball, d, e);
     }

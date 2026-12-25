@@ -112,7 +112,7 @@ cScreenPrint::cScreenPrint(sInitScreenPrint &init) : cObject(9, &init, 0)
 }
 
 // PC 0x0045f950, PS2 0x002785a0 -- printf into one of the four debug lines.
-void cScreenPrint::PrintSpec(int idx, char *format, ...)
+void cScreenPrint::PrintSpec(int idx, const char *format, ...)
 {
     char text[0x200];
     va_list args;

@@ -15,8 +15,7 @@
 #include "MathsConstants.h"
 #include "ReverbArea.h"   // cObject::GetcObject 0x004a37f0 (the one shared declaration)
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cSpotLightLinker::cSpotLightLinker(sInitSpotLightLinker*)  (OG FUN_00501b40, 0x59 bytes)
 // cObject base ctor (type tag 9), copy the staged default name into the String24 name field, then
@@ -98,7 +97,7 @@ void cSpotLightLinker::FollowSpline(cSpline *spline, cSpotLight *light, float dt
 
 // cRegisterSpotLightLinker::cRegisterSpotLightLinker()  (OG 0x00501d60) -- puts the class in the registry.
 inline cRegisterSpotLightLinker::cRegisterSpotLightLinker()
-    : cClassRegistration((char *)"cSpotLightLinker")
+    : cClassRegistration("cSpotLightLinker")
 {
 }
 

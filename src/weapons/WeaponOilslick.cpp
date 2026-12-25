@@ -74,7 +74,7 @@ void cWeaponOilslick::ActivateWeapon(cLegoRacer *racer)
 void cWeaponOilslick::Render()
 {
     if (state == 4 && f188 != 1)
-        gpRenderer->AddSorted(3, 0, &m_decal, 0x64);
+        gpRenderer->AddSorted(RENDER_TYPE_3, 0, &m_decal, 0x64);
 }
 
 // cWeaponOilslick::InitialiseObject()  (OG 0x004889f0, 0x103 bytes; PS2 0x3610e0, vtable slot 4) -- first

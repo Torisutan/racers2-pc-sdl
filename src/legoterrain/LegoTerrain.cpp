@@ -4,8 +4,7 @@
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cLegoTerrain::cLegoTerrain(sInitLegoTerrain&)  (OG 0x0044b170, 0x1e = 30 bytes, terminator `c2 04 00`
 // at 0x0044b18d). Runs the cTerrain2 base ctor (0x004c81e0, init passed straight through); the two vptr
@@ -75,7 +74,7 @@ void cLegoTerrain::ShutDownObject()
 // shared with cTerrain2, which is why the header disambiguates this factory by the derived ctor instead.
 
 inline cRegisterLegoTerrain::cRegisterLegoTerrain()
-    : cClassRegistration((char *)"cLegoTerrain")
+    : cClassRegistration("cLegoTerrain")
 {
 }
 

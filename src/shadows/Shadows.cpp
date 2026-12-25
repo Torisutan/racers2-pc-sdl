@@ -46,7 +46,6 @@ typedef unsigned long DWord;
 #include "PrimitiveBuffer.h"
 #include "VertexBuffer.h"
 
-extern void *operator new(unsigned int size);   // engine op-new (0x004a4190)
 
 // The global is gpRenderer (from Renderer.h, included above). `gRendererShadow` was a second symbol
 // on 0x00549dfc; the VIEW TYPE stays, reached by cast (alias collapse 2026-07-30).
@@ -453,7 +452,6 @@ void cModel::ReadShadowInfo(cFile &f, unsigned tag, int size)
 // src/render/Renderer.cpp, Renderer.cpp's own compiland). The view below is a DECLARATION only --
 // one definition, in that file, reached across the TU boundary exactly as before.
 
-void operator delete(void *p);   // 0x004a41b0
 
 
 // cModel::DeleteShadowInfo()  (OG 0x004c6c90, 0xc1 bytes) — drop one reference on the model's shadow-info

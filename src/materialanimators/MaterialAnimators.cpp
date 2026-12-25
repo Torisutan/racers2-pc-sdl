@@ -141,7 +141,6 @@ void cGameManager::RemoveFromTankTrackAnimator(cRenderObject *obj)
 #include <math.h>          // sin / sqrt (the real CRT header, not a hand declaration)
 #include "FloatToInt.h"    // FloatToInt (TankTrackMaterialAnimator)
 #include "MobilePhysics.h" // cMobilePhysics::m_vel / GetRotationMat (TankTrackMaterialAnimator)
-#pragma intrinsic(strcmp)       // and the name compare is the inline 2-bytes-at-a-time walk
 #include "Models.h"         // cModel / cDetailLevel (PortalMaterialAnimator)
 #include "RenderObject.h"
 #include "VertexBuffer.h"

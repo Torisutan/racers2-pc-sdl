@@ -64,7 +64,7 @@ void cWorldSnow::Render()
     } while (--i);
     // Same idiom as the twin cWorldRain::Render (0x0046cad0, byte-identical): renderer read into a local.
     cRenderer *renderer = gpRenderer;
-    renderer->device->DrawBatch(4, 0, this, 1);
+    renderer->AddSorted(RENDER_TYPE_4, 0, this, 1);
 }
 
 // cWorldSnow::Shutdown()  (OG 0x0046e5c0, 0x89; PS2 Shutdown__10cWorldSnowFv 0x26c6e0) -- free the 15 flake
@@ -182,8 +182,7 @@ void cWorldSnowManager::ShutDownObject()
 #include "ObjectList.h"   // cObjectList::GetpObjList (0x004a2dd0) / GetNumWorldCameras (0x004ab1c0)
                           // / GetWorldCamera (0x004ab220)
 
-extern void *operator new(unsigned int size);              // 0x004a4190
-inline void *operator new(unsigned int, void *p) { return p; }
+#include <new>
 
 // cWorldSnowManager::InitialiseObject()  (OG 0x0046e9b0, 0x147; PS2 0x0026cc20, vtable slot 4)
 // Written 28g from the decode 28f banked on the status row -- the dump was NOT re-derived.

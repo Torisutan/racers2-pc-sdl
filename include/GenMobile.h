@@ -15,7 +15,6 @@
 // GenMobile.cpp (~cGeneralMobile 0x00303680). Its scalar-deleting-dtor 0x00473b10 is ICF-folded and
 // shared by ~8 thin-subclass vtable slot-0s whose own destructor is just ~cGeneralMobile.
 
-void operator delete(void *p);                        // 0x004a41b0
 
 // The embedded mobile-physics sub-object (@+0x58) is a cMobilePhysics (see MobilePhysics.h); its base step
 // methods (InitMobilePhysics / StandardPreparePhysics / StandardUpdatePhysics) are the attested names the

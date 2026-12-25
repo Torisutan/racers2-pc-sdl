@@ -23,9 +23,8 @@
 #include "RaceStartConstants.h"
 #include "MiniFigConstants.h"
 
-int CmdLine_HasArg(char *arg);                  // 0x004b4a60
+int CmdLine_HasArg(const char *arg);                  // 0x004b4a60
 
-void operator delete(void* p);                  // 0x004a41b0
 
 // cCredits::Stop()  (OG 0x004086a0, 0x3f; PS2 Stop__8cCreditsFv 0x2b26f0) — if the credits are running, free
 // each of the `count` line text-strings, then clear the active flag and the count.
@@ -187,7 +186,7 @@ int cRaceManager::UpdateObject(float dt)
         m_state = 4;
         SetCinematicsEnabled(1);
         g_inputManager->Reset(0);
-        for (i = 0; i < gpRaceData->m_numRacers; i++)
+        for (int i = 0; i < gpRaceData->m_numRacers; i++)
             gTheGameManager.SetHumanInputRecorded(gpRaceData->m_racers[i], 0);
         if (CmdLine_HasArg("/savecontroldata"))
             g_controlInterface->SaveController(0, sFileName("ControlData.dat"));
@@ -203,7 +202,7 @@ int cRaceManager::UpdateObject(float dt)
         }
 
         if (gpRaceData->m_mode == 2) {
-            for (i = 0; i < gpRaceData->m_numRacers; i++) {
+            for (int i = 0; i < gpRaceData->m_numRacers; i++) {
                 gpRaceData->m_racers[i]->SetRacerControl(2);
                 if (gTheGameManager.m_networkControl->m_netMode == 1)
                     m_state = 5;
@@ -569,8 +568,7 @@ void cRaceManager::AdjustDynamicDifficulty()
 }
 
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // The runtime-filled .data owner-name buffer at 0x00553888 -- NOT a string literal. The same buffer is passed
 // by cCheckPointSupervisor::InitialiseObject 0x004bc050 and cStartOfRace::InitialiseObject 0x004103c0.

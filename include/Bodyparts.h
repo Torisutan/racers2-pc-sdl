@@ -111,10 +111,10 @@ public:
     // ARITIES are byte-verified off each callee's own `ret` tail: `c2 08 00` at 0x0044dce9 and 0x0044deb4 (2 stack
     // args), `c2 04 00` at 0x0044df6b (1 stack arg). Return types inferred `int` as above -- LR2.MAP never attests
     // returns. The `int &` is an OUT-parameter the callee stores the resolved part id into.
-    int GetHeadID(char *name, int &out);         // 0x0044db00 (PS2 0x0028d010)
-    int GetTorsoID(char *name, int &out);        // 0x0044dcf0 (PS2 0x0028d380)
-    int GetLegsID(char *name);                   // 0x0044dec0 (PS2 0x0028d4b0)
-    void GetCharacterInfo(char *name, struct sCharacterInfo &info);   // 0x0044df70 (PS2 0x0028d400)
+    int GetHeadID(const char *name, int &out);         // 0x0044db00 (PS2 0x0028d010)
+    int GetTorsoID(const char *name, int &out);        // 0x0044dcf0 (PS2 0x0028d380)
+    int GetLegsID(const char *name);                   // 0x0044dec0 (PS2 0x0028d4b0)
+    void GetCharacterInfo(const char *name, struct sCharacterInfo &info);   // 0x0044df70 (PS2 0x0028d400)
     void CacheAllTheThingsThatNeedCaching();     // 0x0044e210 (PS2 0x0028d7b0)
     void TrashAllTheThingsThatNeedTrashing();    // 0x0044e290 (PS2 0x0028d9e0)
 };

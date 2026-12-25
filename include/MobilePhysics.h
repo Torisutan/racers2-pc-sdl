@@ -136,7 +136,7 @@ struct cAtomPhysics {
     virtual Quaternion *GetQuaternion() const { return (Quaternion *)&quat; }   // slot  7  0x00403960
     virtual void        SetPosition(const Vector &p);          // slot  8  0x004a63b0
     virtual void        SetOrientation(const Quaternion &q);   // slot  9  0x004a63f0
-    virtual int         GetpParentPhysics() { return 0; }      // slot 10
+    virtual struct cMobilePhysics *GetpParentPhysics() { return 0; }      // slot 10
     virtual int         UpdatePhysics() { return 0; }          // slot 11
     virtual int         PreparePhysics() { return 0; }         // slot 12
     virtual int         PreventCollisionImpulse(struct cCollisionInfo *info) { return 0; }   // slot 13
@@ -153,7 +153,7 @@ struct cAtomPhysics {
     // [inferred] Whether the body is not being held still (0x004859c9).
     int IsFree() const
     {
-        if (flags & 1)
+        if (m_immobile)
             return 0;
         return 1;
     }
@@ -210,13 +210,8 @@ struct cAtomPhysics {
     // +0x0c   low two bits cleared on construction. Bit 0 = immobile (same bit as cMobilePhysics::m_immobile);
     // the BITFIELD view is what reproduces the OG's `(x ^ b) & 1 ^ x` single-bit stores (cSplineSkeleton's
     // freeze-physics idiom). Anonymous union, layout-neutral (03.12.2026).
-    union {
-        int          flags;
-        struct {
-            unsigned int m_immobile : 1;
-            unsigned int m_flag1    : 1;   // [inferred name] bit 1, cleared by the default ctor
-        };
-    };
+    unsigned int m_immobile : 1;
+    unsigned int m_flag1    : 1;   // [inferred name] bit 1, cleared by the default ctor
     Quaternion  quat;      // +0x10   built as identity, then normalised
     Vector      pos;       // +0x20   copied from owner+0x58
     Matrix      mat;       // +0x2c   derived from quat
@@ -274,7 +269,7 @@ struct cMobilePhysics : cAtomPhysics {
     {
         if (checkMobileFlag == 0)
             return 1;
-        return ~flags & 1;
+        return !m_immobile;
     }
     virtual int         GetPhysicsGroup() { return m_physGroup; }                     // slot  1  0x0042f230
     // slots 2 CanBePutToSleep / 3 GetSurfacePropsAtPos / 4 CollisionEffectCallBack: inherited from cAtomPhysics (PS2 cMobilePhysics::__vt 0x0039aae0 holds the cAtomPhysics entries 0x209610/0x214830/0x209620).
@@ -317,7 +312,7 @@ struct cMobilePhysics : cAtomPhysics {
             SetAttachedQ(q);
         }
     }
-    virtual int         GetpParentPhysics() { return (int)m_parentPhysics; }                   // slot 10  0x00496120
+    virtual cMobilePhysics *GetpParentPhysics() { return m_parentPhysics; }                   // slot 10  0x00496120
     // slots 11 UpdatePhysics / 12 PreparePhysics / 13 PreventCollisionImpulse / 14 StoreSpecialContact /
     // 15 CollisionCallBack: inherited from cAtomPhysics (PS2 0x0039aae0 = cAtomPhysics entries 0x209720/0x209630/
     // 0x209640/0x209650/0x209660). Slots 11/12 are ALSO declared on cObject (primary slots 8/9): that, not who

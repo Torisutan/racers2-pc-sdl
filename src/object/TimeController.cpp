@@ -43,7 +43,7 @@ int cGameLoopTimeController::UpdateNewFrame(float &delta)
         delta = 0.0f;
         return 1;
     }
-    static int fast = CmdLine_HasArg((char *)"/fast") ? CmdLine_GetArgInt((char *)"/fast") : 0;   // port: steps per picture, whatever the time
+    static int fast = CmdLine_HasArg("/fast") ? CmdLine_GetArgInt("/fast") : 0;   // port: steps per picture, whatever the time
     if (fast > 0) {
         static int steps = 0;
         delta = 0.0f;

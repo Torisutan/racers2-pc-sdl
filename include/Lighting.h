@@ -162,7 +162,7 @@ struct sInitPointLight : sInitCObject {
 struct cPointLight : cObject, cLight {
     virtual void InitialiseObject()              // 0x0040f740 slot 4 (PS2 0x002b4130)
     {
-        if ((m_State.m_flags & 0x800000) == 0)
+        if ((m_State.GetWord() & 0x800000) == 0)
             CreateLight();
         cObject::InitialiseObject();
         SetLightInfo();
@@ -197,7 +197,7 @@ struct cDirectionalLight : cObject, cLight {
           m_direction(init->direction) { m_direction.Normalise(); }
     virtual void InitialiseObject()              // 0x0042a2e0 slot 4 (PS2 0x002a6ea0)
     {
-        if ((m_State.m_flags & 0x800000) == 0)
+        if ((m_State.GetWord() & 0x800000) == 0)
             CreateLight();
         cObject::InitialiseObject();
         SetLightInfo();
@@ -256,7 +256,7 @@ struct cSpotLight : cObject, cLight {
           m_cone(init->cone) { m_direction.Normalise(); }
     virtual void InitialiseObject()              // 0x004ffd60 slot 4 (PS2 0x0032cd00)
     {
-        if ((m_State.m_flags & 0x800000) == 0)
+        if ((m_State.GetWord() & 0x800000) == 0)
             CreateLight();
         cObject::InitialiseObject();
         SetLightInfo();

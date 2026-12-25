@@ -12,7 +12,6 @@
 #include "MathsConstants.h"
 
 #include <string.h>
-#pragma intrinsic(strlen)
 
 // The level-file record of a "Sound" object: the cObject header, then the sound description the PS2 hands to
 // SfxAddSound at +0x34. [inferred] type and field names.
@@ -27,7 +26,7 @@ struct cRegisterSound : cClassRegistration {
 
 // cRegisterSound::cRegisterSound()  (OG 0x004ff910, 0x1a bytes) -- the 0x1a registration idiom for "Sound".
 inline cRegisterSound::cRegisterSound()
-    : cClassRegistration((char *)"Sound")
+    : cClassRegistration("Sound")
 {
 }
 

@@ -20,7 +20,7 @@
 #include "GameControl.h"   // gTheGameManager.m_bodypartMgr
 #include "Bodyparts.h"     // cBodypartManager::GetHeadID / GetTorsoID / GetLegsID
 
-char *MiniFigCharacters[55] = {   // 0x00541f10
+const char *MiniFigCharacters[55] = {   // 0x00541f10
     "alexis sanister",
     "rocket racer",
     "postman",
@@ -118,7 +118,7 @@ struct cRegisterMiniFig : cClassRegistration {
 // second. `mov ecx,0x0056ccb0` is a BARE IMMEDIATE INTO ecx, so the global is the OBJECT, not a pointer
 // to it.
 inline cRegisterMiniFig::cRegisterMiniFig()
-    : cClassRegistration((char *)"cMiniFig")
+    : cClassRegistration("cMiniFig")
 {
 }
 
@@ -133,10 +133,10 @@ void *cRegisterMiniFig::MakeGameObj(int version, void *initData)
 {
     sInitMiniFig *init = (sInitMiniFig *)initData;
     cBodypartManager *parts = gTheGameManager.m_bodypartMgr;
-    char *character = MiniFigCharacters[init->character];
+    const char *character = MiniFigCharacters[init->character];
     int flag;
-    unsigned char layer = init->control.m_layer;
-    fig_init.control.m_layer = layer;
+    unsigned char layer = init->GetLayer();
+    fig_init.SetLayer(layer);
     fig_init.f4c = init->name;
     fig_init.head = parts->GetHeadID(character, flag);
     fig_init.torso = parts->GetTorsoID(character, flag);

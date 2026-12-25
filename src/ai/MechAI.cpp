@@ -8,10 +8,9 @@
 #include "MiniFigConstants.h"
 #include "RaceStartConstants.h"
 #include <math.h>        // sqrt
-#include "GenMobile.h"   // cGeneralMobile (m_mobile->m_State.m_flags in ExaminePerception)
+#include "GenMobile.h"   // cGeneralMobile (m_mobile->m_State.GetWord() in ExaminePerception)
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // The registration object; its inline ctor is the load-time initializer. Name [inferred].
 cRegisterMechAIObject gRegisterMechAIObject;   // 0x0056f828
@@ -467,7 +466,7 @@ void cMechAIObject::ExaminePerception()
             done = 0;
             int i = 0;
             while (i < m_numTargets) {
-                unsigned int objControl = m_targets[i].c->m_owner->m_State.m_flags;
+                unsigned int objControl = m_targets[i].c->m_owner->m_State.GetWord();
                 m_tracked = m_targets[i].c;
                 char type = (char)(objControl >> 13);
                 if (type == PerceptPriority[p]) {

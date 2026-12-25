@@ -59,7 +59,6 @@ cMemorySystem::cMemorySystem()
     gpHeapStart = heapStart;
     gHeapSize = size;
     heapSize = size;
-    field08 = (unsigned)heapStart;
     heapEnd = (char *)heapStart + size;
     blockCount = 1;
     InternalBlockInit((unsigned char *)heapStart, (unsigned char *)heapEnd, heapSize);
@@ -94,7 +93,7 @@ void cMemorySystem::ReadAllMemory()
         }
         char *end = (char *)heapEnd;
         p = end - 1;
-        for (i = 1; i < size; i++) {
+        for (unsigned int i = 1; i < size; i++) {
             char c = *p;
             *p-- = c;
         }
@@ -114,13 +113,18 @@ cMemorySystem *cMemorySystem::GetMemorySys()
 }
 
 // ::operator new  (OG FUN_004a4190, 0x004a4190, 23 bytes)
-void *operator new(unsigned int size)
+void *operator new(size_t size)
 {
     return cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "Memory for New");
 }
 
 // ::operator delete  (OG FUN_004a41b0, 0x004a41b0, 18 bytes)
-void operator delete(void *ptr)
+void operator delete(void *ptr) noexcept
+{
+    cMemorySystem::GetMemorySys()->FreeMemory(ptr);
+}
+
+void operator delete(void *ptr, size_t) noexcept
 {
     cMemorySystem::GetMemorySys()->FreeMemory(ptr);
 }
@@ -194,7 +198,7 @@ void cMemorySystem::InternalFixgpCurr()
 void cMemorySystem::InternalBlockInit(unsigned char *blk, unsigned char * /*end*/, unsigned int n)
 {
     header *h = (header *)blk;
-    h->size  = n >> 4;
+    h->size  = n / sizeof(header);
     h->link0 = 0;
     h->link1 = 0;
 }
@@ -223,7 +227,7 @@ void cMemorySystem::ExitFunction()
 // spare units: the whole block leaves the list. Returns the memory behind the header, or 0.
 void *cMemorySystem::InternalMalloc(unsigned size, unsigned low)
 {
-    unsigned n = ((size + 15) >> 4) + 1;
+    unsigned n = (unsigned)((size + sizeof(header) - 1) / sizeof(header)) + 1;
 
     header *block;
     if (low)
@@ -320,7 +324,7 @@ void cMemorySystem::SetEngineShutDown()
 // Public low-heap allocate: CRT malloc if shut down; otherwise guard InternalMalloc(_,0)
 // with Enter/ExitFunction and, on failure, emit diagnostics (an extra line in the editor).
 // `name` is unused (kept for the ABI / RET 8).
-void *cMemorySystem::GetMemory(unsigned size, char *name)
+void *cMemorySystem::GetMemory(unsigned size, const char *name)
 {
     if (engineShutdown)
         return malloc(size);
@@ -351,7 +355,7 @@ void cMemorySystem::InternalFree(void *ptr)
     while (1) {
         if (block < next || next == 0)
             break;
-        pp = (header **)node;
+        pp = &node->link0;
         node = node->link0;
         next = node->link0;
     }
@@ -418,7 +422,7 @@ void cMemorySystem::InternalFree(void *ptr)
 
 // cMemorySystem::GetMemoryHigh  (OG FUN_004a4050, 0x004a4050, 126 bytes)
 // Mirror of GetMemory but allocates from the high heap: InternalMalloc(aligned, 1).
-void *cMemorySystem::GetMemoryHigh(unsigned size, char *name)
+void *cMemorySystem::GetMemoryHigh(unsigned size, const char *name)
 {
     if (engineShutdown)
         return malloc(size);

@@ -63,21 +63,19 @@ void cBrickCollisionData::RotateGridCoords(const sBCDGridVector &dims, sBCDGridV
 // PS2 0x002d3930) — fetch the block's grid dimensions (from the record pointer array @+0xc, dword @rec+8),
 // rotate the query position `pos` into the block's local frame (ori = 4 - rot), then return the address of the
 // voxel-flag byte: base[block] + ((dims.z*out.y + out.z)*dims.x + out.x). All axis reads are unsigned bytes.
-int cBrickCollisionData::GetVoxelFlags(int block, int rot, const sBCDGridVector &pos)
+const unsigned char *cBrickCollisionData::GetVoxelFlags(int block, int rot, const sBCDGridVector &pos)
 {
     sBCDGridVector dims;
     dims = m_headers[block]->dims;
     sBCDGridVector out;
     RotateGridCoords(dims, out, pos, 4 - rot);
-    return (out.y * dims.z + out.z) * dims.x
-         + (int)m_voxels[block]
-         + out.x;
+    return m_voxels[block] + (out.y * dims.z + out.z) * dims.x + out.x;
 }
 
 // cBrickCollisionData::GetVoxelFlagsByte(int, int, const sBCDGridVector &)  (PC 0x00403770) -- the flags themselves.
 unsigned char cBrickCollisionData::GetVoxelFlagsByte(int block, int rot, const sBCDGridVector &pos)
 {
-    return *(unsigned char *)GetVoxelFlags(block, rot, pos);
+    return *GetVoxelFlags(block, rot, pos);
 }
 
 #include "File.h"     // cFile

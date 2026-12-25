@@ -10,12 +10,11 @@
 #include "Fonts.h"
 
 #include "Renderer.h"   // cRenderer spine + gpRenderer (0x00549dfc); UnloadTexture(int,int)
-void operator delete(void *p);        // 0x004a41b0
 
 // sLegoFontInit — one row of the static font table LoadFonts walks (stride 0x1c). The table's PS2 symbol
 // name is ORACLE-ATTESTED (`LegoFontInitData`, Font.cpp); the field names are [inferred] from use.
 struct sLegoFontInit {
-    char         *name;       // +0x00  font name passed to cFont::Load
+    const char   *name;       // +0x00  font name passed to cFont::Load
     int           dupSource;  // +0x04  -1 = load from file; otherwise duplicate the font in slot N
     int           dataIndex;  // +0x08  index into FontCharOrder; also cached in m_fontDataIndex
     int           a;          // +0x0c  } passed through to cFont::Load

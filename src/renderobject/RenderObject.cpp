@@ -58,7 +58,7 @@ void *cRenderObject::ScalarDeletingDtor(char flags)
 // 03.12.2026: NAMED -- it IS cRenderObject::GetCentreOffset() const (PS2 0x0020d4e0: same guard, same
 // three-dword zero-init of the static Centre, same +0x64 into the bounding box; the paragraph above
 // predates that pairing). The static's type is a Vector with a (bodiless) destructor, which is what makes
-// VC6 register the 0x004a9d80 et with atexit.
+// VC6 register the 0x004a9d80 ret with atexit.
 struct sROCentre : Vector {
     sROCentre() { x = 0; y = 0; z = 0; }
     ~sROCentre() {}
@@ -96,11 +96,12 @@ void cRenderObject::ShutDown()
         operator delete(m_bbox);
         m_bbox = 0;
     }
-    if ((m_flags & 4) == 4) {
-        m_flags &= ~6u;
+    if (m_shadowRegistered) {
+        m_shadowable = 0;
+        m_shadowRegistered = 0;
         m_model->SetShadowable(0, 0, 1);
     }
-    if (m_flags & 1) {
+    if (m_ownsModel) {
         cModel *m = m_model;   // cached across the destructor call (edi)
         if (m != 0) {
             m->~cModel();
@@ -170,7 +171,7 @@ void cRenderObject::RenderShadow()
         float radius = m_model->m_radius;
         float d = gpRenderer->GetProjectedSize(radius, depth);
         m_shadowSignificance = d;
-        if ((m_flags & 2) == 2 && d > 0.026666667f)
+        if (m_shadowable && d > 0.026666667f)
             m_model->RenderShadowVolume(*this);
     }
 }
@@ -187,8 +188,7 @@ void cRenderObject::RenderShadow()
 //  (3) The mask is `((a & 1) << 1) | (state & ~2)`, with the SHIFTED ARGUMENT as the left `or` operand.
 void cRenderObject::SetShadowable(int a, const char *b, int c)
 {
-    m_flags =
-        ((a & 1) << 1) | (m_flags & ~2u);
+    m_shadowable = a & 1;
     cModel *m = m_model;
     if (m != 0)
         m->SetShadowable(a, b, c);
@@ -238,16 +238,13 @@ void SetDistanceScalar(float scalar, float reference)
 }
 
 // PC 0x004aa2a0, PAL 0x0020d8e0.
-void cRenderObject::SetForcedTexture(cTextureBlend &texture)
+void cRenderObject::SetForcedTexture(const cTextureBlend &texture)
 {
     cTextureBlend &forced = m_forcedTexture;
     forced.m_mapType = texture.m_mapType;
     forced.m_state = texture.m_state;
     gpRenderer->SetTextureCoordModifier(&forced, TEXTURE_MODIFIER_NONE);
-    if (m_forcedMaterial == -1 && m_forcedTexture.m_mapType == -1)
-        m_flags &= ~0x10;
-    else
-        m_flags |= 0x10;
+    UpdateForcedMaterialFlag();
 }
 
 // PC 0x004aa300, PAL 0x0020d980. Higher detail draws further before objects fade out.

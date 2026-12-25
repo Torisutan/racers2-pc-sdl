@@ -33,26 +33,19 @@
 // `(ushort & 0x1fff) >> 5`, and the PC twin 0x0049b190 reads it as an UNSIGNED bitfield (`shr ecx,5`, then
 // the byte truncation through a stack slot that an 8-bit bitfield -> unsigned char conversion produces).
 struct sInitCObject {
-    union {
-        int ctl;                          // +0x00  packed cObjectControl value (see above) -- as the ctor builds it
-        struct {
-            unsigned int m_bits0_1 : 2;   // bits 0..1  (bit 0 active; bit 1 unattested)
-            unsigned int m_bit2    : 1;   // bit 2      cObjectControl ctor p3 (0x00404150); forced on by
-                                          //            cRegisterReverbGateway::MakeGameObj (PC 0x0043cf4a,
-                                          //            PS2 0x00357280 `(b&7)>>2 != 1`). Meaning [unknown].
-            unsigned int m_bits3_4 : 2;   // bits 3..4  (unattested)
-            unsigned int m_layer   : 8;   // bits 5..12 collision/visibility layer (cLayerMask index)
-            unsigned int flags13_20 : 8;  // bits 13..20, as in cObjectControl: cHUD::InitialiseObject 0x0042e070
-                                          //            stores 1 (PS2 mask 0xffe01fff)
-            unsigned int m_bits21  : 11;  // bits 21..31 (unattested)
-        } control;                        // +0x00  the same word, field view
-    };
+    int ctl;         // +0x00  packed cObjectControl value (cObjectControl::GetWord)
+    // The layer in bits 5..12 (cLayerMask index), and the byte in bits 13..20 which cHUD::InitialiseObject 0x0042e070 sets.
+    unsigned char GetLayer() const { return (unsigned char)(ctl >> 5); }
+    void SetLayer(unsigned char layer) { ctl = (ctl & ~0x1fe0) | layer << 5; }
+    void SetFlags13_20(unsigned char value) { ctl = (ctl & ~0x1fe000) | value << 13; }
+    // Bit 2, cObjectControl::sleepUpdate: register classes switch it on for objects which are never updated.
+    void SetSleepingUpdate(int sleep) { ctl = (ctl & ~4) | (sleep & 1) << 2; }
     String24 name;   // +0x04  the spawned object's name
     String24 owner;  // +0x1c  the owning/parent name
     // Default names [inferred]: every descriptor's start-up row that is given no name builds "NoName", then "",
     // in that order (0x00481050, 0x0048b540...). Written out as arguments they come right to left (0x0047e290).
     sInitCObject(int c, const String24 &n = String24("NoName"), const String24 &o = String24("")) : ctl(c), name(n), owner(o) {}
-    sInitCObject(const cObjectControl &c, const String24 &n = String24("NoName"), const String24 &o = String24("")) : ctl(c.m_flags), name(n), owner(o) {}
+    sInitCObject(const cObjectControl &c, const String24 &n = String24("NoName"), const String24 &o = String24("")) : ctl((int)c.GetWord()), name(n), owner(o) {}
 };
 
 #endif // LR2_INITCOBJECT_H

@@ -24,6 +24,7 @@ struct scSphere {
     // Header inlines. The empty default ctor leaves scShape::Allocate's array loop without a body (0x004f94bf); the
     // other one, signature [inferred], is expanded in the cCollisionObject ctor 0x004d7eb0.
     scSphere() {}
+    scSphere(const scSphere &other) : centre(other.centre), radius(other.radius), radiusSquared(other.radiusSquared) {}
     scSphere &operator=(const scSphere &other); // inline, body in ScSphereCopy.h [inferred]
     scSphere(const Vector &middle, float size) : centre(middle), radius(size), radiusSquared(size * size) {}
 

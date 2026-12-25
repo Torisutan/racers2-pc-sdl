@@ -143,7 +143,7 @@ void cCarBrickManager::InitialiseObject()
                 while (start >= 0 && name[start] != '\\')
                     start--;
                 char file[0x20];
-                if (length - start < sizeof(file)) {
+                if (length - start < (int)sizeof(file)) {
                     // The chassis models that get the shadow of a flying car.
                     static const char *HoverChassis[] = {   // 0x005423ac
                         "lom_hover chassis.md2",
@@ -361,7 +361,7 @@ int cCarBrickManager::UpdateObject(float dt)
             float t = b->m_timer - dt;
             b->m_timer = t;
             if (t < 0.0f) {
-                b->m_state = b->m_state & ~2u | 1;
+                b->m_state = (b->m_state & ~2u) | 1;
                 m_car->PlayAttatchBrickSound();
             }
         }
@@ -613,7 +613,7 @@ int cLegoCarBrick::UpdateObject(float dt)
                 cRenderObject *render = this->cObject::m_renderObject;
                 render->m_forcedMaterial = (short)racer->m_forcedMaterial;
                 render->UpdateForcedMaterialFlag();
-                this->cObject::m_renderObject->SetForcedTexture((cTextureBlend &)racer->m_forcedTexture);
+                this->cObject::m_renderObject->SetForcedTexture(racer->m_forcedTexture);
                 this->cObject::m_renderObject->m_flag5 = 1;
                 if (racer->m_shieldDuration > 0.0f)
                     gTheGameManager.SetShieldAnimator(this->cObject::m_renderObject, racer->GetShieldStrength());
@@ -765,10 +765,7 @@ void cLegoCarBrick::CollisionEffectCallBack(cCollisionInfo *info)
 // PC 0x0043ff70. The car body calls this after storing its material override.
 void cRenderObject::UpdateForcedMaterialFlag()
 {
-    if (m_forcedMaterial == -1 && m_forcedTexture.m_mapType == -1)
-        m_flags &= ~0x10;
-    else
-        m_flags |= 0x10;
+    m_forcedOverride = m_forcedMaterial != -1 || m_forcedTexture.m_mapType != -1;
 }
 
 

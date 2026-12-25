@@ -50,7 +50,6 @@ LR2_CHECK(sizeof(cAnimPlayer) == 0x34);
 // cAnimMaster — per-skeleton animation controller (cObject-derived, vtable 0x00536604, size 0x1ac).
 // Made by cAnimMaster(cSkeleton* owner, unsigned char* animData) 0x004c51b0: stores owner@+0x5c and sets
 // owner+0x1e4 = this (the skeleton's back-pointer). Anim ptr array @+0x90. PS2 Anim Master.cpp.
-void operator delete(void *p);          // 0x004a41b0
 
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys / GetMemoryHigh
 #include "AnimHandler.h"    // cAnimHandler::GetHandler (0x4f63c0) + its sAnimSlot table (m_slots)
@@ -97,11 +96,11 @@ struct cAnimMaster : cObject {
     // The slot pointer array lives at this+0x90; Elem(i) is the i-th element pointer.
     cAnimPlayer *Elem(int i) { return m_elems[i]; }
 
-    void  InitAnimIntoSlot(char *name, int slot);        // 0x004c55f0 (PS2 InitAnimIntoSlotFPci) load anim into slot
+    void  InitAnimIntoSlot(const char *name, int slot);        // 0x004c55f0 (PS2 InitAnimIntoSlotFPci) load anim into slot
     // Resolve an animation NAME to its id (PS2 FindAnimationID__11cAnimMasterFPci), then bind an already
     // resolved id into a slot (PS2 InitAnimIDIntoSlot__11cAnimMasterFii) — the id-taking counterpart of
     // InitAnimIntoSlot. Both declared-only here; named from the PS2 twin of cLegoMiniFig::ModeInitDriving.
-    int   FindAnimationID(char *name, int flag);         // 0x004c5560
+    int   FindAnimationID(const char *name, int flag);         // 0x004c5560
     void  InitAnimIDIntoSlot(int animId, int slot);      // 0x004c5640
     // 0x004c5680 -- ORACLE-ATTESTED (t236): `StopAnim__11cAnimMasterFi`. The old `StopAnim` was a
     // structural description of the body (it zeroes Elem(i)->m_active), not a name; zeroing that field

@@ -14,7 +14,6 @@
 // cTextBoxManager — the "Text Box Manager" cObject (0x5c bytes), vtable 0x00530a68, made in the
 // game-mode setup near "Foyer Manager". RealDtor 0x00438eb0 stores the vtable + tail-calls the
 // cObject base dtor (0x004a2ed0); its InitialiseObject 0x00438ec0 pools cTextBox instances.
-void operator delete(void *p);                        // 0x004a41b0
 
 // Teardown callee views (declared-only, reloc-masked): the cObject base + the pooled cTextBox sub-object @+0x58
 // (its vtable slot 7 = ShutDownObject, slot 0 = scalar deleting dtor).

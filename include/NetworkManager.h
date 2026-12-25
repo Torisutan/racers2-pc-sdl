@@ -135,7 +135,7 @@ struct cNetPlayerRecord {                 // 0x250, POD (no ctor/dtor); layout: 
     {
         unsigned int newest = 0;
         for (unsigned int i = 0x40; i-- > 0;) {
-            if (receivedFrames[i] > newest && receivedFrames[i] != -1)
+            if (receivedFrames[i] > newest && receivedFrames[i] != 0xffffffffu)
                 newest = receivedFrames[i];
         }
         return newest;
@@ -144,7 +144,7 @@ struct cNetPlayerRecord {                 // 0x250, POD (no ctor/dtor); layout: 
     {
         unsigned int newest = 0;
         for (unsigned int i = 0x40; i-- > 0;) {
-            if (sentFrames[i] > newest && sentFrames[i] != -1)
+            if (sentFrames[i] > newest && sentFrames[i] != 0xffffffffu)
                 newest = sentFrames[i];
         }
         return newest;

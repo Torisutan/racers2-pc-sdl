@@ -25,12 +25,10 @@
 // CRT string helpers, used as MSVC intrinsics so the compiler inlines them
 // (memset -> rep stosd, strcpy -> repne scasb + rep movs) exactly as the OG does.
 #include <string.h>
-#pragma intrinsic(memset, strcpy)
 
 
 
 // strcat inlined as an intrinsic (strlen dst + strlen src + rep movs), as the OG does.
-#pragma intrinsic(strcat)
 
 // Defined below; forward-declared for cFileCat::FileExists (OG FUN_004a2460).
 void __fastcall PathToUpper(char *p);
@@ -72,7 +70,7 @@ void sDirectoryName::GetFileName(sFileName &out, const char *name)
 // there are the ASCII "Compress.Inf" -- so the real spelling is MIXED CASE, not the all-caps guess
 // the comment above carries. The pointer has no WRITE xref, so it is a genuine initialiser; the
 // name is reproduced as a literal, i.e. the same value at a different (relocated) address.
-char *gCompressInfName = "Compress.Inf";   // 0x005498ec -> was 0x005498f0: "Compress.Inf"
+const char *gCompressInfName = "Compress.Inf";   // 0x005498ec -> was 0x005498f0: "Compress.Inf"
 
 
 // Cached catalog singleton pointer (OG DAT_00578b60). File-scope, zero-initialized.
@@ -537,7 +535,7 @@ const char *sFileName::GetFileExtension() const
 //
 // `ret 4` confirms the single pointer argument, and `mov edx,ecx` at entry parks `this` in edx so edi
 // can be reloaded twice (once as the memset destination, once as the copy destination).
-void sFileName::SetName(char *s)
+void sFileName::SetName(const char *s)
 {
     memset(name, 0, sizeof(name));
     strcpy(name, s);

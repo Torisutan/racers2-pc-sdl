@@ -14,11 +14,11 @@
 //   * a cSimpleList header,
 // then calls its virtual Initialise entry point.
 
+#include "FloatBits.h"
 #include "MemorySystem.h"
 #include "PortableMaths.h"
 
 // Engine operator-new wrapper (tagged "Memory for New" heap alloc). OG FUN_004a4190.
-extern void *operator new(unsigned int size);
 
 #include "Renderer.h"   // cRenderer god-object spine
 #include "File.h"
@@ -99,9 +99,9 @@ int cRenderer::InitialiseGeneric()
     field_4d8 = 3;
     InitialiseTextures();
 
-    releaseList = (sTextureBind **)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x80, "Animated textures");
-    resourceList = (cMaterial **)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x80, "Animated materials");
-    animators = (sMatAnimEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x180, "Material animators");
+    releaseList = (sTextureBind **)cMemorySystem::GetMemorySys()->GetMemoryHigh(32 * sizeof(*releaseList), "Animated textures");
+    resourceList = (cMaterial **)cMemorySystem::GetMemorySys()->GetMemoryHigh(32 * sizeof(*resourceList), "Animated materials");
+    animators = (sMatAnimEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh(32 * sizeof(*animators), "Material animators");
     animatorCount = 0;
     resourceCount = 0;
     releaseCount = 0;
@@ -110,7 +110,7 @@ int cRenderer::InitialiseGeneric()
     sortedRenderCache.Initialise(0x800, 3000, 2, 0);
     groupedRenderCache.Initialise(0x321, 0x200, 0, 1);
     shadowRenderCache.Initialise(2, 0x100, 0, 0);
-    device = (sRenderContext *)&sortedRenderCache;
+    sortedCache = &sortedRenderCache;
     groupedCache = &groupedRenderCache;
     shadowCache = &shadowRenderCache;
 
@@ -261,7 +261,6 @@ void cRenderer::RemoveTerrainFromShadowList(void *terrain)
 
 #include "RenderGroup.h"   // cRenderGroup (the projected-shadow render group deleted here)
 
-void operator delete(void *p);   // 0x004a41b0
 
 // cRenderer::InitialiseProjectedShadows()  (OG 0x004be650, 0x206 bytes; PS2 InitialiseProjectedShadows__9cRendererFv
 // 0x002f7740, Renderer.cpp) -- the counterpart of ShutdownProjectedShadows below. Refcounted: only the first
@@ -424,11 +423,11 @@ void cRenderCache::Initialise(int a, int b, int c, int d)
 
     // The memory system in a local of its own: the size is worked out after the call (tableSize is read again).
     cMemorySystem *ms1 = cMemorySystem::GetMemorySys();
-    orderTable = (cRenderLink **)ms1->GetMemoryHigh(tableSize * 4 + 4, "Render group cache order table");
+    orderTable = (cRenderLink **)ms1->GetMemoryHigh((tableSize + 1) * sizeof(*orderTable), "Render group cache order table");
     cMemorySystem *ms2 = cMemorySystem::GetMemorySys();
-    lookupTable = (cRenderLink **)ms2->GetMemoryHigh(tableSize * 4 + 4, "Render group cache lookup table");
-    fmemclear(orderTable, tableSize * 4 + 4);
-    fmemclear(lookupTable, tableSize * 4 + 4);
+    lookupTable = (cRenderLink **)ms2->GetMemoryHigh((tableSize + 1) * sizeof(*lookupTable), "Render group cache lookup table");
+    fmemclear(orderTable, (tableSize + 1) * sizeof(*orderTable));
+    fmemclear(lookupTable, (tableSize + 1) * sizeof(*lookupTable));
     count = 1;                                   // +0x20
     Clear();
 }
@@ -441,14 +440,14 @@ void cRenderCache::Shutdown()
     ms->FreeMemory(lookupTable);
     cMemorySystem *ms2 = cMemorySystem::GetMemorySys();
     ms2->FreeMemory(orderTable);
-    ::operator delete(pool);
+    delete[] pool;
 }
 
 // 0x004bd710; PAL 0x2f6120.
 void cRenderCache::Clear()
 {
     if (count > 0) {
-        fmemclear(lookupTable, tableSize * 4);
+        fmemclear(lookupTable, tableSize * sizeof(*lookupTable));
         count = 0;
         groupCount = 0;
         *orderTable = 0;
@@ -501,13 +500,10 @@ void cGroupedRenderCache::Add(eRenderType type, void *object, void *context, int
 // 0x004bd870; PAL 0x2f6320. Render highest depth bucket first.
 void cSortedRenderCache::Render()
 {
-    cRenderLink **head = lookupTable + tableSize - 1;
     if (count > 0) {
-        while (head >= lookupTable) {
-            for (cRenderLink *item = *head; item != 0; item = item->next)
+        for (int bucket = tableSize - 1; bucket >= 0; bucket--)
+            for (cRenderLink *item = lookupTable[bucket]; item != 0; item = item->next)
                 gpRenderer->RenderLink(*item);
-            --head;
-        }
     }
 }
 
@@ -579,7 +575,7 @@ void cShadowRenderCache::Render()
 
 // [inferred names] What a render object says about its fade; both builds test the word, not the float.
 static inline float GetFadeAmount(const cRenderObject &object) { return object.m_fadeAmount; }
-static inline int IsFading(const cRenderObject &object) { return *(const int *)&object.m_fadeAmount != 0; }
+static inline int IsFading(const cRenderObject &object) { return FloatBits(object.m_fadeAmount) != 0; }
 // [inferred] The matching getter of cRenderGroup::SetMaterial. cRenderer::RenderLink 0x004bda20 and cModel::RenderDirectly
 // 0x004a7510 both need it as a function that returns the short: only then the material gets its register before the object.
 static inline short GetMaterialIndex(const cRenderGroup &group) { return (short)group.f4; }
@@ -732,6 +728,8 @@ void cRenderer::RenderLink(cRenderLink &link)
                 effect->RenderDirectly(link.object);
                 break;
             }
+            case RENDER_TYPE_0:
+                break;
         }
     }
 }

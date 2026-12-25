@@ -114,13 +114,12 @@ void cObject::ShutDownObject()
 void cObject::InitialiseObject()
 {
     cObject::ObjectsNeedOccluding = 1;
-    unsigned int flags = (unsigned int)m_State.m_flags;
     int bVar1 = 1;
-    if ((flags & 0x800000) == 0x800000) {
+    if (m_State.flag23) {
         bVar1 = 0;
-        m_State.m_flags = BackupState.m_flags;
+        m_State = BackupState;
     } else {
-        BackupState.m_flags = (int)flags;
+        BackupState = m_State;
     }
     if (m_physics != 0)
         m_physics->StoreOldPQ();   // cAtomPhysics slot 16
@@ -144,7 +143,6 @@ void cObject::InitialiseObject()
     m_State.SetActive(0);
 }
 
-void operator delete(void *p);  // 0x004a41b0
 
 // cObject::SetFading(int)  (OG 0x004a3120, 0x14 bytes) — forward to the render object if present.
 // The object's own `this` is only used to fetch renderObj (dead-this forwarder). PS2 twin 0x216590.
@@ -438,8 +436,7 @@ void cObjectList::UpdateAllObjects(float dt)
         unsigned int n = cObjectList::NumOfWorldObjects;
         do {
             cObject *obj = *p;
-            unsigned int flags = obj->m_State.m_flags;
-            if ((((flags >> 2) & 4) | (flags & 4)) == 0)
+            if (!obj->m_State.sleepUpdate && !obj->m_State.editorSleepAll)
                 obj->UpdateObject(dt);
             p++;
             n--;
@@ -450,7 +447,7 @@ void cObjectList::UpdateAllObjects(float dt)
 
 
 // cObjectList::ShutDownAllObjects()  (OG 0x004a3710, 0x68 bytes; no PS2 body) -- call ShutDownObject (slot 7) on every
-// object whose bit 22 of m_State.m_flags is clear. A shutdown can take objects out of the list; the index then follows the
+// object whose bit 22 of m_State.GetWord() is clear. A shutdown can take objects out of the list; the index then follows the
 // object to its new place, or stays where it is if the object itself is gone.
 void cObjectList::ShutDownAllObjects()
 {
@@ -478,7 +475,7 @@ void cObjectList::ShutDownAllObjects()
 // cObjectControl::GetEditorSleepAll()  (OG FUN_004a3140, 0x10 bytes; PS2 0x2165c0) -- return bit4 of the flags.
 unsigned int cObjectControl::GetEditorSleepAll()
 {
-    return (m_flags >> 4) & 1;
+    return editorSleepAll;
 }
 
 // cObjectControl::AdjustStateForGame()  (OG FUN_004a3150, 0x20 bytes; PS2 0x2165d0) -- outside the editor,
@@ -486,7 +483,7 @@ unsigned int cObjectControl::GetEditorSleepAll()
 void cObjectControl::AdjustStateForGame()
 {
     if (cApplication::GetApp()->IsEditor() == 0)
-        m_flags &= 0xffffffef;
+        editorSleepAll = 0;
 }
 
 // cObjectList::EnsureHeirarchyOrder()  (OG FUN_004a33d0, PS2 0x216970) -- reorder the master list so every
@@ -593,8 +590,9 @@ cObject::cObject(eObjType objType, sInitCObject *init, cAtomPhysics *physics)
 {
     if (init != 0) {
         m_objInit = init;
-        ((cObjectControl *)init)->AdjustStateForGame();
-        m_State.m_flags = init->ctl;
+        m_State.SetWord(init->ctl);
+        m_State.AdjustStateForGame();
+        init->ctl = (int)m_State.GetWord();
         m_objName = init->name;
         m_objParentName = init->owner;
     }

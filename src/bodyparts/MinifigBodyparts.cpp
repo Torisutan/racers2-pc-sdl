@@ -321,9 +321,9 @@ void GetSmallerName(char *out, sFileName &file)
         *p = 0;
 }
 
-// cBodypartManager::GetHeadID(char *, int &)  (OG 0x0044db00, 0x1ec bytes; PS2 0x0028cee0) -- find the character's
+// cBodypartManager::GetHeadID(const char *, int &)  (OG 0x0044db00, 0x1ec bytes; PS2 0x0028cee0) -- find the character's
 // head. The default heads are named after the character alone, the two variant sets "<character> head".
-int cBodypartManager::GetHeadID(char *name, int &variant)
+int cBodypartManager::GetHeadID(const char *name, int &variant)
 {
     char full[64];
     char small[64];
@@ -354,8 +354,8 @@ int cBodypartManager::GetHeadID(char *name, int &variant)
     return -1;
 }
 
-// cBodypartManager::GetTorsoID(char *, int &)  (OG 0x0044dcf0, 0x1c7 bytes; PS2 0x0028d100)
-int cBodypartManager::GetTorsoID(char *name, int &variant)
+// cBodypartManager::GetTorsoID(const char *, int &)  (OG 0x0044dcf0, 0x1c7 bytes; PS2 0x0028d100)
+int cBodypartManager::GetTorsoID(const char *name, int &variant)
 {
     char full[64];
     char small[64];
@@ -386,8 +386,8 @@ int cBodypartManager::GetTorsoID(char *name, int &variant)
     return -1;
 }
 
-// cBodypartManager::GetLegsID(char *)  (OG 0x0044dec0, 0xae bytes; PS2 0x0028d320)
-int cBodypartManager::GetLegsID(char *name)
+// cBodypartManager::GetLegsID(const char *)  (OG 0x0044dec0, 0xae bytes; PS2 0x0028d320)
+int cBodypartManager::GetLegsID(const char *name)
 {
     char full[64];
     char small[64];
@@ -401,9 +401,9 @@ int cBodypartManager::GetLegsID(char *name)
     return -1;
 }
 
-// cBodypartManager::GetCharacterInfo(char *, sCharacterInfo &)  (OG 0x0044df70, 0x67 bytes; PS2 0x0028d400) -- all
+// cBodypartManager::GetCharacterInfo(const char *, sCharacterInfo &)  (OG 0x0044df70, 0x67 bytes; PS2 0x0028d400) -- all
 // four part ids of a character. Only the default torso set goes with a separate face and legs.
-void cBodypartManager::GetCharacterInfo(char *name, sCharacterInfo &info)
+void cBodypartManager::GetCharacterInfo(const char *name, sCharacterInfo &info)
 {
     int variant;
 

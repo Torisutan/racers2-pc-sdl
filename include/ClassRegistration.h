@@ -23,7 +23,7 @@
 struct cClassRegistration {
     String24 m_name;                    // +0x04  the registered class name (vptr @+0x00)
 
-    cClassRegistration(char *name);     // 0x004bd200
+    cClassRegistration(const char *name);     // 0x004bd200
 
     // Slots 0/2/3 are HEADER INLINES (18.12.2026): LR2.MAP tags GetName__18cClassRegistrationFv,
     // GetVersionNum__18cClassRegistrationFv and ConvertInitDataToNewFormat__18cClassRegistrationFPvRUiiUi

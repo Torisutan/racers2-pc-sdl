@@ -58,10 +58,10 @@ LR2_CHECK(sizeof(sHMapPoint) == 8);
 // edge-source buffer @+8, two banks of 4 source offsets @+0xc/+0x14 (indexed left/top/right/bottom),
 // and the 4 stored edge mip levels @+0x1c.
 struct sMapGrid {
-    int         points;               // +0x00  vertex-grid base (8-byte verts)  [param_1[0]]
+    sHMapPoint *points;               // +0x00  vertex-grid base (8-byte verts)  [param_1[0]]
     short       width;                // +0x04  columns  [(short)param_1[1]]
     short       height;               // +0x06  rows      [*(short*)(this+6)]
-    int         src;                  // +0x08  edge source buffer (2-byte entries)  [param_1[2]]
+    unsigned short *src;                // +0x08  edge source buffer (2-byte entries)  [param_1[2]]
     short       srcOff0[4];           // +0x0c  source offset per edge when level==0 {left,top,right,bottom}
     short       srcOff1[4];           // +0x14  source offset per edge when level!=0 {left,top,right,bottom}
     signed char edge[4];              // +0x1c  stored edge mip levels {left,top,right,bottom}
@@ -105,8 +105,8 @@ struct sGridInfo {
     char pad11d;
     // Signed: PS2 CreateGridInfo 0x003088dc stores -1 into bit 0 with a sign extension to char first, and only then the PC
     // copy (0x004c9f42) comes out.
-    char sameLayers : 1;          // +0x11e bit 0: the grid before it in m_gridList has the same layers (CreateGridInfo) [inferred name]
-    char kind : 7;                // +0x11e bits 1-7: 7 = never occluded (InvisibleGridCheck 0x004d4ec0) [name inferred]
+    signed char sameLayers : 1;          // +0x11e bit 0: the grid before it in m_gridList has the same layers (CreateGridInfo) [inferred name]
+    signed char kind : 7;                // +0x11e bits 1-7: 7 = never occluded (InvisibleGridCheck 0x004d4ec0) [name inferred]
     signed char numLayers;        // +0x11f used entries of terrainLayers (CreateGridInfo 0x004c9efb) [inferred name]
 };
 LR2_CHECK(sizeof(sGridInfo) == 0x120);
@@ -180,7 +180,7 @@ struct cTerrain2 : cObject, cAtomPhysics {
     int            m_editDirty;                   // +0x4ad8
     int            m_useTemporaryName;            // +0x4adc  use the temporary ModData.hmd filename
     int            m_useTemporaryHoles;           // +0x4ae0 use the temporary newholes.tga filename (GetTerrainHoles) [inferred name]
-    void          *m_buf4ae4;                     // +0x4ae4 heap block (FreeMemory) [meaning TODO]
+    sHMapPoint    *m_mip0Points;                  // +0x4ae4 the points of all grids at mip level 0
     int            m_numGridBufsA;                // +0x4ae8 per-grid heap buffers @grid+0x98 (stride 0x20 walk)
     int            m_numGridBufsB;                // +0x4aec per-grid heap buffers @grid+0x90
 
@@ -209,10 +209,10 @@ struct cTerrain2 : cObject, cAtomPhysics {
     int GetGridCols() const { return m_gridCols; }
     sGridInfo *GetGridInfo(int a, int b);         // FUN_004ca850  (PS2 0x309610)
     void  CreateMip4Accels(cFile *file);          // 0x004c9fa0 (PS2 0x00308980)
-    int   GetHeightMapGrid(int a, int b) const;   // FUN_004cb680  (PS2 0x30A920)
+    sGridInfo *GetHeightMapGrid(int a, int b) const;   // FUN_004cb680  (PS2 0x30A920)
     void  SetupMipDists();                        // 0x004cb470 (PS2 0x30a660) -- tail-calls the next
     void  SetupDynamicMipDists();                 // 0x004cb530 (PS2 0x30a740) [declared-only]
-    unsigned short *GetHeightmapPoint(int a, int b) const; // FUN_004cb630 (PS2 0x30A8A0)
+    sHMapPoint *GetHeightmapPoint(int a, int b) const; // FUN_004cb630 (PS2 0x30A8A0)
     // Fill `out` with the four corner Vectors of grid cell (gx, gz); returns 0 when the cell is out of
     // range or its far corner is flagged as a hole.
     int   GetCornerPoints(int gx, int gz, struct Vector *out);   // 0x004c3f40 (PS2 0x310110)

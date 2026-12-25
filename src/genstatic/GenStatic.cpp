@@ -69,7 +69,7 @@ struct cRegisterGenStatic : cClassRegistration {
 };
 
 inline cRegisterGenStatic::cRegisterGenStatic()
-    : cClassRegistration((char *)"cGeneralStatic")
+    : cClassRegistration("cGeneralStatic")
 {
 }
 
@@ -79,7 +79,7 @@ struct cRegisterMergedGenStatic : cClassRegistration {
 };
 
 inline cRegisterMergedGenStatic::cRegisterMergedGenStatic()
-    : cClassRegistration((char *)"cMergedGeneralStatic")
+    : cClassRegistration("cMergedGeneralStatic")
 {
 }
 
@@ -103,8 +103,7 @@ cGeneralStatic::cGeneralStatic(eObjType type, sInitGeneralStatic *init)
 void *cRegisterGenStatic::MakeGameObj(int version, void *initData)
 {
     sInitGeneralStatic *init = (sInitGeneralStatic *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cGeneralStatic(9, init);
 }
 
@@ -113,7 +112,6 @@ void *cRegisterGenStatic::MakeGameObj(int version, void *initData)
 void *cRegisterMergedGenStatic::MakeGameObj(int version, void *initData)
 {
     sInitGeneralStatic *init = (sInitGeneralStatic *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cGeneralStatic(9, init);
 }

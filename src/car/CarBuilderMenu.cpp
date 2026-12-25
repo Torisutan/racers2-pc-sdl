@@ -22,7 +22,7 @@ sInitScrollingMenuTier CarBuilderMenuTiers[12] =   // 0x00545b70
 };
 int NumCarBuilderMenuTiers = sizeof(CarBuilderMenuTiers) / sizeof(CarBuilderMenuTiers[0]);   // 0x00545c30
 
-char *BrickTypeIconFileNames[6] =   // 0x00545c34
+const char *BrickTypeIconFileNames[6] =   // 0x00545c34
 {
     "Game Data\\Frontend\\Car Builder Bits\\Meshes for headers\\car icon.MD2",
     "Game Data\\Frontend\\Car Builder Bits\\square brick logo PC.tga",

@@ -46,7 +46,7 @@ LR2_CHECK(sizeof(cMechAIObject) == 0x2e0);
 // cRegisterMechAIObject — object-registry factory for cMechAIObject (PS2 cRegisterMechAIObject, Mech AI.cpp).
 #include "ClassRegistration.h"
 struct cRegisterMechAIObject : cClassRegistration {
-    cRegisterMechAIObject() : cClassRegistration((char *)"cMechAIObject") {}
+    cRegisterMechAIObject() : cClassRegistration("cMechAIObject") {}
     void *MakeGameObj(int version, void *initData);   // 0x004598e0  new(0x2e0) + cMechAIObject ctor
 };
 

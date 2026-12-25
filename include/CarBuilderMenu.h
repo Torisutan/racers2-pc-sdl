@@ -7,7 +7,7 @@
 
 extern sInitScrollingMenuTier CarBuilderMenuTiers[12];                    // 0x00545b70
 extern int                    NumCarBuilderMenuTiers;                     // 0x00545c30
-extern char                  *BrickTypeIconFileNames[6];                  // 0x00545c34
+extern const char                *BrickTypeIconFileNames[6];                  // 0x00545c34
 extern cScrollingMenu::sInitScrollingMenuItem CarBuilderMenuItems[13];    // 0x00545c50
 extern int                    NumCarBuilderMenuItems;                     // 0x00545fc4
 

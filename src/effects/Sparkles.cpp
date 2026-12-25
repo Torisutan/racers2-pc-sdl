@@ -56,7 +56,7 @@ int cEffectSparkles::Update()
 void cEffectSparkles::Render()
 {
     if (count > 0)
-        gpRenderer->device->DrawBatch(4, 0, this, 0);
+        gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, 0);
 }
 
 

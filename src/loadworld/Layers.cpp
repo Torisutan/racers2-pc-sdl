@@ -3,11 +3,10 @@
 #include "LoadWorld.h"   // cLayerManager, cLayerMask, String24
 #include "MathsConstants.h"   // its 2*PI is set up at 0x004e64d0
 #include <string.h>
-#pragma intrinsic(strcmp, memcpy)
 
 // cRegisterLayerManager::cRegisterLayerManager()  (OG 0x004e64f0) -- puts the class in the registry.
 inline cRegisterLayerManager::cRegisterLayerManager()
-    : cClassRegistration((char *)"cLayerManager")
+    : cClassRegistration("cLayerManager")
 {
 }
 

@@ -28,7 +28,7 @@ void cWorld::InitialiseObject()
         static sInitCObject *buffer = (sInitCObject *)cMemorySystem::GetMemorySys()->GetMemoryHigh(
             0x20000, "Load Temp Buffer this memory can be reclaimed with double ended memory system");
         file.Read(buffer, size, 1);
-        unsigned char layer = buffer->control.m_layer;
+        unsigned char layer = buffer->GetLayer();
         if (layer != 0xff)
             g_classRegister.ObjectFactory(header.m_className, size, buffer, 1);
     }

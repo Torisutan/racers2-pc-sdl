@@ -8,11 +8,9 @@
 // strcmp used as an MSVC intrinsic (inline 2-bytes-at-a-time compare), as the OG emits it inside
 // the GetString(String24&) binary search.
 #include <string.h>
-#pragma intrinsic(strcmp)
 
 // strcpy/strcat as MSVC intrinsics (inline repne-scasb strlen + rep-movs), as SetFileExtension emits
 // them; sprintf is the out-of-line CRT call (FUN_00519f9f).
-#pragma intrinsic(strcpy, strcat)
 #include <stdio.h>
 
 // cLocalisationStringsManager()  (OG FUN_004b7550, 0x004b7550; PS2 0x2e7f50)

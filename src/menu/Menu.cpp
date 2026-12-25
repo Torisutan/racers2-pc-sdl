@@ -72,8 +72,6 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "LeagueTracks.h"      // cLeagueTracks (ctor 0x00416b20)
 #include "SecondaryControls.h"  // cSecondaryControls::AreControllersPresent
 
-void operator delete(void *p);          // FUN_004a41b0
-void *operator new(unsigned int n);     // FUN_004a4190
 
 // (The old sMenuSecSub view of g_secondaryManager->m_menuBox is gone: 0x004194f0 is cMenuBoxManager::End and
 //  0x004194c0 cMenuBoxManager::Begin -- include/MenuBox.h -- both called on the typed member now.)
@@ -842,14 +840,14 @@ void cMenuManager::SetWaitForKeyPress(int p2)
 // manager's secondary font (+4), every other tab gets the primary font (+8). Skip empty tab slots.
 void cMenuManager::FixUpFonts()
 {
-    void *fontA = (void *)((int *)gTheGameManager.m_fontMgr)[2];   // +8 (primary)
-    void *fontB = (void *)((int *)gTheGameManager.m_fontMgr)[1];   // +4 (tab 6)
+    cFont *fontA = gTheGameManager.m_fontMgr->m_fonts[2];   // +8 (primary)
+    cFont *fontB = gTheGameManager.m_fontMgr->m_fonts[1];   // +4 (tab 6)
     int i = 0;
     do {
-        void *font = (i == 6) ? fontB : fontA;
+        cFont *font = (i == 6) ? fontB : fontA;
         cTextString *tab = m_text[i];
         if (tab != 0)
-            tab->SetFont(*(cFont *)font);
+            tab->SetFont(*font);
         i++;
     } while (i < 0xe);
 }
@@ -2217,7 +2215,7 @@ void cMenuManager::SetMenuClipWindow(const sPoint &mn, const sPoint &mx)
     for (int i = 0; i < 8; i++)
         m_text[i]->SetClipWindow(mn, mx);
 
-    for (i = 0; i < 0x12; i++) {
+    for (int i = 0; i < 0x12; i++) {
         cMenuItem *it = m_items[i];
         if (it != 0 &&
             it->enabled != 0 &&
@@ -2813,7 +2811,6 @@ int cMenuManager::UpdateLeftRightMenuItems(const sEdgeControlData &edge, int &fl
     int ret = 0;
     int result;
     int id = m_stack[m_depth - 1].item;
-    cMenuItem **p;
     int i;
 
     flagOut = 0;

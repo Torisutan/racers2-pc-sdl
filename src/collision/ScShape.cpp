@@ -6,7 +6,6 @@
 #include "ScSphere.h"
 #include "MathsConstants.h"
 #include "ScSphereCopy.h"
-extern void operator delete(void *p);   // 0x004a41b0 engine op-delete
 
 // [inferred] PC clears the binary32 sign bit; PAL uses the scalar ABS operation.
 static inline float ShapeAbs(float value)

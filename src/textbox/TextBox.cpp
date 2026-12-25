@@ -112,7 +112,7 @@ void cTextBox::ShutDownObject()
     for (int i = 3; i >= 0; i--)
         if (m_strings[i]) { m_strings[i]->Free(); m_strings[i] = 0; }
     if (m_extraString) { m_extraString->Free(); m_extraString = 0; }
-    for (i = 10; i >= 0; i--)
+    for (int i = 10; i >= 0; i--)
         if (m_overlays[i]) { m_overlays[i]->Free(); m_overlays[i] = 0; }
     cObject::ShutDownObject();
 }
@@ -162,7 +162,7 @@ void cTextBox::End()
     for (int i = 3; i >= 0; i--)
         if (m_strings[i]) { m_strings[i]->Free(); m_strings[i] = 0; }
     if (m_extraString) { m_extraString->Free(); m_extraString = 0; }
-    for (i = 10; i >= 0; i--)
+    for (int i = 10; i >= 0; i--)
         if (m_overlays[i]) { m_overlays[i]->Free(); m_overlays[i] = 0; }
 }
 
@@ -487,8 +487,7 @@ float cTextBox::SplitUpText(unsigned short *text, const sPoint &size)
 }
 
 #include <stdio.h>
-extern void *operator new(unsigned int size);                      // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; }     // placement new
+#include <new>
 
 // The runtime-filled .data owner-name buffer at 0x00553888 — NOT a string literal. The same buffer is passed
 // by cCheckPointSupervisor::InitialiseObject 0x004bc050 and the two Race*.cpp InitialiseObjects.

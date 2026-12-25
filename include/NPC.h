@@ -10,8 +10,8 @@
 // (PS2 0x277eb0) loops `count` sounds, formats the sound name from +4 and the .vag path from +8.
 struct sJibberInfo {
     int   count;      // +0x00
-    char *fmtName;    // +0x04  sound-name stem ("%s%d" with the 1-based index)
-    char *altName;    // +0x08  .vag path stem
+    const char *fmtName;    // +0x04  sound-name stem ("%s%d" with the 1-based index)
+    const char *altName;    // +0x08  .vag path stem
 };
 extern sJibberInfo gJibberInfo[6];   // 0x005436e0  [LR2.MAP `JibberInfo`]
 
@@ -24,7 +24,7 @@ struct sNPCInfo {
     int   field_00;   // +0x00  [inferred]
     int   field_04;   // +0x04  [inferred] (-1 on some NPCs)
     int   jibberBit;  // +0x08  jibber category bit (-1 = none)
-    char *name;       // +0x0c  [inferred] lower-case NPC name ("sparky", "pippin", ...)
+    const char *name;       // +0x0c  [inferred] lower-case NPC name ("sparky", "pippin", ...)
     int   field_10;   // +0x10  [inferred]
 };
 LR2_CHECK(sizeof(sNPCInfo) == 0x14);

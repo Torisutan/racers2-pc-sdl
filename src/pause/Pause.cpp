@@ -26,8 +26,8 @@
 // the global pause-mode object: a cObject of type 9 with no physics body, every own field cleared and the
 // time block disarmed (-1.0f). The OG builds the by-value eObjType straight in the outgoing slot
 // (`push ecx / mov ecx,esp / push 9 / call eObjType::eObjType`).
-cPauseMode::cPauseMode(sInitCObject *init)
-    : cObject(9, init, 0),
+cPauseMode::cPauseMode(sInitCObject init)
+    : cObject(9, &init, 0),
       m_active(0), m_pauseRequest(0), m_unpauseRequest(0), m_pausingObj(0), m_restoreSounds(0), m_lastTime(0), m_timeBlock(-1.0f), m_controller(0)
 {
 }
@@ -36,7 +36,7 @@ cPauseMode::cPauseMode(sInitCObject *init)
 // 0x004bb660 (construct 0x004bb670 + atexit registration 0x004bb6d0 of the teardown 0x004bb6e0). The descriptor:
 // ctl 10, name `Global Pause Mode` (0x0054a3c8), no owner ("" @0x00553888) -- the owner temporary is built first.
 #include "InitCObject.h"
-cPauseMode g_pauseMode(&sInitCObject(10, String24("Global Pause Mode"), String24("")));   // 0x00679f88
+cPauseMode g_pauseMode(sInitCObject(10, String24("Global Pause Mode"), String24("")));   // 0x00679f88
 
 // cPauseMode::RegisterPMController(cPauseModeController*) (PC 0x004bb740).
 void cPauseMode::RegisterPMController(cPauseModeController *c)

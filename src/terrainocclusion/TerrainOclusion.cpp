@@ -21,7 +21,6 @@
 #include "File.h"
 #include "MathsConstants.h"
 
-extern void operator delete(void *p);   // 0x004a41b0
 
 // The static singleton pointer (LR2.MAP .sbss, this compiland); the dtor below clears it.
 cOcclusionDeterminer *cOcclusionDeterminer::pOcclusionDeter;   // 0x0067bafc

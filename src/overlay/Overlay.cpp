@@ -29,11 +29,10 @@
 // cOverlayManager singleton (object at 0x655228); its UpdateOverlayLists re-buckets an overlay by layer.
 // cOverlayManager is the spine definition in Overlay.h (included above); its method bodies are below.
 
-cOverlayManager gOverlayManager(&sInitCObject(11, String24("Global Overlay Manager"), String24("")));   // 0x00655228
+cOverlayManager gOverlayManager(sInitCObject(11, String24("Global Overlay Manager"), String24("")));   // 0x00655228
 
 
 
-#pragma intrinsic(fabs)
 
 // vtable-view for cTextString's slot-0 virtual, which recomputes the cached string width (@+0x250).
 // Slot 1 (+0x4) added 2026-08-13 for cOverlayManager::UpdateObject, which ticks every live text string.
@@ -165,8 +164,8 @@ void cOverlay::SetClipWindow(const sPoint &mn, const sPoint &mx)           // FU
 // cOverlayManager::cOverlayManager(sInitCObject*)  (OG 0x004b30c0, 0x25b; PS2 0x0022db40). The 300 overlays and
 // 200 text strings run their inline ctors; then each pool is threaded into its free list (node i holds item i
 // and points at node i+1, the last node ends the list) and the 16 layer heads start empty.
-cOverlayManager::cOverlayManager(sInitCObject *init)
-    : cObject(9, init, 0), numLayersOnTop(0), field_24944(1), locMgr(0), specialMgr(0)
+cOverlayManager::cOverlayManager(sInitCObject init)
+    : cObject(9, &init, 0), numLayersOnTop(0), field_24944(1), locMgr(0), specialMgr(0)
 {
     int i;
     sOverlayNode *node = overlayNodes;

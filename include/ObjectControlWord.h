@@ -7,25 +7,46 @@
 struct cObjectControl {
     // Bit layout from the ctor (PC 0x00404150, PS2 0x002172b0), which stores every field in this order. Field names
     // [inferred].
-    union {
-        unsigned int m_flags;              // +0x00  the packed word
-        struct {
-            unsigned int active : 1;
-            unsigned int flag1 : 1;
-            unsigned int sleepUpdate : 1;
-            unsigned int sleepRender : 1;
-            unsigned int editorSleepAll : 1;
-            unsigned int layer : 8;
-            unsigned int flags13_20 : 8;
-            unsigned int flag21 : 1;
-            unsigned int flag22 : 1;
-            unsigned int flag23 : 1;
-            unsigned int flag24 : 1;
-            unsigned int flag25 : 1;
-            unsigned int flags26_27 : 2;
-            unsigned int flags28_31 : 4;
-        };
-    };
+    unsigned int active : 1;
+    unsigned int flag1 : 1;
+    unsigned int sleepUpdate : 1;
+    unsigned int sleepRender : 1;
+    unsigned int editorSleepAll : 1;
+    unsigned int layer : 8;
+    unsigned int flags13_20 : 8;
+    unsigned int flag21 : 1;
+    unsigned int flag22 : 1;
+    unsigned int flag23 : 1;
+    unsigned int flag24 : 1;
+    unsigned int flag25 : 1;
+    unsigned int flags26_27 : 2;
+    unsigned int flags28_31 : 4;
+
+    // The fields as one number, as the descriptors in the program and in the world files hold them: bit 0 is `active`,
+    // whatever way the compiler lays out bit fields.
+    unsigned int GetWord() const
+    {
+        return active | flag1 << 1 | sleepUpdate << 2 | sleepRender << 3 | editorSleepAll << 4 | layer << 5 | flags13_20 << 13 |
+               flag21 << 21 | flag22 << 22 | flag23 << 23 | flag24 << 24 | flag25 << 25 | flags26_27 << 26 |
+               (unsigned int)flags28_31 << 28;
+    }
+    void SetWord(unsigned int word)
+    {
+        active = word;
+        flag1 = word >> 1;
+        sleepUpdate = word >> 2;
+        sleepRender = word >> 3;
+        editorSleepAll = word >> 4;
+        layer = word >> 5;
+        flags13_20 = word >> 13;
+        flag21 = word >> 21;
+        flag22 = word >> 22;
+        flag23 = word >> 23;
+        flag24 = word >> 24;
+        flag25 = word >> 25;
+        flags26_27 = word >> 26;
+        flags28_31 = word >> 28;
+    }
 
     // Body: ObjectControlInline.h. The PS2 callers give only the first one or two arguments; cObject::cObject 0x004a2e20
     // gives none for its two words (PS2 0x00215d50 has the constructor expanded there twice, every field 0).

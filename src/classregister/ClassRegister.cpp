@@ -13,7 +13,7 @@
 #include "MathsConstants.h"
 #include <string.h>              // _stricmp
 
-inline void *operator new(unsigned int, void *p) { return p; }   // placement new
+#include <new>
 
 cClassRegister g_classRegister;   // 0x0067a1cc
 
@@ -88,25 +88,12 @@ cClassRegistration *cClassRegister::GetClassRegistration(const String24 &name)
 // beats placement new, which always carries a null test.**
 // 30.11.2026: m_name is now a real String24 member and the class is polymorphic, so the compiler emits the
 // member default ctor, then the vptr store, then this body -- the OG's order, with no hand-written store.
-cClassRegistration::cClassRegistration(char *name)
+cClassRegistration::cClassRegistration(const char *name)
 {
     m_name = String24(name);
 
     g_classRegister.Register(this);
 }
-
-// Slot-1 view of a cClassRegistration for ObjectFactory's dispatch. The canonical type
-// (include/ClassRegistration.h) models the vtable as an explicit `int m_vt` member rather than a vptr,
-// so the virtual call is reached HERE by cast. NOT named cClassRegistration -- that would shadow the
-// canonical type. SLOT INDEX IS READ FROM THE BYTES: `mov edx,[eax]` / `call [edx+4]` is slot 1, so
-// slot 0 is something else and is left unnamed rather than guessed.
-// NB include/Snow.h models cRegisterWorldSnow::MakeGameObj as its FIRST virtual (slot 0). That view is
-// declaration-only and nothing dispatches through it, so it is not a live defect -- but the two models
-// disagree, and THIS one is the one the bytes pin. Flagged, not "fixed".
-struct cClassRegistrationSlot1 {
-    virtual void v0();
-    virtual void *MakeGameObj(int type, void *data);   // slot 1 (vtable +0x04)
-};
 
 extern void Fatal(const char *fmt, ...);   // 0x004ab2a0 (Debug Handling.cpp; byte-DONE)
 
@@ -122,7 +109,7 @@ void *cClassRegister::ObjectFactory(const String24 &name, int type, void *data, 
 {
     cClassRegistration *reg = g_classRegister.GetClassRegistration(name);
     if (reg != 0)
-        return ((cClassRegistrationSlot1 *)reg)->MakeGameObj(type, data);
+        return reg->MakeGameObj(type, data);
     if (flag != 0)
         Fatal("Unknown object class name '%s'", &name);
     return 0;

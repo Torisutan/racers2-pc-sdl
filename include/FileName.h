@@ -35,7 +35,7 @@ struct sFileName {
     void MakeNamePermanent();              // LR2.MAP, unused; return type [inferred]
     int  IsTemporary() const;              // LR2.MAP, unused; return type [inferred]
     void ConvertToUpperCase();             // LR2.MAP, unused; return type [inferred]
-    void SetName(char *s);                 // FUN_004a23e0  zero + copy s [declared-only; not reconstructed]
+    void SetName(const char *s);               // FUN_004a23e0  zero + copy s [declared-only; not reconstructed]
 };
 
 // sDirectoryName — a fixed 128-byte directory-path holder, the sibling of sFileName (identical layout;

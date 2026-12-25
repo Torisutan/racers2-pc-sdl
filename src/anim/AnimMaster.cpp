@@ -8,7 +8,6 @@
 #include "String24.h"     // String24(const char*) 0x004a2130
 #include <string.h>       // strlen / strcpy (inlined repne scasb / rep movs)
 
-extern void *operator new(unsigned int size);                  // 0x004a4190
 
 // cAnimMaster::InitialiseObject()  (OG 0x004c5230, 0xa5; PS2 InitialiseObject__11cAnimMasterFv, slot 4) --
 // base-init, read the anim count from the owner (@+0x5c ->+0x190), reserve the QSpace buffer (count<<4), build
@@ -267,7 +266,7 @@ void cAnimMaster::SetManualBlend(float blend)
 // as `push 0x3f800000` twice, i.e. immediates, not pooled constants.
 // The slot player is READ BEFORE the call that produces the id, which is why Elem(slot) is a local
 // evaluated first rather than inlined into the Activate call.
-void cAnimMaster::InitAnimIntoSlot(char *name, int slot)
+void cAnimMaster::InitAnimIntoSlot(const char *name, int slot)
 {
     cAnimPlayer *player = Elem(slot);
     int animId = FindAnimationID(name, 1);
@@ -298,7 +297,7 @@ void cAnimMaster::InitAnimIDIntoSlot(int animId, int slot)
 // The comparison is String24::operator==, DEFINED INLINE in include/String24.h precisely because every PC
 // use site inlines it; that body's `o.d[i] != d[i]` operand order is what puts the copy's char in dl and
 // the table entry's in memory, so the entry must be the LEFT operand here.
-int cAnimMaster::FindAnimationID(char *name, int flag)
+int cAnimMaster::FindAnimationID(const char *name, int flag)
 {
     String24 want(name);
     int count = m_numAnims;

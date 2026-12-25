@@ -242,14 +242,13 @@ void cLegoBergRacer::ShutdownFootsteps()
 // that sequence, which is scheduling, not source.
 // ---------------------------------------------------------------------------------------------------
 // cLegoBergRacer::InitialiseObject() support.
-extern void *operator new(unsigned int size);   // 0x004a4190 (engine op-new wrapper), per this repo's
                                                 // standing convention -- see include/CollisionSystem.h
 #include "Models.h"           // cModel (m_boundingBox +0x14, m_shadowInfo +0x28)
 #include "ShadowInfo.h"       // sShadowInfo::SetDimensions 0x004c75d0 / SetNoOffset 0x004c7700 (PS2-attested)
 #include "CollisionSystem.h"  // cCollisionSystem::EnableCollisions 0x004b9850 (static)
 
 // cLegoBergRacer::InitialiseObject()  (OG 0x0043e100, 0x222 bytes; PS2 0x00360210) -- statement shape
-// from the PS2 twin. On the first call (m_State.m_flags bit 0x800000 clear) create the berg skeleton, flag it
+// from the PS2 twin. On the first call (m_State.GetWord() bit 0x800000 clear) create the berg skeleton, flag it
 // persistent, back-link the racer and set the footstep sound up; then initialise it (cObject slot 4),
 // adopt it as the current mobile and -- only when just created -- make it shadowable and size its shadow.
 // Copy the physics group and collision flags across, name the AI object, resolve IDLE_LOOP / RUN_LOOP into
@@ -278,7 +277,7 @@ void cLegoBergRacer::InitialiseObject()
     }
 
     m_skeleton->m_physGroup = m_i60;
-    // The OG forms &m_State.m_flags first (`add eax,8`) and edits through it -- the codegen of an inline
+    // The OG forms &m_State.GetWord() first (`add eax,8`) and edits through it -- the codegen of an inline
     // cObjectControl member (LR2.MAP: Object Control.cpp) on the word; a reference
     // stands in for it. PS2 mask = the 8-bit field at bits 13..20 := 6.
     m_skeleton->m_State.SetFlags13_20(6);
@@ -488,7 +487,7 @@ void cLegoBergRacer::SetupFootsteps()
 
     sfx->SfxAddSound(&BergSound1, m_skeleton, 0);
 
-    fs->sounds[0] = sfx->SfxGetSound(m_skeleton, &String24("Thud"));
+    fs->sounds[0] = sfx->SfxGetSound(m_skeleton, "Thud");
     fs->m_08 = 1;
 
     fs->sounds[0]->SetVol(0.5f, 0.5f);

@@ -2,7 +2,6 @@
 
 #include "ClassRegistration.h"   // cClassRegistration + m_vt (0x004bd200, DONE)
 
-void operator delete(void *p);                    // 0x004a41b0 (DONE in src/memory/Memory.cpp)
 
 #include "Spline.h"
 #include "PrimitiveBuffer.h"   // cPrimitiveBuffer::nextIndex (MakeModel index writes)
@@ -35,22 +34,20 @@ struct cRegisterSpline : cClassRegistration {
 // src/splineskeleton/SplineSkeleton.cpp:162-170 (cRegisterSplineSkeleton / RegisterSplineSkeleton).
 
 inline cRegisterSpline::cRegisterSpline()
-    : cClassRegistration((char *)"cSpline")
+    : cClassRegistration("cSpline")
 {
 }
 
 cRegisterSpline RegisterSpline;                   // 0x0067b7a8 (MAP 23694 .bss RegisterSpline, sz 0x1c)
 cClassRegistration *pRegisterSpline = &RegisterSpline;   // 0x0054ab28
 
-void *operator new(unsigned int size);            // engine op-new (0x004a4190)
 
 // cRegisterSpline::MakeGameObj(int, void *)  (PC 0x004d0b90, PAL 0x0021c820). Bit 2 of the control word is
 // forced on for every spline.
 void *cRegisterSpline::MakeGameObj(int version, void *initData)
 {
     sInitSpline *init = (sInitSpline *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cSpline(init);
 }
 
@@ -91,7 +88,8 @@ cSpline::cSpline(sInitSpline *init)
     if (cApplication::GetApp()->IsEditor()) {
         if (m_numSections < 2)
             Fatal("Not enough control points");
-        CreateRenderObject(DummyFilename, &Vector(0.0f, 0.0f, 0.0f), &DefaultOrientation, 1);
+        const Vector origin(0.0f, 0.0f, 0.0f);
+        CreateRenderObject(DummyFilename, &origin, &DefaultOrientation, 1);
         m_model = new cModel;
         MakeModel(m_model);
         m_renderObject->m_model = m_model;
@@ -273,6 +271,8 @@ static inline void AddBlend(cTextureBlends &blends, int mapType, int texture, in
 
 // cSpline::MakeModel(cModel *) -- PC 0x004d2670, PS2 0x0021bfb0. The preview model: group 0 is a tube with eight sides
 // around the spline, group 1 a line strip from every section to the end of its second vector.
+static inline unsigned short Index(int index) { return (unsigned short)index; }   // [ours] of a vertex
+
 void cSpline::MakeModel(cModel *pModel)
 {
     if (m_numSections < 2)
@@ -313,15 +313,15 @@ void cSpline::MakeModel(cModel *pModel)
             numQuads--;
         for (k = 0; k < numQuads; k++) {
             unsigned short indices[12] = {
-                k * 8 + 2, k * 8 + 8, k * 8 + 6, k * 8 + 6, k * 8 + 8, k * 8 + 12,
-                k * 8 + 3, k * 8 + 7, k * 8 + 9, k * 8 + 9, k * 8 + 7, k * 8 + 13
+                Index(k * 8 + 2), Index(k * 8 + 8), Index(k * 8 + 6), Index(k * 8 + 6), Index(k * 8 + 8), Index(k * 8 + 12),
+                Index(k * 8 + 3), Index(k * 8 + 7), Index(k * 8 + 9), Index(k * 8 + 9), Index(k * 8 + 7), Index(k * 8 + 13)
             };
             RenderGroup(pModel, 0, 0).GetPrimitiveBuffer()->AddIndices(indices, 12);
         }
         if (m_closed) {
             unsigned short indices[12] = {
-                k * 8 + 2, 0, k * 8 + 6, k * 8 + 6, 0, 4,
-                k * 8 + 3, k * 8 + 7, 1, 1, k * 8 + 7, 5
+                Index(k * 8 + 2), 0, Index(k * 8 + 6), Index(k * 8 + 6), 0, 4,
+                Index(k * 8 + 3), Index(k * 8 + 7), 1, 1, Index(k * 8 + 7), 5
             };
             RenderGroup(pModel, 0, 0).GetPrimitiveBuffer()->AddIndices(indices, 12);
         }
@@ -354,7 +354,7 @@ void cSpline::MakeModel(cModel *pModel)
     line.SetPrimitiveBuffer(gpRenderer->CreatePrimitiveBuffer((ePrimitiveType)3, line.GetNumIndices((ePrimitiveType)3)));
     if (line.GetPrimitiveBuffer()->Open(0, 0, 1) == 1) {
         for (k = 0; k < m_numSections; k++) {
-            unsigned short indices[2] = { k * 2, k * 2 + 1 };
+            unsigned short indices[2] = { Index(k * 2), Index(k * 2 + 1) };
             line.GetPrimitiveBuffer()->AddIndices(indices, 2);
         }
         line.GetPrimitiveBuffer()->Close(1, 1);

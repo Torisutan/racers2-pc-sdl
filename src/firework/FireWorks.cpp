@@ -34,6 +34,7 @@
 // PERMUTATION, so every `(*p)->X()` call site kept its slot index, which is exactly why every one of
 // these functions byte-matched while carrying the wrong name.**
 struct cFireWork {
+    virtual ~cFireWork() {}
     virtual void Initialise();      // vtable[0] 0x00474350  (PS2 Initialise__9cFireWorkFv, 0xd44)
     virtual int  Update();          // vtable[1] 0x00474e70  (PS2 Update__9cFireWorkFv, 0xe90)
     virtual void Render();          // vtable[2] 0x004758d0  (PS2 Render__9cFireWorkFv, 0x58)
@@ -54,7 +55,7 @@ struct cFireWork {
     // DESCENDING order 0x4c,0x48,0x44,0x40,0x3c. **THE ARRAY SPELLING AND THE NAME ARE OURS** -- five
     // separate int members would be codegen-identical, so the byte match does NOT attest that this is one
     // array. What IS attested: the extent, the element width, and that all five are StopSound arguments.
-    int   m_sounds[5];           // +0x3c  (role: sound handles; name ours)
+    cSoundEffect *m_sounds[5];           // +0x3c  (role: sound handles; name ours)
     cParticle *m_trail[256];     // +0x50 .. +0x44f  (object is 0x470)
     // +0x450 the 0x14-byte cTextureRect every trail particle receives at +0x20 (GetParticles copies it WHOLE;
     // Initialise builds it as {ember texture, 0, 1, 1, 0}). Its default constructor zeroes the handle.
@@ -124,7 +125,7 @@ void cFireWork::Render()
     if (m_trail[0] != 0) {
         // NAMED LOCAL (see Geyser.cpp): a nested call lets MSVC hoist the device/vtable load above the helper.
         int v = gpRenderer->GetZOrder(&m_pos);
-        gpRenderer->AddSorted(4, 0, this, v);
+        gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, v);
     }
 }
 
@@ -146,11 +147,11 @@ void cFireWork::Shutdown()
 {
     cParticle **p = m_trail;
     cSoundInterface *snd = cSoundInterface::GetSoundSystem(1);
-    snd->SfxRemoveSound((cSoundEffect *)m_sounds[4]);
-    snd->SfxRemoveSound((cSoundEffect *)m_sounds[3]);
-    snd->SfxRemoveSound((cSoundEffect *)m_sounds[2]);
-    snd->SfxRemoveSound((cSoundEffect *)m_sounds[1]);
-    snd->SfxRemoveSound((cSoundEffect *)m_sounds[0]);
+    snd->SfxRemoveSound(m_sounds[4]);
+    snd->SfxRemoveSound(m_sounds[3]);
+    snd->SfxRemoveSound(m_sounds[2]);
+    snd->SfxRemoveSound(m_sounds[1]);
+    snd->SfxRemoveSound(m_sounds[0]);
 
     int n = 256;
     do {
@@ -240,14 +241,9 @@ cFireWorkManager::~cFireWorkManager()
 // prologue while the OG defers it (2-instruction scheduling; the storeless siblings byte-match).
 void cFireWorkManager::Initialise()
 {
-    cFireWork **p = m_fireworks;
-    ((int *)p)[4] = 0;          // m_running @ this+0x10, stored via the walk pointer (esi) so MSVC reuses one reg
-    int i = 4;
-    do {
-        (*p)->Initialise();
-        p++;
-        i--;
-    } while (i != 0);
+    m_running = 0;
+    for (int i = 0; i < 4; i++)
+        m_fireworks[i]->Initialise();
 }
 
 // 0x00475ad0 -- Shutdown() each firework.  (RENAMED FROM Update IN 38j; slot index unchanged, so the
@@ -384,8 +380,8 @@ int cFireWork::Update()
             m_colour = cBGRA(0x40, 0x40, 0xc0, 0xff);
             break;
         }
-        ((cSoundEffect *)m_sounds[0])->StartSound();
-        ((cSoundEffect *)m_sounds[1])->StartSound();
+        m_sounds[0]->StartSound();
+        m_sounds[1]->StartSound();
         m_rocketPos = m_pos;
         m_rocketVel = speed;
         m_active++;
@@ -403,19 +399,19 @@ int cFireWork::Update()
     case 4:
         switch (m_f2c) {
         case 1:
-            ((cSoundEffect *)m_sounds[2])->StartSound();
-            ((cSoundEffect *)m_sounds[3])->StartSound();
+            m_sounds[2]->StartSound();
+            m_sounds[3]->StartSound();
             m_f2c = 2;
             gTheGameManager.m_effectsMgr->explosion->InitiateHotFragments(m_rocketPos, 4.0f, 12.0f, 0x200, m_colour, 3.0f);
             m_active = 1;
             break;
         case 2:
-            ((cSoundEffect *)m_sounds[3])->StartSound();
+            m_sounds[3]->StartSound();
             m_f30 = 1;
             m_f2c = 0;
             goto explode;
         case 0:
-            ((cSoundEffect *)m_sounds[2])->StartSound();
+            m_sounds[2]->StartSound();
             m_f30 = 0;
             m_f2c = 1;
         explode: {
@@ -485,16 +481,16 @@ int cFireWork::Update()
             trail.z += z;
             trail += way;
         }
-        ((cSoundEffect *)m_sounds[0])->SetPosition(m_rocketPos.x, m_rocketPos.y, m_rocketPos.z);
-        ((cSoundEffect *)m_sounds[1])->SetPosition(m_rocketPos.x, m_rocketPos.y, m_rocketPos.z);
-        ((cSoundEffect *)m_sounds[2])->SetPosition(m_pos.x, m_pos.y, m_pos.z);
-        ((cSoundEffect *)m_sounds[3])->SetPosition(m_pos.x, m_pos.y, m_pos.z);
-        ((cSoundEffect *)m_sounds[4])->SetPosition(m_pos.x, m_pos.y, m_pos.z);
-        ((cSoundEffect *)m_sounds[0])->SetVelocity(m_rocketVel.x, m_rocketVel.y, m_rocketVel.z);
-        ((cSoundEffect *)m_sounds[1])->SetVelocity(m_rocketVel.x, m_rocketVel.y, m_rocketVel.z);
-        ((cSoundEffect *)m_sounds[2])->SetVelocity(0.0f, 0.0f, 0.0f);
-        ((cSoundEffect *)m_sounds[3])->SetVelocity(0.0f, 0.0f, 0.0f);
-        ((cSoundEffect *)m_sounds[4])->SetVelocity(0.0f, 0.0f, 0.0f);
+        m_sounds[0]->SetPosition(m_rocketPos.x, m_rocketPos.y, m_rocketPos.z);
+        m_sounds[1]->SetPosition(m_rocketPos.x, m_rocketPos.y, m_rocketPos.z);
+        m_sounds[2]->SetPosition(m_pos.x, m_pos.y, m_pos.z);
+        m_sounds[3]->SetPosition(m_pos.x, m_pos.y, m_pos.z);
+        m_sounds[4]->SetPosition(m_pos.x, m_pos.y, m_pos.z);
+        m_sounds[0]->SetVelocity(m_rocketVel.x, m_rocketVel.y, m_rocketVel.z);
+        m_sounds[1]->SetVelocity(m_rocketVel.x, m_rocketVel.y, m_rocketVel.z);
+        m_sounds[2]->SetVelocity(0.0f, 0.0f, 0.0f);
+        m_sounds[3]->SetVelocity(0.0f, 0.0f, 0.0f);
+        m_sounds[4]->SetVelocity(0.0f, 0.0f, 0.0f);
     }
 
     for (i = 0; i < 256; i++) {
@@ -568,7 +564,7 @@ int cFireWork::Update()
                             particle->m_f54 = 2.0f;
                             particle->m_live++;
                             if (i & 1)
-                                ((cSoundEffect *)m_sounds[4])->StartSound();
+                                m_sounds[4]->StartSound();
                             gTheGameManager.m_effectsMgr->dustPuffs->MakeDustParticle(particle->m_pos, cBGRA(0x40, 0x40, 0x40, 0x40), 1.0f, 1.0f);
                         } else {
                             particle->m_live = 0;
@@ -770,7 +766,6 @@ void *cRegisterFireWork::MakeGameObj(int version, void *initData)
 #include "FileName.h"   // String24 (+0x00/+0x18/+0xb0 of the descriptor) and sFileName (+0x30)
 
 #include <string.h>
-#pragma intrinsic(memset)
 
 #include "InitSoundEffect.h"   // sInitSoundEffect (LR2.MAP SfxAddSound(sInitSoundEffect*,void*,unsigned int);
                                // PAL ctor 0x002f2210) -- was a TU-local copy until 2026-12-10
@@ -830,39 +825,39 @@ void cFireWork::Initialise()
     cSoundEffect *h;
 
     h = sfx->SfxGetSound(this, &launchName);
-    m_sounds[0] = (int)h;
+    m_sounds[0] = h;
     h->SetVol(1.0f, 1.0f);
-    ((cSoundEffect *)m_sounds[0])->SetPitch(1.0f);
-    ((cSoundEffect *)m_sounds[0])->SetFlags(0x80);
-    ((cSoundEffect *)m_sounds[0])->SetDirection(1.0f, 0.0f, 0.0f);
+    m_sounds[0]->SetPitch(1.0f);
+    m_sounds[0]->SetFlags(0x80);
+    m_sounds[0]->SetDirection(1.0f, 0.0f, 0.0f);
 
     h = sfx->SfxGetSound(this, &squealName);
-    m_sounds[1] = (int)h;
+    m_sounds[1] = h;
     h->SetVol(1.0f, 1.0f);
-    ((cSoundEffect *)m_sounds[1])->SetPitch(1.0f);
-    ((cSoundEffect *)m_sounds[1])->SetFlags(0x80);
-    ((cSoundEffect *)m_sounds[1])->SetDirection(1.0f, 0.0f, 0.0f);
+    m_sounds[1]->SetPitch(1.0f);
+    m_sounds[1]->SetFlags(0x80);
+    m_sounds[1]->SetDirection(1.0f, 0.0f, 0.0f);
 
     h = sfx->SfxGetSound(this, &explode1Name);
-    m_sounds[2] = (int)h;
+    m_sounds[2] = h;
     h->SetVol(1.0f, 1.0f);
-    ((cSoundEffect *)m_sounds[2])->SetPitch(1.0f);
-    ((cSoundEffect *)m_sounds[2])->SetFlags(0x80);
-    ((cSoundEffect *)m_sounds[2])->SetDirection(1.0f, 0.0f, 0.0f);
+    m_sounds[2]->SetPitch(1.0f);
+    m_sounds[2]->SetFlags(0x80);
+    m_sounds[2]->SetDirection(1.0f, 0.0f, 0.0f);
 
     h = sfx->SfxGetSound(this, &explode2Name);
-    m_sounds[3] = (int)h;
+    m_sounds[3] = h;
     h->SetVol(1.0f, 1.0f);
-    ((cSoundEffect *)m_sounds[3])->SetPitch(1.0f);
-    ((cSoundEffect *)m_sounds[3])->SetFlags(0x80);
-    ((cSoundEffect *)m_sounds[3])->SetDirection(1.0f, 0.0f, 0.0f);
+    m_sounds[3]->SetPitch(1.0f);
+    m_sounds[3]->SetFlags(0x80);
+    m_sounds[3]->SetDirection(1.0f, 0.0f, 0.0f);
 
     h = sfx->SfxGetSound(this, &crackleName);
-    m_sounds[4] = (int)h;
+    m_sounds[4] = h;
     h->SetVol(1.0f, 1.0f);
-    ((cSoundEffect *)m_sounds[4])->SetPitch(1.0f);
-    ((cSoundEffect *)m_sounds[4])->SetFlags(0x80);
-    ((cSoundEffect *)m_sounds[4])->SetDirection(1.0f, 0.0f, 0.0f);
+    m_sounds[4]->SetPitch(1.0f);
+    m_sounds[4]->SetFlags(0x80);
+    m_sounds[4]->SetDirection(1.0f, 0.0f, 0.0f);
 
     // LoadTexture(path, mapType 0, -1, 1, 1) -- push order is 1, 1, 0FFh, 0, path. __thiscall with FIVE
     // args and CALLEE cleanup (no `add esp` follows), which is why the stack depth in this function

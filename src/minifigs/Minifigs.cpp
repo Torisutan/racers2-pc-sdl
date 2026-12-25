@@ -73,12 +73,6 @@ static sInitSkeleton MyRamaSkel = sInitSkeleton(   // 0x0056f218
 // [inferred] the 8 bytes SetForcedTexture copies as two dwords. Only TriggerShield builds one, and it
 // writes the second dword as a SHORT plus two separate zero bytes, so the second dword is not a plain int.
 // The field NAMES are ours; the widths and offsets are read off the stores.
-struct sForcedTexturePair {
-    int   mode;      // +0x00  always 1 here; ResetForcedTexture clears the destination @+0x180 to -1
-    short texture;   // +0x04  the shield texture id, read as a WORD from +0x178
-    char  pad6;      // +0x06
-    char  pad7;      // +0x07
-};
 
 struct cCamera;
 #include "LegoRacer.h"   // cLegoRacer::ProcessNormalRacerCamera 0x00449750 (declared-only; masked reloc)
@@ -90,7 +84,6 @@ const float cLegoMiniFig::m_FigRunSpeedHigh = 3.0f;         // 0x00531b34
 const float cLegoMiniFig::m_FigRunSpeedHighest = 4.0f;     // 0x00531b38
 static const float RunSpeedOffset = 1.75f;      // 0x00531b3c
 #include <math.h>
-#pragma intrinsic(sqrt)
 
 
 #include "String24.h"   // String24 + its INLINED operator== -- the whole of ProcessMessage below
@@ -374,11 +367,11 @@ int cLegoMiniFig::UpdateObject(float dt)
     cRenderObject *render = head->m_renderObject;
     render->m_forcedMaterial = (short)forcedMat;
     render->UpdateForcedMaterialFlag();
-    head->m_renderObject->SetForcedTexture((cTextureBlend &)forcedTex);
-    head->m_renderObject->m_flags |= 0x20;
+    head->m_renderObject->SetForcedTexture(forcedTex);
+    head->m_renderObject->m_flag5 = 1;
     skeleton->m_renderObject->SetForcedMaterial((short)forcedMat);
-    skeleton->m_renderObject->SetForcedTexture((cTextureBlend &)forcedTex);
-    skeleton->m_renderObject->m_flags |= 0x20;
+    skeleton->m_renderObject->SetForcedTexture(forcedTex);
+    skeleton->m_renderObject->m_flag5 = 1;
     UpdateShield();
 
     if (stealth) {
@@ -787,7 +780,7 @@ void cLegoMiniFig::ModeBuilder(float dt)
         am->SetManualBlend(blend);
     } else if (builderFade < builderFadeRate) {
         if (pendingAnim) {
-            char *anim = pendingAnim;
+            const char *anim = pendingAnim;
             pendingAnim = 0;
             SetNextBuilderAnim(anim, 1.0f, 0);
         }
@@ -830,7 +823,7 @@ void cLegoMiniFig::ModeBuilder(float dt)
 // toggle uses SETZ AL and +0x16c loads after it), whereas our VC6 keeps blend in a register -- a choice driven
 // by the twins' differing live-value pressure (SetNextAnim spills a String24 + two floats), not by the body,
 // which matches instruction-for-instruction modulo register names. 0x00531b24 is MF_ShortBlendTime.
-void cLegoMiniFig::SetNextBuilderAnim(char *anim, float speed, int head)
+void cLegoMiniFig::SetNextBuilderAnim(const char *anim, float speed, int head)
 {
     if (builderFade <= MF_ShortBlendTime) {
         pendingAnim = anim;
@@ -1103,8 +1096,7 @@ void cLegoMiniFig::ModeInitStanding()
     unsigned int on = 1;
     if (node->IsMobile(0) == 0)
         on = 0;
-    int *nf = &node->flags;
-    *nf = (*nf & ~1) | (on & 1);
+    node->m_immobile = on;
 
     skeleton->m_State.SetFlag1(1);
 
@@ -1208,8 +1200,8 @@ void cLegoMiniFig::SetupLegodudeFootsteps()
     sfx->SfxAddSound(&Step1, skeleton, 0);
     sfx->SfxAddSound(&Step2, skeleton, 0);
 
-    fs->sounds[0] = sfx->SfxGetSound(skeleton, &String24("MFStep1"));
-    fs->sounds[1] = sfx->SfxGetSound(skeleton, &String24("MFStep2"));
+    fs->sounds[0] = sfx->SfxGetSound(skeleton, "MFStep1");
+    fs->sounds[1] = sfx->SfxGetSound(skeleton, "MFStep2");
 
     fs->sounds[0]->SetVol(0.5f, 0.5f);
     fs->sounds[0]->SetPitch(1.0f);
@@ -1249,10 +1241,10 @@ void cLegoMiniFig::ShutdownFootsteps()
 // certain from the offsets and the sibling pair; the spelling is ours. Found in the 62-byte hole between
 // ShutdownFootsteps and ResetForcedTexture (14 bytes of padding, then 0x00451250, then 9 more, then
 // 0x00451270, then 3 more).
-void cLegoMiniFig::SetForcedTexture(const int *pair)
+void cLegoMiniFig::SetForcedTexture(const cTextureBlend &texture)
 {
-    forcedTex.mode = pair[0];
-    forcedTex.word1 = pair[1];
+    forcedTex.m_mapType = texture.m_mapType;
+    forcedTex.m_state = texture.m_state;
 }
 
 void cLegoMiniFig::SetForcedMaterial(int mat)
@@ -1263,7 +1255,7 @@ void cLegoMiniFig::SetForcedMaterial(int mat)
 // cLegoMiniFig::ResetForcedTexture()  (OG 0x00451280, 0x0b bytes) — clear the forced-texture id @+0x180.
 void cLegoMiniFig::ResetForcedTexture()
 {
-    forcedTex.mode = -1;
+    forcedTex.m_mapType = -1;
 }
 
 // cLegoMiniFig::ResetForcedMaterial()  (OG 0x00451290, 0x0b bytes) — clear the forced-material id @+0x188.
@@ -1386,13 +1378,7 @@ void cLegoMiniFig::TriggerShield(float duration)
     if (shieldTimer > 0.0f)
         return;
 
-    // The address is taken, so this really is the whole 8-byte frame the OG's `sub esp,8` allocates.
-    sForcedTexturePair pair;
-    pair.mode = 1;
-    pair.texture = (short)shieldTex;   // read as a WORD from +0x178
-    pair.pad6 = 0;
-    pair.pad7 = 0;
-    SetForcedTexture(&pair.mode);
+    SetForcedTexture(sRacerForcedTexture(1, (short)shieldTex, 0, 0));
     SetForcedMaterial(shieldMat);
     UpdateShield();
 
@@ -1504,7 +1490,7 @@ void cLegoSkeleton::SetFeedback(float speed)
         if (b != 0 && b->m_racerControl == 1) {
             cController *it = g_controlInterface->GetController((void *)b, 0, 0, 1);
             if (it != 0) {
-                cInputDevice *dev = (cInputDevice *)it->GetRealDevice();
+                cInputDevice *dev = it->GetRealDevice();
                 if (dev != 0 && dev->IsAForceFeedbackDevice() != 0) {
                     dev->ApplySpring(0.5f);
                     dev->ApplyFriction(0.0f);

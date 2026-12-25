@@ -72,7 +72,6 @@ void cNameEntry::GetMouseActiveChar(int &row, int &col, const cMouseControl *mou
 }
 
 #include <string.h>
-#pragma intrinsic(memset)
 
 // cNameEntry::cNameEntry()  (OG 0x004243b0, 0x71 bytes; PS2 0x31f870) — construct the name-entry widget:
 // base cMenuItem(-1); init the cursor/selection scalars (+0x1e8/+0x1ec = -1.0f, +0x1f0/+0x1f4/+0x1f8 = -1);
@@ -516,7 +515,7 @@ static inline int CapitalOffset(unsigned short letter)
     int offset = 0;
     if (letter <= 255) {
         unsigned char c = (unsigned char)letter;
-        if ((c >= 'a' && c <= 'z') || (c >= 0xe0 && c <= 0xff))
+        if ((c >= 'a' && c <= 'z') || c >= 0xe0)
             offset = 'A' - 'a';
     }
     return offset;

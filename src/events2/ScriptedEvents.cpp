@@ -5,6 +5,8 @@
 #include "CollisionSystem.h"
 #include "CinematicDirector.h"   // cCinematicDirector::Instance (0x45ba20) + SetViewportShot (0x45bcc0)
 #include "EventList.h"           // cEventList::GetActorSkeleton (0x4801a0)
+#include "Skeleton.h"
+#include "Spline.h"
 #include "EffectsManager.h"     // cEffectsManager::carSmoke (+0x58) -- cSmokeEvent
 #include "CarSmoke.h"           // cEffectCarSmoke::MakeSmokeCloud
 #include "LegoRacer.h"          // cLegoRacer::m_playerSlot (+0x58)
@@ -23,7 +25,6 @@
 // 0x0053e3c0 is gpRaceData (attested; see include/GameData.h). Was `int *g_cameraStateTable` here -- a
 // second symbol on the address. The int-array reading survives as a cast: base[idx*0xd1 + 0x17].
 #include "RaceData.h"   // sRaceData *gpRaceData @0x0053e3c0 (canonical, PS2-attested layout)
-extern void *operator new(unsigned int size);   // 0x004a4190 engine op-new wrapper
 
 // The 0x30-byte cinematic path/spline object built by MakePath; Init stores the source object @+0 and kicks off
 // the spline setup (0x004d1a20). [inferred view — only alloc size, the +0x10 clear, and Init are observed.]
@@ -44,81 +45,80 @@ extern void *operator new(unsigned int size);   // 0x004a4190 engine op-new wrap
 // byte-identical on every shape before conversion. ---
 
 // cYesNoEvent::cYesNoEvent  (OG 0x00480c10, 0x1e bytes, type 0x8)
-cYesNoEvent::cYesNoEvent(sInitScriptedEvent &init) : cScriptedEvent(0x8, init) {}
+cYesNoEvent::cYesNoEvent(const sInitScriptedEvent &init) : cScriptedEvent(0x8, init) {}
 
 // cCameraShakeEvent::cCameraShakeEvent  (OG 0x00480ca0, 0x1e bytes, type 0xa)
-cCameraShakeEvent::cCameraShakeEvent(sInitScriptedEvent &init) : cScriptedEvent(0xa, init) {}
+cCameraShakeEvent::cCameraShakeEvent(const sInitScriptedEvent &init) : cScriptedEvent(0xa, init) {}
 
 // cSparkyMenuEvent::cSparkyMenuEvent  (OG 0x00480f90, 0x1e bytes, type 0x13)
-cSparkyMenuEvent::cSparkyMenuEvent(sInitScriptedEvent &init) : cScriptedEvent(0x13, init) {}
+cSparkyMenuEvent::cSparkyMenuEvent(const sInitScriptedEvent &init) : cScriptedEvent(0x13, init) {}
 
 // cScreenFadeEvent::cScreenFadeEvent  (OG 0x00480c50, 0x2a bytes, type 0x9)
-cScreenFadeEvent::cScreenFadeEvent(sInitScriptedEvent &init) : cScriptedEvent(0x9, init), m_fade(init.f8) {}
+cScreenFadeEvent::cScreenFadeEvent(const sInitValueEvent &init) : cScriptedEvent(0x9, init), m_fade(init.value) {}
 
 // cJibberEvent::cJibberEvent  (OG 0x00480e50, 0x2a bytes, type 0x11)
-cJibberEvent::cJibberEvent(sInitScriptedEvent &init) : cScriptedEvent(0x11, init), m_jibber(init.f8) {}
+cJibberEvent::cJibberEvent(const sInitValueEvent &init) : cScriptedEvent(0x11, init), m_jibber(init.value) {}
 
 // cSmokeEvent::cSmokeEvent  (OG 0x00480f40, 0x2a bytes, type 0xb)
-cSmokeEvent::cSmokeEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0xb, init), m_target((cPositionalObj *)init.f8) {}
+cSmokeEvent::cSmokeEvent(const sInitSmokeEvent &init)
+    : cScriptedEvent(0xb, init), m_target(static_cast<cPositionalObj *>(init.object)) {}
 
 // cSpinnerEvent::cSpinnerEvent  (OG 0x00480cf0, 0x30 bytes, type 0xc)
-cSpinnerEvent::cSpinnerEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0xc, init), m_spinner((cSpinner *)init.f8), m_value(*(float *)&init.fc) {}
+cSpinnerEvent::cSpinnerEvent(const sInitSpinnerEvent &init)
+    : cScriptedEvent(0xc, init), m_spinner(static_cast<cSpinner *>(init.spinner)), m_value(init.value) {}
 
 // cRenderSleepEvent::cRenderSleepEvent  (OG 0x00480e90, 0x30 bytes, type 0x12)
-cRenderSleepEvent::cRenderSleepEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0x12, init), m_target((cObject *)init.f8), m_sleep(init.fc) {}
+cRenderSleepEvent::cRenderSleepEvent(const sInitRenderSleepEvent &init)
+    : cScriptedEvent(0x12, init), m_target(init.object), m_sleep(init.sleep) {}
 
 // cTextBoxEvent::cTextBoxEvent  (OG 0x00480880, type 0x2) — base blob, +0x10, then a 6-dword REP MOVSD
 // (init+0xc -> this+0x14) and a trailing field (+0x2c = init+0x24).
-cTextBoxEvent::cTextBoxEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0x2, init), m_npcType(init.f8), m_text(*(String24 *)&init.fc),
-      m_duration(*(float *)&init.f24) {}
+cTextBoxEvent::cTextBoxEvent(const sInitTextBoxEvent &init)
+    : cScriptedEvent(0x2, init), m_npcType(init.npcType), m_text(init.text), m_duration(init.duration) {}
 
 // cAnimationEvent::cAnimationEvent  (OG 0x004809e0, type 0x3) — as cTextBoxEvent but two trailing fields
 // (+0x2c = init+0x24, +0x30 = init+0x28).
-cAnimationEvent::cAnimationEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0x3, init), m_actor((cScriptActor *)init.f8), m_anim(*(sBlk6 *)&init.fc),
-      m_duration(*(float *)&init.f24), m_speed(*(float *)&init.f28) {}
+cAnimationEvent::cAnimationEvent(const sInitAnimationEvent &init)
+    : cScriptedEvent(0x3, init), m_actor(init.actor), m_anim(init.name),
+      m_duration(init.duration), m_speed(init.speed) {}
 
 // cSoundEvent::cSoundEvent  (OG 0x00480400, type 0x0, 1 own)
-cSoundEvent::cSoundEvent(sInitScriptedEvent &init) : cScriptedEvent(0x0, init), m_sound(init.f8) {}
+cSoundEvent::cSoundEvent(const sInitValueEvent &init) : cScriptedEvent(0x0, init), m_sound(init.value) {}
 
 // cExpressionEvent::cExpressionEvent  (OG 0x00480a70, type 0x4, 3 own)
-cExpressionEvent::cExpressionEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0x4, init), m_actor((cScriptActor *)init.f8), m_expression(init.fc),
-      m_blend(*(float *)&init.f10) {}
+cExpressionEvent::cExpressionEvent(const sInitExpressionEvent &init)
+    : cScriptedEvent(0x4, init), m_actor(init.actor), m_expression(init.expression),
+      m_blend(init.blend) {}
 
 // cActorPositionEvent::cActorPositionEvent  (OG 0x00480ae0, type 0x5, 2 own)
-cActorPositionEvent::cActorPositionEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0x5, init), m_actor((cScriptActor *)init.f8), m_marker((cDirectionalObj *)init.fc) {}
+cActorPositionEvent::cActorPositionEvent(const sInitActorPositionEvent &init)
+    : cScriptedEvent(0x5, init), m_actor(init.actor), m_marker(static_cast<cDirectionalObj *>(init.marker)) {}
 
 // cActorMotionEvent::cActorMotionEvent  (OG 0x00480b50, type 0x6, 2 own)
-cActorMotionEvent::cActorMotionEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0x6, init), m_actor((cScriptActor *)init.f8), m_spline((cSpline *)init.fc) {}
+cActorMotionEvent::cActorMotionEvent(const sInitActorMotionEvent &init)
+    : cScriptedEvent(0x6, init), m_actor(init.actor), m_spline(static_cast<cSpline *>(init.spline)) {}
 
 // cMobileMotionEvent::cMobileMotionEvent  (OG 0x00480d40, type 0xe, 5 own)
-cMobileMotionEvent::cMobileMotionEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0xe, init), m_linker(init.f8), m_mobile((cGeneralMobile *)init.fc),
-      m_spline((cSpline *)init.f10), m_mode(init.f14), m_duration(*(float *)&init.f18) {}
+cMobileMotionEvent::cMobileMotionEvent(const sInitMobileMotionEvent &init)
+    : cScriptedEvent(0xe, init), m_linker(init.linker), m_mobile(static_cast<cGeneralMobile *>(init.mobile)),
+      m_spline(static_cast<cSpline *>(init.spline)), m_mode(init.mode), m_duration(init.duration) {}
 
 // cMobilePositionEvent::cMobilePositionEvent  (OG 0x00480dc0, type 0xd, 2 own)
-cMobilePositionEvent::cMobilePositionEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0xd, init), m_target((cGeneralMobile *)init.f8), m_source((cDirectionalObj *)init.fc) {}
+cMobilePositionEvent::cMobilePositionEvent(const sInitMobilePositionEvent &init)
+    : cScriptedEvent(0xd, init), m_target(static_cast<cGeneralMobile *>(init.mobile)), m_source(static_cast<cDirectionalObj *>(init.source)) {}
 
 // cMobileFadeEvent::cMobileFadeEvent  (OG 0x00480fd0, type 0xf, 2 own)
-cMobileFadeEvent::cMobileFadeEvent(sInitScriptedEvent &init)
-    : cScriptedEvent(0xf, init), m_target((cObject *)init.f8), m_fade(init.fc) {}
+cMobileFadeEvent::cMobileFadeEvent(const sInitMobileFadeEvent &init)
+    : cScriptedEvent(0xf, init), m_target(init.mobile), m_fade(init.fade) {}
 
 // --- clean Execute() forwarders ---
 
 // cActorLinkEvent::cActorLinkEvent  (OG 0x00480ba0, type 0x7; PS2 0x2d90a0) -- the offset at init+0x10
 // is a Vector copied whole into m_offset (the OG ADD ECX,0x10 / LEA EDX rebase is VC6's 12-byte struct copy).
 // The old "not source-controllable" floor was three scalar float stores.
-cActorLinkEvent::cActorLinkEvent(sInitActorLinkEvent &init)
-    : cScriptedEvent(0x7, (sInitScriptedEvent &)init), m_actor((cScriptActor *)init.f8),
-      m_mobile((void *)init.fc), m_offset(init.offset)
+cActorLinkEvent::cActorLinkEvent(const sInitActorLinkEvent &init)
+    : cScriptedEvent(0x7, init), m_actor(init.actor),
+      m_mobile(init.mobile), m_offset(init.offset)
 {
 }
 
@@ -216,7 +216,7 @@ void cTextBoxEvent::Execute()
 {
     if (m_npcType == -1)
         m_npcType = 0x3d;
-    gTheGameManager.m_npcTextMgr->StartNPCText(m_npcType, *(String24 *)&m_text, m_duration, 0);
+    gTheGameManager.m_npcTextMgr->StartNPCText(m_npcType, m_text, m_duration, 0);
 }
 
 // cAnimationEvent::Execute()  (OG 0x00480a30, 0x15 bytes; PS2 0x002d8ee0, 24 bytes) — target @+0x10,
@@ -230,11 +230,11 @@ void cTextBoxEvent::Execute()
 // functions agreeing on the same two fields is what pins the argument order here.
 void cAnimationEvent::Execute()
 {
-    m_actor->SetNextAnim(*(String24 *)&m_anim, m_speed, m_duration);
+    m_actor->SetNextAnim(m_anim, m_speed, m_duration);
 }
 
 // cActorLinkEvent::Execute()  (OG 0x00480bf0, 0x10 bytes) — target @+0x10, args @+0x14 and &this[+0x18].
-void cActorLinkEvent::Execute() { m_actor->LinkToMobile((const struct cMobilePhysics *)m_mobile, m_offset); }
+void cActorLinkEvent::Execute() { m_actor->LinkToMobile(m_mobile, m_offset); }
 
 // cMobileMotionEvent::Execute()  (OG 0x00480d90, 0x1d bytes) — target @+0xc, args @+0x10..+0x20.
 void cMobileMotionEvent::Execute()
@@ -293,7 +293,6 @@ void cSparkyMenuEvent::Execute() { m_list->EnterSparkyMenuState(); }
 // object's field @+0x6c.
 void cJibberEvent::Execute() { gTheGameManager.m_npcTextMgr->field6c = m_jibber; }
 
-void operator delete(void *p);   // 0x004a41b0
 
 // sInitCinematicEvent::sInitCinematicEvent()  (OG 0x00480440, 0x3a; PS2 size 0x4c)
 // -- the default-value constructor for cCinematicEvent's init record. No vptr (a plain descriptor), `ret`
@@ -315,8 +314,6 @@ sInitCinematicEvent::sInitCinematicEvent()
 {
     type     = 0;
     zoomType = 1;
-    object   = 0;
-    target   = 0;
     endTime  = 0.0f;
     // Zero the three vectors one component at a time.
     objPos.x = 0.0f; objPos.y = 0.0f; objPos.z = 0.0f;
@@ -335,10 +332,10 @@ sInitCinematicEvent::sInitCinematicEvent()
 // destination register (EBX = this+0x10) to do it. The three 12-byte copies are Vector assignments and emit
 // three inline mov pairs each, not REP MOVSD (see sBlk3 vs sBlk6). PS2/PC ratio 0.39 is expected here: MIPS
 // unrolls the 23-dword copy into ~46 instructions where x86 uses one REP MOVSD.
-cCinematicEvent::cCinematicEvent(sInitCinematicEvent &init)
-    : cScriptedEvent(0x1, *(sInitScriptedEvent *)&init),   // f0/f4 share sInitScriptedEvent's layout
+cCinematicEvent::cCinematicEvent(const sInitCinematicEvent &init)
+    : cScriptedEvent(0x1, init),   // f0/f4 share sInitScriptedEvent's layout
       m_shot(cCinematicOperator::m_ClearShot),
-      m_objectRef((cObject *)init.object), m_targetRef((cObject *)init.target),
+      m_objectRef(init.object), m_targetRef(init.target),
       m_ownsCameraSpline(0), m_ownsTarget(0)
 {
     m_shot.type = init.type;
@@ -361,11 +358,11 @@ cCinematicEvent::cCinematicEvent(sInitCinematicEvent &init)
 // as in MakePath below. Body-confirmed 1:1 against the twin, which names all three callees: __nw__FUi,
 // Normalise__10QuaternionFv (PC 0x004a5310) and __as__6MatrixFRC10Quaternion (PC 0x004a4d30, already in
 // the spine). Note the owner's position is loaded BEFORE the allocation in both builds.
-int cCinematicEvent::MakePhysics(cObject *obj)
+cAtomPhysics *cCinematicEvent::MakePhysics(cObject *obj)
 {
     if (obj != 0) {
         sInitAtomPhysics init(((cCinematicTarget *)obj)->m_position, Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f), 0.0f, 0.0f, 0);
-        return (int)new cAtomPhysics(obj, &init);
+        return new cAtomPhysics(obj, &init);
     }
     return 0;
 }
@@ -374,16 +371,11 @@ int cCinematicEvent::MakePhysics(cObject *obj)
 // allocate a 0x30-byte cinematic path object, clear its +0x10 field, then Init it with the source object (the Init
 // stores obj@+0 and starts the spline build). Returns the object (or 0 on alloc failure; Init is still called on the
 // null, matching the OG's unguarded thiscall). MakeGameObj-style factory.
-int cCinematicEvent::MakePath(void *obj)
+cCinematicSpline *cCinematicEvent::MakePath(cObject *obj)
 {
-    cCinematicSpline *p = (cCinematicSpline *)operator new(0x30);
-    cCinematicSpline *result = 0;
-    if (p != 0) {
-        p->m_flag = 0;
-        result = p;
-    }
-    result->SetSpline((cSpline *)obj);
-    return (int)result;
+    cCinematicSpline *path = new cCinematicSpline;
+    path->SetSpline(static_cast<cSpline *>(obj));
+    return path;
 }
 
 // cCinematicEvent::Initialise()  (OG 0x004805d0, 0x120 bytes; PS2 0x2d8920) — prime a cinematic shot before it runs.
@@ -397,19 +389,19 @@ int cCinematicEvent::MakePath(void *obj)
 void cCinematicEvent::Initialise()
 {
     if (m_shot.endTime == 0.0f)
-        m_shot.endTime = m_list->GetNextEventTime(*(float *)&m_time, 1) - *(float *)&m_time;
-    *(int *)&m_shot.length = *(int *)&m_shot.endTime;
+        m_shot.endTime = m_list->GetNextEventTime(m_time, 1) - m_time;
+    m_shot.length = m_shot.endTime;
 
     switch (m_shot.type) {
     case 1: case 2: case 3:
-        m_shot.camera = (cCinematicCamera *)m_objectRef;
+        m_shot.camera = static_cast<cCinematicCamera *>(m_objectRef.object);
         break;
     case 4: case 5: case 6:
-        if ((unsigned)m_objectRef > 0xc)
-            m_shot.object = m_objectRef->m_physics;
+        if (m_objectRef.object != 0)
+            m_shot.object = m_objectRef.object->m_physics;
         break;
     case 7: case 8: case 9:
-        m_shot.cameraSpline = (cCinematicSpline *)MakePath(m_objectRef);
+        m_shot.cameraSpline = MakePath(m_objectRef.object);
         m_ownsCameraSpline = 1;
         m_shot.camera = gpNULLCamera;
         break;
@@ -418,20 +410,20 @@ void cCinematicEvent::Initialise()
     switch (m_shot.type) {
     case 1:
         m_shot.type = 2;
-        m_shot.target = (cAtomPhysics *)MakePhysics(m_targetRef);
+        m_shot.target = MakePhysics(m_targetRef.object);
         m_ownsTarget = 1;
         break;
     case 7:
         m_shot.type = 8;
-        m_shot.target = (cAtomPhysics *)MakePhysics(m_targetRef);
+        m_shot.target = MakePhysics(m_targetRef.object);
         m_ownsTarget = 1;
         break;
     case 2: case 5: case 8:
-        if ((unsigned)m_targetRef > 0xc)
-            m_shot.target = m_targetRef->m_physics;
+        if (m_targetRef.object != 0)
+            m_shot.target = m_targetRef.object->m_physics;
         break;
     case 3: case 6: case 9:
-        m_shot.targetSpline = (cCinematicSpline *)MakePath(m_targetRef);
+        m_shot.targetSpline = MakePath(m_targetRef.object);
         m_ownsTarget = 1;
         break;
     }
@@ -447,11 +439,11 @@ void cCinematicEvent::Initialise()
 void cCinematicEvent::Shutdown()
 {
     if (m_shot.targetSpline != 0 && m_ownsTarget != 0)
-        delete (cCinematicBuffer *)m_shot.targetSpline;
+        delete m_shot.targetSpline;
     if (m_shot.target != 0 && m_ownsTarget != 0)
         delete m_shot.target;               // cAtomPhysics virtual dtor, slot 18 (+0x48)
     if (m_shot.cameraSpline != 0 && m_ownsCameraSpline != 0)
-        delete (cCinematicBuffer *)m_shot.cameraSpline;
+        delete m_shot.cameraSpline;
 }
 
 // cCinematicEvent::Stretch(float)  (OG 0x00480860, 0x17 = 23 bytes, terminator `c2 04 00` at 0x00480874
@@ -494,11 +486,11 @@ void cCinematicEvent::Execute()
     int shot = RaceData()->m_players[m_list->m_racer->m_playerSlot].m_viewport;
     // The skeleton is a cGeneralMobile; its +0x58 cMobilePhysics base derives from cAtomPhysics, so the implicit
     // null-checked upcast is the OG's `skel ? skel+0x58 : 0`.
-    if ((unsigned int)m_objectRef < 0xc)
-        m_shot.object = (cGeneralMobile *)m_list->GetActorSkeleton((int)m_objectRef);
-    if ((unsigned int)m_targetRef < 0xc)
-        m_shot.target = (cGeneralMobile *)m_list->GetActorSkeleton((int)m_targetRef);
-    dir->SetViewportShot(shot, &m_shot);
+    if (m_objectRef.IsActor())
+        m_shot.object = m_list->GetActorSkeleton(m_objectRef.actor);
+    if (m_targetRef.IsActor())
+        m_shot.target = m_list->GetActorSkeleton(m_targetRef.actor);
+    dir->SetViewportShot(shot, m_shot);
 }
 
 // cMobileMotionEvent::Stretch(float)  (OG 0x00480db0, 0xd; PS2 Stretch__18cMobileMotionEventFf
@@ -568,17 +560,7 @@ void cSpinnerEvent::Execute()
 // emits `setnz` at 0x00480ee3 and 0x00480f1b, so the wanted bit here is (param != 0).
 void cRenderSleepEvent::Execute()
 {
-    unsigned int *f = &m_target->m_State.m_flags;
-    unsigned int want = (m_sleep != 0);
-    if (((*f >> 3) & 1) != want) {
-        *f = (*f & 0xfffffff7) | ((want & 1) << 3);
-        if ((*f & 8) == 0)
-            *f = *f | 0x2000000;
-    }
-
-    unsigned int *g = &m_target->m_State.m_flags;
-    unsigned int want2 = (m_sleep != 0);
-    if (((*g >> 2) & 1) != want2)
-        *g = (*g & 0xfffffffb) | ((want2 & 1) << 2);
+    m_target->m_State.SetSleepingRender(m_sleep != 0);
+    m_target->m_State.SetSleepingUpdate(m_sleep != 0);
 }
 

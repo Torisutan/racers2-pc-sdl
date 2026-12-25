@@ -12,7 +12,6 @@
 #include "MathsConstants.h"
 #include "Raytracing.h"   // Rasterise 0x004f8da0
 
-extern void *operator new(unsigned int size);   // 0x004a4190
 int FindPowerOfTwo(int x);                      // 0x004f90e0, scShape.cpp
 
 

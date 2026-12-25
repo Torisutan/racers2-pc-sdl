@@ -23,7 +23,7 @@ cEffectDustPuffs::cEffectDustPuffs() : field804(0), field808(0), tex(-1)
 // unlike CarSmoke/Sparkles).
 void cEffectDustPuffs::Render()
 {
-    gpRenderer->device->DrawBatch(4, 0, this, 0);
+    gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, 0);
 }
 
 // cEffectDustPuffs::RenderDirectly(void*)  (OG 0x00470a00, 0xc9 bytes; PS2

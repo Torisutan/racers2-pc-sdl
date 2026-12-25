@@ -74,6 +74,5 @@ LR2_CHECK((unsigned)&((cDemoManager *)0)->m_state == 0x58);
 LR2_CHECK(sizeof(cDemoManager) == 0x6c);
 LR2_CHECK((unsigned)&((cDemoManager *)0)->m_caption == 0x64);
 
-void operator delete(void *p);   // 0x004a41b0
 
 #endif // DEMOMODE_H

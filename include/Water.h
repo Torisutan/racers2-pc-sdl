@@ -13,7 +13,6 @@
 
 // Water.cpp — cWaterSheet object-registry factory (PS2 twin Water.cpp / cRegisterWaterSheet). cRegisterWaterSheet::MakeGameObj
 // correlated to the PS2 factory by unique object size 0x3a8. Backend base.
-void operator delete(void *p);   // 0x004a41b0
 
 // ShutDownObject callees (declared-only, reloc-masked): the renderer (unload textures @+0xb0/+0xac, material @+0xa8),
 // the shared render-group teardown helper (@+0xd0), and the 4 sub-objects @+0xbc..+0xc8 (each shut down via vtable slot 0).

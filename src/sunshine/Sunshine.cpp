@@ -51,7 +51,7 @@ void cSunFlare::ShutDownObject()
 }
 
 inline cRegisterSunFlare::cRegisterSunFlare()
-    : cClassRegistration((char *)"cSunFlare")
+    : cClassRegistration("cSunFlare")
 {
 }
 

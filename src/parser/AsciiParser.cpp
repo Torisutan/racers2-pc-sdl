@@ -6,7 +6,6 @@
 
 // CRT string helpers, inlined by MSVC (repne scasb + rep movs) exactly as the OG does.
 #include <string.h>
-#pragma intrinsic(strcpy, strcat, strlen)
 
 #include "AsciiParser.h"   // cAsciiParser spine (this TU owns the static tokeniser helpers; bodies below)
 #include "MathsConstants.h"
@@ -30,14 +29,14 @@ int cAsciiParser::IsValidAscii(char c)
 
 // cAsciiParser::PostCatString  (OG FUN_0045dfd0, 0x0045dfd0, 0x3a bytes)
 // Append src onto the end of dst.  (dst = dst + src)
-void cAsciiParser::PostCatString(char *dst, char *src)
+void cAsciiParser::PostCatString(char *dst, const char *src)
 {
     strcpy(dst + strlen(dst), src);
 }
 
 // cAsciiParser::PreCatString  (OG FUN_0045df40, 0x0045df40, 0x8f bytes)
 // Prepend src in front of dst via a temp buffer.  (dst = src + dst)
-void cAsciiParser::PreCatString(char *dst, char *src)
+void cAsciiParser::PreCatString(char *dst, const char *src)
 {
     char tmp[256];
     strcpy(tmp, src);

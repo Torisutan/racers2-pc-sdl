@@ -2,6 +2,7 @@
 // cAnimHandler. Backend base. See include/AnimHandler.h. Found via tools/worklist.py; body-confirmed.
 
 #include "AnimHandler.h"
+#include <new>
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory (FreeAnim frees the anim data)
 #include "File.h"           // cFile
 #include "MathsConstants.h"
@@ -44,9 +45,6 @@ void cAnimHandler::FreeAnim(int idx)
 
 #include "String24.h"   // String24 -- the 24-byte file-name value type
 #include <string.h>
-#pragma intrinsic(strcmp)   // the OG inlines the 2-bytes-at-a-time compare
-#pragma intrinsic(strlen)
-#pragma intrinsic(strcpy)   // and the strlen + rep-movsd copy
 
 // cAnimHandler::SetupAnimation(char*, String24*, int)  (OG 0x004f64d0, 0x13a; PS2
 // SetupAnimation__12cAnimHandlerFPcP8String24i 0x2d2070) -- body-confirmed.
@@ -213,7 +211,7 @@ cAnimHandler::cAnimHandler()
 {
     sAnimSlot *s = m_slots;
     for (int i = 0x80; i != 0; i--) {
-        s->File().String24::String24();
+        new (&s->File()) String24;
         s++;
     }
 

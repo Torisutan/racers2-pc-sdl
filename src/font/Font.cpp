@@ -5,7 +5,6 @@
 #include "Fonts.h"   // cFont::Load / cFont::DuplicateFont (declared-only; owner is Fonts.cpp)
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);   // engine op-new wrapper (OG 0x004a4190)
 
 // The characters of each font file in the order of its pictures: small_font.tga, then normal_font.tga. LR2.MAP: FontCharOrder,
 // (object,local), 8 bytes in .sdata.

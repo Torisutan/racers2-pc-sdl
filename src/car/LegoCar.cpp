@@ -19,7 +19,6 @@
 // exactly once, at 0x00542ad0.
 
 #include <string.h>
-#pragma intrinsic(strcmp)
 
 
 // The wheel model of each wheel kind; the last five kinds use the buggy wheel.
@@ -115,8 +114,8 @@ int cLegoCar::UpdateObject(float dt)
             cRenderObject *render = m_renderObject;
             render->m_forcedMaterial = (short)racer->m_forcedMaterial;
             render->UpdateForcedMaterialFlag();
-            m_renderObject->SetForcedTexture((cTextureBlend &)racer->m_forcedTexture);
-            m_renderObject->m_flags |= 0x20;
+            m_renderObject->SetForcedTexture(racer->m_forcedTexture);
+            m_renderObject->m_flag5 = 1;
             if (racer->m_shieldDuration > 0.0f)
                 gTheGameManager.SetShieldAnimator(m_renderObject, racer->GetShieldStrength());
         }
@@ -134,8 +133,8 @@ int cLegoCar::UpdateObject(float dt)
             }
             if (racer->CanHaveShield() == 1) {
                 wheel->m_renderObject->SetForcedMaterial((short)racer->m_forcedMaterial);
-                wheel->m_renderObject->SetForcedTexture((cTextureBlend &)racer->m_forcedTexture);
-                wheel->m_renderObject->m_flags |= 0x20;
+                wheel->m_renderObject->SetForcedTexture(racer->m_forcedTexture);
+                wheel->m_renderObject->m_flag5 = 1;
                 if (racer->m_shieldDuration > 0.0f)
                     gTheGameManager.SetShieldAnimator(wheel->m_renderObject, racer->GetShieldStrength());
             }
@@ -541,21 +540,6 @@ void cLegoCar::DisableCar()
     StopSounds();
 }
 
-// Vtable-slot views for EnableCar's tail. Only the slots actually reached are named; the leading dummies
-// exist purely to put those slots at the right offsets. [ADDRESS-NAMED -- no oracle names for these slots.]
-// cLegoCar's own slot 21 (+0x54) takes a float; the PS2 table leaves it unnamed, hence the view below. (The +0x1bc
-// racer's slots 21/22 are cLegoRacer::GetPosition/GetOrientation -- the sCarSrcSlots view was retired 2026-12-11.)
-// (sCarPhysSlots -- the old view of the +0x58 subobject -- is gone: callers use MobilePhysics()->X.)
-struct sCarSelfSlots {  // cLegoCar itself, reached by cast so no virtual is added to the real class
-    virtual void s0() {} virtual void s1() {} virtual void s2() {} virtual void s3() {}
-    virtual void s4() {} virtual void s5() {} virtual void s6() {} virtual void s7() {}
-    virtual void s8() {} virtual void s9() {} virtual void s10() {} virtual void s11() {}
-    virtual void s12() {} virtual void s13() {} virtual void s14() {} virtual void s15() {}
-    virtual void s16() {} virtual void s17() {} virtual void s18() {} virtual void s19() {}
-    virtual void s20() {}
-    virtual void SetScale_54(float v);   // slot 21 (+0x54)
-};
-
 // cLegoCar::EnableCar()  (OG 0x00444440, 0xe8; PS2 EnableCar__8cLegoCarFv 0x002867a0, 0x25c)
 // -- bring the car back: clear the three "disabled" bits and re-enable collision on the chassis, do the
 // same per wheel, then re-seat the physics sub-object from the source object at +0x1bc and re-apply the
@@ -589,7 +573,7 @@ void cLegoCar::EnableCar()
     // The physics subobject @+0x58 (cMobilePhysics slots 9 / 8), re-seated from the racer.
     MobilePhysics()->SetOrientation(*racer->GetOrientation());
     MobilePhysics()->SetPosition(*racer->GetPosition());
-    ((sCarSelfSlots *)this)->SetScale_54(4.0f * cAtomPhysics::PhysicsDeltaTime);
+    RequestKillMotion(4.0f * cAtomPhysics::PhysicsDeltaTime);
 }
 
 // [inferred] view of an object vcalled on its slot-13 (vtable +0x34) leg. TWO call sites use it, on two
@@ -1326,7 +1310,6 @@ int cLegoCar::PreparePhysics()
 #include "RaceData.h"   // sRaceData *gpRaceData @0x0053e3c0 (canonical, PS2-attested layout)
 #include "StoryControl.h"   // sRaceData (RaceData()->m_gameMode)
 
-#pragma intrinsic(sqrt)
 
 // cLegoCar::CollisionCallBack(cCollisionInfo*, cPhysicsCollInfo&)  (OG 0x00444a00, 0x32f;
 // PS2 CollisionCallBack__8cLegoCarFP14cCollisionInfoR16cPhysicsCollInfo 0x00286f60, 0x494)

@@ -23,7 +23,7 @@ struct cFont;
 // invented aliases for SetText/CatText/SetText(int); the .cpp call sites use the attested names now.
 // (m_position sPoint @ +0x210 ; m_stringWidth float @ +0x250, read by raw offset in BuilderCommon.cpp.)
 #include "Overlay.h"
-#include "Object.h"   // cObject (m_poolA icon objects; m_State.m_flags flag word)
+#include "Object.h"   // cObject (m_poolA icon objects; m_State.GetWord() flag word)
 
 // The text-id -> wide-string table is cLocalisationStringsManager (GetString 0x004b78c0), reached as
 // gOverlayManager.locMgr (+0x24948 = 0x00679b70; LR2.MAP gOverlayManager 0x24950 B).
@@ -84,7 +84,7 @@ struct cStaticOverlayManager {
     void ShutDown();             // 0x00479030 (ICF-folded empty stub)
     // FindOverlayByName [inferred] — PC-outlined (no PS2 twin; PS2 inlined this search into Show/EndBuild).
     // Linear inline-strcmp lookup: the overlay whose name (m_names[i]) equals `name`, else 0.
-    cOverlay* FindOverlayByName(char* name);   // 0x00460970
+    cOverlay* FindOverlayByName(const char *name);   // 0x00460970
 
     cOverlay *GetOverlay(char *);                                       // LR2.MAP, unused; return type [inferred]
 };
@@ -139,7 +139,7 @@ struct sScrollingMenuItem {
     int f04;       // +0x04  <- item+0x40
     int value;     // +0x08  <- item+0x3c     (sub-id: saved-car slot, 999/-1 sentinels)
     int texPage;   // +0x0c  <- item+0x28     (fed to cOverlay::SetTexturePage by Begin)
-    int f10;       // +0x10  <- item+0x2c
+    struct cModel *model;  // +0x10  <- item+0x2c
     sBrickCreationWrapper *car;  // +0x14  <- item+0x30
     float scale;   // +0x18  <- item+0x4c (sMenuItemInternal::scale; copied by an int MOV)
 };
@@ -243,8 +243,8 @@ struct cScrollingMenu {
         int    tier;        // +0x00  tier the item is linked into (NewLinkedListEntry)
         int    f04;         // +0x04  -> item f40
         int    id;          // +0x08  -> item id
-        char  *texture;     // +0x0c  icon texture path (LoadTexture), 0 = none
-        char  *model;       // +0x10  model path (cModel::Read), 0 = none
+        const char *texture;     // +0x0c  icon texture path (LoadTexture), 0 = none
+        const char *model;       // +0x10  model path (cModel::Read), 0 = none
         sBrickCreationWrapper *car;  // +0x14  displayed car (Make*CarMenuItem), 0 = none
         int    f18;         // +0x18  -> item f34
         int    textId;      // +0x1c  -> item textId
@@ -346,7 +346,6 @@ struct cCarDisplay {
 };
 #include "Secondaries.h"   // cSecondaryManager
 #include "GameControl.h"   // gTheGameManager.m_secondaryMgr @0x00554470
-void *operator new(unsigned int n);          // 0x004a4190
 LR2_CHECK(sizeof(cCarDisplay) == 0xa0);
 
 class cScrollingTextString {

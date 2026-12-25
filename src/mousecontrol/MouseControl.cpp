@@ -9,7 +9,6 @@
 
 static const sPoint CursorStartPos(0.9f, 0.1f);                     // 0x005619c8
 static const sPoint CursorOverlaySize(0.048828125f, 0.0833333358f); // 0x005619c0
-#pragma intrinsic(memcpy)
 
 // The input-binding record table (each entry 0x14 bytes); the cursor picks one of two "active/inactive" binding
 // rows and copies its 5-dword body into the cursor object.

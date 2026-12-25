@@ -26,18 +26,9 @@ struct cCollisionInfo;
 // (0x005078b0) reads the whole 32-bit word at +0 -- both halves packed -- and the three comparison
 // operators (0x00507800 / 0x00507830 / 0x00507860) compare THAT packed word. sizeof = 4.
 //
-// The UNION SPELLING is a reconstruction choice, not an oracle fact: the bytes need a 32-bit read at
-// +0 AND 16-bit writes at +0/+2, which any of {union, two ushorts + a cast, a bitfield pair} gives.
-// TODO: the original spelling is unrecoverable from LR2.MAP (it attests only the ACCESSOR symbols
-// GetObj0__6scTestCFv / GetObj1__6scTestCFv / GetTest__6scTestCFv, MAP:10750/10751/10747) -- the
-// FIELD names obj0/obj1 are those accessor names, and they are the names t691 evidence already used.
-//
 // The two-int ctor canonically ORDERS the pair: obj0 = the smaller argument, obj1 = the larger.
 struct scTest {
-    union {
-        int packed;                                    // +0x00  the ordering key
-        struct { unsigned short obj0, obj1; } pair;    // +0x00 / +0x02
-    };
+    int packed;                                   // +0x00  the ordering key: obj0 in the low 16 bits, obj1 in the high ones
 
     scTest();                                     // 0x005077b0  __ct__6scTestFv      (MAP:10742)
     scTest(int first, int second);                // 0x005077e0  __ct__6scTestFii     (MAP:10745)
@@ -68,11 +59,12 @@ struct scTest {
 // addressed .text line, so its ledger ps2_addr is EMPTY BY REASON OF INLINING). PC body 0x00507d90,
 // 0x24 bytes: no `this` (all three args come off the stack) and a bare `ret`; the single call site,
 // inside MergeMatchingValues(int*,int*,int*,int*,int*), cleans `add esp,0xc`, which pins the arity.
-int FoundValue(int value, int *begin, int *end);
+int FoundValue(const struct cAtomPhysics *value, struct cAtomPhysics *const *begin, struct cAtomPhysics *const *end);
 
 // Write the values of [begin, end) that also occur in [otherBegin, otherEnd) to `out`; returns how many.
 // `out` may be `begin`. LR2.MAP MergeMatchingValues__FPiPiPiPiPi.
-int MergeMatchingValues(int *out, int *begin, int *end, int *otherBegin, int *otherEnd);   // 0x00507dc0
+int MergeMatchingValues(struct cAtomPhysics **out, struct cAtomPhysics *const *begin, struct cAtomPhysics *const *end,
+                        struct cAtomPhysics *const *otherBegin, struct cAtomPhysics *const *otherEnd);   // 0x00507dc0
 
 // The per-frame candidate set an axis sweep collects. 0x20 bytes; fields not yet mapped. The name is
 // attested by the PS2 signature scXSpanList::Intersect(scTestList*) (0x002cb9b0). Two instances live
@@ -165,7 +157,7 @@ struct scXSpanList : scListPtr {
     float GetXmax(scNodePtr *node);              // 0x00507c90  maxX (+0x24)
     int   GetInfoTag(scNodePtr *node);           // 0x00507d00  tag (+0x8), ICF-folded with scZSpanList::GetInfoTag
     void Intersect(scTestList *tests);           // 0x00507ef0 [PS2 0x002cb9b0]
-    int  Intersect(scPartitionerInfo *info, int *out, int max); // 0x00508290 [PS2 0x002cc260]
+    int  Intersect(scPartitionerInfo *info, struct cAtomPhysics **out, int max); // 0x00508290 [PS2 0x002cc260]
 };
 
 // vtable 0x005375d4: [0] = 0x005075e0 (inherits scListPtr::Add), [1] = 0x00508100 (own Update).
@@ -181,7 +173,7 @@ struct scZSpanList : scListPtr {
     float GetZmax(scNodePtr *node);              // 0x00507cf0  maxZ (+0x28)
     int   GetInfoTag(scNodePtr *node);           // 0x00507d00  tag (+0x8), ICF-folded with scXSpanList::GetInfoTag
     void Intersect(scTestList *tests);           // 0x00507f80 [PS2 0x002cbc30]
-    int  Intersect(scPartitionerInfo *info, int *out, int max); // 0x005081f0 [PS2 0x002cc150]
+    int  Intersect(scPartitionerInfo *info, struct cAtomPhysics **out, int max); // 0x005081f0 [PS2 0x002cc150]
 };
 
 struct scPartitionerMobile {
@@ -198,7 +190,7 @@ struct scPartitionerMobile {
     void  Intersect();                                                    // 0x00507d60
     // `out` holds its capacity in its first int on entry; filled with the cAtomPhysics * of every mobile whose
     // square overlaps info's. Returns how many.
-    int   GetMobilesInArea(scPartitionerInfo *info, void *out);           // 0x00507e10
+    int   GetMobilesInArea(scPartitionerInfo *info, struct cAtomPhysics **out, int max);           // 0x00507e10
     unsigned RayIntersect(scPartitionerInfo *info, const Vector &a, const Vector &dir,
                           cCollisionInfo &ci);                            // 0x00507e60
 };

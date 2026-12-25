@@ -6,7 +6,6 @@
 
 // CinematicCamera.cpp — cCinematicCamera object-registry factory (PS2 twin CinematicCamera.cpp / cRegisterCinematicCamera). cRegisterCinematicCamera::MakeGameObj
 // correlated to the PS2 factory by unique object size 0xa4. Backend base.
-void operator delete(void *p);   // 0x004a41b0
 
 
 // The camera's owned spline wrapper (0x30 bytes) hung off cCinematicCamera+0x7c. Its constructor only zeroes
@@ -65,7 +64,7 @@ struct cCinematicCamera : cObject {
     virtual int CanFilmPosition(const Vector &pos);   // slot 20  0x0045b4c0 (body below in the .cpp)
     virtual int HasTrackSpline();                     // slot 21  0x0045b3c0 (PS2 0x0027a340)
     void SetSpline(cSpline *s);     // 0x0045b580 (PS2 0x0027c0d0) new(0x30) wrapper then forward
-    int  GetSpline();               // 0x0045b5c0 the owned wrapper @+0x7c
+    cCinematicSpline *GetSpline();               // 0x0045b5c0 the owned wrapper @+0x7c
     // 0x0045b4c0 (PS2 0x0027bfa0, 0x128). ORACLE-ATTESTED. Can this camera film that world point?
     // Range-check the squared distance from the camera position (+0x58..+0x60), then flatten the
     // direction to the horizontal plane, normalise it, and require a non-negative dot with the camera
@@ -108,7 +107,7 @@ struct cRegisterCinematicCamera : cClassRegistration {
 
 // The camera used while no placed one is: it can film nothing and has no track (vtable 0x005323b8).
 struct cNULLCinematicCamera : cCinematicCamera {
-    cNULLCinematicCamera();          // 0x0045b780
+    cNULLCinematicCamera(sInitCinematicCamera init = sInitCinematicCamera());          // 0x0045b780
     virtual int CanFilmPosition(const Vector &pos) { return 1; }
     virtual int HasTrackSpline() { return 0; }
 };

@@ -1710,7 +1710,7 @@ inline void cPS2Renderer::SetGroupFlags(sRenderGroupFlags flags)
     groupFlags = flags;
     if (flags.m_flag8)
         SetRenderState(D3DRS_CLIPPING, 0);
-    if (flags.m_all & 0xfeff) {
+    if (flags.GetWord() & 0xfeff) {
         if (flags.m_flag5)
             SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
         if (flags.m_flag6)
@@ -1769,18 +1769,18 @@ void cPS2Renderer::ProcessAndRenderGeometry(cRenderGroup &group)
         RemoveTransparencyOverride();
         SetRenderState(D3DRS_FILLMODE, field_c626c);
     }
-    if (groupFlags.m_all) {
-        if (groupFlags.m_all & 0x20)
+    if (groupFlags.GetWord()) {
+        if (groupFlags.GetWord() & 0x20)
             SetRenderState(D3DRS_CULLMODE, GetCullMode());
-        if (groupFlags.m_all & 0x40)
+        if (groupFlags.GetWord() & 0x40)
             SetRenderState(D3DRS_LIGHTING, 1);
-        if (groupFlags.m_all & 8)
+        if (groupFlags.GetWord() & 8)
             SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-        if (groupFlags.m_all & 0x10)
+        if (groupFlags.GetWord() & 0x10)
             SetRenderState(D3DRS_ZWRITEENABLE, 1);
-        if (groupFlags.m_all & 1)
+        if (groupFlags.GetWord() & 1)
             SetRenderState(D3DRS_ZBIAS, 0);
-        if (groupFlags.m_all & 0x200) {
+        if (groupFlags.GetWord() & 0x200) {
             SetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, 0);
             SetRenderState(D3DRS_COLORVERTEX, 0);
         }

@@ -10,7 +10,6 @@
 #include <math.h>
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
 
 // cBoulderSpitter::cBoulderSpitter(sInitBoulderSpitter &)  (PC 0x0046f740) -- the copy is built empty first.
 cBoulderSpitter::cBoulderSpitter(sInitBoulderSpitter &init) : cObject(9, &init, 0)
@@ -125,7 +124,7 @@ void cBoulderSpitter::ShutDownObject()
 // 0xc4 and cThePits' 0xb4 did not.**
 
 inline cRegisterBoulderSpitter::cRegisterBoulderSpitter()
-    : cClassRegistration((char *)"cBoulderSpitter")
+    : cClassRegistration("cBoulderSpitter")
 {
 }
 

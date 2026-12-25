@@ -10,7 +10,6 @@
 #include "LayoutCheck.h"
 
 #include "Renderer.h"          // cRenderer::UnloadTexture (0x4c0ee0) / UnloadMaterial (0x4c1050)
-void operator delete(void *p);                  // 0x004a41b0
 #include "RenderGroup.h"   // cRenderGroup spine -- ~cRenderGroup() 0x004a7cc0 (shared prim teardown)
 
 // cEffectSkidmarks — only the fields the reconstructed leaves touch are modelled (offsets shared with PS2).

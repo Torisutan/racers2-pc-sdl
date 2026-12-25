@@ -3,7 +3,9 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
+#include <signal.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #pragma comment(lib, "dbghelp.lib")
 
@@ -67,9 +69,20 @@ static LONG WINAPI ExceptionFilter(EXCEPTION_POINTERS *info)
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+// The C library ends the program itself for these, past the filter above. As an exception they get into the log too.
+static void OnAbort(int) { RaiseException(0xe0000001, EXCEPTION_NONCONTINUABLE, 0, 0); }
+static void OnPureCall() { RaiseException(0xe0000002, EXCEPTION_NONCONTINUABLE, 0, 0); }
+static void OnInvalidParameter(const wchar_t *, const wchar_t *, const wchar_t *, unsigned int, uintptr_t)
+{
+    RaiseException(0xe0000003, EXCEPTION_NONCONTINUABLE, 0, 0);
+}
+
 void InstallCrashLog()
 {
     SetUnhandledExceptionFilter(ExceptionFilter);
+    signal(SIGABRT, OnAbort);
+    _set_purecall_handler(OnPureCall);
+    _set_invalid_parameter_handler(OnInvalidParameter);
 }
 #else
 void InstallCrashLog() {}

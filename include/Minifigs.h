@@ -117,7 +117,6 @@ struct cLegoSkeleton : cWalkerSkeleton {
     void SetFeedback(float speed);
 };
 LR2_CHECK(sizeof(cLegoSkeleton) == 0x3a0);
-void operator delete(void *p);          // 0x004a41b0
 struct cSkeleton;
 
 // Local view of the gTheGameManager singleton (canonical cGameManager, GameControl.h) @0x005543f8; only its
@@ -220,7 +219,7 @@ struct cLegoMiniFig : cObject {
     int        _unk130[2];              // +0x130
     float      builderFade;             // +0x138 SetNextBuilderAnim fade timer
     float      builderFadeRate;         // +0x13c
-    char      *pendingAnim;             // +0x140
+    const char *pendingAnim;             // +0x140
     int        builderSlot;             // +0x144 active anim slot (0/1)
     int        _unk148;                 // +0x148  zeroed by ModeInitBuilder; no reader measured
     // builder-mode blink and look-around timers (ModeInitBuilder 0x0044fec0 seeds them, PS2 ModeBuilder ticks
@@ -250,7 +249,7 @@ struct cLegoMiniFig : cObject {
     void ChangeMiniFigMode(int mode);   // 0x0044f6e0 (thiscall)
     void ForceMinifigPosition(const Vector &pos);   // 0x0044f7c0 (PS2 ForceMinifigPosition 0x0028ef40)
     void DoSeatPositionThing(Vector *pos);          // 0x0044f820 (PS2 0x0028efc0)
-    void SetNextBuilderAnim(char *anim, float speed, int head);  // 0x00450300 (PS2 0x0028ffe0)
+    void SetNextBuilderAnim(const char *anim, float speed, int head);  // 0x00450300 (PS2 0x0028ffe0)
     void TellMiniFigAboutCarHit(Vector *hit);  // 0x0044fe60
     virtual int  GetObjectSize() { return 0x198; }               // 0x0044f530  return 0x198 (vtable slot +0x50)
     void ResetForcedTexture();          // 0x00451280  *(this+0x180) = -1
@@ -260,7 +259,7 @@ struct cLegoMiniFig : cObject {
     // (0x2914b0) and ResetForcedTexture (0x291520), i.e. PS2 INLINES them and MSVC emitted them
     // out-of-line. The ROLE is certain from the offsets; only the spelling is ours. TODO: rename if the
     // oracle ever attests them.
-    void SetForcedTexture(const int *pair);   // 0x00451250  this+0x180 = pair[0], this+0x184 = pair[1]
+    void SetForcedTexture(const cTextureBlend &texture);   // 0x00451250
     void SetForcedMaterial(int mat);          // 0x00451270  this+0x188 = mat
     void ShutDownObject();              // 0x0044f0d0  teardown (vtable slot 7): shut down parts, unload textures, re-cache bodyparts
     // 0x00450e40, vtable SLOT 17. ATTESTED without reading the body: (1) POSITIONAL -- LR2.MAP lists

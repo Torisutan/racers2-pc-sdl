@@ -25,7 +25,7 @@ void cEffectFlares::Initialise()
         LoadFlareTexture(i, 1);
     field1804 = 0;
     field1814 = 0;
-    for (i = 0; i < 256; i++) {
+    for (int i = 0; i < 256; i++) {
         sFlareContainer *r = &flares[i];
         r->particle = 0;
         r->parent = 0;
@@ -72,7 +72,7 @@ void cEffectFlares::Shutdown()
         flares[i].particle = 0;
     }
     field1804 = 0;
-    for (i = 2; i >= 0; i--)
+    for (int i = 2; i >= 0; i--)
         LoadFlareTexture(i, 0);
 }
 
@@ -132,7 +132,7 @@ int cEffectFlares::StartFlare(sInitFlare &init)
     field1804++;
     slot = &flares[i];
     slot->particle = p;
-    slot->parent = init.f0c;
+    slot->parent = init.parent;
 
     if (textures[init.type] == -1)
         LoadFlareTexture(init.type, 1);
@@ -149,7 +149,7 @@ int cEffectFlares::StartFlare(sInitFlare &init)
     // copies it out (three 0-stores followed by three reloads), and moves each position as a lea + 3 dwords.
     p->m_vel = Vector(0.0f, 0.0f, 0.0f);
 
-    if (init.f0c != 0) {
+    if (init.parent != 0) {
         *(Vector *)&slot->px = init.pos;
         PositionFlareAtParent(slot);
     } else {
@@ -183,7 +183,7 @@ void cEffectFlares::Render()
                 particle->m_f40 = FloatToInt(256.0f / (PI + PI) * (0.5f * (PI * (out.x + out.y)))) & 255;
                 int z = gpRenderer->GetZOrder(&position);
                 cRenderer *renderer = gpRenderer;
-                renderer->device->DrawBatch(2, 0, particle, z);
+                renderer->AddSorted(RENDER_TYPE_2, 0, particle, z);
                 i++;
             }
         }
@@ -207,10 +207,10 @@ void cEffectFlares::PositionFlareAtParent(sFlareContainer *c)
     Vector v = *(const Vector *)&c->px;
     Matrix m;
 
-    m = ((cObject *)c->parent)->m_renderObject->m_orientation;
+    m = c->parent->m_renderObject->m_orientation;
     v *= m;
 
-    const Vector *pos = &((cObject *)c->parent)->m_renderObject->m_position;
+    const Vector *pos = &c->parent->m_renderObject->m_position;
     v.x = v.x + pos->x;
     v.y = v.y + pos->y;
     v.z = v.z + pos->z;

@@ -13,7 +13,7 @@
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
 #include "BattleManager.h"
-#include "LegoRacer.h"   // cLegoRacer::FreezePlayer 0x004496a0 (the real class behind the cBattleRacer view)
+#include "LegoRacer.h"   // cLegoRacer::FreezePlayer 0x004496a0
 #include "PS2Network.h"   // gpNetworkManager @0x00549fbc (SetBroadcastingControlData, slot 33)
 #include "MessageBox.h"   // cMessageBox::End (the secondary manager's +0x8c box)
 #include "LegoCar.h"   // cLegoCar::chassisHp / f_2b0 (UpdateBattleInfo's score ratio)
@@ -26,7 +26,6 @@
 #include "MiniFigConstants.h"
 
 
-void operator delete(void* p);                  // 0x004a41b0
 
 // cBattleManager::cBattleManager(sInitBattleManager *)  (OG 0x00406040, 0x2e bytes; PS2 0x002da850) -- an object
 // of type 9, parked in the idle battle state.
@@ -280,7 +279,7 @@ void cBattleManager::EndBattle(int destroyTrack)
             // session pointer as the index (`mov ecx,[esi+eax]`); ours emits `[eax+esi]`.
             // Writing the addition offset-first was TRIED and changes nothing -- MSVC
             // canonicalises it, so the SIB operand order is not source-steerable here.
-            ((cBattleRacer *)gpRaceData->m_racers[i])->EndBattleNotify();
+            gpRaceData->m_racers[i]->SetDefaultMode();
             gpRaceData->m_racers[i]->FreezePlayer(1);   // 0x004496a0 attested
             i++;
         } while (i < gpRaceData->m_numRacers);

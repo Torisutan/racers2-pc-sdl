@@ -107,7 +107,6 @@ struct cMenuBox {
 // The global singleton (*0x00554488) that acquires/releases the manager's +0x1c handle (adjacent methods).
 #include "OverlayTextures.h"   // cOverlayTextureManager + g_overlayTexMgr @0x00554488
 
-void operator delete(void *p);   // 0x004a41b0
 
 // Which set of menu box textures is loaded. Type from LR2.MAP (8eMBMMode), values from LoadMenuBoxTextures 0x004360d0; value names [inferred].
 enum eMBMMode {

@@ -10,6 +10,7 @@ that the original game has too are in [BUGS.md](BUGS.md).
 | `src/models/Models.cpp:973`, `src/render/Renderer.cpp:580`, `src/unknown/tu_004e2850.cpp:46` | `cTextureBlend::operator=` is defined three times, twice `inline` and once not. A current linker reports a duplicate symbol. | Only the one in `tu_004e2850.cpp` is left. |
 | `include/Timing.h:19` | `cTimer::GetVFrame` is declared but has no body anywhere, so the program does not link. | Has a body in the header. |
 | `src/file/FileSupportGeneric.cpp:31` | Declares `strrchr` itself instead of including `string.h`; the declaration clashes with current headers. | Removed. |
+| Many files | Classes that only stand in for others are called through a guessed table of virtual functions, pointers are kept in ints, and arrays are freed with `operator delete` or a plain `delete`. This works only with the memory layout of Visual C++ 6 in 32 bits. | The real classes and types; `delete[]`. |
 
 ## Not byte-identical, so not proven there
 

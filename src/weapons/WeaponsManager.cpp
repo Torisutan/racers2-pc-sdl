@@ -22,7 +22,6 @@
 #include "WeaponOilslick.h"
 #include "WeaponIcespikes.h"
 #include "BonusGamePickups.h"   // cBonusPickup
-#include "RenderContext.h"      // sRenderContext::DrawBatch
 
 // cWeaponPickupBandRenderer — the pickup-band render effect (Weapons Manager.cpp). Two render groups (@+0x54,
 // +0xbc) plus two texture/material pairs (@+0x08/+0x0c and +0x70/+0x74). Its Teardown helper is the shared
@@ -304,7 +303,7 @@ void cWeaponsManager::CreateAllWeaponsForThisGame()
         m_numWeapons++;
     }
 
-    char *numbers[2] = { "1", "2" };
+    const char *numbers[2] = { "1", "2" };
     for (i = 0; i < 2; i++)
     {
         strcpy(DefaultLWCorkScrewInit.name.d, "CorkScrew");
@@ -523,31 +522,6 @@ void cWeaponsManager::InitialiseObject()
 #include "LegoWeapon.h"      // cLegoWeapon::SelectWeapon (0x004814f0) + the state word @+0x184
 #include "WeaponPickups.h"   // cWeaponPickup::PlayPickupSound / SetStatus (both byte-DONE this session)
 
-// ---------------------------------------------------------------------------------------------------
-// cWeaponsManager::ProcessMessage(String24&, void*)  (OG 0x0048ffb0, 0xe1, ends `c2 08 00` at 0x0049008e
-// then FIFTEEN `90`; PS2 ProcessMessage__15cWeaponsManagerFR8String24Pv 0x2e17e0, 416 bytes; vtable
-// slot 5) -- the manager's message handler. THREE message names, all three read out of the image:
-//
-//   "PLAYER WANTS WEAPON"   @0x00576f80  (ctor at 0x004918b0 from the literal @0x0054903c)
-//   "PLAYER DEMANDS WEAPON" @0x00576ff8  (ctor at 0x004918d0 from the literal @0x00549050)
-//   "PLAYER FIRES WEAPON"   @0x00577010  (ctor at 0x004918f0)
-//
-// They are String24 globals in BSS (past .data's raw size), built by dynamic initializers -- which is
-// why the strings had to be read from the CTOR's literal rather than from the global itself.
-//
-// The whole body is String24::operator== INLINED THREE TIMES -- the delta-pointer compare
-// (`sub ebx,esi` then `cmp [ebx+eax],dl`) that String24.h documents, with `msg` as the left operand
-// exactly as cWeaponStealth::ProcessMessage in this same dir already has it.
-//
-// `this` IS FORWARDED UNTOUCHED: ecx is never reloaded before the three member calls, which is the
-// standing "a call with ecx not reloaded is a same-this member forward" lever.
-//
-// THE PARAM BLOCK IS TYPED PER MESSAGE. WANTS and DEMANDS pass a two-dword block; FIRES passes the
-// racer pointer directly (the OG pushes [esp+0x14] itself, not [[esp+0x14]]).
-struct sWmMsgParam {
-    cLegoRacer *racer;   // +0x00
-    int         extra;   // +0x04  the touched cWeaponPickup (WANTS) or the weapon type (DEMANDS)
-};
 
 
 #include "LegoObjectMessages.h"   // LRMSG_* message-name globals
@@ -555,16 +529,16 @@ struct sWmMsgParam {
 void cWeaponsManager::ProcessMessage(String24 &msg, void *param)
 {
     if (msg == LRMSG_PlayerWantsWeapon) {
-        sWmMsgParam *p = (sWmMsgParam *)param;
+        sRacerWantsWeapon *p = (sRacerWantsWeapon *)param;
         // The pickup is RE-FETCHED for the second call (the OG loads [esi+4] twice), so it is spelled
         // out twice rather than cached in a local.
-        if (this->GiveRacerAWeapon(p->racer) == 1 && p->extra != 0) {
-            ((cWeaponPickup *)p->extra)->PlayPickupSound();
-            ((cWeaponPickup *)p->extra)->SetStatus(3);
+        if (this->GiveRacerAWeapon(p->racer) == 1 && p->pickup != 0) {
+            p->pickup->PlayPickupSound();
+            p->pickup->SetStatus(3);
         }
     } else if (msg == LRMSG_PlayerDemandsWeapon) {
-        sWmMsgParam *p = (sWmMsgParam *)param;
-        this->RacerDemandsAWeapon(p->racer, p->extra);
+        sRacerDemandsWeapon *p = (sRacerDemandsWeapon *)param;
+        this->RacerDemandsAWeapon(p->racer, p->weapon);
     } else if (msg == LRMSG_PlayerFiresWeapon) {
         cLegoWeapon *w = this->DoesRacerHaveAWeapon((cLegoRacer *)param);
         if (w != 0) {
@@ -786,12 +760,12 @@ void cBonusPickupRenderer::RenderDirectly(void *ctx)
 void cWeaponsManager::RenderBonusPickup(cBonusPickup *p)
 {
     int z = gpRenderer->GetZOrder(p->GetPosition());
-    gpRenderer->AddSorted(4, (int)p, &m_bonusRenderer, z);
+    gpRenderer->AddSorted(RENDER_TYPE_4, p, &m_bonusRenderer, z);
 }
 
 // cWeaponsManager::RenderPickupBand(cWeaponPickup*)  (OG 0x004911e0, 0x3a; PS2 0x002e2fe0)
 void cWeaponsManager::RenderPickupBand(cWeaponPickup *p)
 {
     int z = gpRenderer->GetZOrder(p->GetPosition());
-    gpRenderer->AddSorted(4, (int)p, &m_bandRenderer, z);
+    gpRenderer->AddSorted(RENDER_TYPE_4, p, &m_bandRenderer, z);
 }

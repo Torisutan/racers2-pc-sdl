@@ -7,8 +7,7 @@
 #include "MobilePhysics.h"  // cAtomPhysics::PhysicsDeltaTime @0x005790d0 [NAME ATTESTED]
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cRegisterSpinner::MakeGameObj(int, void*)  (OG 0x4d7860, 0x25 bytes) — allocate a cSpinner (0x90) and construct from the
 // init data; null on alloc fail. Size-collision assignment disambiguated by: object-type tag 0xd (== PS2 objType 0xd00, unique to cSpinner in the 0x90 pair with cAmbientLight).
@@ -40,7 +39,7 @@ void cSpinner::ShutDownObject()
 // object size this header already records for cSpinner.
 
 inline cRegisterSpinner::cRegisterSpinner()
-    : cClassRegistration((char *)"cSpinner")
+    : cClassRegistration("cSpinner")
 {
 }
 

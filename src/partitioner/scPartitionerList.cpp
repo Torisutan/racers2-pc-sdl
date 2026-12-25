@@ -12,8 +12,7 @@
 #include "PartitionerList.h"
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);          // engine op-new wrapper (OG FUN_004a4190)
-inline void *operator new(unsigned int, void *p) { return p; }   // placement new
+#include <new>
 
 // scNodeBuffer::scNodeBuffer(int)  (OG 0x005073a0, 0x62 bytes; PS2 0x002ca5c0) — store the capacity, allocate the
 // node pool with array new (its loop and null test are compiler-generated), then reset the free list.

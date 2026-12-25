@@ -20,7 +20,7 @@ struct cSpline;
 struct cGeneralMobile;
 
 // cObject-derived [inferred, 02.12.2026]: cEventList::ShutDownObject fires its vtable slot 7 (cObject's
-// ShutDownObject slot) then slot 0 (??_G), and Start/End toggle bit 2 of the +8 word -- cObject::m_State.m_flags.
+// ShutDownObject slot) then slot 0 (??_G), and Start/End toggle bit 2 of the +8 word -- cObject::m_State.GetWord().
 #include "Maths.h"   // Vector
 #include "Object.h"
 #include "String24.h"

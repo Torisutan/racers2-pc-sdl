@@ -396,9 +396,7 @@ void cLegoMechRacer::InitialiseObject()
         model->m_shadowInfo->SetNoOffset();
     }
 
-    // SetFlags13_20(6); the call removes a local, which tips the declaration-count tie in SetupFootsteps.
-    unsigned &ctl = m_skeleton->m_State.m_flags;
-    ctl = (ctl & 0xffe01fff) | 0xc000;
+    m_skeleton->m_State.SetFlags13_20(6);
     cCollisionSystem::EnableCollisions(m_skeleton->m_collObj);
 
     {
@@ -436,8 +434,8 @@ int cLegoMechRacer::UpdateObject(float dt)
 
     if (CanHaveShield() == 1) {
         m_skeleton->m_renderObject->SetForcedMaterial((short)m_forcedMaterial);
-        m_skeleton->m_renderObject->SetForcedTexture((cTextureBlend &)m_forcedTexture);
-        m_skeleton->m_renderObject->m_flags |= 0x20;
+        m_skeleton->m_renderObject->SetForcedTexture(m_forcedTexture);
+        m_skeleton->m_renderObject->m_flag5 = 1;
         if (m_shieldDuration > 0.0f)
             gTheGameManager.SetShieldAnimator(m_skeleton->m_renderObject, GetShieldStrength());
     }
@@ -486,12 +484,12 @@ void cLegoMechRacer::SetupFootsteps()
     sfx->SfxAddSound(&BlueSound5, m_skeleton, 0);
     sfx->SfxAddSound(&BlueSound6, m_skeleton, 0);
 
-    fs->sounds[0] = sfx->SfxGetSound(m_skeleton, &String24("Thud"));
-    fs->sounds[1] = sfx->SfxGetSound(m_skeleton, &String24("Piston"));
-    fs->sounds[2] = sfx->SfxGetSound(m_skeleton, &String24("Swivel"));
-    fs->sounds[3] = sfx->SfxGetSound(m_skeleton, &String24("Thud2"));
-    fs->sounds[4] = sfx->SfxGetSound(m_skeleton, &String24("Piston2"));
-    fs->sounds[5] = sfx->SfxGetSound(m_skeleton, &String24("Swivel2"));
+    fs->sounds[0] = sfx->SfxGetSound(m_skeleton, "Thud");
+    fs->sounds[1] = sfx->SfxGetSound(m_skeleton, "Piston");
+    fs->sounds[2] = sfx->SfxGetSound(m_skeleton, "Swivel");
+    fs->sounds[3] = sfx->SfxGetSound(m_skeleton, "Thud2");
+    fs->sounds[4] = sfx->SfxGetSound(m_skeleton, "Piston2");
+    fs->sounds[5] = sfx->SfxGetSound(m_skeleton, "Swivel2");
     fs->m_08 = 6;
 
     for (int i = 0; i < 6; i++) {

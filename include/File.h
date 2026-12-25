@@ -99,9 +99,9 @@ LR2_CHECK(sizeof(sFileCatEntry) == 0x88);
 // are provisional (fieldNN) with TODO roles from the observed accesses.
 struct cFileCat {
     int    state;         // +0x00  init from FUN_0049ada0 (=3); OpenReleaseFile treats <2 as "not ready"
-    char  *archiveName;   // +0x04  "GameData.Dat"
-    char  *catalogName;   // +0x08  "FileList.Inf"
-    char  *compressName;  // +0x0c  gCompressInfName -> "COMPRESS.INF"
+    const char *archiveName;   // +0x04  "GameData.Dat"
+    const char *catalogName;   // +0x08  "FileList.Inf"
+    const char *compressName;  // +0x0c  gCompressInfName -> "COMPRESS.INF"
     int    field10;       // +0x10  (ctor leaves untouched)
     int    field14;       // +0x14  archive write cursor: next free offset in GAMEDATA.GTC, advanced
                           //         by the 2048-aligned padded size each RegisterFileForReading append.

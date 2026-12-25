@@ -250,7 +250,6 @@ float cCinematicOperator::DefaultZoom(float)
     return m_fov;
 }
 
-#pragma intrinsic(sqrt)
 
 // cCinematicOperator::FixedValueZoom(float)  (OG 0x0045cdb0, 6 bytes) -- `fld [ecx+0x28]; ret 4`.
 float cCinematicOperator::FixedValueZoom(float)

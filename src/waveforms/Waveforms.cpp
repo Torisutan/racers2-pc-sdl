@@ -6,7 +6,6 @@
 #include "Waveforms.h"
 #include "MathsConstants.h"
 
-extern void *operator new(unsigned int size);   // engine op-new wrapper (OG 0x004a4190)
 
 // cWaveForm::Factory(const sInitWaveForm &)  (OG 0x0047ad80, 0x13c; PS2
 // Factory__9cWaveFormFRC13sInitWaveForm 0x35cc60) -- body-confirmed. Allocate the waveform subclass the

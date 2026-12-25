@@ -71,7 +71,7 @@ void cQuadRing::Render()
 {
     for (int i = 0; i < 8; i++) {
         int v = gpRenderer->GetZOrder(&m_quads[i].v[0].pos);
-        gpRenderer->AddSorted(3, 0, &m_quads[i], v);
+        gpRenderer->AddSorted(RENDER_TYPE_3, 0, &m_quads[i], v);
     }
 }
 
@@ -166,7 +166,7 @@ void cLaserEffect::ShutDownObject()
     // `delete` through the polymorphic cWaveForm = null test + vtable slot 0 (scalar deleting dtor, flag 1).
     delete m_waveForm;
     // cQuadRing has no destructor, so the PS2 `delete[]` is a plain operator delete on PC (no null test).
-    operator delete(m_rings);
+    delete[] m_rings;
 }
 
 // cLaserEffect::InitialiseObject()  (OG 0x004782a0, 0x378 bytes; PS2 0x0035c020, vtable slot 4) -- the first time, build
@@ -271,8 +271,7 @@ int cLaserEffect::UpdateObject(float dt)
 // Normalise, therefore cLightSpot", but the cLaserEffect twin does exactly that -- end minus start,
 // Normalise -- so the direction-vector ctor IS cLaserEffect's. Bytes were always right (the ctor call is a
 // masked reloc); only the MANGLED NAME was wrong.
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 void *cRegisterLaser::MakeGameObj(int version, void *initData)
 {
@@ -285,7 +284,7 @@ void *cRegisterLaser::MakeGameObj(int version, void *initData)
 // It sits right after MakeGameObj, at the end of this TU's .text. 2026-12-09 Shank-Mods/port1; shape
 // matches Shank-Mods/racers2 (reference only).
 inline cRegisterLaser::cRegisterLaser()
-    : cClassRegistration((char *)"cLaser")
+    : cClassRegistration("cLaser")
 {
 }
 

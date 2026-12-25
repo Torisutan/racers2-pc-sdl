@@ -9,7 +9,6 @@
 //   [inferred] descriptive name + the OG address, per "never invent a PS2 identity".
 
 // The engine operator new (0x004a4190).
-extern void *operator new(unsigned int size);
 
 #include "File.h"           // cFile (the script file), FileAccessType
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->GetMemory/FreeMemory
@@ -26,7 +25,6 @@ extern void *operator new(unsigned int size);
 #include "InitSoundEffect.h" // sInitSoundEffect (KeywordSetSound)
 
 #include <string.h>
-#pragma intrinsic(strcmp)
 
 // --- parser state: cEventList class statics (LR2.MAP m_pBuffer/m_pCurrent/m_pEnd/m_Keyword/m_TimeStamp;
 // declared in EventList.h, defined in Scripted Event List.cpp, their oracle owner) ---
@@ -54,24 +52,22 @@ int cEventList::GetSecondaryKeyword()
 
 // cEventList::__NewEvent  (OG 0x0047ccd0, 0x21 bytes; LR2.MAP, unused: inlined on PS2)
 // Append an event-object pointer to the list.
-void cEventList::__NewEvent(void *ev)
+void cEventList::__NewEvent(cScriptedEvent *ev)
 {
     events[eventCount] = ev;
     eventCount++;
 }
 
-// 8-byte init block handed to the event constructors: { owner cEventList*, timestamp }.
-struct sEventInit { cEventList *owner; float time; };
 
 
 // cEventList::KeywordYesNo  (OG FUN_0047dcf0, 0x0047dcf0, 0x48 bytes; $yesno, Build case 0x1b).
 // Create a yes/no event (type 8) stamped with the current owner+time and append it.
 void cEventList::KeywordYesNo()
 {
-    sEventInit init;
+    sInitScriptedEvent init;
     init.owner = this;
     init.time = cEventList::m_TimeStamp;
-    __NewEvent(new cYesNoEvent((sInitScriptedEvent &)init));
+    __NewEvent(new cYesNoEvent(init));
 }
 
 
@@ -79,10 +75,10 @@ void cEventList::KeywordYesNo()
 // Same shape as KeywordYesNo with a different event type (0x13).
 void cEventList::KeywordSparkyMenu()
 {
-    sEventInit init;
+    sInitScriptedEvent init;
     init.time = cEventList::m_TimeStamp;
     init.owner = this;
-    __NewEvent(new cSparkyMenuEvent((sInitScriptedEvent &)init));
+    __NewEvent(new cSparkyMenuEvent(init));
 }
 
 // cEventList::KeywordEffect  (OG FUN_0047dd40, 0x0047dd40, 0x2f bytes; $effect, Build case 0x1d).
@@ -102,20 +98,20 @@ void cEventList::KeywordEffect()
 // cEventList::KeywordFade  (OG FUN_0047dd70, 0x0047dd70, 0x54 bytes; FADE effect).
 void cEventList::KeywordFade()
 {
-    struct { cEventList *owner; float time; int keyword; } init;
+    sInitValueEvent init;
     init.owner = this;
     init.time = cEventList::m_TimeStamp;
-    init.keyword = GetValue(7);
-    __NewEvent(new cScreenFadeEvent((sInitScriptedEvent &)init));
+    init.value = GetValue(7);
+    __NewEvent(new cScreenFadeEvent(init));
 }
 
 // cEventList::KeywordShake  (OG FUN_0047ddd0, 0x0047ddd0, 0x49 bytes; SHAKE effect).
 void cEventList::KeywordShake()
 {
-    sEventInit init;
+    sInitScriptedEvent init;
     init.owner = this;
     init.time = cEventList::m_TimeStamp;
-    __NewEvent(new cCameraShakeEvent((sInitScriptedEvent &)init));
+    __NewEvent(new cCameraShakeEvent(init));
 }
 
 // [inferred] cEventList::GetActor  (OG 0x0047d070, 0x31 bytes; inlined on PS2)
@@ -141,7 +137,7 @@ int cEventList::GetActor()
 float cEventList::GetNextEventTime(float t, int type) const
 {
     for (int i = 0; i < eventCount; i++) {
-        cScriptedEvent *event = (cScriptedEvent *)events[i];
+        cScriptedEvent *event = events[i];
         if (event->m_type == type && event->m_time > t)
             return event->m_time;
     }
@@ -184,36 +180,28 @@ void cEventList::KeywordSound()
     int i;
     for (i = 0; i < m_numSounds; i++, sound++)
         if (name == sound->name) {
-            struct { cEventList *owner; float time; int index; } init;
+            sInitValueEvent init;
             init.time = m_TimeStamp;
             init.owner = this;
-            init.index = i;
-            __NewEvent(new cSoundEvent((sInitScriptedEvent &)init));
+            init.value = i;
+            __NewEvent(new cSoundEvent(init));
             return;
         }
 }
 
-// $subtitle event init block (matches ctor FUN_00480880's reads): owner,time,keyword, embedded name, float.
-struct sSubtitleInit {
-    cEventList *owner;   // @0x00
-    float       time;    // @0x04
-    int         keyword; // @0x08
-    String24       name;    // @0x0c (24 bytes)
-    float       f;       // @0x24
-};
 
 
 // cEventList::KeywordSubtitle  (OG FUN_0047dc30, 0x0047dc30, 0xaa bytes; $subtitle, Build case 0x03).
 void cEventList::KeywordSubtitle()
 {
-    sSubtitleInit init;                       // default-ctor zeroes init.name (FUN_004a2170)
+    sInitTextBoxEvent init;                       // default-ctor zeroes init.name (FUN_004a2170)
     init.time = cEventList::m_TimeStamp;
     init.owner = this;
-    init.keyword = GetValue(0);
+    init.npcType = GetValue(0);
     cAsciiParser::GetNextString(cEventList::m_pCurrent, cEventList::m_pEnd, cEventList::m_Keyword, 0, 1, 1);
-    init.name = String24(cEventList::m_Keyword);          // FUN_004a2130 temp + 24-byte copy
-    init.f = GetFloat();
-    __NewEvent(new cTextBoxEvent((sInitScriptedEvent &)init));
+    init.text = String24(cEventList::m_Keyword);          // FUN_004a2130 temp + 24-byte copy
+    init.duration = GetFloat();
+    __NewEvent(new cTextBoxEvent(init));
 }
 
 // cEventList::GetObject(int)  (OG 0x0047cf50, 0x42 bytes; LR2.MAP, unused: inlined on PS2):
@@ -225,26 +213,36 @@ cObject *cEventList::GetObject(int category)
 }
 
 
+// The next word as an object, or if there is none of that name, as an actor. Expanded in place in retail.
+sScriptObject cEventList::GetObjectOrActor()
+{
+    sScriptObject result;
+    result.object = GetObject(0);
+    if (result.object == 0)
+        result.actor = GetActor();
+    return result;
+}
+
 // cEventList::KeywordSmoke  (OG FUN_0047de20, 0x0047de20, 0x54 bytes; SMOKE effect).
 void cEventList::KeywordSmoke()
 {
-    struct { cEventList *owner; float time; cObject *val; } init;
+    sInitSmokeEvent init;
     init.owner = this;
     init.time = cEventList::m_TimeStamp;
-    init.val = GetObject(1);
-    __NewEvent(new cSmokeEvent((sInitScriptedEvent &)init));
+    init.object = GetObject(1);
+    __NewEvent(new cSmokeEvent(init));
 }
 
 
 // cEventList::KeywordSpinner  (OG FUN_0047de80, 0x0047de80, 0x5e bytes; $spinner, Build case 0x22).
 void cEventList::KeywordSpinner()
 {
-    struct { cEventList *owner; float time; cObject *name; float f; } init;
+    sInitSpinnerEvent init;
     init.owner = this;
     init.time = cEventList::m_TimeStamp;
-    init.name = GetObject(1);
-    init.f = GetFloat();
-    __NewEvent(new cSpinnerEvent((sInitScriptedEvent &)init));
+    init.spinner = GetObject(1);
+    init.value = GetFloat();
+    __NewEvent(new cSpinnerEvent(init));
 }
 
 // |x| as the OG spells it: clear bit 31 of the float's own stack slot (`fabs()` would emit the x87 fabs).
@@ -266,15 +264,9 @@ void cEventList::KeywordCinematic()
         switch (ValueForKey(1)) {
         case 0x06: {
             init.type = GetValue(3);
-            int object = (int)GetObject(0);
-            if (object == 0)
-                object = GetActor();
-            init.object = object;
+            init.object = GetObjectOrActor();
             if (init.type != 4) {
-                int target = (int)GetObject(0);
-                if (target == 0)
-                    target = GetActor();
-                init.target = target;
+                init.target = GetObjectOrActor();
             }
             break;
         }
@@ -313,11 +305,6 @@ void cEventList::KeywordCinematic()
         init.objDir = init.objPos;
     __NewEvent(new cCinematicEvent(init));
 }
-// Mobile event objects built by $mobile (ctors in Scripted Events.cpp). PS2 init-record names
-// sInitMobilePositionEvent / sInitMobileMotionEvent / sInitMobileFadeEvent (from the ctor manglings).
-struct sInitMobilePositionEvent { cEventList *owner; float time; cObject *mobile; cObject *source; };
-struct sInitMobileMotionEvent   { cEventList *owner; float time; int linker; cObject *mobile; cObject *spline; int mode; float duration; };
-struct sInitMobileFadeEvent     { cEventList *owner; float time; cObject *mobile; int fade; };
 
 // cEventList::KeywordMobile  (OG FUN_0047dee0, 0x0047dee0, 0x13a bytes; PS2 0x2dd940; $mobile, Build case 0x25).
 // Name the mobile, then read sub-keywords until $end: position (0x19), motion (0x1a), fade (0x1e).
@@ -332,7 +319,7 @@ void cEventList::KeywordMobile()
             init.owner = this;
             init.mobile = mobile;
             init.source = GetObject(1);
-            __NewEvent(new cMobilePositionEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cMobilePositionEvent(init));
             break;
         }
         case 0x1a: {
@@ -344,7 +331,7 @@ void cEventList::KeywordMobile()
             init.spline = GetObject(1);
             init.mode = GetInt();
             init.duration = GetFloat();
-            __NewEvent(new cMobileMotionEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cMobileMotionEvent(init));
             break;
         }
         case 0x1e: {
@@ -353,7 +340,7 @@ void cEventList::KeywordMobile()
             init.owner = this;
             init.mobile = mobile;
             init.fade = GetInt();
-            __NewEvent(new cMobileFadeEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cMobileFadeEvent(init));
             break;
         }
         default:
@@ -365,23 +352,23 @@ void cEventList::KeywordMobile()
 // cEventList::KeywordRenderSleep  (OG FUN_0047e080, 0x0047e080, 0x5e bytes; $rendersleep, case 0x28).
 void cEventList::KeywordRenderSleep()
 {
-    struct { cEventList *owner; float time; cObject *name; int val; } init;
+    sInitRenderSleepEvent init;
     init.time = cEventList::m_TimeStamp;
     init.owner = this;
-    init.name = GetObject(1);
-    init.val = GetInt();
-    __NewEvent(new cRenderSleepEvent((sInitScriptedEvent &)init));
+    init.object = GetObject(1);
+    init.sleep = GetInt();
+    __NewEvent(new cRenderSleepEvent(init));
 }
 
 // cEventList::KeywordJibber  (OG FUN_0047e020, 0x0047e020, 0x54 bytes; $jibber, Build case 0x26).
 // Reads a sub-keyword (category 8), builds a 0x14-byte jibber event {time, keyword}, appends it.
 void cEventList::KeywordJibber()
 {
-    struct { cEventList *owner; float time; int keyword; } init;
+    sInitValueEvent init;
     init.time = cEventList::m_TimeStamp;
     init.owner = this;
-    init.keyword = GetValue(8);
-    __NewEvent(new cJibberEvent((sInitScriptedEvent &)init));
+    init.value = GetValue(8);
+    __NewEvent(new cJibberEvent(init));
 }
 
 // cEventList::KeywordGlobal  (OG FUN_0047d650, 0x0047d650, 0x22c bytes; PS2 KeywordGlobal__10cEventListFv 0x2dca20)
@@ -441,9 +428,7 @@ void cEventList::KeywordGlobal()
             m_skipEnabled = 0;
             break;
         case 0x0e:
-            m_triggerIndex = (unsigned int)GetObject(0);
-            if (m_triggerIndex == 0)
-                m_triggerIndex = GetActor();
+            m_trigger = GetObjectOrActor();
             break;
         case 0x2a:
             m_jumpPoint = GetInt();
@@ -570,18 +555,6 @@ void cEventList::Build()
 #include "GenMobile.h"   // cGeneralMobile (its cMobilePhysics part is what an actor is linked to)
 
 // The init records of the events $actor makes. Names [inferred], after sInitMobilePositionEvent and its fellows above.
-struct sInitAnimationEvent {
-    cEventList   *owner;       // +0x00
-    float         time;        // +0x04
-    cScriptActor *actor;       // +0x08
-    String24      name;        // +0x0c
-    float         duration;    // +0x24
-    float         speed;       // +0x28
-};
-struct sInitExpressionEvent    { cEventList *owner; float time; cScriptActor *actor; int expression; float blend; };
-struct sInitActorPositionEvent { cEventList *owner; float time; cScriptActor *actor; cObject *marker; };
-struct sInitActorMotionEvent   { cEventList *owner; float time; cScriptActor *actor; cObject *spline; };
-struct sInitActorLink          { cEventList *owner; float time; cScriptActor *actor; cMobilePhysics *mobile; Vector offset; };
 
 // cEventList::KeywordActor()  (OG 0x0047d100, 0x317 bytes with its two jump tables; PS2 0x002dbe30; $actor) -- name
 // the actor, then read sub-keywords until $end: animation (0x12), expression (0x17), position (0x19), motion (0x1a),
@@ -603,7 +576,7 @@ void cEventList::KeywordActor()
                 init.name = String24("IDLE_LOOP");
             init.duration = GetFloat();
             init.speed = GetFloat();
-            __NewEvent(new cAnimationEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cAnimationEvent(init));
             break;
         }
         case 0x17: {
@@ -615,7 +588,7 @@ void cEventList::KeywordActor()
             init.blend = GetFloat();
             if (actor != 0)
                 init.actor->SetFaceTexturesRequired();
-            __NewEvent(new cExpressionEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cExpressionEvent(init));
             break;
         }
         case 0x19: {
@@ -624,7 +597,7 @@ void cEventList::KeywordActor()
             init.owner = this;
             init.actor = &m_actors[actor];
             init.marker = GetObject(1);
-            __NewEvent(new cActorPositionEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cActorPositionEvent(init));
             break;
         }
         case 0x1a: {
@@ -633,17 +606,17 @@ void cEventList::KeywordActor()
             init.owner = this;
             init.actor = &m_actors[actor];
             init.spline = GetObject(1);
-            __NewEvent(new cActorMotionEvent((sInitScriptedEvent &)init));
+            __NewEvent(new cActorMotionEvent(init));
             break;
         }
         case 0x24: {
-            sInitActorLink init;
+            sInitActorLinkEvent init;
             init.time = cEventList::m_TimeStamp;
             init.owner = this;
             init.actor = &m_actors[actor];
             init.mobile = (cGeneralMobile *)GetObject(1);
             GetVector(init.offset);
-            __NewEvent(new cActorLinkEvent((sInitActorLinkEvent &)init));
+            __NewEvent(new cActorLinkEvent(init));
             break;
         }
         default:

@@ -8,7 +8,6 @@
 #include "SoundEffect.h"      // cSoundEffect::StopSound
 #include "Renderer.h"         // cRenderer::UnloadTexture (0x4c0ee0)
 
-#include "RenderContext.h"   // sRenderContext::DrawBatch (slot 0) -- the shared effect-batch entry
 #include "Maths.h"           // complete Vector -- GetZOrder takes const Vector*
 #include "Spinner.h"         // sInitSpinner
 #include "MathsConstants.h"
@@ -204,7 +203,7 @@ void cWeaponCorkScrew::Render()
         int i = 0;
         do {
             int z = gpRenderer->GetZOrder(&seg->v[0].pos);
-            gpRenderer->AddSorted(3, 0, seg, z);
+            gpRenderer->AddSorted(RENDER_TYPE_3, 0, seg, z);
             i++;
             seg++;
         } while (i < 8);
@@ -515,7 +514,6 @@ int cWeaponCorkScrew::UpdateObject(float dt)
     Quaternion carried;
     Vector above;
     int active = cLegoWeapon::UpdateObject(dt);
-    cControlData *data = m_target->GetControlData(0);
     cInputDevice *device = m_target->GetForceFeedbackDevice();
 
     m_time += dt;

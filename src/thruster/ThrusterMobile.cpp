@@ -17,8 +17,7 @@ void cThrusterMobile::ShutDownObject()
     m_thrusterA->ShutDownObject();
     delete m_thrusterA;
 }
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 // cThrusterMobile::cThrusterMobile(sInitThrusterMobile&)  (OG 0x00451cd0, 0x68; PS2
 // __ct__15cThrusterMobileFP19sInitThrusterMobile) -- build the mobile base and copy the effect settings.
@@ -72,7 +71,7 @@ int cThrusterMobile::UpdateObject(float dt)
 
 // cThrusterMobile::GetEffectPosition(Vector&, char*)  (OG 0x00452110, 0x1d9 bytes; PS2 0x00355980) -- find the
 // marker in the model whose texture carries `name`, give back its middle, and make the marker itself invisible.
-int cThrusterMobile::GetEffectPosition(Vector &position, char *name)
+int cThrusterMobile::GetEffectPosition(Vector &position, const char *name)
 {
     position = Vector(0.0f, 0.0f, 0.0f);
     cModel *model = m_renderObject->m_model;
@@ -132,7 +131,7 @@ void cThrusterMobile::InitialiseObject()
         sInitFlare flare;
         Vector position;
         const cRGBA &colour = m_thrusterFlareColour;
-        flare.f0c = (int)this;
+        flare.parent = this;
         flare.col[2] = colour.r;
         flare.col[1] = colour.g;
         flare.col[0] = colour.b;
@@ -167,7 +166,7 @@ void cThrusterMobile::InitialiseObject()
 // owner of every cThrusterMobile symbol is "Thruster Mobile.cpp", this TU.
 
 inline cRegisterThrusterMobile::cRegisterThrusterMobile()
-    : cClassRegistration((char *)"cThrusterMobile")
+    : cClassRegistration("cThrusterMobile")
 {
 }
 

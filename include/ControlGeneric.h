@@ -26,12 +26,12 @@ struct cController {
     volatile int    state;        // +0x00  volatile: SaveControlData 0x004b9126 loads it before the compare, and the ctor stores
                                   //        it before it prepares the zero for the other members
     void           *p4;           // +0x04
-    void           *p8;           // +0x08
+    int             p8;           // +0x08
     cControlData   *dataBuffer;   // +0x0c  0x4000 samples (0x10000 B), indexed & 0x3fff (typed 16.12.2026, was void *)
     cControlData    sample;       // +0x10  the controller's own frame
     int             mapCount;     // +0x14
     cControllerMapper mappings[14]; // +0x18
-    int             f168;         // +0x168
+    struct cInputDevice *f168;    // +0x168  used instead of the device of the first mapping; always 0 in retail
     int             mapMax;       // +0x16c
     int             deviceId;     // +0x170
     int             isNull;       // +0x174
@@ -44,11 +44,11 @@ struct cController {
     void WrapBuffer();
     cControllerMapper *GetMapping(unsigned int index);  // FUN_004b7e30
     void AddNewMapping(const cControllerMapper &m);     // FUN_004b7da0
-    int  GetRealDevice();                               // FUN_004b7dd0
+    struct cInputDevice *GetRealDevice();                               // FUN_004b7dd0
     void AddNewData(cControlData &data, unsigned lo, unsigned hi); // 0x004b7f20 (LR2.MAP AddNewData__11cControllerFR12cControlDataUiUi; was the invented SetDataRange)
     char *GetData(unsigned index);                      // FUN_004b7e40 [inferred]
     char *GetLastUsedData();                                // FUN_004b7eb0 [inferred]
-    void AssignObject(void *owner, void *mode, int unused);   // 0x004b7d80 (LR2.MAP: cObject *, int, int; 3rd arg ignored)
+    void AssignObject(void *owner, int mode, int unused);   // 0x004b7d80 (LR2.MAP: cObject *, int, int; 3rd arg ignored)
 };
 
 // sEdgeControlData — one frame of decoded control state (4 masks). Spine type (oracle: Control Generic.cpp).

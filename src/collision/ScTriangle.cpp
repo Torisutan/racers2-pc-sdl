@@ -4,7 +4,6 @@
 #include <math.h>
 #include "MathsConstants.h"
 
-#pragma intrinsic(sqrt)
 
 scTriangle *pTrianglesArray;   // 0x006ff018, PAL 0x003a292c (scTriangle.cpp)
 
@@ -126,10 +125,10 @@ int scTriangle::Intersect(const scSphere &sphere, float distance, scColl &coll) 
     const float planeRadiusSquared = sphere.radiusSquared - distance * distance;
     int from = 2;
     Vector relative = sphere.centre;
-    relative -= vertices[from]->m_a;
+    relative -= GetVertex(from)->m_a;
     for (int to = 0; to < 3; ++to) {
-        Vector edge = vertices[to]->m_a;
-        edge -= vertices[from]->m_a;
+        Vector edge = GetVertex(to)->m_a;
+        edge -= GetVertex(from)->m_a;
         Vector cross;
         cross.CrossProduct(edge, normal);
         float side = cross.DotProduct(relative);
@@ -143,7 +142,7 @@ int scTriangle::Intersect(const scSphere &sphere, float distance, scColl &coll) 
                 float squared = relative.GetLengthSquared();
                 if (squared > sphere.radiusSquared)
                     return 0;
-                return AddSpherePointContact(this, sphere, vertices[from], relative, sqrtf(squared), coll);
+                return AddSpherePointContact(this, sphere, GetVertex(from), relative, sqrtf(squared), coll);
             }
             float projectedSquared = projection * projection * inverseEdgeLengthSquared;
             if (projectedSquared > edgeLengthSquared) {
@@ -151,14 +150,14 @@ int scTriangle::Intersect(const scSphere &sphere, float distance, scColl &coll) 
                 float squared = relative.GetLengthSquared();
                 if (squared > sphere.radiusSquared)
                     return 0;
-                return AddSpherePointContact(this, sphere, vertices[to], relative, sqrtf(squared), coll);
+                return AddSpherePointContact(this, sphere, GetVertex(to), relative, sqrtf(squared), coll);
             }
             if (relative.GetLengthSquared() - projectedSquared > sphere.radiusSquared)
                 return 0;
             float fraction = projection * inverseEdgeLengthSquared;
             edge *= fraction;
-            return AddSphereEdgeContact(this, sphere, vertices[from], vertices[to],
-                                        edge, vertices[from], fraction, coll);
+            return AddSphereEdgeContact(this, sphere, GetVertex(from), GetVertex(to),
+                                        edge, GetVertex(from), fraction, coll);
         }
         relative -= edge;
         from = to;
@@ -252,8 +251,8 @@ int scTriangle::Intersect(const scOBox &box, scColl &coll) const
         int index = axisIndex - 4;
         int boxAxis = index / 3;
         int edge = index - boxAxis * 3;
-        const scVertex *from = vertices[edgeStart[edge]];
-        const scVertex *to = vertices[edgeEnd[edge]];
+        const scVertex *from = GetVertex(edgeStart[edge]);
+        const scVertex *to = GetVertex(edgeEnd[edge]);
         contact = coll.AddEdgeCollision(from, to, this);
         if (!contact)
             return 0;

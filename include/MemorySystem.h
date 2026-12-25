@@ -16,7 +16,7 @@
 //   +4  link1  : free-list link walked by FindBestBlockHigh
 //   +8  size   : block size in 16-byte units
 //   +12 pad    : present for the 16-byte stride; exact use TODO (confirm in Ghidra)
-struct header {
+struct alignas(16) header {
     header   *link0;   // +0
     header   *link1;   // +4
     unsigned  size;    // +8
@@ -42,7 +42,6 @@ public:
     //     InternalMalloc FUN_004a41d0; offsets confirmed, names/types TODO) ---
     void     *heapStart;     // +0x00
     void     *heapEnd;       // +0x04
-    unsigned  field08;       // +0x08  (= heapStart again at init)
     unsigned  field0c;       // +0x0c  (init 0)
     unsigned  heapSize;      // +0x10
     unsigned  freeSpace;     // +0x14  (decremented in InternalMalloc)
@@ -69,8 +68,8 @@ public:
     void    InternalFree(void *ptr);                        // FUN_004a4350 (coalescing free)
     void    FreeMemory(void *ptr);                          // FUN_004a4150 (free-side wrapper)
     void    SetEngineShutDown();                            // FUN_004a4040 (sets field0c; from ShutdownEngineCore)
-    void   *GetMemory(unsigned size, char *name);           // FUN_004a40d0 (low, InternalMalloc high=0)
-    void   *GetMemoryHigh(unsigned size, char *name);       // FUN_004a4050 (high, InternalMalloc high=1)
+    void   *GetMemory(unsigned size, const char *name);           // FUN_004a40d0 (low, InternalMalloc high=0)
+    void   *GetMemoryHigh(unsigned size, const char *name);       // FUN_004a4050 (high, InternalMalloc high=1)
     void    ReadAllMemory();                                // 0x004a4530 (PS2 0x00200ca0) touches every byte
     unsigned FreeSpaceRemaining();                          // LR2.MAP, unused; return type [inferred]
     void    ShrinkBlock(void *ptr, unsigned size);          // LR2.MAP, unused; return type [inferred]

@@ -137,7 +137,7 @@ void cObject::UpdateCollObjectPosition()
 {
     cAtomPhysics *phys = m_physics;
     int state;
-    if (phys->flags & 1)
+    if (phys->m_immobile)
         state = -2;
     else if (phys->IsMobile(0) && phys->m_owner->m_State.IsSleeping())
         state = -1;
@@ -205,8 +205,8 @@ int cObjectList::RespondToCollisions(cCollisionInfo *&contacts)
             float normalSpeed = contact->normal.Dot(contact->impulse);
             if (normalSpeed <= -0.5f * cPassiveForceObject::m_MaxContactNormalSpeed) {
                 contact->flags = 1;
-                a->flags &= ~2;
-                b->flags &= ~2;
+                a->m_flag1 = 0;
+                b->m_flag1 = 0;
             } else if (normalSpeed >= cPassiveForceObject::m_MaxContactNormalSpeed) {
                 contact->flags = 0x10;
             } else {

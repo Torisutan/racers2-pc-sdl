@@ -66,7 +66,6 @@ void ShutdownSoundSystem()
     }
 }
 
-void operator delete(void *p);   // 0x004a41b0
 void MyPrintf(const char *fmt, ...);   // 0x004ab3b0
 
 cSoundOutput *gpSoundOutput = 0;   // 0x00653124

@@ -113,8 +113,9 @@ inline cReverbGateway::cReverbGateway(sInitReverbGateway *init)
     reach *= 1.5f;
     m_maxDistanceSquared = reach.GetLengthSquared() + 5.0f;
     if (init->owner.d[0] != 0) {
-        unsigned char layer = (unsigned char)init->control.m_layer;
-        cReverbArea *area = (cReverbArea *)cObject::GetcObject(init->owner, 1, &cLayerMask(layer));
+        unsigned char layer = init->GetLayer();
+        cLayerMask mask(layer);
+        cReverbArea *area = (cReverbArea *)cObject::GetcObject(init->owner, 1, &mask);
         area->m_gateways[area->m_numGateways] = this;
         area->m_numGateways++;
     }

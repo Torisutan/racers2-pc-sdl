@@ -10,14 +10,12 @@
 cTriggerManager *g_triggerManager = 0;   // 0x00572d08
 
 // The fast-forward sound, the marker texture and the manager's own descriptor. All three names are in LR2.MAP.
-static char *FF_SOUND_FILE = "game data\\sounds\\common\\looped\\fastfwrd.vag";       // 0x00548620
-static char *TRIGGER_TEXTURE_FILE = "game data\\common\\textures\\speech bubble.ifl"; // 0x00548624 [inferred] name
+static const char *FF_SOUND_FILE = "game data\\sounds\\common\\looped\\fastfwrd.vag";       // 0x00548620
+static const char *TRIGGER_TEXTURE_FILE = "game data\\common\\textures\\speech bubble.ifl"; // 0x00548624 [inferred] name
 static sInitSoundEffect FF_SOUND_INIT("FFSND", FF_SOUND_FILE, "noname", 1);         // 0x00572bf0
 static sInitCObject init = sInitCObject(2, String24("NoName"), String24(""));       // 0x00572bb8
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
-void operator delete(void *p);                                 // 0x004a41b0
+#include <new>
 
 // cTriggerManager::SetFFEffectEnabled(int)  (OG 0x0047e770, 0x42 bytes; PS2 0x002d9d80) — store the enabled flag
 // (@+0x60), propagate it to the 3 trigger overlays (@+0x6c..+0x74) via cOverlay::SetVisible, then enable (vtable
@@ -98,7 +96,7 @@ void cTriggerManager::InitialiseObject()
         FF_SOUND_INIT.m_flagsD8 = 0;
         FF_SOUND_INIT.m_flagsF0 = 1;
         ss->SfxAddSound(&FF_SOUND_INIT, this, 0);
-        m_ffSub = ss->SfxGetSound(this, &String24("FFSND"));
+        m_ffSub = ss->SfxGetSound(this, "FFSND");
         m_ffSub->SetVol(0.25f, 0.25f);
 
         m_marker = gParticleManager.GetParticle();

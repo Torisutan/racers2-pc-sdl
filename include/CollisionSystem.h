@@ -66,13 +66,8 @@ struct cCollisionInfo {
     // +0x28 / +0x2c -- the two colliding PHYSICS BODIES. RETYPED 30.11.2026 from the `cContactBody` view:
     // every consumer uses them as cAtomPhysics -- slot 0 IsMobile, slot 5 GetPosition, slot 14
     // StoreSpecialContact (the old view's `OnContact`), the non-virtual GetSurfaceProps, and the owner at +0x04.
-    union {
-        struct {
-            struct cAtomPhysics *bodyA;  // +0x28
-            struct cAtomPhysics *bodyB;  // +0x2c
-        };
-        struct cAtomPhysics *bodies[2]; // indexed by SetupContactPoints on PC and PAL
-    };
+    struct cAtomPhysics *bodyA;  // +0x28
+    struct cAtomPhysics *bodyB;  // +0x2c
     cAtomPhysics *GetOtherBody(cAtomPhysics *body) { return bodyA == body ? bodyB : bodyA; }   // [inferred]
     // +0x28..+0x49 -- 34 BYTES, AN UNPROVEN GAP, and it stays one. Neither evidence run touches it: the
     // ray row's displacement inventory skips from +0x24 straight to +0x4a, and on the scColl side the
@@ -100,14 +95,9 @@ struct cCollisionInfo {
     // the PS2 spelling is `& 0xfd | 2`. Two agents measured that asymmetry independently on two different
     // rows, so it is SYSTEMATIC -- do not copy the PS2 form into this reconstruction. UNPROVEN: what the
     // low 2 bits MEAN to a consumer (both packets hand it on unresolved).
-    union {
-        unsigned short f4a;      // +0x4a
-        struct {
-            unsigned short normalSide : 1; // [inferred] set by the shape query's dot comparison
-            unsigned short triangleFeature : 1;
-            unsigned short triangleIndex : 14;
-        };
-    };
+    unsigned short normalSide : 1; // [inferred] set by the shape query's dot comparison
+    unsigned short triangleFeature : 1;
+    unsigned short triangleIndex : 14;
 
     void SwapObjects(Vector *offset, cAtomPhysics *a, cAtomPhysics *b); // 0x004b96f0
     void Draw(cCollisionInfo *, int);                                   // LR2.MAP, unused; return type [inferred]
@@ -139,9 +129,7 @@ struct cCollisionPhysics {
 };
 
 // --- engine allocator (Memory.cpp) ---
-extern void *operator new(unsigned int size);        // OG 0x004a4190
-extern void operator delete(void *p);                // OG 0x004a41b0
-inline void *operator new(unsigned int, void *p) { return p; }   // placement new
+#include <new>
 
 #include "MemorySystem.h"   // cMemorySystem spine (GetMemorySys/GetMemoryHigh@0x4a4050/FreeMemory@0x4a4150)
 
@@ -251,10 +239,8 @@ struct scShape {
     void Reset();             // 0x004f9150
     void Allocate(int spheres, int boxes, int tree, int terrain);  // 0x004f9490 (PS2 scShape::Allocate(int,int,int,int))
     void Delete();            // 0x004f9640
-    int  Read(int cursor);    // 0x004fa930
     struct Vector GetPmin() const;   // 0x004f91f0 (PS2 GetPmin__7scShapeCFv 0x261860)
     struct Vector GetPmax() const;   // 0x004f9340 (PS2 GetPmax__7scShapeCFv 0x261aa0)
-    int  Write(char *buf, int &total, int mode);   // 0x004fab80
     int Intersect(scShape *other);              // 0x004f96a0
     int Intersect(scSphere &sphere);            // 0x004f97f0
     int Intersect(scOBox &box);                 // 0x004f9d50
@@ -276,8 +262,6 @@ struct scChilds {
     ~scChilds();   // 0x004fa600
     void **AddCollisionObjects(struct cCollisionObject *parent, int &outCount);  // 0x004fa7f0 (PS2 0x003362e0)
     const scPhysics *GetPhysics(int id) const;   // 0x004fa8b0 (PS2 GetPhysics__8scChildsCFi 0x00336400)
-    int Read(int base);                          // 0x004fa790 (PS2 Read__8scChildsFPc 0x00336220; kept int, see ScHierarchy.cpp)
-    char *Write(char *buf, int &total, int mode);  // 0x004fa670 (PS2 Write__8scChildsFPcRii 0x00335DE0)
     int ByteAlloc();                                                    // LR2.MAP, unused; return type [inferred]
     int HasATerrain();                                                  // LR2.MAP, unused; return type [inferred]
     int IsEmpty();                                                      // LR2.MAP, unused; return type [inferred]
@@ -411,14 +395,14 @@ struct cCollisionShell {
                                                       // reached only from GenerateBoundingBoxInternal]
     void ResetBoundingBox(const scOBox &box);         // OG 0x004d7910 (PS2 0x00229410) -- ATTESTED
     ~cCollisionShell();                               // OG 0x004d7bc0 [non-virtual]
-    char *Write(char *dst, int &err, int size);       // OG 0x004fab00 -- returns the cursor (tail call to scChilds::Write; scChilds::Write stores it)
-    int Read(char *buf);                              // OG 0x004fa8f0
+    // Both give the shell with all its parts in one block, which FreeMemory frees; `size` is the size of the block.
+    cCollisionShell *Copy(const char *name, unsigned int &size) const;                       // scFile Write.cpp
+    static cCollisionShell *Read(const void *chunk, int chunkSize, unsigned int &size);      // scFile Read.cpp
     unsigned RayIntersect(const Vector &a, const Vector &b, struct cCollisionInfo &ci); // OG 0x004d8190
-    int LinkChildren(int base);                       // OG 0x004fa790 [inferred; recursively calls Read]
     void Compact(cCollisionShell *&, int &);                            // LR2.MAP, unused; return type [inferred]
     void Reset(cTerrain2 *);                                            // LR2.MAP, unused; return type [inferred]
     cCollisionShell(scShape &);                                         // LR2.MAP, unused
-    cCollisionShell();                                                  // LR2.MAP, unused
+    cCollisionShell() : m_type(0x82), m_unk4c(0) {}                     // LR2.MAP, unused
 };
 
 // Layout guards (negative array size = VC6 static assert; emit no code).
@@ -455,19 +439,18 @@ struct Vector;             // math vector (3 floats) — declared-only, only its
 struct cCollisionSystem {
     virtual ~cCollisionSystem() {}
     virtual int FindCollision(cCollisionInfo *&out) = 0;
-    virtual int GetClosestMobiles(const Vector &v, float radius, void *out) = 0;
+    virtual int GetClosestMobiles(const Vector &v, float radius, struct cAtomPhysics **out, int max) = 0;
     virtual unsigned RayIntersect(const Vector &a, const Vector &b, cCollisionInfo &ci) = 0;
     virtual void UpdatePosition(cCollisionObject *obj, const Vector &v, const Matrix &m, int group) = 0;
     virtual void UpdateBox(cCollisionObject *obj, int index, const Vector &v, const Quaternion &q) = 0;
     virtual void ClearAll() = 0;
     virtual float RestObject(cCollisionObject *obj, const Vector &dir, float minimumStep) = 0;
 
-    static void *FixUpPointers(cCollisionShell *shell);                        // 0x004b97f0
     static void *Add(cCollisionShell *shell, cAtomPhysics *atom);              // 0x004b9810
     static void  DisableCollisions(cCollisionObject *obj);                     // 0x004b9830
     static void  EnableCollisions(cCollisionObject *obj);                      // 0x004b9850
-    static int   Delete(cCollisionObject *&obj);                              // 0x004b9870
-    static int   FreeMemory(cCollisionShell *&shell);                         // 0x004b9890
+    static void  Delete(cCollisionObject *&obj);                              // 0x004b9870
+    static void  FreeMemory(cCollisionShell *&shell);                         // 0x004b9890
     static void *AddTerrain(cTerrain2 *terrain);                              // 0x004b98b0
     static void  GenerateBoundingBox(cCollisionShell *&shell, cCollisionObject **objs,
                                      int count, const Vector *mn, const Vector *mx); // 0x004b98d0
@@ -493,11 +476,10 @@ struct cCollisionSystem {
 struct ciCollisionSystem : cCollisionSystem {
     void  *AddInternal(cCollisionShell *shell, cAtomPhysics *atom);   // 0x004f4cf0
     void  *AddTerrainInternal(cTerrain2 *terrain);                  // 0x004f4d30
-    void  *FixUpPointersInternal(cCollisionShell *shell);            // 0x004f4cc0
-    int    DeleteInternal(cCollisionObject *&obj);                   // 0x004f4dc0
+    void   DeleteInternal(cCollisionObject *&obj);                   // 0x004f4dc0
     void   DisableObjectInternal(cCollisionObject *obj);            // 0x004f4df0
     void   EnableObjectInternal(cCollisionObject *obj);            // 0x004f4e00
-    int    FreeMemoryInternal(cCollisionShell *&shell);            // 0x004f4e10
+    void   FreeMemoryInternal(cCollisionShell *&shell);            // 0x004f4e10
     int    FindCollision(cCollisionInfo *&out);                     // 0x004f4e40
     void   GenerateBoundingBoxInternal(cCollisionShell *&shell, cCollisionObject **objs,
                                        int count, const Vector *mn, const Vector *mx); // 0x004f4ff0
@@ -507,7 +489,7 @@ struct ciCollisionSystem : cCollisionSystem {
                       const Quaternion &q);                // 0x004f4c80 (PS2 0x00228250) null-guarded forward
     void    UpdatePosition(cCollisionObject *obj, const Vector &v, const Matrix &m,
                            int group);                     // 0x004f4ca0 (PS2 0x00228280) null-guarded forward
-    int     GetClosestMobiles(const Vector &v, float radius, void *out);  // 0x004f4e70 (PS2 0x00228530) forward
+    int     GetClosestMobiles(const Vector &v, float radius, struct cAtomPhysics **out, int max);  // 0x004f4e70 (PS2 0x00228530) forward
     unsigned RayIntersect(const Vector &a, const Vector &b, cCollisionInfo &ci); // 0x004f4e90 (PS2 0x00228540) forward
     float RestObject(cCollisionObject *obj, const Vector &dir, float minimumStep); // 0x004f4eb0
 private:

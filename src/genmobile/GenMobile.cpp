@@ -181,7 +181,6 @@ cClassRegistration *pRegisterGenMobile = &gRegisterGenMobile;   // 0x0054a430
 void *cRegisterGenMobile::MakeGameObj(int version, void *initData)
 {
     sInitGeneralMobile *init = (sInitGeneralMobile *)initData;
-    if ((init->ctl & 4) != 4)
-        init->ctl |= 4;
+    init->SetSleepingUpdate(1);
     return new cGeneralMobile(9, init);
 }

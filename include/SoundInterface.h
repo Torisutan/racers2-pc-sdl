@@ -1,6 +1,8 @@
 #ifndef LR2_SOUNDINTERFACE_H
 #define LR2_SOUNDINTERFACE_H
 
+#include "String24.h"
+
 // Sound Engine.cpp — cSoundInterface, the game's sound-system singleton (a polymorphic interface).
 // PS2 oracle: cSoundInterface (Sound Engine.cpp / Secondaries.cpp / Sound Engine External.cpp), with
 // GetSoundSystem(int) the lazy singleton getter (PS2 0x002cdf70 / PC FUN_004af2f0). The live instance
@@ -38,6 +40,11 @@ struct cSoundInterface {
     virtual void UpLoadAllSounds() = 0;                                      // slot 14 (+0x38)
     virtual void SfxRemoveSound(cSoundEffect *sound) = 0;                    // slot 15 (+0x3c)
     virtual void SfxRemoveAllFromObj(void *obj) = 0;                         // slot 16 (+0x40)
+    cSoundEffect *SfxGetSound(void *owner, const char *name)
+    {
+        String24 text(name);
+        return SfxGetSound(owner, &text);
+    }
     virtual cSoundEffect *SfxGetSound(void *owner, String24 *name) = 0;      // slot 17 (+0x44)
     virtual int  GetSoundStatus(int which) = 0;                              // slot 18 (+0x48)
     virtual void SetCacheSizes(unsigned int a, unsigned int b, unsigned int c) = 0;// slot 19 (+0x4c)

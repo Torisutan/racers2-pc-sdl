@@ -106,7 +106,7 @@ struct cControlInterface {
 
     void Initialise(unsigned a, unsigned b);  // FUN_004b7c50 (PS2 0x21c980)
     int  Restart(int arg);                     // FUN_004b7c70 (PS2 0x21c9a0)
-    cController *GetController(void *owner, void *mode, int createFlag, int deviceId); // FUN_004b7f60
+    cController *GetController(void *owner, int mode, int createFlag, int deviceId); // FUN_004b7f60
     // ReassignController — reroute a racer's controller object. PS2-attested (cObject*,cObject*,int,int);
     // modelled void* like GetController. Declared-only (Assign/Unassign in GameControl.cpp call it).
     void ReassignController(void *a, void *b, int c, int d);   // FUN_004b8010 (PS2 0x21ce00)

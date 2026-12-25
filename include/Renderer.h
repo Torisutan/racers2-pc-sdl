@@ -22,7 +22,6 @@
 #include "RenderEnums.h"
 #include "RGBA.h"          // cRGBA, by value in slot 7 SetBackgroundColour
 #include "RenderCache.h"
-#include "RenderContext.h"   // legacy DrawBatch view of the +0x7c sorted-cache pointer
 
 struct cParticle;
 struct cRect;          // Camera.h; CreateViewport(cRect) is PS2-attested (0x00226f60)
@@ -183,7 +182,7 @@ struct cRenderer {
     virtual struct cPS2VertexBuffer *GetShadowBuffer() = 0;   // slot  86  -> PC 0x004ac0d0
     virtual int InitialisePlatformSpecificGeometry(struct cFile *, struct cModel *, unsigned int, int, int, int) = 0;   // slot  87  -> PC 0x004ac0e0 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (6) is measured]
     virtual void DeletePlatformSpecificGeometry(struct cModel *) = 0;   // slot  88  -> PC 0x00403930; PS2 EraseBackSurface__12cPS2RendererFUi
-    virtual int GetPlatformSpecificGeometry(void *, int, int) = 0;   // slot  89  -> PC 0x004abdd0 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (3) is measured]
+    virtual unsigned short *GetPlatformSpecificGeometry(int, int, int) = 0;   // slot  89  -> PC 0x004abdd0 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (3) is measured]
     virtual void SetMapTypeTransform(eMapType, Matrix &, Vector &) = 0;   // slot 90, PC 0x004e18a0; PAL 0x00207260
     virtual int GetNumScreenResolutions() = 0;   // slot  91  -> PC 0x004ad5a0
     virtual void GetScreenResolution(int, int &, int &, int &, int &) = 0;   // slot  92  -> PC 0x004ad5c0 (LR2.MAP signature; PS2 0x2253c0 void)
@@ -211,34 +210,33 @@ struct cRenderer {
     // [inferred] Queue an effect for the depth-sorted pass. Expanded in cEffectFlameTrails::Render 0x004761e0, which works
     // the order out first and keeps a second copy of `device` for the call (0x004761f5); 0x00479a9e, 0x0047a8f7, 0x004fe458
     // and 0x00501251 have the same copy.
-    void        AddSorted(int mode, int b, void *effect, int zOrder) { device->DrawBatch(mode, b, effect, zOrder); }
+    void        AddSorted(eRenderType type, void *object, void *effect, int zOrder) { sortedCache->Add(type, object, effect, zOrder); }
     int         GetZOrder(float depth); // PC 0x004bdf30 / PAL 0x002f6cd0
     void        RenderLink(cRenderLink &);          // PC 0x4bda20, PAL 0x2f6650
     void        RenderShadowTexture(struct cRenderObject &); // PC 0x4c6fe0, PAL 0x267c40
     cSortedRenderCache sortedRenderCache;   // +0x04, PC vtable 0x5358d4
     cGroupedRenderCache groupedRenderCache; // +0x2c, PC vtable 0x5358cc
     cShadowRenderCache shadowRenderCache;   // +0x54, PC vtable 0x5358c4
-    union {
-        cRenderCache *m_caches[3];          // +0x7c  the three below; cObjectList::RenderAllObjects 0x004aaa22 clears them in a loop
-        struct {
-            sRenderContext *device;         // +0x7c legacy DrawBatch view; InitialiseGeneric stores &sortedRenderCache
-            cRenderCache   *groupedCache;   // +0x80, InitialiseGeneric assigns &groupedRenderCache
-            cRenderCache   *shadowCache;    // +0x84, InitialiseGeneric assigns &shadowRenderCache
-        };
-    };
-    // [inferred] Both are expanded in cObjectList::RenderAllObjects 0x004aa8e0 (0x004aaa15; four times from 0x004aab01), with
-    // the renderer read once for the whole block; RenderCache also in cParticleManager::Render.
+    cSortedRenderCache *sortedCache;   // +0x7c, InitialiseGeneric assigns &sortedRenderCache
+    cRenderCache *groupedCache;         // +0x80, InitialiseGeneric assigns &groupedRenderCache
+    cRenderCache *shadowCache;          // +0x84, InitialiseGeneric assigns &shadowRenderCache
     void ClearCaches()
     {
-        for (int i = 0; i < 3; i++)
-            m_caches[i]->Clear();
+        sortedCache->Clear();
+        groupedCache->Clear();
+        shadowCache->Clear();
     }
     void RenderCache(int cache)
     {
         SetRenderPipeline(RENDER_PIPELINE_0);
         _unk4c8 = 0;
         currentObject = 0;
-        m_caches[cache]->Render();
+        if (cache == 0)
+            sortedCache->Render();
+        else if (cache == 1)
+            groupedCache->Render();
+        else
+            shadowCache->Render();
         if (_unk4c8 != 0)
             SetRenderPipeline(RENDER_PIPELINE_END_CURRENT);
     }

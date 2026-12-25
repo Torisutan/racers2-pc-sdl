@@ -59,7 +59,7 @@ struct cScriptTrigger : cObject {
 LR2_CHECK(sizeof(cScriptTrigger) == 0x188);
 #include "ClassRegistration.h"   // cClassRegistration
 struct cRegisterScriptTrigger : cClassRegistration {
-    cRegisterScriptTrigger() : cClassRegistration((char *)"cScriptTrigger") {}
+    cRegisterScriptTrigger() : cClassRegistration("cScriptTrigger") {}
     virtual void *MakeGameObj(int version, void *initData);   // 0x47ee00  new(0x188) + cScriptTrigger ctor
 };
 extern cRegisterScriptTrigger gRegisterScriptTrigger;   // 0x00572d20

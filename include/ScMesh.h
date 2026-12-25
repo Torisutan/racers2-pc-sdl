@@ -194,10 +194,9 @@ LR2_CHECK(sizeof(sTriBoxOverlapData) == 0x18);
 
 struct scTriangle {
     // Both binaries walk these three pointers in the sphere overload.
-    union {
-        struct { scVertex *v0, *v1, *v2; };
-        scVertex *vertices[3]; // +0x00/+0x04/+0x08, indexed at PC 0x0050b8b7 and 0x0050b8cb
-    };
+    scVertex *v0, *v1, *v2;   // +0x00/+0x04/+0x08, indexed at PC 0x0050b8b7 and 0x0050b8cb
+    scTriangle() : v0(0), v1(0), v2(0), planeK(0.0f) {}
+    scVertex *GetVertex(int i) const { return i == 0 ? v0 : i == 1 ? v1 : v2; }
     Vector    normal;   // +0x0c..+0x14  the PLANE NORMAL N: `lea esi,[ebx+0xc]` at 0x0050bfe5, kept live to
                          //        the tail and used as N in the cross/dot chain 0x0050b54f-0x0050b577 and as
                          //        the source of both contact-record normal writes (0x0050c314, 0x0050c368).
@@ -207,12 +206,6 @@ struct scTriangle {
                          //        it K - dot and not dot - K), and the PS2 twin renders `param_1[6] - dot`.
                          //        UNPROVEN: the STORE site is unread (FL-5), so "plane constant" is a role
                          //        INFERRED from the formula that consumes it. Do not treat it as attested.
-    // 0x004fa9e0 (PS2 ResetIndices__10scTriangleFP8scVertexP8scVertex, ADDRESS-LESS list, scFile Read.cpp
-    // -- the PS2 inlined it, which is why the call tree shows no child here). Rebases the triangle's three
-    // vertex pointers (@+0/+4/+8) from the OLD array base onto the NEW one, dividing each delta by
-    // sizeof(scVertex) = 0x18 via the 0x2aaaaaab reciprocal. Arg order is proved by the caller: it pushes
-    // the old base first and the new base second, so the NEW base is argument one. [declared-only]
-    void ResetIndices(scVertex *newBase, scVertex *oldBase);
     int Intersect(const scSphere &sphere, float distance, scColl &coll) const; // PC 0x0050b4a0, PAL 0x0022a8e0
     int Intersect(const scOBox &box, scColl &coll) const;   // 0x0050c410
     // LR2.MAP FindMin__10scTriangleCFRC6Vector (scTriangle.cpp, address-less: PS2 inlined it into the box
@@ -337,9 +330,9 @@ struct scColl {
     int FindPlaneWithEdge(const scVertex *v0, const scVertex *v1) const { // 0x0050bea0, PAL0x0022c3d0
         scTriangle *const *plane = planes;
         for (int remaining = planeCount; remaining > 0; --remaining, ++plane) {
-            const scVertex *const *vertex = (*plane)->vertices;
-            for (int i = 0; i < 3; ++i, ++vertex) {
-                if (*vertex == v0 || *vertex == v1)
+            for (int i = 0; i < 3; ++i) {
+                const scVertex *vertex = (*plane)->GetVertex(i);
+                if (vertex == v0 || vertex == v1)
                     return planeCount - remaining;
             }
         }
@@ -454,10 +447,10 @@ struct scColl {
     // A plane takes over the contacts of its corners and of the edges at them.
     void DeletePlaneLinks(const scTriangle *triangle) { // 0x0050cad0, PAL0x0022c570
         for (int i = 0; i < 3; ++i) {
-            int slot = FindPoint(triangle->vertices[i]);
+            int slot = FindPoint(triangle->GetVertex(i));
             if (slot >= 0)
                 ReleasePoint(slot);
-            slot = FindEdgeWithPoint(triangle->vertices[i]);
+            slot = FindEdgeWithPoint(triangle->GetVertex(i));
             if (slot >= 0)
                 ReleaseEdge(slot);
         }
@@ -485,7 +478,6 @@ struct scColl {
                                 //         ever added, this floor must be re-measured first.
 
 struct scMesh {
-    // Read/Write use strides of 0x1c for triangles and 0x18 for vertices.
     scTriangle *m_triangles;     // +0x00
     scVertex   *m_vertices;      // +0x04
     int         m_numVertices;   // +0x08
@@ -506,35 +498,6 @@ struct scMesh {
     void Reset();                 // 0x004fb040  clear the four record fields (@+0/+4/+8/+0xc)
     void Delete();                 // 0x004fb050  op-delete the two owned buffers, then Reset
     void Allocate(int nVerts, int nTris);   // 0x004fb080
-    // 0x004faa90 (PS2 Read__6scMeshFPc 0x00268dd0, scFile Read.cpp). Named 2026-09-02 tick 217 from the
-    // oracle CALL TREE, which gives scAABBtree::Read exactly two children -- scMesh::Read and
-    // GetSubdivisionInfo -- and PC scAABBtree::Read 0x004fa9a0 makes exactly two calls, to this and to
-    // 0x00508ee0. Its two callers are the two owners this header already names: scAABBtree::Read passes
-    // `this+8` and scTerrain::Read passes `this+4`, matching the +8 / +4 ownership recorded above.
-    // ADDITIVE and NON-VIRTUAL, so it cannot move a layout.
-    int  Read(int cursor);         // 0x004faa90
-    // 0x004fad40 (PS2 Write__6scMeshFPcRii 0x00269530, 0x248, scFile Write.cpp). Named 2026-09-02 tick
-    // 220 from the oracle CALL TREE, which the PC binary reproduces edge-for-edge:
-    //   16] cCollisionShell::Write  PC 0x004fab00 (rowed)
-    //    17] scShape::Write          PC 0x004fab80 (rowed) -- calls EXACTLY the two below
-    //        [was written `~0x004fabd0` until 2026-09-03. That approximation was 0x50 INTO the
-    //         function's own body (extent 0x14f), i.e. a mid-body address of the same kind the t265/t266
-    //         phantom sweep found -- the exact start was already rowed. Tilde retired.]
-    //     18] scAABBtree::Write       PC 0x004facd0 -+- both call ONLY 0x004fad40
-    //     18] scTerrain::Write        PC 0x004fade0 -+
-    //      19] scMesh::Write           PC 0x004fad40
-    // Independently: ret 0xc fixes three stack args matching (char*,int&,int), and the body is a thiscall
-    // over an scMesh reading exactly this class's four fields -- triangle count @+0xc and pointer @+0,
-    // vertex count @+8 and pointer @+4 -- copying each array at the SAME strides scMesh::Read publishes
-    // them with, 0x1c and 0x18.
-    int  Write(char *buf, int &total, int mode);   // 0x004fad40
-    // 0x004faa50 (PS2 ResetTriangleIndices__6scMeshFP8scVertex). Named 2026-09-02 tick 218 from the
-    // oracle's ADDRESS-LESS symbol list, which is where a PC function the PS2 INLINED gets named -- and
-    // that is exactly why the call tree shows scMesh::Read with no children. The list entry is filed
-    // under scFile Read.cpp, this TU, and its arity (one scVertex*) matches the OG's `ret 4`.
-    // Walks the triangle array (count @+0xc, stride 0x1c) rebasing each triangle's vertex pointers.
-    // ADDITIVE and NON-VIRTUAL, so it cannot move a layout.
-    void ResetTriangleIndices(scVertex *v);   // 0x004faa50
 };
 
 #endif // LR2_SCMESH_H

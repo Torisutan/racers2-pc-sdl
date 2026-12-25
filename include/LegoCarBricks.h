@@ -26,7 +26,6 @@
 // arithmetic every time.**
 // "LegoBrick%d", made by cCarBrickManager, flies onto the car during assembly. Base dtor
 // cGeneralMobile::~ = 0x004bcea0 (stores base vtables, calls cObject base 0x004a2ed0).
-void operator delete(void *p);                            // 0x004a41b0
 // gTheGameManager::RemoveFromShieldAnimator (0x0045e960); the global manager object lives AT 0x005543f8.
 #include "GameControl.h"   // cGameManager + gTheGameManager @0x005543f8 (OBJECT, not a pointer)
 // The shield-active check reached via *(*(this->f18c+0x58)+0x1bc): returns 1 when the shield animator runs.

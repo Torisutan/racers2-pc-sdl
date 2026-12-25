@@ -1,4 +1,5 @@
 
+#include "FileData.h"
 #include "Object.h"   // cObject spine -- the real base methods (InitialiseObject 0x004a2f10 / ShutDownObject 0x004a2fe0)
 // TerrainGeneric.cpp — cTerrain2 (terrain subsystem, bulk). PS2 twin: Terrain Generic.cpp / cTerrain2 (LR2.MAP).
 // PC cluster anchored by FUN_004ca630 = cTerrain2::GetVertexPos (VERIFIED; PS2 0x309300).
@@ -44,8 +45,7 @@ int FileExists(const char *name);                                        // FUN_
 struct cRenderTerrain : cRenderObject {
     cTerrain2 *m_terrain;   // +0xe4 [name inferred]
     cRenderTerrain(cTerrain2 *terrain)
-        : cRenderObject(terrain, sFileName(""), &Vector(0.0f, 0.0f, 0.0f),
-                        &Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f), 0),
+        : cRenderObject(terrain, "", 0),
           m_terrain(terrain) {}
     // slot 1, 0x004c8f90 (PS2 0x0030c340; multidef = in-class): h = TimeBar_Start(String24(<m_terrain name>));
     // gpRenderer->RenderTerrain(m_terrain); TimeBar_Stop(h);
@@ -74,8 +74,6 @@ struct cRegisterTerrain2 : cClassRegistration {
 };
 
 
-extern void *operator new(unsigned int size);     // engine op-new wrapper (OG 0x004a4190)
-void operator delete(void *p);                    // @0x004a41b0
 #include "CollisionSystem.h"   // cCollisionSystem::Delete / FreeMemory, placement new
 #include "TerrainOcclusion.h"  // cOcclusionDeterminer
 
@@ -118,7 +116,7 @@ float gTerrain2TwoPi = PI + PI;   // 0x0067b668
 // "Terrain Generic.cpp" = this TU. The ctor itself has NO oracle address row (inlined on PS2).
 
 inline cRegisterTerrain2::cRegisterTerrain2()
-    : cClassRegistration((char *)"cTerrain2")
+    : cClassRegistration("cTerrain2")
 {
 }
 
@@ -224,12 +222,12 @@ void CreateMipVertex(sMapGrid *grid, sMapGrid *finer, int x, int z)
                 continue;
             if (i == 1 && j == 1)
                 centre = count;
-            points[count] = (sHMapPoint *)finer->points + finer->width * fz + fx;
+            points[count] = finer->points + finer->width * fz + fx;
             weights[count] = kernel[i][j];
             count++;
         }
     }
-    InterpolateHMapPoints((sHMapPoint *)grid->points + grid->width * z + x, points, weights, count, centre);
+    InterpolateHMapPoints(grid->points + grid->width * z + x, points, weights, count, centre);
 }
 
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys 0x004a3ed0 / GetMemoryHigh 0x004a4050
@@ -321,14 +319,13 @@ void cTerrain2::CreateMip4Accels(cFile *file)
     sFileName name;
     dataDir.GetFileName(name, fileName);
 
-    char *data = 0;
     void *fileData = 0;
+    const int fileSize = file != 0 ? vertsZ * vertsX * 0x100 * 0x20 : 0;
     if (file != 0) {
-        int size = vertsZ * vertsX * 0x100 * 0x20;
-        data = (char *)cMemorySystem::GetMemorySys()->GetMemory(size, "Temporary file Mip4 data");
-        file->Read(data, size, 1);
-        fileData = data;
+        fileData = cMemorySystem::GetMemorySys()->GetMemory(fileSize, "Temporary file Mip4 data");
+        file->Read(fileData, fileSize, 1);
     }
+    cFileReader data(fileData, fileSize);
 
     int numVerts = vertsZ * vertsX;
     int numPrims = numIndices - 2;
@@ -369,7 +366,7 @@ void cTerrain2::CreateMip4Accels(cFile *file)
                             found = 0;
                         }
                     } while (!found);
-                    sHMapPoint *point = (sHMapPoint *)grid->mip[3].points + grid->mip[3].width * pz + px;
+                    sHMapPoint *point = grid->mip[3].points + grid->mip[3].width * pz + px;
                     int sx = grid->originX + px * 8;
                     int sz = grid->originZ + pz * 8;
                     Vector pos;
@@ -387,12 +384,14 @@ void cTerrain2::CreateMip4Accels(cFile *file)
                     Vector pos;
                     Vector normal;
                     cTextureUV uv;
-                    fmemcpy(&pos, data, sizeof(pos));
-                    data += sizeof(pos);
-                    fmemcpy(&normal, data, sizeof(normal));
-                    data += sizeof(normal);
-                    fmemcpy(&uv, data, sizeof(uv));
-                    data += sizeof(uv);
+                    pos.x = data.Float();
+                    pos.y = data.Float();
+                    pos.z = data.Float();
+                    normal.x = data.Float();
+                    normal.y = data.Float();
+                    normal.z = data.Float();
+                    uv.u = data.Float();
+                    uv.v = data.Float();
                     vb->SetVector(pos);
                     vb->SetNormal(normal);
                     vb->SetTextureCoord(0, uv);
@@ -432,7 +431,7 @@ void cTerrain2::CreateMipLevels()
             sMapGrid *prev = &grid->mip[level - 1];
             mip->width = width;
             mip->height = height;
-            mip->points = (int)&points[g * width * height];
+            mip->points = &points[g * width * height];
             mip->src = 0;
             for (int e = 0; e < 4; e++) {
                 mip->srcOff1[e] = 0;
@@ -514,7 +513,7 @@ void cTerrain2::GetGridVertices(cSourceVertexBuffer *vb, int mip, int x, int z, 
     sGridInfo *grid = GetGridInfo(x, z);
     int level = mip < 0 ? 0 : mip;
     sMapGrid &map = grid->mip[level];
-    sHMapPoint *points = (sHMapPoint *)map.points;
+    sHMapPoint *points = map.points;
     int ox = grid->originX - (m_dimX >> 1);
     int oz = grid->originZ - (m_dimZ >> 1);
     width = map.width;
@@ -522,13 +521,13 @@ void cTerrain2::GetGridVertices(cSourceVertexBuffer *vb, int mip, int x, int z, 
     vb->SetVertex(0);
 
     if (mip == -1) {
-        vb->SetVector(Vector(ox * m_scale.x, ((sHMapPoint *)map.points)[0].height * m_scale.y, oz * m_scale.z));
+        vb->SetVector(Vector(ox * m_scale.x, map.points[0].height * m_scale.y, oz * m_scale.z));
         vb->SetNextVertex();
-        vb->SetVector(Vector((ox + width - 1) * m_scale.x, ((sHMapPoint *)map.points)[width - 1].height * m_scale.y, oz * m_scale.z));
+        vb->SetVector(Vector((ox + width - 1) * m_scale.x, map.points[width - 1].height * m_scale.y, oz * m_scale.z));
         vb->SetNextVertex();
-        vb->SetVector(Vector(ox * m_scale.x, ((sHMapPoint *)map.points)[(height - 1) * width].height * m_scale.y, (oz + height - 1) * m_scale.z));
+        vb->SetVector(Vector(ox * m_scale.x, map.points[(height - 1) * width].height * m_scale.y, (oz + height - 1) * m_scale.z));
         vb->SetNextVertex();
-        vb->SetVector(Vector((ox + width - 1) * m_scale.x, ((sHMapPoint *)map.points)[height * width - 1].height * m_scale.y, (oz + height - 1) * m_scale.z));
+        vb->SetVector(Vector((ox + width - 1) * m_scale.x, map.points[height * width - 1].height * m_scale.y, (oz + height - 1) * m_scale.z));
     } else {
         for (int j = 0; j < height; j++) {
             for (int i = 0; i < width; i++) {
@@ -542,9 +541,9 @@ void cTerrain2::GetGridVertices(cSourceVertexBuffer *vb, int mip, int x, int z, 
 
 // cTerrain2::GetHeightMapGrid(int,int) const — OG FUN_004cb680 (66B).
 // Maps (a,b) through the grid dims to a grid cell pointer.
-int cTerrain2::GetHeightMapGrid(int a, int b) const
+sGridInfo *cTerrain2::GetHeightMapGrid(int a, int b) const
 {
-    return (int)&m_grids[(m_gridRows * a) / m_dimX * m_gridCols + (m_gridCols * b) / m_dimZ];
+    return &m_grids[(m_gridRows * a) / m_dimX * m_gridCols + (m_gridCols * b) / m_dimZ];
 }
 
 // cTerrain2::GetVertexPos(int,int,unsigned short,Vector&) — OG FUN_004ca630 (110B).
@@ -561,15 +560,15 @@ void cTerrain2::GetVertexPos(int gx, int gz, unsigned short h, Vector &out)
 
 // cTerrain2::GetHeightmapPoint(int,int) const — OG FUN_004cb630 (68B).
 // Look up the grid cell, sync its edge data, then return &points[width*dz + dx].
-unsigned short *cTerrain2::GetHeightmapPoint(int a, int b) const
+sHMapPoint *cTerrain2::GetHeightmapPoint(int a, int b) const
 {
-    sGridInfo *g = (sGridInfo *)GetHeightMapGrid(a, b);
+    sGridInfo *g = GetHeightMapGrid(a, b);
     int dx = a - g->originX;
     int dz = b - g->originZ;
     sMapGrid *m = &g->mip[0];
     static signed char NullMip[4] = {0, 0, 0, 0};   // 0x0067b68c
     m->SetMipEdges(NullMip);
-    return (unsigned short *)(m->points + (m->width * dz + dx) * 8);
+    return m->points + (m->width * dz + dx);
 }
 
 // PC 0x004cb6d0, PAL 0x0030a990. The argument is in world coordinates.
@@ -597,8 +596,8 @@ void cTerrain2::GetSurfacePropsCoverage(int minX, int minZ, int maxX, int maxZ, 
     float strongest = -1.0f;
     for (int x = minX; x <= maxX; ++x) {
         for (int z = minZ; z <= maxZ; ++z) {
-            const sHMapPoint *point = (const sHMapPoint *)GetHeightmapPoint(x, z);
-            const sGridInfo *grid = (const sGridInfo *)GetHeightMapGrid(x, z);
+            const sHMapPoint *point = GetHeightmapPoint(x, z);
+            const sGridInfo *grid = GetHeightMapGrid(x, z);
             for (int i = 0; i < 4; ++i) {
                 int layer = grid->terrainLayers[i];
                 if (layer == -1)
@@ -677,7 +676,6 @@ void cTerrain2::CreateMipEdges()
         for (int x = 0; x < m_gridRows; x++) {
             for (int z = 0; z < m_gridCols; z++, n++) {
                 sGridInfo *grid = &m_grids[n];
-                sGridInfo *info = GetGridInfo(x, z);
                 sMapGrid *left = 0;
                 sMapGrid *top = 0;
                 if (x > 0)
@@ -686,18 +684,18 @@ void cTerrain2::CreateMipEdges()
                     top = &GetGridInfo(x, z - 1)->mip[level];
                 sMapGrid *mip = &grid->mip[level];
                 mip->srcOff0[0] = mip->srcOff0[1] = mip->srcOff1[0] = mip->srcOff1[1] = -1;
-                mip->src = (int)(data + n * stride);
+                mip->src = data + n * stride;
                 mip->srcOff0[2] = 0;
                 mip->srcOff0[3] = height;
                 mip->srcOff1[2] = run;
                 mip->srcOff1[3] = run + height;
                 if (left) {
-                    mip->srcOff0[0] = ((unsigned short *)left->src + left->srcOff0[2]) - (unsigned short *)mip->src;
-                    mip->srcOff1[0] = ((unsigned short *)left->src + left->srcOff1[2]) - (unsigned short *)mip->src;
+                    mip->srcOff0[0] = (short)(left->src + left->srcOff0[2] - mip->src);
+                    mip->srcOff1[0] = (short)(left->src + left->srcOff1[2] - mip->src);
                 }
                 if (top) {
-                    mip->srcOff0[1] = ((unsigned short *)top->src + top->srcOff0[3]) - (unsigned short *)mip->src;
-                    mip->srcOff1[1] = ((unsigned short *)top->src + top->srcOff1[3]) - (unsigned short *)mip->src;
+                    mip->srcOff0[1] = (short)(top->src + top->srcOff0[3] - mip->src);
+                    mip->srcOff1[1] = (short)(top->src + top->srcOff1[3] - mip->src);
                 }
                 mip->CreateMipEdgeData(&grid->mip[level + 1]);
             }
@@ -717,13 +715,13 @@ void sMapGrid::CreateMipEdgeData(sMapGrid *coarse)
     edge[0] = edge[1] = edge[2] = edge[3] = 0;
 
     for (i = 0; i < height; i++)
-        ((unsigned short *)src)[srcOff0[2] + i] = ((sHMapPoint *)points)[(i + 1) * width - 1].height;
+        src[srcOff0[2] + i] = points[(i + 1) * width - 1].height;
     for (i = 0; i < width; i++)
-        ((unsigned short *)src)[srcOff0[3] + i] = ((sHMapPoint *)points)[(height - 1) * width + i].height;
+        src[srcOff0[3] + i] = points[(height - 1) * width + i].height;
 
-    unsigned short *right = (unsigned short *)src + srcOff1[2];
+    unsigned short *right = src + srcOff1[2];
     for (i = 0; i < height; i += 2) {
-        right[i] = ((sHMapPoint *)coarse->points)[(i / 2 + 1) * coarse->width - 1].height;
+        right[i] = coarse->points[(i / 2 + 1) * coarse->width - 1].height;
         if (i != 0 && i + 2 < height)
             right[i]++;
     }
@@ -732,15 +730,15 @@ void sMapGrid::CreateMipEdgeData(sMapGrid *coarse)
         unsigned short heights[2];
         weights[0] = 1;
         weights[1] = 1;
-        heights[0] = ((sHMapPoint *)coarse->points)[(i / 2 + 1) * coarse->width - 1].height;
-        heights[1] = ((sHMapPoint *)coarse->points)[((i + 1) / 2 + 1) * coarse->width - 1].height;
+        heights[0] = coarse->points[(i / 2 + 1) * coarse->width - 1].height;
+        heights[1] = coarse->points[((i + 1) / 2 + 1) * coarse->width - 1].height;
         InterpolateHMapHeights(&right[i], heights, weights, 2, 1);
         right[i]++;
     }
 
-    unsigned short *bottom = (unsigned short *)src + srcOff1[3];
+    unsigned short *bottom = src + srcOff1[3];
     for (i = 0; i < width; i += 2) {
-        bottom[i] = ((sHMapPoint *)coarse->points)[(coarse->height - 1) * coarse->width + i / 2].height;
+        bottom[i] = coarse->points[(coarse->height - 1) * coarse->width + i / 2].height;
         if (i != 0 && i + 2 < width)
             bottom[i]++;
     }
@@ -749,8 +747,8 @@ void sMapGrid::CreateMipEdgeData(sMapGrid *coarse)
         unsigned short heights[2];
         weights[0] = 1;
         weights[1] = 1;
-        heights[0] = ((sHMapPoint *)coarse->points)[(coarse->height - 1) * coarse->width + i / 2].height;
-        heights[1] = ((sHMapPoint *)coarse->points)[(coarse->height - 1) * coarse->width + (i + 1) / 2].height;
+        heights[0] = coarse->points[(coarse->height - 1) * coarse->width + i / 2].height;
+        heights[1] = coarse->points[(coarse->height - 1) * coarse->width + (i + 1) / 2].height;
         InterpolateHMapHeights(&bottom[i], heights, weights, 2, 1);
         bottom[i]++;
     }
@@ -764,7 +762,7 @@ void sMapGrid::CreateMipEdgeData(sMapGrid *coarse)
 // Left/right walk down a column (stride width*8); top/bottom walk across a row (stride 8). Pure integer.
 void sMapGrid::SetMipEdges(signed char *edges)
 {
-    if (*(int *)edges == *(int *)edge)
+    if (memcmp(edges, edge, sizeof(edge)) == 0)
         return;
 
     signed char e;
@@ -774,10 +772,10 @@ void sMapGrid::SetMipEdges(signed char *edges)
         int off = srcOff0[0];
         if (e != 0)
             off = srcOff1[0];
-        unsigned short *sp = (unsigned short *)(src + off * 2);
+        unsigned short *sp = src + off;
         edge[0] = e;
         for (int i = 0; i < height; i++, sp++)
-            ((sHMapPoint *)points)[width * i].height = *sp;
+            points[width * i].height = *sp;
     }
     // Right column (edge 2)
     e = edges[2];
@@ -785,10 +783,10 @@ void sMapGrid::SetMipEdges(signed char *edges)
         int off = srcOff0[2];
         if (e != 0)
             off = srcOff1[2];
-        unsigned short *sp = (unsigned short *)(src + off * 2);
+        unsigned short *sp = src + off;
         edge[2] = e;
         for (int i = 0; i < height; i++, sp++)
-            ((sHMapPoint *)points)[(width * i + width - 1)].height = *sp;
+            points[(width * i + width - 1)].height = *sp;
     }
     // Top row (edge 1)
     e = edges[1];
@@ -796,10 +794,10 @@ void sMapGrid::SetMipEdges(signed char *edges)
         int off = srcOff0[1];
         if (e != 0)
             off = srcOff1[1];
-        unsigned short *sp = (unsigned short *)(src + off * 2);
+        unsigned short *sp = src + off;
         edge[1] = e;
         for (int i = 0; i < width; i++, sp++)
-            ((sHMapPoint *)points)[i].height = *sp;
+            points[i].height = *sp;
     }
     // Bottom row (edge 3)
     e = edges[3];
@@ -807,10 +805,10 @@ void sMapGrid::SetMipEdges(signed char *edges)
         int off = srcOff0[3];
         if (e != 0)
             off = srcOff1[3];
-        unsigned short *sp = (unsigned short *)(src + off * 2);
+        unsigned short *sp = src + off;
         edge[3] = e;
         for (int i = 0; i < width; i++, sp++)
-            ((sHMapPoint *)points)[((height - 1) * width + i)].height = *sp;
+            points[((height - 1) * width + i)].height = *sp;
     }
 }
 
@@ -819,88 +817,207 @@ void sMapGrid::SetMipEdges(signed char *edges)
 #include "File.h"           // cFile (kFileWrite, Write)
 #include "VertexBuffer.h"   // cVertexBuffer (the mip4 blocks' vertices)
 
+
+// The sizes in TerrData.tdf, which are those of the structures in the 32-bit original.
+enum {
+    FILE_HEADER_SIZE = 0x20,
+    FILE_POINT_SIZE = 8,
+    FILE_GRID_SIZE = 0x120
+};
+static_assert(sizeof(sHMapPoint) == FILE_POINT_SIZE, "the points are converted where they are");
+
+static void PointsFromFile(sHMapPoint *points, int count)
+{
+    for (int i = 0; i < count; i++) {
+        unsigned char image[FILE_POINT_SIZE];
+        memcpy(image, &points[i], FILE_POINT_SIZE);
+        cFileReader file(image, FILE_POINT_SIZE);
+        sHMapPoint &point = points[i];
+        point.height = file.Word();
+        for (int k = 0; k < 3; k++)
+            point.normal[k] = file.SignedByte();
+        const unsigned int bits = file.Byte();
+        point.hollow = bits & 1;
+        point.flags = bits >> 1 & 0x3f;
+        point.topFlag = bits >> 7;
+        const unsigned int weights = file.Word();
+        point.weight0 = weights & 0xf;
+        point.weight1 = weights >> 4 & 0xf;
+        point.weight2 = weights >> 8 & 0xf;
+        point.weight3 = weights >> 12;
+    }
+}
+
+static void WritePoints(cFile &file, const sHMapPoint *points, int count)
+{
+    cMemorySystem *memory = cMemorySystem::GetMemorySys();
+    void *image = memory->GetMemory(count * FILE_POINT_SIZE, "Temporary terrain points");
+    cFileWriter out(image);
+    for (int i = 0; i < count; i++) {
+        const sHMapPoint &point = points[i];
+        out.Short(point.height);
+        for (int k = 0; k < 3; k++)
+            out.Byte((unsigned char)point.normal[k]);
+        out.Byte(point.hollow | point.flags << 1 | point.topFlag << 7);
+        out.Short(point.weight0 | point.weight1 << 4 | point.weight2 << 8 | point.weight3 << 12);
+    }
+    file.Write(image, count * FILE_POINT_SIZE);
+    memory->FreeMemory(image);
+}
+
+static void WriteVector(cFileWriter &out, const Vector &v)
+{
+    out.Float(v.x);
+    out.Float(v.y);
+    out.Float(v.z);
+}
+
+// `points` and `srcs` are the blocks of the mip levels; the file has the distance to their start in bytes.
+static void WriteGrid(cFileWriter &out, const sGridInfo &grid, int levels, sHMapPoint *const *points,
+                      unsigned short *const *srcs)
+{
+    WriteVector(out, grid.centre);
+    out.Short((unsigned short)grid.originX);
+    out.Short((unsigned short)grid.originZ);
+    for (int i = 0; i < 8; i++) {
+        out.Float(grid.corners[i].x);
+        out.Float(grid.corners[i].y);
+        out.Float(grid.corners[i].z);
+        out.Int(0);
+    }
+    for (int i = 0; i < 4; i++) {
+        const sMapGrid &mip = grid.mip[i];
+        const bool used = i < levels;
+        out.Int(used && points[i] ? (uint32_t)((mip.points - points[i]) * FILE_POINT_SIZE) : 0);
+        out.Short((unsigned short)mip.width);
+        out.Short((unsigned short)mip.height);
+        out.Int(used && srcs[i] ? (uint32_t)((mip.src - srcs[i]) * 2) : 0);
+        for (int k = 0; k < 4; k++)
+            out.Short((unsigned short)mip.srcOff0[k]);
+        for (int k = 0; k < 4; k++)
+            out.Short((unsigned short)mip.srcOff1[k]);
+        for (int k = 0; k < 4; k++)
+            out.Byte((unsigned char)mip.edge[k]);
+    }
+    out.Zeros(sizeof(grid.pad110));
+    for (int i = 0; i < 4; i++)
+        out.Byte((unsigned char)grid.terrainLayers[i]);
+    out.Byte((unsigned char)grid.mipLevel);
+    out.Byte(0);
+    out.Byte((grid.sameLayers & 1) | (grid.kind & 0x7f) << 1);
+    out.Byte((unsigned char)grid.numLayers);
+}
+
+static void ReadGrid(cFileReader &file, sGridInfo &grid, int levels, sHMapPoint *const *points, unsigned short *const *srcs)
+{
+    grid.centre.x = file.Float();
+    grid.centre.y = file.Float();
+    grid.centre.z = file.Float();
+    grid.originX = file.Short();
+    grid.originZ = file.Short();
+    for (int i = 0; i < 8; i++) {
+        grid.corners[i].x = file.Float();
+        grid.corners[i].y = file.Float();
+        grid.corners[i].z = file.Float();
+        grid.corners[i]._unk0c = file.Float();
+    }
+    for (int i = 0; i < 4; i++) {
+        sMapGrid &mip = grid.mip[i];
+        const bool used = i < levels;
+        const uint32_t point = file.Unsigned() / FILE_POINT_SIZE;
+        mip.points = used && points[i] ? points[i] + point : 0;
+        mip.width = file.Short();
+        mip.height = file.Short();
+        const uint32_t src = file.Unsigned() / 2;
+        mip.src = used && srcs[i] ? srcs[i] + src : 0;
+        for (int k = 0; k < 4; k++)
+            mip.srcOff0[k] = file.Short();
+        for (int k = 0; k < 4; k++)
+            mip.srcOff1[k] = file.Short();
+        for (int k = 0; k < 4; k++)
+            mip.edge[k] = file.SignedByte();
+    }
+    file.Bytes(grid.pad110, sizeof(grid.pad110));
+    for (int i = 0; i < 4; i++)
+        grid.terrainLayers[i] = file.SignedByte();
+    grid.mipLevel = file.SignedByte();
+    grid.pad11d = 0;
+    file.Skip(1);
+    const int bits = file.SignedByte();
+    grid.sameLayers = bits & 1 ? -1 : 0;
+    grid.kind = bits >> 1;
+    grid.numLayers = file.SignedByte();
+}
+
 // cTerrain2::WriteTerrainData()  (OG 0x004cbf30, 0x3d0; PS2 WriteTerrainData__9cTerrain2Fv 0x0030b6d0) -- save the
 // built terrain to "<dataDir>\TerrData.tdf" so later loads can skip the build: the 'TDF1' tag, the counts and
-// the height scale, the mip point blocks (level 0 is m_buf4ae4, the rest hang off grid 0) and edge-source blocks,
-// then the grid array and the grid list with every pointer made relative to its block for the write and put
-// back after it, and last every mip4 block's vertices (position, normal, first UV).
+// the height scale, the mip point blocks (the ones after level 0 hang off grid 0) and edge-source blocks,
+// then the grid array and the grid list with every pointer as the distance to its block, and last every mip4
+// block's vertices (position, normal, first UV). Retail writes its structures as they are; the port writes the
+// same file number by number.
 void cTerrain2::WriteTerrainData()
 {
     sFileName name;
     dataDir.GetFileName(name, "TerrData.tdf");
     cFile file(name.name, kFileWrite, 0);
 
-    int tag = 0x31464454;   // 'TDF1'
-    file.Write(&tag, 4);
-    file.Write(&m_numTextures, 4);
-    file.Write(&m_dimX, 4);
-    file.Write(&m_dimZ, 4);
-    float heightScale = m_scale.y / m_unscaled.y;
-    file.Write(&heightScale, 4);
-    file.Write(&m_numGridBufsB, 4);
-    file.Write(&m_maxMipLevels, 4);
-    file.Write(&m_numGridBufsA, 4);
+    unsigned char header[FILE_HEADER_SIZE];
+    cFileWriter head(header);
+    head.Int(0x31464454);   // 'TDF1'
+    head.Int(m_numTextures);
+    head.Int(m_dimX);
+    head.Int(m_dimZ);
+    head.Float(m_scale.y / m_unscaled.y);
+    head.Int(m_numGridBufsB);
+    head.Int(m_maxMipLevels);
+    head.Int(m_numGridBufsA);
+    file.Write(header, sizeof(header));
 
-    int points[4];
-    int i, j;
-    for (i = 0; i < 4; i++)
-        points[i] = 0;
-    points[0] = (int)m_buf4ae4;
-    file.Write(m_buf4ae4, (m_dimX / m_gridRows + 1) * (m_dimZ / m_gridCols + 1) * m_numGrids * 8);
+    sHMapPoint *points[4] = { m_mip0Points, 0, 0, 0 };
+    int i;
+    WritePoints(file, points[0], (m_dimX / m_gridRows + 1) * (m_dimZ / m_gridCols + 1) * m_numGrids);
     for (i = 1; i < m_numGridBufsB; i++) {
-        sMapGrid &prev = m_grids->mip[i - 1];
+        const sMapGrid &prev = m_grids->mip[i - 1];
         points[i] = m_grids->mip[i].points;
-        file.Write((void *)points[i], ((prev.width - 1) / 2 + 1) * ((prev.height - 1) / 2 + 1) * m_numGrids * 8);
+        WritePoints(file, points[i], ((prev.width - 1) / 2 + 1) * ((prev.height - 1) / 2 + 1) * m_numGrids);
     }
 
-    int srcs[4];
-    for (i = 0; i < 4; i++)
-        srcs[i] = 0;
-    for (i = 0; i < 4; i++) {
-        if (i + 1 >= m_maxMipLevels)
-            break;
-        sGridInfo *grid = m_grids;
-        srcs[i] = grid->mip[i].src;
-        file.Write((void *)srcs[i], (grid->mip[i].width + grid->mip[i].height) * m_numGrids * 4);
+    cMemorySystem *memory = cMemorySystem::GetMemorySys();
+    unsigned short *srcs[4] = { 0, 0, 0, 0 };
+    for (i = 0; i < 4 && i + 1 < m_maxMipLevels; i++) {
+        const sMapGrid &mip = m_grids->mip[i];
+        srcs[i] = mip.src;
+        const int count = (mip.width + mip.height) * 2 * m_numGrids;
+        void *image = memory->GetMemory(count * 2, "Temporary terrain edges");
+        cFileWriter out(image);
+        for (int j = 0; j < count; j++)
+            out.Short(srcs[i][j]);
+        file.Write(image, count * 2);
+        memory->FreeMemory(image);
     }
 
-    for (i = 0; i < m_maxMipLevels; i++) {
-        int src = srcs[i];
-        int point = points[i];
-        sGridInfo *grid = m_grids;
-        for (j = 0; j < m_numGrids; j++, grid++) {
-            sMapGrid &mip = grid->mip[i];
-            mip.points -= point;
-            mip.src -= src;
-        }
-    }
-    file.Write(m_grids, m_numGrids * sizeof(sGridInfo));
-    for (i = 0; i < m_maxMipLevels; i++) {
-        int src = srcs[i];
-        int point = points[i];
-        sGridInfo *grid = m_grids;
-        for (j = 0; j < m_numGrids; j++, grid++) {
-            sMapGrid &mip = grid->mip[i];
-            mip.points += point;
-            mip.src += src;
-        }
-    }
-
-    int base = (int)m_grids;
+    const int gridBytes = m_numGrids * (FILE_GRID_SIZE + 4);
+    void *image = memory->GetMemory(gridBytes, "Temporary terrain grids");
+    cFileWriter out(image);
     for (i = 0; i < m_numGrids; i++)
-        m_gridList[i] = (sGridInfo *)((int)m_gridList[i] - base);
-    file.Write(m_gridList, m_numGrids * 4);
-    base = (int)m_grids;
+        WriteGrid(out, m_grids[i], m_maxMipLevels, points, srcs);
     for (i = 0; i < m_numGrids; i++)
-        m_gridList[i] = (sGridInfo *)((int)m_gridList[i] + base);
+        out.Int((uint32_t)((m_gridList[i] - m_grids) * FILE_GRID_SIZE));
+    file.Write(image, gridBytes);
+    memory->FreeMemory(image);
 
     for (i = 0; i < 0x100; i++) {
         cVertexBuffer *vb = m_mips[i].m_group.fc;
         vb->SetVertex(0);
-        for (j = 0; j < vb->GetNumVertices(); j++) {
-            file.Write(vb->GetVector(), 12);
-            file.Write(vb->GetNormal(), 12);
-            file.Write(vb->GetTextureCoord(0), 8);
+        for (int j = 0; j < vb->GetNumVertices(); j++) {
+            unsigned char vertex[0x20];
+            cFileWriter one(vertex);
+            WriteVector(one, *vb->GetVector());
+            WriteVector(one, *vb->GetNormal());
+            const cTextureUV &uv = *vb->GetTextureCoord(0);
+            one.Float(uv.u);
+            one.Float(uv.v);
+            file.Write(vertex, sizeof(vertex));
             vb->SetNextVertex();
         }
     }
@@ -910,88 +1027,72 @@ void cTerrain2::WriteTerrainData()
 // WriteTerrainData saved, allocating the blocks on the way and turning the stored offsets back into pointers.
 void cTerrain2::ReadTerrainData()
 {
-    int points[4];
-    int i, j;
-    for (i = 0; i < 4; i++)
-        points[i] = 0;
     sFileName name;
     dataDir.GetFileName(name, "TerrData.tdf");
     cFile file(name.name, kFileRead, 0);
 
-    int tag = 0;
-    file.Read(&tag, 4, 1);
-    file.Read(&m_numTextures, 4, 1);
-    file.Read(&m_dimX, 4, 1);
-    file.Read(&m_dimZ, 4, 1);
+    unsigned char header[FILE_HEADER_SIZE] = { 0 };
+    file.Read(header, sizeof(header), 1);
+    cFileReader head(header, sizeof(header));
+    head.Skip(4);
+    m_numTextures = head.Int();
+    m_dimX = head.Int();
+    m_dimZ = head.Int();
     m_centerX = (float)(m_dimX >> 1);
     m_centerZ = (float)(m_dimZ >> 1);
     m_gridSpanX = (m_dimX - 1) / m_gridRows + 1;
     m_gridSpanZ = (m_dimZ - 1) / m_gridCols + 1;
-    float heightScale;
-    file.Read(&heightScale, 4, 1);
+    const float heightScale = head.Float();
     m_unscaled = m_scale;
     m_scale.y *= heightScale;
     m_invScale.y = 1.0f / m_scale.y;
-    file.Read(&m_numGridBufsB, 4, 1);
-    file.Read(&m_maxMipLevels, 4, 1);
-    file.Read(&m_numGridBufsA, 4, 1);
+    m_numGridBufsB = head.Int();
+    m_maxMipLevels = head.Int();
+    m_numGridBufsA = head.Int();
 
-    int gridBytes = m_numGrids * sizeof(sGridInfo);
-    m_grids = new sGridInfo[m_numGrids];
-    int pointBytes = (m_dimX / m_gridRows + 1) * (m_dimZ / m_gridCols + 1) * m_numGrids * 8;
-    m_buf4ae4 = cMemorySystem::GetMemorySys()->GetMemoryHigh(pointBytes, "Mip0 sHMapPoint Data - loaded");
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    m_gridList = (sGridInfo **)memory->GetMemoryHigh(m_numGrids * 4, "Texture ordering for terrain - loaded");
+    sHMapPoint *points[4] = { 0, 0, 0, 0 };
+    unsigned short *srcs[4] = { 0, 0, 0, 0 };
+    m_grids = new sGridInfo[m_numGrids];
+    m_gridList = (sGridInfo **)memory->GetMemoryHigh(m_numGrids * sizeof(sGridInfo *), "Texture ordering for terrain - loaded");
 
     int width = m_dimX / m_gridRows + 1;
     int height = m_dimZ / m_gridCols + 1;
-    for (i = 1; i < m_numGridBufsB; i++) {
+    int i;
+    for (i = 0; i == 0 || (i < m_numGridBufsB && i < 4); i++) {
+        const int count = width * height * m_numGrids;
+        points[i] = (sHMapPoint *)memory->GetMemoryHigh(count * sizeof(sHMapPoint),
+                                                        i == 0 ? "Mip0 sHMapPoint Data - loaded" : "MipX sHMapPoint Data - loaded");
+        file.Read(points[i], count * FILE_POINT_SIZE, 1);
+        PointsFromFile(points[i], count);
         width = (width - 1) / 2 + 1;
         height = (height - 1) / 2 + 1;
-        int levelBytes = width * height * m_numGrids * 8;
-        points[i] = (int)cMemorySystem::GetMemorySys()->GetMemoryHigh(levelBytes, "MipX sHMapPoint Data - loaded");
     }
-    points[0] = (int)m_buf4ae4;
-    file.Read((void *)points[0], pointBytes, 1);
+    m_mip0Points = points[0];
+
     width = m_dimX / m_gridRows + 1;
     height = m_dimZ / m_gridCols + 1;
-    for (i = 1; i < m_numGridBufsB; i++) {
-        width = (width - 1) / 2 + 1;
-        height = (height - 1) / 2 + 1;
-        int levelBytes = width * height * m_numGrids * 8;
-        file.Read((void *)points[i], levelBytes, 1);
-    }
-
-    int srcs[4];
-    for (i = 0; i < 4; i++)
-        srcs[i] = 0;
-    width = m_dimX / m_gridRows + 1;
-    height = m_dimZ / m_gridCols + 1;
-    for (i = 0; i < 4; i++) {
-        if (i + 1 >= m_maxMipLevels)
-            break;
-        int srcBytes = (width + height) * m_numGrids * 4;
-        srcs[i] = (int)cMemorySystem::GetMemorySys()->GetMemoryHigh(srcBytes, "Terrain Edge Mip Data - loaded");
-        file.Read((void *)srcs[i], srcBytes, 1);
-        width = (width - 1) / 2 + 1;
-        height = (height - 1) / 2 + 1;
-    }
-
-    file.Read(m_grids, gridBytes, 1);
-    for (i = 0; i < m_maxMipLevels; i++) {
-        int src = srcs[i];
-        int point = points[i];
-        sGridInfo *grid = m_grids;
-        for (j = 0; j < m_numGrids; j++, grid++) {
-            sMapGrid &mip = grid->mip[i];
-            mip.points += point;
-            mip.src += src;
+    for (i = 0; i < 4 && i + 1 < m_maxMipLevels; i++) {
+        const int count = (width + height) * m_numGrids * 2;
+        srcs[i] = (unsigned short *)memory->GetMemoryHigh(count * sizeof(unsigned short), "Terrain Edge Mip Data - loaded");
+        file.Read(srcs[i], count * 2, 1);
+        for (int j = 0; j < count; j++) {
+            cFileReader edge(&srcs[i][j], 2);
+            srcs[i][j] = edge.Word();
         }
+        width = (width - 1) / 2 + 1;
+        height = (height - 1) / 2 + 1;
     }
-    file.Read(m_gridList, m_numGrids * 4, 1);
-    int base = (int)m_grids;
+
+    const int gridBytes = m_numGrids * (FILE_GRID_SIZE + 4);
+    void *image = memory->GetMemory(gridBytes, "Temporary terrain grids");
+    file.Read(image, gridBytes, 1);
+    cFileReader grids(image, gridBytes);
     for (i = 0; i < m_numGrids; i++)
-        m_gridList[i] = (sGridInfo *)((int)m_gridList[i] + base);
+        ReadGrid(grids, m_grids[i], m_maxMipLevels, points, srcs);
+    for (i = 0; i < m_numGrids; i++)
+        m_gridList[i] = &m_grids[grids.Unsigned() / FILE_GRID_SIZE];
+    memory->FreeMemory(image);
     CreateMip4Accels(&file);
 }
 
@@ -1052,14 +1153,14 @@ void cTerrain2::ShutDownObject()
         for (i = m_numGridBufsA - 1; i >= 0; i--) {
             sMapGrid &grid = m_grids->mip[i];
             cMemorySystem *memory = cMemorySystem::GetMemorySys();
-            memory->FreeMemory((void *)grid.src);
+            memory->FreeMemory(grid.src);
         }
         for (i = m_numGridBufsB - 1; i >= 1; i--)
-            cMemorySystem::GetMemorySys()->FreeMemory((void *)m_grids->mip[i].points);
+            cMemorySystem::GetMemorySys()->FreeMemory(m_grids->mip[i].points);
         cMemorySystem *memory = cMemorySystem::GetMemorySys();
         memory->FreeMemory(m_gridList);
         memory = cMemorySystem::GetMemorySys();
-        memory->FreeMemory(m_buf4ae4);
+        memory->FreeMemory(m_mip0Points);
         delete[] m_grids;
 
         for (i = m_numTextures - 1; i >= 0; i--)
@@ -1085,7 +1186,6 @@ void cTerrain2::ShutDownObject()
 }
 
 #include <math.h>
-#pragma intrinsic(sqrt)
 #include <stdlib.h>   // __max
 
 // PS2 takes the length of the corner difference, clears its height and takes the length again.
@@ -1320,7 +1420,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         }
     }
 
-    unsigned int g;
+    int g;
     sGridInfo *grid = m_grids;
     for (g = 0; g < m_numGrids; g++, grid++) {
         unsigned short high = 0;
@@ -1351,7 +1451,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
     int gridPoints = (stepX + 1) * (stepZ + 1);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     sHMapPoint *points = (sHMapPoint *)memory->GetMemoryHigh(gridPoints * m_numGrids * sizeof(sHMapPoint), "Mip0 sHMapPoint Data");
-    m_buf4ae4 = points;
+    m_mip0Points = points;
     int total = 0;
     int offset = 0;
     for (g = 0; g < m_numGrids; g++, offset += gridPoints, grid++) {
@@ -1387,10 +1487,10 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         }
         FillGridPixels(bitmap, g, numLayers);
         total += numLayers;
-        grid->mip[0].points = (int)&points[offset];
+        grid->mip[0].points = &points[offset];
         grid->mip[0].width = m_gridSpanX;
         grid->mip[0].height = m_gridSpanZ;
-        sHMapPoint *point = (sHMapPoint *)grid->mip[0].points;
+        sHMapPoint *point = grid->mip[0].points;
         for (z = grid->originZ; z < grid->originZ + m_gridSpanZ; z++) {
             for (x = grid->originX; x < grid->originX + m_gridSpanX; x++) {
                 *point = m_heightMap[z * m_dimX + x];
@@ -1423,7 +1523,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
     memory = cMemorySystem::GetMemorySys();
     m_gridList = (sGridInfo **)memory->GetMemoryHigh(m_numGrids * sizeof(sGridInfo *), "Texture ordering for terrain");
     m_gridList[0] = grid;
-    unsigned int j;
+    int j;
     for (g = 0; g < m_numGrids; g++)
         m_gridList[g] = &m_grids[g];
     for (g = 0; g < m_numGrids - 1; g++) {
@@ -1664,11 +1764,11 @@ void cTerrain2::InitialiseObject()
     m_maxHeight = -10000000;
     for (int x = 0; x < GetDimX(); x++) {
         for (int z = 0; z < GetDimZ(); z++) {
-            unsigned short *height = GetHeightmapPoint(x, z);
-            if (*height < m_minHeight)
-                m_minHeight = *height;
-            if (*height > m_maxHeight)
-                m_maxHeight = *height;
+            const int height = GetHeightmapPoint(x, z)->height;
+            if (height < m_minHeight)
+                m_minHeight = height;
+            if (height > m_maxHeight)
+                m_maxHeight = height;
         }
     }
 }

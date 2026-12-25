@@ -38,7 +38,7 @@ cLegoWeapon::cLegoWeapon(sInitLegoWeapon *init) : cGeneralMobile(0xb, init), sta
 {
 }
 
-// The object flags word @+0x08 (bit 2 = collision asleep) is cObject::m_State.m_flags (03.12.2026; was a raw
+// The object flags word @+0x08 (bit 2 = collision asleep) is cObject::m_State.GetWord() (03.12.2026; was a raw
 // F(0x08) accessor macro).
 
 // Pin the layout: the conversion must not have resized the object. 0x194 = the flat view's size, and

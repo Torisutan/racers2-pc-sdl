@@ -16,23 +16,38 @@
 // 0x004be90f, 0x004c82be, 0x004fc82c, 0x00500671) VC6 stores the three counts before it pushes the element count, and it
 // does that only when the fourth word is cleared by a nested constructor. PC 0x4dd477 passes the word by value.
 struct sRenderGroupFlags {
-    union {
-        unsigned short m_all;
-        struct {
-            unsigned short m_flag0 : 1; // cEffectSkidmarks::Initialise sets it alone (PC 0x47a5e6, PS2 0x2faba0)
-            unsigned short m_flag1 : 1; // PC 0x4dd629: draw the group again as a wireframe
-            unsigned short m_flag2 : 1; // PC 0x4dd5a6: skip the textured passes
-            unsigned short m_noZTest : 1; // bit 3: cGreenHudArrowThing::SetZTesting (PC 0x433400, PS2 0x33e6b0) stores !enabled [inferred name]
-            unsigned short m_flag4 : 1;
-            unsigned short m_flag5 : 1;
-            unsigned short m_flag6 : 1;
-            unsigned short m_flag7 : 1;
-            unsigned short m_flag8 : 1; // RenderDirectly: sphere does not need clipping
-            unsigned short m_flag9 : 1; // FinaliseRenderGroup: vertex-buffer flags include bit 2
-            unsigned short m_flags10_15 : 6;
-        }; // PC 0x479334/33e and PAL 0x36cc50 assign bits 5/6 individually.
-    };
-    sRenderGroupFlags() : m_all(0) {}
+    unsigned short m_flag0 : 1; // cEffectSkidmarks::Initialise sets it alone (PC 0x47a5e6, PS2 0x2faba0)
+    unsigned short m_flag1 : 1; // PC 0x4dd629: draw the group again as a wireframe
+    unsigned short m_flag2 : 1; // PC 0x4dd5a6: skip the textured passes
+    unsigned short m_noZTest : 1; // bit 3: cGreenHudArrowThing::SetZTesting (PC 0x433400, PS2 0x33e6b0) stores !enabled [inferred name]
+    unsigned short m_flag4 : 1;
+    unsigned short m_flag5 : 1;
+    unsigned short m_flag6 : 1;
+    unsigned short m_flag7 : 1;
+    unsigned short m_flag8 : 1; // RenderDirectly: sphere does not need clipping
+    unsigned short m_flag9 : 1; // FinaliseRenderGroup: vertex-buffer flags include bit 2
+    unsigned short m_flags10_15 : 6;
+    // The flags as one number, m_flag0 as bit 0.
+    unsigned short GetWord() const
+    {
+        return (unsigned short)(m_flag0 | m_flag1 << 1 | m_flag2 << 2 | m_noZTest << 3 | m_flag4 << 4 | m_flag5 << 5 | m_flag6 << 6 |
+                                m_flag7 << 7 | m_flag8 << 8 | m_flag9 << 9 | m_flags10_15 << 10);
+    }
+    void SetWord(unsigned int word)
+    {
+        m_flag0 = word;
+        m_flag1 = word >> 1;
+        m_flag2 = word >> 2;
+        m_noZTest = word >> 3;
+        m_flag4 = word >> 4;
+        m_flag5 = word >> 5;
+        m_flag6 = word >> 6;
+        m_flag7 = word >> 7;
+        m_flag8 = word >> 8;
+        m_flag9 = word >> 9;
+        m_flags10_15 = word >> 10;
+    }
+    sRenderGroupFlags() { SetWord(0); }
 };
 LR2_CHECK(sizeof(sRenderGroupFlags) == 2);
 

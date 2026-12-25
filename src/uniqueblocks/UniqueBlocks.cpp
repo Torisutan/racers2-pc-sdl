@@ -122,7 +122,6 @@ void cLegoUniqueBlocks::ShutDownObject()
     cObject::ShutDownObject();                      // cObject::ShutDownObject 0x004a2fe0 (real base teardown)
 }
 
-#pragma intrinsic(strcmp)
 
 // cLegoUniqueBlocks::ParseUniqueBricksLine(char *&, char *, sUniqueBlockDataFromUBFile *, int)
 // (OG 0x00404450, 0x347; PS2 0x2c1f70) -- one line of the unique bricks file: `<model path> [SCA <f>] [ORI <n>] [OFF <f>]`.
@@ -265,8 +264,7 @@ int cLegoUniqueBlocks::UpdateObject(float)
 #include "File.h"           // cFile -- ctor 0x004a21b0 / Size 0x004a22c0 / Read 0x004a2290 / CloseFile 0x004a22b0
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys / GetMemoryHigh / FreeMemory
 
-extern void *operator new(unsigned int size);              // 0x004a4190
-inline void *operator new(unsigned int, void *p) { return p; }
+#include <new>
 
 // The GetMemoryHigh allocation tag for the whole-file scratch buffer.
 

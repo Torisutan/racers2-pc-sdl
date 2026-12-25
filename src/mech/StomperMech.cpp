@@ -12,8 +12,7 @@
 #include "ShadowInfo.h"
 #include <string.h>           // strcpy, strupr
 
-extern void *operator new(unsigned int size);                  // engine op-new wrapper (OG 0x004a4190)
-inline void *operator new(unsigned int, void *p) { return p; } // placement new
+#include <new>
 
 
 // cLegoStomperMech::cLegoStomperMech(sInitLegoStomperMech&)  (OG 0x00491a60, 0x40; byte-PASS; was the
@@ -78,12 +77,12 @@ void cLegoStomperMech::InitialiseObject()
             sfx->SfxAddSound(&BlueSound5, this, 0);
             sfx->SfxAddSound(&BlueSound6, this, 0);
 
-            cSoundEffect *blue1 = sfx->SfxGetSound(this, &String24("Thud"));
-            cSoundEffect *blue2 = sfx->SfxGetSound(this, &String24("Piston"));
-            cSoundEffect *blue3 = sfx->SfxGetSound(this, &String24("Swivel"));
-            cSoundEffect *blue4 = sfx->SfxGetSound(this, &String24("Thud2"));
-            cSoundEffect *blue5 = sfx->SfxGetSound(this, &String24("Piston2"));
-            cSoundEffect *blue6 = sfx->SfxGetSound(this, &String24("Swivel2"));
+            cSoundEffect *blue1 = sfx->SfxGetSound(this, "Thud");
+            cSoundEffect *blue2 = sfx->SfxGetSound(this, "Piston");
+            cSoundEffect *blue3 = sfx->SfxGetSound(this, "Swivel");
+            cSoundEffect *blue4 = sfx->SfxGetSound(this, "Thud2");
+            cSoundEffect *blue5 = sfx->SfxGetSound(this, "Piston2");
+            cSoundEffect *blue6 = sfx->SfxGetSound(this, "Swivel2");
 
             m_steps[0].trigger = 0.0f;
             m_steps[0].emitter = blue1;
@@ -118,10 +117,10 @@ void cLegoStomperMech::InitialiseObject()
             sfx->SfxAddSound(&BeastSound3, this, 0);
             sfx->SfxAddSound(&BeastSound4, this, 0);
 
-            cSoundEffect *beast1 = sfx->SfxGetSound(this, &String24("BLift"));
-            cSoundEffect *beast2 = sfx->SfxGetSound(this, &String24("BThud"));
-            cSoundEffect *beast3 = sfx->SfxGetSound(this, &String24("BLift2"));
-            cSoundEffect *beast4 = sfx->SfxGetSound(this, &String24("BThud2"));
+            cSoundEffect *beast1 = sfx->SfxGetSound(this, "BLift");
+            cSoundEffect *beast2 = sfx->SfxGetSound(this, "BThud");
+            cSoundEffect *beast3 = sfx->SfxGetSound(this, "BLift2");
+            cSoundEffect *beast4 = sfx->SfxGetSound(this, "BThud2");
 
             m_steps[0].trigger = 1.0f;
             m_steps[0].emitter = beast1;
@@ -146,8 +145,8 @@ void cLegoStomperMech::InitialiseObject()
             sfx->SfxAddSound(&HopSound1, this, 0);
             sfx->SfxAddSound(&HopSound2, this, 0);
 
-            cSoundEffect *hop1 = sfx->SfxGetSound(this, &String24("FHop"));
-            cSoundEffect *hop2 = sfx->SfxGetSound(this, &String24("FThud"));
+            cSoundEffect *hop1 = sfx->SfxGetSound(this, "FHop");
+            cSoundEffect *hop2 = sfx->SfxGetSound(this, "FThud");
 
             m_steps[0].trigger = 16.0f;
             m_steps[0].emitter = hop1;
@@ -164,7 +163,7 @@ void cLegoStomperMech::InitialiseObject()
 
             sfx->SfxAddSound(&FootSound1, this, 0);
 
-            cSoundEffect *foot1 = sfx->SfxGetSound(this, &String24("Foot"));
+            cSoundEffect *foot1 = sfx->SfxGetSound(this, "Foot");
 
             m_steps[0].trigger = 3.0f;
             m_steps[0].emitter = foot1;
@@ -181,7 +180,7 @@ void cLegoStomperMech::InitialiseObject()
 
             sfx->SfxAddSound(&FootSound1, this, 0);
 
-            cSoundEffect *foot1 = sfx->SfxGetSound(this, &String24("Foot"));
+            cSoundEffect *foot1 = sfx->SfxGetSound(this, "Foot");
 
             m_steps[0].trigger = 0.0f;
             m_steps[0].emitter = foot1;
@@ -263,14 +262,6 @@ int cLegoStomperMech::UpdateObject(float dt)
         dt = time * (30.0f / (entry->m_entry != 0 ? entry->m_entry->frameRate : 30.0f));
         if (m_cycleDone != 0 && dt < m_cycleEnd)
             m_cycleDone = 0;
-        // A DEAD int conversion the OG really does emit: `fld [ebp+8]` / `fistp [ebp-4]`, whose result is
-        // never read (it is the 4 bytes by which the OG's frame exceeds the Vector local). Plain C cannot
-        // express it -- MSVC either routes an `(int)` cast through __ftol or, since nothing consumes the
-        // value, deletes the statement outright. Inline asm is the only spelling that survives, and it is
-        // the same fld/fistp pair that byte-matched cTimerText::ConvertTimeToText.
-        // The PS2-attested header inline FloatToInt (same fld/fistp WalkerSkeleton's ProcessFootsteps uses);
-        // its result is unused here, but the inline asm keeps the conversion in the code stream.
-        int rounded = FloatToInt(dt);
         sStomperStep *step = &m_steps[m_stepIndex];
         // `dt >= step[2]`, NOT `step[2] <= dt`: the OG loads dt first (`fld [ebp+8]` then `fcomp` the
         // table entry), so dt is the left operand. The mirrored spelling flips both the fld/fcomp operands
@@ -306,7 +297,7 @@ int cLegoStomperMech::UpdateObject(float dt)
 // of every cLegoStomperMech symbol is "Stomper Mech.cpp", this TU.
 
 inline cRegisterLegoStomperMech::cRegisterLegoStomperMech()
-    : cClassRegistration((char *)"cLegoStomperMech")
+    : cClassRegistration("cLegoStomperMech")
 {
 }
 

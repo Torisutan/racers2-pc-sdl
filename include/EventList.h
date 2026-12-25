@@ -5,6 +5,7 @@
 #include "Maths.h"    // Vector / Quaternion (the restore pose)
 #include "Object.h"   // cObject spine -- the real base teardown (cObject::ShutDownObject 0x004a2fe0)
 #include "FileName.h" // sFileName + String24 (sound records, script name)
+#include "ScriptObject.h"
 
 // Scripted Event List.cpp — cEventList, the cObject-derived scripted-cinematic event runtime + parser.
 // PS2 oracle: Scripted Event List.cpp (LR2.MAP). This is a GOD-OBJECT split across several PC .objs
@@ -42,12 +43,12 @@ struct cEventList : cObject {
     int   m_viewportState;          // +0x05c  cinematic viewport state cached by Activate, restored by DeActivate
     cLegoRacer *m_racer;            // +0x060  racer the list is bound to (Activate)
     int   m_racerMode;              // +0x064  racer->m_cameraMode at Activate (2 = on foot)
-    unsigned int m_triggerIndex;    // +0x068  actor index of the trigger object (ctor 0)
+    sScriptObject m_trigger;        // +0x068  the trigger object, an int in retail (ctor 0)
     cScriptActor *m_actors;         // +0x06c  actor array (new[]; stride sizeof(cScriptActor) 0x94)
     int   m_numActors;              // +0x070  (ctor 0)
     sEventListSound m_sounds[8];    // +0x074
     int   m_numSounds;              // +0x5b4  (ctor 0)
-    void *events[256];              // +0x5b8  event-object pointer array
+    struct cScriptedEvent *events[256];              // +0x5b8  event-object pointer array
     int   eventCount;               // +0x9b8  number of events collected (ctor 0)
     int   m_eventCursor;            // +0x9bc  next event to fire
     float m_endTime;                // +0x9c0  default event time / position limit (ctor 0)
@@ -102,8 +103,8 @@ struct cEventList : cObject {
 
     // --- runtime (Scripted Event List.cpp) ---
     int   IsRunning() const;                 // 0x004801c0 (PS2 0x2d83a0)
-    void *GetActorSkeleton(int actor) const; // 0x004801a0 (PS2 0x2d8310)
-    unsigned int GetTriggerObject() const;   // 0x004801e0 (PS2 0x2d8390)
+    struct cSkeleton *GetActorSkeleton(int actor) const; // 0x004801a0 (PS2 0x2d8310)
+    cObject *GetTriggerObject() const;   // 0x004801e0 (PS2 0x2d8390)
     int   HasValidTriggerObject() const;     // 0x00480200 (PS2 0x2d83e0)
     void  StartSound(int actor) const;       // 0x0047fe40 (PS2 0x2d7ed0)
     void  Start();                           // 0x0047fd10 (PS2 0x2d7ca0)
@@ -140,6 +141,7 @@ struct cEventList : cObject {
     // __NewEvent, GetSecondaryKeyword, GetObject, GetFloat, GetInt, GetValue, GetVector, GetActor, which is retail's.
     int  GetSecondaryKeyword();              // 0x0047cee0  next token is not "$end"
     cObject *GetObject(int category);        // 0x0047cf50  read a token, resolve it to the named object
+    sScriptObject GetObjectOrActor();
     int  GetValue(int category);             // 0x0047d000
     int  GetInt();                           // 0x0047cfd0
     float GetFloat();                        // 0x0047cfa0
@@ -149,7 +151,7 @@ struct cEventList : cObject {
     void  PushEvents(float from, float by);           // 0x00480210 (PS2 0x2d83f0)
     void  StretchEvents(float start, float oldEnd, float newEnd);  // 0x00480270 (PS2 0x2d8470) [declared-only]
     int   FindEventWithTime(float time);              // 0x00480300 (PS2 0x2d8570)
-    void __NewEvent(void *ev);                 // 0x0047ccd0 (LR2.MAP, unused; takes a cScriptedEvent *)
+    void __NewEvent(struct cScriptedEvent *ev);                 // 0x0047ccd0 (LR2.MAP, unused; takes a cScriptedEvent *)
     void KeywordYesNo();                     // FUN_0047dcf0 (PS2 0x2DD590)
     void KeywordSparkyMenu();                // FUN_0047e0e0 (PS2 0x2DDDC0)
     void KeywordJibber();                    // FUN_0047e020 (PS2 0x2DDC40)
@@ -174,6 +176,6 @@ struct cEventList : cObject {
 
 // Compile-time layout checks (VC6-safe negative-array form). sizeof 0xae0 = Create's `push 2784`.
 LR2_CHECK(sizeof(sEventListSound) == 0xa8);
-LR2_CHECK(sizeof(cEventList) == 0xae0);
+LR2_CHECK(sizeof(cEventList) == 0xae4);
 
 #endif // LR2_EVENTLIST_H

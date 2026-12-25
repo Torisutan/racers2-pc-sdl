@@ -114,7 +114,7 @@ int cEffectCarSmoke::StartSmokeParticle(Vector &pos, float life, unsigned int co
 void cEffectCarSmoke::Render()
 {
     if (count != 0)
-        gpRenderer->device->DrawBatch(4, 0, this, 0);
+        gpRenderer->AddSorted(RENDER_TYPE_4, 0, this, 0);
 }
 
 // cEffectCarSmoke::Shutdown()  (OG 0x00470140, vtable slot 4; PS2 cEffectCarSmoke::Shutdown) -- return every

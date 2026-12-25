@@ -10,7 +10,6 @@
 #include "Particles.h"   // cParticleManager + gParticleManager (spine owner: Particles.cpp)
 
 // sRenderContext — the render context hanging off cRenderer+0x7c; Render dispatches through its vtable slot 0.
-#include "RenderContext.h"   // sRenderContext (DrawBatch slot 0) — spine value
 
 // cRenderer (@0x00549dfc) — Shutdown returns the dust texture; Render draws through the +0x7c context.
 #include "Renderer.h"   // cRenderer spine (device @+0x7c, UnloadTexture)
