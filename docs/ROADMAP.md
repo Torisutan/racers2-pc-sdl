@@ -54,7 +54,10 @@
 - [x] Parameters nobody uses: the original does not read them either, as far as the address of the function is known, so their names became comments; all compilers warn about new ones
 - [x] Casts that drop `const` (`-Wcast-qual`, on for GCC and Clang): the types say now what is only read
 - [x] Names that hide others (`-Wshadow`, on for all compilers). The language menu used the wrong variable and always began with the sixth language
-- [ ] Numbers changing type unseen (about 1400, `-Wconversion -Wsign-conversion -Wdouble-promotion`), step by step
+- [x] `float` becoming `double` unseen (`-Wdouble-promotion`, on for GCC and Clang)
+- [ ] Whole numbers becoming `float` where digits can get lost (190, `-Wimplicit-int-float-conversion`)
+- [ ] Whole numbers cut to a smaller type unseen (280, `-Wimplicit-int-conversion`, GCC `-Wconversion`)
+- [ ] Numbers with a sign becoming ones without and the reverse (580, `-Wsign-conversion`), then `-Wconversion` on for good
 - [ ] Skinning compared with the original number by number
 
 ## Sound and video (step 7)

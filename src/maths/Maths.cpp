@@ -400,15 +400,15 @@ Matrix *Matrix::RotAnglesToMatrix(const Vector &angles)
     float cx = (float)Cos(angles.x), cy = (float)Cos(angles.y);
     float sz = (float)Sin(angles.z), cz = (float)Cos(angles.z);
     float sysx = (float)(sy * sx);
-    float sycx = (float)(sy * cx);
+    float sycx = (float)(sy * (double)cx);
     m[0] = cz * cy;
     m[1] = -sz * cy;
     m[2] = (float)sy;
     m[3] = sysx * cz + sz * cx;
     m[4] = (-sysx * sz) + cz * cx;
-    m[5] = -(float)(cy * sx);
-    m[6] = (-sycx * cz) + (float)(sz * sx);
-    m[7] = sycx * sz + (float)(cz * sx);
+    m[5] = -(float)((double)cy * sx);
+    m[6] = (-sycx * cz) + (float)((double)sz * sx);
+    m[7] = sycx * sz + (float)((double)cz * sx);
     m[8] = cy * cx;
     return this;
 }
@@ -570,9 +570,9 @@ void RotVectorAroundAnAxis(Vector &v, const Vector &axis, float angle, unsigned 
         unit.Normalise();
     float half = angle * 0.5f;
     double s = Sin(half);   // not rounded to float in the original
-    unit.x = (float)(unit.x * s);
-    unit.y = (float)(unit.y * s);
-    unit.z = (float)(unit.z * s);
+    unit.x = (float)((double)unit.x * s);
+    unit.y = (float)((double)unit.y * s);
+    unit.z = (float)((double)unit.z * s);
     Quaternion q(unit, (float)Cos(half));
     Matrix rotation;
     rotation = q;

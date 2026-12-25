@@ -114,9 +114,9 @@ void StateHash_Step(unsigned int step)
             if ((int)step < detail) {
                 const cObject &object = *cObjectList::MainpPhysicalList[i];
                 fprintf(file, "  %u %d %s type %d flags %x quat %.9g %.9g %.9g %.9g pos %.9g %.9g %.9g mom %.9g %.9g %.9g ang %.9g %.9g %.9g\n", step, bodies,
-                        object.m_objName.d, object.m_objType, object.m_State.GetWord(), ((const Vector &)body.quat).x, ((const Vector &)body.quat).y, ((const Vector &)body.quat).z, body.quat.w, body.pos.x, body.pos.y, body.pos.z,
-                        body.m_linMomentum.x, body.m_linMomentum.y, body.m_linMomentum.z,
-                        body.m_angMomentum.x, body.m_angMomentum.y, body.m_angMomentum.z);
+                        object.m_objName.d, object.m_objType, object.m_State.GetWord(), (double)((const Vector &)body.quat).x, (double)((const Vector &)body.quat).y, (double)((const Vector &)body.quat).z, (double)body.quat.w, (double)body.pos.x, (double)body.pos.y, (double)body.pos.z,
+                        (double)body.m_linMomentum.x, (double)body.m_linMomentum.y, (double)body.m_linMomentum.z,
+                        (double)body.m_angMomentum.x, (double)body.m_angMomentum.y, (double)body.m_angMomentum.z);
             }
             bodies++;
         }

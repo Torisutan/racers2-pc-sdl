@@ -743,7 +743,7 @@ void cSandyBonusGame::UpdateMapHUDItems()
 
     GetMapDotPosition(pt, *racer->GetPosition());
     m = *racer->GetOrientation();
-    hud110->SetAngle((float)(Atan2(m.m[2], -m.m[8]) - 0.5f * PI));
+    hud110->SetAngle((float)(Atan2(m.m[2], -m.m[8]) - (double)(0.5f * PI)));
     hud110->SetPosition(pt);
     hud110->SetVisibility(1);
 

@@ -581,7 +581,7 @@ int cWeaponCorkScrew::UpdateObject(float dt)
         MobilePhysics()->SetOrientation(orientation);
 
         if (buttons & 8) {
-            if (m_time > 0.6 && m_released == 0) {
+            if ((double)m_time > 0.6 && m_released == 0) {
                 carried = *MobilePhysics()->GetQuaternion();
                 Vector place(0.0f, 0.0f, -2.0f);
                 place *= rotation;

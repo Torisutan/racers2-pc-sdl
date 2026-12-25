@@ -1197,7 +1197,7 @@ int cCarAIObject::DoCarInteraction()
     float closing = m_speed - myDir.DotProduct(theirDir);
     if (theirDir.GetLengthSquared() >= 0.001f)
         theirDir.Normalise();
-    if (t < 1.0) {
+    if (t < 1.0f) {
         Vector mp = *m_mobile->GetPosition();
         at -= mp;
         float dist = at.Normalise();

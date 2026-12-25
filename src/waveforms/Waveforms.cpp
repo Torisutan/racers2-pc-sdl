@@ -120,7 +120,7 @@ float cWaveFormTriangle::Evaluate(float t)
     f14 = t * f10 + f0c;
     int i = FloatToInt(f14 - 0.5f);
     f14 = f14 - (float)i;
-    if (f14 < 0.5)
+    if (f14 < 0.5f)
         return (f14 * 2.0f - 1.0f) * f08 + f04;
     return (1.0f - f14 * 2.0f) * f08 + f04;
 }
@@ -131,7 +131,7 @@ float cWaveFormTriangle::Evaluate(float t)
 float cWaveFormTriangle::PhaseEvaluate(float phase)
 {
     float x = phase + f14;
-    if (x < 0.5)
+    if (x < 0.5f)
         return (x * 2.0f - 1.0f) * f08 + f04;
     return (1.0f - x * 2.0f) * f08 + f04;
 }

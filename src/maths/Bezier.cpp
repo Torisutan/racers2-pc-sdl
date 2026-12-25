@@ -44,7 +44,7 @@ float FpuPow(double base, int exponent)
     double logarithm = exponent * Log2(base);
     double whole = nearbyint(logarithm);
     float fraction = (float)(logarithm - whole);
-    return (float)ldexp((float)(Exp2Minus1(fraction) + 1.0), (int)whole);
+    return (float)ldexp((float)(Exp2Minus1((double)fraction) + 1.0), (int)whole);
 }
 
 // 0x0050d860  Factorial(int)  (Bezier.cpp)
@@ -67,8 +67,8 @@ void GetBezierPoint(const Vector *points, int count, float t, Vector &out)
         float weight = Factorial(n);
         weight /= Factorial(i);
         weight /= Factorial(n - i);
-        weight *= FpuPow(t, i);
-        weight *= FpuPow(1.0f - t, n - i);
+        weight *= FpuPow((double)t, i);
+        weight *= FpuPow((double)(1.0f - t), n - i);
         out.x += points[i].x * weight;
         out.y += points[i].y * weight;
         out.z += points[i].z * weight;

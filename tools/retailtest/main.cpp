@@ -280,7 +280,7 @@ static int Show(const char *name, int number)
             for (size_t i = 0; i < portable.size(); i++) {
                 float f;
                 memcpy(&f, &portable[i], 4);
-                printf("%4d %08x %.9g\n", (int)i, portable[i], f);
+                printf("%4d %08x %.9g\n", (int)i, portable[i], (double)f);
             }
             return 0;
         }

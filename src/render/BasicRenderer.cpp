@@ -238,8 +238,8 @@ void cBasicRenderer::SetProjectionMatrix(float scale, float fovX, float fovY, fl
     m_nearClip = nearClip;
     if (perspective) {
         float depth = farClip / (farClip - nearClip);
-        m_projection.m[0][0] = (float)(1.0f / Tan(fovX * 0.5f));
-        m_projection.m[1][1] = (float)(1.0f / Tan(fovY * 0.5f));
+        m_projection.m[0][0] = (float)(1.0 / Tan(fovX * 0.5f));
+        m_projection.m[1][1] = (float)(1.0 / Tan(fovY * 0.5f));
         m_projection.m[2][2] = depth;
         m_projection.m[2][3] = 1.0f;
         m_projection.m[3][2] = -(depth * nearClip);

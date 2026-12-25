@@ -580,9 +580,9 @@ void cOcclusionDeterminer::CreateStaticInformation(cTerrain2 &terrain)
             if (minutes > 5.0f && fraction > 0.0f) {
                 minutes = 1.0f / fraction * minutes;
                 cApplication::GetApp()->DisplayStatus("Generating occlusion information, %0.1f%% complete, %0.0f minutes left",
-                                                  fraction * 100.0f, minutes - minutes * fraction);
+                                                  (double)(fraction * 100.0f), (double)(minutes - minutes * fraction));
             } else {
-                cApplication::GetApp()->DisplayStatus("Generating occlusion information, %0.1f%% complete", fraction * 100.0f);
+                cApplication::GetApp()->DisplayStatus("Generating occlusion information, %0.1f%% complete", (double)(fraction * 100.0f));
             }
         }
     }

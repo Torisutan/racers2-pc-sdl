@@ -328,8 +328,8 @@ void cWaterCourse::GetBezierPoint(sInitWaterCourse &init, Vector &pos, float &wi
         float weight = Factorial(n);
         weight /= Factorial(i);
         weight /= Factorial(n - i);
-        weight *= FpuPow(t, i);
-        weight *= FpuPow(1.0f - t, n - i);
+        weight *= FpuPow((double)t, i);
+        weight *= FpuPow((double)(1.0f - t), n - i);
         pos.x += init.points[i].pos.x * weight;
         pos.y += init.points[i].pos.y * weight;
         pos.z += init.points[i].pos.z * weight;
