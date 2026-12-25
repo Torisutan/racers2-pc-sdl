@@ -109,8 +109,8 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
 - [x] `/soundfile FILE` writes the sound of a race into a file, for tests: the same in every run and with every compiler. For that `/seed` now
   also fixes the random numbers of the decoration, which choose the view of the demo camera, from where one hears; and logarithm, power and
   `rand()` of the sounds are the port's own (`include/PortableMaths.h`)
-- [ ] Loud races are distorted: of the samples in demo races 0 to 4 (1500 steps, `/fast 5`) 0.1, 0.01, 0.1, 0.01 and 1.5% are cut off at
-  the limit. The mixer should turn down a little for a moment instead, as Windows does
+- [x] Loud races were distorted: of the samples in demo races 0 to 4 (1500 steps, `/fast 5`) 0.1, 0.01, 0.1, 0.01 and 1.5% were cut off
+  at the limit. The mixer now turns down for a moment instead (`cSoundMixer::TurnDown`); that makes the loudest race 1.4 dB quieter
 - [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go
 - [ ] Movies: the MPEG-1 files of the game decoded to pictures and sound, tested without a renderer. The port plays none at the moment
 - [ ] Movies on the screen, through a function of `cRenderer` that every renderer can have

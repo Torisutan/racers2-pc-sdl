@@ -65,9 +65,14 @@ static void TestPlaying()
     loud->Play(true);
     CHECK(Mix(mixer, 1) == Values({ 30000, -30000 }));
     copy->Play(true);
-    CHECK(Mix(mixer, 1) == Values({ 32767, -32768 }));
+    CHECK(Mix(mixer, 1) == Values({ 32766, -32766 }));               // too loud: both sides turned down by the same factor, 32767 / 60000
     mixer.ReleaseVoice(loud);                                       // the copy keeps the samples
-    CHECK(Mix(mixer, 1) == Values({ 30000, -30000 }));
+    CHECK(Mix(mixer, 1) == Values({ 16384, -16384 }));               // stays down at first
+    Values back = Mix(mixer, 11000);                                // a quarter of a second later it is as before
+    int    steps = 0;
+    for (size_t i = 2; i < back.size(); i += 2)
+        steps += back[i] < back[i - 2] || back[i] > back[i - 2] + 2 || back[i + 1] != -back[i];
+    CHECK(steps == 0 && back.back() == -30000);
     mixer.ReleaseVoice(copy);
     mixer.ReleaseVoice(0);
     CHECK(mixer.CreateVoice(0) == 0 && mixer.CopyVoice(0) == 0);
@@ -275,6 +280,33 @@ static void TestThreads()
     PlatformJoinThread(thread);
 }
 
+// A wave that is too loud, in pieces of any length: the same result, and its shape stays.
+static void TestTurningDown()
+{
+    Values wave;
+    for (int i = 0; i < 100; i++)
+        wave.push_back((i < 50 ? i * 4 - 100 : 296 - i * 4) * 300);
+    Values results[2];
+    for (int run = 0; run < 2; run++) {
+        cSoundMixer  mixer;
+        cSoundVoice *first = mixer.CreateVoice(Make(44100, 1, wave));
+        cSoundVoice *second = mixer.CopyVoice(first);
+        first->Play(true);
+        second->Play(true);
+        for (int i = 1; results[run].size() < 40000; i++) {
+            const Values piece = Mix(mixer, run ? i % 700 + 1 : 500);
+            results[run].insert(results[run].end(), piece.begin(), piece.end());
+        }
+    }
+    results[0].resize(40000);
+    results[1].resize(40000);
+    CHECK(results[0] == results[1]);
+    int flat = 0;
+    for (size_t i = 400; i + 2 < 40000; i += 2)             // the straight lines stay slopes; cut off, every wave would have flat parts
+        flat += results[0][i] == results[0][i + 2];
+    CHECK(flat <= 400);                                     // one pair at each of the 400 tops, as in the wave itself
+}
+
 // Music files, made here: Microsoft ADPCM.
 static const char *const MusicPath = "soundtest.tmp";
 static std::vector<unsigned char> MakeMusic(int channels, int blockSize, const std::vector<unsigned char> &data)
@@ -438,6 +470,7 @@ int main()
     TestSpace();
     TestFiles();
     TestThreads();
+    TestTurningDown();
     TestMusicFile();
     TestMusicPlayer();
     puts(failed ? "sound: FAILED" : "sound: ok");

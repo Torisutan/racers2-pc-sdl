@@ -176,7 +176,7 @@ void cSoundVoice::MixInto(int32_t *out, int count)
     }
 }
 
-cSoundMixer::cSoundMixer() : m_lock(PlatformCreateLock()), m_voices(0), m_music(0)
+cSoundMixer::cSoundMixer() : m_lock(PlatformCreateLock()), m_voices(0), m_music(0), m_total(65536)
 {
 }
 
@@ -259,6 +259,19 @@ void cSoundMixer::SetMusic(cMusicPlayer *music)
     m_music = music;
 }
 
+// Too loud for 16 bits: both sides get quieter just enough, and slowly louder again. Cutting off would do so to every wave of a loud
+// moment, which is heard as a rattle.
+void cSoundMixer::TurnDown(const int32_t *frame)
+{
+    m_total = m_total < 65536 - LOUDER ? m_total + LOUDER : 65536;
+    for (int side = 0; side < CHANNELS; side++) {
+        const int64_t most = (frame[side] < 0 ? -(int64_t)INT16_MIN : INT16_MAX) * (int64_t)65536;
+        const int64_t size = frame[side] < 0 ? -(int64_t)frame[side] : frame[side];
+        if (size * m_total > most)
+            m_total = (int32_t)(most / size);
+    }
+}
+
 void cSoundMixer::Mix(short *out, int frames)
 {
     enum { PART = 256 };
@@ -273,8 +286,11 @@ void cSoundMixer::Mix(short *out, int frames)
                 voice->MixInto(sum, count);
         if (m_music)
             m_music->MixInto(sum, count);
-        for (int i = 0; i < count * CHANNELS; i++)
-            *out++ = (short)Limit(sum[i], INT16_MIN, INT16_MAX);
+        for (int i = 0; i < count; i++) {
+            TurnDown(&sum[i * CHANNELS]);
+            for (int side = 0; side < CHANNELS; side++)
+                *out++ = (short)((int64_t)sum[i * CHANNELS + side] * m_total / 65536);
+        }
         frames -= count;
     }
 }
