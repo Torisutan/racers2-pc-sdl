@@ -1,13 +1,20 @@
 // Tests parts of the game that the original does not have or does differently, so that retailtest cannot compare them. Needs no game
-// data. Exit code 1: something failed.
+// data without arguments. Exit code 1: something failed.
 #include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <vector>
 #include "ControlGeneric.h"
+#include "File.h"
 #include "InputDevice.h"
 #include "InputManager.h"
 #include "PlatformTime.h"
 #include "SecondaryControls.h"
+#include "SoundMixer.h"
+#ifdef LR2_DIRECTX
+#include "SoundEngine.h"
+#endif
 
 static int failed;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failed = 1; } } while (0)
@@ -99,9 +106,60 @@ static void TestNewControllers()
     g_controlInterface->ShutdownThread();
 }
 
-int main()
+// Every sound file of the game, read as the game reads it. 32-bit Windows compares with the reader of the original.
+static void TestGameSounds()
 {
-    TestNewControllers();
+    cFileCat *files = cFileCat::GetFileCat();
+    int sounds = 0;
+    for (int i = 0; i < files->field24; i++) {
+        const char *name = files->field20[i].name.path;
+        const size_t length = strlen(name);
+        if (length < 4 || strcmp(name + length - 4, ".AIF") != 0)
+            continue;
+        int opened = 0;
+        cFile file(name, kFileRead, &opened);
+        std::vector<char> data(opened ? (size_t)file.Size() : 0);
+        cSoundSamples *samples = !data.empty() && file.Read(data.data(), (int)data.size(), 1) ? ReadSoundFile(data.data(), data.size()) : 0;
+        if (samples == 0) {
+            printf("cannot be read: %s\n", name);
+            failed = 1;
+            continue;
+        }
+        sounds++;
+#ifdef LR2_DIRECTX
+        // The original takes the 8 bytes in front of the samples for samples and leaves out the last 8 (docs/BUGS.md).
+        WAVEFORMATEX  *format;
+        unsigned char *bytes;
+        int            size, encoding;
+        CHECK(DSParseWaveResource(data.data(), &format, &bytes, &size, &encoding));
+        std::vector<unsigned char> original((size_t)size);
+        DSCopyWaveData(original.data(), bytes, size, encoding);
+        CHECK(samples->frequency == (int)format->nSamplesPerSec && samples->channels == format->nChannels);
+        const int width = encoding / 8, extra = 8 / width;
+        bool same = samples->frames == size / width;
+        for (int j = extra; same && j < samples->frames; j++) {
+            const size_t at = (size_t)(j * width);
+            const int value = width == 2 ? (short)(original[at] | original[at + 1] << 8) : (original[at] - 128) * 256;
+            same = samples->data[j - extra] == value;
+        }
+        if (!same) {
+            printf("not as in the original: %s\n", name);
+            failed = 1;
+        }
+#endif
+        FreeSoundSamples(samples);
+    }
+    printf("%d sound files read\n", sounds);
+    CHECK(sounds > 0);
+}
+
+// Without arguments no game data is needed. "/gamesounds", started in the folder of the game, tests its sound files.
+int main(int argc, char **argv)
+{
+    if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
+        TestGameSounds();
+    else
+        TestNewControllers();
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);
     _Exit(failed);          // without the game's own shutdown

@@ -308,15 +308,15 @@ set(LR2_SOURCES
     src/unknown/tu_00487860.cpp
 )
 
-# Without DirectX these files stay out; sound and network then have versions that do nothing, in the same place of the list.
+# Without DirectX these files stay out; music and network then have versions that do nothing and the sounds go to the mixer, in the same place of the list.
 if(NOT LR2_DIRECTX)
-    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundEngine\\.cpp$" "src/sound/NoSound.cpp")
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/CdMusic\\.cpp$" "src/sound/NoMusic.cpp")
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundOutputStereo\\.cpp$" "src/sound/SoundOutputMixer.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
     list(REMOVE_ITEM LR2_SOURCES
         src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
         src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp src/render/OverlayRenderer.cpp
         src/render/ScreenshotDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp
-        src/sound/SoundWindow.cpp src/sound/StreamingSFX.cpp src/sound/CdMusic.cpp src/sound/SoundOutput3D.cpp
-        src/sound/SoundOutputStereo.cpp src/sound/SoundOutputBasic.cpp src/sound/StreamingMusic.cpp src/sound/CommentaryStream.cpp
+        src/sound/StreamingSFX.cpp src/sound/SoundOutput3D.cpp src/sound/SoundOutputBasic.cpp src/sound/StreamingMusic.cpp src/sound/CommentaryStream.cpp
         src/sound/SoundHelpers.cpp src/network/NetworkMessages.cpp)
 endif()

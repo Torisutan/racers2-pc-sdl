@@ -1,5 +1,6 @@
 // Window.cpp -- PlatformWindow.h with SDL3. Port only.
 #include "PlatformInput.h"
+#include "PlatformSound.h"
 #include "PlatformWindow.h"
 #include <SDL3/SDL.h>
 #ifdef SDL_PLATFORM_WINDOWS
@@ -21,6 +22,7 @@ int PlatformInitialise()
 
 void PlatformShutdown()
 {
+    PlatformStopSound();        // SDL_Quit would take the sound card from under it
     PlatformCloseWindow();
     SDL_Quit();
 #ifdef SDL_PLATFORM_WINDOWS
