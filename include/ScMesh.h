@@ -255,16 +255,13 @@ struct scEdge {
 // scColl::RemoveSpuriousCollisions(cCollisionInfo*,int&) (MAP:7422, PC row 0x004f9cb0).
 struct scColl {
     scEdge         edges[32];   // +0x000  PC/PAL slot stride 0x10, PS2-attested type name
-    union {
-        scVertex *points[32];
-        int pointFreeLinks[32]; // Inactive slot: next free index, PC0x0050b9cc/PAL0x0022b7bc.
-    };                         // +0x200  POINT slots, cap 32 (`cmp ebp,0x20` at 0x0050b9a1). Written as the
-                                //         scVertex* while in use (0x0050b9e3); FindPoint 0x0050bc06-0x0050bc17
-                                //         compares pointer IDENTITY and returns -1 (`or eax,0xffffffff`) when
-                                //         absent. Same UNPROVEN in-use/free union note as scCollEdgeSlot::v0.
-    union { scTriangle *planes[16]; int planeFreeLinks[16]; }; // +0x280, cap16, active pointer/free index.
-                                //         scTriangle* because 0x0050b989-0x0050b994 derefs each element and
-                                //         compares its three vertex pointers.
+    // +0x200  POINT slots, cap 32 (`cmp ebp,0x20` at 0x0050b9a1): the vertex while in use (0x0050b9e3), else the next free slot
+    // (PC 0x0050b9cc / PAL 0x0022b7bc). One union for each slot, because a pointer is not as wide as an int everywhere.
+    struct PointSlot {
+        union { scVertex *vertex; int nextFree; };
+    };
+    PointSlot      points[32];
+    scTriangle    *planes[16];  // +0x280, cap 16. Never given back, so the first planeCount are those in use.
     int            edgeFreeHead;   // +0x2c0  signed, < 0 means empty (read 0x0050bca8, `jl` 0x0050bcb2, written 0x0050bcbc)
     int            pointFreeHead;  // +0x2c4  (read 0x0050b9be, `jl` 0x0050b9c8, written 0x0050b9d3; the plane
                                    //         holder recycles a freed index onto it at 0x0050ba3c-0x0050ba49)
@@ -280,9 +277,15 @@ struct scColl {
     int            pointCount;  // +0x1a98  cap 32 (0x0050b916 read, 0x0050b9a1 cmp, 0x0050b9dd write,
                                 //         0x0050ba4f `dec` on the plane holder's recycle path)
 
+    // Not in the original: one bit for each slot in use. The original takes a slot for used if its value, read as an int, is
+    // above 32, which does not hold for every address, least of all for half of a 64-bit one.
+    unsigned       usedEdges, usedPoints;
+    bool IsEdgeUsed(int slot) const { return (usedEdges >> slot & 1) != 0; }
+    bool IsPointUsed(int slot) const { return (usedPoints >> slot & 1) != 0; }
+
     // Inlined by both scShape query overloads (PAL 0x262280 / PC 0x4f97f0).
     // The box is a parameter: 0x004f9d50 stores it once, ahead of the counts, where the sphere query stores 0.
-    scColl(scOBox *collBox = 0) {
+    scColl(scOBox *collBox = 0) : usedEdges(0), usedPoints(0) {
         box = collBox;
         planeCount = 0;
         pointCount = 0;
@@ -301,29 +304,23 @@ struct scColl {
     // 0x0050bc00 and 0x0050bc30 behind AddSpherePlaneContact 0x0050ba00, 0x0050bea0, 0x0050bef0 and 0x0050bf30 behind
     // AddSphereEdgeContact 0x0050bc70, 0x0050ca30, 0x0050ca70 and 0x0050cad0 behind scTriangle::Intersect 0x0050c410.
     int FindEdgeWithPoint(const scVertex *vertex) const { // 0x0050bbd0, PAL0x0022b260
-        const scEdge *edge = edges;
-        for (int remaining = edgeCount; remaining > 0; --remaining, ++edge) {
-            if (edge->v0 == vertex || edge->v1 == vertex)
-                return edgeCount - remaining;
+        for (int slot = 0; slot < edgeCount; ++slot) {
+            if (IsEdgeUsed(slot) && (edges[slot].v0 == vertex || edges[slot].v1 == vertex))
+                return slot;
         }
         return -1;
     }
     int FindPoint(const scVertex *vertex) const { // 0x0050bc00, PAL0x0022b2b0
-        scVertex *const *point = points;
-        for (int remaining = pointCount; remaining > 0; --remaining, ++point) {
-            if (*point == vertex)
-                return pointCount - remaining;
+        for (int slot = 0; slot < pointCount; ++slot) {
+            if (IsPointUsed(slot) && points[slot].vertex == vertex)
+                return slot;
         }
         return -1;
     }
     int FindEdge(const scVertex *v0, const scVertex *v1) const { // 0x0050bef0, PAL0x0022c440
-        int remaining = edgeCount;
-        const scEdge *edge = edges;
-        while (remaining > 0) {
-            if (edge->v0 == v0 && edge->v1 == v1)
-                return edgeCount - remaining;
-            --remaining;
-            ++edge;
+        for (int slot = 0; slot < edgeCount; ++slot) {
+            if (IsEdgeUsed(slot) && edges[slot].v0 == v0 && edges[slot].v1 == v1)
+                return slot;
         }
         return -1;
     }
@@ -349,13 +346,15 @@ struct scColl {
     }
     // Put a slot at the head of its free list. Names [inferred]; an edge keeps the old head in both links.
     void ReleasePoint(int slot) { // always expanded: 0x0050ba3c, 0x0050bf5f, 0x0050cb0a
-        pointFreeLinks[slot] = pointFreeHead;
+        points[slot].nextFree = pointFreeHead;
+        usedPoints &= ~(1u << slot);
         pointFreeHead = slot;
         --pointCount;
     }
     void ReleaseEdge(int slot) { // 0x0050bc30
         edges[slot].nextFree0 = edgeFreeHead;
         edges[slot].nextFree1 = edgeFreeHead;
+        usedEdges &= ~(1u << slot);
         edgeFreeHead = slot;
         --edgeCount;
     }
@@ -385,10 +384,11 @@ struct scColl {
         int slot = pointCount;
         if (pointFreeHead >= 0) {
             slot = pointFreeHead;
-            pointFreeHead = pointFreeLinks[slot];
+            pointFreeHead = points[slot].nextFree;
         }
         ++pointCount;
-        points[slot] = const_cast<scVertex *>(vertex);
+        points[slot].vertex = const_cast<scVertex *>(vertex);
+        usedPoints |= 1u << slot;
         return GetPointRecord(slot);
     }
     cCollisionInfo *AddEdgeCollision(const scVertex *v0, const scVertex *v1,
@@ -412,6 +412,7 @@ struct scColl {
             ++edgeCount;
             edges[slot].v0 = const_cast<scVertex *>(v0);
             edges[slot].v1 = const_cast<scVertex *>(v1);
+            usedEdges |= 1u << slot;
             ReleasePointContacts(v0, v1);
             return GetEdgeRecord(slot);
         }
@@ -431,6 +432,7 @@ struct scColl {
         ++edgeCount;
         edges[slot].v0 = const_cast<scVertex *>(v0);
         edges[slot].v1 = const_cast<scVertex *>(v1);
+        usedEdges |= 1u << slot;
         edges[slot].triangle = const_cast<scTriangle *>(triangle);
         edges[slot].otherTriangle = 0;
         ReleasePointContacts(v0, v1);
@@ -462,10 +464,6 @@ struct scColl {
         if (FindCoplanarPlane(triangle->normal) >= 0)
             return 0;
         int slot = planeCount;
-        if (planeFreeHead >= 0) {
-            slot = planeFreeHead;
-            planeFreeHead = planeFreeLinks[slot];
-        }
         ++planeCount;
         planes[slot] = const_cast<scTriangle *>(triangle);
         return GetPlaneRecord(slot);

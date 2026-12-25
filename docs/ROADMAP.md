@@ -22,8 +22,8 @@
 - [x] DirectX is separate: the game knows `cRenderer`, `include/RenderBackends.h` lists the renderers of a build, `cBasicRenderer` has
   what every renderer needs. "none" draws nothing; its races have the same state hashes as those with DirectX
 - [x] CMake presets `linux-x64` and `windows-x64` (the second one not tried yet), `racers2` and `retailtest` link on Linux
-- [ ] `retailtest` on 64-bit Linux: 63 or 64 of 68 the same. Open: `Triangle_IntersectBox`, `Tree_IntersectBox`,
-  `Tree_IntersectSphere`, `Shape_IntersectBox`, and `Shape_IntersectSphere`, which changes from run to run (an unset value?)
+- [x] `retailtest` on 64-bit Linux: 68 of 68 the same. The list of contacts (`scColl`) kept addresses and numbers in the same place and
+  told them apart by their size; it now records which places are in use
 - [ ] The same with the address and undefined behaviour sanitizers
 - [ ] Models and the start records of a world read field by field instead of as whole structures; memory sizes of arrays of pointers;
   floats read as integers (`include/FloatBits.h`); unaligned reads

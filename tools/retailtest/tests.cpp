@@ -197,10 +197,12 @@ static int TriangleNumber(const scTriangle *t) { return t >= triangles && t < tr
 static void WriteRecord(cCollisionInfo *c) { W(c->hitPoint), W(c->normal), W(c->normalCopy), W(c->dist); }
 static void WriteColl(scColl &coll)
 {
-    Whole(&coll, sizeof(coll));
+    Whole(&coll, (int)((const char *)&coll.usedEdges - (const char *)&coll));    // all that the original has
     W(coll.edgeCount), W(coll.pointCount), W(coll.planeCount);
     for (int i = 0; i < 32; i++) {      // a free slot holds the number of the next one instead of an address
-        int v0 = VertexNumber(coll.edges[i].v0), v1 = VertexNumber(coll.edges[i].v1), point = VertexNumber(coll.points[i]);
+        bool edgeUsed = original || coll.IsEdgeUsed(i), pointUsed = original || coll.IsPointUsed(i);
+        int v0 = edgeUsed ? VertexNumber(coll.edges[i].v0) : -1, v1 = edgeUsed ? VertexNumber(coll.edges[i].v1) : -1;
+        int point = pointUsed ? VertexNumber(coll.points[i].vertex) : -1;
         W(v0), W(v1), W(point);
         if (v0 >= 0)
             WriteRecord(coll.GetEdgeRecord(i));

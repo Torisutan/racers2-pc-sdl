@@ -20,6 +20,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **If DirectSound refuses the window or the format, the device is released twice** and the game crashes: `Initialise` of all three
   outputs (0x004f0550, 0x004f0b10, 0x004ef9d0) releases it and keeps the pointer, then the destructor releases it again. Now only
   the destructor does.
+- **Contacts get lost if the game's memory lies above 2 GB**: the list of contacts (`scColl`, read in 0x004f97f0 and 0x004f9d50) keeps an
+  address or the number of the next free place in the same field, and takes it for an address if it is above 32 as a signed number.
+  Retail never gets such addresses, 64-bit systems do. The list now records which places are in use.
 
 ## Open
 

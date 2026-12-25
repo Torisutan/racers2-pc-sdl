@@ -117,22 +117,17 @@ static inline void AddContacts(scColl &coll, const Vector &centre)
     if (total && count + total <= 256) {
         int firstContact = count;
         if (planes) {
-            i = 0;
-            visited = 0;
-            for (; visited < coll.planeCount && i < 16; ++i) {
-                if (coll.planeFreeLinks[i] > 16) {
-                    contacts[count] = *coll.GetPlaneRecord(i);
-                    contacts[count].normalSide = centre.Dot(contacts[count].normal) > contacts[count].hitPoint.Dot(contacts[count].normal);
-                    ++count;
-                    ++visited;
-                }
+            for (i = 0; i < coll.planeCount; ++i) {
+                contacts[count] = *coll.GetPlaneRecord(i);
+                contacts[count].normalSide = centre.Dot(contacts[count].normal) > contacts[count].hitPoint.Dot(contacts[count].normal);
+                ++count;
             }
         }
         if (coll.pointCount) {
             i = 0;
             visited = 0;
             for (; visited < coll.pointCount && i < 32; ++i) {
-                if (coll.pointFreeLinks[i] > 32) {
+                if (coll.IsPointUsed(i)) {
                     contacts[count] = *coll.GetPointRecord(i);
                     contacts[count].normalSide = centre.Dot(contacts[count].normal) > contacts[count].hitPoint.Dot(contacts[count].normal);
                     ++count;
@@ -145,7 +140,7 @@ static inline void AddContacts(scColl &coll, const Vector &centre)
             visited = 0;
             for (; visited < coll.edgeCount && i < 32; ++i) {
                 scEdge &edge = coll.edges[i];
-                if (edge.nextFree0 > 32) {
+                if (coll.IsEdgeUsed(i)) {
                     // [inferred, known only from the bytes (owner OK 24.12.2026)]
                     cCollisionInfo *record = coll.GetEdgeRecord(i);
                     if (edge.ComputeDepthAndNormal(coll.box, record)) {
