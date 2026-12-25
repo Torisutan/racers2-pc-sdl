@@ -511,6 +511,7 @@ cGameManager::~cGameManager()
 void cGameManager::SetHumanInputRecorded(cLegoRacer *racer, int recorded)
 {
     int slot = racer->m_playerSlot;
+    const cControlLock lock(g_controlInterface);
     if (slot < 8)
         m_controllers[slot]->deviceId = recorded;   // TODO naming: ControlGeneric.h calls +0x170 deviceId
 }

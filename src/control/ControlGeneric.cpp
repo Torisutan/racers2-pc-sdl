@@ -41,6 +41,7 @@ cControllerMapper *cController::GetMapping(unsigned int index)
 // device-info singleton, kind 3 delegates to the resolver's virtual, else 0.
 cInputDevice *cController::GetRealDevice()
 {
+    const cControlLock lock(g_controlInterface);
     if (mapCount == 0) return 0;
     cControllerMapper *m = GetMapping(0);
     if (f168 != 0) return f168;
@@ -84,6 +85,7 @@ void cControlInterface::Shutdown()
 // and there's room (<12), allocate + construct one, tag it, and append.
 cController *cControlInterface::GetController(void *owner, int mode, int createFlag, int deviceId)
 {
+    const cControlLock lock(this);
     int i = 0;
     if (count > 0) {
         cController **p = controllers;
@@ -111,16 +113,14 @@ cController *cControlInterface::GetController(void *owner, int mode, int createF
 }
 
 // cControlInterface::Restart(int arg)  (OG FUN_004b7c70, 0x004b7c70, 0xd0 bytes; PS2 0x21c9a0)
-// Spin until the device layer is ready (LockControlInterface() != 0), reset the frame/timer accumulators, then re-arm
+// Under the lock, reset the frame/timer accumulators, then re-arm
 // every controller (device 0/1 by pause state), and on a full restart (arg==0) invalidate the
-// last-used indices. Finish via UnlockControlInterface with the lock token.
+// last-used indices. 
 // PAL 0x21c9a0 and PC 0x4b7c70 re-read the controller array after ResetBuffer.
 // Do not retain a controller pointer across that call: it can invalidate the slot.
 int cControlInterface::Restart(int arg)
 {
-    unsigned int r;
-    while ((r = LockControlInterface()) == 0)
-        ;
+    const cControlLock lock(this);
     field64 = 0;
     m_startTime.m_ticks = 0;
     m_startTime.m_sec = 0;
@@ -141,7 +141,6 @@ int cControlInterface::Restart(int arg)
             controllers[i]->mapMax = -1;
         }
     }
-    UnlockControlInterface(r);
     return 1;
 }
 
@@ -194,6 +193,7 @@ void sEdgeControlData::CalculateEdgeValues(cControlData &rawFrame)
 // scans all controllers with no early-out (a stuck 0 just latches the result).
 int cControlInterface::ReplayAllowed()
 {
+    const cControlLock lock(this);
     int result = 1;
     for (int i = 0; i < count; i++) {
         if (controllers[i]->state == 0) {
@@ -284,6 +284,7 @@ void cController::AddNewMapping(const cControllerMapper &m)
 // invoked on the incoming `this`.
 void cControlInterface::ReassignController(void *a, void *b, int c, int d)
 {
+    const cControlLock lock(this);
     GetController(a, c, 0, 1)->AssignObject(b, d, 1);
 }
 
@@ -292,6 +293,7 @@ void cControlInterface::ReassignController(void *a, void *b, int c, int d)
 // joypad when that joypad is present, else fixed keys.
 void cControlInterface::AssignControls(void *owner, int mode, int deviceId, int useDefaults)
 {
+    const cControlLock lock(this);
     GetController(owner, mode, 1, deviceId)->f168 = 0;
     if (useDefaults != 0) {
         cControllerMapper buttons[12];
@@ -347,6 +349,7 @@ void cControlInterface::AssignControls(void *owner, int mode, int deviceId, int 
 // mapping ref is pushed FIRST (outer-call argument), the same interleave as ReassignController.
 void cControlInterface::AddNewMapping(void *owner, int mode, const cControllerMapper &m)
 {
+    const cControlLock lock(this);
     GetController(owner, mode, 0, 1)->AddNewMapping(m);
 }
 
@@ -375,6 +378,7 @@ void cControlInterface::AddNewMapping(void *owner, int mode, const cControllerMa
 // seconds (+1e6).
 void cControlInterface::GetTime(cPhysicsTimeInfo &info)
 {
+    const cControlLock lock(this);
     gpTimer()->GetTimeInMicroSeconds(&info.m_sec, &info.m_usec);
     info.m_ticks = (int)(info.m_sec * field8 + (unsigned)(info.m_usec * field8) / 1000000);
     if (field64 == 1) {
@@ -418,9 +422,7 @@ int cControlInterface::GetRealTimeInputFrame()
 // append the new frames to each real controller's buffer. Returns whether there were new frames.
 int cControlInterface::PollInputDevices(int force)
 {
-    unsigned int lock = LockControlInterface();
-    if (lock == 0)
-        return 0;
+    const cControlLock lock(this);
     unsigned int frame = (unsigned int)GetRealTimeInputFrame();
     int newData;
     unsigned int first;
@@ -459,7 +461,6 @@ int cControlInterface::PollInputDevices(int force)
                 c->AddNewData(c->sample, first, last);
         }
     }
-    UnlockControlInterface(lock);
     return newData;
 }
 
@@ -468,6 +469,7 @@ int cControlInterface::PollInputDevices(int force)
 // (m_startTime) forward by the paused span, borrowing/carrying microseconds like GetTime.
 void cControlInterface::SetPaused(int paused)
 {
+    const cControlLock lock(this);
     if (field64 != paused) {
         if (paused == 1) {
             GetTime(m_pausedTime);
@@ -760,30 +762,35 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
             !gpNetworkManager->IsFrameAvailable(controller, frame - (unsigned int)field1c)) {
             gpNetworkManager->StopForData(controller, frame - (unsigned int)field1c);
         }
-        if (field64 == 1 || controller->isNull == 1 || force == 1) {
-            PollInputDevices(1);
-            out = controller->sample;
-        } else {
-            if (controller->f178 == 0) {
-                while (frame > (unsigned int)field4 || field4 == -1) {
-                    if (controller->deviceId != 1)
-                        return;
-                    PollInputDevices(0);
-                }
-            }
-            if (controller->deviceId == 1) {
-                if (gpNetworkManager->AreWeBroadcastingControlData() && controller->f178 == 0) {
-                    cControlData sample = *(const cControlData *)controller->GetData(frame);
-                    gpNetworkManager->BroadcastControlData(controller, sample, frame);
-                }
-                if (frame < (unsigned int)field1c)
-                    out = neutral;
-                else
-                    out = *(const cControlData *)controller->GetData(frame - (unsigned int)field1c);
+        const bool broadcast = gpNetworkManager->AreWeBroadcastingControlData() && controller->f178 == 0;
+        cControlData ownData;
+        bool send = false;
+        {
+            const cControlLock lock(this);
+            if (field64 == 1 || controller->isNull == 1 || force == 1) {
+                PollInputDevices(1);
+                out = controller->sample;
             } else {
-                out = *(const cControlData *)controller->GetData(frame);
+                if (controller->f178 == 0) {
+                    while (frame > (unsigned int)field4 || field4 == -1) {
+                        if (controller->deviceId != 1)
+                            return;
+                        PollInputDevices(0);
+                    }
+                }
+                unsigned int wanted = frame;
+                if (controller->deviceId == 1) {
+                    send = broadcast;
+                    if (send)
+                        ownData = *(const cControlData *)controller->GetData(frame);
+                    wanted = frame - (unsigned int)field1c;
+                }
+                if (controller->deviceId != 1 || frame >= (unsigned int)field1c)
+                    out = *(const cControlData *)controller->GetData(wanted);
             }
         }
+        if (send)       // port: after the lock is released; retail sends before it reads the delayed frame
+            gpNetworkManager->BroadcastControlData(controller, ownData, frame);
     }
     if (field68 == 1) {
         float steer = (float)out.m_axis[0] * (1.0f / 127.0f) * -1.0f;
@@ -833,6 +840,7 @@ static void WriteFileInt(cFile &file, int value)
 // from SetPaused straight to ReplayAllowed, and its race finish has no save call.
 void cControlInterface::SaveController(cObject *, const sFileName &name)
 {
+    const cControlLock lock(this);
     int opened;
     cFile file(name.name, kFileWrite, &opened);
     if (opened != 0) {
@@ -868,6 +876,7 @@ void cControlInterface::SaveController(cObject *, const sFileName &name)
 // to the story/restart logic. Only the PC race manager reads ControlData.dat.
 void cControlInterface::LoadController(cObject *, const sFileName &name)
 {
+    const cControlLock lock(this);
     int opened;
     cFile file(name.name, kFileRead, &opened);
     if (opened != 0) {

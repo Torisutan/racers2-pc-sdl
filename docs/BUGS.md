@@ -9,6 +9,10 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   `ReleasePlaybackBuffer` (0x004f1bc0). It now waits only if there is a buffer. Music and commentary files are also opened
   for shared reading.
 
+- **The input thread reads data that the main thread is changing.** Only the polling itself (0x004b85a0) and `Restart` (0x004b7c70) take
+  the lock, so a new controller, new key assignments, the pause or the clock could be seen half changed, and a poll was left out
+  whenever the lock was taken. All of it is under the lock now, which waits instead of giving up.
+
 - **Every sound begins with a tiny click and ends too early.** `ParseAiff` (0x00502d10) takes the 8 bytes in front of the samples for
   samples and leaves out the last 8. Fixed where the port's own mixer plays the sounds, so not yet in 32-bit Windows.
 

@@ -96,9 +96,8 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
 - [x] `include/PlatformSound.h` for the sound card, with SDL. Without a sound card the game goes on in silence
 - [x] The sound system on the mixer for builds without DirectX, with the outputs "basic" and "stereo". Every sound file of the game (325)
   read like the original does (`gametest /gamesounds`), except that it plays the 8 bytes in front of the samples as well and leaves out the last 8 (`ParseAiff`)
-- [ ] The input thread and the main thread use the same data without a lock in places (`cControlInterface::PollInputDevices`, `GetController`
-  and `ReadController`, `cController::GetLastUsedData`, `cGameManager::SetHumanInputRecorded`, `cMDTimer::ResetTimers`), as in the
-  original. Harmless on x86 so far, not certain on ARM. Found with a build with `-fsanitize=thread`
+- [x] The input thread and the main thread shared data without a lock, as in the original. All of it is behind `cControlLock` now
+  (`include/ControlInterface.h`); a build with `-fsanitize=thread` finds nothing any more in demo races and a race with a human driver
 - [ ] Sounds in space, as DirectSound calculates them for the output "3D": distance, direction, Doppler effect
 - [ ] Music: the ADPCM files, decoded in a thread of its own, compared with the decoder of the original
 - [ ] `/soundfile FILE` writes the sound of a race into a file, for tests: the same on every system

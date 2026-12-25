@@ -61,15 +61,14 @@ struct cControlInterface {
     // timer (roles below); collapsing that alias in 2026-07-30 confirmed the two are one object -- its
     // three timing methods 0x4b8460/0x4b8520/0x4b8570 sit inside this class's 0x4b7c50-0x4b9280 cluster.
     // Those methods are still DEFINED there, against a local cRandSeedView, not here.
-    // The volatile members are the ones the poll thread shares (cController::state too). Retail reads field4 anew for every use
-    // (0x004b85cc, 0x004b85d3, 0x004b85fd in PollInputDevices) and loads field64 before each compare, while the plain field68
-    // is compared in memory (0x004b83ec in ReadController).
-    volatile int    field4;      // +0x04  last captured or loaded sample cell; -1 before the first poll
+    // Port: the input thread uses these members and the controllers too, so everybody holds the lock for them (cControlLock). In
+    // retail field4, field18, field64 and cController::state are volatile instead, and most functions take no lock.
+    int             field4;      // +0x04  last captured or loaded sample cell; -1 before the first poll
     unsigned        field8;      // +0x08  timing: tick scale (ticks per second)
     unsigned        fieldC;      // +0x0c  timing: seed divisor (Seed() = ticks / this / +1)
     int             count;       // +0x10
     int             field14;     // +0x14
-    volatile int    field18;     // +0x18  current physics tick for the reader; shared like field4 (Restart 0x004b7caa)
+    int             field18;     // +0x18  current physics tick for the reader
     int             field1c;     // +0x1c  input delay in cells for network reads
     float           field20;     // +0x20  frame scale: PollInputDevice reads it and the next one as floats
     float           field24;     // +0x24  frame scale
@@ -79,7 +78,7 @@ struct cControlInterface {
     // and GetDevice(0, 2) here each poll; PollInputDevice reads them as the key-1 / key-2 devices. Not controllers.
     cInputDevice   *m_device1;   // +0x5c
     cInputDevice   *m_device2;   // +0x60
-    volatile int    field64;     // +0x64  timing: 1 = report the frozen snapshot instead of live elapsed
+    int             field64;     // +0x64  timing: 1 = report the frozen snapshot instead of live elapsed
     int             field68;     // +0x68  (Pause Mode stores 0 / the mirror flag)
     // +0x6c..+0x83 [inferred name]: the GetTime snapshot SetPaused(1) takes (PC 0x004b8f40 passes this+0x6c to
     // GetTime); GetTime reports its elapsed fields while field64 == 1, SetPaused(0) moves the start by the pause.
@@ -89,7 +88,8 @@ struct cControlInterface {
     cPhysicsTimeInfo m_stopWatchTime;    // +0xb4 [inferred]
 
     // Slot names are PS2-attested via the derived cPS2ControlInterface::__vt (0x0039a6b8); the base's own
-    // table (0x0039a6d8) is all pure. Lock returns the token Unlock takes back (Restart spins until non-zero).
+    // table (0x0039a6d8) is all pure. Lock returns the token Unlock takes back.
+    // Port: it waits, 0 means that there is no input thread. In retail 0 also means that another thread has the lock.
     virtual int  InitialiseThread() = 0;                    // vtable slot 0
     virtual void ShutdownThread() = 0;                      // vtable slot 1 (called before freeing controllers)
     virtual unsigned int LockControlInterface() = 0;        // vtable slot 2 [return type inferred]
@@ -146,6 +146,19 @@ struct cControlInterface {
     void ChangeMapping(struct cObject *, int, int, const cControllerMapper &);  // LR2.MAP, unused; return type [inferred]
     void GetCompletelyRealTimePhysicsFrame(unsigned int &, unsigned int &, unsigned int &);  // LR2.MAP, unused; return type [inferred]
     void SetDigitalCharacteristics(int /*eAxisCentringType*/, float, float);  // LR2.MAP, unused; return type [inferred]
+};
+
+// Port: holds the lock of the control interface as long as it lives. May be nested. Not to be held during calls to the network.
+class cControlLock {
+public:
+    explicit cControlLock(cControlInterface *controls) : m_controls(controls), m_lock(controls->LockControlInterface()) {}
+    ~cControlLock() { m_controls->UnlockControlInterface(m_lock); }
+    cControlLock(const cControlLock &) = delete;
+    cControlLock &operator=(const cControlLock &) = delete;
+
+private:
+    cControlInterface *m_controls;
+    unsigned int       m_lock;
 };
 
 // The control interface of this machine (PS2 vtable 0x0039a6b8). On PC a timer thread polls the input devices behind a lock.

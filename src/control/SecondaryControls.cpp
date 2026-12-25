@@ -145,29 +145,24 @@ void cSecondaryControls::Initialise()
             MapController(i);
 }
 
-// Port only: the original looks for controllers only at its start. A new one waits while the input thread is reading, until the next
-// call.
+// Port only: the original looks for controllers only at its start.
 void cSecondaryControls::AddNewControllers()
 {
     for (int i = 0; i < 2; i++) {
         if (IsControllerActive(i) || g_inputManager->GetDevice(i, 3) == 0)
             continue;
-        unsigned int lock = g_controlInterface->LockControlInterface();
-        if (lock == 0)
+        const cControlLock lock(g_controlInterface);     // the input thread sees a new controller only when it is complete
+        if (g_controlInterface->count == sizeof(g_controlInterface->controllers) / sizeof(g_controlInterface->controllers[0]))
             return;
-        if (g_controlInterface->count == sizeof(g_controlInterface->controllers) / sizeof(g_controlInterface->controllers[0])) {
-            g_controlInterface->UnlockControlInterface(lock);
-            return;
-        }
         MapController(i);
         SetControllerActive(i);
-        g_controlInterface->UnlockControlInterface(lock);
     }
 }
 
 // The second half of Initialise in the original.
 void cSecondaryControls::MapController(int i)
 {
+    const cControlLock lock(g_controlInterface);
     cSecondaryManager *cObj = gTheGameManager.m_secondaryMgr;
     if (i != 3) {
         g_controlInterface->AssignControls(cObj, i, 0, 0);

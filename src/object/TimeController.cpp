@@ -73,6 +73,7 @@ void cGameLoopTimeController::ResetTimer(int mode)
     m_f0 = 0;
     m_f3 = 0;
     m_f2 = 0;
+    const cControlLock lock(g_controlInterface);    // port: the input thread reads this timer
     gpTimer()->ResetTimers();
     g_controlInterface->Restart(mode);
 }

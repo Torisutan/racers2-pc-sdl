@@ -41,6 +41,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 |---|---|---|
 | Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
+| Input thread and main thread use the same data without a lock | `cControlInterface` 0x004b7f60 and others | no |
 | Click at the start of every sound, its last 8 bytes missing (not yet in 32-bit Windows) | `ParseAiff` 0x00502d10 | no |
 | Crash when a sound file is missing | `cPS2SoundInterface::UpdateEffects` 0x004af980, `GetSoundStatus` 0x004b0290 | no |
 | Unset size in rays against flat collision trees | `ScAABBtreeRayIntersection.cpp` | yes, in that case; as above |
