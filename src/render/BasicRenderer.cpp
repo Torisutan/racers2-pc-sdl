@@ -1,0 +1,543 @@
+// BasicRenderer.cpp -- see BasicRenderer.h. Port only. The order of the additions is that of the DirectX renderer.
+#include "BasicRenderer.h"
+#include "ActiveLights.h"
+#include "Application.h"
+#include "CmdLine.h"
+#include "FPUControl.h"
+#include "MemorySystem.h"
+#include "PortableMaths.h"
+#include "Terrain2.h"
+#include "TerrainOcclusion.h"
+#include "TGAReader.h"
+#include <math.h>
+#include <string.h>
+
+// ---- vertices
+
+void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int dynamic)
+{
+    cSourceVertexBuffer::Setup(flags, vertices, uvCount, 4);
+    m_modifiable = dynamic;
+    m_openFor = 0;
+    m_revision++;
+    cApplication::GetApp()->eMemUsedWillChange();
+    m_data = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size10 * vertices + 4, "Vertex buffer");
+    m_currentVertex = m_data;
+    m_inUse = 1;
+}
+
+void cMemoryVertexBuffer::Delete()
+{
+    if (m_inUse) {
+        cApplication::GetApp()->eMemUsedWillChange();
+        cMemorySystem::GetMemorySys()->FreeMemory(m_data);
+        m_data = 0;
+        m_inUse = 0;
+    }
+}
+
+int cMemoryVertexBuffer::Open(int /*first*/, int /*count*/, int write, int /*flags*/)
+{
+    if (m_openFor != 0)
+        return 0;
+    m_openFor = write == 1 ? 2 : 1;
+    return 1;
+}
+
+void cMemoryVertexBuffer::Close(int write)
+{
+    if (m_openFor != 0 && write == 1)
+        m_revision++;
+    m_openFor = 0;
+}
+
+template <class cSource> void cMemoryVertexBuffer::AddFrom(cSource &source, const char *data, int first)
+{
+    int count = source.GetNumVertices();
+    if (Open(first, count, 1, 0) == 0)
+        return;
+    int uvCount = source.GetNumTextureCoords();
+    if (source.GetFlags() == GetFlags() && uvCount == GetNumTextureCoords()) {
+        memcpy(GetVertexOffset(first), data, source.GetVertexSize() * count);
+    } else {
+        int flags = source.GetFlags() & GetFlags();
+        if (uvCount > GetNumTextureCoords())
+            uvCount = GetNumTextureCoords();
+        SetVertex(first);
+        source.SetVertex(0);
+        for (int i = 0; i < count; i++) {
+            if (flags & 1)
+                SetVector(*source.GetVector());
+            if (flags & 2)
+                SetNormal(*source.GetNormal());
+            if (flags & 0x14)
+                SetColour(*source.GetColour());
+            if (flags & 8)
+                for (int t = 0; t < uvCount; t++)
+                    SetTextureCoord(t, *source.GetTextureCoord(t));
+            SetNextVertex();
+            source.SetNextVertex();
+        }
+    }
+    Close(1);
+}
+
+void cMemoryVertexBuffer::AddVertices(cSourceVertexBuffer &source, int first)
+{
+    AddFrom(source, source.m_data, first);
+}
+
+void cMemoryVertexBuffer::AddVertices(cVertexBuffer &source, int first)
+{
+    AddFrom(source, source.GetVertexOffset(0), first);
+}
+
+void cMemoryVertexBuffer::Copy(cSourceVertexBuffer &destination)
+{
+    memcpy(destination.m_data, m_data, GetNumVertices() * GetVertexSize());
+}
+
+// ---- indices
+
+void cMemoryPrimitiveBuffer::Create(ePrimitiveType type, int count)
+{
+    cApplication::GetApp()->eMemUsedWillChange();
+    Setup(type, count, (unsigned short *)cMemorySystem::GetMemorySys()->GetMemoryHigh(count * 2 + 4, "Index buffer"));
+    m_revision++;
+    m_inUse = 1;
+}
+
+void cMemoryPrimitiveBuffer::Delete()
+{
+    if (m_inUse) {
+        cApplication::GetApp()->eMemUsedWillChange();
+        cMemorySystem::GetMemorySys()->FreeMemory(indexBase);
+        indexBase = nextIndex = 0;
+        m_inUse = 0;
+    }
+}
+
+int cMemoryPrimitiveBuffer::Open(int first, int count, int /*write*/)
+{
+    m_openEnd = count == 0 ? numIndices : first + count;
+    return 1;
+}
+
+void cMemoryPrimitiveBuffer::Close(int write, int /*finalise*/)
+{
+    if (write == 1) {
+        if (nextIndex - indexBase < m_openEnd)
+            nextIndex = indexBase + m_openEnd;
+        m_revision++;
+    }
+}
+
+// ---- the renderer
+
+static const sMatrix4 sIdentity = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
+                                      { 0.0f, 0.0f, 0.0f, 1.0f } } };
+
+cBasicRenderer::cBasicRenderer()
+    : m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
+      m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_nearClip(0.0f), m_mirrored(0),
+      m_viewports(), m_currentViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
+      m_clearingSkyBoxes(0), m_customAlpha(1.0f), m_shadowBuffer(0)
+{
+    for (int i = 0; i < MAX_TEXTURES; i++)
+        m_redirection[i] = i;
+}
+
+int cBasicRenderer::Initialise()
+{
+    sAppGraphicsSettings settings = cApplication::GetApp()->GetGraphicsSettings();
+    int width = CmdLine_HasArg("/width") ? CmdLine_GetArgInt("/width") : settings.width;
+    int height = CmdLine_HasArg("/height") ? CmdLine_GetArgInt("/height") : settings.height;
+
+    g_screenSize = new sScreenSize();
+    g_screenSize->ditherEnable = 1;
+    g_screenSize->writeOnlyVBs = 1;
+    g_screenSize->largeVertexStorage = 1;
+    g_screenSize->hardwareTransformAndLighting = 1;
+    g_screenSize->vSync = 1;
+    SetScreenMode(g_screenSize, width, height, 32, CmdLine_HasArg("/windowed") == 0);
+    cApplication::GetApp()->RenderingOptions();
+
+    FPUSaveState();
+    FPUSetLowPrecisionMode();
+    SetCurrentViewport(CreateViewport(cRect(0, 0, width, height)));
+    LoadTexture("", 0, -1, 0, 1);       // the number 0 stands for "white"
+    m_shadowBuffer = CreateVertexBuffer(1, MAX_SHADOW_VERTICES, 0, 1);
+    return 1;
+}
+
+void cBasicRenderer::Shutdown()
+{
+    m_shadowBuffer = 0;
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        m_vertexBuffers[i].Delete();
+        m_primitiveBuffers[i].Delete();
+    }
+    for (int i = 0; i < MAX_VIEWPORTS; i++)
+        DeleteViewport(i);
+    FPURestoreState();
+    delete g_screenSize;
+    g_screenSize = 0;
+}
+
+cVertexBuffer *cBasicRenderer::CreateVertexBuffer(unsigned flags, int vertices, int uvCount, int dynamic)
+{
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        if (!m_vertexBuffers[i].m_inUse) {
+            m_vertexBuffers[i].Create(flags, vertices, uvCount, dynamic);
+            return &m_vertexBuffers[i];
+        }
+    }
+    return 0;
+}
+
+cPrimitiveBuffer *cBasicRenderer::CreatePrimitiveBuffer(ePrimitiveType type, int numIndices)
+{
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        if (!m_primitiveBuffers[i].m_inUse) {
+            m_primitiveBuffers[i].Create(type, numIndices);
+            return &m_primitiveBuffers[i];
+        }
+    }
+    return 0;
+}
+
+// ---- matrices
+
+static void Multiply(sMatrix4 &out, const sMatrix4 &a, const sMatrix4 &b)
+{
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++) {
+            out.m[i][j] = a.m[i][0] * b.m[0][j];
+            out.m[i][j] += a.m[i][1] * b.m[1][j];
+            out.m[i][j] += a.m[i][2] * b.m[2][j];
+            out.m[i][j] += a.m[i][3] * b.m[3][j];
+        }
+}
+
+static void SetTransform(sMatrix4 &out, const Matrix &rotation, const Vector &position)
+{
+    for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++)
+            out.m[i][j] = rotation.m[j * 3 + i];
+        out.m[i][3] = 0.0f;
+    }
+    out.m[3][0] = position.x;
+    out.m[3][1] = position.y;
+    out.m[3][2] = position.z;
+    out.m[3][3] = 1.0f;
+}
+
+void cBasicRenderer::SetProjectionMatrix(float scale, float fovX, float fovY, float nearClip, float farClip, int perspective)
+{
+    memset(&m_projection, 0, sizeof(m_projection));
+    m_nearClip = nearClip;
+    if (perspective) {
+        float depth = farClip / (farClip - nearClip);
+        m_projection.m[0][0] = 1.0f / Tan(fovX * 0.5f);
+        m_projection.m[1][1] = 1.0f / Tan(fovY * 0.5f);
+        m_projection.m[2][2] = depth;
+        m_projection.m[2][3] = 1.0f;
+        m_projection.m[3][2] = -(depth * nearClip);
+    } else {
+        m_projection.m[0][0] = g_screenSize->aspect * scale;
+        m_projection.m[1][1] = scale;
+        m_projection.m[2][2] = 0.0001f;
+        m_projection.m[3][3] = 1.0f;
+    }
+    if (m_mirrored == 1)
+        m_projection.m[0][0] *= -1.0f;
+    m_matricesValid = 0;
+}
+
+void cBasicRenderer::SetWorldMatrix(const Matrix *rotation, const Vector *position)
+{
+    SetTransform(m_world, *rotation, *position);
+    m_matricesValid = 0;
+}
+
+void cBasicRenderer::SetWorldMatrix(const Quaternion *rotation, const Vector *position)
+{
+    Matrix matrix;
+    matrix = *rotation;
+    SetWorldMatrix(&matrix, position);
+}
+
+void cBasicRenderer::SetNoWorldMatrix()
+{
+    m_world = sIdentity;
+    m_matricesValid = 0;
+}
+
+void cBasicRenderer::SetViewMatrix(const Matrix *rotation, const Vector *position)
+{
+    Matrix inverse;
+    inverse.Transpose(*rotation);
+    Vector origin(-position->x, -position->y, -position->z);
+    origin *= inverse;
+    SetTransform(m_view, inverse, origin);
+    m_matricesValid = 0;
+}
+
+void cBasicRenderer::CalculateMatrices()
+{
+    if (!m_matricesValid) {
+        Multiply(m_worldView, m_world, m_view);
+        Multiply(m_worldViewProjection, m_worldView, m_projection);
+        Multiply(m_worldToScreen, m_worldViewProjection, m_screen);
+        m_matricesValid = 1;
+    }
+}
+
+int cBasicRenderer::ProcessPoint(const Vector &in, Vector &out)
+{
+    CalculateMatrices();
+    return TransformProjectAndScale(in, out) > 0.0f && out.x >= 0.0f && out.y >= 0.0f && out.x < g_screenSize->w && out.y < g_screenSize->h;
+}
+
+float cBasicRenderer::GetProjectedSize(float size, float depth)
+{
+    if (depth < m_nearClip)
+        depth = m_nearClip;
+    float scale = m_projection.m[0][0];
+    if (m_mirrored == 1)
+        scale = -scale;
+    return size * (scale / depth);
+}
+
+void cBasicRenderer::TransformVector(const Vector &in, Vector &out)
+{
+    const float (&m)[4][4] = m_worldView.m;
+    float x = in.x * m[0][0] + in.y * m[1][0] + in.z * m[2][0] + m[3][0];
+    float y = in.x * m[0][1] + in.y * m[1][1] + in.z * m[2][1] + m[3][1];
+    float z = in.x * m[0][2] + in.y * m[1][2] + in.z * m[2][2] + m[3][2];
+    out = Vector(x, y, z);
+}
+
+// 1 / w in front of the eye, else w.
+static float Project(const sMatrix4 &matrix, const Vector &in, Vector &out)
+{
+    const float (&m)[4][4] = matrix.m;
+    float x = in.x * m[0][0] + in.y * m[1][0] + in.z * m[2][0] + m[3][0];
+    float y = in.x * m[0][1] + in.y * m[1][1] + in.z * m[2][1] + m[3][1];
+    float z = in.x * m[0][2] + in.y * m[1][2] + in.z * m[2][2] + m[3][2];
+    float w = in.x * m[0][3] + in.y * m[1][3] + in.z * m[2][3] + m[3][3];
+    out = Vector(x, y, z);
+    if (w > 0.0f) {
+        w = 1.0f / w;
+        out.x *= w;
+        out.y *= w;
+        out.z *= w;
+    }
+    return w;
+}
+
+float cBasicRenderer::TransformAndProject(const Vector &in, Vector &out)
+{
+    return Project(m_worldViewProjection, in, out);
+}
+
+float cBasicRenderer::TransformProjectAndScale(const Vector &in, Vector &out)
+{
+    return Project(m_worldToScreen, in, out);
+}
+
+// ---- viewports
+
+unsigned int cBasicRenderer::CreateViewport(cRect area)
+{
+    for (int i = 0; i < MAX_VIEWPORTS; i++) {
+        if (!m_viewports[i].inUse) {
+            m_viewports[i].inUse = 1;
+            SetViewport(i, area);
+            return i;
+        }
+    }
+    return (unsigned int)-1;
+}
+
+void cBasicRenderer::SetViewport(unsigned int viewport, cRect area)
+{
+    m_viewports[viewport].area = area;
+}
+
+void cBasicRenderer::SetCurrentViewport(unsigned int viewport)
+{
+    m_currentViewport = viewport;
+    const cRect &area = m_viewports[viewport].area;
+    float halfWidth = (float)area.w * 0.5f;
+    float halfHeight = (float)area.h * 0.5f;
+    m_screen = sIdentity;
+    m_screen.m[0][0] = halfWidth;
+    m_screen.m[1][1] = -halfHeight;
+    m_screen.m[3][0] = (float)area.x + halfWidth;
+    m_screen.m[3][1] = (float)area.y + halfHeight;
+    m_matricesValid = 0;
+}
+
+void cBasicRenderer::DeleteViewport(unsigned int viewport)
+{
+    m_viewports[viewport].inUse = 0;
+}
+
+// ---- lights
+
+int cBasicRenderer::CreateLight()
+{
+    for (int i = 0; i < MAX_LIGHTS; i++) {
+        if (!m_lights[i].inUse) {
+            m_lights[i].inUse = 1;
+            m_lights[i].on = 1;
+            return i;
+        }
+    }
+    return 0;
+}
+
+// The game also sets and switches lights that have no number (-1), when they are created asleep.
+void cBasicRenderer::DeleteLight(int light)
+{
+    if (light >= 0)
+        m_lights[light].inUse = m_lights[light].on = 0;
+}
+
+void cBasicRenderer::SetLight(int light, const sLightSettings &settings)
+{
+    if (light >= 0)
+        m_lights[light].settings = settings;
+}
+
+void cBasicRenderer::SwitchLight(int light, int on)
+{
+    if (light >= 0)
+        m_lights[light].on = on;
+}
+
+// Chooses the lights that reach a place, at most four, the nearest ones; keeps them in `active` until the game resets its mask.
+void cBasicRenderer::SetupLights(const Vector *position, float radius, int solidShadow, cActiveLights &active)
+{
+    if (active.mask != 0xffffffff) {
+        m_shadowDirection = active.direction;
+        return;
+    }
+    Vector direction(0.0f, 0.0f, 0.0f);
+    float distances[MAX_LIGHTS];         // -1 = everywhere
+    int numLights = 0;
+    active.mask = 0;
+    for (int i = 0; i < MAX_LIGHTS; i++) {
+        const sLight &light = m_lights[i];
+        if (!light.on)
+            continue;
+        if (light.settings.type == LIGHT_DIRECTIONAL) {
+            direction += light.settings.direction;
+            distances[i] = -1.0f;
+        } else {
+            Vector delta = *position;
+            delta -= light.settings.position;
+            float distance = delta.GetLengthSquared();
+            float reach = light.settings.range + radius;
+            if (distance >= reach * reach)
+                continue;
+            distances[i] = distance;
+            if (distance > 0.001f) {
+                float weight = 1.0f - distance / (reach * reach);
+                if (light.settings.type == LIGHT_SPOT)
+                    weight *= 0.25f;
+                delta.Normalise();
+                delta *= weight;
+                direction += delta;
+            }
+        }
+        active.mask |= 1u << i;
+        numLights++;
+    }
+    if (solidShadow == 1) {
+        if (direction.GetLengthSquared() < 1e-8f)
+            direction = Vector(0.35f, -1.0f, 0.35f);
+        direction.Normalise();
+        m_shadowDirection = active.direction = direction;
+    }
+    for (; numLights > 4; numLights--) {
+        int furthest = -1;
+        for (int i = 0; i < MAX_LIGHTS; i++)
+            if ((active.mask >> i & 1) && distances[i] >= 0.0f && (furthest == -1 || distances[i] > distances[furthest]))
+                furthest = i;
+        if (furthest == -1)
+            break;
+        active.mask &= ~(1u << furthest);
+    }
+}
+
+// ---- terrain
+
+int cBasicRenderer::ChooseTerrainDetail(cTerrain2 &terrain)
+{
+    SetWorldMatrix(terrain.m_physics->GetRotationMat(), terrain.m_physics->GetPosition());
+    CalculateMatrices();
+    int numInSight = 0;
+    int bias = 0;
+    int maxLevel = terrain.m_maxMipLevels - 1;
+    cOcclusionDeterminer *occlusion = terrain.m_occlusion;
+    float nearDepth = m_worldView.m[3][2] - terrain.m_mipNegHalfDiag;
+    terrain.SetupDynamicMipDists();
+    if (m_detailLevel <= 3) {
+        maxLevel--;
+        bias = 1;
+    }
+    for (int i = 0; i < terrain.m_numGrids; i++) {
+        sGridInfo &grid = terrain.m_grids[i];
+        float depth = grid.centre.x * m_worldView.m[0][2] + grid.centre.y * m_worldView.m[1][2] + grid.centre.z * m_worldView.m[2][2]
+                      + nearDepth;
+        if (signbit(depth) || (occlusion->GetTerrainGridVisibility(i >> occlusion->m_gridColShift, i & occlusion->m_gridColMask) & 7)) {
+            grid.mipLevel = -1;
+            continue;
+        }
+        Vector view;
+        TransformVector(grid.centre, view);
+        float distance = view.GetLengthSquared();
+        int level = maxLevel;
+        while (level > 0 && distance < terrain.m_mipDists[level - 1])
+            level--;
+        level += bias;
+        grid.mipLevel = (signed char)(level < grid.kind ? level : grid.kind);
+        numInSight++;
+    }
+    return numInSight;
+}
+
+// ---- textures
+
+int cBasicRenderer::CreateTexture(eBitmapType type, int texture, int width, int height, int mipLevels, int &hasAlpha, int /*noSystemCopy*/)
+{
+    if (width < 4 || height < 4)
+        return 0;
+    m_redirection[texture] = texture;
+    m_textures[texture].m_width = (short)width;
+    m_textures[texture].m_height = (short)height;
+    m_textures[texture].SetMipLevels(mipLevels);
+    hasAlpha = type == BITMAP_TYPE_1;
+    return 1;
+}
+
+int cBasicRenderer::UploadTexture(int texture, cTGABitmap &bitmap, eMapType /*type*/, const char * /*name*/)
+{
+    int hasAlpha;
+    return CreateTexture(BITMAP_TYPE_0, texture, bitmap.m_width, bitmap.m_height, (unsigned char)bitmap.colorMapType, hasAlpha, 0);
+}
+
+int cBasicRenderer::UploadCubeTexture(int texture, cTGABitmap &bitmap, const char *name, int face)
+{
+    return face != 0 || UploadTexture(texture, bitmap, MAP_TYPE_9, name);
+}
+
+void cBasicRenderer::SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier)
+{
+    int coordinates = 0;
+    if (blend->m_mapType == 1 || blend->m_mapType == 9)
+        coordinates = blend->m_mapType == 9 && AreCubeTexturesAvailable() && modifier == TEXTURE_MODIFIER_1 ? 0x10 : 0x30;
+    blend->m_state.m_b6 = (unsigned char)((blend->m_state.m_b6 & 0xf) | coordinates);
+}

@@ -5,7 +5,7 @@
 #include "scFileRead.h"    // scShape
 #include "ScSphere.h"
 #include "MathsConstants.h"
-#include "ScSphereCopy.h"
+#include "ScSphere.h"
 
 // [inferred] PC clears the binary32 sign bit; PAL uses the scalar ABS operation.
 static inline float ShapeAbs(float value)

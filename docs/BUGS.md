@@ -17,6 +17,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   for the foreground window. Now only in full screen.
 - **All copies of the game share one lock for the input**, the named mutex `ATDControlInterfacePollMutex` (0x004b94c0), so a
   second copy (`/multi`) holds up the first. Each copy now has its own.
+- **If DirectSound refuses the window or the format, the device is released twice** and the game crashes: `Initialise` of all three
+  outputs (0x004f0550, 0x004f0b10, 0x004ef9d0) releases it and keeps the pointer, then the destructor releases it again. Now only
+  the destructor does.
 
 ## Open
 

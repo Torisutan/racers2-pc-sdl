@@ -270,11 +270,11 @@ struct scColl {
                                    //         holder recycles a freed index onto it at 0x0050ba3c-0x0050ba49)
     int            planeFreeHead;  // +0x2c8  (read 0x0050bab2, pop/write 0x0050bac0-0x0050bacd)
     scOBox        *box;              // +0x2cc, passed to scEdge::ComputeDepthAndNormal
-    // Raw storage: neither build constructs these records (no constructor loop in either scShape::Intersect, although the
-    // PS2 compiler keeps such a loop even when it is empty, e.g. in scOBox::scOBox). Read through the Get...Record inlines.
-    char edgeRecords[32 * sizeof(cCollisionInfo)];  // +0x2d0
-    char planeRecords[16 * sizeof(cCollisionInfo)]; // +0xc50
-    char pointRecords[32 * sizeof(cCollisionInfo)]; // +0x1110; full-record copies in PC/PAL scShape::Intersect
+    // Neither build constructs these records (no constructor loop in either scShape::Intersect), and nothing does here:
+    // the constructors of cCollisionInfo and its Vectors are empty.
+    cCollisionInfo edgeRecords[32];  // +0x2d0
+    cCollisionInfo planeRecords[16]; // +0xc50
+    cCollisionInfo pointRecords[32]; // +0x1110; full-record copies in PC/PAL scShape::Intersect
     int            planeCount;  // +0x1a90  cap 16 (0x0050ba10 read, 0x0050ba1a cmp, 0x0050bad4 write)
     int            edgeCount;   // +0x1a94  cap 32 (0x0050bc9d read, 0x0050bca3 cmp, 0x0050bcc4 write)
     int            pointCount;  // +0x1a98  cap 32 (0x0050b916 read, 0x0050b9a1 cmp, 0x0050b9dd write,
@@ -293,9 +293,9 @@ struct scColl {
     }
     void RemoveSpuriousCollisions(cCollisionInfo *contacts, int &count); // 0x004f9cb0
 
-    cCollisionInfo *GetEdgeRecord(int slot) { return (cCollisionInfo *)edgeRecords + slot; }     // [inferred]
-    cCollisionInfo *GetPlaneRecord(int slot) { return (cCollisionInfo *)planeRecords + slot; }   // [inferred]
-    cCollisionInfo *GetPointRecord(int slot) { return (cCollisionInfo *)pointRecords + slot; }   // [inferred]
+    cCollisionInfo *GetEdgeRecord(int slot) { return &edgeRecords[slot]; }     // [inferred]
+    cCollisionInfo *GetPlaneRecord(int slot) { return &planeRecords[slot]; }   // [inferred]
+    cCollisionInfo *GetPointRecord(int slot) { return &pointRecords[slot]; }   // [inferred]
 
     // Header inlines, all of them: the out-of-line copies stand behind the first function that calls them, 0x0050bbd0,
     // 0x0050bc00 and 0x0050bc30 behind AddSpherePlaneContact 0x0050ba00, 0x0050bea0, 0x0050bef0 and 0x0050bf30 behind

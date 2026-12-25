@@ -83,4 +83,4 @@ void cLegoBrickUtils::DestroyALegoBrick(cLegoBrickObject *brick)
 // THE BIT LAYOUT: bit 0 = p4, 1 = p1, 2 = p3, 3 = p2, 4 = p6, 5..12 = p5, 13..20 = p7, 22 = p8, 23 = p9, 25 = p10;
 // 21, 24, 26..27 and 28..31 are set to 0. Plain bitfield stores in declaration order (PS2): VC6 merges them into the
 // MSB-first shift chain and leaves the dead read of the old word in the prologue.
-#include "ObjectControlInline.h"
+#include "ObjectControlWord.h"

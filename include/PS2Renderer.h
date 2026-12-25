@@ -15,7 +15,7 @@
 
 #include <windows.h>
 #include <d3d8.h>      // IDirect3DDevice8 / D3DLIGHT8 (docs/reference/dx8)
-#include "PrimitiveBuffer.h"
+#include "DirectX8Buffers.h"
 #include "Point.h"     // sPoint
 #include "Lighting.h"  // sColour
 #include "RenderGroup.h" // sRenderGroupFlags
@@ -46,7 +46,6 @@ struct sPCLight {
 };
 
 #include "Texture.h"
-#include "VertexBuffer.h"
 #include "TextureBlends.h"
 #include "RenderSetupCache.h"
 #include "RenderPerformance.h"
@@ -187,10 +186,6 @@ struct sStreamInfo {
     DWord fvf;
 };
 
-// Both constructors are header inlines: their copies 0x004abdb0 and 0x004abe50 follow the constructor of the renderer, which
-// calls the first for two of its render caches and expands it for the third.
-inline cRenderCache::cRenderCache() : lookupTable(0), orderTable(0), pool(0), capacity(0), tableSize(0) {}
-
 // The flag-halfword clear is cBaseTexture's constructor (four bitfields, one `and word ptr [eax+6],0C000h`); the two dead
 // base vtable stores are dropped.
 inline cPS2Texture::cPS2Texture()
@@ -263,8 +258,6 @@ struct cPS2Renderer : cRenderer {
     virtual void SetTransparencyOverride(int mode);   // slot  51  -> PC 0x004df230
     virtual void RemoveTransparencyOverride();   // slot  52  -> PC 0x004df250
     virtual int CreateTexture(eBitmapType type, int texture, int width, int height, int mipLevels, int &hasAlpha, int noSystemCopy);   // slot  53  -> PC 0x004d9f20
-    virtual int CreateMipMaps(const char *, const char *, struct cTGABitmap &);   // slot  54  -> PC 0x004da5e0
-    virtual int CreateNormalMap(const char *, struct cTGABitmap &);   // slot  55  -> PC 0x004db650
     virtual int UploadTexture(int texture, struct cTGABitmap &bitmap, eMapType type, const char *name);   // slot  56  -> PC 0x004d9cb0
     virtual void RemoveTexture(int);   // slot  57  -> PC 0x004da1e0
     virtual int AreCubeTexturesAvailable();   // slot  58  -> PC 0x004aeb30
@@ -272,7 +265,6 @@ struct cPS2Renderer : cRenderer {
     virtual void SetRenderTarget(struct cTexture *);   // slot  60  -> PC 0x004dfd80
     virtual void RenderOverlay(struct sOverlayProps &, struct cTextureBlends &);   // slot  61  -> PC 0x004df260
     virtual void RenderTerrain(struct cTerrain2 *terrain);   // slot  62  -> PC 0x004ea690
-    virtual void GetTerrainGeometry(struct cTerrain2 &, Vector *, const Vector *, int, struct cRenderGroup &, int);   // slot  63  -> PC 0x004eb9d0
     virtual cPS2PrimitiveBuffer *CreatePrimitiveBuffer(ePrimitiveType, int); // slot 64 -> PC 0x004e9e10
     virtual void SetFog(int enable);   // slot  65  -> PC 0x004dc6e0
     virtual void SetFogColour(cRGBA colour);   // slot  66  -> PC 0x004dc740
@@ -314,6 +306,13 @@ struct cPS2Renderer : cRenderer {
     virtual int UsesShadowVolumes();   // slot 100  -> PC 0x004aeb70
     virtual int GetTextureMemory();   // slot 101  -> PC 0x004aec60
     virtual int UsingHardwareTransformation() { return (~field_7f0 >> 5) & 1; }   // slot 102  -> PC 0x004ac120
+    virtual int  CreateLight() { return AllocateLight(); }
+    virtual void DeleteLight(int light);
+    virtual void SetLight(int light, const sLightSettings &settings);
+    virtual void SwitchLight(int light, int on);
+    virtual void SetAmbientLight(const sColour &colour) { SetAmbientColour(colour); }
+    virtual void SaveScreenshot();
+    virtual void BeginMovie() { PrepareMovieTexture(-1); }
 
     // ---- non-virtual PC/DX8 members reached directly on gMDRenderer ----
     // 0x004aec70 -- 1 when the device can multitexture: D3DCAPS8 (@+0x820 -> caps) DevCaps lacks 0x4000
@@ -479,8 +478,6 @@ struct cPS2Renderer : cRenderer {
     int  UploadMipLevels(cPS2Texture *texture, struct cTGABitmap &bitmap, int face); // 0x004d92a0
     int  InitialiseTexture(cPS2Texture *texture, int width, int height, int mipLevels, int noSystemCopy, int bitsPerPixel, int cube); // 0x004d9970
     void ClampTextureSize(int *width, int *height, int cube); // 0x004d9ae0
-    int CreateMipLevel(int level, struct cTGABitmap &bitmap); // 0x004dac90 [inferred]
-    unsigned char FindNearestColour(const cBGRA *palette, cBGRA colour); // 0x004db5c0 [inferred]
     unsigned int GetChannelBits(unsigned int mask);       // 0x004ad130 [inferred]
     int  ChooseDepthFormat();                             // 0x004aebb0 [inferred]
     void DetectNVidia();                                  // 0x004acd00 [inferred] sets field_c7ec4 for some NVidia chips

@@ -22,14 +22,13 @@ cSoundOutputBasic::~cSoundOutputBasic()
 }
 
 // The same in mono. (OG 0x004f0b10)
+// Port: on a failure the destructor releases everything. Retail did so here as well, a second time (docs/BUGS.md).
 void cSoundOutputBasic::Initialise(HWND window)
 {
     if (DirectSoundCreate8(0, &m_device, 0) != DS_OK)
         return;
-    if (m_device->SetCooperativeLevel(window, DSSCL_PRIORITY) != DS_OK) {
-        m_device->Release();
+    if (m_device->SetCooperativeLevel(window, DSSCL_PRIORITY) != DS_OK)
         return;
-    }
 
     DSBUFFERDESC desc;
     memset(&desc, 0, sizeof(desc));
@@ -37,10 +36,8 @@ void cSoundOutputBasic::Initialise(HWND window)
     desc.dwFlags = DSBCAPS_PRIMARYBUFFER;
     desc.dwBufferBytes = 0;
     desc.lpwfxFormat = 0;
-    if (m_device->CreateSoundBuffer(&desc, &m_primaryBuffer, 0) != DS_OK) {
-        m_device->Release();
+    if (m_device->CreateSoundBuffer(&desc, &m_primaryBuffer, 0) != DS_OK)
         return;
-    }
 
     WAVEFORMATEX format;
     memset(&format, 0, sizeof(format));
@@ -51,16 +48,12 @@ void cSoundOutputBasic::Initialise(HWND window)
     format.nBlockAlign = format.nChannels * format.wBitsPerSample / 8;
     format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
     format.cbSize = 0;
-    if (m_primaryBuffer->SetFormat(&format) != DS_OK) {
-        m_primaryBuffer->Release();
-        m_device->Release();
+    if (m_primaryBuffer->SetFormat(&format) != DS_OK)
         return;
-    }
-    if (m_primaryBuffer->Release() != 0) {
-        m_device->Release();
-        return;
-    }
+    unsigned long left = m_primaryBuffer->Release();
     m_primaryBuffer = 0;
+    if (left != 0)
+        return;
     m_status = 1;
 }
 

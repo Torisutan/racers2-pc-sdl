@@ -118,7 +118,7 @@ int cRenderer::InitialiseGeneric()
     field_4dc = 0;
     fmemclear(m_textureHash, sizeof(m_textureHash));
 
-    cSimpleList *list = new cSimpleList(4);
+    cSimpleList *list = new cSimpleList(sizeof(void *));
     terrainShadowList = list;
     list->capacity = 16;
     cMemorySystem *memory = cMemorySystem::GetMemorySys();

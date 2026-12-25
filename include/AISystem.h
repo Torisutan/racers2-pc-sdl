@@ -87,8 +87,8 @@ struct __declspec(novtable) cAIObject : cObject {
     sAITargetSlot   m_targets[32];              // +0x74..+0x1f3
     int             m_numTargets;               // +0x1f4
     // Both virtuals appear immediately after the cObject slots in the PAL cAIObject table.
-    virtual void ResetObject();                 // slot 20
-    virtual int GetObjectSize();                // slot 21
+    virtual void ResetObject() = 0;             // slot 20
+    virtual int GetObjectSize() = 0;            // slot 21
     // 0x004b73d0 -- classify `to` into one of four quadrants of the (axes, up) frame.
     int FindQuadrant(const Vector &axes, const Vector &to, const Vector &up);
     // 0x004b7250 (PS2 ApproxCollisionPredict__9cAIObjectFR6Vectorf) -- NAMED 2026-08-01 from the

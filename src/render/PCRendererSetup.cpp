@@ -24,6 +24,7 @@
 #include "Texture.h"   // cPS2Texture -- the element type of the renderer's 800-entry texture array
 
 #include "PS2Renderer.h"
+#include "RenderBackends.h"
 #include "Maths.h"
 
 int g_hr; // 0x00653078
@@ -50,7 +51,6 @@ RND_AT(tssShadow, 0xc7624);   RND_AT(field_c7a2c, 0xc7a2c); RND_AT(field_c7eec, 
 
 #include "Camera.h"   // g_screenSize @0x0065307c -- the display-settings block
 #include "PlatformWindow.h"
-sScreenSize *g_screenSize = 0;   // 0x0065307c
 #include "RenderQuad.h"   // cPolygon and its records
 
 void (cPS2Renderer::* g_keepSetRenderState)(DWord, DWord) = &cPS2Renderer::SetRenderState;
@@ -722,11 +722,11 @@ void cPS2PrimitiveBuffer::Close(int write, int)
 // registers the call of the destructor 0x004ab470 (0x004ab460).
 cPS2Renderer gMDRenderer;   // 0x0058b140
 
-// The render/resource-manager singleton pointer @0x00549dfc. NAME IS ORACLE-ATTESTED: LR2.MAP
-// carries `gpRenderer` in .sdata owned by PS2 Rendering.cpp -- this TU is its PC twin, so the ONE
-// definition belongs here. It previously existed only as ~28 invented per-TU extern names
-// (gRenderer / g_renderer / gAIQuadRenderer / gSkyRenderer / ...), none of them oracle-attested.
-cRenderer *gpRenderer = &gMDRenderer;         // 0x00549dfc
+
+cRenderer *GetDirectX8Renderer()
+{
+    return &gMDRenderer;
+}
 
 // ---------------------------------------------------------------------------------------------
 #include "FloatToInt.h"   // FloatToInt (attested header inline, fld/fistp)

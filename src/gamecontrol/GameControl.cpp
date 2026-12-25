@@ -1465,7 +1465,7 @@ int cGameManager::UpdateObject(float dt)
 #include "DemoMode.h"         // cDemoManager
 #include "Font.h"             // cLegoFontManager
 #include "LegoSpecialChars.h" // cLegoSpecialCharManager
-#include "ObjectControlInline.h"   // cObjectControl constructor
+#include "ObjectControlWord.h"   // cObjectControl constructor
 #include "PauseMode.h"        // cLegoPauseDetector, cLegoPauseController
 #include "ReverbArea.h"       // cReverbAreaManager
 #include "CollisionSystem.h"  // InitCollisionSystem

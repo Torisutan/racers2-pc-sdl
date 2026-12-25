@@ -74,7 +74,6 @@ int cVideoInterface::IsVideoPlaying() const
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys() 0x004a3ed0 + ReadAllMemory() 0x004a4530
 #include "Renderer.h"       // the cRenderer spine and the attested singleton gpRenderer @0x00549dfc
 
-#include "PS2Renderer.h" // gMDRenderer and the concrete PC texture-stage setup
 
 #include "MovieTextureRenderer.h"   // PlayMovieFile 0x00499500
 
@@ -106,7 +105,7 @@ void cVideoInterface::PlayVideo(const sFileName &name, int notFirst)
         gpRenderer->DisplayBackSurface();
     }
 
-    gMDRenderer.PrepareMovieTexture(-1);
+    gpRenderer->BeginMovie();
 
     cMemorySystem::GetMemorySys()->ReadAllMemory();
     cMemorySystem::GetMemorySys()->engineShutdown = 1;

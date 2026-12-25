@@ -1262,59 +1262,6 @@ int cPS2Renderer::EraseBackSurface(unsigned int what)
     return 1;
 }
 
-// cPS2Renderer::CreateNormalMap(const char*, cTGABitmap&)  (0x004db650, slot 55; PS2 0x00227670, PS2 Renderer Setup.cpp, empty
-// there). Save a normal map made from the slopes of a height image: the palette brightness of an 8-bit one, the alpha of a
-// 32-bit one. The 8-bit path does not wrap at the right edge, as in retail.
-int cPS2Renderer::CreateNormalMap(const char *name, cTGABitmap &bitmap)
-{
-    cTGABitmap normalMap;
-    if (bitmap.GetBitsPerPixel() != 8 && bitmap.GetBitsPerPixel() != 32)
-        return 0;
-    int width = bitmap.GetWidth();
-    int height = bitmap.GetHeight();
-    normalMap = bitmap;
-    normalMap.SetNumColours(0);
-    normalMap.SetBitsPerPixel(32);
-    normalMap.SetPalette(0);
-    normalMap.SetData(cMemorySystem::GetMemorySys()->GetMemoryHigh(width * height * 4, "Temporary normal map"));
-    cBGRA *palette = (cBGRA *)bitmap.GetPalette();
-    cBGRA *out = (cBGRA *)normalMap.GetData();
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-            float here;
-            float right;
-            float below;
-            if (bitmap.GetBitsPerPixel() == 8) {
-                unsigned char *pixels = (unsigned char *)bitmap.GetMipMapData();
-                int index = pixels[y * width + x];
-                here = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
-                index = pixels[y * width + x + 1];
-                right = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
-                index = pixels[(y + 1) % height * width + x];
-                below = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
-            } else if (bitmap.GetBitsPerPixel() == 32) {
-                cBGRA *pixels = (cBGRA *)bitmap.GetMipMapData();
-                here = pixels[y * width + x].a * (1.0f / 255.0f);
-                right = pixels[y * width + (x + 1) % width].a * (1.0f / 255.0f);
-                below = pixels[(y + 1) % height * width + x].a * (1.0f / 255.0f);
-            }
-            sPoint delta;
-            delta.x = (here - right) * 10.0f;
-            delta.y = (here - below) * 10.0f;
-            float scale = 1.0f / (float)sqrt(delta.x * delta.x + delta.y * delta.y + 1.0f);
-            Vector normal;
-            normal.Set(-(delta.x * scale), delta.y * scale, scale);
-            out->r = FloatToInt(normal.x * 127.0f + 128.0f);
-            out->g = FloatToInt(normal.y * 127.0f + 128.0f);
-            out->b = FloatToInt(normal.z * 127.0f + 128.0f);
-            out->a = 255;
-            out++;
-        }
-    }
-    normalMap.SaveFile(name);
-    return 1;
-}
-
 // [inferred] The two coordinates of a point turned about the origin.
 static inline float TurnedX(float x, float y, float s, float c)
 {

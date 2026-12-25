@@ -2,7 +2,7 @@
 
 #include "LegoCarBricks.h"
 #include "PortableMaths.h"
-#include "ObjectControlInline.h"   // PS2 calls that constructor for DefaultBrick
+#include "ObjectControlWord.h"   // PS2 calls that constructor for DefaultBrick
 #include "RenderObject.h"
 #include "Maths.h"   // Vector (override fields are Vectors)
 #include "LegoRacer.h" // cLegoRacer::m_i60 (the racer physics group the bricks follow)

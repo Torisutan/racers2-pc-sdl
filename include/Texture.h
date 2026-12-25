@@ -74,6 +74,10 @@ struct cTexture : cBaseTexture {
     // Fill this texture record. LR2.MAP: Initialise(const char*,eMapType,int).
     void Initialise(const char *name, eMapType type, int inUse);           // 0x004bfce0
     void Remove();                                                         // 0x004c0050
+    // Slots 7 to 9, for the renderer's own class. Lock: the pixels of the largest level, 0 if there are none.
+    virtual int  Lock(unsigned char *&/*pixels*/, cBGRA * /*palette*/, unsigned int &/*pitch*/) { return 0; }
+    virtual void Unlock(cBGRA * /*palette*/) {}
+    virtual void UploadBitmap(cBitmap &/*bitmap*/) {}
 };
 
 // cPS2Texture — the CONCRETE platform texture: PC vtable 0x005358e4 (sibling #4144 of PS2

@@ -470,7 +470,7 @@ void cObjectList::ShutDownAllObjects()
 
 // cObjectControl — the editor/game object-control state holder. field0 is a byte flag word; bit4 = the
 // "editor sleep all" flag. PS2 twin cObjectControl (Object Control.cpp).
-#include "ObjectControlInline.h"   // cObjectControl with its constructor
+#include "ObjectControlWord.h"   // cObjectControl with its constructor
 
 // cObjectControl::GetEditorSleepAll()  (OG FUN_004a3140, 0x10 bytes; PS2 0x2165c0) -- return bit4 of the flags.
 unsigned int cObjectControl::GetEditorSleepAll()

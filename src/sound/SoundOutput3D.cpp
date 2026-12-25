@@ -28,14 +28,13 @@ cSoundOutput3D::~cSoundOutput3D()
 }
 
 // OG 0x004ef9d0
+// Port: on a failure the destructor releases everything. Retail did so here as well, a second time (docs/BUGS.md).
 void cSoundOutput3D::Initialise(HWND window)
 {
     if (FAILED(DirectSoundCreate8(0, &m_device, 0)))
         return;
-    if (m_device->SetCooperativeLevel(window, DSSCL_PRIORITY) != DS_OK) {
-        m_device->Release();
+    if (m_device->SetCooperativeLevel(window, DSSCL_PRIORITY) != DS_OK)
         return;
-    }
 
     DSBUFFERDESC desc;
     memset(&desc, 0, sizeof(desc));
@@ -43,15 +42,12 @@ void cSoundOutput3D::Initialise(HWND window)
     desc.dwFlags = DSBCAPS_PRIMARYBUFFER | DSBCAPS_CTRL3D;
     desc.dwBufferBytes = 0;
     desc.lpwfxFormat = 0;
-    if (m_device->CreateSoundBuffer(&desc, &m_primaryBuffer, 0) != DS_OK) {
-        m_device->Release();
+    if (m_device->CreateSoundBuffer(&desc, &m_primaryBuffer, 0) != DS_OK)
         return;
-    }
 
     HRESULT result = m_primaryBuffer->QueryInterface(IID_IDirectSound3DListener, (void **)&m_listener);
     if (result != DS_OK) {
         ReportDirectSoundError(result, "DS3d listener creation");
-        m_device->Release();
         return;
     }
     m_listener->SetDopplerFactor(0.75f, DS3D_DEFERRED);

@@ -32,7 +32,7 @@ struct cRenderCache {
     int count;                     // +20
     int groupCount;                // +24
 
-    cRenderCache();                // PC 0x4abdb0, PAL 0x207480; inline in PS2Renderer.h
+    cRenderCache() : lookupTable(0), orderTable(0), pool(0), capacity(0), tableSize(0) {}   // PC 0x4abdb0, PAL 0x207480
     void Initialise(int, int, int, int); // PC 0x4bd5f0
     void Shutdown();                    // PC 0x4bd6d0
     void Clear();                       // PC 0x4bd710, PAL 0x2f6120

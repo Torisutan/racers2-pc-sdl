@@ -6,7 +6,7 @@
 | 2. First run | done: demo races run |
 | 3. Tests against the original, state hash of whole races | done |
 | 4. Platform layer: window, main loop, time, threads, files, settings behind own headers, SDL3 as the first implementation | done |
-| 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | next |
+| 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | in progress (see below) |
 | 6. Input | |
 | 7. Sound and video | |
 | 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | |
@@ -15,6 +15,21 @@
 | 11. More bug fixes and options | |
 | 12. Vulkan | |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
+
+## 64-bit and Linux (step 5)
+
+- [x] The game logic compiles with strict 64-bit compilers
+- [x] DirectX is separate: the game knows `cRenderer`, `include/RenderBackends.h` lists the renderers of a build, `cBasicRenderer` has
+  what every renderer needs. "none" draws nothing; its races have the same state hashes as those with DirectX
+- [x] CMake presets `linux-x64` and `windows-x64` (the second one not tried yet), `racers2` and `retailtest` link on Linux
+- [ ] `retailtest` on 64-bit Linux: 63 or 64 of 68 the same. Open: `Triangle_IntersectBox`, `Tree_IntersectBox`,
+  `Tree_IntersectSphere`, `Shape_IntersectBox`, and `Shape_IntersectSphere`, which changes from run to run (an unset value?)
+- [ ] The same with the address and undefined behaviour sanitizers
+- [ ] Models and the start records of a world read field by field instead of as whole structures; memory sizes of arrays of pointers;
+  floats read as integers (`include/FloatBits.h`); unaligned reads
+- [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
+- [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
+- [ ] Skinning compared with the original number by number
 
 ## Multiplayer (step 10)
 

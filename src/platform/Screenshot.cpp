@@ -1,17 +1,6 @@
-// Saves the screen as a numbered bitmap (PC only, file name [inferred]). Its .obj is 0x004bb1b0..0x004bb632: after
-// the last function of Camera.cpp, before the start-up code of Pause.cpp at 0x004bb640.
-#include <windows.h>
-#include <d3d8.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+// Screenshot.cpp -- the folder for photos (F10). The renderer saves the picture itself.
 #include "Screenshot.h"
-#include "File.h"
-#include "Camera.h"        // g_screenSize
-#include "PS2Renderer.h"
-#include "PlatformFile.h"
-#include "PlatformWindow.h"
-#include "MathsConstants.h"
+#include "Renderer.h"
 
 sDirectoryName gScreenshotDirectory;
 int gScreenshotDirectorySet;
@@ -23,130 +12,9 @@ void SetScreenshotDirectory(const sDirectoryName &directory)
     gScreenshotDirectorySet = 1;
 }
 
-// OG 0x004bb210, 0x423 (PC only) -- save what the window shows as the next free \\PhotoNNN.bmp.
+// OG 0x004bb210
 void SaveScreenshot()
 {
-    IDirect3DSurface8 *surface = 0;
-    WORD screenWidth = GetSystemMetrics(SM_CXSCREEN);
-    WORD screenHeight = GetSystemMetrics(SM_CYSCREEN);
-    unsigned int number = 0;
-
-    if (gScreenshotDirectorySet) {
-        gMDRenderer.pDevice->CreateImageSurface(screenWidth, screenHeight, D3DFMT_A8R8G8B8, &surface);
-        gMDRenderer.pDevice->GetFrontBuffer(surface);
-
-        // The picture of the window on the screen. The original worked its place out from the width of the borders.
-        int width, height;
-        POINT corner = { 0, 0 };
-        if (!g_screenSize->fullScreen) {
-            PlatformWindowSize(width, height);
-            ClientToScreen((HWND)PlatformNativeWindow(), &corner);
-        } else {
-            width = g_screenSize->w;
-            height = g_screenSize->h;
-        }
-        const int left = 0, top = 0, right = width, bottom = height;      // within what is locked
-        RECT rect = { corner.x, corner.y, corner.x + width, corner.y + height };
-
-        D3DLOCKED_RECT locked;
-        if (FAILED(surface->LockRect(&locked, &rect, D3DLOCK_READONLY))) {
-            if (surface)
-                surface->Release();
-            return;
-        }
-
-        // The bitmap's rows go from the bottom up, three bytes a pixel.
-        BYTE *pixels = (BYTE *)malloc((bottom - top) * 3 * (right - left));
-        BYTE *out = pixels;
-        for (int y = bottom - 1; y >= top; y--) {
-            DWORD *in = (DWORD *)((BYTE *)locked.pBits + (y * locked.Pitch + left * 4));
-            for (int x = left; x < right; x++) {
-                DWORD colour = *in++;
-                *(WORD *)out = (WORD)colour;
-                out += 2;
-                *out++ = (BYTE)(colour >> 16);
-            }
-        }
-
-        BITMAPFILEHEADER header;
-        BITMAPINFOHEADER info;
-        header.bfType = 0x4d42;   // "BM"
-        header.bfSize = (right - left) * 3 * (bottom - top) + sizeof(header) + sizeof(info);
-        header.bfReserved1 = 0;
-        header.bfReserved2 = 0;
-        header.bfOffBits = sizeof(header) + sizeof(info);
-        info.biSize = sizeof(info);
-        info.biWidth = right - left;
-        info.biHeight = bottom - top;
-        info.biPlanes = 1;
-        info.biBitCount = 24;
-        info.biCompression = BI_RGB;
-        info.biSizeImage = 0;
-        info.biXPelsPerMeter = 2834;
-        info.biYPelsPerMeter = 2834;
-        info.biClrUsed = 0;
-        info.biClrImportant = 0;
-
-        PlatformCreateFolder(gScreenshotDirectory.path);
-        cFileCat::GetFileCat()->SetFlags(1, 1);
-
-        int ok = 0;
-        char path[128];
-        char name[32];
-        while (number < 1000) {
-            strcpy(path, gScreenshotDirectory.path);
-            sprintf(name, "\\Photo%03d.bmp", number++);
-            strcat(path, name);
-            if (!FileExists(path)) {
-                ok = 1;
-                break;
-            }
-        }
-
-        if (ok) {
-            cFile file(path, kFileWrite, &ok);
-            if (ok) {
-                file.Write(&header, sizeof(header));
-                file.Write(&info, sizeof(info));
-                file.Write(pixels, info.biHeight * info.biWidth * 3);
-            }
-            file.CloseFile();
-        }
-
-        cFileCat::GetFileCat()->SetFlags(1, 0);
-        free(pixels);
-        surface->UnlockRect();
-        if (surface)
-            surface->Release();
-    }
-}
-
-// Writes the finished picture as a bitmap, also if the window is covered. Not in the original, which copies the screen.
-void SaveBackBuffer(const char *name)
-{
-    IDirect3DSurface8 *back = 0, *copy = 0;
-    D3DSURFACE_DESC desc;
-    D3DLOCKED_RECT locked;
-    if (FAILED(gMDRenderer.pDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &back)))
-        return;
-    back->GetDesc(&desc);
-    if ((desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8)
-        && SUCCEEDED(gMDRenderer.pDevice->CreateImageSurface(desc.Width, desc.Height, desc.Format, &copy))
-        && SUCCEEDED(gMDRenderer.pDevice->CopyRects(back, 0, 0, copy, 0)) && SUCCEEDED(copy->LockRect(&locked, 0, D3DLOCK_READONLY))) {
-        FILE *file = fopen(name, "wb");
-        if (file) {
-            BITMAPINFOHEADER info = { sizeof(info), (LONG)desc.Width, -(LONG)desc.Height, 1, 32, BI_RGB };
-            BITMAPFILEHEADER header = { 0x4d42, 0, 0, 0, sizeof(header) + sizeof(info) };
-            header.bfSize = header.bfOffBits + desc.Width * desc.Height * 4;
-            fwrite(&header, sizeof(header), 1, file);
-            fwrite(&info, sizeof(info), 1, file);
-            for (unsigned int y = 0; y < desc.Height; y++)
-                fwrite((char *)locked.pBits + y * locked.Pitch, desc.Width * 4, 1, file);
-            fclose(file);
-        }
-        copy->UnlockRect();
-    }
-    if (copy)
-        copy->Release();
-    back->Release();
+    if (gpRenderer)
+        gpRenderer->SaveScreenshot();
 }

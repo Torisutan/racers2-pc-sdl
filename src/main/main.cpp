@@ -10,6 +10,7 @@
 #include "MemorySystem.h"
 #include "CmdLine.h"
 #include "CrashLog.h"
+#include "RenderBackends.h"
 #include "Screenshot.h"
 #include "ObjectControl.h"
 #include "PlatformFile.h"
@@ -47,6 +48,10 @@ int GameMain(int argc, char **argv)
         return 0;
     }
     InstallCrashLog();
+    if (!SelectRenderer()) {
+        PlatformShowError("Error", "This version has no renderer of that name.");
+        return 0;
+    }
     if (!PlatformInitialise())
         return 0;
     cMemorySystem::GetMemorySys();

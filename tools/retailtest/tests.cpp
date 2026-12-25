@@ -182,8 +182,15 @@ static void MakeTriangles(float range)
 static scColl &NewColl(scOBox *box = 0)
 {
     static char memory[sizeof(scColl)];
-    memset(memory, 0x55, sizeof(memory));
-    return *new ((void *)memory) scColl(box);
+    scColl &coll = *new ((void *)memory) scColl(box);
+    // What the constructor leaves unset is the same everywhere.
+    memset((void *)coll.edges, 0x55, sizeof(coll.edges));
+    memset(coll.points, 0x55, sizeof(coll.points));
+    memset(coll.planes, 0x55, sizeof(coll.planes));
+    memset((void *)coll.edgeRecords, 0x55, sizeof(coll.edgeRecords));
+    memset((void *)coll.planeRecords, 0x55, sizeof(coll.planeRecords));
+    memset((void *)coll.pointRecords, 0x55, sizeof(coll.pointRecords));
+    return coll;
 }
 static int VertexNumber(const scVertex *v) { return v >= vertices && v < vertices + 16 ? (int)(v - vertices) : -1; }
 static int TriangleNumber(const scTriangle *t) { return t >= triangles && t < triangles + 8 ? (int)(t - triangles) : -1; }
@@ -816,9 +823,22 @@ template <class T> static T &Zeroed(int which = 0)
     memset(memory[which], 0, sizeof(T));
     return *(T *)memory[which];
 }
+#ifndef _MSC_VER
+template <class T> static void StopBody(T *object) { object->cMobilePhysics::ZeroKineticEnergy(); }
+#endif
 template <class T> static T &MakeObject(int which = 0)
 {
     T &object = Zeroed<T>(which);
+#ifndef _MSC_VER
+    // A wheel stops itself through ZeroKineticEnergy. Visual C++ finds it in the table of the physics part, so here that is the one of
+    // cMobilePhysics, as with the original; other compilers look in the table at the start of the object, which gets it everywhere.
+    typedef void (*Function)(T *);
+    static Function table[64];
+    for (Function &function : table)
+        function = StopBody<T>;
+    Function *start = table;
+    memcpy((void *)&object, &start, sizeof(start));
+#endif
     object.m_physics = &MakePhysics((void *)static_cast<cMobilePhysics *>(&object), &object);
     return object;
 }

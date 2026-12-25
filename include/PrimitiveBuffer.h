@@ -7,21 +7,6 @@
 #include "RenderEnums.h"
 
 struct cFile;
-struct IDirect3DIndexBuffer8;
-
-// PC-only shared index storage object. The name is inferred from its Release
-// use; the refcount/data members and offsets are read by 0x4ea3e0.
-struct sPCBufferAllocation {
-    int totalBytes;                     // +0x00
-    int freeBytes;                      // +0x04
-    int references;                     // +0x08
-    char *data;                         // +0x0c
-    char *next;                         // +0x10
-    sPCBufferAllocation() : data(0) {}  // expanded at 0x004abbb3
-    int Initialise(int bytes);          // PC 0x004ea360 [inferred]
-    void Reserve(int bytes, char **result); // PC 0x004ea3b0 [inferred]
-    void Release();                     // PC 0x004ea3e0
-};
 
 // LR2.MAP: cPrimitiveBuffer and cPS2PrimitiveBuffer. The PC vtables at
 // 0x0053551c / 0x00535538 keep this seven-slot interface order. The PC ABI
@@ -79,69 +64,7 @@ struct cPrimitiveBuffer {
     }
 };
 
-// The PC implementation uses an IDirect3DIndexBuffer8 for the platform buffer.
-// Field roles are from PC Open/Close/Delete/SetDirectAccess bodies and the
-// renderer's 0x30-byte array stride.
-struct cPS2PrimitiveBuffer : cPrimitiveBuffer {
-    // 0x004ab860; PS2 0x226ca0 is platform-specific. Release the shared storage, the D3D index buffer, then clear the
-    // allocation flag.
-    virtual void Delete()
-    {
-        if (m_allocation != 0) {
-            m_allocation->Release();
-            m_allocation = 0;
-        }
-        ReleaseHardwareBuffer();
-        m_allocated = 0;
-    }
-    virtual int Open(int first, int count, int write);
-    virtual void Close(int write, int finalise);
-    // 0x004ab9c0; PS2 0x227420 stores this one-bit flag.
-    virtual void SetModifiable(int value)
-    {
-        m_modifiable = value;
-    }
-    virtual void SetDirectAccess(int);
-    virtual void Optimise() {}   // still pure in the original; nothing calls it
-    // 0x004ab850; PS2 0x227400 returns null for the platform stub.
-    virtual void *GetHardwareBuffer()
-    {
-        return m_d3dBuffer;
-    }
-
-    // 0x004abe30, called per element by the renderer's constructor. The base part (m_ownsData = 0) is cPrimitiveBuffer's
-    // constructor; its vtable store is dead and dropped.
-    cPS2PrimitiveBuffer()
-    {
-        m_d3dBuffer = 0;
-        m_allocation = 0;
-        m_allocated = 0;
-        m_directAccess = 0;
-        m_directAccessEnabled = 0;
-        m_unknown5 = 0;
-        m_unknown6 = 0;
-    }
-    ~cPS2PrimitiveBuffer() { Delete(); }
-    int IsFree() const { return !m_allocated; } // [inferred inline query], as sPCVertexStorage::IsFree
-    int CreateHardwareBuffer();         // PC 0x004e9ef0 [inferred]
-    void ReleaseHardwareBuffer();       // PC 0x004e9f20 [inferred]
-    void Upload();                      // PC 0x004e9f40 [inferred]
-
-    IDirect3DIndexBuffer8 *m_d3dBuffer;    // +0x18
-    unsigned short *m_savedIndexBase;      // +0x1c
-    sPCBufferAllocation *m_allocation;     // +0x20; reference-counted system-memory storage
-    int m_openFirst;                       // +0x24
-    int m_openCount;                       // +0x28
-    unsigned int m_allocated : 1;          // +0x2c bit 0
-    unsigned int m_directAccess : 1;       // bit 1
-    unsigned int m_directAccessEnabled : 1;// bit 2; Open tests this bit
-    unsigned int m_unknown3 : 1;
-    unsigned int m_modifiable : 1;         // bit 4
-    unsigned int m_unknown5 : 1;
-    unsigned int m_unknown6 : 1;
-};
 
 LR2_CHECK(sizeof(cPrimitiveBuffer) == 0x18);
-LR2_CHECK(sizeof(cPS2PrimitiveBuffer) == 0x30);
 
 #endif

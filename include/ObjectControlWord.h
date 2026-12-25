@@ -48,7 +48,7 @@ struct cObjectControl {
         flags28_31 = word >> 28;
     }
 
-    // Body: ObjectControlInline.h. The PS2 callers give only the first one or two arguments; cObject::cObject 0x004a2e20
+    // The PS2 callers give only the first one or two arguments; cObject::cObject 0x004a2e20
     // gives none for its two words (PS2 0x00215d50 has the constructor expanded there twice, every field 0).
     cObjectControl(int p1 = 0, int p2 = 0, int p3 = 0, int p4 = 0, unsigned char p5 = 0,
                    int p6 = 0, unsigned char p7 = 0, int p8 = 0, int p9 = 0, int p10 = 0);   // 0x00404150
@@ -113,5 +113,26 @@ struct cObjectControl {
     void         FlipEditorSleepAll();   // LR2.MAP, unused; return type [inferred]
     void         AdjustStateForGame();  // 0x004a3150 (PS2 0x002165d0)
 };
+
+// 0x00404150, PS2 __ct__14cObjectControlFiiiiUciUciii 0x002172b0.
+// Bit 0 = p4, 1 = p1, 2 = p3, 3 = p2, 4 = p6, 5..12 = p5, 13..20 = p7, 22 = p8, 23 = p9, 25 = p10; the others are 0.
+inline cObjectControl::cObjectControl(int p1, int p2, int p3, int p4, unsigned char p5,
+                                      int p6, unsigned char p7, int p8, int p9, int p10)
+{
+    active = p4;
+    flag1 = p1;
+    sleepUpdate = p3;
+    sleepRender = p2;
+    editorSleepAll = p6;
+    layer = p5;
+    flags13_20 = p7;
+    flag21 = 0;
+    flag22 = p8;
+    flag23 = p9;
+    flag24 = 0;
+    flag25 = p10;
+    flags26_27 = 0;
+    flags28_31 = 0;
+}
 
 #endif // LR2_OBJECTCONTROLWORD_H

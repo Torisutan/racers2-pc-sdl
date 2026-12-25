@@ -8,19 +8,21 @@
 // ClearData and call SetAxis, the AI objects call ClearData, Car.cpp and Bonus Games Common.cpp expand all of it
 // (one word store and two byte stores).
 // Member names [inferred].
+// CarAI sets individual bits of byte 1. LegoCar::UpdateObject reads the drive and brake bits.
+struct sDrivingButtons {
+    unsigned char otherButtons;
+    unsigned char accelerate : 1;
+    unsigned char brake : 1;
+    unsigned char reverse : 1;
+    unsigned char useWeapon : 1;
+    unsigned char flag4 : 1;
+    unsigned char otherDrivingButtons : 3;
+};
+
 struct cControlData {
     union {
         unsigned char m_buttons[2];   // +0x00  digital button bytes
-        // CarAI sets individual bits of byte 1. LegoCar::UpdateObject reads the drive and brake bits.
-        struct {
-            unsigned char otherButtons;
-            unsigned char accelerate : 1;
-            unsigned char brake : 1;
-            unsigned char reverse : 1;
-            unsigned char useWeapon : 1;
-            unsigned char flag4 : 1;
-            unsigned char otherDrivingButtons : 3;
-        } m_driving;
+        sDrivingButtons m_driving;
     };
     signed char   m_axis[2];      // +0x02  analog axes, [-127, 127]
     // Cleared on construction (owner ruling 22.12.2026): the cLegoRacer ctor 0x004484b0, FlyCamera 0x004bade0 and

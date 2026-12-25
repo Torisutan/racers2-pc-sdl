@@ -26,7 +26,7 @@
 struct cParticle;
 struct cRect;          // Camera.h; CreateViewport(cRect) is PS2-attested (0x00226f60)
 struct cRenderGroup;
-struct cPS2PrimitiveBuffer;
+struct cPrimitiveBuffer;
 struct cTextureBlend;
 struct cActiveLights;
 struct cVertexBuffer;
@@ -147,8 +147,8 @@ struct cRenderer {
     virtual void SetTransparencyOverride(int mode) = 0;   // slot  51  -> PC 0x004df230; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual void RemoveTransparencyOverride() = 0;   // slot  52  -> PC 0x004df250
     virtual int CreateTexture(eBitmapType, int, int, int, int, int &, int) = 0;   // slot  53  -> PC 0x004d9f20 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (7) is measured]
-    virtual int CreateMipMaps(const char *, const char *, struct cTGABitmap &) = 0;   // slot  54  -> PC 0x004da5e0 [types: PS2 CreateMipMaps__12cPS2RendererFPCcPCcR10cTGABitmap; PC caller cTexture::LoadMIPFile pushes (name, ".MIP", bitmap)]
-    virtual int CreateNormalMap(const char *, struct cTGABitmap &) = 0;   // slot  55  -> PC 0x004db650 [naming: PS2 cPS2Renderer override; argument types from the PS2 signature]
+    virtual int CreateMipMaps(const char *, const char *, struct cTGABitmap &);   // slot  54  -> PC 0x004da5e0 [types: PS2 CreateMipMaps__12cPS2RendererFPCcPCcR10cTGABitmap; PC caller cTexture::LoadMIPFile pushes (name, ".MIP", bitmap)]
+    virtual int CreateNormalMap(const char *, struct cTGABitmap &);   // slot  55  -> PC 0x004db650 [naming: PS2 cPS2Renderer override; argument types from the PS2 signature]
     virtual int UploadTexture(int, struct cTGABitmap &, eMapType, const char *) = 0;   // slot  56  -> PC 0x004d9cb0 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (4) is measured]
     virtual void RemoveTexture(int) = 0;   // slot  57  -> PC 0x004da1e0 (LR2.MAP; PC/PS2 both return nothing)
     virtual int AreCubeTexturesAvailable() = 0;   // slot  58  -> PC 0x004aeb30
@@ -156,8 +156,8 @@ struct cRenderer {
     virtual void SetRenderTarget(struct cTexture *) = 0;   // slot  60  -> PC 0x004dfd80 [naming: PS2 cPS2Renderer override; argument types from the PS2 signature]
     virtual void RenderOverlay(struct sOverlayProps &, struct cTextureBlends &) = 0;   // slot  61  -> PC 0x004df260 (PS2 cPS2Renderer::RenderOverlay(sOverlayProps&,cTextureBlends&); caller 0x004b4361/74 pushes both)
     virtual void RenderTerrain(struct cTerrain2 *terrain) = 0;   // slot  62  -> PC 0x004ea690; PS2 EraseBackSurface__12cPS2RendererFUi
-    virtual void GetTerrainGeometry(struct cTerrain2 &, Vector *, const Vector *, int, struct cRenderGroup &, int) = 0;   // slot  63  -> PC 0x004eb9d0 (LR2.MAP signature)
-    virtual cPS2PrimitiveBuffer *CreatePrimitiveBuffer(ePrimitiveType, int) = 0; // slot 64; PAL 0x226850
+    virtual void GetTerrainGeometry(struct cTerrain2 &, Vector *, const Vector *, int, struct cRenderGroup &, int);   // slot  63  -> PC 0x004eb9d0 (LR2.MAP signature)
+    virtual cPrimitiveBuffer *CreatePrimitiveBuffer(ePrimitiveType, int) = 0; // slot 64; PAL 0x226850
     virtual void SetFog(int enable) = 0;   // slot  65  -> PC 0x004dc6e0; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual void SetFogColour(cRGBA colour) = 0;   // slot  66  -> PC 0x004dc740; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual void SetFogRange(float start, float end) = 0;   // slot  67  -> PC 0x004dc790 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (2) is measured]
@@ -179,7 +179,7 @@ struct cRenderer {
     virtual void RenderParticleSetup(cParticle &) = 0;   // slot 83, PC 0x004df6e0; PAL 0x002ca180
     virtual void RenderShadowVolume(int) = 0;   // slot  84  -> PC 0x004dffb0 (LR2.MAP signature; PS2 0x227780 void stub)
     virtual void RenderShadow() = 0;   // slot  85  -> PC 0x004e00d0
-    virtual struct cPS2VertexBuffer *GetShadowBuffer() = 0;   // slot  86  -> PC 0x004ac0d0
+    virtual cVertexBuffer *GetShadowBuffer() = 0;   // slot  86  -> PC 0x004ac0d0
     virtual int InitialisePlatformSpecificGeometry(struct cFile *, struct cModel *, unsigned int, int, int, int) = 0;   // slot  87  -> PC 0x004ac0e0 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (6) is measured]
     virtual void DeletePlatformSpecificGeometry(struct cModel *) = 0;   // slot  88  -> PC 0x00403930; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual unsigned short *GetPlatformSpecificGeometry(int, int, int) = 0;   // slot  89  -> PC 0x004abdd0 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (3) is measured]
@@ -196,6 +196,15 @@ struct cRenderer {
     virtual int UsesShadowVolumes() { return 0; }   // slot 100  -> PC 0x004aeb70
     virtual int GetTextureMemory() { return 0; }   // slot 101  -> PC 0x004aec60
     virtual int UsingHardwareTransformation() { return 0; }   // slot 102  -> PC 0x004ac120
+
+    // Port: what the game did with the DirectX renderer directly. A light keeps the number it got from CreateLight.
+    virtual int  CreateLight() = 0;
+    virtual void DeleteLight(int light) = 0;
+    virtual void SetLight(int light, const struct sLightSettings &settings) = 0;
+    virtual void SwitchLight(int light, int on) = 0;
+    virtual void SetAmbientLight(const struct sColour &colour) = 0;
+    virtual void SaveScreenshot() {}      // F10: saves the picture in the folder for photos (Screenshot.h)
+    virtual void BeginMovie() {}          // before a movie takes over the screen
     // 0x004be460 (PS2 ConvertHSVToBGR__9cRendererFiii) -- 10-bit fixed-point HSV -> packed BGRA.
     cBGRA ConvertHSVToBGR(int h, int s, int v);
     // 0x004be8d0 (LR2.MAP signature). Parameter names and the void return [inferred] from
@@ -337,7 +346,7 @@ LR2_CHECK((unsigned)&((cRenderer *)0)->field_4dc == 0x4dc);
 // by "PS2 Rendering.cpp"; the definition lives in this TU's PC twin, src/render/Rendering.cpp. Every
 // consumer should reach the renderer through THIS declaration -- the tree previously carried ~28 invented
 // per-TU names (gRenderer / g_renderer / gAIQuadRenderer / gSkyRenderer / ...) for this one global.
-extern cRenderer *gpRenderer;                            // 0x00549dfc
+extern cRenderer *gpRenderer;                            // 0x00549dfc; set by SelectRenderer (RenderBackends.h)
 
 
 #endif // LR2_RENDERER_H

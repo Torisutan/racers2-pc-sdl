@@ -25,9 +25,6 @@ struct cTextureBlend {
     int                m_mapType;   // +0x00 eMapType of this stage, -1 = unused; bit (1 << m_mapType) in the mask
     sTextureBlendState m_state;     // +0x04
 
-    // 0x004e2730 -- out-of-line member-wise copy (COMDAT in the render-setup TU; caller 0x004e2667 shifts
-    // m_blends[i+1] down onto m_blends[i] with it). Declared, so it is a CALL wherever a blend is assigned.
-    cTextureBlend &operator=(const cTextureBlend &o);
 
     // 0x0043b860. Header-inline: five InitialiseObject/Initialise bodies call it in the m_blends[4] construction
     // loop of `new cRenderGroup`, others pass it to the vector constructor iterator; 0x00479490 expands it.

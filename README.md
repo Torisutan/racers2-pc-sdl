@@ -12,13 +12,21 @@ You need your own copy of the game. This repository contains no game data and no
 
 ## Building
 
-So far only for 32-bit Windows. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
+The playable version is for 32-bit Windows. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
 the DirectX 8 SDK (until the renderer and the network code are replaced). In a Developer PowerShell for VS:
 
 ```
 $env:LR2_DX8_SDK = "folder with include/d3d8.h and lib/d3d8.lib"
 cmake --preset windows-x86
 cmake --build --preset windows-x86
+```
+
+On 64-bit Linux the game builds, but has no picture, sound or input yet and has not run a race. Needed: a C++17 compiler, CMake, Ninja, SDL3
+and libvorbis.
+
+```
+cmake --preset linux-x64
+cmake --build --preset linux-x64
 ```
 
 Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window.
@@ -50,7 +58,7 @@ Early. There are no releases yet.
 - Movies are skipped (the original played them with DirectShow).
 - Window, main loop, time, threads, files and settings are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
-- Next: 64-bit and Linux as the first milestone. After that sound, input, an OpenGL 3.3 renderer and new network code. Other systems (macOS, aarch64, Wii, PSP) come last.
+- In progress: 64-bit and Linux as the first milestone. After that sound, input, an OpenGL 3.3 renderer and new network code. Other systems (macOS, aarch64, Wii, PSP) come last.
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 

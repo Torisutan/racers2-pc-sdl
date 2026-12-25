@@ -1,7 +1,7 @@
 // Sound Engine External.cpp (LR2.MAP): what the sound engine asks of the game's objects. Its .obj is
 // 0x004f1180..0x004f12fc. The functions stand in the order of the PS2 file; the PC build has no ObjectIsMobile and no
 // ObjectGetDirectionVector.
-#include "SoundEngine.h"
+#include "SoundInterface.h"
 #include "Application.h"        // cApplication::GetPhysicsFPS
 #include "Object.h"             // a sound's owner is a cObject
 #include "MobilePhysics.h"

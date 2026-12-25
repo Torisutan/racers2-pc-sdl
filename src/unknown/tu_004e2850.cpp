@@ -41,15 +41,6 @@ void cRenderSetupCache::SetAlias(int original, int replacement)
     m_setupOf[original] = m_setupOf[replacement];
 }
 
-// FUN_004e2730 -- cTextureBlend::operator=: member-wise 8-byte copy (dst = this in ecx, src at [esp+4], RET 4).
-// Caller 0x004e2667 (cPS2Renderer::CreateRenderSetup, via cTextureBlends::RemoveMapType's inlined shift).
-cTextureBlend &cTextureBlend::operator=(const cTextureBlend &o)
-{
-    m_mapType = o.m_mapType;
-    m_state = o.m_state;
-    return *this;
-}
-
 // sRenderSetupStage::Apply(cTextureBlends&) [inferred]  (OG 0x004e2160, 0x30e bytes) -- send the stage's state commands
 // to the device, then bind the textures it declares, the last one first. Returns m_2c.
 int sRenderSetupStage::Apply(cTextureBlends &blends)

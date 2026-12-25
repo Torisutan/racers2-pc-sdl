@@ -236,6 +236,18 @@ struct sSpotCone {
     float falloff;          // +0x08  -> D3DLIGHT8::Falloff
 };
 
+// A light as the renderer gets it (cRenderer::SetLight). Port only.
+enum eLightType { LIGHT_POINT, LIGHT_SPOT, LIGHT_DIRECTIONAL };
+struct sLightSettings {
+    eLightType type;
+    sColour    ambient, diffuse, specular;
+    Vector     position;       // not for LIGHT_DIRECTIONAL
+    Vector     direction;      // not for LIGHT_POINT
+    float      range;          // LIGHT_DIRECTIONAL: 2^31, reaches everything
+    float      attenuation;    // of the distance; not for LIGHT_DIRECTIONAL
+    sSpotCone  cone;           // only for LIGHT_SPOT
+};
+
 struct sInitSpotLight : sInitCObject {
     sColour ambient, diffuse, specular;  // +0x34, +0x44, +0x54
     Vector position;                     // +0x64

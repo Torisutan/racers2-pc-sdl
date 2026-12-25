@@ -1,16 +1,37 @@
 cmake_minimum_required(VERSION 3.24)
 project(racers2 CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Until the renderer, sound and network are replaced the game needs DirectX 8 and a 32-bit Windows compiler.
-if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "Only 32-bit Windows builds work so far. Use the preset windows-x86.")
+# The same results as on Windows: no a * b + c in one operation, on 32-bit x86 no FPU. Before the targets, which copy these options.
+if(NOT MSVC)
+    add_compile_options(-ffp-contract=off)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "86" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        add_compile_options(-msse2 -mfpmath=sse)
+    endif()
+endif()
+
+# The original's renderer, input, sound and network need DirectX 8 and a 32-bit Windows compiler. Without them the game runs, but
+# draws nothing, is silent and takes no input (docs/ROADMAP.md, steps 6 to 10).
+if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    option(LR2_DIRECTX "Build with DirectX 8" ON)
+else()
+    set(LR2_DIRECTX OFF)
 endif()
 
 find_package(SDL3 CONFIG REQUIRED)
-find_package(Ogg CONFIG REQUIRED)
-find_package(Vorbis CONFIG REQUIRED)
+find_package(Ogg CONFIG QUIET)
+find_package(Vorbis CONFIG QUIET)
+if(NOT Vorbis_FOUND)     # many Linux distributions only have pkg-config files for it
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(vorbis REQUIRED IMPORTED_TARGET vorbis ogg)
+    add_library(Vorbis::vorbis ALIAS PkgConfig::vorbis)
+endif()
 
-include(cmake/DirectX8.cmake)
+if(LR2_DIRECTX)
+    include(cmake/DirectX8.cmake)
+endif()
 
 include(cmake/Sources.cmake)
 file(GLOB LR2_HEADERS CONFIGURE_DEPENDS include/*.h)
@@ -22,25 +43,31 @@ add_executable(racers2 WIN32 src/platform/sdl/Main.cpp $<TARGET_OBJECTS:racers2_
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${LR2_SOURCES} ${LR2_HEADERS})
 
 target_include_directories(racers2_settings INTERFACE include)
-target_link_libraries(racers2_settings INTERFACE
-    SDL3::SDL3 Vorbis::vorbis Ogg::ogg LR2::DirectX8
-    dinput8 dsound dxguid strmiids winmm ole32 oleaut32 user32 gdi32 advapi32 shell32)
+target_link_libraries(racers2_settings INTERFACE SDL3::SDL3 Vorbis::vorbis)
+if(LR2_DIRECTX)
+    target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX DIRECTINPUT_VERSION=0x0800)
+    target_link_libraries(racers2_settings INTERFACE LR2::DirectX8 dinput8 dsound dxguid strmiids winmm)
+endif()
+if(WIN32)
+    target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32)
+endif()
 
-target_compile_definitions(racers2_settings INTERFACE
-    LR2_LAYOUT_CHECKS _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS DIRECTINPUT_VERSION=0x0800)
+if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND MSVC)
+    target_compile_definitions(racers2_settings INTERFACE LR2_LAYOUT_CHECKS)     # sizes and offsets as in the original
+endif()
 
 if(MSVC)
-    # The code is written for Visual C++ 6: a variable of a for loop lives on after the loop, string literals
-    # go to char *. /fp:precise and x87-free arithmetic: SSE2 is what the other targets have too.
+    # /fp:precise without the FPU: SSE2 is what the other targets have too.
+    target_compile_definitions(racers2_settings INTERFACE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+    if(CMAKE_SIZEOF_VOID_P EQUAL 4)
+        target_compile_options(racers2_settings INTERFACE /arch:SSE2)
+    endif()
     target_compile_options(racers2_settings INTERFACE /MP /permissive- /Zc:wchar_t-
-        /fp:precise /arch:SSE2 /W1 /Zi)
+        /fp:precise /W1 /Zi)
     target_link_options(racers2 PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /MAP)
 else()
-    # The same results as on Windows: no a * b + c in one operation, on 32-bit x86 no FPU.
-    add_compile_options(-ffp-contract=off)
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "86" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-        add_compile_options(-msse2 -mfpmath=sse)
-    endif()
+    target_compile_options(racers2_settings INTERFACE -Wall -Wextra -Wno-unused-parameter -pedantic-errors
+        -include ${CMAKE_CURRENT_SOURCE_DIR}/include/Compiler.h)
 endif()
 target_link_libraries(racers2 PRIVATE racers2_settings)
 

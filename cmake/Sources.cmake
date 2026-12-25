@@ -167,6 +167,11 @@ set(LR2_SOURCES
     src/renderobject/RenderObject.cpp
     src/object/ObjectRendering.cpp
     src/debug/DebugHandling.cpp
+    src/render/RenderBackends.cpp
+    src/render/Images.cpp
+    src/render/TerrainGeometry.cpp
+    src/render/BasicRenderer.cpp
+    src/render/NoRenderer.cpp
     src/render/PCRendererSetup.cpp
     src/dinput/DInput.cpp
     src/sound/SoundEngine.cpp
@@ -194,7 +199,9 @@ set(LR2_SOURCES
     src/classregister/ClassRegister.cpp
     src/particles/Particles.cpp
     src/render/Renderer.cpp
+    src/lighting/Lights.cpp
     src/lighting/PS2Lighting.cpp
+    src/render/ScreenshotDirectX8.cpp
     src/textures/Textures.cpp
     src/laptimer/LapTimer.cpp
     src/nvr/NVRsystem.cpp
@@ -301,3 +308,18 @@ set(LR2_SOURCES
     src/dinput/DInputGuids.cpp
     src/unknown/tu_00487860.cpp
 )
+
+# Without DirectX these files stay out; input, sound and network then have versions that do nothing, in the same place of the list.
+if(NOT LR2_DIRECTX)
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/dinput/DInput\\.cpp$" "src/input/NoInput.cpp")
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundEngine\\.cpp$" "src/sound/NoSound.cpp")
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
+    list(FILTER LR2_SOURCES EXCLUDE REGEX "^src/dinput/")
+    list(REMOVE_ITEM LR2_SOURCES
+        src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
+        src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp src/render/OverlayRenderer.cpp
+        src/render/ScreenshotDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp
+        src/sound/SoundWindow.cpp src/sound/StreamingSFX.cpp src/sound/CdMusic.cpp src/sound/SoundOutput3D.cpp
+        src/sound/SoundOutputStereo.cpp src/sound/SoundOutputBasic.cpp src/sound/StreamingMusic.cpp src/sound/CommentaryStream.cpp
+        src/sound/SoundHelpers.cpp src/network/NetworkMessages.cpp)
+endif()

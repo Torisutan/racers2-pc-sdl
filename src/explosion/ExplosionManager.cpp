@@ -23,7 +23,7 @@
 #include "MiniFigConstants.h"
 #include "ExplosionManager.h"
 #include "InitGeneralMobile.h"
-#include "ObjectControlInline.h"
+#include "ObjectControlWord.h"
 #include <stdio.h>
 
 // cExplosionRenderer vtable (PC 0x00532db0). Address is reloc-masked at link; the extern only

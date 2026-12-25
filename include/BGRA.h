@@ -22,7 +22,8 @@ struct cBGRA {
     cBGRA(int packed)
         : b((unsigned char)packed), g((unsigned char)(packed >> 8)), r((unsigned char)(packed >> 16)),
           a((unsigned char)((unsigned int)packed >> 24)) {}
-    cBGRA(unsigned int packed) { *this = *(cBGRA *)&packed; }
+    cBGRA(unsigned int packed)
+        : b((unsigned char)packed), g((unsigned char)(packed >> 8)), r((unsigned char)(packed >> 16)), a((unsigned char)(packed >> 24)) {}
     // [inferred] A grey from 0..1, all four channels alike: eight sites convert once and store a, b, g, r.
     cBGRA(float grey) { r = g = b = a = (unsigned char)FloatToInt(grey * 255.0f); }
     // From an r,g,b,a colour, channel by channel in the SOURCE's order: cLaserEffect's ctor (PC 0x00478110, PS2
@@ -35,7 +36,7 @@ struct cBGRA {
     void Convert(const cRGBA &c) { r = c.r; g = c.g; b = c.b; a = c.a; }
 
     // [inferred] Whole-word compare: cExplosionBlastRing::Initiate 0x00471f40 tests both colours against a built cBGRA(0).
-    friend int operator==(const cBGRA &x, const cBGRA &y) { return *(const int *)&x == *(const int *)&y; }
+    friend int operator==(const cBGRA &x, const cBGRA &y) { return x.b == y.b && x.g == y.g && x.r == y.r && x.a == y.a; }
 
     // Scale all four channels by a 0..1 factor. NAME ATTESTED: LR2.MAP __amu__5cBGRAFf (PS2 out-of-line copy
     // 0x00291d50): FloatToInt(f * 255), clamp to 0..255 as unsigned, then r, g, b, a each (ch * v) >> 8 --
