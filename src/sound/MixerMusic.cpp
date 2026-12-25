@@ -1,5 +1,5 @@
-// MixerMusic.cpp -- the music of cPS2SoundInterface on the port's own player, for builds without DirectSound: CdMusic.cpp without the CD
-// player. Commentary, which nothing in the game starts, does nothing. Port only.
+// MixerMusic.cpp -- the music of cPS2SoundInterface on the port's own player: CdMusic.cpp of the original (0x004eec10) without the CD
+// player. Port only.
 #include "SoundEngine.h"
 #include "DebugHandling.h"      // MyPrintf
 #include <stdio.h>
@@ -53,14 +53,3 @@ void cPS2SoundInterface::CdGetVol(float &left, float &right)
 {
     left = right = m_musicVolume;
 }
-
-// Nothing in the game starts these.
-int  cPS2SoundInterface::PlayNextCommentary() { return 0; }
-void cPS2SoundInterface::StreamingSFXInit(char * /*name*/, int /*a*/, int /*b*/) {}
-void cPS2SoundInterface::StreamingSFXVol(float /*volume*/) {}
-void cPS2SoundInterface::StreamingSFXPlay(int /*offset*/, int /*size*/) {}
-void cPS2SoundInterface::StreamingSFXStop(int /*all*/) {}
-void cPS2SoundInterface::StreamingSFXShutDown() {}
-void cPS2SoundInterface::MediaStreamInit(void * /*format*/) {}
-void cPS2SoundInterface::MediaStreamShutdown() {}
-void cPS2SoundInterface::MediaStreamSample(unsigned char * /*samples*/, int /*size*/, int /*b*/) {}

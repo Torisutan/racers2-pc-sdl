@@ -15,9 +15,6 @@
 #include "PlatformTime.h"
 #include "SecondaryControls.h"
 #include "SoundMixer.h"
-#ifdef LR2_DIRECTX
-#include "SoundEngine.h"
-#endif
 
 static int failed;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failed = 1; } } while (0)
@@ -109,9 +106,14 @@ static void TestNewControllers()
     g_controlInterface->ShutdownThread();
 }
 
-// Every sound file of the game, read as the game reads it. 32-bit Windows compares with the reader of the original.
+// The samples as one number. 32-bit Windows compared every sample with the readers of the original until these went with DirectSound (the
+// commit "The mixer on 32-bit Windows"); the numbers below come from the files that were the same then.
+static void AddToSum(uint32_t &sum, int value) { sum = (sum ^ (uint16_t)value) * 16777619u; }
+
+// Every sound file of the game, read as the game reads it.
 static void TestGameSounds()
 {
+    uint32_t sum = 2166136261u;
     cFileCat *files = cFileCat::GetFileCat();
     int sounds = 0;
     for (int i = 0; i < files->field24; i++) {
@@ -129,34 +131,17 @@ static void TestGameSounds()
             continue;
         }
         sounds++;
-#ifdef LR2_DIRECTX
-        // The original takes the 8 bytes in front of the samples for samples and leaves out the last 8 (docs/BUGS.md).
-        WAVEFORMATEX  *format;
-        unsigned char *bytes;
-        int            size, encoding;
-        CHECK(DSParseWaveResource(data.data(), &format, &bytes, &size, &encoding));
-        std::vector<unsigned char> original((size_t)size);
-        DSCopyWaveData(original.data(), bytes, size, encoding);
-        CHECK(samples->frequency == (int)format->nSamplesPerSec && samples->channels == format->nChannels);
-        const int width = encoding / 8, extra = 8 / width;
-        bool same = samples->frames == size / width;
-        for (int j = extra; same && j < samples->frames; j++) {
-            const size_t at = (size_t)(j * width);
-            const int value = width == 2 ? (short)(original[at] | original[at + 1] << 8) : (original[at] - 128) * 256;
-            same = samples->data[j - extra] == value;
-        }
-        if (!same) {
-            printf("not as in the original: %s\n", name);
-            failed = 1;
-        }
-#endif
+        AddToSum(sum, samples->frequency);
+        AddToSum(sum, samples->channels);
+        for (int j = 0; j < samples->frames * samples->channels; j++)
+            AddToSum(sum, samples->data[j]);
         FreeSoundSamples(samples);
     }
-    printf("%d sound files read\n", sounds);
-    CHECK(sounds > 0);
+    printf("%d sound files read, sum %08x\n", sounds, (unsigned int)sum);
+    CHECK(sounds == 325 && sum == 0x9ab6958au);
 }
 
-// Every music file of the game. 32-bit Windows compares with the decoder of the original; the number at the end is the same everywhere.
+// Every music file of the game.
 static void TestGameMusic()
 {
     int      files = 0;
@@ -175,40 +160,6 @@ static void TestGameMusic()
                 continue;
             }
             files++;
-#ifdef LR2_DIRECTX
-            // The original's player without a sound card: its headers are filled in here as OpenWaveFile does it.
-            cStreamingMusic original("no such file", 1, 0);
-            cPlatformFile  *file = PlatformOpenFile(path, FILE_MODE_READ);
-            std::vector<unsigned char> start(1024);
-            const int read = PlatformReadFile(file, start.data(), 1024);
-            int place = 12;
-            while (place + 8 < read && memcmp(&start[(size_t)place], "data", 4) != 0) {
-                const cFileReader chunk(&start[(size_t)place + 4], 4);
-                const int size = cFileReader(chunk).Int();
-                if (memcmp(&start[(size_t)place], "fmt ", 4) == 0)
-                    memcpy(&original.m_format, &start[(size_t)place + 8], 0x32);
-                place += 8 + size;
-            }
-            original.m_file = file;
-            original.m_dataSize = cFileReader(&start[(size_t)place + 4], 4).Int();
-            original.m_dataOffset = (unsigned int)place + 8;
-            original.m_filePosition = 0;
-            original.m_loop = 1;
-            original.m_samplesPerBlockTwice = original.m_samplesPerBlock * 2;
-            original.m_blockHeaderSize = original.m_format.nBlockAlign - original.m_samplesPerBlock;
-            original.m_ring = (sStreamingMusicRing *)GlobalAlloc(GPTR, (SIZE_T)(original.m_format.nBlockAlign + original.m_samplesPerBlockTwice * 2) + sizeof(sStreamingMusicRing));
-            original.Rewind();
-            original.m_ring->m_block = original.m_ring->m_data;
-            original.m_ring->m_samples = (short *)&original.m_ring->m_data[original.m_format.nBlockAlign];
-            original.m_numBlocks = (original.m_dataSize + original.m_format.nBlockAlign - 1) / original.m_format.nBlockAlign;
-            original.m_numSamples = (original.m_dataSize - original.m_numBlocks * original.m_blockHeaderSize) * 2;
-            if (original.m_numSamples != music.Frames() * 2) {
-                printf("%s: %d samples instead of %d\n", path, music.Frames() * 2, original.m_numSamples);
-                failed = 1;
-            }
-            static short theirs[cMusicFile::MAX_FRAMES * 2];
-#endif
-            bool same = true;
             for (int left = music.Frames() + 5000; left > 0;) {         // beyond the end, where it starts again
                 const int frames = music.ReadBlock(block);
                 if (frames == 0) {
@@ -218,23 +169,12 @@ static void TestGameMusic()
                 }
                 left -= frames;
                 for (int i = 0; i < frames * 2; i++)
-                    sum = (sum ^ (uint16_t)block[i]) * 16777619u;
-#ifdef LR2_DIRECTX
-                original.ReadSamples(theirs, frames * 2);
-                same = same && memcmp(theirs, block, (size_t)frames * 4) == 0;
-#endif
-            }
-            if (!same) {
-                printf("not as in the original: %s\n", path);
-                failed = 1;
+                    AddToSum(sum, block[i]);
             }
         }
     }
-#ifdef LR2_DIRECTX
-    printf("music compared with the original\n");
-#endif
     printf("%d music files read, sum %08x\n", files, (unsigned int)sum);
-    CHECK(files > 0);
+    CHECK(files == 27 && sum == 0xb08bcdc3u);
 }
 
 // Without arguments no game data is needed. "/gamesounds" and "/gamemusic", started in the folder of the game, test its sound and music files.

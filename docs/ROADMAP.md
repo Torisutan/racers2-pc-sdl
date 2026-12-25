@@ -82,14 +82,14 @@ from them. DirectInput is gone.
 
 - Trying a keyboard and a real controller in the 32-bit Windows build (the other builds have no picture yet): order of the buttons, feel of the stick,
   strength of the rumble
-- Listening: possible once 32-bit Windows uses the mixer as well (step 7), because the builds that have it now open no window, and without
-  a window in front nothing is heard
+- Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
+  after a pause and after switching to another window, `/highqualitysound`
 
 ## Sound and video (step 7)
 
 The game's own sound system (`src/sound/SoundEngine.cpp`: effects, priorities, listeners) stays. What it does with DirectSound goes to an
 own mixer, `include/SoundMixer.h`, that calculates with whole numbers and gives every system the same samples; SDL only plays them.
-Builds without DirectX use it first, 32-bit Windows follows at the end.
+All builds use it.
 
 - [x] The mixer (volume, pan, pitch, loops) and a reader for AIFF and WAVE files that is independent of the byte order, both tested number
   by number (`tools/soundtest`)
@@ -111,7 +111,11 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
   `rand()` of the sounds are the port's own (`include/PortableMaths.h`)
 - [x] Loud races were distorted: of the samples in demo races 0 to 4 (1500 steps, `/fast 5`) 0.1, 0.01, 0.1, 0.01 and 1.5% were cut off
   at the limit. The mixer now turns down for a moment instead (`cSoundMixer::TurnDown`); that makes the loudest race 1.4 dB quieter
-- [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go
+- [x] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that was never started are gone, and libvorbis with
+  them. `gametest` keeps the samples that the original's readers gave as checksums
+- [x] 32-bit Windows calculated the last digit of `Acos` and `Atan2` differently for some negative numbers: the compiler went on with the
+  results of functions in the FPU, at 24 bits. They now come back in the SSE registers (`LR2_SSE` in `include/PortableMaths.h`).
+  `platformtest` runs the maths at the game's FPU setting too
 - [ ] Movies: the MPEG-1 files of the game decoded to pictures and sound, tested without a renderer. The port plays none at the moment
 - [ ] Movies on the screen, through a function of `cRenderer` that every renderer can have
 

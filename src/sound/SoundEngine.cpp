@@ -1,20 +1,15 @@
 // SoundEngine.cpp -- cSoundInterface::GetSoundSystem(int), the sound-system singleton getter.
 // PS2 twin: Sound Engine.cpp -> cSoundInterface::GetSoundSystem(int) @ PS2 0x002cdf70.
 // PC OG: FUN_004af2f0 (0x6c bytes). Called from WinMain and AppMainLoop with quality=1. Lazy-inits the
-// global sound system @0x0065312c on first call: cache a handle read by GetSoundWindow into 0x653128,
-// allocate the 0x2a624-byte sound object (FUN_004a4190), construct it (FUN_004af380 with FUN_0043dcd0's
+// global sound system @0x0065312c on first call: allocate the 0x2a624-byte sound object (FUN_004a4190), construct it (FUN_004af380 with FUN_0043dcd0's
 // arg), then register a one-shot atexit teardown (thunk 0x4af2e0). Backend base.
 
 #include "TextCase.h"
 #include "SoundInterface.h"   // cSoundInterface spine (this TU defines the static GetSoundSystem getter)
-#include "SoundEngine.h"      // the concrete sound system and its streaming music player
+#include "SoundEngine.h"      // the concrete sound system
 #include "MemorySystem.h"
 #include "Maths.h"              // Vector
 #include "DustPuffs.h"          // Fatal
-#ifdef LR2_DIRECTX
-#include <dsound.h>
-#include "CommentaryStream.h"
-#endif
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +23,6 @@
 #include "InitSoundEffect.h"
 #include "PortableMaths.h"
 
-void *g_soundInit;   // 0x00653128
 static int g_soundAtexitOnce = 1;   // 0x00549f50
 cSoundInterface *g_soundSystem = 0;   // 0x0065312c
 
@@ -50,7 +44,6 @@ static void SoundSystemAtExit()
 cSoundInterface *cSoundInterface::GetSoundSystem(int quality)
 {
     if (g_soundSystem == 0 && quality == 1) {
-        g_soundInit = GetSoundWindow();
         g_soundSystem = new cPS2SoundInterface(GetReverbType());
         if (g_soundAtexitOnce != 0) {
             g_soundAtexitOnce = 0;
@@ -122,15 +115,7 @@ cPS2SoundInterface::cPS2SoundInterface(int /*reverbType*/)
 // Port: the kinds of output differ from system to system.
 static cSoundOutput *NewSoundOutput(cSoundInterface::SoundQuality quality)
 {
-#ifdef LR2_DIRECTX
-    if (quality == cSoundInterface::SOUND_QUALITY_3D)
-        return new cSoundOutput3D((HWND)g_soundInit);
-    if (quality == cSoundInterface::SOUND_QUALITY_STEREO)
-        return new cSoundOutputStereo((HWND)g_soundInit);
-    return new cSoundOutputBasic((HWND)g_soundInit);
-#else
     return new cSoundOutputMixer(quality);
-#endif
 }
 
 // Makes the output for the wanted quality and falls back to a simpler one; the output object lives on the CRT heap.
@@ -178,15 +163,8 @@ void cPS2SoundInterface::CreateOutput()
 void cPS2SoundInterface::Initialise()
 {
     m_maxActive = 12;
-    m_commentaryOpen = 0;
     m_useStreamingMusic = 0;
-    m_musicStarted = 0;
     m_musicVolume = 0.0f;
-#ifdef LR2_DIRECTX
-    m_cdTrack = 0;
-    m_music = 0;
-#endif
-    m_musicCreated = 0;
     m_suspended = 0;
     m_noOutput = 0;
     m_numListeners = 0;
@@ -247,12 +225,7 @@ void cPS2SoundInterface::MasterSetReverb(float a, float b)
 void cPS2SoundInterface::MasterPauseSounds(int pause)
 {
     m_paused = pause != 0;
-#ifdef LR2_DIRECTX
-    if (m_music)
-        m_music->Pause(pause);
-#else
     gMusicPlayer.Pause(pause != 0);
-#endif
 }
 
 // OG 0x004af810
@@ -264,13 +237,7 @@ void cPS2SoundInterface::UpdateSoundSystem(int step)
         StopFinishedEffects();
         UpdateActiveEffects();
         gpSoundOutput->UpdateListener();
-#ifdef LR2_DIRECTX
-        (void)step;
-#else
         static_cast<cSoundOutputMixer *>(gpSoundOutput)->Record(step);
-#endif
-        if (m_commentaryOpen)
-            PlayNextCommentary();
     }
 }
 
@@ -595,12 +562,7 @@ void cPS2SoundEffect::Reset()
     m_sample = 0;
     m_buffer = 0;
     m_frequency = 0;
-#ifdef LR2_DIRECTX
-    m_buffer3D = 0;
-    m_unkc8 = 0;
-#else
     m_placed = 0;
-#endif
     m_direction.Clear();
     m_position.Clear();
     m_velocity.Clear();
@@ -1064,14 +1026,7 @@ void cSoundListener::Release()
 void cPS2SoundInterface::Suspend()
 {
     if (m_suspended == 0 && m_noOutput == 0) {
-#ifdef LR2_DIRECTX
-        if (m_commentaryOpen && m_commentary)
-            m_commentary->ReleasePlaybackBuffer();
-        if (m_useStreamingMusic && m_music)
-            m_music->ReleasePlaybackBuffer();
-#else
         gMusicPlayer.Stop();
-#endif
 
         int i;
         for (i = 0; i < 0x200; i++) {
@@ -1129,12 +1084,6 @@ void cPS2SoundInterface::Restore()
             if (effect->m_paused)
                 effect->StartSound();
         }
-#ifdef LR2_DIRECTX
-        if (m_commentaryOpen && m_commentary)
-            m_commentary->CreatePlaybackBuffer(gpSoundOutput->m_device, 22050, 1);
-        if (m_useStreamingMusic && m_music)
-            m_music->CreatePlaybackBuffer(gpSoundOutput->m_device, 22050, 2);
-#endif
         m_suspended = 0;
     }
 }

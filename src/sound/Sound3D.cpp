@@ -3,7 +3,7 @@
 #include "PortableMaths.h"
 #include <math.h>
 
-static double Dot(const Vector &a, const Vector &b)
+static double LR2_SSE Dot(const Vector &a, const Vector &b)
 {
     return (double)a.x * (double)b.x + (double)a.y * (double)b.y + (double)a.z * (double)b.z;
 }
@@ -18,7 +18,7 @@ static Vector Difference(const Vector &a, const Vector &b)
 }
 
 // A share of the energy in hundredths of a decibel
-static double ToVolume(double share)
+static double LR2_SSE ToVolume(double share)
 {
     return share > 1e-10 ? 1000.0 * Log10(share) : -10000.0;
 }

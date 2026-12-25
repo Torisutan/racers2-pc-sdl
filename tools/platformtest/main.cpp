@@ -4,6 +4,7 @@
 // Windows: cmake --build --preset windows-x86 --target platformtest
 // Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,7 @@
 
 static int failed;
 static const unsigned long long MATHS_SUM = 0x50096fd599385c2dull;
+static const unsigned long long LOGARITHMS_SUM = 0xe7c4a33ee90b0996ull;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failed = 1; } } while (0)
 
 static void TestFiles()
@@ -164,7 +166,7 @@ static void TestTime()
 }
 
 // Every bit of the results has to be the same on every system. That they are the original's is for tools/mathtest.
-static void TestMaths()
+static void TestMaths(bool compareWithLibrary)
 {
     unsigned int seed = 0x9e3779b9u;
     unsigned long long sum = 14695981039346656037ull;
@@ -190,9 +192,23 @@ static void TestMaths()
     printf("maths: %016llx\n", sum);
     CHECK(sum == MATHS_SUM);
 
-    // The logarithm and its opposite, as good as those of the C library, in the range that volumes have.
+    // The logarithm and its opposite: always the same, and as good as those of the C library, in the range that volumes have.
     double worst = 0.0;
     int    others = 0;
+    sum = 14695981039346656037ull;
+    for (int i = 1; i <= 100000; i++) {
+        const double out[2] = { Log10(i / 997.0), Exp10(-i / 20000.0) };
+        for (double value : out) {
+            unsigned long long bits;
+            memcpy(&bits, &value, 8);
+            sum = (sum ^ bits) * 1099511628211ull;
+        }
+    }
+    printf("logarithms: %016llx\n", sum);
+    CHECK(sum == LOGARITHMS_SUM);
+    CHECK(Log10(1.0) == 0.0 && Exp10(0.0) == 1.0);
+    if (!compareWithLibrary)
+        return;
     for (int i = 1; i <= 100000; i++) {
         const double x = i / 997.0;
         worst = fmax(worst, fabs(Log10(x) - log10(x)));
@@ -201,8 +217,6 @@ static void TestMaths()
     for (int volume = -10000; volume <= 0; volume++)
         others += (int)(Exp10(volume / 2000.0) * 65536.0 + 0.5) != (int)(pow(10.0, volume / 2000.0) * 65536.0 + 0.5);
     CHECK(worst < 3e-15 && others == 0);
-    CHECK(Log10(1.0) == 0.0 && Exp10(0.0) == 1.0);
-    CHECK(CRand() == 41 && CRand() == 18467 && CRand() == 6334);        // known from Visual C++
 }
 
 static void SendKey(SDL_Scancode key, bool down, bool repeat = false)
@@ -548,11 +562,20 @@ static void TestSound()
 
 int main()
 {
+    CHECK(CRand() == 41 && CRand() == 18467 && CRand() == 6334);        // known from Visual C++
     TestFiles();
     TestIni();
     TestThreads();
     TestTime();
-    TestMaths();
+    TestMaths(true);
+#if defined(_MSC_VER) && defined(_M_IX86)
+    // Once more as the game calculates there: the FPU, which the C library still uses for some functions, rounds to 24 bits.
+    unsigned int old, now;
+    _controlfp_s(&old, 0, 0);
+    _controlfp_s(&now, _PC_24, _MCW_PC);
+    TestMaths(false);       // the library is less exact then
+    _controlfp_s(&now, old, _MCW_PC);
+#endif
     TestKeyboard();
     TestControllers();
     TestSound();
