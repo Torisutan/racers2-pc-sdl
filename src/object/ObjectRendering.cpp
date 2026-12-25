@@ -332,8 +332,8 @@ void cObjectList::RenderAllObjects(float subFrame)
                 gpRenderer->SetZBuffer(0);
                 int level;
                 for (level = 0; level < 32; level++) {
-                    props.corner[0] = sPoint(0.0f, level * (1.0f / 32.0f));
-                    props.corner[1] = sPoint(1.0f / 32.0f / 1.33f, (level + 1) * (1.0f / 32.0f));
+                    props.corner[0] = sPoint(0.0f, (float)level * (1.0f / 32.0f));
+                    props.corner[1] = sPoint(1.0f / 32.0f / 1.33f, (float)(level + 1) * (1.0f / 32.0f));
                     gpRenderer->SetStencilWriteOp(2, 2, level);
                     gpRenderer->SetStencilWriteOp(1, 2, level);
                     gpRenderer->SetStencilWriteOp(0, 2, level);

@@ -277,10 +277,10 @@ void cMiniFigSelect::FindMenuItemBounds()
         float xScale = 1.0f / width;
         float yScale = 1.0f / height;
         sPoint mn, mx;
-        mn.x = m_camera->m_viewRect.x * xScale;
-        mn.y = m_camera->m_viewRect.y * yScale;
-        mx.x = m_camera->m_viewRect.w * xScale;
-        mx.y = m_camera->m_viewRect.h * yScale;
+        mn.x = (float)m_camera->m_viewRect.x * xScale;
+        mn.y = (float)m_camera->m_viewRect.y * yScale;
+        mx.x = (float)m_camera->m_viewRect.w * xScale;
+        mx.y = (float)m_camera->m_viewRect.h * yScale;
         mx += mn;
         if (mn.x < boundsMin.x)
             boundsMin.x = mn.x;

@@ -139,7 +139,7 @@ int cSpinner::UpdateObject(float dt)
             Turn(physics, m_rotation);
             sInitSpinner *init = (sInitSpinner *)m_objInit;
             if (m_slideSign) {
-                float step = m_slideSign * init->slideSpeed * dt;
+                float step = (float)m_slideSign * init->slideSpeed * dt;
                 m_slidePos += step;
                 if (m_slidePos < 0.0f || m_slidePos > init->slideRange) {
                     m_slidePos -= step;
@@ -154,7 +154,7 @@ int cSpinner::UpdateObject(float dt)
                 angVel = init->axis;
                 Scale(angVel, init->speed * ((PI + PI) / 60.0f));
                 vel = init->slideDir;
-                Scale(vel, m_slideSign * init->slideSpeed);
+                Scale(vel, (float)m_slideSign * init->slideSpeed);
             }
             return 1;
         }

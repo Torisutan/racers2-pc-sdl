@@ -564,7 +564,7 @@ int cWorldRain::Update()
             else if (drops[j].speed > drops[j].targetSpeed)
                 drops[j].speed--;
             sPoint position = drops[j].overlay1->props.corner[0];
-            sPoint slide(0.0f, drops[j].speed / 8000.0f);
+            sPoint slide(0.0f, (float)drops[j].speed / 8000.0f);
             slide.x = (position.x - 0.5f) * (cameraSpeed * 0.012f);
             slide.y += (position.y + 1.0f) * (cameraSpeed * 0.005f);
             drops[j].overlay1->MovePosition(slide);
@@ -589,7 +589,7 @@ int cWorldRain::Update()
 
     thunderTimer--;
     if (thunderTimer < -120 && outside == 1)
-        thunderTimer = FloatToInt(cAtomPhysics::PhysicsFPS * gRandom()->GetNonCriticalRandFloat(30.0f));
+        thunderTimer = FloatToInt((float)cAtomPhysics::PhysicsFPS * gRandom()->GetNonCriticalRandFloat(30.0f));
     if (thunderTimer == 0) {
         flashEnabled = FloatToInt(gRandom()->GetNonCriticalRandFloat());
         thunder[flashEnabled]->StartSound();
@@ -655,9 +655,9 @@ void cWorldRainManager::InitialiseObject()
     init.dropCount = n;
 
     if (detail <= 6)
-        f = 1.0f - (6 - detail) * 0.15f;
+        f = 1.0f - (float)(6 - detail) * 0.15f;
     else if (detail >= 8)
-        f = (detail - 8) * 0.2f + 1.0f;
+        f = (float)(detail - 8) * 0.2f + 1.0f;
 
     init.dropCount = FloatToInt(f * (float)n);
 

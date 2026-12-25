@@ -46,10 +46,10 @@ struct cOverlayTextureManager {
     // (v runs upwards) ...
     void Fn434d90(int left, int top, int right, int bottom, int slot, float perWidth, float perHeight)   // 0x00434d90
     {
-        m_tex[slot].m_uv[0].u = (left + 0.49f) * perWidth;
-        m_tex[slot].m_uv[0].v = 1.0f - (top + 0.49f) * perHeight;
-        m_tex[slot].m_uv[1].u = (right - 0.49f) * perWidth;
-        m_tex[slot].m_uv[1].v = 1.0f - (bottom - 0.49f) * perHeight;
+        m_tex[slot].m_uv[0].u = ((float)left + 0.49f) * perWidth;
+        m_tex[slot].m_uv[0].v = 1.0f - ((float)top + 0.49f) * perHeight;
+        m_tex[slot].m_uv[1].u = ((float)right - 0.49f) * perWidth;
+        m_tex[slot].m_uv[1].v = 1.0f - ((float)bottom - 0.49f) * perHeight;
     }
     // ... or the whole picture.
     void Fn434e00(int slot)                                                                             // 0x00434e00

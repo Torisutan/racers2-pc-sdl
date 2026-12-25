@@ -483,7 +483,7 @@ float cTextBox::SplitUpText(unsigned short *text, const sPoint &size)
     int lines = m_numLines;
     if (lines > m_maxLines)
         lines = m_maxLines;
-    return (lines + 1) * lineHeight + TextBoxTextOffset.y;
+    return (float)(lines + 1) * lineHeight + TextBoxTextOffset.y;
 }
 
 #include <stdio.h>
@@ -798,10 +798,10 @@ int cTextBox::UpdateObject(float dt)
         position = m_position;
         position.x += TextBoxHeadSize.x + TextBoxHeadOffset.x;
         position += TextBoxTextOffset;
-        position.y = (row + 1) * lineHeight + position.y;
+        position.y = (float)(row + 1) * lineHeight + position.y;
         m_strings[current]->SetPosition(position, -1);
         m_strings[current]->SetText(m_lines[m_nextLine], 0, 0.0f);
-        m_lineDuration = m_strings[current]->GetNumChars() * m_charTime;
+        m_lineDuration = (float)m_strings[current]->GetNumChars() * m_charTime;
         m_strings[current]->SetText(m_lines[m_nextLine], 0x10, m_charTime / m_jibberPitch);
         m_currentString = current;
         m_nextLine++;

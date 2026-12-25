@@ -169,9 +169,9 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
     rotation = m_orientation;
     m_rotation.Transpose(rotation);
     m_transformed = !IsIdentity(m_orientation);
-    m_cellOrigin.x = m_width * m_cellSizeX * 0.5f;
+    m_cellOrigin.x = (float)m_width * m_cellSizeX * 0.5f;
     m_cellOrigin.y = 0.0f;
-    m_cellOrigin.z = m_depth * m_cellSizeZ * 0.5f;
+    m_cellOrigin.z = (float)m_depth * m_cellSizeZ * 0.5f;
     if (m_transformed == 1) {
         m_offset = m_cellOrigin;
     } else {
@@ -575,8 +575,8 @@ void cOcclusionDeterminer::CreateStaticInformation(cTerrain2 &terrain)
                     CreateStaticInformation(terrain, gx, gz, x, z);
             }
             cTimer *timer = gpTimer();
-            float fraction = (float)done / total;
-            float minutes = ((int)timer->GetTimeInMilliSeconds() - start) * (1.0f / 60000.0f);
+            float fraction = (float)done / (float)total;
+            float minutes = ((float)(int)timer->GetTimeInMilliSeconds() - start) * (1.0f / 60000.0f);
             if (minutes > 5.0f && fraction > 0.0f) {
                 minutes = 1.0f / fraction * minutes;
                 cApplication::GetApp()->DisplayStatus("Generating occlusion information, %0.1f%% complete, %0.0f minutes left",

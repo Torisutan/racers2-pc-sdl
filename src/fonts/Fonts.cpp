@@ -168,14 +168,14 @@ int cFont::Load(int fontSlot, const char *name, const unsigned char *charOrder, 
     bitmap.ReleaseBitmap();
     glyph = glyphs;
     for (int n = 0; n < count; n++) {
-        glyph->u = glyph->u * (1.0f / m_textureSize) + 0.49f / m_textureSize;
-        glyph->du = (glyph->width - 1.0f) * (1.0f / m_textureSize);
+        glyph->u = glyph->u * (1.0f / (float)m_textureSize) + 0.49f / (float)m_textureSize;
+        glyph->du = (glyph->width - 1.0f) * (1.0f / (float)m_textureSize);
         if (glyph->texture == texture) {
-            glyph->v = glyph->v / texturePage.GetHeight() + 0.49f / texturePage.GetHeight();
-            glyph->dv = (glyph->height - 1.0f) * (1.0f / texturePage.GetHeight());
+            glyph->v = glyph->v / (float)texturePage.GetHeight() + 0.49f / (float)texturePage.GetHeight();
+            glyph->dv = (glyph->height - 1.0f) * (1.0f / (float)texturePage.GetHeight());
         } else {
-            glyph->v = glyph->v * (1.0f / m_textureSize) + 0.49f / m_textureSize;
-            glyph->dv = (glyph->height - 1.0f) * (1.0f / m_textureSize);
+            glyph->v = glyph->v * (1.0f / (float)m_textureSize) + 0.49f / (float)m_textureSize;
+            glyph->dv = (glyph->height - 1.0f) * (1.0f / (float)m_textureSize);
         }
         glyph++;
     }

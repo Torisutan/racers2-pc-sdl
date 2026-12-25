@@ -293,7 +293,7 @@ int cMultiFrameTexture::Load()
     }
     cMemorySystem::GetMemorySys()->FreeMemory(buffer);
     if (m_numFrames > 0) {
-        float frameTime = cAtomPhysics::PhysicsDeltaMS * (cAtomPhysics::PhysicsFPS * (1.0f / 30.0f));
+        float frameTime = cAtomPhysics::PhysicsDeltaMS * ((float)cAtomPhysics::PhysicsFPS * (1.0f / 30.0f));
         gpRenderer->SetupTextureRedirection(field4, m_frames[0]);
         int i;
         for (i = 1; i < m_numFrames; i++)

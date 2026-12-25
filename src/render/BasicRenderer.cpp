@@ -296,7 +296,7 @@ void cBasicRenderer::CalculateMatrices()
 int cBasicRenderer::ProcessPoint(const Vector &in, Vector &out)
 {
     CalculateMatrices();
-    return TransformProjectAndScale(in, out) > 0.0f && out.x >= 0.0f && out.y >= 0.0f && out.x < g_screenSize->w && out.y < g_screenSize->h;
+    return TransformProjectAndScale(in, out) > 0.0f && out.x >= 0.0f && out.y >= 0.0f && out.x < (float)g_screenSize->w && out.y < (float)g_screenSize->h;
 }
 
 float cBasicRenderer::GetProjectedSize(float size, float depth)

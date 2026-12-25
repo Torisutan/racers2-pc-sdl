@@ -380,7 +380,7 @@ void cTerrain2::CreateMip4Accels(cFile *file)
                     normal.z = point->normal[2] * 127.0f;
                     normal.Normalise();
                     vb->SetNormal(normal);
-                    cTextureUV uv((float)sx / m_dimX, (float)sz / m_dimZ);
+                    cTextureUV uv((float)sx / (float)m_dimX, (float)sz / (float)m_dimZ);
                     vb->SetTextureCoord(0, uv);
                 } else {
                     Vector position;
@@ -488,8 +488,8 @@ void cTerrain2::CalcSurfaceNormal(Vector &normal, int x, int z)
     int right = (x == m_dimX - 1) ? h : p[1].height;
     int down = (z == m_dimZ - 1) ? h : p[m_dimZ].height;
     // The two tangents across the sample (x and z); the normal is their cross product with the zero terms left out.
-    Vector across(m_scale.x * 2.0f, (right - left) * m_scale.y, 0.0f);
-    Vector along(0.0f, (down - up) * m_scale.y, m_scale.z * 2.0f);
+    Vector across(m_scale.x * 2.0f, (float)(right - left) * m_scale.y, 0.0f);
+    Vector along(0.0f, (float)(down - up) * m_scale.y, m_scale.z * 2.0f);
     normal.z = -(across.x * along.y);
     normal.x = -(along.z * across.y);
     normal.y = along.z * across.x;
@@ -523,17 +523,17 @@ void cTerrain2::GetGridVertices(cSourceVertexBuffer *vb, int mip, int x, int z, 
     vb->SetVertex(0);
 
     if (mip == -1) {
-        vb->SetVector(Vector(ox * m_scale.x, map.points[0].height * m_scale.y, oz * m_scale.z));
+        vb->SetVector(Vector((float)ox * m_scale.x, map.points[0].height * m_scale.y, (float)oz * m_scale.z));
         vb->SetNextVertex();
-        vb->SetVector(Vector((ox + width - 1) * m_scale.x, map.points[width - 1].height * m_scale.y, oz * m_scale.z));
+        vb->SetVector(Vector((float)(ox + width - 1) * m_scale.x, map.points[width - 1].height * m_scale.y, (float)oz * m_scale.z));
         vb->SetNextVertex();
-        vb->SetVector(Vector(ox * m_scale.x, map.points[(height - 1) * width].height * m_scale.y, (oz + height - 1) * m_scale.z));
+        vb->SetVector(Vector((float)ox * m_scale.x, map.points[(height - 1) * width].height * m_scale.y, (float)(oz + height - 1) * m_scale.z));
         vb->SetNextVertex();
-        vb->SetVector(Vector((ox + width - 1) * m_scale.x, map.points[height * width - 1].height * m_scale.y, (oz + height - 1) * m_scale.z));
+        vb->SetVector(Vector((float)(ox + width - 1) * m_scale.x, map.points[height * width - 1].height * m_scale.y, (float)(oz + height - 1) * m_scale.z));
     } else {
         for (int j = 0; j < height; j++) {
             for (int i = 0; i < width; i++) {
-                vb->SetVector(Vector(((i << level) + ox) * m_scale.x, points->height * m_scale.y, ((j << level) + oz) * m_scale.z));
+                vb->SetVector(Vector((float)((i << level) + ox) * m_scale.x, points->height * m_scale.y, (float)((j << level) + oz) * m_scale.z));
                 points++;
                 vb->SetNextVertex();
             }

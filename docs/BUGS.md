@@ -41,6 +41,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 
 ## Open
 
+- **The clock of the pause, the cheats and the loading screen jumps back by 72 minutes** once 35 min 47 s have passed since the timer
+  was last reset: `GetCurrentTimeInSeconds` (0x00434150) counts microseconds in 32 bits with a sign. If that moment falls into a pause
+  or a loading screen, the menu gets a negative time step or the loading picture stands still. Found by reading, not seen in the game.
 - **A crash while the dinosaur world loads, seen once** (`/demo 2`, about 8 s after the start, with a second copy running): access
   violation in a string function of the C library, caller unknown. It may be the port's, the decomp's or the original's.
   The game now writes `crash.txt` with the call stack.

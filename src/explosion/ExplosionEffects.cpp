@@ -74,7 +74,7 @@ void cExplosionFireball::Initiate(const Vector &pos, float scale, int count, int
 {
     field18 = 0;
     m_pos = pos;
-    field1c = FloatToInt(((count * scale) * 0.001f) * cAtomPhysics::PhysicsFPS);
+    field1c = FloatToInt((((float)count * scale) * 0.001f) * (float)cAtomPhysics::PhysicsFPS);
     field20 = 0;
     int step;
     if (scale > 0.0f)
@@ -756,7 +756,7 @@ void cExplosionHotFragments::Initiate(const Vector &pos, float speed, float life
     fade = 0;
     fadeRate = cAtomPhysics::PhysicsDeltaTime * (PI * 4.0f);
     if (gpRenderer->m_detailLevel < 8)
-        number = FloatToInt((1.0f - (8 - gpRenderer->m_detailLevel) * 0.09f) * number);
+        number = FloatToInt((1.0f - (float)(8 - gpRenderer->m_detailLevel) * 0.09f) * (float)number);
     if (number > 1000)
         number = 1000;
 

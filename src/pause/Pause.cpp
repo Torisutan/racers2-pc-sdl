@@ -254,5 +254,5 @@ float cPauseMode::GetCurrentTimeInSeconds()
 {
     unsigned int sec, usec;
     gpTimer()->GetTimeInMicroSeconds(&sec, &usec);
-    return (int)(sec * 1000000 + usec) / 1000000.0f;
+    return (float)((int)(sec * 1000000 + usec)) / 1000000.0f;
 }

@@ -1357,7 +1357,7 @@ int cDial::Update(int &result, const sEdgeControlData &ec)
     float old = m_value;
     int delta = UpdateArrows(ec, 0);
     if (delta != 0)
-        m_value += delta * m_step;
+        m_value += (float)delta * m_step;
     if (m_value < 0.0f)
         m_value = 0.0f;
     else if (m_value > 1.0f)
@@ -1523,7 +1523,7 @@ int cSlider::Update(int &result, const sEdgeControlData &ec)
     if (f64 == 0) {
         int delta = UpdateArrows(ec, 1);
         if (delta != 0)
-            value += delta * f58;
+            value += (float)delta * f58;
     }
     if (value < 0.0f)
         value = 0.0f;

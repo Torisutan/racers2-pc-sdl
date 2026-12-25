@@ -148,10 +148,10 @@ void cWaterCourse::InitialiseObject()
         grid->m_uv[0] = grid->m_uv[1] = uv;
         grid->m_uvSize = cTextureUV(0.0f, m_init.points[i].uvLength);
         float t = start;
-        float step = 1.0f / m_init.count;
-        step *= i + 1;
+        float step = 1.0f / (float)m_init.count;
+        step *= (float)(i + 1);
         step -= start;
-        step /= m_gridSize - 1;
+        step /= (float)(m_gridSize - 1);
         if (gridBuffer->Open(0, 0, 1, 0) == 1) {
             gridBuffer->SetVertex(0);
             for (int row = 0; row < m_gridSize; row++) {
@@ -159,7 +159,7 @@ void cWaterCourse::InitialiseObject()
                 GetCurveNormal(t, edges);
                 Vector across = edges[1];
                 across -= edges[0];
-                across *= 1.0f / (m_gridSize - 1);
+                across *= 1.0f / (float)(m_gridSize - 1);
                 for (int column = 0; column < m_gridSize; column++) {
                     gridBuffer->SetVector(edges[0]);
                     gridBuffer->SetNormal(Vector(0.0f, 1.0f, 0.0f));
@@ -433,19 +433,19 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
             return;
         cTextureUV uv0 = m_uv[0];
         cTextureUV uv1 = m_uv[1];
-        cTextureUV step(1.0f / (m_size - 1), m_uvSize.v / (m_size - 1));
+        cTextureUV step(1.0f / (float)(m_size - 1), m_uvSize.v / (float)(m_size - 1));
         m_vertexBuffer->SetVertex(0);
         for (int row = 0; row < m_size; row++) {
             uv0.u = m_uv[0].u;
             uv1.u = m_uv[1].u;
             for (int column = 0; column < m_size; column++) {
                 cTextureUV waved = uv0;
-                float frequency = WaveFrequencies[column & 3] * (1.0f / 65536.0f);
-                waved.u = (float)Sin(frequency * ((m_size - 1) * grid + row)) * scale + uv0.u;
+                float frequency = (float)WaveFrequencies[column & 3] * (1.0f / 65536.0f);
+                waved.u = (float)Sin(frequency * (float)((m_size - 1) * grid + row)) * scale + uv0.u;
                 m_vertexBuffer->SetTextureCoord(0, waved);
                 waved = uv1;
-                frequency = WaveFrequencies[(column + 1) & 3] * (1.0f / 65536.0f);
-                waved.u = (float)Sin(frequency * ((m_size - 1) * grid + row)) * scale + uv1.u;
+                frequency = (float)WaveFrequencies[(column + 1) & 3] * (1.0f / 65536.0f);
+                waved.u = (float)Sin(frequency * (float)((m_size - 1) * grid + row)) * scale + uv1.u;
                 m_vertexBuffer->SetTextureCoord(1, waved);
                 m_vertexBuffer->SetNextVertex();
                 uv0.u += step.u;
@@ -459,14 +459,14 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
         if (m_vertexBuffer->Open(0, 0, 0, 0) == 1) {
             float v0 = m_uv[0].v;
             float v1 = m_uv[1].v;
-            float dv = m_uvSize.v / (m_size - 1);
+            float dv = m_uvSize.v / (float)(m_size - 1);
             char *vertex = m_vertexBuffer->GetVertexOffset(0);
             char *coords = m_vertexBuffer->GetVertexOffset(0) + m_vertexBuffer->GetTextureCoordsOffset() + 4;
             int stride = m_vertexBuffer->GetVertexSize();
-            float start = (m_size - 1) * grid + frame * 0.05f;
+            float start = (float)((m_size - 1) * grid) + (float)frame * 0.05f;
             for (int row = 0; row < m_size; row++) {
                 float height = m_heights[row];
-                int angle = FloatToInt((row + start) * (256.0f / (PI + PI)));
+                int angle = FloatToInt(((float)row + start) * (256.0f / (PI + PI)));
                 for (int column = 0; column < m_size; column++) {
                     float lift = SineLut(((WaveFrequencies[column & 3] * angle) >> 16) & 0xff) * scale;
                     ObjectAt<Vector>(vertex)->y = lift + height;

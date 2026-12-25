@@ -186,7 +186,7 @@ void cTextBoxEvent::Initialise()
     float charTime = gTheGameManager.m_textBoxMgr->GetDefaultTextBoxCharTime();
     unsigned short *text;
     strings->GetString(m_text, text);
-    float needed = mywcslen(text) * charTime;
+    float needed = (float)mywcslen(text) * charTime;
     if (m_duration - 0.5f < needed) {
         float duration = needed + 0.5f;
         m_list->PushEvents(m_time + m_duration, duration - m_duration);

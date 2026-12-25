@@ -44,7 +44,7 @@ int cLegoUniqueBlocks::FindSeatPosition(int block, int seat, Vector &out, int ap
                 vb->SetNextVertex();
             }
             vb->Close(0);
-            float scale = 1.0f / numVertices;
+            float scale = 1.0f / (float)numVertices;
             out.x *= scale;
             out.y = top;
             out.z *= scale;
@@ -117,10 +117,10 @@ void cLegoUniqueBlocks::InitialiseUniqueModelBlocks(int rotations)
     }
 
     m_numModelBlocks = m_numBlocks;
-    float step = 0.8f / m_numBlocks;
+    float step = 0.8f / (float)m_numBlocks;
     for (i = 0; i < m_numBlocks; i++) {
         if (loadingScreens != 0) {
-            loadingScreens->SetLoadingProgress(m_progressFrom + progress * step * (i + 1));
+            loadingScreens->SetLoadingProgress(m_progressFrom + progress * step * (float)(i + 1));
             loadingScreens->Update(0);
         }
         sUniqueBlockData *data = &m_blocks[i];
@@ -428,9 +428,9 @@ void cLegoUniqueBlocks::GridAlignUniqueModel(sUniqueBlockData *data, int rotatio
             int nearestX = FloatToInt(cellX);
             int nearestY = FloatToInt(cellY);
             int nearestZ = FloatToInt(cellZ);
-            float x = cellX - nearestX;
-            float y = cellY - nearestY;
-            float z = cellZ - nearestZ;
+            float x = cellX - (float)nearestX;
+            float y = cellY - (float)nearestY;
+            float z = cellZ - (float)nearestZ;
             if (x > 0.0f)
                 x -= 1.0f;
             if (y > 0.4f)
@@ -457,7 +457,7 @@ void cLegoUniqueBlocks::GridAlignUniqueModel(sUniqueBlockData *data, int rotatio
     if (data->type == 0) {
         if (FindSeatPosition(data->index, rotation, seat, 0)) {
             float layers = (seat.y - low.y) * layersPerUnit;
-            offset.y = -((FloatToInt(layers + 0.49f) - layers) * m_gridHeight);
+            offset.y = -(((float)FloatToInt(layers + 0.49f) - layers) * m_gridHeight);
         }
     }
 
@@ -484,9 +484,9 @@ void cLegoUniqueBlocks::GridAlignUniqueModel(sUniqueBlockData *data, int rotatio
     int cellsX = FloatToInt((gridHigh.x - gridLow.x) * cellsPerUnit);
     int cellsZ = FloatToInt((gridHigh.z - gridLow.z) * cellsPerUnit);
     data->rot[rotation].seatOffset = gridLow;
-    data->rot[rotation].seatOffset.x += (cellsX >> 1) * m_gridSize;
+    data->rot[rotation].seatOffset.x += (float)(cellsX >> 1) * m_gridSize;
     data->rot[rotation].seatOffset.y += offset.y;
-    data->rot[rotation].seatOffset.z += (cellsZ >> 1) * m_gridSize;
+    data->rot[rotation].seatOffset.z += (float)(cellsZ >> 1) * m_gridSize;
     data->rot[rotation].seatOffset *= -1.0f;
 }
 
@@ -614,7 +614,7 @@ int cLegoUniqueBlocks::GetPointOnGridFromRenderGroup(cRenderGroup *rg, Vector &o
             if (cells < 0.9f)
                 out.x = centre.x + m_gridSize * 0.5f;
             else {
-                if (!(fabs(cells - FloatToInt(cells)) < 0.05f))
+                if (!(fabs(cells - (float)FloatToInt(cells)) < 0.05f))
                     return 0;
                 out.x = mn.x;
             }
@@ -624,7 +624,7 @@ int cLegoUniqueBlocks::GetPointOnGridFromRenderGroup(cRenderGroup *rg, Vector &o
                 if (cellsZ < 0.9f)
                     out.z = centre.z + m_gridSize * 0.5f;
                 else {
-                    if (!(fabs(cellsZ - FloatToInt(cellsZ)) < 0.05f))
+                    if (!(fabs(cellsZ - (float)FloatToInt(cellsZ)) < 0.05f))
                         return 0;
                     out.z = mn.z;
                 }

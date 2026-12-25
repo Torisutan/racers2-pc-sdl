@@ -913,7 +913,7 @@ void cTextString::Render(cTextureBlends &blends)
             overlay.colour = colour;
             overlay.corner[0] = cursor;
             if (IsStyleSet(*this, 0x20)) {
-                float jitter = (float)Sin(animTime * props.charPeriod + (index << 2)) * 0.01f;
+                float jitter = (float)Sin(animTime * props.charPeriod + (float)(index << 2)) * 0.01f;
                 if (scaling)
                     jitter *= scaleY;
                 overlay.corner[0].y += jitter;

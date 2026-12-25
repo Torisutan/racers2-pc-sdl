@@ -31,7 +31,7 @@ cLaserEffect::cLaserEffect(sInitLaser *init)
     m_waveInit.f0c = init->m_waveParams[2];
     m_waveInit.f10 = init->m_waveParams[3];
     if (init->m_fadeTime != 0.0f)
-        m_decay = FloatToInt(255.0f / (init->m_fadeTime * m_numRings));
+        m_decay = FloatToInt(255.0f / (init->m_fadeTime * (float)m_numRings));
     else
         m_decay = 0;
 }
@@ -178,14 +178,14 @@ void cLaserEffect::InitialiseObject()
         m_rings = new cQuadRing[m_numRings];
         Vector beam = m_end;
         beam -= m_start;
-        float twist = TWOPI * m_twist / m_numRings;
+        float twist = TWOPI * m_twist / (float)m_numRings;
         Vector side;
         PerpendicularVector(side, m_axis);
         int i;
         float angle;
         for (i = 0, angle = 0.0f; i < m_numRings; i++, angle += twist) {
-            float from = (float)i / m_numRings;
-            float to = (float)(i + 1) / m_numRings;
+            float from = (float)i / (float)m_numRings;
+            float to = (float)(i + 1) / (float)m_numRings;
 
             Vector start = beam;
             start *= from;
@@ -212,7 +212,7 @@ void cLaserEffect::InitialiseObject()
         if (m_decay == 0) {
             m_waveForm = cWaveForm::Factory(m_waveInit);
         } else {
-            m_waveInit.f08 = m_waveInit.f04 = m_numRings * 0.5f;
+            m_waveInit.f08 = m_waveInit.f04 = (float)m_numRings * 0.5f;
             m_waveForm = cWaveForm::Factory(m_waveInit);
         }
     }

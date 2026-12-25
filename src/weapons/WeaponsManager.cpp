@@ -592,7 +592,7 @@ void cWeaponPickupBandRenderer::Initialise()
     m_band.m_angles = Vector(0.0f, 0.0f, 0.0f);
     m_band.m_hueStep = (360 << 16) / (cAtomPhysics::PhysicsFPS * 5);
     m_band.m_angleStep = Vector(PI, PI * -2.0f, 0.0f);
-    m_band.m_angleStep *= 1.0f / (cAtomPhysics::PhysicsFPS * 2.0f);
+    m_band.m_angleStep *= 1.0f / ((float)cAtomPhysics::PhysicsFPS * 2.0f);
     m_numSegments = 32;
 
     m_shell.m_hue = 180 << 16;
@@ -600,7 +600,7 @@ void cWeaponPickupBandRenderer::Initialise()
     m_shell.m_brightness = 0.0f;
     m_shell.m_hueStep = (360 << 16) / (cAtomPhysics::PhysicsFPS * 5);
     m_shell.m_angleStep = Vector(-PI, PI * 2.0f, 0.0f);
-    m_shell.m_angleStep *= 1.0f / (cAtomPhysics::PhysicsFPS * 2.0f);
+    m_shell.m_angleStep *= 1.0f / ((float)cAtomPhysics::PhysicsFPS * 2.0f);
 
     material.props.m_colour0     = sColour(0.0f, 0.0f, 0.0f, 0.0f);
     material.props.m_colour10    = sColour(0.6f, 0.6f, 0.6f, 0.0f);
@@ -626,9 +626,9 @@ void cWeaponPickupBandRenderer::Initialise()
     cVertexBuffer *vertices = m_band.m_renderGroup->GetVertexBuffer();
     if (vertices->Open(0, 0, 1, 0) == 1) {
         float angle = 0.0f;
-        float angleStep = PI * 2.0f / m_numSegments;
+        float angleStep = PI * 2.0f / (float)m_numSegments;
         float v = 1.0f;
-        float vStep = -2.0f / m_numSegments;
+        float vStep = -2.0f / (float)m_numSegments;
         vertices->SetVertex(0);
         for (int i = 0; i < m_numSegments; i++) {
             Vector normal;
@@ -677,7 +677,7 @@ void cBonusPickupRenderer::Initialise()
     m_angles = Vector(0.0f, 0.0f, 0.0f);
     m_hueStep = (360 << 16) / (cAtomPhysics::PhysicsFPS * 5);
     m_angleStep = Vector(0.0f, PI * 2.0f, PI);
-    m_angleStep *= 1.0f / (cAtomPhysics::PhysicsFPS * 2.0f);
+    m_angleStep *= 1.0f / ((float)cAtomPhysics::PhysicsFPS * 2.0f);
 
     material.props.m_colour0     = sColour(0.0f, 0.0f, 0.0f, 0.0f);
     material.props.m_colour10    = sColour(0.0f, 0.0f, 0.0f, 0.0f);

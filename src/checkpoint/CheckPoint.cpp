@@ -361,7 +361,7 @@ int cCheckPointSupervisor::UpdateObject(float dt)
                 const int a = positions[0];
                 const cCheckPointObjectInfo &challenger = m_objects[b];
                 const cCheckPointObjectInfo &leader = m_objects[a];
-                if (challenger.m_lap + challenger.m_lapPosition > leader.m_lap + leader.m_lapPosition) {
+                if ((float)challenger.m_lap + challenger.m_lapPosition > (float)leader.m_lap + leader.m_lapPosition) {
                     positions[0] = b;
                     positions[1] = a;
                 }

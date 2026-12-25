@@ -263,7 +263,7 @@ scPartitionerStatic::scPartitionerStatic(int cells, const Vector &centre, float 
 {
     this->width = cells;
     extent = half + half;
-    cellScale = cells / extent;
+    cellScale = (float)cells / extent;
     origin = centre;
     origin.x -= half;
     origin.z -= half;

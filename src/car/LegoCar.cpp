@@ -2229,7 +2229,7 @@ void cLegoCar::InitialiseObject()
     int count = brickManager->m_brickCount;
     if (count == 0)
         count = 1;
-    f_2c0 = (f_2b0 - f_2b8) / count;
+    f_2c0 = (f_2b0 - f_2b8) / (float)count;
     f_2a4 = 0.0f;
     f_2a8 = 0.0f;
     f_2ac = 0.0f;

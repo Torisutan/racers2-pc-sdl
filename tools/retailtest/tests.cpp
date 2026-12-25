@@ -467,7 +467,7 @@ TEST(Tree_GetSubdivisionInfo)
     memset((void *)tree.m_corners, 0, sizeof(tree.m_corners));
     memset((void *)tree.m_cornerPairs, 0, sizeof(tree.m_cornerPairs));
     for (int i = 0; i < 3; i++) {
-        float size = (1 + Below(64)) * 0.125f;
+        float size = (float)(1 + Below(64)) * 0.125f;
         (&tree.m_box.m_halfSize.x)[i] = kind ? size : size * (1.0f + Fraction());
     }
     (tree MEMBER(0x00508ee0, &scAABBtree::GetSubdivisionInfo))();
@@ -1107,7 +1107,7 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
 static Vector OnTerrain(const cTerrain2 &t)   // in the terrain's own axes
 {
     float x = Size(18) * t.m_scale.x, z = Size(18) * t.m_scale.z;
-    return Vector(x, (1000 + Below(2000)) * t.m_scale.y, z);
+    return Vector(x, (float)(1000 + Below(2000)) * t.m_scale.y, z);
 }
 
 TEST(Terrain_Lookups)

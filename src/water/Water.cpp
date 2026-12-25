@@ -42,7 +42,7 @@ cWaterSheet::cWaterSheet(sInitWaterSheet &init) : cObject(9, &init, 0)
     m_init.m_columns = 1 << (m_init.m_columns + 3);
     m_init.m_rows = (1 << (m_init.m_rows + 3)) + 1;
     m_dropTimer = m_init._unk16c;
-    m_aspect = (float)m_init.m_columns / m_init.m_rows;
+    m_aspect = (float)m_init.m_columns / (float)m_init.m_rows;
     m_numCells = m_init.m_rows * m_init.m_columns;
     _unk78 = m_init.m_columns - 1;
     m_rowShift = 0;
@@ -205,12 +205,12 @@ void cWaterSheet::Drop()
     int col, row;
     if (alongRow & 1) {
         cRandomWrapper *random = cRandomWrapper::GetRandomWrapper();
-        col = FloatToInt(random->GetNonCriticalRandFloat(m_init.m_columns - 3.1f) + 1.1f);
+        col = FloatToInt(random->GetNonCriticalRandFloat((float)m_init.m_columns - 3.1f) + 1.1f);
         row = 2;
     } else {
         col = 2;
         cRandomWrapper *random = cRandomWrapper::GetRandomWrapper();
-        row = FloatToInt(random->GetNonCriticalRandFloat(m_init.m_rows - 3.1f) + 1.1f);
+        row = FloatToInt(random->GetNonCriticalRandFloat((float)m_init.m_rows - 3.1f) + 1.1f);
     }
 
     m_cells[((row - 1) << m_rowShift) + col - 1].v -= m_init.m_dropDepth;
@@ -335,7 +335,7 @@ int cWaterSheet::UpdateObject(float /*dt*/)
 
             int count = m_lodCountB[0];
             cell = m_cells;
-            m_totalHeight /= count;
+            m_totalHeight /= (float)count;
             for (int i = 0; i < count; i++) {
                 cell->h += cell->v - m_totalHeight;
                 cell++;

@@ -264,11 +264,11 @@ void cWeaponThunderBall::GenerateVertices(float radius, int mode)
         if (mode == 0) {
             float v = 0.0f;
             for (stack = 0; stack <= m_YComplexity; stack++) {
-                float ring = (float)Sin(stack * m_GV_DeltaY) * radius;
+                float ring = (float)Sin((float)stack * m_GV_DeltaY) * radius;
                 float down = (float)stack;
                 float u = 0.0f;
                 for (slice = 0; slice <= m_XComplexity; slice++) {
-                    float angle = slice * m_GV_Delta;
+                    float angle = (float)slice * m_GV_Delta;
                     Vector position;
                     position.x = (float)Sin(angle) * ring;
                     position.y = -(float)Cos(down * m_GV_DeltaY) * radius;
@@ -295,7 +295,7 @@ void cWeaponThunderBall::GenerateVertices(float radius, int mode)
                     if (step >= 8)
                         step = 16 - step;
                     Vector position = *vertices->GetNormal();
-                    float scale = mode == 2 ? radius : radius - depth + step * depthStep;
+                    float scale = mode == 2 ? radius : radius - depth + (float)step * depthStep;
                     position *= scale;
                     vertices->SetVector(position);
                     vertices->SetNextVertex();
@@ -461,7 +461,7 @@ int cWeaponThunderBall::UpdateObject(float dt)
         }
         GenerateVertices(m_radius, 1);
         if (m_brightness < 1.0f)
-            m_brightness += 1.0f / (2.0f * PhysicsFPS);
+            m_brightness += 1.0f / (2.0f * (float)PhysicsFPS);
         if (m_brightness > 1.0f)
             m_brightness = 1.0f;
         m_radius += 0.005f;

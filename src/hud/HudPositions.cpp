@@ -131,7 +131,7 @@ float cHUDPositions::ConvertStringToFloat(const char *text)
     float whole = 0.0f;
     while (*text != '.' && *text != 0 && *text >= '0' && *text <= '9') {
         int digit = *text - '0';
-        whole = whole * 10.0f + digit;
+        whole = whole * 10.0f + (float)digit;
         text++;
     }
     float fraction = 0.0f;
@@ -141,7 +141,7 @@ float cHUDPositions::ConvertStringToFloat(const char *text)
         while (*text != 0 && *text >= '0' && *text <= '9') {
             int digit = *text - '0';
             scale *= 0.1f;
-            fraction = fraction + digit * scale;
+            fraction = fraction + (float)digit * scale;
             text++;
         }
     }

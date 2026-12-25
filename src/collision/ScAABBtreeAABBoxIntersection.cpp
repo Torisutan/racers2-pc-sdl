@@ -144,7 +144,7 @@ inline void scAABBtree::Subdivide2D(float minX, float minY, float maxX, float ma
         const scPoint *corner = m_cornerPairs;
         const unsigned short *child = &m_nodes[branch->m_node + 1];
         int scale = branch->m_scale * 2;
-        float step = 1.0f / scale;
+        float step = 1.0f / (float)scale;
         scBranch *top = stack->Top();
         for (int bit = 1, n = 4; n > 0; n--, bit <<= 1, corner++) {
             if (children & bit) {
@@ -214,7 +214,7 @@ inline void scAABBtree::Subdivide3D(float minX, float minY, float minZ, float ma
         const Vector *corner = m_corners;
         const unsigned short *child = &m_nodes[branch->m_node + 1];
         int scale = branch->m_scale * 2;
-        float step = 1.0f / scale;
+        float step = 1.0f / (float)scale;
         scBranch *top = stack->Top();
         for (int bit = 1, n = 8; n > 0; n--, bit <<= 1, corner++) {
             if (children & bit) {
@@ -265,7 +265,7 @@ void scAABBtree::Subdivide1D(float lo, float hi, const scBranch *branch, scStack
     if (want) {
         const unsigned short *child = &m_nodes[branch->m_node + 1];
         int scale = branch->m_scale * 2;
-        float step = 1.0f / scale;
+        float step = 1.0f / (float)scale;
         const float *axisStep = m_axisStep;
         scBranch *top = stack->Top();
         for (int bit = 1, n = 2; n > 0; n--, bit <<= 1, axisStep++) {

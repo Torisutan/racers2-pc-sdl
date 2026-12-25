@@ -24,17 +24,17 @@ inline void cTimeBar::SetScale(float scale)
     timeScale = scale;
     int i;
     for (i = 0; i < 4; i++) {
-        marks[i]->SetPosition(sPoint(i * TimeBar60Hz / timeScale * (TimeBarRight - TimeBarLeft) + TimeBarLeft, TimeBarTop));
+        marks[i]->SetPosition(sPoint((float)i * TimeBar60Hz / timeScale * (TimeBarRight - TimeBarLeft) + TimeBarLeft, TimeBarTop));
         marks[i]->SetSize(sPoint(0.01f, 0.02f));
     }
     for (i = 0; i < 4; i++) {
-        marks[4 + i]->SetPosition(sPoint((i * TimeBar60Hz + TimeBar120Hz) / timeScale * (TimeBarRight - TimeBarLeft) + TimeBarLeft, TimeBarTop));
+        marks[4 + i]->SetPosition(sPoint(((float)i * TimeBar60Hz + TimeBar120Hz) / timeScale * (TimeBarRight - TimeBarLeft) + TimeBarLeft, TimeBarTop));
         marks[4 + i]->SetSize(sPoint(0.005f, 0.02f));
     }
     for (i = 0; i < 4; i++) {
-        float time60 = i * TimeBar60Hz;
+        float time60 = (float)i * TimeBar60Hz;
         for (int j = 0; j < 2; j++) {
-            float time120 = time60 + j * TimeBar120Hz;
+            float time120 = time60 + (float)j * TimeBar120Hz;
             marks[8 + i * 2 + j]->SetPosition(sPoint((time120 + TimeBarHalf120Hz) / timeScale * (TimeBarRight - TimeBarLeft) + TimeBarLeft, TimeBarTop));
             marks[8 + i * 2 + j]->SetSize(sPoint(0.005f, 0.01f));
         }
@@ -141,7 +141,7 @@ void TimeBar_Stop(sTimeBarHandle *handle)
         unsigned int seconds, micros;
         gpTimer()->GetTimeInMicroSeconds(&seconds, &micros);
         int elapsed = (seconds - handle->startSeconds) * 1000000 - handle->startMicros + micros;
-        handle->length = elapsed / (timeBar->timeScale * 1000.0f);
+        handle->length = (float)elapsed / (timeBar->timeScale * 1000.0f);
         handle->length *= TimeBarRight - TimeBarLeft;
         handle->running = 0;
         handle->overlay->SetSize(sPoint(handle->length, TimeBarSpacing * 0.5f));

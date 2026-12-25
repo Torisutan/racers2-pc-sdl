@@ -80,7 +80,7 @@ void scAABBtree::Intersect(const Vector &origin, const Vector &direction, cColli
             const Vector from(branch->Pos(0), branch->Pos(1), branch->Pos(2));
             int children = m_nodes[branch->m_node];
             int scale = branch->m_scale * 2;
-            float step = 1.0f / scale;
+            float step = 1.0f / (float)scale;
             const unsigned short *child = &m_nodes[branch->m_node + 1];
             // The original leaves the axis that is not split unset, so its half size was whatever lay on the stack.
             Vector halfSize = m_box.m_halfSize;

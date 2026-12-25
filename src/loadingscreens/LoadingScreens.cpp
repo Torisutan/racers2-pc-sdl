@@ -317,7 +317,7 @@ void cLoadingScreensManager::SetBrickPositionAndSize(int index, float phase)
     sPoint pos = FirstEqualiserBrickPosition;
 
     size.y = (EqualiserBrickSize.y - g_pt015625_5309c0) * phase;
-    pos.x = (g_pt01171875_5309c4 + EqualiserBrickSize.x) * index + FirstEqualiserBrickPosition.x;
+    pos.x = (g_pt01171875_5309c4 + EqualiserBrickSize.x) * (float)index + FirstEqualiserBrickPosition.x;
     pos.y = pos.y - size.y;
 
     int slot = 2 * index + 9;
@@ -412,5 +412,5 @@ float cLoadingScreensManager::GetCurrentTimeInSeconds()
 {
     unsigned int sec, usec;
     gpTimer()->GetTimeInMicroSeconds(&sec, &usec);
-    return (int)(sec * 1000000 + usec) / 1000000.0f;
+    return (float)((int)(sec * 1000000 + usec)) / 1000000.0f;
 }

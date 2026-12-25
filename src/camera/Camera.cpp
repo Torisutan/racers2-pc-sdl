@@ -79,10 +79,10 @@ void cCamera::SetCameraActive()
     int width = m_viewRect.w;
     if (height >= width && _unk318 != 0) {
         m_proj1d4 = PI * m_fov * (1.0f / 180.0f);
-        m_proj1d0 = (float)Atan((float)width / height * (float)Tan(m_proj1d4 * 0.5f)) * 2.0f;
+        m_proj1d0 = (float)Atan((float)width / (float)height * (float)Tan(m_proj1d4 * 0.5f)) * 2.0f;
     } else {
         m_proj1d0 = PI * m_fov * (1.0f / 180.0f);
-        m_proj1d4 = (float)Atan((float)height / width * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
+        m_proj1d4 = (float)Atan((float)height / (float)width * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
     }
     float halfAngleX = m_proj1d0 * 0.5f;
     float halfAngleY = m_proj1d4 * 0.5f;

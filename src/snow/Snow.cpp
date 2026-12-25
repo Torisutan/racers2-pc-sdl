@@ -533,8 +533,8 @@ int cWorldSnow::Update()
                 flakes[i].m_i08++;
             else if (flakes[i].m_i08 > flakes[i].m_i0c)
                 flakes[i].m_i08--;
-            flakes[i].a->MovePosition(sPoint(0.0f, flakes[i].m_i08 / 8000.0f));
-            flakes[i].a->SetAngle(flakes[i].a->props.angle + flakes[i].m_turn * (flakes[i].m_i08 / 256.0f));
+            flakes[i].a->MovePosition(sPoint(0.0f, (float)flakes[i].m_i08 / 8000.0f));
+            flakes[i].a->SetAngle(flakes[i].a->props.angle + flakes[i].m_turn * ((float)flakes[i].m_i08 / 256.0f));
             if (--flakes[i].m_life <= 0)
                 flakes[i].visible = 0;
         } else if (land == 1) {

@@ -640,7 +640,7 @@ int cWeaponShockwave::UpdateObject(float dt)
         break;
     case 1:
         for (i = 0; i < 6; i++) {
-            m_ringRadius[i] = i * 10.0f + 80.0f;
+            m_ringRadius[i] = (float)i * 10.0f + 80.0f;
             m_ringPhase[i] = 0;
         }
         m_f6a0 = 0.75f;

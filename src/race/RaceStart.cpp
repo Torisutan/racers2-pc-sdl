@@ -188,7 +188,7 @@ float cStartLightsManager::CalcCurrPossStartLinePower()
     if (m_sequence == 0)
         return -1.0f;
 
-    float offset = (m_sequence - 1) * StartLightTime
+    float offset = (float)(m_sequence - 1) * StartLightTime
                  + (StartLightTime - m_sequenceTimeRemaining) - StartLightsTotalTime;
     if (offset < -PowerStartTime)
         return -1.0f;

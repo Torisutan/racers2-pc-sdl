@@ -52,7 +52,7 @@ float Factorial(int n)
 {
     float product = 1.0f;
     for (int i = 1; i <= n; ++i)
-        product *= i;
+        product *= (float)i;
     return product;
 }
 

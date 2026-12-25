@@ -3220,15 +3220,15 @@ void cMenuManager::CreateMenu(int type, int option)
         position.y = position.y + titleHeight + titleOffset + 0.06f;
         cSlider *slider = (cSlider *)GetMenuItem(eMenuItemSlider);
         if (slider != 0)
-            slider->Begin(0, position, (gpGameData->m_numRacersSetting - 1) * (1.0f / 9.0f), 1.0f / 9.0f, 0, 0x398, 0x399, 0.3f);
+            slider->Begin(0, position, (float)(gpGameData->m_numRacersSetting - 1) * (1.0f / 9.0f), 1.0f / 9.0f, 0, 0x398, 0x399, 0.3f);
         position.y += 0.12f;
         slider = (cSlider *)GetMenuItem(eMenuItemSlider);
         if (slider != 0)
-            slider->Begin(1, position, (gpGameData->m_i210 - 1) * (1.0f / 9.0f), 1.0f / 9.0f, 0, 0x20d, 0x20f, 0.3f);
+            slider->Begin(1, position, (float)(gpGameData->m_i210 - 1) * (1.0f / 9.0f), 1.0f / 9.0f, 0, 0x20d, 0x20f, 0.3f);
         position.y += 0.12f;
         slider = (cSlider *)GetMenuItem(eMenuItemSlider);
         if (slider != 0)
-            slider->Begin(2, position, (gpGameData->m_i214 - 1) * 0.25f, 0.25f, 0, 0x20d, 0x20f, 0.3f);
+            slider->Begin(2, position, (float)(gpGameData->m_i214 - 1) * 0.25f, 0.25f, 0, 0x20d, 0x20f, 0.3f);
         position.y += 0.12f;
         slider = (cSlider *)GetMenuItem(eMenuItemSlider);
         if (slider != 0) {
@@ -3249,8 +3249,8 @@ void cMenuManager::CreateMenu(int type, int option)
                 int notch = i;
                 if (notch >= numReses)
                     notch = numReses - 1;
-                float step = 1.0f / (numReses - 1);
-                slider->Begin(3, position, notch * step, step, names, 0x20d, 0x20f, 0.3f);
+                float step = 1.0f / (float)(numReses - 1);
+                slider->Begin(3, position, (float)notch * step, step, names, 0x20d, 0x20f, 0.3f);
             } else {
                 m_text[3]->SetText(-1, 0, 0.0f);
             }
@@ -4096,7 +4096,7 @@ void cMenuManager::SaveMenuData()
         }
         int numReses = gTheGameManager.m_secondaryMgr->m_numScreenReses;
         if (numReses > 1) {
-            int index = FloatToInt(GetSliderValue(3) * (numReses - 1));
+            int index = FloatToInt(GetSliderValue(3) * (float)(numReses - 1));
             sScreenResStore *res = &gTheGameManager.m_secondaryMgr->m_screenReses[index];
             sScreenResStore current;
             current.width = g_screenSize->w;

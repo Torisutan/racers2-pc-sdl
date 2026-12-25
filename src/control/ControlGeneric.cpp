@@ -514,8 +514,8 @@ static inline void SetButtonValue(cControlData &sample, int button, float value)
 int cControlInterface::PollInputDevice(cController *controller, unsigned int frames)
 {
     cControlData last = *(cControlData *)controller->GetLastUsedData();
-    float step = (int)frames * field20;
-    float returnStep = (int)frames * field24;
+    float step = (float)(int)frames * field20;
+    float returnStep = (float)(int)frames * field24;
     if (controller->f178 != 0)
         return 0;
 

@@ -1336,9 +1336,9 @@ void cBrickManager::GetWorldPosFromGridPos(Vector &out, const sBCDGridVector &gv
     int y = gv.y - originCell.y;
     int z = gv.z - originCell.z;
     out = gridPos;
-    out.x += x * gridStepXZ;
-    out.y += y * gridStepY;
-    out.z += z * gridStepXZ;
+    out.x += (float)x * gridStepXZ;
+    out.y += (float)y * gridStepY;
+    out.z += (float)z * gridStepXZ;
 }
 
 // cBrickManager::CheckBrickCollision(int, int, const sBCDGridVector &)  (OG 0x00402b70, 0x1f6 bytes; PS2

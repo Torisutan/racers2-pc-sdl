@@ -421,13 +421,13 @@ int cFireWork::Update()
             float slice = PI / 16.0f;
             cBGRA colour = m_colour;
             for (i = 0; i < 16; i++) {
-                float ringAngle = i * slice;
+                float ringAngle = (float)i * slice;
                 float ringSin = (float)Sin(ringAngle);
                 gRandom()->GetNonCriticalRandInt();
                 for (int spoke = 0; spoke < 32; spoke++) {
                     if ((spoke & 1) == (i & 1)) {
                         float life = gRandom()->GetNonCriticalRandFloat(2.0f);
-                        float angle = spoke * segment;
+                        float angle = (float)spoke * segment;
                         Vector direction((float)Sin(angle) * ringSin, -(float)Cos(ringAngle), -(float)Cos(angle) * ringSin);
                         direction.Normalise();
                         direction *= 1.0f;

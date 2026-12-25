@@ -67,5 +67,5 @@ void cSoundInterface::ObjectGetOrientMat(void *owner, Vector *right, Vector *up,
 // OG 0x004f12e0
 float cSoundInterface::GetSecondsPerFrame()
 {
-    return 1.0f / cApplication::GetApp()->GetPhysicsFPS();
+    return 1.0f / (float)cApplication::GetApp()->GetPhysicsFPS();
 }

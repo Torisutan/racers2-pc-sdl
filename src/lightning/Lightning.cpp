@@ -193,7 +193,7 @@ void cLightningThread::Initialise(sInitLightning &initData, int material, int te
     float turn = PI * 2.0f;
     phase = random->a1.GetScaledRand(turn);
     phaseSpeed = PI / 60.0f;
-    phaseStep = (cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat() * 2.0f + 1.0f) * PI / init->pointCount;
+    phaseStep = (cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat() * 2.0f + 1.0f) * PI / (float)init->pointCount;
 
     renderGroup = new cRenderGroup;
     vertexCount = init->pointCount * 4;
@@ -251,7 +251,7 @@ void cLightningThread::Initialise(sInitLightning &initData, int material, int te
     gpRenderer->FinaliseRenderGroup(*renderGroup);
 
     verticesUpdated = 0;
-    interpolationFrames = FloatToInt(cAtomPhysics::PhysicsFPS * init->interpolationTime);
+    interpolationFrames = FloatToInt((float)cAtomPhysics::PhysicsFPS * init->interpolationTime);
     curveIndex = 0;
     for (i = 0; i < 2; i++) {
         framesLeft = 0;
@@ -417,7 +417,7 @@ int cLightningThread::Update()
     Vector step = init->end;
     step -= init->start;
     Vector direction = step;
-    step *= 1.0f / init->pointCount;
+    step *= 1.0f / (float)init->pointCount;
     direction.Normalise();
 
     // [inferred, known only from the bytes (owner OK 24.12.2026)]: start, last and lastPoint; other combinations give the same bytes. A counter per loop as on PS2.

@@ -79,8 +79,8 @@ int Rasterise(float x, float y, float dx, float dy, int cellsX, int cellsY, Rast
 {
     if (Clip(x, y, dx, dy, (float)cellsX, (float)cellsY))
     {
-        float centreX = FloatToInt(x - 0.5f) + 0.5f;
-        float centreY = FloatToInt(y - 0.5f) + 0.5f;
+        float centreX = (float)FloatToInt(x - 0.5f) + 0.5f;
+        float centreY = (float)FloatToInt(y - 0.5f) + 0.5f;
 
         while (1)
         {
@@ -197,8 +197,8 @@ int ClipAxis(float position, float direction, float size, float &start, float &e
 int Rasterise(float x, float y, float dx, float dy, float originX, float originY, float sizeX, float sizeY,
               int cellsX, int cellsY, RasteriseCallback callback)
 {
-    float scaleX = cellsX / sizeX;
-    float scaleY = cellsY / sizeY;
+    float scaleX = (float)cellsX / sizeX;
+    float scaleY = (float)cellsY / sizeY;
     return Rasterise((x - originX) * scaleX, (y - originY) * scaleY, dx * scaleX, dy * scaleY, cellsX, cellsY,
                      callback);
 }

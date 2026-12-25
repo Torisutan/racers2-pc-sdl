@@ -255,7 +255,7 @@ void cExplosionManager::InitiateScreenFlash(cBGRA colour, const Vector *at, floa
     cExplosionScreenFlash *sf = static_cast<cExplosionScreenFlash *>(AddToList(pool));
     if (sf == 0)
         sf = m_screenFlash.Element(0);
-    sf->Init4730e0(colour, 1.0f, 1.0f / (cAtomPhysics::PhysicsFPS * in), at, out);
+    sf->Init4730e0(colour, 1.0f, 1.0f / ((float)cAtomPhysics::PhysicsFPS * in), at, out);
 }
 
 // cExplosionManager::InitiateBlastRing(const Vector&, float, float, float, float, cBGRA, cBGRA,
@@ -274,7 +274,7 @@ void cExplosionManager::InitiateBlastRing(const Vector &pos, float scale, float 
     cExplosionBlastRing *ring =
         static_cast<cExplosionBlastRing *>(AddToList(&m_blastRings));
     if (ring != 0)
-        ring->Initiate(pos, scale * 50.0f, radius, cAtomPhysics::PhysicsFPS * speed, delay,
+        ring->Initiate(pos, scale * 50.0f, radius, (float)cAtomPhysics::PhysicsFPS * speed, delay,
                        60.0f, 0x10, m_ringTex, inner, outer, axis);
 }
 
@@ -297,7 +297,7 @@ void cExplosionManager::InitiateHotFragments(const Vector &pos, float scale, flo
     cExplosionHotFragments *hf =
         static_cast<cExplosionHotFragments *>(AddToList(&m_hotFragments));
     if (hf != 0)
-        hf->Initiate(pos, scale * 0.15f, cAtomPhysics::PhysicsFPS * speed,
+        hf->Initiate(pos, scale * 0.15f, (float)cAtomPhysics::PhysicsFPS * speed,
                      m_texSnowflake, count, colour, life);
 }
 

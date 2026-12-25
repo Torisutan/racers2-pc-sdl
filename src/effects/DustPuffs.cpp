@@ -182,9 +182,9 @@ int cEffectDustPuffs::UpdateParticle(cParticle *p)
 
     float brightness;
     if (age < DustFadeInFrames)
-        brightness = age * FadeInRate;
+        brightness = (float)age * FadeInRate;
     else
-        brightness = 1.0f - (age - DustFadeInFrames) * FadeOutRate;
+        brightness = 1.0f - (float)(age - DustFadeInFrames) * FadeOutRate;
 
     cBGRA colour = p->m_colour;
     colour *= brightness;

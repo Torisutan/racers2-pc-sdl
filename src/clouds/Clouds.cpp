@@ -17,11 +17,11 @@ cClouds::cClouds(sInitClouds &init) : cObject(9, &init, 0), m_clouds(0), tex1e0(
     float density = 1.0f;
     m_init = init;
     if (gpRenderer->field_4d4 < 8)
-        density = 1.0f - (8 - gpRenderer->field_4d4) * 0.1f;
+        density = 1.0f - (float)(8 - gpRenderer->field_4d4) * 0.1f;
 
     m_numClouds = 0;
     for (int i = 0; i < 3; i++) {
-        m_init.m_layerClouds[i] = FloatToInt(m_init.m_layerClouds[i] * density);
+        m_init.m_layerClouds[i] = FloatToInt((float)m_init.m_layerClouds[i] * density);
         m_numClouds += m_init.m_layerClouds[i];
     }
 }

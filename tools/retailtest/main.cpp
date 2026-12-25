@@ -82,13 +82,13 @@ int Below(int n) { return (Next() >> 4) % n; }
 float Fraction()
 {
     if (kind == 1)
-        return Below(8) / 8.0f;
+        return (float)Below(8) / 8.0f;
     return (Next() >> 8) / 16777216.0f;
 }
 float Size(float range)
 {
     if (kind == 1)
-        return (Below(9) - 4) * range * 0.25f;
+        return (float)(Below(9) - 4) * range * 0.25f;
     float f = (Fraction() * 2.0f - 1.0f) * range;
     if (kind == 2 && Below(3) == 0)
         f *= Below(2) ? 1.0f / 4096.0f : 64.0f;

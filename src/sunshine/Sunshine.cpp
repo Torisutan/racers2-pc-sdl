@@ -172,7 +172,7 @@ void cSunFlare::Render()
     if (gpRenderer->m_detailLevel < 5 || gpRenderer->field_4d4 < 4 || m_numWorldCameras != 1)
         return;
 
-    float aspect = (float)gCurrentCamera->m_viewRect.h / gCurrentCamera->m_viewRect.w;
+    float aspect = (float)gCurrentCamera->m_viewRect.h / (float)gCurrentCamera->m_viewRect.w;
     Vector sun(0.0f, 0.0f, 8192.0f);
     cOcclusionDeterminer *occlusion = cOcclusionDeterminer::pOcclusionDeter;
     int i;

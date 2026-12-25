@@ -337,10 +337,10 @@ void cRenderer::MakeSphere(cRenderGroup *&group, int material, int texture, int 
         float ringStep = PI / (float)rings;
         vertices->SetVertex(0);
         for (int ring = 0; ring <= rings; ring++) {
-            float ringAngle = ring * ringStep;
+            float ringAngle = (float)ring * ringStep;
             float ringRadius = (float)Sin(ringAngle) * radius;
             for (int column = 0; column <= columns; column++) {
-                float columnAngle = column * columnStep;
+                float columnAngle = (float)column * columnStep;
                 Vector pos;
                 pos.x = (float)Sin(columnAngle) * ringRadius;
                 pos.y = -((float)Cos(ringAngle) * radius);

@@ -810,7 +810,7 @@ void cNetworkControl::ServerStartingRace()
     sStartRaceMessage msg;
     int delay = g_controlInterface->fieldC * 1000 / g_controlInterface->field8 - 5;
     msg.m_type = 0x16;
-    msg.m_inputDelay = FloatToInt(slowest / delay) + 5;
+    msg.m_inputDelay = FloatToInt(slowest / (float)delay) + 5;
     msg.m_gameMode = m_gameMode;
     msg.m_raceSetting27f8 = m_raceSetting27f8;
     msg.m_raceSetting27f4 = m_raceSetting27f4;

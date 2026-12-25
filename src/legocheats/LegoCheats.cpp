@@ -143,7 +143,7 @@ float cLegoCheatDetector::GetCurrentTimeInSeconds()
 {
     unsigned int sec, usec;
     gpTimer()->GetTimeInMicroSeconds(&sec, &usec);
-    return (int)(sec * 1000000 + usec) / 1000000.0f;
+    return (float)((int)(sec * 1000000 + usec)) / 1000000.0f;
 }
 
 // cLegoCheatDetector::Clear()  (OG 0x00417630, 0x10 bytes; PS2 0x00372280) — reset the two pending-code slots

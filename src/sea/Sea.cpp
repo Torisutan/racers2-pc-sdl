@@ -48,8 +48,8 @@ void cSea::InitialiseObject()
     waveMesh.numVertices = waveMesh.columns * waveMesh.rows;
     plainMesh.numIndices = (plainMesh.columns * 2 + 1) * (plainMesh.rows - 1);
     waveMesh.numIndices = (waveMesh.columns * 2 + 1) * (waveMesh.rows - 1);
-    plainMesh.step = cTextureUV(1.0f / (plainMesh.columns - 1), 1.0f / (plainMesh.rows - 1));
-    waveMesh.step = cTextureUV(1.0f / (waveMesh.columns - 1), 1.0f / (waveMesh.rows - 1));
+    plainMesh.step = cTextureUV(1.0f / (float)(plainMesh.columns - 1), 1.0f / (float)(plainMesh.rows - 1));
+    waveMesh.step = cTextureUV(1.0f / (float)(waveMesh.columns - 1), 1.0f / (float)(waveMesh.rows - 1));
     vertexCount = 0;
     vertexCapacity = waveMesh.numVertices * 16;
     indexCount = 0;
@@ -346,7 +346,7 @@ void cSea::RenderGrid(cSeaGrid *g)
             pos.x = g->pos.x;
             uv.u = start.u;
             int alpha = left;
-            int alphaStep = FloatToInt(mesh->step.u * (right - left));
+            int alphaStep = FloatToInt(mesh->step.u * (float)(right - left));
             for (int column = columns; column > 0; column--) {
                 packedColor.a = alpha >> 16;
                 *ObjectAt<Vector>(vertexWriteCursor) = pos;

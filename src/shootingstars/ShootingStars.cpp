@@ -245,7 +245,7 @@ int cShootingStars::UpdateObject(float /*dt*/)
     vertices->SetDirectAccess(0);
 
     if (cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat() > spawnThreshold && freeStar != 0) {
-        float speed = (1.0f / cAtomPhysics::PhysicsFPS * 1536.0f) * 4.0f;
+        float speed = (1.0f / (float)cAtomPhysics::PhysicsFPS * 1536.0f) * 4.0f;
         freeStar->age = 0.0f;
         freeStar->speed = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(speed * 0.75f, speed);
         float angle = NonCriticalRand(PI + PI, gRandom());

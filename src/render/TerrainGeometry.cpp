@@ -109,10 +109,10 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                     sMapGrid *map = &grid->mip[level];
                     lastX = map->width - 1;
                     lastZ = map->height - 1;
-                    lowX = FloatToInt(lastX * (invSizeX * (low.x - grid->corners[0].x)) - 0.5f);
-                    lowZ = FloatToInt(lastZ * (invSizeZ * (low.z - grid->corners[0].z)) - 0.5f);
-                    int highX = FloatToInt(lastX * (invSizeX * (high.x - grid->corners[0].x)) + 0.5f);
-                    int highZ = FloatToInt(lastZ * (invSizeZ * (high.z - grid->corners[0].z)) + 0.5f);
+                    lowX = FloatToInt((float)lastX * (invSizeX * (low.x - grid->corners[0].x)) - 0.5f);
+                    lowZ = FloatToInt((float)lastZ * (invSizeZ * (low.z - grid->corners[0].z)) - 0.5f);
+                    int highX = FloatToInt((float)lastX * (invSizeX * (high.x - grid->corners[0].x)) + 0.5f);
+                    int highZ = FloatToInt((float)lastZ * (invSizeZ * (high.z - grid->corners[0].z)) + 0.5f);
                     lift = 0.01f;
                     offsetX = (float)(grid->originX - halfX);
                     offsetZ = (float)(grid->originZ - halfZ);
@@ -136,12 +136,12 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                         int z;
                         for (z = lowZ; z <= highZ; z++) {
                             point = map->points + z * map->width + lowX;
-                            worldZ = ((z << level) + offsetZ) * scale.z;
+                            worldZ = ((float)(z << level) + offsetZ) * scale.z;
                             int mapX = firstMapX;
                             do {
                                 // Read with its sign, as retail does, although the member is unsigned.
                                 vertex->y = (short)point->height * scale.y + lift;
-                                vertex->x = (mapX + offsetX) * scale.x;
+                                vertex->x = ((float)mapX + offsetX) * scale.x;
                                 vertex->z = worldZ;
                                 mapX += step;
                                 vertex = ObjectAt<Vector>((char *)vertex + vertexSize);
@@ -218,8 +218,8 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
         sMapGrid *map = &grid->mip[0];
         lastX = map->width - 1;
         lastZ = map->height - 1;
-        lowX = FloatToInt(lastX * (invSizeX * (middle.x - grid->corners[0].x)));
-        lowZ = FloatToInt(lastZ * (invSizeZ * (middle.z - grid->corners[0].z)));
+        lowX = FloatToInt((float)lastX * (invSizeX * (middle.x - grid->corners[0].x)));
+        lowZ = FloatToInt((float)lastZ * (invSizeZ * (middle.z - grid->corners[0].z)));
         offsetX = (float)(grid->originX - halfX);
         offsetZ = (float)(grid->originZ - halfZ);
         if (lowX < 0)
@@ -231,9 +231,9 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
         if (lowZ > lastZ)
             lowZ = lastZ;
         point = map->points + lowZ * map->width + lowX;
-        worldZ = (lowZ + offsetZ) * scale.z;
+        worldZ = ((float)lowZ + offsetZ) * scale.z;
         result->y = (short)point->height * scale.y + lift;
-        result->x = (lowX + offsetX) * scale.x;
+        result->x = ((float)lowX + offsetX) * scale.x;
         result->z = worldZ;
     }
 }

@@ -188,8 +188,8 @@ int cCar::UpdateObject(float dt)
     if ((m_motionLock & 2) == 2) {
         m_f18c = 0.0f;
     } else {
-        float drive = control.GetDrivingButton(DRIVE_ACCELERATE) * -0.1f;
-        drive += control.GetDrivingButton(DRIVE_REVERSE) * 0.1f;
+        float drive = (float)control.GetDrivingButton(DRIVE_ACCELERATE) * -0.1f;
+        drive += (float)control.GetDrivingButton(DRIVE_REVERSE) * 0.1f;
         m_f18c += m_driveScale * m_driveLimit * drive;
         if (drive == 0.0f)
             m_f18c *= 0.75f;
@@ -202,7 +202,7 @@ int cCar::UpdateObject(float dt)
     if ((m_motionLock & 4) == 4)
         m_f194 = m_brakeScale;
     else
-        m_f194 = control.GetDrivingButton(DRIVE_BRAKE) * m_brakeScale;
+        m_f194 = (float)control.GetDrivingButton(DRIVE_BRAKE) * m_brakeScale;
     if (m_f194 != 0.0f)
         m_f18c = 0.0f;
 

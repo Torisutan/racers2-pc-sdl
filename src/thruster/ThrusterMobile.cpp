@@ -94,7 +94,7 @@ int cThrusterMobile::GetEffectPosition(Vector &position, const char *name)
             }
             buffer->Close(0);
             gpRenderer->GetMaterial((short)group->f4)->props.m_unknown44 = 2.0f;
-            position *= 1.0f / vertices;
+            position *= 1.0f / (float)vertices;
             return 1;
         }
     }

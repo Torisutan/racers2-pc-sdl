@@ -120,10 +120,10 @@ int VizSphereGeneric(Vector *v, int &numVerts, unsigned short *indices, int &num
     numVerts = 0;
     numIndices = 0;
     for (i = 0; i <= 8; i++) {
-        float lat = i * latStep;
+        float lat = (float)i * latStep;
         float r = (float)Sin(lat);
         for (j = 0; j < 16; j++) {
-            float lon = j * lonStep;
+            float lon = (float)j * lonStep;
             v[numVerts] = Vector((float)Sin(lon) * r, (float)-Cos(lat), (float)-Cos(lon) * r);
             numVerts++;
             if (numVerts > 144)

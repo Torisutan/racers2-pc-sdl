@@ -169,7 +169,7 @@ void LoadSplineMaterial(short &material, short &texture)
 void cSpline::MakeSectionVertices(int &idx, int seg) const
 {
     for (int i = 1; i <= 8; i++) {
-        float t = i * 0.125f;
+        float t = (float)i * 0.125f;
         Vector pos;
         Vector normal;
         Vector dir;

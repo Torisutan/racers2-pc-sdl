@@ -507,9 +507,9 @@ void Matrix::CreateReorientationMatrix(const Vector &from, const Vector &to)
 // entries with one full sine period: table[i] = sin(2 * pi * i / count).
 void InitSineTable(float *table, int count)
 {
-    float step = 1.0f / count;
+    float step = 1.0f / (float)count;
     for (int i = 0; i < count; i++) {
-        float a = step * (i * PI);   // OG: fild i; fmul pi; fmul step -- this association order
+        float a = step * ((float)i * PI);   // OG: fild i; fmul pi; fmul step -- this association order
         table[i] = (float)Sin(a + a);
     }
 }

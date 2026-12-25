@@ -192,7 +192,7 @@ int cWheel::UpdatePhysics()
     int contactAge = m_contactAge;
     if (m_partnerWheel && m_partnerWheel->m_grounded)
         contactAge = (contactAge + m_partnerWheel->m_contactAge) >> 1;
-    float frictionScale = contactAge / 10.0f;
+    float frictionScale = (float)contactAge / 10.0f;
     if (frictionScale > 1.0f)
         frictionScale = 1.0f;
     friction *= frictionScale;
