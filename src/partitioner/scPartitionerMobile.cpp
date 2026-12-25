@@ -163,7 +163,7 @@ scTestList::scTestList(int capacity, scInfoList *master)
 {
     this->capacity = capacity;
     cMemorySystem *sys = cMemorySystem::GetMemorySys();
-    nodes = (scNode32 *)sys->GetMemoryHigh(this->capacity << 3, "New scList32.");
+    nodes = (scNode32 *)sys->GetMemoryHigh(this->capacity * sizeof(scNode32), "New scList32.");
     head.next = 0xffff;
     sentinel = nodes + 0xffff;
     unique = 0;

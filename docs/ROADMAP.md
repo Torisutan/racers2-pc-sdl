@@ -34,7 +34,7 @@
 - [x] The files the game writes itself: saved games, display settings, recorded input, and those of the editors (cars, terrain heights)
 - [x] Bit fields in structures read from files (`sInitTerrain2`, `sPhysicalSurfaceProps`): big-endian compilers number the bits from
   the other end
-- [ ] Memory sizes of arrays of pointers
+- [x] Memory sizes of arrays of pointers: the lists of all objects and the steam particles had 4 bytes for each
 - [ ] Floats read as integers (`include/FloatBits.h`), other accesses through a pointer of the wrong type, unaligned reads
 - [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
 - [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed memory

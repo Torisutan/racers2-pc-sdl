@@ -277,7 +277,7 @@ void cObjectList::ReallocList(int count)
     if (cObjectList::StaticBuff != 0 || count != 0) {
         if (count == 0)
             count = cApplication::GetApp()->GetMaxcObjects();
-        int byteSize = count * 4;
+        int byteSize = count * (int)sizeof(cObject *);
         cObject **newList = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(byteSize, "Main Object List");
         cObject **src = cObjectList::MainpObjectList;
         for (int i = 0; i < (int)cObjectList::NumOfWorldObjects; i++)

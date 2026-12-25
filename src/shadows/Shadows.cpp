@@ -431,7 +431,7 @@ void cModel::ReadShadowInfo(cFile &f, unsigned tag, int size)
             ConvertFileInts(m_shadowInfo->m_faces, m_shadowInfo->m_numFaces * 3);
             m_shadowInfo->m_numEdges = ReadFileInt(f);
             ms = cMemorySystem::GetMemorySys();
-            m_shadowInfo->m_edges = ms->GetMemoryHigh(m_shadowInfo->m_numEdges * 0x24, "Shadow edge info");
+            m_shadowInfo->m_edges = ms->GetMemoryHigh(m_shadowInfo->m_numEdges * sizeof(sShadowEdge), "Shadow edge info");
             f.Read(m_shadowInfo->m_edges, m_shadowInfo->m_numEdges * 0x24, 1);
             sShadowEdge *edge = (sShadowEdge *)m_shadowInfo->m_edges;
             for (int i = 0; i < m_shadowInfo->m_numEdges; i++, edge++) {

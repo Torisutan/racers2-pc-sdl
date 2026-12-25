@@ -391,10 +391,10 @@ void cLegoBergRacer::ModeRunning(float dt)
         m_animMaster->SetManualParameters(0, 1.0f, 1.0f - m_runBlend, 0.0f);
     }
 
-    int buttons = *(int *)GetControlData(0);
-    if (buttons & 0x200) {
+    const cControlData *controls = GetControlData(0);
+    if (controls->GetDrivingButton(DRIVE_BRAKE)) {
         m_runScale -= m_RunScaleAddition * 3.0f;
-    } else if (buttons & 0x100) {
+    } else if (controls->GetDrivingButton(DRIVE_ACCELERATE)) {
         if (m_runScale < m_MaxRunScale) {
             float s = m_RunScaleAddition + m_runScale;
             m_runScale = s;
