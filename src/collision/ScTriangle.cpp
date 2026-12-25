@@ -375,10 +375,10 @@ inline int sTriBoxOverlapData::IsSeparated() const
 inline int sTriBoxOverlapData::SetPlaneAxis(const scOBox &box, const Vector &axis0, const Vector &axis1, const Vector &axis2,
                                             float x, float y, float z, float distance)
 {
-    float dot0 = TriangleFAbs(x * axis0.x + y * axis0.y + z * axis0.z);
+    float dot0 = TriangleFAbs(z * axis0.z + x * axis0.x + y * axis0.y);
     float dot1 = TriangleFAbs(x * axis1.x + y * axis1.y + z * axis1.z);
     float dot2 = TriangleFAbs(x * axis2.x + y * axis2.y + z * axis2.z);
-    boxRadius = box.m_halfExtent.x * dot0 + box.m_halfExtent.y * dot1 + box.m_halfExtent.z * dot2;
+    boxRadius = box.m_halfExtent.x * dot0 + box.m_halfExtent.z * dot2 + box.m_halfExtent.y * dot1;
     triMin = distance - (box.m_centre.x * x + box.m_centre.y * y + box.m_centre.z * z);
     if (TriangleFAbs(triMin) > boxRadius)
         return 1;
@@ -459,8 +459,8 @@ int scTriangle::FastOverlap(const scOBox &box, sTriBoxOverlapData *data) const
     if (data->SetBoxAxis(axis0, extentX, corner, dot01, dot02))
         return 0;
     data++;
-    float dot11 = axis1.x * e1x + axis1.y * e1y + axis1.z * e1z;
-    float dot12 = axis1.x * e2x + axis1.y * e2y + axis1.z * e2z;
+    float dot11 = axis1.z * e1z + axis1.y * e1y + axis1.x * e1x;
+    float dot12 = axis1.z * e2z + axis1.y * e2y + axis1.x * e2x;
     if (data->SetBoxAxis(axis1, extentY, corner, dot11, dot12))
         return 0;
     data++;
@@ -484,7 +484,7 @@ int scTriangle::FastOverlap(const scOBox &box, sTriBoxOverlapData *data) const
     data++;
     Vector edge3 = edge2;
     edge3 -= edge1;
-    float dot23 = TriangleFAbs(axis2.Dot(edge3));
+    float dot23 = TriangleFAbs(axis2.x * edge3.x + axis2.y * edge3.y + axis2.z * edge3.z);
     float dot13 = TriangleFAbs(axis1.Dot(edge3));
     if (data->SetEdgeAxis(axis0, edge3, extentY * dot23 + extentZ * dot13, corner, edge1))
         return 0;
@@ -497,7 +497,7 @@ int scTriangle::FastOverlap(const scOBox &box, sTriBoxOverlapData *data) const
     if (data->SetEdgeAxis(axis1, edge2, extentX * dot22 + extentZ * dot02, corner, edge1))
         return 0;
     data++;
-    float dot03 = TriangleFAbs(axis0.Dot(edge3));
+    float dot03 = TriangleFAbs(axis0.x * edge3.x + axis0.y * edge3.y + axis0.z * edge3.z);
     if (data->SetEdgeAxis(axis1, edge3, extentX * dot23 + extentZ * dot03, corner, edge1))
         return 0;
     data++;

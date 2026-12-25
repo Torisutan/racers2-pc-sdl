@@ -171,7 +171,7 @@ int scOBox::Intersect(scSphere &sphere, int reversed)
     Vector offset = sphere.centre;
     offset -= m_centre;
     for (int i = 0; i < 3; i++) {
-        float along = offset.Dot(axes[i]);
+        float along = offset.z * axes[i].z + offset.x * axes[i].x + offset.y * axes[i].y;
         distance[i] = along;
         float magnitude = OBoxFAbs(along);
         depth[i] = radius + extent[i] - magnitude;
@@ -283,7 +283,7 @@ int scOBox::Overlap(const scOBox &box, Vector &offset, Vector *axes, float *over
     float r01 = OBoxFAbs(B[1].DotProduct(A[0]));
     float r02 = OBoxFAbs(B[2].DotProduct(A[0]));
     *axes = A[0];
-    *overlaps = extentX + (boxX * r00 + boxY * r01 + boxZ * r02) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (boxZ * r02 + boxY * r01 + boxX * r00) + extentX - OBoxFAbs(offset.Dot(*axes));
     if (*overlaps < 0.0f)
         return 0;
     axes++;
@@ -292,7 +292,7 @@ int scOBox::Overlap(const scOBox &box, Vector &offset, Vector *axes, float *over
     float r11 = OBoxFAbs(B[1].DotProduct(A[1]));
     float r12 = OBoxFAbs(B[2].DotProduct(A[1]));
     *axes = A[1];
-    *overlaps = extentY + (boxX * r10 + boxY * r11 + boxZ * r12) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (boxZ * r12 + boxY * r11 + boxX * r10) + extentY - OBoxFAbs(offset.Dot(*axes));
     if (*overlaps < 0.0f)
         return 0;
     axes++;
@@ -301,25 +301,25 @@ int scOBox::Overlap(const scOBox &box, Vector &offset, Vector *axes, float *over
     float r21 = OBoxFAbs(B[1].DotProduct(A[2]));
     float r22 = OBoxFAbs(B[2].DotProduct(A[2]));
     *axes = A[2];
-    *overlaps = extentZ + (boxX * r20 + boxY * r21 + boxZ * r22) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (boxZ * r22 + boxY * r21 + boxX * r20) + extentZ - OBoxFAbs(offset.Dot(*axes));
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     *axes = B[0];
-    *overlaps = extentX * r00 + extentY * r10 + extentZ * r20 + boxX - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = extentX * r00 + extentZ * r20 + extentY * r10 + boxX - OBoxFAbs(offset.Dot(*axes));
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     *axes = B[1];
-    *overlaps = extentX * r01 + extentY * r11 + extentZ * r21 + boxY - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = extentX * r01 + extentZ * r21 + extentY * r11 + boxY - OBoxFAbs(offset.Dot(*axes));
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     *axes = B[2];
-    *overlaps = extentX * r02 + extentY * r12 + extentZ * r22 + boxZ - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = extentX * r02 + extentZ * r22 + extentY * r12 + boxZ - OBoxFAbs(offset.Dot(*axes));
     if (*overlaps < 0.0f)
         return 0;
     axes++;
@@ -349,31 +349,31 @@ int scOBox::Overlap(const scOBox &box, Vector &offset, Vector *axes, float *over
     axes++;
     overlaps++;
     axes->CrossProduct(B[1], A[1]);
-    *overlaps = (extentX * r21 + extentZ * r01) + (boxX * r12 + boxZ * r10) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (extentX * r21 + extentZ * r01) + (boxX * r12 + boxZ * r10) - OBoxFAbs(offset.y * axes->y + offset.x * axes->x + offset.z * axes->z);
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     axes->CrossProduct(B[1], A[2]);
-    *overlaps = (extentX * r11 + extentY * r01) + (boxX * r22 + boxZ * r20) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (extentX * r11 + extentY * r01) + (boxX * r22 + boxZ * r20) - OBoxFAbs(offset.y * axes->y + offset.x * axes->x + offset.z * axes->z);
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     axes->CrossProduct(B[2], A[0]);
-    *overlaps = (extentY * r22 + extentZ * r12) + (boxX * r01 + boxY * r00) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (extentY * r22 + extentZ * r12) + (boxX * r01 + boxY * r00) - OBoxFAbs(offset.y * axes->y + offset.x * axes->x + offset.z * axes->z);
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     axes->CrossProduct(B[2], A[1]);
-    *overlaps = (extentX * r22 + extentZ * r02) + (boxX * r11 + boxY * r10) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (extentX * r22 + extentZ * r02) + (boxX * r11 + boxY * r10) - OBoxFAbs(offset.y * axes->y + offset.x * axes->x + offset.z * axes->z);
     if (*overlaps < 0.0f)
         return 0;
     axes++;
     overlaps++;
     axes->CrossProduct(B[2], A[2]);
-    *overlaps = (extentX * r12 + extentY * r02) + (boxX * r21 + boxY * r20) - OBoxFAbs(offset.Dot(*axes));
+    *overlaps = (extentX * r12 + extentY * r02) + (boxX * r21 + boxY * r20) - OBoxFAbs(offset.y * axes->y + offset.x * axes->x + offset.z * axes->z);
     if (*overlaps < 0.0f)
         return 0;
     return 1;
@@ -393,7 +393,7 @@ int scOBox::FindMinBoxOverlap(const scOBox &box, Vector &offset, Vector &axis, f
     depth = 1000000.0f;
     float minLength = 1.0f;
     for (int i = 0; i < 15; i++) {
-        float lengthSquared = axes[i].GetLengthSquared();
+        float lengthSquared = axes[i].x * axes[i].x + axes[i].z * axes[i].z + axes[i].y * axes[i].y;
         if (lengthSquared >= 1.0e-7f) {
             float length = (float)sqrt(lengthSquared);
             overlaps[i] /= length;
@@ -416,12 +416,12 @@ int scOBox::FindMinBoxOverlap(const scOBox &box, Vector &offset, Vector &axis, f
 Vector scOBox::GetPmin() const
 {
     Vector extent;
-    extent.x = OBoxFAbs(m_axis[0].x) * m_halfExtent.x + OBoxFAbs(m_axis[1].x) * m_halfExtent.y +
-               OBoxFAbs(m_axis[2].x) * m_halfExtent.z;
-    extent.y = OBoxFAbs(m_axis[0].y) * m_halfExtent.x + OBoxFAbs(m_axis[1].y) * m_halfExtent.y +
-               OBoxFAbs(m_axis[2].y) * m_halfExtent.z;
-    extent.z = OBoxFAbs(m_axis[0].z) * m_halfExtent.x + OBoxFAbs(m_axis[1].z) * m_halfExtent.y +
-               OBoxFAbs(m_axis[2].z) * m_halfExtent.z;
+    extent.x = OBoxFAbs(m_axis[0].x) * m_halfExtent.x + OBoxFAbs(m_axis[2].x) * m_halfExtent.z +
+               OBoxFAbs(m_axis[1].x) * m_halfExtent.y;
+    extent.y = OBoxFAbs(m_axis[0].y) * m_halfExtent.x + OBoxFAbs(m_axis[2].y) * m_halfExtent.z +
+               OBoxFAbs(m_axis[1].y) * m_halfExtent.y;
+    extent.z = OBoxFAbs(m_axis[0].z) * m_halfExtent.x + OBoxFAbs(m_axis[2].z) * m_halfExtent.z +
+               OBoxFAbs(m_axis[1].z) * m_halfExtent.y;
     Vector corner = m_centre;
     corner.x -= extent.x;
     corner.y -= extent.y;
@@ -434,12 +434,12 @@ Vector scOBox::GetPmin() const
 Vector scOBox::GetPmax() const
 {
     Vector extent;
-    extent.x = OBoxFAbs(m_axis[0].x) * m_halfExtent.x + OBoxFAbs(m_axis[1].x) * m_halfExtent.y +
-               OBoxFAbs(m_axis[2].x) * m_halfExtent.z;
-    extent.y = OBoxFAbs(m_axis[0].y) * m_halfExtent.x + OBoxFAbs(m_axis[1].y) * m_halfExtent.y +
-               OBoxFAbs(m_axis[2].y) * m_halfExtent.z;
-    extent.z = OBoxFAbs(m_axis[0].z) * m_halfExtent.x + OBoxFAbs(m_axis[1].z) * m_halfExtent.y +
-               OBoxFAbs(m_axis[2].z) * m_halfExtent.z;
+    extent.x = OBoxFAbs(m_axis[0].x) * m_halfExtent.x + OBoxFAbs(m_axis[2].x) * m_halfExtent.z +
+               OBoxFAbs(m_axis[1].x) * m_halfExtent.y;
+    extent.y = OBoxFAbs(m_axis[0].y) * m_halfExtent.x + OBoxFAbs(m_axis[2].y) * m_halfExtent.z +
+               OBoxFAbs(m_axis[1].y) * m_halfExtent.y;
+    extent.z = OBoxFAbs(m_axis[0].z) * m_halfExtent.x + OBoxFAbs(m_axis[2].z) * m_halfExtent.z +
+               OBoxFAbs(m_axis[1].z) * m_halfExtent.y;
     Vector corner = m_centre;
     corner.x += extent.x;
     corner.y += extent.y;
@@ -545,7 +545,7 @@ int scOBox::Intersect(scOBox &box)
 void scOBox::GetBoundingSphere(scSphere &out) const
 {
     out.centre = m_centre;
-    out.radius = m_halfExtent.GetLength();
+    out.radius = SquareRoot(m_halfExtent.x * m_halfExtent.x + m_halfExtent.y * m_halfExtent.y + m_halfExtent.z * m_halfExtent.z);
 }
 
 // The component-wise accumulators of BuildBoundingBox, which hands them the corners by value (0x00506f09, 0x00506f31).
@@ -586,7 +586,7 @@ float scOBox::FindCollisionDepth(const Vector &point, const Vector &normal) cons
     int hit = 0;
     for (int i = 0; i < 3; i++) {
         Vector axis = *side;
-        if (axis.y * normal.y + axis.x * normal.x + axis.z * normal.z > 0.0f) {
+        if (axis.z * normal.z + axis.x * normal.x + axis.y * normal.y > 0.0f) {
             axis.x *= -1.0f;
             axis.y *= -1.0f;
             axis.z *= -1.0f;
@@ -595,9 +595,9 @@ float scOBox::FindCollisionDepth(const Vector &point, const Vector &normal) cons
         offset.x -= m_centre.x;
         offset.y -= m_centre.y;
         offset.z -= m_centre.z;
-        float speed = axis.y * normal.y + axis.x * normal.x + axis.z * normal.z;
+        float speed = axis.z * normal.z + axis.x * normal.x + axis.y * normal.y;
         if (speed <= -1e-6f) {
-            float distance = (-*extent - (offset.y * axis.y + offset.z * axis.z + offset.x * axis.x)) / speed;
+            float distance = (-*extent - (offset.z * axis.z + offset.y * axis.y + offset.x * axis.x)) / speed;
             if (distance < depth) {
                 depth = distance;
                 hit = 1;
@@ -674,7 +674,8 @@ int scEdge::ComputeDepthAndNormal(scOBox *box, cCollisionInfo *contact)
         contact->normal = v0->m_b;
         contact->normal += v1->m_b;
     }
-    float length = (float)sqrt(contact->normal.GetLengthSquared());
+    const Vector &sum = contact->normal;
+    float length = SquareRoot(sum.x * sum.x + sum.y * sum.y + sum.z * sum.z);
     if (length < 0.0001f)
         return 0;
     ScaleNormal(contact->normal, 1.0f / length);

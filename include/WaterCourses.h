@@ -52,6 +52,7 @@ struct sWaterCoursePoint {
     float  width;   // +0x10  blended like the position
 };
 
+float FpuPow(double base, int exponent);   // pow as the original computes it (Bezier.cpp)
 float Factorial(int n);   // 0x0050d860 (Bezier.cpp; no header of its own yet)
 
 struct sInitWaterCourse : sInitCObject {

@@ -571,7 +571,7 @@ float cSpline::GetPointAtDistance(Vector &out, float distance, int &section)
             distance -= m_length;
         else
             distance = m_length;
-    } else if (distance < 0.0f) {
+    } else if (!(distance >= 0.0f)) {   // NaN counts as less, see below
         if (m_closed)
             distance += m_length;
         else
@@ -584,7 +584,7 @@ float cSpline::GetPointAtDistance(Vector &out, float distance, int &section)
     int i = 0;
     if (!m_closed)
         sections--;
-    while (total <= distance) {
+    while (!(total > distance)) {   // NaN counts as less, see below
         start = total;
         total += m_sections[i].m_length;
         i++;
@@ -607,7 +607,7 @@ float cSpline::GetPointAtDistance(Vector &out, float distance, int &section)
             t = error * scale + t;
         } else {
             float newT;
-            if (error == lastError) {
+            if (!(error < lastError || error > lastError)) {   // NaN counts as equal
                 newT = (lastT + t) * 0.5f;
             } else {
                 float ratio = error / lastError;
@@ -616,7 +616,7 @@ float cSpline::GetPointAtDistance(Vector &out, float distance, int &section)
             lastT = t;
             t = newT;
         }
-        if (t < 0.0f)
+        if (!(t >= 0.0f))   // as in the original, where NaN (a section without length) counts as less, too
             t = 0.0f;
         else if (t > 1.0f)
             t = 1.0f;
@@ -712,10 +712,10 @@ void cSpline::GetNormal(Vector &out, int section, float t) const
     t2 *= t;
     float t3 = t2;
     t3 *= t;
-    float w0 = m_cubic->m_basis[0][0] + m_cubic->m_basis[0][1] * t + m_cubic->m_basis[0][2] * t2 + m_cubic->m_basis[0][3] * t3;
-    float w1 = m_cubic->m_basis[1][0] + m_cubic->m_basis[1][1] * t + m_cubic->m_basis[1][2] * t2 + m_cubic->m_basis[1][3] * t3;
-    float w2 = m_cubic->m_basis[2][0] + m_cubic->m_basis[2][1] * t + m_cubic->m_basis[2][2] * t2 + m_cubic->m_basis[2][3] * t3;
-    float w3 = m_cubic->m_basis[3][0] + m_cubic->m_basis[3][1] * t + m_cubic->m_basis[3][2] * t2 + m_cubic->m_basis[3][3] * t3;
+    float w0 = m_cubic->m_basis[0][3] * t3 + m_cubic->m_basis[0][2] * t2 + m_cubic->m_basis[0][1] * t + m_cubic->m_basis[0][0];
+    float w1 = m_cubic->m_basis[1][3] * t3 + m_cubic->m_basis[1][2] * t2 + m_cubic->m_basis[1][1] * t + m_cubic->m_basis[1][0];
+    float w2 = m_cubic->m_basis[2][3] * t3 + m_cubic->m_basis[2][2] * t2 + m_cubic->m_basis[2][1] * t + m_cubic->m_basis[2][0];
+    float w3 = m_cubic->m_basis[3][3] * t3 + m_cubic->m_basis[3][2] * t2 + m_cubic->m_basis[3][1] * t + m_cubic->m_basis[3][0];
     out = m_sections[previous].b;
     Scale(out, w0);
     AddScaled(out, m_sections[section].b, w1);
@@ -763,7 +763,7 @@ float cSpline::CalculateCurveLength(int section, float end, float start, int cac
         line = target;
         line -= origin;
         line *= end;
-        float length = line.GetLength();
+        float length = SquareRoot(line.x * line.x + line.z * line.z + line.y * line.y);
         if (cacheLength)
             m_sections[section].m_length = length;
         return length;
@@ -791,7 +791,7 @@ float cSpline::CalculateCurveLength(int section, float end, float start, int cac
             Vector step;
             step = point;
             step -= last;
-            float distance = step.GetLength();
+            float distance = SquareRoot(step.x * step.x + step.z * step.z + step.y * step.y);
             length += distance;
             last = point;
             if (inside) {

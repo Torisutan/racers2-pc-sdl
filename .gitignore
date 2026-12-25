@@ -7,3 +7,4 @@ CMakeUserPresets.json
 vcpkg_installed/
 *.map
 *.ilk
+__pycache__/

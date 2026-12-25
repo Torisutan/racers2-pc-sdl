@@ -82,7 +82,8 @@ void scAABBtree::Intersect(const Vector &origin, const Vector &direction, cColli
             int scale = branch->m_scale * 2;
             float step = 1.0f / scale;
             const unsigned short *child = &m_nodes[branch->m_node + 1];
-            Vector halfSize;
+            // The original leaves the axis that is not split unset, so its half size was whatever lay on the stack.
+            Vector halfSize = m_box.m_halfSize;
             FindBranchScale(step, halfSize);
             scBranch *top = StackSpace.Top();
             for (int bit = 1, n = m_numCorners; n > 0; corner++, bit <<= 1, n--) {

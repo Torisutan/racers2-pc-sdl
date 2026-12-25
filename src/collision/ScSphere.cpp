@@ -9,7 +9,7 @@ int scSphere::RayIntersect(const Vector &origin, const Vector &direction, cColli
 {
     Vector offset = origin;
     offset -= centre;
-    float a = direction.GetLengthSquared();
+    float a = direction.x * direction.x + direction.y * direction.y + direction.z * direction.z;
     // The same quadratic as FindCollisionDepth below, summed in the same order.
     float b = offset.z * direction.z;
     b += offset.x * direction.x;

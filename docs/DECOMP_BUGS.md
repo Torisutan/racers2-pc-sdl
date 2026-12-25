@@ -13,7 +13,7 @@ that the original game has too are in [BUGS.md](BUGS.md).
 
 ## Not byte-identical, so not proven
 
-The ledger does not list these maths, collision and physics functions as DONE. Whether they compute the same as the
+The ledger does not list these functions as DONE. Whether they compute the same as the
 retail exe has not been tested yet; no fault is known.
 
 | Address | File |
@@ -22,11 +22,14 @@ retail exe has not been tested yet; no fault is known.
 | 0x00444a00 | `src/car/LegoCar.cpp` |
 | 0x0044b3d0 | `src/car/LegoWheel.cpp` |
 | 0x004525b0 | `src/skeleton/WalkerSkeleton.cpp` |
-| 0x004a5910 | `src/maths/Maths.cpp` |
 | 0x004c95b0 | `src/terrain/TerrainGeneric.cpp` |
 | 0x004d7be0 | `src/collision/ScShell.cpp` |
-| 0x004f97f0, 0x004f9d50 | `src/collision/ScShape.cpp` |
-| 0x004fc050, 0x004fc1f0 | `src/collision/CollisionPhysics.cpp` |
-| 0x00505ae0 | `src/collision/ScOBBox.cpp` |
-| 0x00509d00 | `src/collision/ScAABBtreeAABBoxIntersection.cpp` |
-| 0x0050bc70, 0x0050cdb0 | `src/collision/ScTriangle.cpp` |
+
+The other nine of the fifteen (0x004a5910, 0x004f97f0, 0x004f9d50, 0x004fc050, 0x004fc1f0, 0x00505ae0, 0x00509d00,
+0x0050bc70, 0x0050cdb0) give the same results as the original's code, bit for bit, see `tools/retailtest`.
+
+## Order of additions
+
+The original adds with 24-bit precision on the FPU, so `a + b + c` depends on the order, and Visual C++ 6 chose a different one
+at nearly every place. The decomp has the same machine code there, but only because its source is compiled by that compiler. A
+current compiler follows the source. Where that changed results, the source here has the original's order.

@@ -4,7 +4,7 @@
 
 // pow as the original computes it: Visual C++ 6 uses the logarithm and power instructions of the FPU, and the game has the
 // FPU round every sum to 24 bits, also the two inside pow.
-static float FpuPow(double base, int exponent)
+float FpuPow(double base, int exponent)
 {
     if (exponent == 0)
         return 1.0f;
