@@ -174,12 +174,12 @@ set(LR2_SOURCES
     src/platform/sdl/File.cpp
     src/platform/sdl/Thread.cpp
     src/platform/sdl/Time.cpp
+    src/platform/sdl/Window.cpp
     src/timing/Timing.cpp
     src/overlay/Overlay.cpp
     src/platform/IniFile.cpp
     src/platform/CmdLine.cpp
     src/platform/CrashLog.cpp
-    src/platform/WindowUtil.cpp
     src/ai/AISystem.cpp
     src/localisation/LocalisationStrings.cpp
     src/control/ControlGeneric.cpp

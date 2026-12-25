@@ -1,0 +1,206 @@
+// Window.cpp -- PlatformWindow.h with SDL3. Port only.
+#include "PlatformWindow.h"
+#include <SDL3/SDL.h>
+#ifdef SDL_PLATFORM_WINDOWS
+#include <windows.h>
+#include <objbase.h>
+#define SDL_MAIN_NOIMPL
+#include <SDL3/SDL_main.h>      // SDL_RegisterApp
+#endif
+
+static SDL_Window *sWindow;
+
+int PlatformInitialise()
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    CoInitializeEx(0, COINIT_MULTITHREADED);      // for DirectSound and DirectPlay, before SDL chooses another mode
+#endif
+    return 1;
+}
+
+void PlatformShutdown()
+{
+    PlatformCloseWindow();
+    SDL_Quit();
+#ifdef SDL_PLATFORM_WINDOWS
+    CoUninitialize();
+#endif
+}
+
+// The mutex and the window class have the names of the original, so that the two also notice each other.
+int PlatformIsOnlyCopy(const char *id)
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    return CreateMutexA(0, FALSE, id) != 0 && GetLastError() != ERROR_ALREADY_EXISTS;
+#else
+    return 1;
+#endif
+}
+
+void PlatformShowOtherCopy(const char *id, const char *title)
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    HWND window = FindWindowA(id, title);
+    if (window) {
+        if (IsIconic(window))
+            ShowWindow(window, SW_RESTORE);
+        SetForegroundWindow(window);
+    }
+#endif
+}
+
+int PlatformOpenWindow(const sPlatformWindow &window)
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    SDL_RegisterApp(window.id, CS_HREDRAW | CS_VREDRAW, 0);
+#endif
+    SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
+    if (window.background) {
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+        SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO))
+        return 0;
+
+    int x = window.x ? window.x : SDL_WINDOWPOS_UNDEFINED;
+    int y = window.y ? window.y : SDL_WINDOWPOS_UNDEFINED;
+    int width = window.width;
+    int height = window.height;
+    if (window.fullScreen) {
+        SDL_Rect screen;
+        if (!SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &screen))
+            return 0;
+        x = screen.x, y = screen.y, width = screen.w, height = screen.h;
+    }
+    SDL_PropertiesID properties = SDL_CreateProperties();
+    SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, window.title);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER, x);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_Y_NUMBER, y);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
+    SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);      // DirectX 8 draws
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, window.fullScreen != 0);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, window.fullScreen != 0);
+    sWindow = SDL_CreateWindowWithProperties(properties);
+    SDL_DestroyProperties(properties);
+    if (sWindow == 0)
+        return 0;
+
+#ifdef SDL_PLATFORM_WINDOWS
+    HWND hwnd = (HWND)PlatformNativeWindow();
+    if (window.background)      // before it is shown, so that it never covers anything, and once more after
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
+    SDL_ShowWindow(sWindow);
+#ifdef SDL_PLATFORM_WINDOWS
+    if (window.background)
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+#endif
+    if (!window.background)
+        SDL_RaiseWindow(sWindow);
+    SDL_StartTextInput(sWindow);
+    return 1;
+}
+
+void PlatformCloseWindow()
+{
+    if (sWindow)
+        SDL_DestroyWindow(sWindow);
+    sWindow = 0;
+}
+
+void *PlatformNativeWindow()
+{
+    return sWindow ? SDL_GetPointerProperty(SDL_GetWindowProperties(sWindow), SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0) : 0;
+}
+
+void PlatformWindowSize(int &width, int &height)
+{
+    if (sWindow == 0 || !SDL_GetWindowSizeInPixels(sWindow, &width, &height))
+        width = height = 0;
+}
+
+int PlatformWindowInFront()
+{
+    SDL_WindowFlags flags = sWindow ? SDL_GetWindowFlags(sWindow) : 0;
+    return (flags & SDL_WINDOW_INPUT_FOCUS) != 0 && (flags & SDL_WINDOW_MINIMIZED) == 0;
+}
+
+void PlatformShowCursor(int show)
+{
+    if (show)
+        SDL_ShowCursor();
+    else
+        SDL_HideCursor();
+}
+
+ePlatformEvent PlatformNextEvent(unsigned int &character)
+{
+    static char text[256];           // what is left of the last text event
+    static const char *next = text;
+    if (*next) {
+        character = SDL_StepUTF8(&next, 0);
+        return EVENT_CHARACTER;
+    }
+
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+        case SDL_EVENT_QUIT:
+        case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+            return EVENT_QUIT;
+        case SDL_EVENT_TEXT_INPUT:
+            SDL_strlcpy(text, event.text.text, sizeof(text));
+            next = text;
+            if (*next == 0)
+                break;
+            character = SDL_StepUTF8(&next, 0);
+            return EVENT_CHARACTER;
+        case SDL_EVENT_KEY_DOWN:
+            switch (event.key.key) {
+            case SDLK_BACKSPACE: character = 8; return EVENT_CHARACTER;
+            case SDLK_TAB: character = 9; return EVENT_CHARACTER;
+            case SDLK_RETURN:
+            case SDLK_KP_ENTER: character = 13; return EVENT_CHARACTER;
+            case SDLK_ESCAPE: character = 27; return EVENT_CHARACTER;
+            case SDLK_F10:
+                if (!event.key.repeat)
+                    return EVENT_PHOTO;
+                break;
+            }
+            break;
+        }
+    }
+    return EVENT_NONE;
+}
+
+void PlatformShowError(const char *title, const char *text)
+{
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, sWindow);
+}
+
+int PlatformKeyboardLanguage(char language[3], char country[3])
+{
+    language[0] = country[0] = 0;
+#ifdef SDL_PLATFORM_WINDOWS
+    char name[KL_NAMELENGTH];                     // eight hexadecimal digits, the last four are the language
+    if (!GetKeyboardLayoutNameA(name))
+        return 0;
+    LCID locale = MAKELCID(SDL_strtoul(name, 0, 16) & 0xffff, SORT_DEFAULT);
+    char text[16];
+    if (GetLocaleInfoA(locale, LOCALE_SISO639LANGNAME, text, sizeof(text)) == 3)      // with the 0 at the end
+        SDL_strlcpy(language, text, 3);
+    if (GetLocaleInfoA(locale, LOCALE_SISO3166CTRYNAME, text, sizeof(text)) == 3)
+        SDL_strlcpy(country, text, 3);
+#else
+    SDL_Locale **locales = SDL_GetPreferredLocales(0);
+    if (locales && locales[0]) {
+        SDL_strlcpy(language, locales[0]->language, 3);
+        if (locales[0]->country)
+            SDL_strlcpy(country, locales[0]->country, 3);
+    }
+    SDL_free(locales);
+#endif
+    return language[0] != 0;
+}

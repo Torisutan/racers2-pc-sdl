@@ -221,7 +221,6 @@ void *operator new(unsigned int n);   // 0x004a4190 (the OG's only allocator; 10
 #include "StoryControl.h"   // cStoryManager (gTheGameManager.m_storyMgr @0x00554484, +0x8c)
 #include "LegoRacer.h"
 #include "CheckPoint.h"
-#include <windows.h>   // GetDriveTypeA (KERNEL32), GetKeyboardLayoutNameA (USER32) -- the real SDK declarations
 #include "Camera.h"
 
 // Manager singletons (declared-only cross-TU views; masked relocs). UnloadTextures =
@@ -276,8 +275,9 @@ void *operator new(unsigned int n);   // 0x004a4190 (the OG's only allocator; 10
 #include "ReverbArea.h"
 
 #include "PlayMovie.h"   // cVideoInterface
-#include "WindowsInfo.h"
+#include "GameMain.h"         // gExitRequested
 #include "PlatformFile.h"
+#include "PlatformWindow.h"
 
 // cSecondaryManager::cSecondaryManager(sInitSecondaryManager*)  (OG 0x00426f20, 0x13d bytes; PS2 0x002a0e20) -- the
 // front-end manager starts in state 9 with every pool handle free (-1), every pointer and table cleared, the
@@ -2008,7 +2008,7 @@ cLegoRacer *cSecondaryManager::InformRaceHasFinished()
 
 // cSecondaryManager::RequestExitGame() — OG FUN_0042a860 [MEDIUM: bare exit-flag setter, read by
 // the app/main-loop; map's only matching method].
-void cSecondaryManager::RequestExitGame() { gWindowsInfo.exitRequested = 1; }
+void cSecondaryManager::RequestExitGame() { gExitRequested = 1; }
 
 // cSecondaryManager::FindAndStoreAvailableScreenReses()  (OG 0x0042a870, 0x245; PS2 0x002a7670) -- build the
 // options menu's screen-resolution table (+0x264, 50 entries, count +0x4bc): every 16/32-bit display mode the
@@ -2112,60 +2112,21 @@ void cSecondaryManager::ResetCameraViewport()
 // ===== cSecondaryManager::FindKeyboardLayoutType ======================================================
 
 // cSecondaryManager::FindKeyboardLayoutType()  (OG 0x0042ab00, 0x132 bytes; PS2 0x002a7a50 is a stub) -- pick the
-// column of the key-label table from the active Windows keyboard layout: parse its 8-hex-digit name and map the
-// primary language; anything unparsable or unknown keeps the default (2, UK English).
+// column of the key-label table from the language of the keyboard; an unknown one gets the default (2, UK English).
 void cSecondaryManager::FindKeyboardLayoutType()
 {
-    char name[KL_NAMELENGTH];
+    static const struct { char language[3]; int layout; } layouts[] = {
+        { "da", 0 }, { "nl", 1 }, { "en", 2 }, { "fr", 4 }, { "de", 5 }, { "el", 5 }, { "it", 6 },
+        { "ca", 7 }, { "es", 7 }, { "eu", 7 }, { "sv", 8 }
+    };
+    char language[3], country[3];
     m_keyboardLayout = 2;
-    if (!GetKeyboardLayoutName(name))
+    if (!PlatformKeyboardLanguage(language, country))
         return;
-    int id = 0;
-    char *p = name;
-    for (int i = 0; i < 8; i++, p++) {
-        char c = *p;
-        int digit;
-        if (c >= '0' && c <= '9')
-            digit = c - '0';
-        else if (c >= 'a' && c <= 'f')
-            digit = c - 'a' + 10;
-        else if (c >= 'A' && c <= 'F')
-            digit = c - 'A' + 10;
-        else
-            return;
-        id = id * 16 + digit;
-    }
-    switch (id & 0x3ff) {
-    case LANG_ENGLISH:
-        m_keyboardLayout = ((id & 0xfc00) == (SUBLANG_ENGLISH_US << 10)) ? 3 : 2;
-        return;
-    case LANG_DANISH:
-        m_keyboardLayout = 0;
-        return;
-    case LANG_DUTCH:
-        m_keyboardLayout = 1;
-        return;
-    case LANG_FRENCH:
-        m_keyboardLayout = 4;
-        return;
-    case LANG_GERMAN:
-    case LANG_GREEK:
-        m_keyboardLayout = 5;
-        return;
-    case LANG_ITALIAN:
-        m_keyboardLayout = 6;
-        return;
-    case LANG_CATALAN:
-    case LANG_SPANISH:
-    case LANG_BASQUE:
-        m_keyboardLayout = 7;
-        return;
-    case LANG_SWEDISH:
-        m_keyboardLayout = 8;
-        return;
-    default:
-        m_keyboardLayout = 2;
-        return;
-    }
+    for (int i = 0; i < (int)(sizeof(layouts) / sizeof(layouts[0])); i++)
+        if (strcmp(language, layouts[i].language) == 0)
+            m_keyboardLayout = layouts[i].layout;
+    if (strcmp(language, "en") == 0 && strcmp(country, "US") == 0)
+        m_keyboardLayout = 3;
 }
 

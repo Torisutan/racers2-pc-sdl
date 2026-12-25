@@ -9,9 +9,8 @@
 #include "File.h"
 #include "Camera.h"        // g_screenSize
 #include "PS2Renderer.h"
-#include "WindowsInfo.h"
 #include "PlatformFile.h"
-#include "WindowUtil.h"
+#include "PlatformWindow.h"
 #include "MathsConstants.h"
 
 sDirectoryName gScreenshotDirectory;
@@ -24,9 +23,7 @@ void SetScreenshotDirectory(const sDirectoryName &directory)
     gScreenshotDirectorySet = 1;
 }
 
-// OG 0x004bb210, 0x423 (PC only) -- save what the window shows as the next free \\PhotoNNN.bmp. The names of the locals are
-// [inferred]. The client size is read into locals: retail loads the width before the border's division and the height after
-// it, and keeps the height in its register over both of its uses (0x004bb2aa, 0x004bb2c2, 0x004bb2d2).
+// OG 0x004bb210, 0x423 (PC only) -- save what the window shows as the next free \\PhotoNNN.bmp.
 void SaveScreenshot()
 {
     IDirect3DSurface8 *surface = 0;
@@ -38,37 +35,18 @@ void SaveScreenshot()
         gMDRenderer.pDevice->CreateImageSurface(screenWidth, screenHeight, D3DFMT_A8R8G8B8, &surface);
         gMDRenderer.pDevice->GetFrontBuffer(surface);
 
-        int windowWidth, windowHeight;
-        int left, top, right, bottom;
-        RECT rect;
+        // The picture of the window on the screen. The original worked its place out from the width of the borders.
+        int width, height;
+        POINT corner = { 0, 0 };
         if (!g_screenSize->fullScreen) {
-            RECT client;
-            GetClientRect(gWindowsInfo.viewHwnd, &client);
-            windowWidth = Window_GetWidth(gWindowsInfo.viewHwnd);
-            windowHeight = Window_GetHeight(gWindowsInfo.viewHwnd);
-            int clientWidth = client.right;     // [inferred, known only from the bytes]
-            int border = (LOWORD(windowWidth) - clientWidth) / 2;
-            int clientHeight = client.bottom;   // [inferred, known only from the bytes]
-            top = LOWORD(windowHeight) - clientHeight - border;
-            left = border;
-            right = clientWidth - border;
-            bottom = top + clientHeight;
-            rect.left = LOWORD(Window_GetLeft(gWindowsInfo.viewHwnd)) + client.left;
-            rect.right = LOWORD(Window_GetLeft(gWindowsInfo.viewHwnd)) + client.right;
-            rect.bottom = LOWORD(Window_GetTop(gWindowsInfo.viewHwnd)) + client.bottom;
-            rect.top = LOWORD(Window_GetTop(gWindowsInfo.viewHwnd)) + client.top;
+            PlatformWindowSize(width, height);
+            ClientToScreen((HWND)PlatformNativeWindow(), &corner);
         } else {
-            windowWidth = g_screenSize->w;
-            windowHeight = g_screenSize->h;
-            top = 0;
-            bottom = LOWORD(windowHeight);
-            left = 0;
-            right = LOWORD(windowWidth);
-            rect.left = 0;
-            rect.right = LOWORD(windowWidth);
-            rect.bottom = LOWORD(windowHeight);
-            rect.top = 0;
+            width = g_screenSize->w;
+            height = g_screenSize->h;
         }
+        const int left = 0, top = 0, right = width, bottom = height;      // within what is locked
+        RECT rect = { corner.x, corner.y, corner.x + width, corner.y + height };
 
         D3DLOCKED_RECT locked;
         if (FAILED(surface->LockRect(&locked, &rect, D3DLOCK_READONLY))) {

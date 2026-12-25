@@ -14,25 +14,18 @@
 #pragma intrinsic(strlen)
 
 #include <stdio.h>
+#include <stdlib.h>
+#include "PlatformWindow.h"
 
 int gLogInited;   // 0x0058b138
 extern "C" void __break(void);                                     // FUN_004e7b80 (int 3 abort)
-
-// MessageBoxA via the import table (CALL dword ptr [__imp__MessageBoxA]).
-extern "C" __declspec(dllimport) int __stdcall
-MessageBoxA(void *hWnd, const char *text, const char *caption, unsigned type);
-int gMsgBoxResult;   // _DAT_006843b0 -- set to (user clicked OK)
-
-// GlobalAlloc via the import table, same FF/15 representation as MessageBoxA above.
-extern "C" __declspec(dllimport) void *__stdcall
-GlobalAlloc(unsigned uFlags, unsigned dwBytes);
 
 // GetSystemMemory  (OG 0x004e7b90, 0x1f bytes, 14 instructions; PS2 GetSystemMemory(unsigned int,
 // unsigned int) at 0x00202610 size 0x40 -- LR2.MAP:13549, compiland "Debug Helper.cpp", and the
 // (func,global) entry at LR2.MAP:7933). Aligned allocator: allocate size+align, then round the
 // RETURNED POINTER up to a VARIABLE alignment -- that is what distinguishes it from
 // cMemorySystem::GetMemory and ::GetMemoryHigh, which round the SIZE by a fixed 16.
-// PS2 uses malloc; PC uses GlobalAlloc(0x40 = GMEM_ZEROINIT). That substitution is the ONLY platform
+// PS2 uses malloc; PC used GlobalAlloc(0x40 = GMEM_ZEROINIT). That substitution is the ONLY platform
 // difference in the body. __cdecl: the body ends in a bare `ret` and the oracle name carries no class
 // qualifier, so the two arguments read off [esp+4] and [esp+0xc] are the arity evidence (a bare ret is
 // correct for every __cdecl arity, so it neither proves nor contradicts arity 2).
@@ -42,15 +35,15 @@ GlobalAlloc(unsigned uFlags, unsigned dwBytes);
 // is why it is co-located in this TU rather than next to the memory system.
 void *GetSystemMemory(unsigned size, unsigned align)
 {
-    void *p = GlobalAlloc(0x40, size + align);
-    return (void *)(((unsigned)p + align - 1) & ~(align - 1));
+    void *p = calloc(1, size + align);
+    return p ? (void *)(((size_t)p + align - 1) & ~(size_t)(align - 1)) : 0;
 }
 // ShowFatalMessageBox  (OG FUN_004e7b50, 0x004e7b50, 0x23 bytes)  [name inferred: PC-only, no PS2
 // twin]. Physically lives in the 0x4e7bxx runtime-helpers object, not Debug Handling.cpp; co-located
-// here as it is Fatal's dialog. Pop a system-modal "Error" box; record whether OK (result==1).
+// here as it is Fatal's dialog. Pop an "Error" box.
 void ShowFatalMessageBox(const char *msg)
 {
-    gMsgBoxResult = (MessageBoxA(0, msg, "Error", 0x11041) == 1);
+    PlatformShowError("Error", msg);
 }
 
 #include "Application.h"   // cApplication::GetApp() -> DisplayStringToWindow(char*) (slot 34)

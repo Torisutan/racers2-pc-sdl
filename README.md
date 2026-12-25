@@ -60,6 +60,7 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 ## Tests
 
 - `tools/mathtest`: maths functions against the original source built with Visual C++ 6
+- `tools/platformtest`: files, threads, time and settings of the platform layer (`include/Platform*.h`), also on Linux
 - `tools/retailtest`: collision and physics against the code in the retail exe
 - Whole races: `tools/run.ps1` with `-Steps 300,1000 -GameArgs /windowed,/demo,0,/seed,5,/fast,10,/statehash,a.txt` runs a demo race in
   the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step

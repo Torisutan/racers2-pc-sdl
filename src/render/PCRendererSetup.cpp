@@ -49,7 +49,7 @@ RND_AT(tssShadow, 0xc7624);   RND_AT(field_c7a2c, 0xc7a2c); RND_AT(field_c7eec, 
 #undef RND_AT
 
 #include "Camera.h"   // g_screenSize @0x0065307c -- the display-settings block
-#include "WindowsInfo.h"
+#include "PlatformWindow.h"
 sScreenSize *g_screenSize = 0;   // 0x0065307c
 #include "RenderQuad.h"   // cPolygon and its records
 
@@ -736,8 +736,8 @@ cRenderer *gpRenderer = &gMDRenderer;         // 0x00549dfc
 #include "TGAReader.h"   // cBitmap -- the white 4 x 4 texture
 
 #include "FPUControl.h"   // FPUSaveState / FPUSetLowPrecisionMode / FPURestoreState
-#include "WindowsInfo.h"
-#include "WindowUtil.h"
+#include "GameMain.h"         // APPLICATION_ID
+#include "PlatformWindow.h"
 #include "CmdLine.h"
 
 // [inferred names] The last member of sScreenSize and two of its inlines. They stand here because one more member or
@@ -808,7 +808,6 @@ int cPS2Renderer::Initialise()
     field_81c = memory.dwTotalPhys;
 
     g_screenSize = new sScreenSettings;
-    strcpy(gWindowsInfo.title, cApplication::GetApp()->GetAppName());
 
     if (CmdLine_HasArg("/width"))
         Width = CmdLine_GetArgInt("/width");
@@ -833,9 +832,21 @@ int cPS2Renderer::Initialise()
     cApplication::GetApp()->RenderingOptions();
 
     vertexBufferUsage = g_screenSize->writeOnlyVBs == 1 ? D3DUSAGE_WRITEONLY : 0;
-    CreateMainWindow(gWindowsInfo.windowProcedure);
+    sPlatformWindow window = {};
+    window.id = APPLICATION_ID;
+    window.title = cApplication::GetApp()->GetAppName();
+    if (CmdLine_HasArg("/windowx"))
+        window.x = CmdLine_GetArgInt("/windowx");
+    if (CmdLine_HasArg("/windowy"))
+        window.y = CmdLine_GetArgInt("/windowy");
+    window.width = Width;
+    window.height = Height;
+    window.fullScreen = windowed == 0;
+    window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
+    if (!PlatformOpenWindow(window))
+        return 0;
     if (windowed == 0)
-        ShowCursor(FALSE);
+        PlatformShowCursor(0);
     FPUSaveState();
     FPUSetLowPrecisionMode();
 
@@ -863,12 +874,12 @@ int cPS2Renderer::Initialise()
         BPP = GetFormatBitDepth(mode.Format);
         Hz = mode.RefreshRate;
         FindDisplayMode(&Width, &Height, &BPP, &Hz);
-        RECT area;
-        GetClientRect(gWindowsInfo.viewHwnd, &area);
-        displayMode.Width = area.right;
-        displayMode.Height = area.bottom;
+        int areaWidth, areaHeight;
+        PlatformWindowSize(areaWidth, areaHeight);
+        displayMode.Width = areaWidth;
+        displayMode.Height = areaHeight;
         if (cApplication::GetApp()->IsEditor() == 0)
-            SetScreenMode(g_screenSize, area.right, area.bottom, BPP, 0);
+            SetScreenMode(g_screenSize, areaWidth, areaHeight, BPP, 0);
         pCurObject->adapter = 0;
     } else if (FindDisplayMode(&Width, &Height, &BPP, &Hz) != 1) {
         Hz = 0;
@@ -892,7 +903,7 @@ int cPS2Renderer::Initialise()
     fmemclear(&presentParameters, sizeof(presentParameters));
     presentParameters.Windowed = windowed;
     presentParameters.EnableAutoDepthStencil = TRUE;
-    presentParameters.hDeviceWindow = gWindowsInfo.viewHwnd;
+    presentParameters.hDeviceWindow = (HWND)PlatformNativeWindow();
     presentParameters.SwapEffect = D3DSWAPEFFECT_DISCARD;
     presentParameters.MultiSampleType = D3DMULTISAMPLE_NONE;
     presentParameters.BackBufferWidth = displayMode.Width;
@@ -903,7 +914,7 @@ int cPS2Renderer::Initialise()
     if (windowed == 1) {
         field_7f4 = 0;
         presentParameters.BackBufferCount = 1;
-        g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, gWindowsInfo.viewHwnd, field_7f0, &presentParameters, &pDevice);
+        g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, (HWND)PlatformNativeWindow(), field_7f0, &presentParameters, &pDevice);
         if (g_hr != D3D_OK)
             return 0;
     } else {
@@ -922,7 +933,7 @@ int cPS2Renderer::Initialise()
             presentParameters.BackBufferCount = 2;
         else
             presentParameters.BackBufferCount = 1;
-        g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, gWindowsInfo.viewHwnd, field_7f0, &presentParameters, &pDevice);
+        g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, (HWND)PlatformNativeWindow(), field_7f0, &presentParameters, &pDevice);
         if (g_hr != D3D_OK) {
             // The mode did not work: fall back to 640 x 480 in 16 bits.
             Width = 640;
@@ -934,7 +945,7 @@ int cPS2Renderer::Initialise()
             presentParameters.BackBufferWidth = displayMode.Width;
             presentParameters.BackBufferHeight = displayMode.Height;
             presentParameters.BackBufferFormat = displayMode.Format;
-            g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, gWindowsInfo.viewHwnd, field_7f0, &presentParameters, &pDevice);
+            g_hr = pD3D->CreateDevice(pCurObject->adapter, D3DDEVTYPE_HAL, (HWND)PlatformNativeWindow(), field_7f0, &presentParameters, &pDevice);
             if (g_hr != D3D_OK)
                 return 0;
         }

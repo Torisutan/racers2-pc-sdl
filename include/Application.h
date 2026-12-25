@@ -30,6 +30,8 @@ struct cApplication {
     // i.e. the base ctor's member inits inlined ahead of the derived part.
     cApplication() : m_graphicsSettings(0x280, 0x1e0, 0x20), m_drawOverdrawMap(0) {}
 
+    // The slots keep their order, also those only the original's main loop used (5 to 9, 15, 16): in tools/retailtest the
+    // original's code calls them.
     virtual void LoadConfigFile() {}                                  // slot 0
     virtual void SaveConfigFile() {}                                  // slot 1
     virtual ~cApplication() {}                                        // slot 2  (??_G 0x0049a6b0)
@@ -44,7 +46,7 @@ struct cApplication {
     virtual const char *GetAppName() const;                           // slot 11
     virtual int  DrawLines() const { return 0; }                      // slot 12
     virtual int  DrawOverdrawMap() const { return 0; }                // slot 13
-    virtual int  WindowProcessor(unsigned int, unsigned int, unsigned int, unsigned int) const;  // slot 14
+    virtual void CharacterTyped(unsigned int character) const {}      // slot 14, the original's WindowProcessor
     virtual int  GetMainIconHandle() const { return 0; }              // slot 15
     virtual int  GetMainKeyboardAccelerators() const { return 0; }   // slot 16
     virtual void PerformPreEngineInit() const {}                      // slot 17

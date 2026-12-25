@@ -10,7 +10,7 @@
 
 #include "DirectInput.h"
 #include "CmdLine.h"
-#include "WindowsInfo.h"
+#include "PlatformWindow.h"
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "InputManager.h"   // g_inputManager @0x00549e80 (the shared singleton)
 #include "MathsConstants.h"
@@ -127,10 +127,10 @@ int cInputManager::Initialise()
     // tree already carries unresolved (its sibling __imp__SetForegroundWindow@4 is one of them), which
     // is how imports are accounted here -- see docs/ai/imports.md.
     if (!CmdLine_HasArg((char *)"/background"))
-        SetActiveWindow(gWindowsInfo.hwnd);
+        SetActiveWindow((HWND)PlatformNativeWindow());
 
     IDirectInput8 **ppdi = &di;
-    gInputLastHR = DirectInput8Create(gWindowsInfo.instance, 0x800,
+    gInputLastHR = DirectInput8Create(GetModuleHandle(0), 0x800,
                                       IID_IDirectInput8A, (void **)ppdi, 0);
     if (gInputLastHR != 0)
         return 0;
@@ -140,7 +140,7 @@ int cInputManager::Initialise()
     gInputLastHR = (*ppdi)->CreateDevice(GUID_SysKeyboard, &localDev, 0);
     keyboard->diDevice = localDev;
     CheckHR(localDev, gInputLastHR, "CreateDevice");
-    gInputLastHR = keyboard->diDevice->SetCooperativeLevel(gWindowsInfo.hwnd, 6);
+    gInputLastHR = keyboard->diDevice->SetCooperativeLevel((HWND)PlatformNativeWindow(), 6);
     CheckHR(localDev, gInputLastHR, "IDirectInputDevice8_SetCooperativeLevel");
     gInputLastHR = keyboard->diDevice->SetDataFormat(&c_dfDIKeyboard);
     CheckHR(localDev, gInputLastHR, "IDirectInputDevice8_SetDataFormat");
@@ -151,7 +151,7 @@ int cInputManager::Initialise()
     gInputLastHR = (*ppdi)->CreateDevice(GUID_SysMouse, &localDev, 0);
     mouse->diDevice = localDev;
     CheckHR(localDev, gInputLastHR, "SetDeviceObject");
-    gInputLastHR = mouse->diDevice->SetCooperativeLevel(gWindowsInfo.hwnd, 6);
+    gInputLastHR = mouse->diDevice->SetCooperativeLevel((HWND)PlatformNativeWindow(), 6);
     CheckHR(localDev, gInputLastHR, "IDirectInputDevice8_SetCooperativeLevel");
     gInputLastHR = mouse->diDevice->SetDataFormat(&c_dfDIMouse);
     CheckHR(localDev, gInputLastHR, "IDirectInputDevice8_SetDataFormat");

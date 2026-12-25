@@ -1,47 +1,70 @@
 // CmdLine.cpp -- PC-only command-line argument parsing (LR2, PC).
-#include "WindowsInfo.h"
 #include "CmdLine.h"
 // Cluster 0x004b49e0-0x004b4b30, adjacent to the WindowUtil helpers (likely the same "PC/Windows
 // Specific.cpp" platform .obj; grouped by concern here). No PS2 oracle -> descriptive LOCAL names +
-// TODO owner. The process command line is cached at gWindowsInfo.commandLine. Backend base.
+// TODO owner. The original kept the command line as Windows passes it, in lower case; the port puts it together again.
 
+#include <ctype.h>
 #include <string.h>
-extern "C" char *strlwr(char *s);                     // 0x0052e00a (CRT)
+#include <stdlib.h>
 
+static char *gCommandLine = (char *)"";      // in lower case
+
+// Port. An argument with a space in it gets its quotes back.
+void CmdLine_Set(int argc, char **argv)
+{
+    size_t size = 1;
+    int i;
+    for (i = 1; i < argc; i++)
+        size += strlen(argv[i]) + 3;
+    char *out = (char *)malloc(size);
+    if (out == 0)
+        return;
+    gCommandLine = out;
+    for (i = 1; i < argc; i++) {
+        bool quoted = argv[i][0] == 0 || strchr(argv[i], ' ') != 0;
+        if (i > 1)
+            *out++ = ' ';
+        if (quoted)
+            *out++ = '"';
+        for (const char *p = argv[i]; *p; p++)
+            *out++ = (char)(*p >= 'A' && *p <= 'Z' ? *p + 32 : *p);
+        if (quoted)
+            *out++ = '"';
+    }
+    *out = 0;
+}
 
 // FUN_004b49e0 -- case-insensitive substring search: find `needle` in `haystack`, returning a pointer
-// into the ORIGINAL haystack (the search itself runs on lower-cased 256-byte copies).
+// into the haystack. The original searched lower-cased copies of 256 bytes.
 char *CmdLine_FindArg(char *haystack, char *needle)
 {
-    char a[256];
-    char b[256];
-    strncpy(a, haystack, 256);
-    strncpy(b, needle, 256);
-    strlwr(a);
-    strlwr(b);
-    char *hit = strstr(a, b);
-    if (hit == 0)
-        return 0;
-    return haystack + (hit - a);
+    for (;; haystack++) {
+        int i = 0;
+        while (needle[i] && tolower((unsigned char)haystack[i]) == tolower((unsigned char)needle[i]))
+            i++;
+        if (needle[i] == 0)
+            return haystack;
+        if (*haystack == 0)
+            return 0;
+    }
 }
 
 // FUN_004b4a60 -- is `arg` present on the process command line?
 int CmdLine_HasArg(char *arg)
 {
-    return CmdLine_FindArg(gWindowsInfo.commandLine, arg) != 0;
+    return CmdLine_FindArg(gCommandLine, arg) != 0;
 }
-
-extern "C" long atol(const char *s);                  // 0x0051a19b (CRT)
 
 // FUN_004b4a80 -- read the value that follows `arg` on the command line into `out` (max outsize-1
 // chars + NUL). Skips one leading space, honours a single pair of double-quotes (so a quoted value may
 // contain spaces), and stops at the first unquoted space/quote or the end of the command line.
 int CmdLine_GetArgValue(char *arg, char *out, int outsize)
 {
-    char *end = gWindowsInfo.commandLine + strlen(gWindowsInfo.commandLine);
+    char *end = gCommandLine + strlen(gCommandLine);
     int i = 0;
     int quoted = 0;
-    char *p = CmdLine_FindArg(gWindowsInfo.commandLine, arg);
+    char *p = CmdLine_FindArg(gCommandLine, arg);
     if (p == 0)
         return 0;
     p += strlen(arg);

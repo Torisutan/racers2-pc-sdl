@@ -21,6 +21,13 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | File that another program holds | Waits for ever until it is free | Gives up after two seconds, as if the file were missing | no |
 | Folder for saved games | Documents, by a path in the system's code page | The same folder, by a path in UTF-8; the game's folder if the path is too long (the original wrote past the end of its buffer) | no |
 | Settings | Language in the registry; rendering options in the registry, read only when `/options` opened their dialog | `settings.ini` in the folder for saved games, read at every start; no dialog. What the registry holds is not taken over | no |
+| Picture in a window | The window with its borders is as large as the screen mode, so the picture is smaller (620x437 of 640x480) | The picture has the full size | no |
+| Window with a scaled desktop (125 % and so on) | Enlarged and blurred by Windows | Not enlarged | no |
+| F10 (photo) | Also when another program has the focus | Only with the focus | no |
+| Error messages | Stay in front of all windows | Ordinary message box | no |
+| Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
+| Command line | The first 256 characters are searched | All of it | no |
+| End of a CD track | Starts the track again | Left out: music comes from files, retail does not play it from the CD either | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
 ## Fixed bugs of the original

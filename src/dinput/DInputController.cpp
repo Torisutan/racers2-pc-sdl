@@ -12,7 +12,7 @@
 
 #include "DirectInput.h"
 #include "CmdLine.h"
-#include "WindowsInfo.h"
+#include "PlatformWindow.h"
 
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "FloatToInt.h"
@@ -107,7 +107,7 @@ int cGameController::Init(const DIDEVICEINSTANCEA *lpddi)
     IDirectInputDevice8 *localDev;
 
     if (!CmdLine_HasArg((char *)"/background"))
-        SetForegroundWindow(gWindowsInfo.hwnd);
+        SetForegroundWindow((HWND)PlatformNativeWindow());
     if (m_initialised != 0)
         Shutdown();
     type = 3;
@@ -121,7 +121,7 @@ int cGameController::Init(const DIDEVICEINSTANCEA *lpddi)
     diDevice = localDev;
     g_lastHR = diDevice->SetDataFormat(&c_dfDIJoystick);
     CheckHR(diDevice, g_lastHR, "IDirectInputDevice8_SetDataFormat");
-    g_lastHR = diDevice->SetCooperativeLevel(gWindowsInfo.hwnd, 5);
+    g_lastHR = diDevice->SetCooperativeLevel((HWND)PlatformNativeWindow(), 5);
     CheckHR(diDevice, g_lastHR, "IDirectInputDevice8_SetCooperativeLevel");
 
     fmemset(dst, 0, sizeof(*dst));
@@ -227,7 +227,7 @@ cGameController::cGameController()
 void cGameController::Shutdown()
 {
     if (!CmdLine_HasArg((char *)"/background"))
-        SetForegroundWindow(gWindowsInfo.hwnd);
+        SetForegroundWindow((HWND)PlatformNativeWindow());
     Acquire();
     ReleaseEffects();
     SetAutoCentre(1);

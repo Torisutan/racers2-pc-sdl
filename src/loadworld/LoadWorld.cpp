@@ -6,7 +6,6 @@
 // Unified 2026-07-19 from the former src/app/Application.cpp (a prior-session split of the same TU; the
 // cApplication local definition is the registered spine deferred_owner). Backend base. See include/LoadWorld.h.
 
-#include <windows.h>        // WM_* (WindowProcessor), 
 #include "LoadWorld.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory (teardown)
 #include "Object.h"         // eObjType (spine) + cObject base ctor (0x4a2e20) for the cLegoWorld ctor
@@ -66,7 +65,7 @@ struct cLegoRacer2Application : cApplication {
     float        GetVersionNumber() const;                    // FUN_0049adb0 slot 3
     const char  *GetAppName() const;                          // FUN_0049a7d0 slot 11
     int          DrawOverdrawMap() const;                     // FUN_0049a6a0 slot 13
-    int          WindowProcessor(unsigned int, unsigned int, unsigned int, unsigned int) const;  // FUN_00493550 slot 14 -- PC-only
+    void         CharacterTyped(unsigned int character) const; // FUN_00493550 slot 14
     int          GetMainIconHandle() const;                   // FUN_0049a7f0 slot 15 -- PC-only override
     void         PerformPreEngineInit() const {}              // slot 17 -> 0x00479030 (bare-ret fold)
     void         PerformPostEngineInit() const {}             // slot 18 -> 0x00479030 (bare-ret fold)
@@ -111,7 +110,6 @@ struct sConfigRecord {
 #include "InitCObject.h"    // cObjectControl, the control word of a world file record
 #include "Renderer.h"       // gpRenderer -- the detail level
 #pragma intrinsic(strcmp, memcpy)
-#include "WindowsInfo.h"
 #include "PlatformFile.h"
 
 // cApplication::~cApplication() [scalar deleting destructor]  (??_G, OG 0x0049a6b0, 0x20 bytes) --
@@ -124,38 +122,15 @@ struct sConfigRecord {
 // cLegoRacer2Application's implicit ??_G is byte-identical and ICF-folds onto it (derived slot 2 ==
 // 0x0049a6b0), and the atexit thunk 0x0049a7a0 is the same inlined dtor chain.
 
-// cLegoRacer2Application::WindowProcessor(uint,uint,uint,uint) const  (OG FUN_00493550, slot 14, 0x51 bytes)
-// -- the PC-only derived override of the base stub at 0x0049a6e0 (which just `return 1`). It exists to feed
-// typed characters into the in-game keyboard buffer, so the name-entry / network chat fields receive text.
-//
-// ANCHORED by the PS2/PC vtable join (tick 2026-08-12b): derived slot 14. TWO independent confirmations
-// beyond the slot itself: (1) `references_to 0x00493550` returns EXACTLY ONE referent, 0x005349cc, which is
-// precisely 0x00534994 + 14*4 -- so this body belongs to cLegoRacer2Application alone and is not a shared
-// fold; and (2) the OG ends `ret 0x10` = four stack args, matching the oracle signature
-// WindowProcessor(unsigned int,unsigned int,unsigned int,unsigned int) const argument-for-argument.
-//
-// The two dead-looking range tests (`< 7` and `<= 8`) are VC6's binary-search lowering of a SWITCH over
-// {WM_SETFOCUS, WM_KILLFOCUS, WM_CHAR}; both branch to the shared `mov eax,1` tail. Measured 2026-12-05:
-// the focus cases must carry their own `return 1;` -- with a bare `break` VC6 folds them into the default
-// and drops both range tests (20 insns vs OG 25). Written as the switch, byte-identical on sp5 and base.
-// `this` is never touched -- correct for a const method that only reads a global.
-int cLegoRacer2Application::WindowProcessor(unsigned int hWnd, unsigned int uMsg,
-                                            unsigned int wParam, unsigned int lParam) const
+// cLegoRacer2Application::CharacterTyped(unsigned int) const  (OG FUN_00493550, slot 14, WindowProcessor there)
+// Feeds typed characters into the in-game keyboard buffer, so the network chat receives text. The original took them from
+// the message WM_CHAR.
+void cLegoRacer2Application::CharacterTyped(unsigned int character) const
 {
-    switch (uMsg) {
-    case WM_SETFOCUS:
-    case WM_KILLFOCUS:
-        return 1;
-    case WM_CHAR:
-        if (gTheGameManager.m_networkControl != 0 &&
-            (gTheGameManager.m_networkControl->m_serverState == 2 || gTheGameManager.m_networkControl->m_clientState == 4) &&
-            gTheGameManager.m_networkControl->m_unk2a84 != 0) {
-            gTheGameManager.m_networkControl->m_chat.m_keyboard.WriteChar((unsigned short)wParam);
-            return 0;
-        }
-        break;
-    }
-    return 1;
+    if (gTheGameManager.m_networkControl != 0 &&
+        (gTheGameManager.m_networkControl->m_serverState == 2 || gTheGameManager.m_networkControl->m_clientState == 4) &&
+        gTheGameManager.m_networkControl->m_unk2a84 != 0 && character < 0x10000)
+        gTheGameManager.m_networkControl->m_chat.m_keyboard.WriteChar((unsigned short)character);
 }
 
 // ===== cLegoRacer2Application (derived) ============================================================
@@ -204,8 +179,6 @@ int cLegoRacer2Application::DrawOverdrawMap() const { return m_drawOverdrawMap; 
 // cApplication::GetAppName() const  (OG FUN_0049a6d0, slot 11) -- the engine's internal base app name.
 const char *cApplication::GetAppName() const { return "NextGen Game"; }
 
-// cApplication::WindowProcessor(uint,uint,uint,uint) const  (OG FUN_0049a6e0, slot 14) -- base stub.
-int cApplication::WindowProcessor(unsigned int, unsigned int, unsigned int, unsigned int) const { return 1; }
 
 // cApplication::memGetHeapSize() const  (OG FUN_0049a6f0, slot 19) -- base heap size.
 unsigned int cApplication::memGetHeapSize() const { return 0x1c00000; }

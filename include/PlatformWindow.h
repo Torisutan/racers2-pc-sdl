@@ -1,0 +1,42 @@
+#ifndef LR2_PLATFORMWINDOW_H
+#define LR2_PLATFORMWINDOW_H
+
+// The program's one window, the main loop's events and what else the system shows. Port only; implemented in
+// src/platform/sdl/Window.cpp. Texts are UTF-8. Only for the main thread.
+
+int  PlatformInitialise();      // before everything else here; 0 = failed
+void PlatformShutdown();
+
+// `id` names the program among those that run on the computer. Where a system cannot tell, it is always the only copy.
+int  PlatformIsOnlyCopy(const char *id);
+void PlatformShowOtherCopy(const char *id, const char *title);
+
+struct sPlatformWindow {
+    const char *id;
+    const char *title;
+    int x, y;             // 0 = wherever the system likes
+    int width, height;    // of the picture, in pixels
+    int fullScreen;       // covers the screen
+    int background;       // opens behind the other windows and does not take the focus
+};
+int   PlatformOpenWindow(const sPlatformWindow &window);
+void  PlatformCloseWindow();
+void *PlatformNativeWindow();                             // the HWND, for DirectX; 0 without a window or on other systems
+void  PlatformWindowSize(int &width, int &height);        // of the picture, in pixels
+int   PlatformWindowInFront();                            // has the focus and is not minimised
+void  PlatformShowCursor(int show);
+
+enum ePlatformEvent {
+    EVENT_NONE,           // no more for now
+    EVENT_QUIT,           // the window or the program is to be closed
+    EVENT_CHARACTER,      // typed text, also 8 (backspace), 9 (tab), 13 (enter) and 27 (escape)
+    EVENT_PHOTO           // F10
+};
+ePlatformEvent PlatformNextEvent(unsigned int &character);
+
+void PlatformShowError(const char *title, const char *text);      // waits until it is closed
+
+// The language the keyboard is made for, "de" and "DE"; the country may be empty. 0 if it is not known.
+int  PlatformKeyboardLanguage(char language[3], char country[3]);
+
+#endif // LR2_PLATFORMWINDOW_H

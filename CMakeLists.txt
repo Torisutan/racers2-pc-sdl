@@ -18,7 +18,7 @@ file(GLOB LR2_HEADERS CONFIGURE_DEPENDS include/*.h)
 add_library(racers2_settings INTERFACE)
 add_library(racers2_objects OBJECT ${LR2_SOURCES} ${LR2_HEADERS})
 target_link_libraries(racers2_objects PRIVATE racers2_settings)
-add_executable(racers2 WIN32 $<TARGET_OBJECTS:racers2_objects>)
+add_executable(racers2 WIN32 src/platform/sdl/Main.cpp $<TARGET_OBJECTS:racers2_objects>)
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${LR2_SOURCES} ${LR2_HEADERS})
 
 target_include_directories(racers2_settings INTERFACE include)

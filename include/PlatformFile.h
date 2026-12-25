@@ -22,6 +22,7 @@ int  PlatformSeekFile(cPlatformFile *file, int offset, ePlatformSeek from);   //
 int  PlatformFileSize(cPlatformFile *file);                                   // -1 = failed
 
 int  PlatformPathExists(const char *path);            // a file or a folder
+int  PlatformParentFolder();                          // makes the parent of the current folder the current one
 int  PlatformCreateFolder(const char *path);          // 1 also if it is there already
 
 // The folder for the user's documents, without a slash at the end. 0 if there is none or it does not fit.

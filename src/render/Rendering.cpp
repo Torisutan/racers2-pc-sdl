@@ -45,7 +45,7 @@
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
 #include "StateHash.h"
 void SaveBackBuffer(const char *name);   // Screenshot.cpp
-#include "WindowsInfo.h"
+#include "PlatformWindow.h"
 #include "PlatformTime.h"
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "FMemclear.h" // fmemclear -- the zero-fill twin (GetScreenResolution)
@@ -1646,7 +1646,7 @@ int cPS2Renderer::BeginRendering()
 {
     if (resourcesReady != 0
         && (cApplication::GetApp()->RenderInBackground() != 0 || presentParameters.Windowed   // the original stops without the focus
-            || (GetForegroundWindow() == gWindowsInfo.hwnd && !IsIconic(gWindowsInfo.hwnd)))) {
+            || PlatformWindowInFront())) {
         HRESULT result = pDevice->TestCooperativeLevel();
         if (result != D3DERR_DEVICELOST) {
             if (result == D3DERR_DEVICENOTRESET) {

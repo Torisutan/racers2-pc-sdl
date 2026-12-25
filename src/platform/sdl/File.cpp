@@ -1,6 +1,11 @@
 // File.cpp -- PlatformFile.h with SDL3. Port only.
 #include "PlatformFile.h"
 #include <SDL3/SDL.h>
+#ifdef SDL_PLATFORM_WINDOWS
+#include <direct.h>
+#else
+#include <unistd.h>
+#endif
 
 const int MAX_PATH_LENGTH = 1024;
 
@@ -118,6 +123,15 @@ int PlatformCreateFolder(const char *path)
 {
     char name[MAX_PATH_LENGTH];
     return GetSystemPath(path, name) && SDL_CreateDirectory(name);
+}
+
+int PlatformParentFolder()
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    return _chdir("..") == 0;
+#else
+    return chdir("..") == 0;
+#endif
 }
 
 int PlatformDocumentsFolder(char *path, int size)

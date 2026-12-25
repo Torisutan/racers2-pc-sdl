@@ -1,12 +1,13 @@
 // CrashLog.cpp -- port: writes crash.txt with the call stack when the game crashes.
+#include "CrashLog.h"
+#ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
 #include <stdio.h>
-#include "CrashLog.h"
 
 #pragma comment(lib, "dbghelp.lib")
 
-void WriteCrashLog(EXCEPTION_POINTERS *info)
+static void WriteCrashLog(EXCEPTION_POINTERS *info)
 {
     FILE *file = fopen("crash.txt", "w");
     if (file == 0)
@@ -58,3 +59,18 @@ void WriteCrashLog(EXCEPTION_POINTERS *info)
     }
     fclose(file);
 }
+
+// Ends the program without the system's error box. (OG 0x004c32b0) [inferred]
+static LONG WINAPI ExceptionFilter(EXCEPTION_POINTERS *info)
+{
+    WriteCrashLog(info);
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+void InstallCrashLog()
+{
+    SetUnhandledExceptionFilter(ExceptionFilter);
+}
+#else
+void InstallCrashLog() {}
+#endif
