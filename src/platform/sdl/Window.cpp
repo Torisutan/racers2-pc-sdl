@@ -1,4 +1,5 @@
 // Window.cpp -- PlatformWindow.h with SDL3. Port only.
+#include "PlatformInput.h"
 #include "PlatformWindow.h"
 #include <SDL3/SDL.h>
 #ifdef SDL_PLATFORM_WINDOWS
@@ -157,6 +158,10 @@ ePlatformEvent PlatformNextEvent(unsigned int &character)
                 break;
             character = SDL_StepUTF8(&next, 0);
             return EVENT_CHARACTER;
+        case SDL_EVENT_JOYSTICK_ADDED:
+        case SDL_EVENT_JOYSTICK_REMOVED:
+            PlatformUpdateControllers();
+            break;
         case SDL_EVENT_KEY_DOWN:
             switch (event.key.key) {
             case SDLK_BACKSPACE: character = 8; return EVENT_CHARACTER;

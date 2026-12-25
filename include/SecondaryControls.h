@@ -40,8 +40,8 @@ LR2_CHECK((unsigned)&((cSecondaryControls *)0)->m_edge == 0x04);
 LR2_CHECK((unsigned)&((cSecondaryControls *)0)->m_ctrl3Raw == 0x44);
 
 // Pause-button code tables, indexed by device (joystick slot 6, keyboard slot 10). NAMES ATTESTED: LR2.MAP
-// SecKeyboardMappings (44 B) / SecJoystickMappings (28 B), .rodata of Secondary Controls.cpp.
-extern unsigned int SecJoystickMappings[7];    // 0x0053060c
+// SecKeyboardMappings (44 B) / SecJoystickMappings (28 B, on PC 36), .rodata of Secondary Controls.cpp.
+extern unsigned int SecJoystickMappings[9];    // 0x0053060c
 extern unsigned int SecKeyboardMappings[11];   // 0x005305e0
 
 #endif // LR2_SECONDARYCONTROLS_H

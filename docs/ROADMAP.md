@@ -68,17 +68,28 @@
 from them. 32-bit Windows keeps DirectInput until everything below is there.
 
 - [x] Keyboard with SDL3, with the key numbers of the original, which are in saved games as well
-- [ ] Mouse: movement since the last read, wheel and buttons, with the scale of the original
-- [ ] Controllers: sticks, triggers and buttons, in an order that fits the default controls (button 0 accelerates and so on); plugging in
-  and out while the game runs
+- [x] Mouse: not needed. The original has code for it in the menus, but only ever switches on two controllers and the keyboard, so nothing
+  reads the mouse (see step 11)
+- [x] Controllers: sticks, directional buttons, triggers and buttons, in an order that fits the default controls and the fixed buttons of
+  the menus. One that is plugged in again works at once
+- [ ] A controller that is first plugged in while the game runs also has to work in the menus; the menus only look at the start
 - [ ] Force feedback of the original (jolt, rumble, sine, spring and so on) as rumble of the controller
 - [ ] A race that is driven by keys sent to SDL, with the same state hash on every system
 - [ ] SDL input on 32-bit Windows as well; DirectInput goes
+
+## Waiting for the user
+
+- Trying a real controller, once 32-bit Windows uses SDL (the other builds have no picture yet): order of the buttons, feel of the stick
 
 ## Sound and video (step 7)
 
 - `ParseWave` (`src/sound/SoundHelpers.cpp`) still uses the numbers of a WAVE file where they lie. The new sound code has to read them
   with `cFileReader`, as `ParseAiff` and the music do.
+
+## Bug fixes and options (step 11)
+
+- [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
+  called). Needs a mouse device for `cInputManager`
 
 ## Multiplayer (step 10)
 

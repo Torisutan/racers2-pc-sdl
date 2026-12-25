@@ -258,6 +258,141 @@ static void TestKeyboard()
     g_inputManager->ShutDown();
 }
 
+static int wheelPedal = SDL_JOYSTICK_AXIS_MAX;       // a pedal that is not pressed
+static SDL_JoystickID wheelId;
+static void SDLCALL UpdateWheel(void * /*unused*/)
+{
+    SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(wheelId), 2, (Sint16)wheelPedal);
+}
+
+static SDL_JoystickID AttachController(SDL_JoystickType type)
+{
+    bool gamepad = type == SDL_JOYSTICK_TYPE_GAMEPAD;
+    SDL_VirtualJoystickDesc description;
+    SDL_INIT_INTERFACE(&description);
+    description.type = (Uint16)type;
+    description.naxes = gamepad ? (Uint16)SDL_GAMEPAD_AXIS_COUNT : (Uint16)4;
+    description.nbuttons = gamepad ? (Uint16)SDL_GAMEPAD_BUTTON_COUNT : (Uint16)20;
+    description.nhats = gamepad ? 0 : 1;
+    description.name = gamepad ? "Test gamepad" : "Test wheel";
+    description.Update = gamepad ? 0 : UpdateWheel;
+    SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
+    CHECK(id != 0);
+    return id;
+}
+
+static void PollControllers()
+{
+    SDL_UpdateJoysticks();
+    g_inputManager->Poll();
+}
+
+static unsigned int HeldButtons(cInputDevice *device)
+{
+    unsigned int held = 0;
+    for (int i = 0; i < 32; i++)
+        if (device->IsButtonPressed(i))
+            held |= 1u << i;
+    return held;
+}
+
+static bool Near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
+
+// Controllers that SDL makes up. Real ones would take their places, so their drivers are switched off as far as SDL allows.
+static void TestControllers()
+{
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_WGI, "0");
+    SDL_SetHint(SDL_HINT_JOYSTICK_DIRECTINPUT, "0");
+    SDL_SetHint(SDL_HINT_XINPUT_ENABLED, "0");
+    CHECK(SDL_InitSubSystem(SDL_INIT_GAMEPAD));
+    int count = -1;
+    SDL_free(SDL_GetJoysticks(&count));
+    if (count != 0)
+        puts("Please unplug all controllers for this test.");
+    CHECK(count == 0);
+
+    CHECK(g_inputManager->Initialise());
+    CHECK(g_inputManager->GetDevice(0, 3) == 0 && g_inputManager->GetDevice(1, 3) == 0);
+    g_inputManager->ShutDown();
+
+    // The gamepad is the first controller although the wheel was there before.
+    wheelId = AttachController(SDL_JOYSTICK_TYPE_WHEEL);
+    SDL_JoystickID padId = AttachController(SDL_JOYSTICK_TYPE_GAMEPAD);
+    CHECK(g_inputManager->Initialise());
+    cInputDevice *pad = g_inputManager->GetDevice(0, 3);
+    cInputDevice *wheel = g_inputManager->GetDevice(1, 3);
+    CHECK(pad != 0 && wheel != 0 && g_inputManager->GetDevice(2, 3) == 0 && g_inputManager->GetDevice(-1, 3) == 0);
+    SDL_Joystick *padJoystick = SDL_GetJoystickFromID(padId);
+    SDL_Joystick *wheelJoystick = SDL_GetJoystickFromID(wheelId);
+    CHECK(padJoystick != 0 && wheelJoystick != 0);
+    if (pad == 0 || wheel == 0 || padJoystick == 0 || wheelJoystick == 0)
+        return;
+
+    PollControllers();
+    CHECK(pad->type == 3 && pad->GetAxesNum() == 4 && wheel->GetAxesNum() == 4);
+    for (int i = -1; i < 8; i++)
+        CHECK(pad->GetAxisValue(i) == 0.0f && wheel->GetAxisValue(i) == 0.0f);      // also the pedal, which rests at an end
+    CHECK(HeldButtons(pad) == 0 && HeldButtons(wheel) == 0);
+
+    static const struct { SDL_GamepadButton button; int number; } buttons[] = {
+        { SDL_GAMEPAD_BUTTON_SOUTH, 0 }, { SDL_GAMEPAD_BUTTON_NORTH, 1 }, { SDL_GAMEPAD_BUTTON_WEST, 3 },
+        { SDL_GAMEPAD_BUTTON_EAST, 4 }, { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 6 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 7 },
+        { SDL_GAMEPAD_BUTTON_START, 8 }
+    };
+    for (const auto &button : buttons) {
+        CHECK(SDL_SetJoystickVirtualButton(padJoystick, button.button, true));
+        PollControllers();
+        CHECK(HeldButtons(pad) == 1u << button.number && pad->GetButtonValue(button.number) == 1.0f);
+        CHECK(SDL_SetJoystickVirtualButton(padJoystick, button.button, false));
+        PollControllers();
+        CHECK(HeldButtons(pad) == 0);
+    }
+    SDL_SetJoystickVirtualAxis(padJoystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MAX);
+    PollControllers();
+    CHECK(HeldButtons(pad) == 1u << 2);
+    SDL_SetJoystickVirtualAxis(padJoystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
+
+    static const struct { Sint16 raw; float value; } positions[] = {
+        { SDL_JOYSTICK_AXIS_MIN, -1.0f }, { SDL_JOYSTICK_AXIS_MAX, 1.0f }, { 3000, 0.0f }, { -3000, 0.0f }, { 18022, 0.5f }, { 0, 0.0f }
+    };
+    for (const auto &position : positions) {
+        SDL_SetJoystickVirtualAxis(padJoystick, SDL_GAMEPAD_AXIS_LEFTX, position.raw);
+        PollControllers();
+        CHECK(Near(pad->GetAxisValue(0), position.value) && pad->GetAxisValue(1) == 0.0f);
+    }
+    SDL_SetJoystickVirtualButton(padJoystick, SDL_GAMEPAD_BUTTON_DPAD_LEFT, true);
+    SDL_SetJoystickVirtualButton(padJoystick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
+    PollControllers();
+    CHECK(pad->GetAxisValue(0) == -1.0f && pad->GetAxisValue(1) == 1.0f && HeldButtons(pad) == 0);
+
+    // The wheel keeps the numbers of the device, and its first axis is not changed.
+    wheelPedal = SDL_JOYSTICK_AXIS_MIN;
+    SDL_SetJoystickVirtualAxis(wheelJoystick, 0, 3000);
+    SDL_SetJoystickVirtualButton(wheelJoystick, 17, true);
+    SDL_SetJoystickVirtualHat(wheelJoystick, 0, SDL_HAT_UP);
+    PollControllers();
+    CHECK(Near(wheel->GetAxisValue(0), 3000.0f / 32767.0f) && wheel->GetAxisValue(1) == -1.0f && wheel->GetAxisValue(2) == -1.0f);
+    CHECK(HeldButtons(wheel) == 1u << 17);
+
+    // Unplugged: gone, the other one keeps its place. The next one takes the free place.
+    CHECK(SDL_DetachVirtualJoystick(padId));
+    PlatformUpdateControllers();
+    PollControllers();
+    CHECK(g_inputManager->GetDevice(0, 3) == 0 && g_inputManager->GetDevice(1, 3) == wheel);
+    CHECK(HeldButtons(pad) == 0 && pad->GetAxisValue(0) == 0.0f);
+    padId = AttachController(SDL_JOYSTICK_TYPE_GAMEPAD);
+    PlatformUpdateControllers();
+    PollControllers();
+    CHECK(g_inputManager->GetDevice(0, 3) == pad && HeldButtons(pad) == 0);
+
+    g_inputManager->ShutDown();
+    SDL_DetachVirtualJoystick(padId);
+    SDL_DetachVirtualJoystick(wheelId);
+    SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+}
+
 int main()
 {
     TestFiles();
@@ -266,6 +401,7 @@ int main()
     TestTime();
     TestMaths();
     TestKeyboard();
+    TestControllers();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");
     return failed;
 }

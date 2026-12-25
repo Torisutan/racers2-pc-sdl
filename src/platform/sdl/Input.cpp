@@ -62,6 +62,159 @@ static bool SDLCALL WatchKeys(void * /*unused*/, SDL_Event *event)
     return true;
 }
 
+// Which button of a controller has which number. The numbers fit the original's fixed ones for menus (0 yes, 4 back, 8 pause) and its
+// default controls: 0 accelerate, 3 brake, 4 reverse, 6 weapon, 7 special attack, 1 action, 2 look back.
+struct sButton {
+    SDL_GamepadButton button;
+    int               number;
+};
+static const sButton sButtons[] = {
+    { SDL_GAMEPAD_BUTTON_SOUTH, 0 }, { SDL_GAMEPAD_BUTTON_NORTH, 1 }, { SDL_GAMEPAD_BUTTON_WEST, 3 }, { SDL_GAMEPAD_BUTTON_EAST, 4 },
+    { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 6 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 7 }, { SDL_GAMEPAD_BUTTON_START, 8 },
+    { SDL_GAMEPAD_BUTTON_BACK, 9 }, { SDL_GAMEPAD_BUTTON_LEFT_STICK, 10 }, { SDL_GAMEPAD_BUTTON_RIGHT_STICK, 11 }
+};
+enum { RIGHT_TRIGGER_NUMBER = 2, LEFT_TRIGGER_NUMBER = 5 };
+
+// The open controllers; joystick belongs to gamepad if there is one. SDL_LockJoysticks guards them, as the input thread reads.
+struct sSlot {
+    SDL_Joystick *joystick;
+    SDL_Gamepad  *gamepad;          // 0: SDL does not know the layout
+};
+static sSlot sSlots[PLATFORM_CONTROLLERS];
+
+static void CloseSlot(sSlot &slot)
+{
+    if (slot.gamepad)
+        SDL_CloseGamepad(slot.gamepad);
+    else if (slot.joystick)
+        SDL_CloseJoystick(slot.joystick);
+    slot.gamepad = 0;
+    slot.joystick = 0;
+}
+
+static bool IsOpen(SDL_JoystickID id)
+{
+    for (const sSlot &slot : sSlots)
+        if (slot.joystick && SDL_GetJoystickID(slot.joystick) == id)
+            return true;
+    return false;
+}
+
+static void OpenControllers(const SDL_JoystickID *ids, int count, bool gamepads)
+{
+    for (int i = 0; i < count; i++) {
+        if (SDL_IsGamepad(ids[i]) != gamepads || IsOpen(ids[i]))
+            continue;
+        for (sSlot &slot : sSlots) {
+            if (slot.joystick)
+                continue;
+            slot.gamepad = gamepads ? SDL_OpenGamepad(ids[i]) : 0;
+            slot.joystick = gamepads ? SDL_GetGamepadJoystick(slot.gamepad) : SDL_OpenJoystick(ids[i]);
+            break;
+        }
+    }
+}
+
+void PlatformUpdateControllers()
+{
+    if (!SDL_WasInit(SDL_INIT_GAMEPAD))
+        return;
+    SDL_LockJoysticks();
+    for (sSlot &slot : sSlots)
+        if (slot.joystick && !SDL_JoystickConnected(slot.joystick))
+            CloseSlot(slot);
+    int count = 0;
+    SDL_JoystickID *ids = SDL_GetJoysticks(&count);
+    if (ids) {
+        OpenControllers(ids, count, true);          // the rest may be a wheel, but also something that only looks like a controller
+        OpenControllers(ids, count, false);
+        SDL_free(ids);
+    }
+    SDL_UnlockJoysticks();
+}
+
+static float ToUnit(Sint16 value)
+{
+    return value <= -SDL_JOYSTICK_AXIS_MAX ? -1.0f : (float)value / (float)SDL_JOYSTICK_AXIS_MAX;
+}
+
+// A stick rarely rests exactly in the middle: the first tenth is taken as the middle.
+static float StickAxis(SDL_Gamepad *gamepad, SDL_GamepadAxis axis)
+{
+    const float rest = 0.1f;
+    float value = ToUnit(SDL_GetGamepadAxis(gamepad, axis));
+    if (value > rest)
+        return (value - rest) / (1.0f - rest);
+    if (value < -rest)
+        return (value + rest) / (1.0f - rest);
+    return 0.0f;
+}
+
+static void ReadGamepad(SDL_Gamepad *gamepad, sPlatformController &controller)
+{
+    controller.axisCount = 4;
+    for (int i = 0; i < 4; i++)
+        controller.axes[i] = StickAxis(gamepad, (SDL_GamepadAxis)(SDL_GAMEPAD_AXIS_LEFTX + i));
+    if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT))
+        controller.axes[0] = -1.0f;
+    if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT))
+        controller.axes[0] = 1.0f;
+    if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP))
+        controller.axes[1] = -1.0f;
+    if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN))
+        controller.axes[1] = 1.0f;
+    for (const sButton &button : sButtons)
+        if (SDL_GetGamepadButton(gamepad, button.button))
+            controller.buttons |= 1u << button.number;
+    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > SDL_JOYSTICK_AXIS_MAX / 2)
+        controller.buttons |= 1u << RIGHT_TRIGGER_NUMBER;
+    if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > SDL_JOYSTICK_AXIS_MAX / 2)
+        controller.buttons |= 1u << LEFT_TRIGGER_NUMBER;
+}
+
+// As the original: the numbers of the device itself, and axes after the first that rest at an end (pedals) run from 0 to one side.
+static void ReadJoystick(SDL_Joystick *joystick, sPlatformController &controller)
+{
+    int count = SDL_GetNumJoystickAxes(joystick);
+    controller.axisCount = SDL_clamp(count, 0, (int)PLATFORM_CONTROLLER_AXES);
+    for (int i = 0; i < controller.axisCount; i++) {
+        float value = ToUnit(SDL_GetJoystickAxis(joystick, i));
+        Sint16 start;
+        if (i > 0 && count > 2 && SDL_GetJoystickAxisInitialState(joystick, i, &start)) {
+            if (ToUnit(start) > 0.5f)
+                value = (value - 1.0f) * 0.5f;
+            else if (ToUnit(start) < -0.5f)
+                value = (value + 1.0f) * 0.5f;
+        }
+        controller.axes[i] = value;
+    }
+    for (int i = 0; i < 32; i++)
+        if (SDL_GetJoystickButton(joystick, i))
+            controller.buttons |= 1u << i;
+    Uint8 hat = SDL_GetNumJoystickHats(joystick) > 0 ? SDL_GetJoystickHat(joystick, 0) : (Uint8)SDL_HAT_CENTERED;
+    if (hat & (SDL_HAT_LEFT | SDL_HAT_RIGHT))
+        controller.axes[0] = hat & SDL_HAT_LEFT ? -1.0f : 1.0f;
+    if (hat & (SDL_HAT_UP | SDL_HAT_DOWN))
+        controller.axes[1] = hat & SDL_HAT_UP ? -1.0f : 1.0f;
+}
+
+void PlatformReadController(int index, sPlatformController &controller)
+{
+    controller = sPlatformController();
+    if (index < 0 || index >= PLATFORM_CONTROLLERS)
+        return;
+    SDL_LockJoysticks();
+    const sSlot &slot = sSlots[index];
+    if (slot.joystick && SDL_JoystickConnected(slot.joystick)) {
+        controller.connected = 1;
+        if (slot.gamepad)
+            ReadGamepad(slot.gamepad, controller);
+        else
+            ReadJoystick(slot.joystick, controller);
+    }
+    SDL_UnlockJoysticks();
+}
+
 int PlatformStartInput()
 {
     if (sStarted)
@@ -73,6 +226,8 @@ int PlatformStartInput()
     sStarted = SDL_AddEventWatch(WatchKeys, 0);
     if (!sStarted)
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
+    else if (SDL_InitSubSystem(SDL_INIT_GAMEPAD))       // the game can be played without
+        PlatformUpdateControllers();
     return sStarted;
 }
 
@@ -80,6 +235,13 @@ void PlatformStopInput()
 {
     if (!sStarted)
         return;
+    if (SDL_WasInit(SDL_INIT_GAMEPAD)) {
+        SDL_LockJoysticks();
+        for (sSlot &slot : sSlots)
+            CloseSlot(slot);
+        SDL_UnlockJoysticks();
+        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    }
     SDL_RemoveEventWatch(WatchKeys, 0);
     SDL_QuitSubSystem(SDL_INIT_EVENTS);
     sStarted = false;

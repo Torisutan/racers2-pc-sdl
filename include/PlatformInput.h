@@ -1,7 +1,7 @@
 #ifndef LR2_PLATFORMINPUT_H
 #define LR2_PLATFORMINPUT_H
 
-// The keyboard as the game reads it. Port only; implemented in src/platform/sdl/Input.cpp. Starting and stopping is for the main
+// The keyboard and the controllers as the game reads them. Port only; implemented in src/platform/sdl/Input.cpp. Starting and stopping is for the main
 // thread, which also has to fetch the events (PlatformNextEvent): the state changes with them. Reading is allowed in every thread.
 
 int  PlatformStartInput();      // 0 = failed
@@ -14,5 +14,21 @@ enum { PLATFORM_KEYS = 256 };
 // pressed[key] is 1 for each key that is held down or was pressed since the last call, however shortly, else 0. While the window
 // does not have the focus no key is pressed.
 void PlatformReadKeys(unsigned char (&pressed)[PLATFORM_KEYS]);
+
+// A controller. axes are -1..1 and 0 at rest: 0 and 1 the left stick or the directional buttons (right and down are positive), 2 and
+// 3 the right stick. One without a known layout (a wheel for example) has its own first axes instead, up to six.
+enum { PLATFORM_CONTROLLERS = 2, PLATFORM_CONTROLLER_AXES = 6 };
+struct sPlatformController {
+    int          connected;
+    int          axisCount;
+    float        axes[PLATFORM_CONTROLLER_AXES];
+    unsigned int buttons;           // bit n: button n is held down. The order is in Input.cpp
+};
+
+// All 0 if there is no such controller. One that is unplugged leaves its place free for the next one.
+void PlatformReadController(int index, sPlatformController &controller);
+
+// PlatformNextEvent calls it when a controller was plugged in or out.
+void PlatformUpdateControllers();
 
 #endif // LR2_PLATFORMINPUT_H
