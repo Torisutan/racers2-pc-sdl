@@ -8,6 +8,8 @@
 3. When it is finished and tested, open a pull request (merge request) into `main` and fill in the template.
 4. It needs an approving review before it is merged.
 
+The [license](LICENSE) allows you to modify the code for this and says what you allow the project to do with your contribution.
+
 ## Rules for the code
 
 - **No game data, no executables, no Microsoft SDK files** in the repository.

@@ -1,8 +1,15 @@
-Copyright (c) 2026 the racers2-pc-decomp contributors. All rights reserved.
+Copyright (c) 2026 the racers2-pc-decomp and racers2-pc-sdl contributors. All rights reserved.
 
-No permission is granted to use, copy, modify, merge, publish, distribute, sublicense, or sell copies of the
-contents of this repository, except as permitted by GitHub's Terms of Service for viewing and forking public
-repositories.
+You may copy and modify the contents of this repository, and build and run the result, for your own use and to contribute to this
+project. You may publish your modified source code on GitHub as a fork or branch, with this notice, to prepare a contribution.
+
+By submitting a contribution, for example as a pull request, you confirm that you have the right to do so, and you allow the
+project to use, modify and distribute it as part of this project, now and under later licenses of the project. You keep the
+copyright in your contribution.
+
+Every other use, in particular selling copies or distributing them elsewhere, needs permission, except as permitted by GitHub's
+Terms of Service. The contents are provided "as is", without warranty of any kind, and the contributors are not liable for any
+damage that arises from them.
 
 LEGO and LEGO Racers are trademarks of the LEGO Group. This repository contains no code or data from the
 original game and is not affiliated with or endorsed by the LEGO Group or the game's developers.
