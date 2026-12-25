@@ -145,9 +145,7 @@ void cWaterSheet::ShutDownObject()
         }
         m_renderGroup = 0;
         gpRenderer->UnloadMaterial(m_material);
-        void *buf = m_cells;
-        if (buf != 0)
-            operator delete(buf);
+        delete[] m_cells;
         m_cells = 0;
         for (int i = 3; i >= 0; i--) {
             if (m_buffers[i] != 0) {

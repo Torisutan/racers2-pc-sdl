@@ -950,7 +950,7 @@ void cWaterFall::UpdateWaterSplashes()
     for (i = 0, slot = particlesB; i < spawnCountB; i++, slot++) {
         cParticle *p = *slot;
         if (p != 0) {
-            p->m_age += p->m_live;
+            p->m_age = (int)((unsigned int)p->m_age + (unsigned int)p->m_live);    // runs over after a while, only 8 bits count
             float size = (p->m_f54 + SineLut((p->m_age >> 16) & 0xff)) * m_init.scale;
             p->m_f38 = size;
             p->m_f3c = size;

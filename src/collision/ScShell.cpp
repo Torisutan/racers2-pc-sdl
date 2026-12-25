@@ -134,7 +134,7 @@ cCollisionObject::~cCollisionObject()
         int i = m_numChildren - 1;
         for (; i >= 0; i--)
             cCollisionSystem::Delete(m_children[i]);
-        operator delete(m_children);
+        delete[] m_children;
         m_numChildren = 0;
     }
     // m_partInfo's destructor (0x004fb680) runs implicitly here -- the OG tail-jumps to it, and the old

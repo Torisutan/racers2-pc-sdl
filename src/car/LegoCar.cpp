@@ -1098,7 +1098,7 @@ void cCarShellManager::SetBricks(cLegoCarBrick **bricks, int count)
 // so the ShutDownObject call site emits a real CALL rather than folding it in.
 void cCarShellManager::DeleteBricks()
 {
-    ::operator delete(m_objects);
+    delete[] m_objects;
 }
 
 // cCarShellManager::InitialiseObject(cLegoCar*)  (OG 0x004452f0, 0xfd; PS2 0x00287b80, 0x1cc)
@@ -2267,6 +2267,13 @@ void cLegoCar::ShutDownObject()
             gTheGameManager.RemoveFromShieldAnimator(wheel->m_renderObject);
         if (kindDescriptor->m_kind <= 8 && gpRenderer->UsesShadowVolumes() == 1)
             wheel->m_renderObject->SetShadowable(0, 0, 1);
+        if (b_248) {
+            // Port: retail does this at the end, through the wheel's collision object, which ShutDownObject has already deleted.
+            scShape &shape = wheel->cMobilePhysics::m_collObj->m_shell->m_shape;
+            shape.m_spheres = 0;
+            shape.m_numSpheres = 0;
+            delete wheelRecords[i];
+        }
         wheel->ShutDownObject();
     }
 
@@ -2287,13 +2294,6 @@ void cLegoCar::ShutDownObject()
     ss->SfxRemoveSound(soundObjects[0]);
 
     delete brickManager;
-    for (i = 3; i >= 0; i--) {
-        if (b_248) {
-            operator delete(wheelRecords[i]);
-            cCollisionShell *shell = wheels[i]->cMobilePhysics::m_collObj->m_shell;
-            shell->m_shape.m_spheres = 0;
-            shell->m_shape.m_numSpheres = 0;
-        }
+    for (i = 3; i >= 0; i--)
         delete wheels[i];
-    }
 }

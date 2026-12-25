@@ -471,7 +471,7 @@ void cDetailLevel::Delete()
         groups = 0;
     }
     if (groupData != 0) {
-        ::operator delete(groupData);
+        delete[] groupData;
         groupData = 0;
     }
     groupCount = 0;

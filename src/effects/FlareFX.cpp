@@ -239,6 +239,15 @@ void cEffectFlares::StopFlare(int handle)
     }
 }
 
+// Port: for objects that go while their flares are still on.
+void cEffectFlares::StopFlaresOf(const cObject *parent)
+{
+    for (int i = 0; i < 0x100; i++) {
+        if (flares[i].particle != 0 && flares[i].parent == parent)
+            StopFlare(i);
+    }
+}
+
 // PC 0x004773a0, PAL 0x0032fa30.
 void cEffectFlares::SetBrightness(int handle, float brightness)
 {

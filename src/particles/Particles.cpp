@@ -148,6 +148,8 @@ void cParticleManager::ShutDownObject()
     if (poolBase != 0) {
         delete[] poolBase;
         poolBase = 0;
+        activeHead = 0;
+        freeHead = 0;
     }
     cObject::ShutDownObject();            // 0x004a2fe0
 }
@@ -158,7 +160,7 @@ void cParticleManager::ShutDownObject()
 // list, push onto the free list. PS2 twin cParticleManager::FreeParticle 0x002c5fe0.
 void cParticleManager::FreeParticle(cParticle *p)
 {
-    if (p != 0) {
+    if (p != 0 && poolBase != 0) {      // port: retail writes into the deleted pool when waterfalls end after it
         cParticle *next = p->next;
         cParticle *prev = p->prev;
         if (next != 0)

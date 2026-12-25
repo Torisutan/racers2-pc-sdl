@@ -80,6 +80,7 @@ struct cEffectFlares : cEffectRenderer {
     // duplicate class `cFlareEffect`. Same object: this header's own flares[256]/field1804
     // layout is exactly what the body indexes.
     void StopFlare(int handle);
+    void StopFlaresOf(const struct cObject *parent);    // port only
     void SetBrightness(int handle, float brightness);   // 0x004773a0 (PS2 0x0032fa30)
     void PositionFlareAtParent(sFlareContainer *c);  // 0x00477440 (PS2 PositionFlareAtParent, declared-only)
     void Render();                        // 0x00476ff0 -- per-flare alpha from screen angle, then draw
