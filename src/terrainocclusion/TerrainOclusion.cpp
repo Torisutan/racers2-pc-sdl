@@ -18,7 +18,7 @@
 #include "Point.h"
 #include "Raytracing.h"   // RayTriangleIntersect 0x004f8470 (RayIntersectCell)
 #include "Terrain2.h"
-#include "File.h"
+#include "FileRecord.h"
 #include "MathsConstants.h"
 
 
@@ -451,6 +451,12 @@ int cOcclusionDeterminer::GetWorldGridCoordinates(int gx, int gz, Vector *out)
 // Version number at the start of an occlusion file. Name [inferred].
 const int OcclusionFileVersion = 3;
 
+static void ConvertGrids(cOcclusionGridInfo *grids, int number)
+{
+    static_assert(sizeof(cOcclusionGridInfo) == 0x20, "the file holds the structures as they are, all numbers of 4 bytes");
+    ConvertFileInts(grids, number * (sizeof(cOcclusionGridInfo) / 4));
+}
+
 // cOcclusionDeterminer::SaveInformation(char*)  (OG 0x004d5e50, 0xd6 bytes)
 // Writes the version, the grid size, the visibility bits and every level of grid records.
 void cOcclusionDeterminer::SaveInformation(char *fileName)
@@ -460,12 +466,17 @@ void cOcclusionDeterminer::SaveInformation(char *fileName)
     int width = m_width;
     int depth = m_depth;
     int version = OcclusionFileVersion;
-    file.Write(&version, sizeof(version));
-    file.Write(&m_width, sizeof(m_width));
-    file.Write(&m_depth, sizeof(m_depth));
+    unsigned char head[12];
+    cFileWriter   headWriter(head);
+    headWriter.Int(version);
+    headWriter.Int(m_width);
+    headWriter.Int(m_depth);
+    file.Write(head, sizeof(head));
     file.Write(m_visibilityData, m_visibilityBytes);
     for (int level = 0; level < count; level++) {
+        ConvertGrids(grids[level], depth * width);      // the other way round it is the same
         file.Write(grids[level], depth * width * sizeof(cOcclusionGridInfo));
+        ConvertGrids(grids[level], depth * width);
         width >>= 1;
         depth >>= 1;
     }
@@ -479,19 +490,16 @@ int cOcclusionDeterminer::LoadInformation(char *fileName)
     cFile file(fileName, kFileRead, &opened);
     if (opened == 0)
         return 0;
-    int version;
-    file.Read(&version, sizeof(version), 1);
-    if (version != OcclusionFileVersion)
+    if (ReadFileInt(file) != OcclusionFileVersion)
         return 0;
-    int width;
-    int depth;
-    file.Read(&width, sizeof(width), 1);
-    file.Read(&depth, sizeof(depth), 1);
+    int width = ReadFileInt(file);
+    int depth = ReadFileInt(file);
     if (width != m_width || depth != m_depth)
         return 0;
     file.Read(m_visibilityData, m_visibilityBytes, 1);
     for (int level = 0; level < count; level++) {
-        file.Read(grids[level], depth * width * sizeof(cOcclusionGridInfo), 1);
+        if (file.Read(grids[level], depth * width * sizeof(cOcclusionGridInfo), 1))
+            ConvertGrids(grids[level], depth * width);
         width >>= 1;
         depth >>= 1;
     }

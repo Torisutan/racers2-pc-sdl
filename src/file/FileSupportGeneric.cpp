@@ -16,6 +16,7 @@
 // ⚠ include/File.h KEEPS ITS NAME: ten files include it, and a header need not match a compiland.
 
 #include "File.h"
+#include "FileData.h"
 #include "FileSupport.h"   // FileExists_Internal
 #include "DebugHandling.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->GetMemoryHigh / FreeMemory (archive transfer buffer)
@@ -371,6 +372,8 @@ void cFileCat::RegisterFileForReading(const char *name, cFile *f)
                 entry.offset = field14;
                 entry.size = size;
                 cFile catFile(catalogName, kFileAppend, 0);
+                ConvertFileInts(&entry.offset, 1);      // the other way round it is the same
+                ConvertFileInts(&entry.size, 1);
                 catFile.Write(&entry, 0x88);
 
                 // Copy the file's bytes into a 2048-aligned, 0xC7-padded buffer and append to the archive.
@@ -394,6 +397,14 @@ void cFileCat::RegisterFileForReading(const char *name, cFile *f)
         }
         break;
     }
+}
+
+// A record as it was read: its name in capitals, its numbers in this computer's byte order.
+void sFileCatEntry::Convert()
+{
+    PathToUpper(name.path);
+    ConvertFileInts(&offset, 1);
+    ConvertFileInts(&size, 1);
 }
 
 // Once-guard for the lazy auto-init pass (OG DAT_00578b64): Initialise(0) runs its body at most once.
@@ -439,7 +450,7 @@ void cFileCat::Initialise(int param)
             cat.Read(field20, size, 1);
             field24 = size / 0x88;
             for (int i = 0; i < field24; i++)
-                PathToUpper(field20[i].name.path);
+                field20[i].Convert();
             field1c = field24;
             sFileCatEntry *entry = field20;
             for (int j = 0; j < field1c; j++, entry++)
@@ -464,7 +475,7 @@ void cFileCat::Initialise(int param)
         cat.Read(field20, size, 1);
         field24 = size / 0x88;
         for (int i = 0; i < field24; i++)
-            PathToUpper(field20[i].name.path);
+            field20[i].Convert();
         m_archive.OpenFile(archiveName, kFileRead, 0);
         // cat teardown = scope-exit ~cFile at the block brace.
         break;

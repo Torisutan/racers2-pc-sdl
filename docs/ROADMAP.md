@@ -29,8 +29,8 @@
 - [x] The start records of a world's objects read the same way. `src/loadworld/WorldRecords.cpp` lists the fields of every class, and the
   compiler checks that each list fills its structure
 - [x] Skeletons, animations, prebuilt cars and the collision of bricks as well
-- [ ] The remaining files, first those of the game: archive (`FILELIST.INF`, `COMPRESS.INF`), occlusion of the terrain, unique blocks,
-  languages, TGA and MIP
+- [x] The remaining files of the game: archive (`FILELIST.INF`, `COMPRESS.INF`), occlusion of the terrain, languages, TGA and MIP.
+  Unique blocks are text
 - [ ] Then those the game writes itself: saved games, display settings, recorded input
 - [ ] Bit fields in structures read from files (`sInitTerrain2`, `sPhysicalSurfaceProps`): big-endian compilers number the bits from
   the other end

@@ -47,7 +47,7 @@ struct cLocalisationStringsManager {
     int             stride;          // +0x98  per-entry stride in the loaded table (bytes)
     unsigned short *stringsBase;     // +0x9c  wide-string pool base
     unsigned short  defaultStr[24];  // +0xa0  the "Not A String" fallback (widened chars)
-    void           *orderTable;      // +0xd0  sorted {key,index} lookup table
+    sLocOrderEntry *orderTable;      // +0xd0  sorted {key,index} lookup table
 
 public:
     cLocalisationStringsManager();                    // FUN_004b7550

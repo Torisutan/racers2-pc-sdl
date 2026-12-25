@@ -9,6 +9,7 @@
 
 #include "FMemcpy.h"   // fmemcpy -- the block copy
 #include "File.h"
+#include "FileData.h"
 #include "MemorySystem.h"
 #include "FileSupportGeneric.h"
 #include "PlatformFile.h"
@@ -199,6 +200,8 @@ cCompressedArchive::cCompressedArchive()
         cMemorySystem *ms = cMemorySystem::GetMemorySys();
         chunks = (sCompressedChunkInfo *)ms->GetMemoryHigh(f.Size(), "sCompressedChunkInfo array");
         f.Read(chunks, f.Size(), 1);
+        static_assert(sizeof(sCompressedChunkInfo) == 20, "the table is used where it was read");
+        ConvertFileInts(chunks, blockCount * 5);
         buffer = (unsigned char *)
                  cMemorySystem::GetMemorySys()->GetMemoryHigh(0x20080, "Compressed data buffer");
         // teardown is the scope-exit ~cFile (ICF twin of CloseFile) at the block's closing brace

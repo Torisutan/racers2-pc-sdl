@@ -90,7 +90,9 @@ struct sFileCatEntry {
     sDirectoryName name;      // +0x00
     int            offset;    // +0x80  archive offset -> cFile base
     int            size;      // +0x84  byte size      -> cFile size
+    void Convert();
 };
+static_assert(sizeof(sFileCatEntry) == 0x88, "the catalogue is used where it was read");
 LR2_CHECK(sizeof(sFileCatEntry) == 0x88);
 
 // cFileCat — the archive catalog singleton. NON-polymorphic (the ctor stores no vtable; +0x00 is

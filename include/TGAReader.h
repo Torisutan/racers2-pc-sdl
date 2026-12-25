@@ -8,6 +8,7 @@
 #include "LayoutCheck.h"
 
 #include "BGRA.h"
+#include "FileData.h"
 
 // cBitmap -- the image base cTGABitmap derives from (LR2.MAP 7cBitmap). Its ctor is a HEADER INLINE: LR2.MAP lists
 // __ct__7cBitmapFv as `multidef` (emitted in Textures.cpp; __ct__10cTGABitmapFv likewise in Terrain Generic.cpp),
@@ -100,6 +101,9 @@ struct sBitmapInfo {
     int GetAlphaChannel() const { return m_alphaChannel; }
     // Both users (SaveFile 0x004f5a2b, CreateMipMaps 0x004da60d) store the same five values.
     sBitmapInfo() : m_magic(MAGIC), m_mipMaps(0), m_recommendCompression(0), m_allowCompression(1), m_alphaChannel(0) {}
+    enum { FILE_SIZE = 20 };
+    void Read(cFileReader &file);
+    void Write(cFileWriter &file) const;
 };
 
 // The 18-byte Targa file header. Names [inferred] from the file format.
@@ -116,6 +120,9 @@ struct sTGAHeader {
     unsigned short height;               // +0x0e
     unsigned char  bitsPerPixel;         // +0x10
     unsigned char  descriptor;           // +0x11
+    enum { FILE_SIZE = 18 };
+    void Read(cFileReader &file);
+    void Write(cFileWriter &file) const;
 };
 LR2_CHECK(sizeof(sTGAHeader) == 18);
 

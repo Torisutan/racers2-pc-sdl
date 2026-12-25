@@ -3,6 +3,7 @@
 // See include/Localisation.h for the PC cluster map + how the TU was located.
 
 #include "Localisation.h"
+#include "FileRecord.h"
 #include "MathsConstants.h"
 
 // strcmp used as an MSVC intrinsic (inline 2-bytes-at-a-time compare), as the OG emits it inside
@@ -78,7 +79,7 @@ int cLocalisationStringsManager::GetString(const String24 &key, unsigned short *
         if (lo > hi)
             break;
         int mid = ((hi - lo) >> 1) + lo;
-        sLocOrderEntry *e = &((sLocOrderEntry *)orderTable)[mid];
+        sLocOrderEntry *e = &orderTable[mid];
         int cmp = strcmp((const char *)&key, e->key);
         if (cmp == 0)
             found = e->index;
@@ -125,13 +126,11 @@ void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const 
     // Load file 0's table into the buffer, then allocate the order table from its record count.
     SetFileExtension(0);
     cFile f((char *)&name, kFileRead, 0);
-    int iStack;
-    f.Read(&iStack, 4, 1);
-    iStack = iStack * 4 + 8;
+    int iStack = ReadFileInt(f) * 4 + 8;
     f.Read(stringsBuffer, iStack + 4, 1);
     f.CloseFile();
-    int m = *(int *)(stringsBuffer + iStack);
-    orderTable = cMemorySystem::GetMemorySys()->GetMemoryHigh(m * 8, "Localisation strings order lookup");
+    int m = cFileReader(stringsBuffer + iStack, 4).Int();
+    orderTable = (sLocOrderEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh(m * sizeof(sLocOrderEntry), "Localisation strings order lookup");
 }
 
 // LoadLocalisationFile(int idx, void* data, int stride)  (OG FUN_004b77b0, 0x004b77b0, 0x10f bytes;
@@ -160,15 +159,16 @@ void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int 
         f.CloseFile();
     }
 
-    int *buf = (int *)stringsBuffer;
-    int n = buf[0];
-    int *hdr = buf + n + 3;
-    stringCount = *hdr;
-    ++hdr;
-    char *p = (char *)hdr;              // records: `stride` bytes each, offset dword last
+    // The buffer holds the file as it is, from either source.
+    cFileReader head(stringsBuffer, maxStringSize);
+    int n = head.Int();
+    head.Skip((n + 2) * 4);
+    stringCount = head.Int();
+    char *p = stringsBuffer + head.pos; // records: `stride` bytes each, offset dword last
     loadedData = p;
     for (int i = 0; i < stringCount; ++i) {
         p += stride - 4;
+        ConvertFileInts(p, 1);
         int *off = (int *)p;
         *off = *off - (stringCount - i) * stride;
         *off = *off + stride - 4;
@@ -176,6 +176,7 @@ void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int 
         p += 4;
     }
     stringsBase = (unsigned short *)p;
+    ConvertFileShorts(p, (stringsBuffer + maxStringSize - p) / 2);
     SetUpOrderLookupTable();
 }
 
@@ -193,7 +194,7 @@ void cLocalisationStringsManager::SetUpOrderLookupTable()
         int hi = i;
         while (pos < hi) {
             int mid = ((hi - pos) >> 1) + pos;
-            int cmp = strcmp(((sLocOrderEntry *)orderTable)[mid].key, key);
+            int cmp = strcmp(orderTable[mid].key, key);
             if (cmp == 0) {
                 hi = mid;
                 pos = mid;
@@ -203,9 +204,9 @@ void cLocalisationStringsManager::SetUpOrderLookupTable()
                 hi = mid;
         }
         for (int j = i - 1; j >= pos; --j)
-            ((sLocOrderEntry *)orderTable)[j + 1] = ((sLocOrderEntry *)orderTable)[j];
-        ((sLocOrderEntry *)orderTable)[pos].key = key;
-        ((sLocOrderEntry *)orderTable)[pos].index = i;
+            orderTable[j + 1] = orderTable[j];
+        orderTable[pos].key = key;
+        orderTable[pos].index = i;
     }
 }
 
