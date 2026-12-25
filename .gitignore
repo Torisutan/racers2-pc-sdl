@@ -3,3 +3,7 @@ build/
 *.o
 *.exe
 *.pdb
+CMakeUserPresets.json
+vcpkg_installed/
+*.map
+*.ilk

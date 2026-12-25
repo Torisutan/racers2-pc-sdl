@@ -969,14 +969,6 @@ void cModel::Render(cRenderObject &obj)
     }
 }
 
-// Expanded in RenderDirectly below; the copy other files call is 0x004e2730.
-inline cTextureBlend &cTextureBlend::operator=(const cTextureBlend &o)
-{
-    m_mapType = o.m_mapType;
-    m_state = o.m_state;
-    return *this;
-}
-
 // [inferred names] What a render object says about its fade; both builds test the word, not the float.
 static inline float GetFadeAmount(const cRenderObject &object) { return object.m_fadeAmount; }
 static inline int IsFading(const cRenderObject &object) { return *(const int *)&object.m_fadeAmount != 0; }

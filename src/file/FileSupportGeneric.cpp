@@ -27,8 +27,7 @@
 #include <string.h>
 #pragma intrinsic(memset, strcpy)
 
-// CRT helpers the OG calls out-of-line (NOT intrinsic): strrchr / strncpy.
-extern "C" char *strrchr(const char *s, int c);
+
 
 // strcat inlined as an intrinsic (strlen dst + strlen src + rep movs), as the OG does.
 #pragma intrinsic(strcat)

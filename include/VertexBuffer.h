@@ -235,7 +235,7 @@ struct cPS2VertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     virtual void Copy(cSourceVertexBuffer &);
     virtual void SetModifiable(int);
     virtual void SetDirectAccess(int);
-    // Optimise remains pure in the PC table, matching the original MSVC6 class.
+    virtual void Optimise() {}   // still pure in the original; nothing calls it
     virtual void *GetHardwareBuffer() { return m_storage->buffer; }
     virtual int GetFlags() { return flags18; }
     virtual int GetVertexSize() { return size10; }

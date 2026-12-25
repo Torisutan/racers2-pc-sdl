@@ -1,0 +1,16 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "windows-x86", "displayName": "Windows, 32 bit (DirectX 8)",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "architecture": "Win32",
+      "cacheVariables": { "VCPKG_TARGET_TRIPLET": "x86-windows-static-md" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-x86", "configurePreset": "windows-x86", "configuration": "RelWithDebInfo" }
+  ]
+}

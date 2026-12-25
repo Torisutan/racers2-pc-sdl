@@ -102,7 +102,7 @@ struct cPS2PrimitiveBuffer : cPrimitiveBuffer {
         m_modifiable = value;
     }
     virtual void SetDirectAccess(int);
-    // Optimise remains pure in the PC table, matching the original vtable.
+    virtual void Optimise() {}   // still pure in the original; nothing calls it
     // 0x004ab850; PS2 0x227400 returns null for the platform stub.
     virtual void *GetHardwareBuffer()
     {

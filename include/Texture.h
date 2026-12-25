@@ -124,14 +124,13 @@ struct cPS2Texture : cTexture {
 LR2_CHECK(sizeof(cPS2Texture) == 0xa0);
 
 // cAVIVideoFile -- a texture that plays a video file, given out by cPS2Renderer::CreateAVIVideoFile. Name [inferred].
-// Its PC table 0x005356f0 still has the pure entry in slot 0, although CreateAVIVideoFile calls an Initialise of the
-// class directly: that one takes the plain char * of the renderer function, so it does not override.
+// The original's Initialise took a char * and so left the one of cBaseTexture pure; here it overrides it.
 struct cAVIVideoFile : cBaseTexture {
     char           m_name[0x80];                       // +0x08
     char           m_pad88[0x124 - 0x88];              // +0x88  not read by any PC function
 
     cAVIVideoFile() : cBaseTexture(2) {}
-    int Initialise(char *name);                        // shares the code of cMultiFrameTexture::Initialise 0x004c0070
+    int Initialise(const char *name);                  // shares the code of cMultiFrameTexture::Initialise 0x004c0070
     int Load();                                        // slot 1  returns 1
     void Update();                                     // slot 2  empty
     void Remove();                                     // slot 3  0x004ea440

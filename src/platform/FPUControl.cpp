@@ -1,38 +1,22 @@
-// FPU control.cpp -- precision and state of the x87 unit (PS2 compiland of the same name, whose functions are empty there).
-// PC .obj 0x004e7b10..0x004e7b47, between Object Control.cpp and the message box helpers.
+// FPU control.cpp -- precision and state of the FPU.
 //
-// The bodies are inline assembly: VC6 has no C++ form for finit, fstcw and fldcw, and _controlfp is a call.
+// The original computed with the x87 unit and set it to round every sum and product to 24 bits. The port computes with
+// SSE floats, which are that size by themselves. The x87 mode must stay at its default: parts of the runtime library
+// (log2, expm1 on 32-bit Windows) still use that unit and lose their precision in the original's mode. Where the original
+// did not round, as in sin and cos, the port's functions say so; tools/mathtest checks them.
 #include "FPUControl.h"
 
-static unsigned short savedControlWord;   // 0x006843ac [inferred name]
-
-// Resets the FPU and rounds every result to 24 bits. (OG 0x004e7b10)
+// (OG 0x004e7b10)
 void FPUSetLowPrecisionMode()
 {
-    unsigned short controlWord;
-    __asm {
-        finit
-        fstcw controlWord
-        mov   ax, controlWord
-        and   ax, 0FCFFh
-        mov   controlWord, ax
-        fldcw controlWord
-        fwait
-    }
 }
 
 // OG 0x004e7b30
 void FPUSaveState()
 {
-    __asm {
-        fstcw savedControlWord
-    }
 }
 
 // OG 0x004e7b40
 void FPURestoreState()
 {
-    __asm {
-        fldcw savedControlWord
-    }
 }

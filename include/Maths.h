@@ -119,7 +119,8 @@ struct Vector {
     {
         // x, y, z as in PS2. Each product is rounded to float on its own: retail finishes the products as separate values
         // (0x004d3590, 0x0044bf50, 0x00483110), which plain products in one expression do not give.
-        return (float)(x * v.x) + (float)(y * v.y) + (float)(z * v.z);
+        // The order of the sum is that of the original's machine code (tools/mathtest): Visual C++ 6 starts with the last product.
+        return (float)(z * v.z) + (float)(y * v.y) + (float)(x * v.x);
     }
 
     // [inferred, inlining evidence only] The dot product under SquaredLength. The three float locals make it larger than Dot
@@ -131,7 +132,7 @@ struct Vector {
         float dx = x * v.x;
         float dy = y * v.y;
         float dz = z * v.z;
-        return (dx + dy + dz);
+        return dz + dy + dx;   // the order of the original's machine code, as in Dot
     }
 
     // [inferred, inlining evidence only] The squared length GetLength takes the root of; cWeaponOilslick::UpdateObject 0x00488bb0

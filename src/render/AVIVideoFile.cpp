@@ -5,7 +5,7 @@
 #include "PS2Renderer.h"
 #include "MathsConstants.h"
 
-int cAVIVideoFile::Initialise(char *name)
+int cAVIVideoFile::Initialise(const char *name)
 {
     strcpy(m_name, name);
     field4 = gpRenderer->LoadTexture("", 0, 0, 0, 0);

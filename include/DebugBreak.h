@@ -6,10 +6,7 @@
 // 0x004f2110, 0x004f2270, 0x004f2450, 0x004f2740, 0x004f2ec0.
 inline void DebugBreakpoint()
 {
-    __asm
-    {
-        int   3
-    }
+    __debugbreak();
 }
 
 #endif // LR2_DEBUGBREAK_H

@@ -111,7 +111,7 @@ float ComputeDisplacementAmount(float speed)
         clamped = 20.0f;
     else
         clamped = speed;
-    float fraction = (clamped - 5.0f) / 15.0f;
+    float fraction = (clamped - 5.0f) * (1.0f / 15.0f);   // Visual C++ 6 multiplies by the reciprocal
     return fraction * (0.7f - 0.3f) + 0.3f;
 }
 

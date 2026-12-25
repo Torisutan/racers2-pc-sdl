@@ -1,6 +1,8 @@
 #ifndef LR2_FMEMSET_H
 #define LR2_FMEMSET_H
 
+#include <string.h>
+
 // fmemset(void*, int, int) -- the engine's fast fill, a header inline beside fmemcpy (LR2.MAP: fmemset__FPvii
 // "multidef"). Header file name [inferred].
 //
@@ -10,29 +12,7 @@
 // same rules as fmemcpy (pinned in tools/user_rulings.py).
 inline void fmemset(void *dst, int value, int n)
 {
-    __asm {
-        mov   edx, n
-        mov   ecx, value
-        and   ecx, 0xff
-        mov   eax, ecx
-        shl   ecx, 8
-        or    eax, ecx
-        shl   ecx, 8
-        or    eax, ecx
-        shl   ecx, 8
-        or    eax, ecx
-        mov   ecx, edx
-        mov   edi, dst
-        shr   ecx, 2
-        jecxz dwords_done
-        rep   stosd
-    dwords_done:
-        mov   ecx, edx
-        and   ecx, 3
-        jz    bytes_done
-        rep   stosb
-    bytes_done:
-    }
+    memset(dst, value, n);
 }
 
 #endif

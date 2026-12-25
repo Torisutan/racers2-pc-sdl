@@ -1,6 +1,8 @@
 #ifndef LR2_FLOATTOINT_H
 #define LR2_FLOATTOINT_H
 
+#include <math.h>
+
 // FloatToInt(float) -- the engine's round-to-nearest float->int, a header inline (LR2.MAP: FloatToInt__Ff
 // "multidef", .mwcats copies in Snow, Lego Racer, Weapon Nemesis, Explosion Effects, Sunshine, Terrain
 // Generic, Weapon Bloodhound, Weapon Oilslick, Bonus Vortex, Weapon Icespikes). Header file name [inferred].
@@ -11,12 +13,7 @@
 // fistp QWORD). User-approved 06.12.2026 as the one attested inline-asm exception (journal floattoint-asm-helper).
 inline int FloatToInt(float f)
 {
-    int i;
-    __asm {
-        fld   f
-        fistp i
-    }
-    return i;
+    return (int)lrintf(f);
 }
 
 #endif

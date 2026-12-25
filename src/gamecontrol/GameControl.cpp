@@ -1192,7 +1192,7 @@ void cGameManager::SetDefaultControllerMappings(sLegoControllerMappings *map, in
 
 // ===== cGameManager::GetLR2DirectoryPath ==============================================================
 #include <windows.h>
-#include <shfolder.h>   // SHGetFolderPathA + CSIDL_PERSONAL/CSIDL_FLAG_CREATE (Platform SDK; imported from SHFOLDER.dll)
+#include <shlobj.h>     // SHGetFolderPathA
 #include <string.h>     // strcat -> inlined (/O2 /Oi) to the OG's scasb + rep-movs append
 #include "File.h"       // cFileCat, FileExists, GetDriveKind
 

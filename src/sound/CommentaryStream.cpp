@@ -8,7 +8,7 @@
 #include <dsound.h>
 #include <stdlib.h>
 #include <string.h>
-#include <vorbis/os.h>           // vorbis_ftoi (libvorbis 1.0rc1, lib/os.h)
+#include <math.h>
 #include "CommentaryStream.h"
 #include "SoundEngine.h"         // CopyBlock
 #include "DebugBreak.h"
@@ -367,7 +367,7 @@ int cCommentaryStream::Decode(char *dest, int size)
                     ogg_int16_t *ptr = m_convBuffer + i;
                     float *mono = pcm[i];
                     for (int j = 0; j < bout; j++) {
-                        int val = vorbis_ftoi(mono[j] * 32767.f);
+                        int val = (int)lrintf(mono[j] * 32767.f);
                         if (val > 32767)
                             val = 32767;
                         if (val < -32768)
@@ -421,7 +421,7 @@ int cCommentaryStream::Decode(char *dest, int size)
                                 ogg_int16_t *ptr = m_convBuffer + i;
                                 float *mono = pcm[i];
                                 for (int j = 0; j < bout; j++) {
-                                    int val = vorbis_ftoi(mono[j] * 32767.f);
+                                    int val = (int)lrintf(mono[j] * 32767.f);
                                     if (val > 32767)
                                         val = 32767;
                                     if (val < -32768)

@@ -22,6 +22,7 @@
 // +0x48 (w[18]) = the material's blend mode [name inferred]: cEffectSkidmarks::RenderDirectly forces it to 2 for the
 // cork-furrow second pass and restores 6. Layout-neutral anonymous-union view (03.12.2026).
 struct cMatPropBlock {
+    cMatPropBlock() {}   // not initialised; the colours in the union have constructors
     union {
         int w[19];
         struct {

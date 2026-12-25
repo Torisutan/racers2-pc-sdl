@@ -109,8 +109,8 @@ Quaternion &Quaternion::operator*=(const Quaternion &q)
     second *= q.w;
     w = (float)(w * q.w) - Dot(q);
     CrossProduct(*this, q);
+    Vector::operator+=(second);   // this one first: the order of the original's machine code
     Vector::operator+=(first);
-    Vector::operator+=(second);
     return *this;
 }
 
@@ -144,7 +144,7 @@ Matrix &Matrix::operator=(const Quaternion &q)
 Quaternion &Quaternion::operator=(const Matrix &matrix)
 {
     float s;
-    float trace = matrix.Get(0, 0) + matrix.Get(1, 1) + matrix.Get(2, 2);
+    float trace = matrix.Get(2, 2) + matrix.Get(1, 1) + matrix.Get(0, 0);   // order of the original's machine code
     if (trace >= 0.0f) {
         s = (float)sqrt(trace + 1.0f);
         w = s * 0.5f;
@@ -394,19 +394,20 @@ float Quaternion::Normalise()
 // reuses that slot instead of growing the frame.
 Matrix *Matrix::RotAnglesToMatrix(const Vector &angles)
 {
-    float sx = (float)sin(angles.x), cx = (float)cos(angles.x);
-    float sy = (float)sin(angles.y), cy = (float)cos(angles.y);
+    // The original keeps the sines of x and y in the FPU, not rounded to float; its products are rounded.
+    double sx = sin(angles.x), sy = sin(angles.y);
+    float cx = (float)cos(angles.x), cy = (float)cos(angles.y);
     float sz = (float)sin(angles.z), cz = (float)cos(angles.z);
-    float sysx = sy * sx;
-    float sycx = sy * cx;
+    float sysx = (float)(sy * sx);
+    float sycx = (float)(sy * cx);
     m[0] = cz * cy;
     m[1] = -sz * cy;
-    m[2] = sy;
+    m[2] = (float)sy;
     m[3] = sysx * cz + sz * cx;
     m[4] = (-sysx * sz) + cz * cx;
-    m[5] = -cy * sx;
-    m[6] = (-sycx * cz) + sz * sx;
-    m[7] = sycx * sz + cz * sx;
+    m[5] = -(float)(cy * sx);
+    m[6] = (-sycx * cz) + (float)(sz * sx);
+    m[7] = sycx * sz + (float)(cz * sx);
     m[8] = cy * cx;
     return this;
 }
@@ -428,15 +429,15 @@ Matrix &Matrix::operator+=(const Matrix &o)
 // vectors the axis is (0,1,0) x from, or (1,0,0) x from when that is too short.
 void Quaternion::CreateReorientationQuat(const Vector &from, const Vector &to)
 {
-    float d = from.Dot(to);
+    float d = from.x * to.x + from.z * to.z + from.y * to.y;   // Dot, summed in the order of the original's machine code
     float c = (d + 1.0f) * 0.5f;
     float cosHalf = (float)sqrt(c);
     float sinHalf = (float)sqrt(1.0f - c);
     Vector axis;
     if (d < -0.999f) {
-        axis.CrossProduct(Vector(0.0f, 1.0f, 0.0f), from);
+        axis = Vector(from.z, 0.0f, 0.0f - from.x);       // (0,1,0) x from, without the products by zero
         if (axis.GetLengthSquared() < 0.001f)
-            axis.CrossProduct(Vector(1.0f, 0.0f, 0.0f), from);
+            axis = Vector(0.0f, 0.0f - from.z, from.y);   // (1,0,0) x from
     } else {
         axis.CrossProduct(from, to);
     }
@@ -479,10 +480,10 @@ Matrix &Matrix::Invert(Matrix &src)
 // Each cofactor goes through a left and a right product, as in Vector::CrossProduct (Maths.h).
 float Matrix::Determinant()
 {
-    float det = 0.0f;
+    float det;
     float left = m[4] * m[8];
     float right = m[5] * m[7];
-    det += (left - right) * m[0];
+    det = (left - right) * m[0];
     left = m[5] * m[6];
     right = m[3] * m[8];
     det += (left - right) * m[1];
@@ -567,10 +568,10 @@ void RotVectorAroundAnAxis(Vector &v, const Vector &axis, float angle, unsigned 
     if (normalise)
         unit.Normalise();
     float half = angle * 0.5f;
-    float s = (float)sin(half);
-    unit.x *= s;
-    unit.y *= s;
-    unit.z *= s;
+    double s = sin(half);   // not rounded to float in the original
+    unit.x = (float)(unit.x * s);
+    unit.y = (float)(unit.y * s);
+    unit.z = (float)(unit.z * s);
     Quaternion q(unit, (float)cos(half));
     Matrix rotation;
     rotation = q;

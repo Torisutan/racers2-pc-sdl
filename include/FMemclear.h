@@ -1,6 +1,8 @@
 #ifndef LR2_FMEMCLEAR_H
 #define LR2_FMEMCLEAR_H
 
+#include <string.h>
+
 // fmemclear(void*, int) -- the engine's fast zero fill, a header inline beside fmemcpy/fmemset (LR2.MAP:
 // fmemclear__FPvi "multidef", first in Renderer.cpp). Header file name [inferred].
 //
@@ -12,21 +14,7 @@
 // fmemcpy/fmemset (pinned in tools/user_rulings.py).
 inline void fmemclear(void *dst, int n)
 {
-    __asm {
-        mov   edx, n
-        mov   eax, 0
-        mov   ecx, edx
-        mov   edi, dst
-        shr   ecx, 2
-        jecxz dwords_done
-        rep   stosd
-    dwords_done:
-        mov   ecx, edx
-        and   ecx, 3
-        jz    bytes_done
-        rep   stosb
-    bytes_done:
-    }
+    memset(dst, 0, n);
 }
 
 #endif

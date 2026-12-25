@@ -16,7 +16,7 @@ struct cTimer {
     virtual int GetTimeInMicroSeconds(unsigned int *, unsigned int *) = 0; // slot 3 [return inferred]
     virtual __int64 GetRelativeTimeInMicroSeconds() = 0;               // slot 4
     virtual void ResetTimers() = 0;                                    // slot 5
-    virtual __int64 GetVFrame();                                       // slot 6 (PS2 cTimer::GetVFrame) [declared-only]
+    virtual __int64 GetVFrame() { return 0; }                          // slot 6 (PS2 cTimer::GetVFrame)
     virtual int GetCPURating() = 0;                                    // slot 7
 };
 

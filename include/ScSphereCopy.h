@@ -1,6 +1,8 @@
 #ifndef LR2_SCSPHERECOPY_H
 #define LR2_SCSPHERECOPY_H
 
+#include <string.h>
+
 // scSphere::operator= -- the library copies a sphere by hand on both platforms: PS2 scShape::Intersect(scShape*)
 // 0x00262000 runs a counted five-word loop where the scOBox copy below it is an ordinary member copy, and PC 0x004f96d6
 // is `mov ecx,5 / mov edi,[dst] / mov esi,[src] / rep movsd`, both pointers reloaded from the frame, which VC6 does not
@@ -11,12 +13,7 @@
 
 inline scSphere &scSphere::operator=(const scSphere &other)
 {
-    __asm {
-        mov   ecx, 5
-        mov   edi, this
-        mov   esi, other
-        rep   movsd
-    }
+    memcpy((void *)this, &other, sizeof(*this));
     return *this;
 }
 
