@@ -11,7 +11,11 @@
 #include "MemorySystem.h"
 #include "Maths.h"              // Vector
 #include "DustPuffs.h"          // Fatal
+#ifdef LR2_DIRECTX
 #include <dsound.h>
+#include "CommentaryStream.h"
+#endif
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "Application.h"        // cApplication::GetPhysicsFPS
@@ -19,7 +23,6 @@
 #include "MobilePhysics.h"
 #include "ReverbArea.h"         // cObject::GetcObject
 #include "FloatToInt.h"
-#include "CommentaryStream.h"
 #include "File.h"               // cFile
 #include "MathsConstants.h"
 #include "InitSoundEffect.h"
@@ -28,8 +31,6 @@ void *g_soundInit;   // 0x00653128
 static int g_soundAtexitOnce = 1;   // 0x00549f50
 cSoundInterface *g_soundSystem = 0;   // 0x0065312c
 
-
-extern "C" int  atexit(void (*func)());    // 0x00519f5e (CRT atexit)
 
 // OG 0x004af2b0
 float sSoundVector::GetLength() const
@@ -86,6 +87,16 @@ cPS2SoundInterface::~cPS2SoundInterface()
     cMemorySystem::GetMemorySys()->engineShutdown = 0;
 }
 
+// 0x00503340. Loudness is felt on a logarithmic scale: 0.1 is silent, 1 is full.
+float VolumeToPower(float volume)
+{
+    if (volume <= 0.1f)
+        return 0.0f;
+    if (volume >= 0.95f)
+        return 1.0f;
+    return (float)log10(volume * 10.0f);
+}
+
 // ---- the sound system ----
 
 // The low bound is tested twice: VC6 joins the two tests, which leaves `value = low` behind other code (0x004affd0).
@@ -103,31 +114,31 @@ inline float Clamp(float value, float low, float high)   // [inferred]
 // cPS2SoundInterface::cPS2SoundInterface(int)  (OG 0x004af380)
 cPS2SoundInterface::cPS2SoundInterface(int /*reverbType*/)
 {
+    m_quality = SOUND_QUALITY_BASIC;    // port: retail leaves it as the memory is. The settings of the player come later
     Initialise();
 }
 
-// Makes the output for the wanted quality and falls back to a simpler one; the output object lives on the CRT heap.
-// (OG 0x004af4e0)
-void cPS2SoundInterface::Initialise()
+// Port: the kinds of output differ from system to system.
+static cSoundOutput *NewSoundOutput(cSoundInterface::SoundQuality quality)
 {
-    m_maxActive = 12;
-    m_commentaryOpen = 0;
-    m_useStreamingMusic = 0;
-    m_musicStarted = 0;
-    m_cdTrack = 0;
-    m_musicVolume = 0.0f;
-    m_music = 0;
-    m_musicCreated = 0;
-    m_suspended = 0;
-    m_noOutput = 0;
-    m_numListeners = 0;
-    MasterSetReverb(0.0f, 0.0f);
-    m_frameTime = GetSecondsPerFrame();
+#ifdef LR2_DIRECTX
+    if (quality == cSoundInterface::SOUND_QUALITY_3D)
+        return new cSoundOutput3D((HWND)g_soundInit);
+    if (quality == cSoundInterface::SOUND_QUALITY_STEREO)
+        return new cSoundOutputStereo((HWND)g_soundInit);
+    return new cSoundOutputBasic((HWND)g_soundInit);
+#else
+    return new cSoundOutputMixer(quality);
+#endif
+}
 
+// Makes the output for the wanted quality and falls back to a simpler one; the output object lives on the CRT heap.
+void cPS2SoundInterface::CreateOutput()
+{
     cMemorySystem::GetMemorySys()->engineShutdown = 1;
     switch (m_quality) {
     case SOUND_QUALITY_BASIC:
-        gpSoundOutput = new cSoundOutputBasic((HWND)g_soundInit);
+        gpSoundOutput = NewSoundOutput(SOUND_QUALITY_BASIC);
         if (gpSoundOutput->m_status == 0) {
             m_noOutput = 1;
             if (gpSoundOutput) {
@@ -137,12 +148,12 @@ void cPS2SoundInterface::Initialise()
         }
         break;
     case SOUND_QUALITY_STEREO:
-        gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
+        gpSoundOutput = NewSoundOutput(SOUND_QUALITY_STEREO);
         if (gpSoundOutput->m_status == 0)
             SetQuality(SOUND_QUALITY_BASIC);
         break;
     case SOUND_QUALITY_3D:
-        gpSoundOutput = new cSoundOutput3D((HWND)g_soundInit);
+        gpSoundOutput = NewSoundOutput(SOUND_QUALITY_3D);
         if (gpSoundOutput->m_status == 0)
             SetQuality(SOUND_QUALITY_STEREO);
         break;
@@ -154,12 +165,34 @@ void cPS2SoundInterface::Initialise()
         }
         break;
     default:
-        gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
+        gpSoundOutput = NewSoundOutput(SOUND_QUALITY_STEREO);
         if (gpSoundOutput->m_status == 0)
             SetQuality(SOUND_QUALITY_BASIC);
         break;
     }
     cMemorySystem::GetMemorySys()->engineShutdown = 0;
+}
+
+// OG 0x004af4e0
+void cPS2SoundInterface::Initialise()
+{
+    m_maxActive = 12;
+    m_commentaryOpen = 0;
+    m_useStreamingMusic = 0;
+    m_musicStarted = 0;
+    m_musicVolume = 0.0f;
+#ifdef LR2_DIRECTX
+    m_cdTrack = 0;
+    m_music = 0;
+#endif
+    m_musicCreated = 0;
+    m_suspended = 0;
+    m_noOutput = 0;
+    m_numListeners = 0;
+    MasterSetReverb(0.0f, 0.0f);
+    m_frameTime = GetSecondsPerFrame();
+
+    CreateOutput();
 
     ResetEffects();
     ResetSamples();
@@ -213,8 +246,10 @@ void cPS2SoundInterface::MasterSetReverb(float a, float b)
 void cPS2SoundInterface::MasterPauseSounds(int pause)
 {
     m_paused = pause != 0;
+#ifdef LR2_DIRECTX
     if (m_music)
         m_music->Pause(pause);
+#endif
 }
 
 // OG 0x004af810
@@ -252,7 +287,7 @@ void cPS2SoundInterface::UpdateActiveEffects()
 {
     cPS2SoundEffect *effect = m_firstActive;
     while (effect) {
-        IDirectSoundBuffer *buffer = effect->m_buffer;
+        cSoundBuffer *buffer = effect->m_buffer;
         int loop = (int)((effect->m_flags >> 10) & 1);
         if (effect->m_rewind) {
             if ((effect->m_flags & 0x400) == 0)
@@ -356,12 +391,13 @@ void cPS2SoundInterface::UpdateEffects()
 
         if (effect->m_inUse && effect->m_stopped == 0 && (effect->m_flags & 0x10) && (m_paused == 0 || (effect->m_flags & 0x4000))) {
             if (effect->m_silent) {
-                effect->m_buffer->SetVolume(-8000);
+                if (effect->m_buffer)       // port: 0 if there is no such file
+                    effect->m_buffer->SetVolume(-8000);
                 if (effect->m_owner == 0)
                     effect->m_owner = ObjectGetFromName(effect->m_ownerName);
                 effect->m_silent = 0;
             }
-            IDirectSoundBuffer *buffer = effect->m_buffer;
+            cSoundBuffer *buffer = effect->m_buffer;
             if ((effect->m_flags & 0x400) || effect->m_started || gpSoundOutput->IsPlaying(buffer)) {
                 if (effect->m_flags & 0x80) {
                     sSoundVector position;
@@ -480,11 +516,8 @@ cSoundEffect *cPS2SoundInterface::SfxGetSound(void *owner, String24 *name)
 // OG 0x004b0290
 int cPS2SoundInterface::GetSoundStatus(int which)
 {
-    DWORD status;
-    if (m_effects[which].m_buffer->GetStatus(&status) != DS_OK)
-        Fatal("Invalid Parameter");
-    status &= 0xff;
-    return (int)(status & DSBSTATUS_PLAYING);
+    cSoundBuffer *buffer = m_effects[which].m_buffer;
+    return buffer ? gpSoundOutput->IsPlaying(buffer) : 0;       // port: retail crashes if the effect has no buffer
 }
 
 // OG 0x004b02d0
@@ -530,6 +563,9 @@ void cPS2SoundEffect::Reset()
     m_inUse = 0;
     m_started = 0;
     m_stopped = 0;
+    m_paused = 0;           // port: unset in the original, but the first Restore reads it
+    m_distance = 0.0f;
+    m_duration = 0.0f;      // port: as above, UpdateEffects compares the timer with it
     m_rewind = 0;
     m_silent = 1;
     m_hasOwner = 1;
@@ -550,9 +586,11 @@ void cPS2SoundEffect::Reset()
     m_minDistance = 30.0f;
     m_sample = 0;
     m_buffer = 0;
-    m_buffer3D = 0;
     m_frequency = 0;
+#ifdef LR2_DIRECTX
+    m_buffer3D = 0;
     m_unkc8 = 0;
+#endif
     m_direction.Clear();
     m_position.Clear();
     m_velocity.Clear();
@@ -840,7 +878,7 @@ void cSoundSample::FreeData()
 {
     if (m_data) {
         cMemorySystem::GetMemorySys()->engineShutdown = 1;
-        delete m_data;
+        delete[] m_data;
         cMemorySystem::GetMemorySys()->engineShutdown = 0;
         m_data = 0;
         m_dataSize = 0;
@@ -1012,14 +1050,16 @@ void cSoundListener::Release()
     Reset();
 }
 
-// Gives up everything that needs DirectSound, so another program can have it. (OG 0x004b1020)
+// Gives up everything that needs the sound card, so another program can have it. (OG 0x004b1020)
 void cPS2SoundInterface::Suspend()
 {
     if (m_suspended == 0 && m_noOutput == 0) {
+#ifdef LR2_DIRECTX
         if (m_commentaryOpen && m_commentary)
             m_commentary->ReleasePlaybackBuffer();
         if (m_useStreamingMusic && m_music)
             m_music->ReleasePlaybackBuffer();
+#endif
 
         int i;
         for (i = 0; i < 0x200; i++) {
@@ -1036,13 +1076,13 @@ void cPS2SoundInterface::Suspend()
         // Nothing may be left.
         for (i = 0; i < 0x200; i++) {
             cPS2SoundEffect *effect = &m_effects[i];
-            if (effect->m_buffer3D || effect->m_buffer)
+            if (effect->m_buffer)
                 MyPrintf("Monkeys on fire: %s", effect->m_ownerName.d);
         }
         for (i = 0; i < 0x100; i++) {
             cSoundSample *sample = &m_samples[i];
             if (sample->m_buffer)
-                MyPrintf("Monkeys exploding: %s %x", sample->m_fileName.name, sample->m_buffer);
+                MyPrintf("Monkeys exploding: %s %p", sample->m_fileName.name, (void *)sample->m_buffer);
         }
 
         cMemorySystem::GetMemorySys()->engineShutdown = 1;
@@ -1058,48 +1098,13 @@ void cPS2SoundInterface::Suspend()
 // Makes the output again and gives every sample and effect a new buffer. (OG 0x004b1150)
 void cPS2SoundInterface::Restore()
 {
-    cMemorySystem::GetMemorySys()->engineShutdown = 1;
-    switch (m_quality) {
-    case SOUND_QUALITY_BASIC:
-        gpSoundOutput = new cSoundOutputBasic((HWND)g_soundInit);
-        if (gpSoundOutput->m_status == 0) {
-            m_noOutput = 1;
-            if (gpSoundOutput) {
-                delete gpSoundOutput;
-                gpSoundOutput = 0;
-            }
-        }
-        break;
-    case SOUND_QUALITY_STEREO:
-        gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
-        if (gpSoundOutput->m_status == 0)
-            SetQuality(SOUND_QUALITY_BASIC);
-        break;
-    case SOUND_QUALITY_3D:
-        gpSoundOutput = new cSoundOutput3D((HWND)g_soundInit);
-        if (gpSoundOutput->m_status == 0)
-            SetQuality(SOUND_QUALITY_STEREO);
-        break;
-    case SOUND_QUALITY_NONE:
-        m_noOutput = 1;
-        if (gpSoundOutput) {
-            delete gpSoundOutput;
-            gpSoundOutput = 0;
-        }
-        break;
-    default:
-        gpSoundOutput = new cSoundOutputStereo((HWND)g_soundInit);
-        if (gpSoundOutput->m_status == 0)
-            SetQuality(SOUND_QUALITY_BASIC);
-        break;
-    }
-    cMemorySystem::GetMemorySys()->engineShutdown = 0;
+    CreateOutput();
 
     if (m_noOutput == 0) {
         int i;
         for (i = 0; i < 0x100; i++) {
             cSoundSample *sample = &m_samples[i];
-            if (sample->m_inUse && sample) {
+            if (sample->m_inUse) {
                 sample->Load(sample->m_fileName);
                 sample->m_buffer = gpSoundOutput->CreateBuffer(sample->m_data, sample->m_dataSize);
                 sample->FreeData();
@@ -1112,10 +1117,12 @@ void cPS2SoundInterface::Restore()
             if (effect->m_paused)
                 effect->StartSound();
         }
+#ifdef LR2_DIRECTX
         if (m_commentaryOpen && m_commentary)
             m_commentary->CreatePlaybackBuffer(gpSoundOutput->m_device, 22050, 1);
         if (m_useStreamingMusic && m_music)
             m_music->CreatePlaybackBuffer(gpSoundOutput->m_device, 22050, 2);
+#endif
         m_suspended = 0;
     }
 }

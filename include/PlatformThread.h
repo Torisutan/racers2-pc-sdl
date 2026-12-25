@@ -15,6 +15,7 @@ void PlatformJoinThread(cPlatformThread *thread);
 struct cPlatformLock;
 cPlatformLock *PlatformCreateLock();
 void PlatformDestroyLock(cPlatformLock *lock);     // 0 is allowed
+void PlatformLock(cPlatformLock *lock);            // waits until no other thread holds it
 int  PlatformTryLock(cPlatformLock *lock);         // 0 = another thread holds it
 void PlatformUnlock(cPlatformLock *lock);
 

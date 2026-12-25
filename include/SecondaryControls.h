@@ -19,6 +19,8 @@ struct cSecondaryControls {
     // cControlData::ClearData 0x00427470 (PS2 inlines it too)
     cSecondaryControls() : m_activeMask(0) {}
     void  Initialise();                      // FUN_0042af70 (PS2 0x32b0d0) -- detect + seed default mappings
+    void  AddNewControllers();               // port only
+    void  MapController(int i);              // port only: part of Initialise
     ~cSecondaryControls() {}   // inline and empty [inferred]: cSecondaryManager::ShutDownObject tests the pointer before each delete
     void  ShutDown();                        // 0x00479030 [declared-only] empty, ICF-folded
     int   IsControllerActive(int n) const;   // FUN_0042b200 (PS2 0x32b4e0) -- int return: callers test eax

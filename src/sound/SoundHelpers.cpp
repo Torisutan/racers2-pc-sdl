@@ -249,16 +249,6 @@ void ReportDirectSoundError(HRESULT result, const char *format, ...)
     MyPrintf("%s:0x%08x:%s", text, result, GetDirectSoundErrorText(result));
 }
 
-// 0x00503340. Loudness is felt on a logarithmic scale: 0.1 is silent, 1 is full.
-float VolumeToPower(float volume)
-{
-    if (volume <= 0.1f)
-        return 0.0f;
-    if (volume >= 0.95f)
-        return 1.0f;
-    return (float)log10(volume * 10.0f);
-}
-
 // 0x00503390
 void CopyBlock(void *dest, const void *source, int size)
 {

@@ -7,8 +7,8 @@
 | 3. Tests against the original, state hash of whole races | done |
 | 4. Platform layer: window, main loop, time, threads, files, settings behind own headers, SDL3 as the first implementation | done |
 | 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | done (see below) |
-| 6. Input | in progress (see below) |
-| 7. Sound and video | |
+| 6. Input | done (see below) |
+| 7. Sound and video | in progress (see below) |
 | 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | |
 | 9. Better picture: widescreen, high frame rates | |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
@@ -65,29 +65,51 @@
 ## Input (step 6)
 
 `include/PlatformInput.h` is for the keyboard, mouse and controllers of a system, `src/input/Input.cpp` makes the devices of the game
-from them. 32-bit Windows keeps DirectInput until everything below is there.
+from them. DirectInput is gone.
 
 - [x] Keyboard with SDL3, with the key numbers of the original, which are in saved games as well
 - [x] Mouse: not needed. The original has code for it in the menus, but only ever switches on two controllers and the keyboard, so nothing
   reads the mouse (see step 11)
 - [x] Controllers: sticks, directional buttons, triggers and buttons, in an order that fits the default controls and the fixed buttons of
   the menus. One that is plugged in again works at once
-- [ ] A controller that is first plugged in while the game runs also has to work in the menus; the menus only look at the start
-- [ ] Force feedback of the original (jolt, rumble, sine, spring and so on) as rumble of the controller
-- [ ] A race that is driven by keys sent to SDL, with the same state hash on every system
-- [ ] SDL input on 32-bit Windows as well; DirectInput goes
+- [x] A controller that is first plugged in while the game runs also works in the menus (`tools/gametest`); the original only looks at the
+  start
+- [x] Force feedback of the original as rumble of the controller. Spring and friction are left out, they only make sense in a wheel
+- [x] A race that is driven by keys sent to SDL (`tools/racekeys.txt`), with the same state hash on every system
+- [x] SDL input on 32-bit Windows as well, DirectInput is gone. The driven race is the same there, with DirectX and "none"
 
 ## Waiting for the user
 
-- Trying a real controller, once 32-bit Windows uses SDL (the other builds have no picture yet): order of the buttons, feel of the stick
+- Trying a keyboard and a real controller in the 32-bit Windows build (the other builds have no picture yet): order of the buttons, feel of the stick,
+  strength of the rumble
+- Listening: possible once 32-bit Windows uses the mixer as well (step 7), because the builds that have it now open no window, and without
+  a window in front nothing is heard
 
 ## Sound and video (step 7)
 
-- `ParseWave` (`src/sound/SoundHelpers.cpp`) still uses the numbers of a WAVE file where they lie. The new sound code has to read them
-  with `cFileReader`, as `ParseAiff` and the music do.
+The game's own sound system (`src/sound/SoundEngine.cpp`: effects, priorities, listeners) stays. What it does with DirectSound goes to an
+own mixer, `include/SoundMixer.h`, that calculates with whole numbers and gives every system the same samples; SDL only plays them.
+Builds without DirectX use it first, 32-bit Windows follows at the end.
+
+- [x] The mixer (volume, pan, pitch, loops) and a reader for AIFF and WAVE files that is independent of the byte order, both tested number
+  by number (`tools/soundtest`)
+- [x] `include/PlatformSound.h` for the sound card, with SDL. Without a sound card the game goes on in silence
+- [x] The sound system on the mixer for builds without DirectX, with the outputs "basic" and "stereo". Every sound file of the game (325)
+  read like the original does (`gametest /gamesounds`), except that it plays the 8 bytes in front of the samples as well and leaves out the last 8 (`ParseAiff`)
+- [ ] The input thread and the main thread use the same data without a lock in places (`cControlInterface::PollInputDevices`, `GetController`
+  and `ReadController`, `cController::GetLastUsedData`, `cGameManager::SetHumanInputRecorded`, `cMDTimer::ResetTimers`), as in the
+  original. Harmless on x86 so far, not certain on ARM. Found with a build with `-fsanitize=thread`
+- [ ] Sounds in space, as DirectSound calculates them for the output "3D": distance, direction, Doppler effect
+- [ ] Music: the ADPCM files, decoded in a thread of its own, compared with the decoder of the original
+- [ ] `/soundfile FILE` writes the sound of a race into a file, for tests: the same on every system
+- [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go
+- [ ] Movies: the MPEG-1 files of the game decoded to pictures and sound, tested without a renderer. The port plays none at the moment
+- [ ] Movies on the screen, through a function of `cRenderer` that every renderer can have
 
 ## Bug fixes and options (step 11)
 
+- [ ] Real force feedback for wheels (spring, friction, direction of a push) through the haptic part of SDL, as the original does with
+  DirectInput
 - [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
   called). Needs a mouse device for `cInputManager`
 

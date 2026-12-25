@@ -2,16 +2,18 @@
 // started and leaves it there. Exit code 1: something failed.
 //
 // Windows: cmake --build --preset windows-x86 --target platformtest
-// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Thread,Time}.cpp -lSDL3 -o platformtest
+// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
+#include <vector>
 #include <SDL3/SDL.h>
 #include "IniFile.h"
 #include "InputDevice.h"
 #include "InputManager.h"
 #include "PlatformFile.h"
 #include "PlatformInput.h"
+#include "PlatformSound.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "PortableMaths.h"
@@ -265,6 +267,14 @@ static void SDLCALL UpdateWheel(void * /*unused*/)
     SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(wheelId), 2, (Sint16)wheelPedal);
 }
 
+static int motors[2];                      // what the last call sent to the gamepad
+static bool SDLCALL SetMotors(void * /*unused*/, Uint16 strong, Uint16 light)
+{
+    motors[0] = strong;
+    motors[1] = light;
+    return true;
+}
+
 static SDL_JoystickID AttachController(SDL_JoystickType type)
 {
     bool gamepad = type == SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -276,6 +286,7 @@ static SDL_JoystickID AttachController(SDL_JoystickType type)
     description.nhats = gamepad ? 0 : 1;
     description.name = gamepad ? "Test gamepad" : "Test wheel";
     description.Update = gamepad ? 0 : UpdateWheel;
+    description.Rumble = gamepad ? SetMotors : 0;
     SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
     CHECK(id != 0);
     return id;
@@ -297,6 +308,65 @@ static unsigned int HeldButtons(cInputDevice *device)
 }
 
 static bool Near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
+
+// The motors of the gamepad after a read: both between 0 and 15.
+static bool Motors(int strong, int light)
+{
+    PollControllers();
+    return motors[0] == strong * 0x1111 && motors[1] == light * 0x1111;
+}
+
+static void TestRumble(cInputDevice *pad)
+{
+    CHECK(pad->IsAForceFeedbackDevice());
+    pad->ApplyJolt(1.0f);
+    pad->ApplySinePeriodic(100.0f, 0.5f);
+    CHECK(Motors(0, 0));                                // not switched on yet
+    g_inputManager->Reset(1);
+    CHECK(Motors(0, 0));                                // and nothing is made up for afterwards
+    pad->ApplySinePeriodic(100.0f, 1.0f);
+    CHECK(Motors(0, 15));
+    pad->ApplyConstantForce(0, -0.4f);
+    CHECK(Motors(6, 15));
+    pad->RemoveSinePeriodic();
+    CHECK(Motors(6, 0));
+    pad->ApplySpring(1.0f);
+    pad->ApplyFriction(1.0f);
+    CHECK(Motors(6, 0));
+    pad->RemoveConstantForce();
+    CHECK(Motors(0, 0));
+
+    // A jolt lasts a tenth of a second from the first read on, however late that comes.
+    pad->ApplyJolt(-0.8f);
+    PlatformSleep(150);
+    unsigned int start = PlatformMilliseconds();
+    CHECK(Motors(12, 0));
+    while (!Motors(0, 0) && PlatformMilliseconds() - start < 10000)
+        PlatformSleep(1);
+    CHECK(Motors(0, 0) && PlatformMilliseconds() - start >= 99);
+
+    // Shaking rises to its strength and falls again.
+    pad->ApplyRumble(80.0f, 1.0f, 1.0f);
+    CHECK(Motors(0, 0));
+    start = PlatformMilliseconds();
+    int most = 0;
+    do {
+        PlatformSleep(1);
+        PollControllers();
+        most = SDL_max(most, motors[0]);
+    } while (motors[0] < 15 * 0x1111 && PlatformMilliseconds() - start < 700);
+    CHECK(most > 0);                                    // how much depends on how busy the PC is
+    pad->RemoveRumble();
+    CHECK(Motors(0, 0));
+
+    // Off ends everything.
+    pad->ApplyRumble(80.0f, 1.0f, 5.0f);
+    pad->ApplyConstantForce(0, 1.0f);
+    pad->ApplySinePeriodic(100.0f, 1.0f);
+    CHECK(Motors(15, 15));
+    g_inputManager->Reset(0);
+    CHECK(Motors(0, 0));
+}
 
 // Controllers that SDL makes up. Real ones would take their places, so their drivers are switched off as far as SDL allows.
 static void TestControllers()
@@ -367,6 +437,9 @@ static void TestControllers()
     PollControllers();
     CHECK(pad->GetAxisValue(0) == -1.0f && pad->GetAxisValue(1) == 1.0f && HeldButtons(pad) == 0);
 
+    TestRumble(pad);
+    CHECK(!wheel->IsAForceFeedbackDevice());
+
     // The wheel keeps the numbers of the device, and its first axis is not changed.
     wheelPedal = SDL_JOYSTICK_AXIS_MIN;
     SDL_SetJoystickVirtualAxis(wheelJoystick, 0, 3000);
@@ -393,6 +466,71 @@ static void TestControllers()
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
 }
 
+// Counts upwards: every frame has its number on the left and the negative number on the right.
+struct sSoundCounter {
+    std::atomic<int>  frames;
+    std::atomic<bool> stopped, calledAfterStop;
+};
+static void CountFrames(void *data, short *out, int frames)
+{
+    sSoundCounter &counter = *(sSoundCounter *)data;
+    if (counter.stopped)
+        counter.calledAfterStop = true;
+    int number = counter.frames;
+    for (int i = 0; i < frames; i++, number = number % 30000 + 1) {
+        out[i * 2] = (short)number;
+        out[i * 2 + 1] = (short)-number;
+    }
+    counter.frames = number;
+}
+
+// Nothing can be heard: the sound goes to a file, and once to a sound card that does not exist.
+static void TestSound()
+{
+    SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "disk");
+    SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, "platformtest.tmp/sound.raw");
+    SDL_SetHint(SDL_HINT_AUDIO_FORMAT, "S16");
+    SDL_SetHint(SDL_HINT_AUDIO_FREQUENCY, "44100");
+    SDL_SetHint(SDL_HINT_AUDIO_CHANNELS, "2");
+    PlatformStopSound();                                                // not started: does nothing
+    for (int round = 0; round < 2; round++) {
+        sSoundCounter counter;
+        counter.frames = 1;
+        counter.stopped = counter.calledAfterStop = false;
+        CHECK(PlatformStartSound(CountFrames, &counter, 44100, 2));
+        CHECK(!PlatformStartSound(CountFrames, &counter, 44100, 2));    // only once at a time
+        unsigned int start = PlatformMilliseconds();
+        while (counter.frames < 5000 && PlatformMilliseconds() - start < 10000)
+            PlatformSleep(1);
+        PlatformStopSound();
+        counter.stopped = true;
+        CHECK(counter.frames >= 5000);
+        PlatformSleep(20);
+        CHECK(!counter.calledAfterStop);
+
+        // Everything has arrived in order, up to where it was stopped.
+        size_t size = 0;
+        void *bytes = SDL_LoadFile("platformtest.tmp/sound.raw", &size);
+        CHECK(bytes != 0 && size >= 2000 * 4);
+        std::vector<short> played(size / 2);
+        if (bytes)
+            memcpy(played.data(), bytes, played.size() * 2);
+        SDL_free(bytes);
+        size_t frame = 0;
+        while (frame * 2 < played.size() && played[frame * 2] == 0)
+            frame++;
+        int wrong = 0, right = 0;
+        for (short number = 1; frame * 2 + 1 < played.size() && number < 4000 && played[frame * 2] != 0; frame++, number++)
+            played[frame * 2] == number && played[frame * 2 + 1] == -number ? right++ : wrong++;
+        CHECK(right >= 2000 && wrong == 0);
+    }
+    SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "no such driver");
+    sSoundCounter counter;
+    counter.frames = 1;
+    CHECK(!PlatformStartSound(CountFrames, &counter, 44100, 2) && counter.frames == 1);
+    SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
+}
+
 int main()
 {
     TestFiles();
@@ -402,6 +540,7 @@ int main()
     TestMaths();
     TestKeyboard();
     TestControllers();
+    TestSound();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");
     return failed;
 }

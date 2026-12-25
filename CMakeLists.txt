@@ -53,8 +53,8 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${LR2_SOURCES} ${LR2_HEADERS
 target_include_directories(racers2_settings INTERFACE include)
 target_link_libraries(racers2_settings INTERFACE SDL3::SDL3 Vorbis::vorbis)
 if(LR2_DIRECTX)
-    target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX DIRECTINPUT_VERSION=0x0800)
-    target_link_libraries(racers2_settings INTERFACE LR2::DirectX8 dinput8 dsound dxguid strmiids winmm)
+    target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX)
+    target_link_libraries(racers2_settings INTERFACE LR2::DirectX8 dsound dxguid strmiids winmm)
 endif()
 if(WIN32)
     target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32)
@@ -82,10 +82,19 @@ target_link_libraries(racers2 PRIVATE racers2_settings)
 
 # Tests include/Platform*.h without the game.
 add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
-    src/maths/PortableMaths.cpp src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Input.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp
+    src/maths/PortableMaths.cpp src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Input.cpp src/platform/sdl/Sound.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp
     src/input/Input.cpp)
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
+
+# Tests include/SoundMixer.h without the game and without a sound card.
+add_executable(soundtest EXCLUDE_FROM_ALL tools/soundtest/main.cpp src/sound/SoundFile.cpp src/sound/SoundMixer.cpp src/platform/sdl/Thread.cpp)
+target_include_directories(soundtest PRIVATE include)
+target_link_libraries(soundtest PRIVATE SDL3::SDL3)
+
+# Tests what the port has beyond the original.
+add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)
+target_link_libraries(gametest PRIVATE racers2_settings)
 
 # Compares functions with the results of the original in tools/retailtest/reference.txt, and in 32-bit Windows with the
 # original exe itself, whose code is called at its own address.

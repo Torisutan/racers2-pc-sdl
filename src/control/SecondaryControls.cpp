@@ -93,6 +93,7 @@ unsigned int cSecondaryControls::GetPauseButton(int deviceType) const
 void cSecondaryControls::ReadSecondaryControllerData(unsigned int mask)
 {
     cSecondaryManager *dev = gTheGameManager.m_secondaryMgr;
+    AddNewControllers();
     for (int i = 0; i < 4; i++) {
         if (mask & (1 << i)) {
             if (IsControllerActive(i)) {
@@ -135,90 +136,112 @@ unsigned int cSecondaryControls::ReadButtons()
 // scheduling divergence). cObj = *(cObject**)0x554470 (PS2 uVar2). Backend base.
 void cSecondaryControls::Initialise()
 {
-    cSecondaryManager *cObj = gTheGameManager.m_secondaryMgr;
-
     if (g_inputManager->GetDevice(0, 3))  SetControllerActive(0);
     if (g_inputManager->GetDevice(1, 3))  SetControllerActive(1);
     if (g_inputManager->GetDevice(0, 1))  SetControllerActive(2);
 
-    for (int i = 0; i < 4; i++) {
-        if (!IsControllerActive(i))
+    for (int i = 0; i < 4; i++)
+        if (IsControllerActive(i))
+            MapController(i);
+}
+
+// Port only: the original looks for controllers only at its start. A new one waits while the input thread is reading, until the next
+// call.
+void cSecondaryControls::AddNewControllers()
+{
+    for (int i = 0; i < 2; i++) {
+        if (IsControllerActive(i) || g_inputManager->GetDevice(i, 3) == 0)
             continue;
-
-        if (i != 3) {
-            g_controlInterface->AssignControls(cObj, i, 0, 0);
-            cController *ctrl = g_controlInterface->GetController(cObj, i, 0, 1);
-            ctrl->isNull = 1;
-        } else {
-            g_controlInterface->AssignControls(cObj, 3, 1, 0);
+        unsigned int lock = g_controlInterface->LockControlInterface();
+        if (lock == 0)
+            return;
+        if (g_controlInterface->count == sizeof(g_controlInterface->controllers) / sizeof(g_controlInterface->controllers[0])) {
+            g_controlInterface->UnlockControlInterface(lock);
+            return;
         }
+        MapController(i);
+        SetControllerActive(i);
+        g_controlInterface->UnlockControlInterface(lock);
+    }
+}
 
-        switch (i) {
-        case 0:
-        case 1: {
-            cControllerMapper mapper;
-            mapper.key = 3;
-            mapper.b = i;
-            for (int n = 0; n < 11; n++) {   // PC: 9 joystick entries (0x0053060c..0x00530630), PS2 has 7
-                if (n < 2) {
-                    mapper.type = 0;
-                    mapper.a = n & 1;
-                    mapper.c = 0;
-                    mapper.d = n & 1;
-                } else {
-                    mapper.type = 3;
-                    mapper.a = n - 2;
-                    mapper.c = 6;
-                    mapper.d = (int)SecJoystickMappings[n - 2];
-                }
-                g_controlInterface->AddNewMapping(cObj, i, mapper);
+// The second half of Initialise in the original.
+void cSecondaryControls::MapController(int i)
+{
+    cSecondaryManager *cObj = gTheGameManager.m_secondaryMgr;
+    if (i != 3) {
+        g_controlInterface->AssignControls(cObj, i, 0, 0);
+        cController *ctrl = g_controlInterface->GetController(cObj, i, 0, 1);
+        ctrl->isNull = 1;
+    } else {
+        g_controlInterface->AssignControls(cObj, 3, 1, 0);
+    }
+
+    switch (i) {
+    case 0:
+    case 1: {
+        cControllerMapper mapper;
+        mapper.key = 3;
+        mapper.b = i;
+        for (int n = 0; n < 11; n++) {   // PC: 9 joystick entries (0x0053060c..0x00530630), PS2 has 7
+            if (n < 2) {
+                mapper.type = 0;
+                mapper.a = n & 1;
+                mapper.c = 0;
+                mapper.d = n & 1;
+            } else {
+                mapper.type = 3;
+                mapper.a = n - 2;
+                mapper.c = 6;
+                mapper.d = (int)SecJoystickMappings[n - 2];
             }
-            break;
+            g_controlInterface->AddNewMapping(cObj, i, mapper);
         }
-        case 2: {
-            cControllerMapper mapper;
-            mapper.key = 1;
-            mapper.b = 0;
-            mapper.c = 6;
-            for (int n = 0; n < 11; n++) {
-                if (n < 4) {
-                    mapper.type = (n & 1) ? 2 : 1;
-                    mapper.a = (n & 2) != 0;
-                    mapper.d = (int)SecKeyboardMappings[n];
-                } else {
-                    mapper.type = 3;
-                    mapper.a = n - 4;
-                    mapper.d = (int)SecKeyboardMappings[n];
-                }
-                g_controlInterface->AddNewMapping(cObj, 2, mapper);
+        break;
+    }
+    case 2: {
+        cControllerMapper mapper;
+        mapper.key = 1;
+        mapper.b = 0;
+        mapper.c = 6;
+        for (int n = 0; n < 11; n++) {
+            if (n < 4) {
+                mapper.type = (n & 1) ? 2 : 1;
+                mapper.a = (n & 2) != 0;
+                mapper.d = (int)SecKeyboardMappings[n];
+            } else {
+                mapper.type = 3;
+                mapper.a = n - 4;
+                mapper.d = (int)SecKeyboardMappings[n];
             }
-            mapper.type = 3;
-            mapper.a = 9;
-            mapper.d = 1;
             g_controlInterface->AddNewMapping(cObj, 2, mapper);
-            break;
         }
-        case 3: {
-            cControllerMapper mapper;
-            mapper.key = 2;
-            mapper.b = 0;
-            for (int n = 0; n < 0xe; n++) {
-                if (n < 2) {
-                    mapper.type = 0;
-                    mapper.a = n;
-                    mapper.c = 3;
-                    mapper.d = n;
-                } else {
-                    mapper.type = 3;
-                    mapper.a = n - 2;
-                    mapper.c = 6;
-                    mapper.d = n - 2;
-                }
-                g_controlInterface->AddNewMapping(cObj, 3, mapper);
+        mapper.type = 3;
+        mapper.a = 9;
+        mapper.d = 1;
+        g_controlInterface->AddNewMapping(cObj, 2, mapper);
+        break;
+    }
+    case 3: {
+        cControllerMapper mapper;
+        mapper.key = 2;
+        mapper.b = 0;
+        for (int n = 0; n < 0xe; n++) {
+            if (n < 2) {
+                mapper.type = 0;
+                mapper.a = n;
+                mapper.c = 3;
+                mapper.d = n;
+            } else {
+                mapper.type = 3;
+                mapper.a = n - 2;
+                mapper.c = 6;
+                mapper.d = n - 2;
             }
-            break;
+            g_controlInterface->AddNewMapping(cObj, 3, mapper);
         }
-        }
+        break;
+    }
     }
 }
 

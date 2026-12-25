@@ -62,6 +62,20 @@ static bool SDLCALL WatchKeys(void * /*unused*/, SDL_Event *event)
     return true;
 }
 
+int PlatformSendKey(int code, int down)
+{
+    for (const sKey &key : sKeys) {
+        if (key.code == code) {
+            SDL_Event event = {};
+            event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            event.key.scancode = key.scancode;
+            event.key.down = down != 0;
+            return SDL_PushEvent(&event);
+        }
+    }
+    return 0;
+}
+
 // Which button of a controller has which number. The numbers fit the original's fixed ones for menus (0 yes, 4 back, 8 pause) and its
 // default controls: 0 accelerate, 3 brake, 4 reverse, 6 weapon, 7 special attack, 1 action, 2 look back.
 struct sButton {
@@ -207,11 +221,29 @@ void PlatformReadController(int index, sPlatformController &controller)
     const sSlot &slot = sSlots[index];
     if (slot.joystick && SDL_JoystickConnected(slot.joystick)) {
         controller.connected = 1;
+        controller.canRumble = SDL_GetBooleanProperty(SDL_GetJoystickProperties(slot.joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
         if (slot.gamepad)
             ReadGamepad(slot.gamepad, controller);
         else
             ReadJoystick(slot.joystick, controller);
     }
+    SDL_UnlockJoysticks();
+}
+
+// In sixteen steps, so that a slow change does not send something to the controller at every call.
+static Uint16 MotorSpeed(float strength)
+{
+    int step = (int)(SDL_clamp(strength, 0.0f, 1.0f) * 15.0f + 0.5f);
+    return (Uint16)(step * 0x1111);
+}
+
+void PlatformRumbleController(int index, float strong, float light)
+{
+    if (index < 0 || index >= PLATFORM_CONTROLLERS)
+        return;
+    SDL_LockJoysticks();
+    if (sSlots[index].joystick)
+        SDL_RumbleJoystick(sSlots[index].joystick, MotorSpeed(strong), MotorSpeed(light), 1000);
     SDL_UnlockJoysticks();
 }
 

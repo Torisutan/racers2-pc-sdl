@@ -1,0 +1,32 @@
+# A drive for "/demo 0 /drive /racers 6 /seed 5 /keys tools/racekeys.txt": the default keys of the first player, all of them once.
+100 down c8     # accelerate, held during the countdown
+330 down cb     # left
+350 up   cb
+400 down cd     # right
+425 up   cd
+470 down 05     # look back
+480 up   05
+500 down 02     # weapon
+506 up   02
+540 up   c8
+540 down 39     # brake
+570 down cb
+600 up   cb
+600 up   39
+610 down d0     # reverse
+660 down cd
+690 up   cd
+690 up   d0
+700 down c8
+720 down 03     # special attack
+730 up   03
+750 down cb
+760 down cd     # both at once
+770 up   cb
+790 up   cd
+820 down 04     # action
+826 up   04
+850 down 06
+856 up   06
+870 down 07
+876 up   07

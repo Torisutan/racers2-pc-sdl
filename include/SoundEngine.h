@@ -7,7 +7,12 @@
 // Sound Engine.cpp, PC side: the concrete sound system and the player that streams one MS-ADPCM
 // .wav file as background music. The player is PC-only; its names are [inferred].
 
+// Port: only 32-bit Windows still has DirectSound here. Everywhere else the sounds go to SoundMixer.h.
+#ifdef LR2_DIRECTX
 #include <windows.h>
+#else
+#include "SoundMixer.h"
+#endif
 #include <atomic>
 
 #include "SoundEffect.h"      // cSoundEffect
@@ -24,9 +29,18 @@ struct sSoundVector : Vector {
 };
 
 struct cObject;
+#ifdef LR2_DIRECTX
 struct IDirectSound8;
 struct IDirectSoundBuffer;
 struct IDirectSound3DBuffer;
+typedef HWND               cSoundWindow;
+typedef IDirectSoundBuffer cSoundBuffer;
+#else
+typedef void       *cSoundWindow;
+typedef cSoundVoice cSoundBuffer;
+#endif
+
+#ifdef LR2_DIRECTX
 // Head of the decoded-sample ring, allocated per file. Rewind clears the first three words.
 struct sStreamingMusicRing {
     unsigned int m_unk00;
@@ -98,6 +112,7 @@ public:
 };
 
 LR2_CHECK(sizeof(cStreamingMusic) == 0xb0);
+#endif // LR2_DIRECTX
 
 struct sInitSoundEffect;
 
@@ -118,7 +133,7 @@ struct cSoundSample {
     int                 m_inUse;     // +0x84
     unsigned int        m_dataSize;  // +0x88
     char               *m_data;      // +0x8c
-    IDirectSoundBuffer *m_buffer;    // +0x90
+    cSoundBuffer *m_buffer;    // +0x90
     int                 m_frequency; // +0x94
 };
 
@@ -146,7 +161,7 @@ struct cPS2SoundEffect : cSoundEffect {
     void WaitOffTime();              // [inferred], always inlined
     void WaitOnTime();               // [inferred], always inlined
     // [inferred] The lower, the sooner it plays: priority first, then distance.
-    float GetRank() const { return (10.0f - (m_flags & 0xf)) * 50.0f + m_distance; }
+    float GetRank() const { return (10.0f - (float)(m_flags & 0xf)) * 50.0f + m_distance; }
 
     sSoundVector        m_velocity;  // +0x04
     sSoundVector        m_position;  // +0x10
@@ -179,9 +194,11 @@ struct cPS2SoundEffect : cSoundEffect {
     float               m_fadeLevel; // +0xb4  0..1
     unsigned int        m_flags;     // +0xb8  low four bits = priority
     cSoundSample       *m_sample;    // +0xbc
-    IDirectSoundBuffer *m_buffer;    // +0xc0
+    cSoundBuffer *m_buffer;    // +0xc0
+#ifdef LR2_DIRECTX
     IDirectSound3DBuffer *m_buffer3D;    // +0xc4
     IUnknown           *m_unkc8;     // +0xc8  a second interface of the buffer
+#endif
     int                 m_frequency; // +0xcc
     cPS2SoundEffect    *m_nextActive;    // +0xd0
     float               m_distance;  // +0xd4  to the nearest listener
@@ -207,37 +224,42 @@ struct cSoundListener {
 // for each kind of output. All names [inferred].
 struct cSoundOutput {
     virtual ~cSoundOutput() {}                                                   // slot  0  0x004ef9b0
-    virtual void Initialise(HWND window) = 0;                                    // slot  1
+    virtual void Initialise(cSoundWindow window) = 0;                                    // slot  1
     virtual void Release() = 0;                                                  // slot  2
-    virtual IDirectSoundBuffer *CreateBuffer(const void *wave, unsigned int flags) = 0;   // slot  3
-    virtual void ReleaseBuffer(IDirectSoundBuffer **buffer) = 0;                 // slot  4
-    virtual IDirectSoundBuffer *DuplicateBuffer(IDirectSoundBuffer *buffer) = 0; // slot  5
+    virtual cSoundBuffer *CreateBuffer(const void *wave, unsigned int flags) = 0;   // slot  3
+    virtual void ReleaseBuffer(cSoundBuffer **buffer) = 0;                 // slot  4
+    virtual cSoundBuffer *DuplicateBuffer(cSoundBuffer *buffer) = 0; // slot  5
     virtual void ReleaseEffect(cPS2SoundEffect *effect) = 0;                     // slot  6
     virtual void UpdateListener() = 0;                                           // slot  7
     virtual unsigned int GetSampleRate(const void *wave, unsigned int unused) = 0;   // slot  8
-    virtual int  Play(IDirectSoundBuffer *buffer, unsigned int loop) = 0;        // slot  9
-    virtual int  Stop(IDirectSoundBuffer *buffer) = 0;                           // slot 10
-    virtual int  IsPlaying(IDirectSoundBuffer *buffer) = 0;                      // slot 11
-    virtual int  SetFrequency(IDirectSoundBuffer *buffer, int frequency) = 0;    // slot 12
-    virtual int  Rewind(IDirectSoundBuffer *buffer) = 0;                         // slot 13
+    virtual int  Play(cSoundBuffer *buffer, unsigned int loop) = 0;        // slot  9
+    virtual int  Stop(cSoundBuffer *buffer) = 0;                           // slot 10
+    virtual int  IsPlaying(cSoundBuffer *buffer) = 0;                      // slot 11
+    virtual int  SetFrequency(cSoundBuffer *buffer, int frequency) = 0;    // slot 12
+    virtual int  Rewind(cSoundBuffer *buffer) = 0;                         // slot 13
     virtual void UpdateEffect(cPS2SoundEffect *effect) = 0;                      // slot 14
 
+#ifdef LR2_DIRECTX
     IDirectSound8      *m_device;          // +0x04
-    IDirectSoundBuffer *m_primaryBuffer;   // +0x08
+    cSoundBuffer *m_primaryBuffer;   // +0x08
+#endif
     int                 m_status;          // +0x0c  set once the output works
 };
 extern cSoundOutput *gpSoundOutput;   // 0x00653124
 
 // Finds the format and the samples of a .wav image. The DirectX SDK's dsutil.c has the same helper. [inferred]
 // The same copy and clear loops as fmemcpy and fmemclear, as ordinary functions. [inferred]
+#ifdef LR2_DIRECTX
 void CopyBlock(void *dest, const void *source, int size);               // 0x00503390
 void ClearBlock(void *dest, int size);                                  // 0x005033c0
 int  DSParseWaveResource(const void *resource, WAVEFORMATEX **header, unsigned char **data, int *size, int *encoding);   // 0x00502fc0
 // Copies samples; encoding 8 flips the sign bit of each byte, 16 swaps the bytes of each word. [inferred]
 void DSCopyWaveData(void *dest, const unsigned char *source, int size, int encoding);   // 0x00502f40
 void ReportDirectSoundError(HRESULT result, const char *format, ...) LR2_PRINTF(2, 3);              // 0x005032f0
+#endif // LR2_DIRECTX
 float VolumeToPower(float volume);                                               // 0x00503340 [inferred]
 
+#ifdef LR2_DIRECTX
 // 3D sound with a listener, vtable 0x00536f50.
 struct cSoundOutput3D : cSoundOutput {
     cSoundOutput3D(HWND window);                                                 // 0x004ef930
@@ -304,6 +326,34 @@ struct cSoundOutputBasic : cSoundOutput {
     virtual int  Rewind(IDirectSoundBuffer *buffer);                             // 0x004f0fb0
     virtual void UpdateEffect(cPS2SoundEffect *effect);                          // 0x004f0fd0
 };
+#else
+
+// The outputs "basic" (the same on both sides) and "stereo" on the mixer. Port only.
+struct cSoundOutputMixer : cSoundOutput {
+    explicit cSoundOutputMixer(cSoundInterface::SoundQuality quality);
+    ~cSoundOutputMixer() override;
+    void Initialise(cSoundWindow window) override;
+    void Release() override;
+    cSoundBuffer *CreateBuffer(const void *file, unsigned int size) override;
+    void ReleaseBuffer(cSoundBuffer **buffer) override;
+    cSoundBuffer *DuplicateBuffer(cSoundBuffer *buffer) override;
+    void ReleaseEffect(cPS2SoundEffect *effect) override;
+    void UpdateListener() override;
+    unsigned int GetSampleRate(const void *file, unsigned int size) override;
+    int  Play(cSoundBuffer *buffer, unsigned int loop) override;
+    int  Stop(cSoundBuffer *buffer) override;
+    int  IsPlaying(cSoundBuffer *buffer) override;
+    int  SetFrequency(cSoundBuffer *buffer, int frequency) override;
+    int  Rewind(cSoundBuffer *buffer) override;
+    void UpdateEffect(cPS2SoundEffect *effect) override;
+
+    static void FillOutput(void *data, short *out, int frames);
+
+    cSoundInterface::SoundQuality m_quality;    // "3D" sounds like "stereo" so far
+    cSoundMixer                   m_mixer;
+    std::atomic<bool>             m_audible;
+};
+#endif // LR2_DIRECTX
 
 // The concrete class the PAL MAP calls cPS2SoundInterface; 0x2a624 bytes on the PC. Only the music
 // members are modelled so far.
@@ -345,6 +395,7 @@ struct cPS2SoundInterface : cSoundInterface {
     virtual void ListenerVol(void *listener, float left, float right);       // 0x004b0ce0
 
     void Initialise();                         // 0x004af4e0 [inferred]
+    void CreateOutput();                       // port: was twice in Initialise and Restore
     void UpdateEffects();                      // 0x004af980 [inferred]
     void StopFinishedEffects();                // 0x004af860 [inferred]
     void UpdateActiveEffects();                // 0x004af8d0 [inferred]
@@ -358,7 +409,9 @@ struct cPS2SoundInterface : cSoundInterface {
             m_queuedUsed[i] = 0;
         }
     }
+#ifdef LR2_DIRECTX
     int  CheckSoundResult(HRESULT hr);         // 0x004ef630 [inferred]
+#endif
     virtual void StreamingSFXInit(char *name, int a, int b);                 // 0x004ee700
     virtual void StreamingSFXVol(float vol);                                 // 0x004ee7e0
     virtual void StreamingSFXPlay(int offset, int size);                     // 0x004ee800
@@ -407,31 +460,39 @@ struct cPS2SoundInterface : cSoundInterface {
     cPS2SoundEffect  m_effects[0x200];         // +0x0003c
     cSoundSample     m_samples[0x100];         // +0x1b03c
     char             _unmodelled2483c[0x2484c - 0x2483c];
+#ifdef LR2_DIRECTX
     MCI_OPEN_PARMS   m_cd;                     // +0x2484c [inferred] the CD player, its device ID at +0x24850
     int              m_cdTrack;                // +0x24860 [inferred]
     int              m_cdPlaying;              // +0x24864 [inferred]
+#endif
     int              m_musicStarted;           // +0x24868
     int              m_useStreamingMusic;      // +0x2486c
     int              m_musicCreated;           // +0x24870
     char             m_musicPath[0x80];        // +0x24874 [inferred] folder and start of the file name
+#ifdef LR2_DIRECTX
     WCHAR            m_musicFile[0x80];        // +0x248f4 [inferred]
     cStreamingMusic *m_music;                  // +0x249f4
+#endif
     float            m_musicVolume;            // +0x249f8 [inferred]
     cSoundListener   m_listeners[8];           // +0x249fc
     int              m_numListeners;           // +0x24b9c
     int              m_commentaryOpen;         // +0x24ba0 [inferred]
+#ifdef LR2_DIRECTX
     class cCommentaryStream *m_commentary;     // +0x24ba4 [inferred]
+#endif
     int              m_firstQueued;            // +0x24ba8 [inferred] the queue of commentary clips
     int              m_numQueued;              // +0x24bac [inferred]
     int              m_queuedSizes[8];         // +0x24bb0 [inferred]
     int              m_queuedOffsets[8];       // +0x24bd0 [inferred]
     int              m_queuedUsed[8];          // +0x24bf0 [inferred]
+#ifdef LR2_DIRECTX
     IDirectSoundBuffer *m_mediaBuffer;         // +0x24c10 [inferred] the sound of a movie
     int              m_mediaPlaying;           // +0x24c14 [inferred]
     int              m_unk24c18;               // +0x24c18
     int              m_mediaBufferSize;        // +0x24c1c [inferred]
     int              m_mediaPosition;          // +0x24c20 [inferred]
     BYTE             m_mediaSamples[0x5a00];   // +0x24c24 [inferred]
+#endif
 };
 
 LR2_CHECK(sizeof(cPS2SoundInterface) == 0x2a624);
