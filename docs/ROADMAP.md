@@ -100,9 +100,11 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
   (`include/ControlInterface.h`); a build with `-fsanitize=thread` finds nothing any more in demo races and a race with a human driver
 - [x] Sounds in space, as DirectSound calculates them for the output "3D" (`/highqualitysound`): distance, direction, Doppler effect.
   `src/sound/Sound3D.cpp` follows measurements of DirectSound on Windows 11, which are in `tools/soundtest`: at most 0.15 dB away
-- [ ] Memory from `new[]` that goes back with plain `delete`: harmless with the game's own memory system, an error with others. Found by
-  `-fsanitize=address` when a race ends normally (without `/statehash`), first in `cCarShellManager::DeleteBricks`. Such a run then
-  belongs to the regular checks
+- [x] Races that end by themselves, one after the other, under `-fsanitize=address`: memory from `new[]` that went back with plain `delete`,
+  wheels that used a deleted collision object, flares of deleted thrusters (`docs/BUGS.md`)
+- [ ] Quitting in the middle of a race: `cObjectList::ShutDownAllObjects` goes by the order of the list, so the racers use models that
+  `cLegoUniqueBlocks` has already deleted. Take the track and the world down first, as when leaving them in the menu. After that this
+  test belongs to the regular checks
 - [ ] Music: the ADPCM files, decoded in a thread of its own, compared with the decoder of the original
 - [ ] `/soundfile FILE` writes the sound of a race into a file, for tests: the same on every system
 - [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go

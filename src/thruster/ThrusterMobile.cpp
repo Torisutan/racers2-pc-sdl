@@ -11,6 +11,9 @@
 // and scalar-delete (slot 0) the two thruster effect sub-objects (@+0x188 then @+0x184).
 void cThrusterMobile::ShutDownObject()
 {
+    // Port: retail leaves its flares on, and they are drawn at the place of an object that is deleted already.
+    if (gTheGameManager.m_effectsMgr != 0)
+        gTheGameManager.m_effectsMgr->flares->StopFlaresOf(this);
     cGeneralMobile::ShutDownObject();   // PC 0x004bcef0 / PS2 0x00303760
     m_thrusterB->ShutDownObject();            // ShutDownObject (cObject vtable slot 7)
     delete m_thrusterB;

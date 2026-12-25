@@ -69,7 +69,7 @@ cSpline::~cSpline()
         gpRenderer->UnloadTexture(BitMapNum, 1);
     }
     delete m_cubic;
-    delete m_sections;
+    delete[] m_sections;
 }
 
 // cSpline::cSpline(sInitSpline*)  (OG 0x004d0c80, 0x1e7; PS2 0x00219f90) -- take the control points and the basis from
