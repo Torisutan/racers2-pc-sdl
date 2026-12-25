@@ -736,7 +736,6 @@ cRenderer *GetDirectX8Renderer()
 #include "TGAReader.h"   // cBitmap -- the white 4 x 4 texture
 
 #include "FPUControl.h"   // FPUSaveState / FPUSetLowPrecisionMode / FPURestoreState
-#include "GameMain.h"         // APPLICATION_ID
 #include "PlatformWindow.h"
 #include "CmdLine.h"
 
@@ -832,23 +831,8 @@ int cPS2Renderer::Initialise()
     cApplication::GetApp()->RenderingOptions();
 
     vertexBufferUsage = g_screenSize->writeOnlyVBs == 1 ? D3DUSAGE_WRITEONLY : 0;
-    sPlatformWindow window = {};
-    window.id = APPLICATION_ID;
-    window.title = cApplication::GetApp()->GetAppName();
-    if (CmdLine_HasArg("/windowx"))
-        window.x = CmdLine_GetArgInt("/windowx");
-    if (CmdLine_HasArg("/windowy"))
-        window.y = CmdLine_GetArgInt("/windowy");
-    window.width = Width;
-    window.height = Height;
-    window.fullScreen = windowed == 0;
-    window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
-    if (!PlatformOpenWindow(window)) {
-        SetStartError("The window could not be opened.");
+    if (!OpenRendererWindow(Width, Height, windowed == 0, 0))
         return 0;
-    }
-    if (windowed == 0)
-        PlatformShowCursor(0);
     FPUSaveState();
     FPUSetLowPrecisionMode();
 

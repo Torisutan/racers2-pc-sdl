@@ -10,7 +10,8 @@
 #include <SDL3/SDL_main.h>      // SDL_RegisterApp
 #endif
 
-static SDL_Window *sWindow;
+static SDL_Window   *sWindow;
+static SDL_GLContext sOpenGL;
 
 int PlatformInitialise()
 {
@@ -57,7 +58,7 @@ int PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] cons
 int PlatformOpenWindow(const sPlatformWindow &window)
 {
 #ifdef SDL_PLATFORM_WINDOWS
-    SDL_RegisterApp(window.id, CS_HREDRAW | CS_VREDRAW, 0);
+    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.openGL ? CS_OWNDC : 0)), 0);
 #endif
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
     if (window.background) {
@@ -77,6 +78,14 @@ int PlatformOpenWindow(const sPlatformWindow &window)
             return 0;
         x = screen.x, y = screen.y, width = screen.w, height = screen.h;
     }
+    if (window.openGL) {                // the renderer has its own buffer for depth and stencil
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);     // macOS has it only like this
+        SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+        SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    }
     SDL_PropertiesID properties = SDL_CreateProperties();
     SDL_SetStringProperty(properties, SDL_PROP_WINDOW_CREATE_TITLE_STRING, window.title);
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_X_NUMBER, x);
@@ -84,13 +93,21 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
-    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);      // DirectX 8 draws
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, window.openGL != 0);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, window.openGL == 0);      // DirectX 8 draws
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, window.fullScreen != 0);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, window.fullScreen != 0);
     sWindow = SDL_CreateWindowWithProperties(properties);
     SDL_DestroyProperties(properties);
     if (sWindow == 0)
         return 0;
+    if (window.openGL) {
+        sOpenGL = SDL_GL_CreateContext(sWindow);
+        if (sOpenGL == 0) {
+            PlatformCloseWindow();
+            return 0;
+        }
+    }
 
 #ifdef SDL_PLATFORM_WINDOWS
     HWND hwnd = (HWND)PlatformNativeWindow();
@@ -110,6 +127,9 @@ int PlatformOpenWindow(const sPlatformWindow &window)
 
 void PlatformCloseWindow()
 {
+    if (sOpenGL)
+        SDL_GL_DestroyContext(sOpenGL);
+    sOpenGL = 0;
     if (sWindow)
         SDL_DestroyWindow(sWindow);
     sWindow = 0;
@@ -138,6 +158,21 @@ void PlatformShowCursor(int show)
         SDL_ShowCursor();
     else
         SDL_HideCursor();
+}
+
+void (*PlatformOpenGLFunction(const char *name))()
+{
+    return SDL_GL_GetProcAddress(name);
+}
+
+void PlatformSetVSync(int on)
+{
+    SDL_GL_SetSwapInterval(on ? 1 : 0);
+}
+
+void PlatformShowPicture()
+{
+    SDL_GL_SwapWindow(sWindow);
 }
 
 ePlatformEvent PlatformNextEvent(unsigned int &character)

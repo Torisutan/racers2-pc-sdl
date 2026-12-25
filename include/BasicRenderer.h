@@ -151,6 +151,10 @@ struct cBasicRenderer : cRenderer {
     unsigned short *GetPlatformSpecificGeometry(int, int, int) override { return 0; }
 
 protected:
+    // Called by Initialise when g_screenSize has the wanted size of the picture, before anything is loaded. A renderer with a window opens
+    // it here (OpenRendererWindow) and gets ready to draw. 0 = failed, with the reason in SetStartError.
+    virtual int OpenOutput() { return 1; }
+
     // For each part of the terrain, how detailed it is drawn, -1 = out of sight. RenderTerrain must call it, whatever it draws:
     // GetTerrainGeometry takes the same detail for the shadows. Returns how many parts are in sight.
     int ChooseTerrainDetail(cTerrain2 &terrain);

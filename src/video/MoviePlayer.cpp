@@ -147,9 +147,9 @@ void sMoviePlayback::Play(bool canSkip)
             break;
         // On a slow computer pictures are left out, but not all of them.
         number++;
-        if (wait > -TOO_LATE || leftOut >= MOST_LEFT_OUT) {
+        const int wanted = StateHash_MoviePicture(number);
+        if (wanted || wait > -TOO_LATE || leftOut >= MOST_LEFT_OUT) {
             leftOut = 0;
-            StateHash_MoviePicture(number);
             gpRenderer->ShowMoviePicture(picture);
         } else {
             leftOut++;

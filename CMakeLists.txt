@@ -44,7 +44,7 @@ add_executable(racers2 WIN32 src/platform/sdl/Main.cpp $<TARGET_OBJECTS:racers2_
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${LR2_SOURCES} ${LR2_HEADERS})
 
 target_include_directories(racers2_settings INTERFACE include)
-target_include_directories(racers2_settings SYSTEM INTERFACE third_party/pl_mpeg third_party/minimp3)
+target_include_directories(racers2_settings SYSTEM INTERFACE third_party/khronos third_party/pl_mpeg third_party/minimp3)
 target_link_libraries(racers2_settings INTERFACE SDL3::SDL3)
 if(LR2_DIRECTX)
     target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX)
