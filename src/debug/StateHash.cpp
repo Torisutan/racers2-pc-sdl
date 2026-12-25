@@ -7,6 +7,8 @@
 #include "Object.h"
 #include "ObjectList.h"
 #include "Random.h"
+#include "Renderer.h"
+#include "Texture.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,6 +77,38 @@ int StateHash_MoviePicture(int number)
     return sMoviePicture != 0;
 }
 
+// "/texturesums FILE", when the first picture of "/pictures" is saved: every texture that is loaded, with a checksum of its pixels for each size.
+static void WriteTextureSums()
+{
+    char name[260];
+    static bool written = false;
+    if (written || !CmdLine_HasArg("/texturesums") || !CmdLine_GetArgValue("/texturesums", name, sizeof(name)))
+        return;
+    written = true;
+    FILE *file = fopen(name, "w");
+    if (file == 0)
+        return;
+    for (int i = 0; i < 800; i++) {
+        const cTexture &texture = *gpRenderer->GetTexture(i);
+        if (!texture.m_inUse || texture.m_width <= 0 || texture.m_height <= 0)
+            continue;
+        unsigned char *pixels = (unsigned char *)malloc((size_t)texture.m_width * (size_t)texture.m_height * 4);
+        if (pixels == 0)
+            break;
+        for (int side = 0; side < 6; side++) {
+            for (int level = 0; gpRenderer->ReadTexture(i, side, level, pixels); level++) {
+                const int width = texture.m_width >> level, height = texture.m_height >> level;
+                uint32_t sum = 2166136261u;
+                for (int j = 0; j < width * height * 4; j++)
+                    sum = (sum ^ pixels[j]) * 16777619u;
+                fprintf(file, "%d.%d.%d %dx%d %08x %s\n", i, side, level, width, height, sum, texture.m_name);
+            }
+        }
+        free(pixels);
+    }
+    fclose(file);
+}
+
 int StateHash_PictureDue(char name[32])
 {
     if (sMoviePicture) {
@@ -89,6 +123,7 @@ int StateHash_PictureDue(char name[32])
     snprintf(name, 32, "picture_%lu.bmp", strtoul(next, &next, 10));
     if (*next)
         next++;   // the comma
+    WriteTextureSums();
     return 1;
 }
 

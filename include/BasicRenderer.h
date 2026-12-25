@@ -131,7 +131,6 @@ struct cBasicRenderer : cRenderer {
     int       UploadTexture(int texture, cTGABitmap &bitmap, eMapType type, const char *name) override;
     int       UploadCubeTexture(int texture, cTGABitmap &bitmap, const char *name, int face) override;
     void      RemoveTexture(int /*texture*/) override {}
-    cTexture *GetTexture(int texture) override { return &m_textures[texture]; }
     void      SetupTextureRedirection(int from, int to) override { m_redirection[from] = to; }
     void      SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier) override;
     int       GetMaxTextureSize() override { return 1024; }
@@ -172,7 +171,6 @@ protected:
     sLight    m_lights[MAX_LIGHTS];
     sColour   m_ambientLight;
     Vector    m_shadowDirection;
-    cTexture  m_textures[MAX_TEXTURES];
     int       m_redirection[MAX_TEXTURES];      // the texture that is shown in place of each
     int       m_clearingSkyBoxes;
     float     m_customAlpha;

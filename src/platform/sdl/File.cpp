@@ -60,11 +60,12 @@ static void CorrectCase(char *path)
             *end = 0;
         if (!SDL_GetPathInfo(path, 0)) {
             sFolderSearch search = { name, SDL_strlen(name) };
-            char folder[MAX_PATH_LENGTH];
+            char folder[MAX_PATH_LENGTH + 1];
             size_t length = (size_t)(name - path);
             SDL_memcpy(folder, path, length);
-            folder[length] = 0;
-            SDL_EnumerateDirectory(length ? folder : ".", CompareName, &search);
+            folder[length] = '.';           // "/." and not "/", which SDL 3.2.10 cannot list
+            folder[length + 1] = 0;
+            SDL_EnumerateDirectory(folder, CompareName, &search);
             if (!SDL_GetPathInfo(path, 0)) {
                 if (end)
                     *end = '/';

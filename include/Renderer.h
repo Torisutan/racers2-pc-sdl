@@ -204,6 +204,8 @@ struct cRenderer {
     virtual void SwitchLight(int light, int on) = 0;
     virtual void SetAmbientLight(const struct sColour &colour) = 0;
     virtual void SaveScreenshot() {}      // F10: saves the picture in the folder for photos (Screenshot.h)
+    // For tests ("/texturesums"): the pixels of a texture as red, green, blue, alpha. `side` of a cube. 0 = there is nothing.
+    virtual int  ReadTexture(int /*texture*/, int /*side*/, int /*level*/, unsigned char * /*pixels*/) { return 0; }
     // A movie takes over the screen. 0 = this renderer shows none, the movie is skipped.
     virtual int  BeginMovie(int /*width*/, int /*height*/) { return 0; }
     virtual void ShowMoviePicture(const struct sMoviePicture &/*picture*/) {}       // over the whole screen, at once (MovieFile.h)

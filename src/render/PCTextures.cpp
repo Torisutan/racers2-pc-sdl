@@ -1395,3 +1395,36 @@ void cPS2Renderer::SetVideoRAMScheme(eVideoRAMScheme scheme)
         textureFormats[i] = &formatTable[ChooseTextureFormat(i, 0, compressedFormats[i]->compressed)];
     }
 }
+
+// Port: the system copy, which every texture has, without the losses of a compressed format.
+int cPS2Renderer::ReadTexture(int texture, int side, int level, unsigned char *pixels)
+{
+    cPS2Texture &source = resourcePool[texture];
+    IDirect3DSurface8 *surface = 0;
+    D3DLOCKED_RECT rect;
+    if (source.m_d3dTextures[0] == 0 || level >= source.m_mipLevels || (side > 0 && source.m_bit3 == 0))
+        return 0;
+    if (source.m_bit3 == 1)
+        ((IDirect3DCubeTexture8 *)source.m_d3dTextures[0])->GetCubeMapSurface(gCubeFaces[side], (unsigned int)level, &surface);
+    else
+        ((IDirect3DTexture8 *)source.m_d3dTextures[0])->GetSurfaceLevel((unsigned int)level, &surface);
+    const sPixelFormat &format = textureFormats[source.m_format]->pixels;
+    const int width = source.m_width >> level, height = source.m_height >> level;
+    const int read = LockSurface(0, surface, &rect);
+    if (read) {
+        for (int y = 0; y < height; y++) {
+            const unsigned char *in = (const unsigned char *)rect.pBits + y * rect.Pitch;
+            for (int x = 0; x < width; x++, in += format.bytesPerPixel, pixels += 4) {
+                DWord value = 0;
+                memcpy(&value, in, (size_t)format.bytesPerPixel);
+                pixels[0] = (unsigned char)((value & format.redMask) >> format.redShift << format.redLoss);
+                pixels[1] = (unsigned char)((value & format.greenMask) >> format.greenShift << format.greenLoss);
+                pixels[2] = (unsigned char)((value & format.blueMask) >> format.blueShift << format.blueLoss);
+                pixels[3] = (unsigned char)((value & format.alphaMask) >> format.alphaShift << format.alphaLoss);
+            }
+        }
+        UnlockSurface(surface);
+    }
+    surface->Release();
+    return read;
+}
