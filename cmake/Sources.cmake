@@ -178,6 +178,7 @@ set(LR2_SOURCES
     src/sound/SoundEngine.cpp
     src/network/Network.cpp
     src/platform/sdl/File.cpp
+    src/platform/sdl/Input.cpp
     src/platform/sdl/Thread.cpp
     src/platform/sdl/Time.cpp
     src/platform/sdl/Window.cpp
@@ -312,7 +313,7 @@ set(LR2_SOURCES
 
 # Without DirectX these files stay out; input, sound and network then have versions that do nothing, in the same place of the list.
 if(NOT LR2_DIRECTX)
-    list(TRANSFORM LR2_SOURCES REPLACE "^src/dinput/DInput\\.cpp$" "src/input/Input.cpp;src/platform/sdl/Input.cpp")
+    list(TRANSFORM LR2_SOURCES REPLACE "^src/dinput/DInput\\.cpp$" "src/input/Input.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundEngine\\.cpp$" "src/sound/NoSound.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
     list(FILTER LR2_SOURCES EXCLUDE REGEX "^src/dinput/")

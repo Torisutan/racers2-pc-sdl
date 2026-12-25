@@ -20,11 +20,9 @@
 // GetPauseButton reads keyboard slot 10 / joystick slot 6. The keyboard entries read as input
 // codes [inferred]: 203/205/200/208 are the extended arrow keys, 28 Enter, 1 Escape, and
 // 72/75/77/80 are the ASCII codes H/K/M/P.
-// OG QUIRK, REPRODUCED NOT FIXED: the joystick case of the mapping loop walks
-// SecJoystickMappings + 9, i.e. TWO dwords past the 7-entry object, so the OG also consumes the
-// adjacent .rdata pair {1, 3} at 0x00530628. The array below is the attested 7 entries; the
-// over-read is left to the loop that does it.
-unsigned int SecJoystickMappings[7]  = { 0, 4, 5, 2, 6, 7, 8 };                            // 0x0053060c
+// The joystick case of the mapping loop reads nine entries. The PS2 has seven; on PC the pair {1, 3} follows at 0x00530628 and
+// belongs to the table here, so that the loop does not read past its end.
+unsigned int SecJoystickMappings[9]  = { 0, 4, 5, 2, 6, 7, 8, 1, 3 };                      // 0x0053060c
 unsigned int SecKeyboardMappings[11] = { 203, 205, 200, 208, 28, 1, 80, 72, 75, 77, 1 };   // 0x005305e0
 
 
