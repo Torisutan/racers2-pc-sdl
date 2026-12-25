@@ -191,7 +191,11 @@ void cWorldRain::SetupRainDrops()
     intensity = outside == 0 ? 0.0f : 1.0f;
     Vector *drop = dropPositions;
     for (int i = 0; i < dropCount; i++, drop++) {
-        Vector spread(RandomSpread(gRandom(), 10.0f), RandomSpread(gRandom(), 10.0f), RandomSpread(gRandom(), 10.0f));
+        // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+        float spreadZ = RandomSpread(gRandom(), 10.0f);
+        float spreadY = RandomSpread(gRandom(), 10.0f);
+        float spreadX = RandomSpread(gRandom(), 10.0f);
+        Vector spread(spreadX, spreadY, spreadZ);
         *drop = origin;
         *drop += spread;
     }
@@ -213,7 +217,10 @@ void cScreenRain::Regenerate(float aspect)
 {
     float size = gRandom()->a1.GetScaledRand(0.01f);
     size += 0.015f;
-    sPoint position(GetRandomPos(), GetRandomPos());
+    // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+    float positionY = GetRandomPos();
+    float positionX = GetRandomPos();
+    sPoint position(positionX, positionY);
     overlay1->SetPosition(position);
     overlay1->SetSize(sPoint(size, size * aspect));
     overlay2->SetPosition(position);
@@ -492,7 +499,10 @@ int cWorldRain::Update()
 
     if (windTimer == -300) {
         if (gRandom()->GetNonCriticalRandFloat() > 0.995f) {
-            windStep = Vector((gRandom()->GetNonCriticalRandFloat() - 0.5f) * 0.15f, -0.3f, (gRandom()->GetNonCriticalRandFloat() - 0.5f) * 0.15f);
+            // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+            float windZ = (gRandom()->GetNonCriticalRandFloat() - 0.5f) * 0.15f;
+            float windX = (gRandom()->GetNonCriticalRandFloat() - 0.5f) * 0.15f;
+            windStep = Vector(windX, -0.3f, windZ);
             windStep -= wind;
             windTimer = 400;
             windStep *= 0.0025f;

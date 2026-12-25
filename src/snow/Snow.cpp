@@ -260,7 +260,10 @@ void *cRegisterWorldSnow::MakeGameObj(int version, void *initData)
 void cScreenSnow::Regenerate(float aspect)
 {
     float size = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat() * 0.03f + 0.05f;
-    a->SetPosition(sPoint(GetRandomPos(), GetRandomPos()));
+    // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+    float positionY = GetRandomPos();
+    float positionX = GetRandomPos();
+    a->SetPosition(sPoint(positionX, positionY));
     a->SetSize(sPoint(size, size * aspect));
     cRandomWrapper *random = cRandomWrapper::GetRandomWrapper();
     float turn = PI * 2.0f;
@@ -332,7 +335,11 @@ void cWorldSnow::SetupParticles()
             SetupParticle(*p);
             (*p)->m_tint = colour;
             (*p)->m_mode = (eTransparencyType)2;
-            Vector offset(GetRandomPos(), GetRandomPos(), GetRandomPos());
+            // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+            float offsetZ = GetRandomPos();
+            float offsetY = GetRandomPos();
+            float offsetX = GetRandomPos();
+            Vector offset(offsetX, offsetY, offsetZ);
             (*p)->m_pos = m_centre;
             (*p)->SetSize(0.5f, 0.5f);
             (*p)->m_size = 0.04f;
@@ -449,12 +456,18 @@ int cWorldSnow::Update()
 
     if (m_48 == -300) {
         if (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) > 0.995f) {
-            if (field4c == 1)
-                m_windStep = Vector((NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f, -0.15f,
-                                    (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f);
-            else
-                m_windStep = Vector((NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f, -0.1f,
-                                    (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f);
+            if (field4c == 1) {
+                // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+                float windZ = (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f;
+                float windX = (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f;
+                m_windStep = Vector(windX, -0.15f, windZ);
+            }
+            else {
+                // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+                float windZ = (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f;
+                float windX = (NonCriticalRand(cRandomWrapper::GetRandomWrapper()) - 0.5f) * 0.2f;
+                m_windStep = Vector(windX, -0.1f, windZ);
+            }
             m_windStep -= m_30;
             m_48 = 200;
             m_windStep *= 0.005f;

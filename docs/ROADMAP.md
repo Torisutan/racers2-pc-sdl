@@ -41,7 +41,8 @@
   one place now, the file name in `sAnimSlot`, which is read as characters
 - [x] Unpacking `GAMEDATA.GTC` on 64-bit: the distance back was added as an unsigned number and pointed 4 GB ahead
 - [x] The demo races on 64-bit Linux and as `windows-x64` with `/renderer none`: 1001 and 311 steps the same as on 32-bit Windows
-- [ ] The same race built with Clang: demo 3 differs from step 0 on, demo 0 is not tried yet. macOS needs it
+- [x] The same races built with Clang, which macOS uses. Fourteen places drew several random numbers in the arguments of one call; Clang
+  works these out from the first, MSVC and GCC from the last. New code must not depend on it: one number, one statement
 - [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed
   memory. No access outside of memory is left. Open are values that nobody set (skeletons, network, `cCarAIObject::m_i2bc`, menu)
   and objects used as a type they are not (`RigidPhysics.cpp`, cameras, `cWeaponSlizer`)

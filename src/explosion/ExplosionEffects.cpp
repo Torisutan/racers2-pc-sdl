@@ -350,7 +350,11 @@ void cExplosionSmokingDebris::Initiate(const Vector &pos, cModel *model, float l
 
     float azim = CriticalRand(gRandom(), PI + PI);
     float polar = CriticalRand(gRandom(), spread) + PI;
-    Vector jitterVel(CriticalRand(gRandom(), jitter), CriticalRand(gRandom(), jitter), CriticalRand(gRandom(), jitter));
+    // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+    float jitterZ = CriticalRand(gRandom(), jitter);
+    float jitterY = CriticalRand(gRandom(), jitter);
+    float jitterX = CriticalRand(gRandom(), jitter);
+    Vector jitterVel(jitterX, jitterY, jitterZ);
     Vector vel;
     vel.x = (float)Sin(azim) * (float)Sin(polar) * scale;
     vel.y = -((float)Cos(polar) * scale);
@@ -358,7 +362,11 @@ void cExplosionSmokingDebris::Initiate(const Vector &pos, cModel *model, float l
     vel += jitterVel;
     SetVel(GetDebrisObject(), vel);
 
-    GetDebrisObject()->SetAngVel(Vector(CriticalRand(gRandom(), 10.0f), CriticalRand(gRandom(), 10.0f), CriticalRand(gRandom(), 10.0f)));
+    // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+    float spinZ = CriticalRand(gRandom(), 10.0f);
+    float spinY = CriticalRand(gRandom(), 10.0f);
+    float spinX = CriticalRand(gRandom(), 10.0f);
+    GetDebrisObject()->SetAngVel(Vector(spinX, spinY, spinZ));
 
     GetDebrisObject()->SetPosition(pos);
     GetDebrisObject()->m_renderObject->m_model = model;
@@ -758,9 +766,11 @@ void cExplosionHotFragments::Initiate(const Vector &pos, float speed, float life
         *slot = p;
         if (p == 0)
             break;
-        Vector offset(cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.0f, jitter),
-                      cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.0f, jitter),
-                      cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.0f, jitter));
+        // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+        float offsetZ = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.0f, jitter);
+        float offsetY = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.0f, jitter);
+        float offsetX = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.0f, jitter);
+        Vector offset(offsetX, offsetY, offsetZ);
         (*slot)->SetSize(size, size);
         (*slot)->m_size = 0.05f;
         (*slot)->m_pos = m_pos;
@@ -950,10 +960,18 @@ cParticle *cExplosionSmokingDebris::GetNewParticle()
 
     Vector off;
     if (m_animStep != 0) {
-        off = Vector(RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.4f), RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.4f), RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.4f));
+        // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+        float spreadZ = RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.4f);
+        float spreadY = RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.4f);
+        float spreadX = RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.4f);
+        off = Vector(spreadX, spreadY, spreadZ);
         p->SetSize(1.0f, 1.0f);
     } else {
-        off = Vector(RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.3f), RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.3f), RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.3f));
+        // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+        float spreadZ = RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.3f);
+        float spreadY = RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.3f);
+        float spreadX = RandomSpread(cRandomWrapper::GetRandomWrapper(), 0.3f);
+        off = Vector(spreadX, spreadY, spreadZ);
         p->SetSize(0.25f, 0.25f);
     }
     off += *m_debris->GetPosition();

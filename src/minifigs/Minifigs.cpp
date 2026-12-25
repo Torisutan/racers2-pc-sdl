@@ -876,8 +876,10 @@ void cLegoMiniFig::ModeInitCarBuilder()
 // Turn the head to another point near the front. Name [inferred, inlining evidence only].
 inline void cLegoMiniFig::LookSomewhereElse()
 {
-    Vector target(cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.5f) - 0.25f,
-                  cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.3f) - 0.25f, 1.0f);
+    // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+    float targetY = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.3f) - 0.25f;
+    float targetX = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(0.5f) - 0.25f;
+    Vector target(targetX, targetY, 1.0f);
     skeleton->SetHeadTarget(target);
 }
 

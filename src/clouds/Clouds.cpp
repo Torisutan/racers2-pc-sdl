@@ -74,8 +74,10 @@ void cClouds::InitialiseObject()
             Vector velocity(sine * speed, 0.0f, cosine * speed);
             cloud->m_width = RandomBetween(gRandom(), minWidth, maxWidth);
             cloud->m_height = RandomBetween(gRandom(), minHeight, maxHeight);
-            Vector position(RandomBetween(gRandom(), -m_init.m_halfWidth, m_init.m_halfWidth), m_init.m_layerHeight[i],
-                            RandomBetween(gRandom(), -m_init.m_halfWidth, m_init.m_halfWidth));
+            // The last number is drawn first, as in the original; the order of arguments depends on the compiler.
+            float positionZ = RandomBetween(gRandom(), -m_init.m_halfWidth, m_init.m_halfWidth);
+            float positionX = RandomBetween(gRandom(), -m_init.m_halfWidth, m_init.m_halfWidth);
+            Vector position(positionX, m_init.m_layerHeight[i], positionZ);
             cloud->m_pos = position;
             cloud->m_vel = velocity;
             cloud->m_layer = m_init.m_layerOpacity[i];
