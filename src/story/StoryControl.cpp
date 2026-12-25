@@ -10,6 +10,7 @@
 
 #include "Secondaries.h"   // cSecondaryManager::StartMenu / SetVideoToPlay
 #include "StoryControl.h"
+#include "FileData.h"
 #include "RaceControl.h"   // full cRaceManager for g_raceMgr->QuitRaceToBonus (StoryControl.h forward-decls it)
 #include "Foyer.h"   // cFoyerManager @0x0055447c (full type for the calls below)
 #include "Hud.h"     // cHUDManager + g_hudManager @0x00554480 (ActivateCheat re-scans upgrade icons)
@@ -266,6 +267,15 @@ int cCarUpgradeAwards::GetNumCarUpgrades() const
 // Leaf accessors on the embedded save-data sub-object. The two setter twins (SetCharacter,
 // SetCarCreationData) are out-of-line on PC but inlined into their callers on PS2, so they have no
 // standalone PS2 oracle; identity is fixed by their exact field offsets (twins of the Get* getters).
+
+// Everything but the players' names is a number of 4 bytes.
+void sStoryData::ConvertFileNumbers()
+{
+    static_assert(sizeof(sStoryData) == 0x1e34 && offsetof(sStoryData, m_carData) == 0x58, "the saved game holds the structure as it is");
+    ConvertFileInts(&m_field0, 2);
+    ConvertFileShorts(m_playerNames, sizeof(m_playerNames) / 2);
+    ConvertFileInts(m_characters, (sizeof(sStoryData) - offsetof(sStoryData, m_characters)) / 4);
+}
 
 // sStoryData::SetDefaultValues()  (OG 0x00410a30, 0x127 bytes)  PS2 0x34bd40
 // Initialise a fresh save: valid flag + 0xB00BFACE magic, player count from the session (2 for the

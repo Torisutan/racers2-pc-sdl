@@ -5,7 +5,7 @@
 #include "ControlGeneric.h"
 #include "Timing.h"
 #include "MemorySystem.h"
-#include "File.h"
+#include "FileRecord.h"
 #include "ControlData.h"
 #include "NetworkControl.h"
 #include "MathsConstants.h"
@@ -807,20 +807,33 @@ void cControlInterface::GetRetryTime(unsigned int &sec, unsigned int &usec)
     usec = m_stopWatchTime.m_usec;
 }
 
+// The head of a file with recorded input. For every controller the number 1 and its samples follow, or the number 0. A sample is
+// four single bytes.
+struct sControlFileHead {
+    enum { FILE_SIZE = 16, SIGNATURE = 0x12344321 };
+    unsigned int signature;
+    int          version;
+    int          controllerCount;
+    int          frameCount;
+};
+static_assert(sizeof(cControlData) == 4 && offsetof(cControlData, m_axis) == 2, "the samples are written as they are");
+
+static void WriteFileInt(cFile &file, int value)
+{
+    unsigned char image[4];
+    cFileWriter(image).Int(value);
+    file.Write(image, sizeof(image));
+}
+
 // PC 0x004b90b0, LR2.MAP name. The PAL Control Generic.cpp cluster goes
 // from SetPaused straight to ReplayAllowed, and its race finish has no save call.
 void cControlInterface::SaveController(cObject *, const sFileName &name)
 {
-    struct {
-        unsigned int signature;
-        int version;
-        int controllerCount;
-        int frameCount;
-    } header;
     int opened;
     cFile file(name.name, kFileWrite, &opened);
     if (opened != 0) {
-        header.signature = 0x12344321;
+        sControlFileHead header;
+        header.signature = sControlFileHead::SIGNATURE;
         header.version = 1;
         if (field4 == -1) {
             header.controllerCount = 0;
@@ -829,16 +842,19 @@ void cControlInterface::SaveController(cObject *, const sFileName &name)
             header.controllerCount = count;
             header.frameCount = field4 + 1;
         }
-        file.Write(&header, sizeof(header));
+        unsigned char image[sControlFileHead::FILE_SIZE];
+        cFileWriter   writer(image);
+        writer.Int(header.signature);
+        writer.Int(header.version);
+        writer.Int(header.controllerCount);
+        writer.Int(header.frameCount);
+        file.Write(image, sizeof(image));
         for (int i = 0; i < count; ++i) {
-            int recorded;
             if (controllers[i]->state == 1 && controllers[i]->dataBuffer != 0) {
-                recorded = 1;
-                file.Write(&recorded, sizeof(recorded));
+                WriteFileInt(file, 1);
                 file.Write(controllers[i]->dataBuffer, 0x10000);
             } else {
-                recorded = 0;
-                file.Write(&recorded, sizeof(recorded));
+                WriteFileInt(file, 0);
             }
         }
     }
@@ -848,23 +864,20 @@ void cControlInterface::SaveController(cObject *, const sFileName &name)
 // to the story/restart logic. Only the PC race manager reads ControlData.dat.
 void cControlInterface::LoadController(cObject *, const sFileName &name)
 {
-    struct {
-        unsigned int signature;
-        int version;
-        int controllerCount;
-        int frameCount;
-    } header;
     int opened;
     cFile file(name.name, kFileRead, &opened);
     if (opened != 0) {
-        file.Read(&header, sizeof(header), 1);
-        if (header.signature == 0x12344321 && header.version == 1 &&
+        cFileRecord<sControlFileHead::FILE_SIZE> record(file);
+        sControlFileHead header;
+        header.signature = record.Unsigned();
+        header.version = record.Int();
+        header.controllerCount = record.Int();
+        header.frameCount = record.Int();
+        if (header.signature == sControlFileHead::SIGNATURE && header.version == 1 &&
             header.controllerCount == count) {
             Restart(0);
             for (int i = 0; i < count; ++i) {
-                int recorded;
-                file.Read(&recorded, sizeof(recorded), 1);
-                if (recorded == 1) {
+                if (ReadFileInt(file) == 1) {
                     controllers[i]->deviceId = 0;
                     file.Read(controllers[i]->dataBuffer, 0x10000, 1);
                 }

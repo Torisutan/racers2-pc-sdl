@@ -2,6 +2,7 @@
 #include "Terrain2.h"
 #include "Application.h"
 #include "File.h"
+#include "FileData.h"
 #include "MemorySystem.h"
 #include "MathsConstants.h"
 
@@ -36,5 +37,7 @@ void cTerrain2::eWriteDataToDisk(int mode)
         name.MakeNameTemporary();
     int size = m_dimX * m_dimZ * sizeof(*m_heightOffsets);
     cFile file(name.name, kFileWrite, 0);
+    ConvertFileShorts(m_heightOffsets, size / 2);       // the other way round it is the same
     file.Write(m_heightOffsets, size);
+    ConvertFileShorts(m_heightOffsets, size / 2);
 }

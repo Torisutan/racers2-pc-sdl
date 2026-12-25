@@ -256,6 +256,7 @@ cSecondaryManager::~cSecondaryManager()
 
 #include <string.h>   // strcat
 #include "File.h"
+#include "FileData.h"
 
 
 #include "Pause.h"          // g_pauseMode
@@ -990,12 +991,15 @@ void cSecondaryManager::UpdateLoadSave(float dt)
 // block-copies the whole object. The names, the buffer identity and the size agree on BOTH sides.
 void cSecondaryManager::CopyDataToSaveToBuffer()
 {
-    *(sGameData *)LoadSaveDataBuffer = *(const sGameData *)gpGameData;
-    *(sStoryData *)(LoadSaveDataBuffer + 0x1fef) = gTheGameManager.m_storyMgr->m_loaded;
-    LoadSaveDataBuffer[0x1fee] =                    // buffer + 0x7fb8
-        ((cSecondaryManager *)this)->CalculateCheckSum(LoadSaveDataBuffer, 0x7fb8);
-    LoadSaveDataBuffer[0x277b] =                    // buffer + 0x9dec
-        ((cSecondaryManager *)this)->CalculateCheckSum(LoadSaveDataBuffer + 0x1fef, 0x1e30);
+    // The checksums are those of the bytes in the file, so saved games of the original and of all systems fit each other.
+    sGameData  *game = (sGameData *)LoadSaveDataBuffer;
+    sStoryData *story = (sStoryData *)(LoadSaveDataBuffer + 0x1fef);
+    *game = *gpGameData;
+    *story = gTheGameManager.m_storyMgr->m_loaded;
+    game->ConvertFileNumbers();
+    story->ConvertFileNumbers();
+    cFileWriter(LoadSaveDataBuffer + 0x1fee).Int(CalculateCheckSum(LoadSaveDataBuffer, 0x7fb8));               // buffer + 0x7fb8
+    cFileWriter(LoadSaveDataBuffer + 0x277b).Int(CalculateCheckSum(LoadSaveDataBuffer + 0x1fef, 0x1e30));     // buffer + 0x9dec
 }
 
 // cSecondaryManager::CopyLoadedDataFromBuffer()  (OG 0x004285a0, 0x77 bytes; PS2 0x2a3f10)
@@ -1025,19 +1029,23 @@ void cSecondaryManager::CopyDataToSaveToBuffer()
 // role are shared.
 int cSecondaryManager::CopyLoadedDataFromBuffer()
 {
-    if ((unsigned int)LoadSaveDataBuffer[0x1fed] != 0xf00cf00cu)       // buffer + 0x7fb4 -- GATE 1 (magic)
+    if (cFileReader(LoadSaveDataBuffer + 0x1fed, 4).Unsigned() != 0xf00cf00cu)       // buffer + 0x7fb4 -- GATE 1 (magic)
         return 0;
-    int sum1 = ((cSecondaryManager *)this)->CalculateCheckSum(LoadSaveDataBuffer, 0x7fb8);
-    if (LoadSaveDataBuffer[0x1fee] != sum1)             // buffer + 0x7fb8 -- GATE 2 (checksum 1)
-        return 0;
-
-    *(sGameData *)gpGameData = *(const sGameData *)LoadSaveDataBuffer;
-
-    int sum2 = ((cSecondaryManager *)this)->CalculateCheckSum(LoadSaveDataBuffer + 0x1fef, 0x1e30);
-    if (LoadSaveDataBuffer[0x277b] != sum2)             // buffer + 0x9dec -- GATE 3 (checksum 2)
+    int sum1 = CalculateCheckSum(LoadSaveDataBuffer, 0x7fb8);
+    if (cFileReader(LoadSaveDataBuffer + 0x1fee, 4).Int() != sum1)             // buffer + 0x7fb8 -- GATE 2 (checksum 1)
         return 0;
 
-    return gTheGameManager.m_storyMgr->SetLoadedStoryData((sStoryData *)(LoadSaveDataBuffer + 0x1fef));
+    sGameData *game = (sGameData *)LoadSaveDataBuffer;
+    game->ConvertFileNumbers();
+    *gpGameData = *game;
+
+    int sum2 = CalculateCheckSum(LoadSaveDataBuffer + 0x1fef, 0x1e30);
+    if (cFileReader(LoadSaveDataBuffer + 0x277b, 4).Int() != sum2)             // buffer + 0x9dec -- GATE 3 (checksum 2)
+        return 0;
+
+    sStoryData *story = (sStoryData *)(LoadSaveDataBuffer + 0x1fef);
+    story->ConvertFileNumbers();
+    return gTheGameManager.m_storyMgr->SetLoadedStoryData(story);
 }
 
 // cSecondaryManager::CalculateCheckSum(const void*, int)  (OG 0x00428620; PS2 CalculateCheckSum__17cSecondaryManagerFPCvi

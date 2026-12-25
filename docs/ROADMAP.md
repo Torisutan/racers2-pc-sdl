@@ -31,7 +31,7 @@
 - [x] Skeletons, animations, prebuilt cars and the collision of bricks as well
 - [x] The remaining files of the game: archive (`FILELIST.INF`, `COMPRESS.INF`), occlusion of the terrain, languages, TGA and MIP.
   Unique blocks are text
-- [ ] Then those the game writes itself: saved games, display settings, recorded input
+- [x] The files the game writes itself: saved games, display settings, recorded input, and those of the editors (cars, terrain heights)
 - [ ] Bit fields in structures read from files (`sInitTerrain2`, `sPhysicalSurfaceProps`): big-endian compilers number the bits from
   the other end
 - [ ] Memory sizes of arrays of pointers

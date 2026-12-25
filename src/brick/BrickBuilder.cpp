@@ -1051,7 +1051,9 @@ void cBrickManager::StoreOutCarCreationData(int save)
 
     if (save != 0) {
         cFile file("Game Data\\Car Builder\\saved.ccd", kFileWrite, 0);   // 0x0053e1cc
+        ConvertFileInts(m_creation, sizeof(m_creation) / 4);        // the other way round it is the same
         file.Write(m_creation, sizeof(m_creation));
+        ConvertFileInts(m_creation, sizeof(m_creation) / 4);
         file.CloseFile();
     }
 }

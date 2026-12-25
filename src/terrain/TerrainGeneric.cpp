@@ -1252,6 +1252,7 @@ void cTerrain2::ApplyOffsetHeights()
     cFile file(name.name, kFileRead, &opened);
     if (opened) {
         file.Read(m_heightOffsets, size, 1);
+        ConvertFileShorts(m_heightOffsets, size / 2);
         for (int x = 0; x < m_dimX; ++x) {
             for (int z = 0; z < m_dimZ; ++z) {
                 sHMapPoint &point = m_heightMap[z * m_dimX + x];

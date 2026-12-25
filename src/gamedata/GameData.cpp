@@ -9,6 +9,7 @@
 #include "Overlay.h"      // gOverlayManager.specialMgr (+0x2494c = 0x00679b74)
 #include "Application.h"      // cApplication::GetApp
 #include "Timing.h"           // gpTimer
+#include "FileData.h"
 #include "Renderer.h"         // gpRenderer
 #include "Secondaries.h"      // cSecondaryManager, DefaultNumberOfLapsPerTrack
 #include "ControlGeneric.h"   // cController::AddNewMapping (sLegoControllerMappings::MapController)
@@ -25,6 +26,22 @@ void sGameData::SetPlayerName(const sPlayerName &name, int i)
     m_names[i] = name;
     if (gOverlayManager.specialMgr != 0)
         ((cLegoSpecialCharManager *)gOverlayManager.specialMgr)->SetPlayerName(name, i);
+}
+
+// Everything but the players' names is a number of 4 bytes.
+void sGameData::ConvertFileNumbers()
+{
+    static_assert(sizeof(sGameData) == 0x7fbc && offsetof(sGameData, m_savedCars) == 0x94c, "the saved game holds the structure as it is");
+    ConvertFileInts(&m_version, 1);
+    ConvertFileShorts(m_names, sizeof(m_names) / 2);
+    ConvertFileInts(m_laps, (offsetof(sGameData, m_bestTimes) - offsetof(sGameData, m_laps)) / 4);
+    sBestTime *tables[] = { m_bestTimes.lap, m_bestTimes.times258, m_bestTimes.bonus };
+    for (sBestTime *times : tables)
+        for (int i = 0; i < 25; i++) {
+            ConvertFileShorts(&times[i].holderName, sizeof(sPlayerName) / 2);
+            ConvertFileInts(&times[i].time, 1);
+        }
+    ConvertFileInts(m_savedCars, (sizeof(sGameData) - offsetof(sGameData, m_savedCars)) / 4);
 }
 
 // cGameManager::InitialiseGameData()  (OG 0x0040a970, 0x244 bytes; PS2 0x00324750) -- the game data's defaults:

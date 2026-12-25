@@ -166,6 +166,7 @@ struct sStoryData {
     unsigned           m_magic;            // +0x1e2c  0xB00BFACE save-valid magic
     int                m_field1e30;        // +0x1e30  copied by PS2 SetLoadedStoryData; no PC reader (TODO name)
 
+    void ConvertFileNumbers();    // between the saved game's byte order and this computer's, in place, both ways
     void SetDefaultValues();                                     // 0x00410a30
     void SetPlayerName(const sPlayerName& name, int idx);        // 0x00410b60  PS2 0x34beb0
     void SetCharacter(const sCharacter& data, int id, int idx);  // 0x00410b80  (PC out-of-line twin)

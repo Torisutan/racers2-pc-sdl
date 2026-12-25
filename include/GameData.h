@@ -112,6 +112,7 @@ struct sGameData {
     int            m_lastTrack[5];        // +0x7fa0 last track picked, indexed by world; all 1 at first
     unsigned int   m_marker;              // +0x7fb4 0xf00cf00c, the end of the block [inferred name]
     int            m_checkSum;            // +0x7fb8 of everything before it (CopyDataToSaveToBuffer 0x00428540) [inferred name]
+    void ConvertFileNumbers();            // between the saved game's byte order and this computer's, in place, both ways
     void SetPlayerName(const sPlayerName& name, int i);   // 0x0040ad30  store name[i] + notify the sink
 };
 // NAME IS ORACLE-ATTESTED (resolved 2026-07-30, closing a documented dead end -- the kickoff had this

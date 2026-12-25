@@ -78,7 +78,7 @@ struct cLegoRacer2Application : cApplication {
 };
 #include "NetworkControl.h"   // cNetworkControl (m_serverState/m_clientState/m_unk2a84, m_chat.m_keyboard = cKeyboardBuffer @+0xdc0; WriteChar 0x00494f40)
 #include <string.h>   // strcat -> inlined by /O2 /Oi to the OG's scasb+rep-movs append form
-#include "File.h"
+#include "FileRecord.h"
 #include "GameControl.h"   // cGameManager + gTheGameManager @0x005543f8 (object, not pointer)
 
 // ===== cLegoRacer2Application::LoadConfigFile ======================================================
@@ -93,13 +93,9 @@ int FileExists(const char *name);            // FUN_004a2300 (DONE)
 // File-scope char* globals: "Saved Games" sub-dir + the config file name. Dereferenced (compile to
 // `mov edi,[imm32]`), unlike the inline separator literal `mov edi,imm32`.
 
-// The 16-byte on-disk config record. Name and constructor [inferred].
-struct sConfigRecord {
-    int                  magic;   // 0xc0f1c0f1
-    sAppGraphicsSettings settings;
-
-    sConfigRecord() : settings(0x280, 0x1e0, 0x20) {}
-};
+// The file with the display settings: this number, width, height and colour depth.
+enum { CONFIG_FILE_SIZE = 16 };
+static const unsigned int CONFIG_MAGIC = 0xc0f1c0f1;
 
 #include <stdio.h>          // sprintf
 #include <string.h>
@@ -562,12 +558,14 @@ void cLegoRacer2Application::LoadConfigFile()
 
     if (FileExists(dir.path)) {
         cFile f(dir.path, kFileRead, 0);
-        if (f.Size() == sizeof(sConfigRecord)) {
-            sConfigRecord rec;
-            f.Read(&rec, sizeof(rec), 1);
+        if (f.Size() == CONFIG_FILE_SIZE) {
+            cFileRecord<CONFIG_FILE_SIZE> record(f);
             f.CloseFile();
-            if (rec.magic == (int)0xc0f1c0f1)
-                m_graphicsSettings = rec.settings;
+            if (record.Unsigned() == CONFIG_MAGIC) {
+                m_graphicsSettings.width = record.Int();
+                m_graphicsSettings.height = record.Int();
+                m_graphicsSettings.bpp = record.Int();
+            }
         }
     }
 
@@ -597,16 +595,15 @@ void cLegoRacer2Application::SaveConfigFile()
     strcat(dir.path, "\\");
     strcat(dir.path, g_configFileName);
 
-    // First-call default (640x480x32); a guarded function-local static of class type -> the ctor call +
-    // atexit(dtor thunk) the OG emits.  Its fields are then overwritten with the live display settings.
-    static sConfigRecord record;   // 0x00578760
-    record.magic = (int)0xc0f1c0f1;
-    // Memberwise copy of the live display triple @this+4 -> OG advances the this-base (add ebx,4) and
-    // copies [ebx]/[ebx+4]/[ebx+8]; a field-by-field read folds the +4 into each disp instead.
-    record.settings = m_graphicsSettings;
+    unsigned char image[CONFIG_FILE_SIZE];
+    cFileWriter   record(image);
+    record.Int(CONFIG_MAGIC);
+    record.Int(m_graphicsSettings.width);
+    record.Int(m_graphicsSettings.height);
+    record.Int(m_graphicsSettings.bpp);
 
     cFile f(dir.path, kFileWrite, 0);
-    f.Write(&record, sizeof(record));
+    f.Write(image, sizeof(image));
     f.CloseFile();
 
     cFileCat::GetFileCat()->SetFlags(1, 0);
