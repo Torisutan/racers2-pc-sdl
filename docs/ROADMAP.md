@@ -28,8 +28,10 @@
 - [x] Models with their shadows and skins read field by field instead of as whole structures (`include/FileRecord.h`)
 - [x] The start records of a world's objects read the same way. `src/loadworld/WorldRecords.cpp` lists the fields of every class, and the
   compiler checks that each list fills its structure
-- [ ] Skeletons, animations and the collision of bricks as well
-- [ ] The remaining files: occlusion of the terrain, unique blocks, saved games, recorded input, languages, TGA
+- [x] Skeletons, animations, prebuilt cars and the collision of bricks as well
+- [ ] The remaining files, first those of the game: archive (`FILELIST.INF`, `COMPRESS.INF`), occlusion of the terrain, unique blocks,
+  languages, TGA and MIP
+- [ ] Then those the game writes itself: saved games, display settings, recorded input
 - [ ] Bit fields in structures read from files (`sInitTerrain2`, `sPhysicalSurfaceProps`): big-endian compilers number the bits from
   the other end
 - [ ] Memory sizes of arrays of pointers

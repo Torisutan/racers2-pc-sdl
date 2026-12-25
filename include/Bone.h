@@ -3,6 +3,7 @@
 #include "LayoutCheck.h"
 
 #include "Maths.h"
+#include "FileData.h"
 
 struct cSkeleton;
 
@@ -12,6 +13,8 @@ struct sInitBone {
     short parentIndex;
     Quaternion rotation;
     Vector position;
+
+    void Read(cFileReader &file);
 };
 
 struct cBone {

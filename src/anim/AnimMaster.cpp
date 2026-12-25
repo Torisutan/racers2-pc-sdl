@@ -115,15 +115,6 @@ void cAnimMaster::ResetAnimations()
         m_runState = 0;
 }
 
-// The animation-list blob SetupAllAnimsInSkeleton reads (the skeleton file's contents, or the buffer handed
-// to the ctor): +0x18 the number of animations, +0x1c the byte offset of a table of 0x20-byte name records.
-// Both binaries read exactly these two fields (PS2 0x2d0d20 lw +0x18/+0x1c, PC 0x004c540a/0x004c5417) and
-// step the table by 0x20. Type and field names [inferred]: no oracle symbol; the first 0x18 bytes are untouched here.
-struct sAnimListHeader {
-    int  unknown[6];     // +0x00  not read by this compiland
-    int  numAnims;       // +0x18  -> cAnimMaster::m_numAnims
-    int  entryOffset;    // +0x1c  byte offset of the sAnimListEntry table from the blob start
-};
 struct sAnimListEntry {
     char name[0x20];     // +0x00  animation name, handed to String24(const char*)
 };
@@ -145,8 +136,9 @@ void cAnimMaster::SetupAllAnimsInSkeleton()
     } else {
         data = m_animData;
     }
-    m_numAnims = ((sAnimListHeader *)data)->numAnims;
-    sAnimListEntry *entry = (sAnimListEntry *)(data + ((sAnimListHeader *)data)->entryOffset);
+    sSkeletonFileHead header(data);
+    m_numAnims = header.numAnims;
+    sAnimListEntry *entry = (sAnimListEntry *)(data + header.animOffset);
 
     int len = strlen(m_owner->m_skeletonFile.name);
     int last = 0;

@@ -41,7 +41,7 @@
 #include "FloatToInt.h"      // FloatToInt -- the round-to-nearest float->int the OG fistp sites use (approved helper)
 #include "UniqueBlocks.h"   // cLegoUniqueBlocks::FindSeatPosition (0x00405cf0) -- GetCurrentChassisSeatPos
 #include "FileName.h"
-#include "File.h"            // cFile -- LoadInCarCreationData
+#include "FileRecord.h"      // LoadInCarCreationData
 #include <float.h>
 #include <string.h>
 #include "MathsConstants.h"
@@ -1470,7 +1470,9 @@ void cBrickManager::CalcCarBounds(sBrickCreationWrapper *car)
 void cBrickManager::LoadInCarCreationData(const sFileName &name, sBrickCreationWrapper *car)
 {
     cFile file(name.name, kFileRead, 0);
-    file.Read(car, sizeof(sBrickCreationWrapper), 1);
+    static_assert(sizeof(sBrickCreationWrapper) == 0x2f4, "the file holds the structure as it is, all numbers of 4 bytes");
+    if (file.Read(car, sizeof(sBrickCreationWrapper), 1))
+        ConvertFileInts(car, sizeof(sBrickCreationWrapper) / 4);
     file.CloseFile();
 }
 

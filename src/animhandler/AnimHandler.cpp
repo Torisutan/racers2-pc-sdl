@@ -4,7 +4,7 @@
 #include "AnimHandler.h"
 #include <new>
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory (FreeAnim frees the anim data)
-#include "File.h"           // cFile
+#include "FileRecord.h"
 #include "MathsConstants.h"
 
 int cAnimHandler::m_ActiveHandlers;   // 0x006e4e98
@@ -85,22 +85,6 @@ int cAnimHandler::SetupAnimation(char *name, String24 *file, int activate)
     return -1;
 }
 
-// The 0x20-byte head of a .bsa animation file; the frames follow it. Name and member names [inferred] from
-// cAnimHandler::ActivateAnim 0x004f6610 and what cAnimPlayer::UpdateAnim 0x004f68f0 does with the values.
-struct sAnimHeader {
-    char  id[0x10];
-    short numFrames;        // +0x10
-    short flags;            // +0x12
-    float frameRate;        // +0x14
-    int   numBones;         // +0x18
-    float unknown1c;        // +0x1c
-
-    // The two floats are copied through the x87 stack (0x004f6769, 0x004f6772), which VC6 does for a value that
-    // comes out of an inline function.
-    float GetFrameRate() const { return frameRate; }
-    float GetUnknown1c() const { return unknown1c; }
-};
-
 // cAnimHandler::ActivateAnim(int idx)  (OG 0x004f6610, 0x1c1 bytes) -- take a reference on an animation. The first one
 // loads the file <name><file>.bsa: the header is only needed for the slot's frame numbers, the frames stay in memory.
 void cAnimHandler::ActivateAnim(int idx)
@@ -119,21 +103,21 @@ void cAnimHandler::ActivateAnim(int idx)
     cFile file(path, kFileRead, 0);
 
     int size = file.Size();
-    sAnimHeader *header = (sAnimHeader *)cMemorySystem::GetMemorySys()->GetMemory(sizeof(sAnimHeader), "ANM Header");
-    slot->data = cMemorySystem::GetMemorySys()->GetMemoryHigh(size - sizeof(sAnimHeader), "ANM Body");
-    file.Read(header, sizeof(sAnimHeader), 1);
-    file.Read(slot->data, size - sizeof(sAnimHeader), 1);
-
-    slot->numFrames = header->numFrames;
-    slot->flags = header->flags;
-    slot->numBones = header->numBones;
-    slot->frameRate = header->GetFrameRate();
-    slot->unknown140 = header->GetUnknown1c();
+    const int headSize = 0x20;
+    slot->data = cMemorySystem::GetMemorySys()->GetMemoryHigh(size - headSize, "ANM Body");
+    cFileRecord<headSize> header(file);
+    header.Skip(0x10);
+    slot->numFrames = header.Short();
+    slot->flags = header.Short();
+    slot->frameRate = header.Float();
+    slot->numBones = header.Int();
+    slot->unknown140 = header.Float();
+    if (file.Read(slot->data, size - headSize, 1))
+        ConvertFileInts(slot->data, (size - headSize) / 4);      // positions, movements and rotations, all floats
     slot->numFramesF = (float)slot->numFrames;
     slot->frameSize = slot->numBones * 16 + 0x18;
     slot->frameTime = 1.0f / slot->frameRate;
     slot->length = slot->frameTime * slot->numFramesF;
-    cMemorySystem::GetMemorySys()->FreeMemory(header);
 }
 
 // cAnimHandler::~cAnimHandler()  (OG 0x004f6490, 0x36 = 54 bytes, terminator `c3` at 0x004f64c5 then ten

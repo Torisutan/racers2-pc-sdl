@@ -27,13 +27,16 @@ LR2_CHECK(sizeof(sInitSkeleton) == 0x1f0);
 struct cRenderSkin;
 struct cBone;
 
-// The start of a .bsb file as InitialiseObject reads it. [inferred] names
-struct sSkeletonData {
-    char _unk00[0x10];
-    int  numBones;             // +0x10
-    int  boneOffset;           // +0x14  sInitBone[numBones], from the start of the file
-    char _unk18[0x20 - 0x18];
-    int  headBone;             // +0x20
+// The start of a .bsb file. Member names are [inferred].
+struct sSkeletonFileHead {
+    int numBones;              // +0x10
+    int boneOffset;            // +0x14  the bones, from the start of the file
+    int numAnims;              // +0x18  -> cAnimMaster::m_numAnims
+    int animOffset;            // +0x1c  the names of the animations, 0x20 bytes each
+    int headBone;              // +0x20
+
+    enum { SIZE = 0x24 };
+    explicit sSkeletonFileHead(const unsigned char *data);
 };
 
 // **BASE CHAIN ATTESTED 2026-08-06: `cSkeleton : cGeneralMobileFadable`.** Proven from the OG ctor

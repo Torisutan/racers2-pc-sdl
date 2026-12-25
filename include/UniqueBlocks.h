@@ -41,10 +41,13 @@ struct sBCDGridVector {
 // (ReadBrickCollisionData stores header+0xc as the block's voxel pointer). Field roles from GetBrickBounds
 // (PS2 0x002bfa90: min = gridPos - extent, max = min + dims - 1) and GetVoxelFlags (dims @+8).
 struct sBlockCollisionHeader {
-    int            _unk00;      // +0x00  never read by the bodies seen so far
+    // +0x00  Never read by the bodies seen so far. Bytes, because the files lie one behind the other in the buffer and many have odd
+    // sizes, so the structure starts anywhere.
+    unsigned char  _unk00[4];
     sBCDGridVector extent;      // +0x04  [inferred] anchor offset of the block inside its own grid
     sBCDGridVector dims;        // +0x08  grid dimensions (x,y,z)
 };
+static_assert(sizeof(sBlockCollisionHeader) == 12 && alignof(sBlockCollisionHeader) == 1, "the head of the file, at any address");
 
 struct cBrickCollisionData {
     cLegoUniqueBlocks *owner;   // +0x00  owning cLegoUniqueBlocks

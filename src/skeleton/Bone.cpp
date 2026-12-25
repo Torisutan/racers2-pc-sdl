@@ -9,6 +9,19 @@ cBone::cBone()
 {
 }
 
+void sInitBone::Read(cFileReader &file)
+{
+    index = file.Short();
+    parentIndex = file.Short();
+    rotation.x = file.Float();
+    rotation.y = file.Float();
+    rotation.z = file.Float();
+    rotation.w = file.Float();
+    position.x = file.Float();
+    position.y = file.Float();
+    position.z = file.Float();
+}
+
 // 0x004f60f0, PAL 0x0021f3f0. The whole skeleton shares one array of bones.
 void cBone::Initialise(sInitBone *init, cSkeleton *owner)
 {

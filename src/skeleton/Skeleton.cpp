@@ -296,6 +296,17 @@ int cRegisterSkeleton::ConvertInitDataToNewFormat(void *, unsigned int &size, in
     return 0;
 }
 
+sSkeletonFileHead::sSkeletonFileHead(const unsigned char *data)
+{
+    cFileReader file(data, SIZE);
+    file.Skip(0x10);
+    numBones = file.Int();
+    boneOffset = file.Int();
+    numAnims = file.Int();
+    animOffset = file.Int();
+    headBone = file.Int();
+}
+
 // cSkeleton::InitialiseObject()  (OG 0x004c1f50, 0x326; PS2 0x0021f9e0) -- on the first call read the .bsb file and
 // build the bones and the animation master; then reset the pose, attach the model's skin and find out where the
 // head bone looks.
@@ -307,17 +318,19 @@ void cSkeleton::InitialiseObject()
         unsigned char *data = (unsigned char *)cMemorySystem::GetMemorySys()->GetMemory(size, "skeleton buffer space");
         file.Read(data, size, 1);
 
-        sSkeletonData *header = (sSkeletonData *)data;
-        m_animBufSize = header->numBones;
-        m_headBone = header->headBone;
+        sSkeletonFileHead header(data);
+        m_animBufSize = header.numBones;
+        m_headBone = header.headBone;
         m_animBuf = new cBone[m_animBufSize];
         cBone *bone = m_animBuf;
-        sInitBone *init = (sInitBone *)(data + header->boneOffset);
+        cFileReader bones(data, size);
+        bones.Skip(header.boneOffset);
         int count = m_animBufSize;
         for (int i = 0; i < count; i++) {
-            bone->Initialise(init, this);
+            sInitBone init;
+            init.Read(bones);
+            bone->Initialise(&init, this);
             bone++;
-            init++;
         }
 
         m_animMaster = new cAnimMaster(this, data);
