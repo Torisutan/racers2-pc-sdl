@@ -148,6 +148,7 @@ set(LR2_SOURCES
     src/bonusgame/CCBonusGame.cpp
     src/bonusgame/LOMBonusGame.cpp
     src/bonusgame/SandyBonusGame.cpp
+    src/video/MovieFile.cpp
     src/video/MoviePlayer.cpp
     src/video/PlayMovie.cpp
     src/engine/EnsureObjectsLinked.cpp
