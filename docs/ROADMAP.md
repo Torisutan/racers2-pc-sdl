@@ -116,7 +116,9 @@ All builds use it.
 - [x] 32-bit Windows calculated the last digit of `Acos` and `Atan2` differently for some negative numbers: the compiler went on with the
   results of functions in the FPU, at 24 bits. They now come back in the SSE registers (`LR2_SSE` in `include/PortableMaths.h`).
   `platformtest` runs the maths at the game's FPU setting too
-- [ ] Movies: the MPEG-1 files of the game decoded to pictures and sound, tested without a renderer. The port plays none at the moment
+- [x] The MPEG-1 files of the game decoded to pictures and sound (`include/MovieFile.h`), with pl_mpeg for the pictures and minimp3 for the sound
+  (`third_party`). In all seven files as many pictures and sounds as ffmpeg finds; pictures at least 53 dB, sound at most 2 of 32768 away from it.
+  The same bytes with every compiler (`gametest /gamemovies`). Damaged files do no harm
 - [ ] Movies on the screen, through a function of `cRenderer` that every renderer can have
 
 ## Bug fixes and options (step 11)

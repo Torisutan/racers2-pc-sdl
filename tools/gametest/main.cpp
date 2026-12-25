@@ -10,8 +10,10 @@
 #include "FileData.h"
 #include "InputDevice.h"
 #include "InputManager.h"
+#include "MovieFile.h"
 #include "Music.h"
 #include "PlatformFile.h"
+#include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "SecondaryControls.h"
 #include "SoundMixer.h"
@@ -177,13 +179,94 @@ static void TestGameMusic()
     CHECK(files == 27 && sum == 0xb08bcdc3u);
 }
 
-// Without arguments no game data is needed. "/gamesounds" and "/gamemusic", started in the folder of the game, test its sound and music files.
+// Every movie of the game. The numbers of pictures and sounds are those that ffmpeg finds.
+struct sMovieTest {
+    const char *name;
+    int         pictures, sounds, frequency;
+    uint32_t    picturesSum, soundsSum;
+};
+
+struct sMovieReader {
+    const sMovieTest *expected;
+    sMovieTest        found;
+};
+
+// Runs in a thread of its own, where "new" is forbidden: it belongs to the game's memory system.
+static void ReadMovie(void *data)
+{
+    const sMovieTest &expected = *((sMovieReader *)data)->expected;
+    sMovieTest &found = ((sMovieReader *)data)->found;
+    cMovieFile movie;
+    char path[80];
+    snprintf(path, sizeof(path), "game data\\Movies\\%s.mpg", expected.name);
+    found = { expected.name, 0, 0, 0, 2166136261u, 2166136261u };
+    if (!movie.Open(path))
+        return;
+    found.frequency = movie.Frequency();
+    sMoviePicture picture;
+    const size_t size = (size_t)(movie.Width() * movie.Height() * 4);
+    uint8_t *pixels = (uint8_t *)malloc(size);
+    if (pixels == 0)
+        return;
+    short sound[cMovieFile::SOUND_FRAMES * 2];
+    while (movie.ReadPicture(picture) && picture.width == movie.Width() && picture.height == movie.Height()) {
+        found.pictures++;
+        cMovieFile::ToPixels(picture, pixels, picture.width * 4);
+        for (size_t i = 0; i < size; i++)
+            AddToSum(found.picturesSum, pixels[i]);
+        // The sound up to here, as when it is played.
+        while ((double)(found.sounds * cMovieFile::SOUND_FRAMES) < picture.time * found.frequency && movie.ReadSound(sound)) {
+            found.sounds++;
+            for (short value : sound)
+                AddToSum(found.soundsSum, value);
+        }
+    }
+    while (movie.ReadSound(sound)) {
+        found.sounds++;
+        for (short value : sound)
+            AddToSum(found.soundsSum, value);
+    }
+    free(pixels);
+}
+
+static void TestGameMovies()
+{
+    static const sMovieTest movies[] = {
+        { "ATD splash", 100, 152, 44100, 0x01f8affau, 0xd92a7dc5u },
+        { "LEGO splash", 490, 815, 48000, 0x1b69ca0bu, 0xd3bbcd5cu },
+        { "LR2 splash", 2563, 3270, 44100, 0xcbc7b57eu, 0xe5c00655u },
+        { "ARCTIC", 1504, 1919, 44100, 0x44ec629eu, 0x6f6d0adbu },
+        { "DINO", 1553, 2377, 44100, 0xb5d5b36bu, 0x3a991784u },
+        { "MARS", 1475, 2258, 44100, 0x0e972e5eu, 0x8d344d9fu },
+        { "XALAX", 590, 902, 44100, 0x50fad4abu, 0xa2c3c35fu }
+    };
+    const size_t count = sizeof(movies) / sizeof(movies[0]);
+    sMovieReader readers[count];
+    cPlatformThread *threads[count];
+    for (size_t i = 0; i < count; i++) {
+        readers[i].expected = &movies[i];
+        threads[i] = PlatformStartThread(ReadMovie, &readers[i], movies[i].name, PRIORITY_NORMAL);
+    }
+    for (cPlatformThread *thread : threads)
+        PlatformJoinThread(thread);
+    for (size_t i = 0; i < count; i++) {
+        const sMovieTest &a = movies[i], &b = readers[i].found;
+        const bool same = a.pictures == b.pictures && a.sounds == b.sounds && a.frequency == b.frequency && a.picturesSum == b.picturesSum && a.soundsSum == b.soundsSum;
+        printf("movie %s: %d pictures, sum %08x, %d x 1152 sounds at %d Hz, sum %08x%s\n", b.name, b.pictures, (unsigned int)b.picturesSum,
+               b.sounds, b.frequency, (unsigned int)b.soundsSum, same ? "" : ": NOT AS EXPECTED");
+        CHECK(same);
+    }
+}
+
+// Without arguments no game data is needed. "/gamesounds", "/gamemusic" and "/gamemovies", started in the folder of the game, test its files.
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
         TestGameSounds();
     else if (argc > 1 && strcmp(argv[1], "/gamemusic") == 0)
         TestGameMusic();
+    else if (argc > 1 && strcmp(argv[1], "/gamemovies") == 0)
+        TestGameMovies();
     else
         TestNewControllers();
     puts(failed ? "game: FAILED" : "game: ok");
