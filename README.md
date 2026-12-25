@@ -21,8 +21,7 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture or sound yet, and force
-feedback is missing. Needed: a C++17 compiler, CMake, Ninja, SDL3
+On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture or sound yet. Needed: a C++17 compiler, CMake, Ninja, SDL3
 and libvorbis.
 
 ```

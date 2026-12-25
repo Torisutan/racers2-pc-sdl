@@ -265,6 +265,14 @@ static void SDLCALL UpdateWheel(void * /*unused*/)
     SDL_SetJoystickVirtualAxis(SDL_GetJoystickFromID(wheelId), 2, (Sint16)wheelPedal);
 }
 
+static int motors[2];                      // what the last call sent to the gamepad
+static bool SDLCALL SetMotors(void * /*unused*/, Uint16 strong, Uint16 light)
+{
+    motors[0] = strong;
+    motors[1] = light;
+    return true;
+}
+
 static SDL_JoystickID AttachController(SDL_JoystickType type)
 {
     bool gamepad = type == SDL_JOYSTICK_TYPE_GAMEPAD;
@@ -276,6 +284,7 @@ static SDL_JoystickID AttachController(SDL_JoystickType type)
     description.nhats = gamepad ? 0 : 1;
     description.name = gamepad ? "Test gamepad" : "Test wheel";
     description.Update = gamepad ? 0 : UpdateWheel;
+    description.Rumble = gamepad ? SetMotors : 0;
     SDL_JoystickID id = SDL_AttachVirtualJoystick(&description);
     CHECK(id != 0);
     return id;
@@ -297,6 +306,65 @@ static unsigned int HeldButtons(cInputDevice *device)
 }
 
 static bool Near(float a, float b) { return a - b < 0.001f && b - a < 0.001f; }
+
+// The motors of the gamepad after a read: both between 0 and 15.
+static bool Motors(int strong, int light)
+{
+    PollControllers();
+    return motors[0] == strong * 0x1111 && motors[1] == light * 0x1111;
+}
+
+static void TestRumble(cInputDevice *pad)
+{
+    CHECK(pad->IsAForceFeedbackDevice());
+    pad->ApplyJolt(1.0f);
+    pad->ApplySinePeriodic(100.0f, 0.5f);
+    CHECK(Motors(0, 0));                                // not switched on yet
+    g_inputManager->Reset(1);
+    CHECK(Motors(0, 0));                                // and nothing is made up for afterwards
+    pad->ApplySinePeriodic(100.0f, 1.0f);
+    CHECK(Motors(0, 15));
+    pad->ApplyConstantForce(0, -0.4f);
+    CHECK(Motors(6, 15));
+    pad->RemoveSinePeriodic();
+    CHECK(Motors(6, 0));
+    pad->ApplySpring(1.0f);
+    pad->ApplyFriction(1.0f);
+    CHECK(Motors(6, 0));
+    pad->RemoveConstantForce();
+    CHECK(Motors(0, 0));
+
+    // A jolt lasts a tenth of a second from the first read on, however late that comes.
+    pad->ApplyJolt(-0.8f);
+    PlatformSleep(150);
+    unsigned int start = PlatformMilliseconds();
+    CHECK(Motors(12, 0));
+    while (!Motors(0, 0) && PlatformMilliseconds() - start < 10000)
+        PlatformSleep(1);
+    CHECK(Motors(0, 0) && PlatformMilliseconds() - start >= 99);
+
+    // Shaking rises to its strength and falls again.
+    pad->ApplyRumble(80.0f, 1.0f, 1.0f);
+    CHECK(Motors(0, 0));
+    start = PlatformMilliseconds();
+    int most = 0;
+    do {
+        PlatformSleep(1);
+        PollControllers();
+        most = SDL_max(most, motors[0]);
+    } while (motors[0] < 15 * 0x1111 && PlatformMilliseconds() - start < 700);
+    CHECK(most > 0);                                    // how much depends on how busy the PC is
+    pad->RemoveRumble();
+    CHECK(Motors(0, 0));
+
+    // Off ends everything.
+    pad->ApplyRumble(80.0f, 1.0f, 5.0f);
+    pad->ApplyConstantForce(0, 1.0f);
+    pad->ApplySinePeriodic(100.0f, 1.0f);
+    CHECK(Motors(15, 15));
+    g_inputManager->Reset(0);
+    CHECK(Motors(0, 0));
+}
 
 // Controllers that SDL makes up. Real ones would take their places, so their drivers are switched off as far as SDL allows.
 static void TestControllers()
@@ -366,6 +434,9 @@ static void TestControllers()
     SDL_SetJoystickVirtualButton(padJoystick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
     PollControllers();
     CHECK(pad->GetAxisValue(0) == -1.0f && pad->GetAxisValue(1) == 1.0f && HeldButtons(pad) == 0);
+
+    TestRumble(pad);
+    CHECK(!wheel->IsAForceFeedbackDevice());
 
     // The wheel keeps the numbers of the device, and its first axis is not changed.
     wheelPedal = SDL_JOYSTICK_AXIS_MIN;

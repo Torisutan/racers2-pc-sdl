@@ -74,13 +74,14 @@ from them. 32-bit Windows keeps DirectInput until everything below is there.
   the menus. One that is plugged in again works at once
 - [x] A controller that is first plugged in while the game runs also works in the menus (`tools/gametest`); the original only looks at the
   start
-- [ ] Force feedback of the original (jolt, rumble, sine, spring and so on) as rumble of the controller
+- [x] Force feedback of the original as rumble of the controller. Spring and friction are left out, they only make sense in a wheel
 - [ ] A race that is driven by keys sent to SDL, with the same state hash on every system
 - [ ] SDL input on 32-bit Windows as well; DirectInput goes
 
 ## Waiting for the user
 
-- Trying a real controller, once 32-bit Windows uses SDL (the other builds have no picture yet): order of the buttons, feel of the stick
+- Trying a real controller, once 32-bit Windows uses SDL (the other builds have no picture yet): order of the buttons, feel of the stick,
+  strength of the rumble
 
 ## Sound and video (step 7)
 
@@ -89,6 +90,8 @@ from them. 32-bit Windows keeps DirectInput until everything below is there.
 
 ## Bug fixes and options (step 11)
 
+- [ ] Real force feedback for wheels (spring, friction, direction of a push) through the haptic part of SDL, as the original does with
+  DirectInput
 - [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
   called). Needs a mouse device for `cInputManager`
 

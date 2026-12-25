@@ -26,6 +26,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Window with a scaled desktop (125 % and so on) | Enlarged and blurred by Windows | Not enlarged | no |
 | Keyboard, builds without DirectInput | Only the keys that are down when it is read; a shorter press is lost | A press between two reads counts for one read. Media and power keys have no number | with such a short press, as if it had been longer |
 | Controllers, builds without DirectInput | Numbers and directions as the device reports them; only those present at the start; directional buttons (POV) ignored | Buttons in a fixed order (`src/platform/sdl/Input.cpp`), directional buttons work like the left stick, triggers are buttons, new ones work while the game runs, the first tenth of a stick counts as its middle. Without a known layout: the numbers of the device, as in retail | no, other input only |
+| Force feedback, builds without DirectInput | Forces with a direction, for wheels and joysticks | The two motors of a gamepad; no spring and friction, wheels get nothing yet | no |
 | F10 (photo) | Also when another program has the focus | Only with the focus | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |

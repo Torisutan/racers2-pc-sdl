@@ -207,11 +207,29 @@ void PlatformReadController(int index, sPlatformController &controller)
     const sSlot &slot = sSlots[index];
     if (slot.joystick && SDL_JoystickConnected(slot.joystick)) {
         controller.connected = 1;
+        controller.canRumble = SDL_GetBooleanProperty(SDL_GetJoystickProperties(slot.joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
         if (slot.gamepad)
             ReadGamepad(slot.gamepad, controller);
         else
             ReadJoystick(slot.joystick, controller);
     }
+    SDL_UnlockJoysticks();
+}
+
+// In sixteen steps, so that a slow change does not send something to the controller at every call.
+static Uint16 MotorSpeed(float strength)
+{
+    int step = (int)(SDL_clamp(strength, 0.0f, 1.0f) * 15.0f + 0.5f);
+    return (Uint16)(step * 0x1111);
+}
+
+void PlatformRumbleController(int index, float strong, float light)
+{
+    if (index < 0 || index >= PLATFORM_CONTROLLERS)
+        return;
+    SDL_LockJoysticks();
+    if (sSlots[index].joystick)
+        SDL_RumbleJoystick(sSlots[index].joystick, MotorSpeed(strong), MotorSpeed(light), 1000);
     SDL_UnlockJoysticks();
 }
 

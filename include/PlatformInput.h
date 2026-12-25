@@ -20,6 +20,7 @@ void PlatformReadKeys(unsigned char (&pressed)[PLATFORM_KEYS]);
 enum { PLATFORM_CONTROLLERS = 2, PLATFORM_CONTROLLER_AXES = 6 };
 struct sPlatformController {
     int          connected;
+    int          canRumble;
     int          axisCount;
     float        axes[PLATFORM_CONTROLLER_AXES];
     unsigned int buttons;           // bit n: button n is held down. The order is in Input.cpp
@@ -27,6 +28,9 @@ struct sPlatformController {
 
 // All 0 if there is no such controller. One that is unplugged leaves its place free for the next one.
 void PlatformReadController(int index, sPlatformController &controller);
+
+// Lets the slow, strong motor and the fast, light one run at 0..1 of their strength until the next call, at most for a second.
+void PlatformRumbleController(int index, float strong, float light);
 
 // PlatformNextEvent calls it when a controller was plugged in or out.
 void PlatformUpdateControllers();
