@@ -2,7 +2,9 @@
 //
 // The memory comes from malloc and not from the game's own memory system, which other threads must not use.
 #include "SoundMixer.h"
+#include "Music.h"
 #include "PlatformThread.h"
+#include "PortableMaths.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,16 +127,18 @@ void cSoundVoice::SetPan(int pan)
     }
 }
 
-static int32_t VolumeToGain(int volume)
+int32_t SoundVolumeToGain(int volume)
 {
-    return volume <= cSoundVoice::SILENCE ? 0 : (int32_t)(pow(10.0, volume / 2000.0) * 65536.0 + 0.5);
+    if (volume > cSoundVoice::FULL_VOLUME)
+        volume = cSoundVoice::FULL_VOLUME;
+    return volume <= cSoundVoice::SILENCE ? 0 : (int32_t)(Exp10(volume / 2000.0) * 65536.0 + 0.5);
 }
 
 void cSoundVoice::SetGains()
 {
     const int volume = m_volume + m_spaceVolume;
-    m_newGain[0] = VolumeToGain(m_pan > 0 ? volume - m_pan : volume);
-    m_newGain[1] = VolumeToGain(m_pan < 0 ? volume + m_pan : volume);
+    m_newGain[0] = SoundVolumeToGain(m_pan > 0 ? volume - m_pan : volume);
+    m_newGain[1] = SoundVolumeToGain(m_pan < 0 ? volume + m_pan : volume);
     m_ramp = RAMP_FRAMES;
 }
 
@@ -172,7 +176,7 @@ void cSoundVoice::MixInto(int32_t *out, int count)
     }
 }
 
-cSoundMixer::cSoundMixer() : m_lock(PlatformCreateLock()), m_voices(0)
+cSoundMixer::cSoundMixer() : m_lock(PlatformCreateLock()), m_voices(0), m_music(0)
 {
 }
 
@@ -249,6 +253,12 @@ void cSoundMixer::ReleaseVoice(cSoundVoice *voice)
     free(voice);
 }
 
+void cSoundMixer::SetMusic(cMusicPlayer *music)
+{
+    cMixerGuard guard(m_lock);
+    m_music = music;
+}
+
 void cSoundMixer::Mix(short *out, int frames)
 {
     enum { PART = 256 };
@@ -261,6 +271,8 @@ void cSoundMixer::Mix(short *out, int frames)
         for (cSoundVoice *voice = m_voices; voice; voice = voice->m_next)
             if (voice->m_playing)
                 voice->MixInto(sum, count);
+        if (m_music)
+            m_music->MixInto(sum, count);
         for (int i = 0; i < count * CHANNELS; i++)
             *out++ = (short)Limit(sum[i], INT16_MIN, INT16_MAX);
         frames -= count;

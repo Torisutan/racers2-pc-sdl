@@ -19,4 +19,11 @@ void PlatformLock(cPlatformLock *lock);            // waits until no other threa
 int  PlatformTryLock(cPlatformLock *lock);         // 0 = another thread holds it
 void PlatformUnlock(cPlatformLock *lock);
 
+// Wakes a thread that waits. A signal that comes while nobody waits is kept for the next PlatformWait.
+struct cPlatformSignal;
+cPlatformSignal *PlatformCreateSignal();
+void PlatformDestroySignal(cPlatformSignal *signal);    // 0 is allowed
+void PlatformSignal(cPlatformSignal *signal);           // does not wait itself
+void PlatformWait(cPlatformSignal *signal);
+
 #endif // LR2_PLATFORMTHREAD_H

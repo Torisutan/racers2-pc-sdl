@@ -11,6 +11,7 @@
 #include "Maths.h"           // complete Vector -- GetZOrder takes const Vector*
 #include "Spinner.h"         // sInitSpinner
 #include "MathsConstants.h"
+#include "PortableMaths.h"
 #include "MiniFigConstants.h"
 #include "Skidmark.h"         // cEffectSkidmarks
 #include "EffectsManager.h"   // cEffectsManager::corkFurrow
@@ -275,7 +276,7 @@ void cWeaponCorkScrew::UpdateEngineEffect()
 {
     Matrix m = *GetRotationMat();   // cMobilePhysics slot 6 through the +0x58 base
 
-    int r = rand();
+    int r = CRand();
     float w = 0.75f;
     float z = -2.0f;
     for (int i = 0; i < 8; i++) {

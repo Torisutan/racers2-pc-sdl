@@ -66,3 +66,24 @@ void PlatformUnlock(cPlatformLock *lock)
 {
     SDL_UnlockMutex((SDL_Mutex *)lock);
 }
+
+// A cPlatformSignal is an SDL_Semaphore.
+cPlatformSignal *PlatformCreateSignal()
+{
+    return (cPlatformSignal *)SDL_CreateSemaphore(0);
+}
+
+void PlatformDestroySignal(cPlatformSignal *signal)
+{
+    SDL_DestroySemaphore((SDL_Semaphore *)signal);
+}
+
+void PlatformSignal(cPlatformSignal *signal)
+{
+    SDL_SignalSemaphore((SDL_Semaphore *)signal);
+}
+
+void PlatformWait(cPlatformSignal *signal)
+{
+    SDL_WaitSemaphore((SDL_Semaphore *)signal);
+}

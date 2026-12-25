@@ -2,6 +2,7 @@
 // Compilers must not contract a * b + c into one operation (GCC and Clang: -ffp-contract=off).
 #include "PortableMaths.h"
 #include <math.h>
+#include <stdint.h>
 
 // The FPU takes pi as a number of 66 bits, which shows close to its multiples. Here half of it, in two parts of 33 and 32 bits,
 // so that a whole number of up to 20 bits times one of them is exact.
@@ -123,4 +124,42 @@ float Acos(float x)
     float sum = 1.0f + x, difference = 1.0f - x;
     float product = sum * difference;
     return (float)Atan2((float)sqrt(product), x);
+}
+
+static const double LN_2 = 0.693147180559945309417;
+static const double LOG10_2 = 0.301029995663981195214;
+static const double LOG10_E = 0.434294481903251827651;
+static const double LOG2_10 = 3.32192809488736234787;
+
+double Log10(double x)
+{
+    int exponent;
+    double part = frexp(x, &exponent);              // 0.5 to 1, exact
+    if (part < 0.70710678118654752440) {
+        part *= 2.0;
+        exponent--;
+    }
+    const double s = (part - 1.0) / (part + 1.0), s2 = s * s;
+    double sum = 0.0;                               // of the series of atanh; |s| < 0.172
+    for (int n = 25; n >= 1; n -= 2)
+        sum = sum * s2 + 1.0 / n;
+    return exponent * LOG10_2 + 2.0 * s * sum * LOG10_E;
+}
+
+double Exp10(double x)
+{
+    const double twos = x * LOG2_10;
+    const double whole = floor(twos + 0.5);
+    const double r = (twos - whole) * LN_2;         // |r| < 0.35
+    double sum = 1.0;
+    for (int n = 16; n >= 1; n--)
+        sum = 1.0 + sum * r / n;
+    return ldexp(sum, (int)whole);
+}
+
+int CRand()
+{
+    static uint32_t state = 1;
+    state = state * 214013u + 2531011u;
+    return (int)(state >> 16 & 0x7fff);
 }

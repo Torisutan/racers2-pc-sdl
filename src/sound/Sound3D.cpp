@@ -1,5 +1,6 @@
 // Sound3D.cpp -- see Sound3D.h. Port only.
 #include "Sound3D.h"
+#include "PortableMaths.h"
 #include <math.h>
 
 static double Dot(const Vector &a, const Vector &b)
@@ -19,7 +20,7 @@ static Vector Difference(const Vector &a, const Vector &b)
 // A share of the energy in hundredths of a decibel
 static double ToVolume(double share)
 {
-    return share > 1e-10 ? 1000.0 * log10(share) : -10000.0;
+    return share > 1e-10 ? 1000.0 * Log10(share) : -10000.0;
 }
 
 sHeardSound HearSound(const sSoundPlace &sound, const sSoundListener3D &listener, float minDistance, float maxDistance)
@@ -31,7 +32,7 @@ sHeardSound HearSound(const sSoundPlace &sound, const sSoundListener3D &listener
     // Distance
     const double full = minDistance > 0.0f ? (double)minDistance : 1.0;
     const double limited = maxDistance > 0.0f && distance > (double)maxDistance ? (double)maxDistance : distance;
-    const double fall = limited > full ? 2000.0 * log10(limited / full) : 0.0;
+    const double fall = limited > full ? 2000.0 * Log10(limited / full) : 0.0;
 
     // Direction. Both ears together always get a third of the energy (-4.8 dB). Its split follows the tangent of half the angle from straight
     // ahead: 0 = even, 1 = all on one side. Height does not matter, nor whether the sound is in front or behind. Nearer than 2.5 units to

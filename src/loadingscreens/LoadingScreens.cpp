@@ -16,6 +16,7 @@
 #include "MathsConstants.h"
 #include "Point.h"   // sPoint { float x, y; } -- the argument type of cOverlay::SetPosition / SetSize
 #include "Random.h"
+#include "StateHash.h"
 
 // Where the loading bar and the equaliser bricks sit and how big they are, as fractions of the screen.
 // LoadingTop moves them all up or down; its name is [inferred].
@@ -212,10 +213,30 @@ static inline float BitAbs(float v)
     return BitsToFloat((int32_t)bits);
 }
 
+// Port: with "/seed" the race after it gets the same numbers, however many pictures there was time for.
+struct cKeepRandom {
+    unsigned int seed;
+    const int    keep;
+    const cRandqfloat  a1;
+    const cRandqUINT32 b1;
+
+    cKeepRandom() : seed(0), keep(StateHash_GetSeed(seed)), a1(cRandomWrapper::GetRandomWrapper()->a1), b1(cRandomWrapper::GetRandomWrapper()->b1) {}
+    ~cKeepRandom()
+    {
+        if (keep) {
+            cRandomWrapper::GetRandomWrapper()->a1.m_state = a1.m_state;
+            cRandomWrapper::GetRandomWrapper()->b1.m_state = b1.m_state;
+        }
+    }
+    cKeepRandom(const cKeepRandom &) = delete;
+    cKeepRandom &operator=(const cKeepRandom &) = delete;
+};
+
 // cLoadingScreensManager::UpdateBricks(float)  (OG 0x00433aa0, 0x1a9; PS2 0x0036def0) -- a brick that has reached its target
 // gets a new one 5 to 20 percent up or down (inwards at the ends) and a speed; the others move towards theirs.
 void cLoadingScreensManager::UpdateBricks(float dt)
 {
+    const cKeepRandom keep;
     for (int i = 0; i < 5; i++) {
         if (m_brickPhase[i] == m_brickRand[i]) {
             float step = RandomRange(0.05f, 0.2f);

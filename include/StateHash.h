@@ -2,7 +2,7 @@
 #define LR2_STATEHASH_H
 
 // A hash of the game's state after every physics step, to compare two runs or two builds ("/statehash FILE").
-// "/seed N" gives each track the same random numbers, "/steps N" ends the game after N steps of a race, "/detail N" lists each body
+// "/seed N" gives each track the same random numbers, also for the decoration, "/steps N" ends the game after N steps of a race, "/detail N" lists each body
 // for the first N steps.
 
 void StateHash_Step(unsigned int step);             // after the objects have moved

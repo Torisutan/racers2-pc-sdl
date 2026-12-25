@@ -7,6 +7,9 @@
 #include <thread>
 #include <vector>
 #include "PlatformThread.h"
+#include "Music.h"
+#include "PlatformFile.h"
+#include "PlatformTime.h"
 #include "Sound3D.h"
 #include "SoundMixer.h"
 
@@ -272,6 +275,161 @@ static void TestThreads()
     PlatformJoinThread(thread);
 }
 
+// Music files, made here: Microsoft ADPCM.
+static const char *const MusicPath = "soundtest.tmp";
+static std::vector<unsigned char> MakeMusic(int channels, int blockSize, const std::vector<unsigned char> &data)
+{
+    const unsigned int size = (unsigned int)data.size();
+    std::vector<unsigned char> file = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'o', 'd', 'd', ' ', 1, 0, 0, 0, 9, 0,
+        'f', 'm', 't', ' ', 18, 0, 0, 0, 2, 0, (unsigned char)channels, 0, 0x22, 0x56, 0, 0, 0, 0, 0, 0,
+        (unsigned char)(blockSize & 255), (unsigned char)(blockSize >> 8), 4, 0, 0, 0,
+        'd', 'a', 't', 'a', (unsigned char)(size & 255), (unsigned char)(size >> 8), (unsigned char)(size >> 16), 0 };
+    file.insert(file.end(), data.begin(), data.end());
+    return file;
+}
+static void WriteMusic(const std::vector<unsigned char> &bytes)
+{
+    cPlatformFile *file = PlatformOpenFile(MusicPath, FILE_MODE_WRITE);
+    CHECK(file != 0 && PlatformWriteFile(file, bytes.data(), (int)bytes.size()) == (int)bytes.size());
+    PlatformCloseFile(file);
+}
+static Values ReadBlock(cMusicFile &music)
+{
+    static short out[cMusicFile::MAX_FRAMES * 2];
+    const int frames = music.ReadBlock(out);
+    CHECK(frames >= 0 && frames <= cMusicFile::MAX_FRAMES);
+    return Values(out, out + frames * 2);
+}
+
+static void TestMusicFile()
+{
+    // Calculated by hand. The second block of the mono file is shorter than the others.
+    const std::vector<unsigned char> mono = { 1, 16, 0, 100, 0, 50, 0, 0x1f, 0x78, 0, 16, 0, 1, 0, 2, 0, 0x10 };
+    const std::vector<unsigned char> stereo = { 0, 2, 100, 0, 0xff, 0x7f, 0xe8, 3, 0xfb, 0xff, 0, 0, 7, 0, 0x2c, 0xf7 };
+    cMusicFile music;
+    CHECK(!music.IsOpen() && music.ReadBlock(0) == 0);
+    WriteMusic(MakeMusic(1, 9, mono));
+    CHECK(music.Open(MusicPath) && music.Frequency() == 22050 && music.Frames() == 10);
+    for (int i = 0; i < 3; i++) {               // again and again
+        CHECK(ReadBlock(music) == Values({ 50, 50, 100, 100, 166, 166, 216, 216, 378, 378, 236, 236 }));
+        CHECK(ReadBlock(music) == Values({ 2, 2, 1, 1, 17, 17, 17, 17 }));
+    }
+    music.Close();
+    const std::vector<unsigned char> good = MakeMusic(2, 16, stereo);
+    WriteMusic(good);
+    CHECK(music.Open(MusicPath) && music.Frames() == 4);
+    CHECK(ReadBlock(music) == Values({ 0, 7, 1000, -5, 1200, -32768, 1111, 32767 }));
+
+    // Cut off anywhere, or with any byte damaged: nothing or something, but no reading outside (the sanitizers look at that).
+    const size_t start = good.size() - stereo.size();
+    for (size_t size = 0; size <= good.size(); size++) {
+        music.Close();
+        WriteMusic(std::vector<unsigned char>(good.begin(), good.begin() + (ptrdiff_t)size));
+        CHECK(music.Open(MusicPath) == (size >= start + 14));
+    }
+    for (size_t place = 0; place < good.size(); place++) {
+        for (int value : { 0, 1, 0x7f, 0x80, 0xff }) {
+            std::vector<unsigned char> damaged = good;
+            damaged[place] = (unsigned char)value;
+            music.Close();
+            WriteMusic(damaged);
+            if (music.Open(MusicPath)) {
+                ReadBlock(music);
+                ReadBlock(music);
+            }
+        }
+    }
+    std::vector<unsigned char> loud(1024, 0x88);            // the step grows as fast as it can
+    loud[0] = 6;
+    music.Close();
+    WriteMusic(MakeMusic(1, 1024, loud));
+    CHECK(music.Open(MusicPath) && ReadBlock(music).back() == -32768);
+    CHECK(!music.Open("no such file") && !music.IsOpen());
+}
+
+// The mixer runs at twice the frequency of the music, so every second frame is one of the file.
+static void TestMusicPlayer()
+{
+    std::vector<unsigned char> data(100 * 300 - 77);
+    unsigned int random = 1;
+    for (size_t i = 0; i < data.size(); i++) {
+        random = random * 1103515245u + 12345u;
+        data[i] = (unsigned char)(random >> 16);
+        if (i % 300 < 14)
+            data[i] = (unsigned char)(i % 300 < 2 ? data[i] % 7 : i % 300 % 2 == 0 ? data[i] : 0);     // quiet beginnings of the blocks
+    }
+    WriteMusic(MakeMusic(2, 300, data));
+    static cMusicPlayer player;
+    cSoundMixer         mixer;
+    mixer.SetMusic(&player);
+    CHECK(!player.Play("no such file") && Mix(mixer, 100) == Values(200, 0));
+
+    CHECK(player.Play(MusicPath));
+    cMusicFile file;
+    CHECK(file.Open(MusicPath));
+    Values expected, whole;
+    while (expected.size() < 200000) {                      // several times around
+        Values block = ReadBlock(file);
+        expected.insert(expected.end(), block.begin(), block.end());
+    }
+    for (int i = 0; whole.size() < 300000; i++) {
+        player.Fill();                                      // beside the thread, so that nothing depends on its speed
+        Values piece = Mix(mixer, 1 + i * 37 % 700);
+        whole.insert(whole.end(), piece.begin(), piece.end());
+        if (i == 50) {
+            player.Pause(true);
+            CHECK(Mix(mixer, 300) == Values(600, 0));
+            player.Pause(false);
+        }
+    }
+    int wrong = 0;
+    for (size_t i = 0; i + 3 < whole.size(); i += 4) {
+        wrong += whole[i] != expected[i / 2] || whole[i + 1] != expected[i / 2 + 1];
+        wrong += whole[i + 2] != expected[i / 2] + (expected[i / 2 + 2] - expected[i / 2]) / 2;
+    }
+    CHECK(wrong == 0 && player.Missed() == 0);
+
+    // The thread alone. While it is late there is silence and nothing gets lost.
+    CHECK(player.Play(MusicPath));
+    whole.clear();
+    const unsigned int begin = PlatformMilliseconds();
+    size_t at = 0;
+    while (at < 40000 && PlatformMilliseconds() - begin < 10000) {
+        const int missed = player.Missed();
+        Values piece = Mix(mixer, 256);
+        const size_t good = piece.size() - (size_t)(player.Missed() - missed) * 2;
+        whole.insert(whole.end(), piece.begin(), piece.begin() + (ptrdiff_t)good);
+        at += good;
+        if (good == 0)
+            PlatformSleep(1);
+    }
+    wrong = at < 40000;
+    for (size_t i = 0; i + 3 < whole.size(); i += 4)
+        wrong += whole[i] != expected[i / 2] || whole[i + 1] != expected[i / 2 + 1];
+    CHECK(wrong == 0);
+
+    player.SetVolume(-2000);                                // a tenth, reached in small steps
+    player.Fill();
+    Mix(mixer, 2000);
+    player.Stop();
+    CHECK(Mix(mixer, 100) == Values(200, 0));
+    for (int i = 0; i < 200; i++) {                         // a change of music while the thread works
+        CHECK(player.Play(MusicPath));
+        Mix(mixer, 64);
+        if (i % 3 == 0)
+            player.Stop();
+        if (i % 50 == 0)
+            player.Shutdown();
+    }
+    CHECK(player.Play(MusicPath));
+    player.Fill();
+    const int quiet = Mix(mixer, 1)[0];
+    CHECK(abs(quiet - expected[0] / 10) <= 1);
+    player.Shutdown();
+    mixer.SetMusic(0);
+    remove(MusicPath);
+}
+
 int main()
 {
     TestPlaying();
@@ -280,6 +438,8 @@ int main()
     TestSpace();
     TestFiles();
     TestThreads();
+    TestMusicFile();
+    TestMusicPlayer();
     puts(failed ? "sound: FAILED" : "sound: ok");
     return failed;
 }

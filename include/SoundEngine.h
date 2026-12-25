@@ -11,6 +11,7 @@
 #ifdef LR2_DIRECTX
 #include <windows.h>
 #else
+#include "Music.h"
 #include "Sound3D.h"
 #include "SoundMixer.h"
 #endif
@@ -353,6 +354,7 @@ struct cSoundOutputMixer : cSoundOutput {
     void UpdateEffect(cPS2SoundEffect *effect) override;
 
     static void FillOutput(void *data, short *out, int frames);
+    void Record(int step);              // for "/soundfile FILE": writes what is heard until this step of the race
 
     void UpdateEffect3D(cPS2SoundEffect *effect);
 
@@ -360,6 +362,8 @@ struct cSoundOutputMixer : cSoundOutput {
     cSoundMixer                   m_mixer;
     std::atomic<bool>             m_audible;
 };
+
+extern cMusicPlayer gMusicPlayer;      // MixerMusic.cpp
 #endif // LR2_DIRECTX
 
 // The concrete class the PAL MAP calls cPS2SoundInterface; 0x2a624 bytes on the PC. Only the music

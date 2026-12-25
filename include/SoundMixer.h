@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 struct cPlatformLock;
+class cMusicPlayer;
 class cSoundMixer;
 
 // Sound data, 16 bits, the channels one after the other in each frame. Several voices may share them.
@@ -24,10 +25,13 @@ void FreeSoundSamples(cSoundSamples *samples);      // only for those that no mi
 // An AIFF or WAVE file in memory with 8 or 16 bits, not packed. 0 if it is something else or damaged.
 cSoundSamples *ReadSoundFile(const void *file, size_t size);
 
+int32_t SoundVolumeToGain(int volume);              // hundredths of a decibel; 65536 = unchanged, 0 from cSoundVoice::SILENCE on
+
 // One sound that can be heard, like a buffer of DirectSound. All functions may be used while another thread mixes.
 class cSoundVoice {
 public:
     enum { SILENCE = -10000, FULL_VOLUME = 0, MIN_FREQUENCY = 100, MAX_FREQUENCY = 100000 };
+    enum { RAMP_FRAMES = 256 };         // a new volume is reached after so many frames, or there would be a click
 
     void Play(bool loop);               // goes on where it was stopped
     void Stop();
@@ -42,7 +46,6 @@ public:
 
 private:
     friend class cSoundMixer;
-    enum { RAMP_FRAMES = 256 };         // a new volume is reached after so many frames, or there would be a click
 
     void SetGains();
     void SetStep();
@@ -74,6 +77,7 @@ public:
     cSoundVoice *CreateVoice(cSoundSamples *samples);
     cSoundVoice *CopyVoice(const cSoundVoice *voice);       // the same samples and settings, stopped at the start
     void ReleaseVoice(cSoundVoice *voice);                  // 0 is allowed
+    void SetMusic(cMusicPlayer *music);                     // is mixed in as well and has to live longer. 0 = none
 
     void Mix(short *out, int frames);                       // the next `frames` frames; asks for no memory
 
@@ -83,6 +87,7 @@ private:
 
     cPlatformLock *m_lock;
     cSoundVoice   *m_voices;
+    cMusicPlayer  *m_music;
 };
 
 #endif // LR2_SOUNDMIXER_H

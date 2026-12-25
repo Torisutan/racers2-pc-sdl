@@ -116,9 +116,9 @@ int PlatformReadFile(cPlatformFile *file, void *data, int size)
 {
     if (file == 0 || data == 0 || size <= 0)
         return 0;
-    int read = (int)SDL_ReadIO((SDL_IOStream *)file, data, (size_t)size);
+    const size_t read = SDL_ReadIO((SDL_IOStream *)file, data, (size_t)size);
     MARK_AS_SET(data, read);
-    return read;
+    return (int)read;
 }
 
 int PlatformWriteFile(cPlatformFile *file, const void *data, int size)

@@ -21,7 +21,7 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture or sound yet. Needed: a C++17 compiler, CMake, Ninja, SDL3
+On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture yet. Needed: a C++17 compiler, CMake, Ninja, SDL3
 and libvorbis.
 
 ```
@@ -58,7 +58,7 @@ Early. There are no releases yet.
 - Movies are skipped (the original played them with DirectShow).
 - Window, main loop, time, threads, files, settings and the input (not yet on 32-bit Windows) are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
-- 64-bit and Linux: the game logic is done. In progress: input. After that sound, an OpenGL 3.3 renderer and new network code. Other
+- 64-bit and Linux: the game logic is done. Input, sound and music work there as well. In progress: movies. After that an OpenGL 3.3 renderer and new network code. Other
   systems (macOS, aarch64, Wii, PSP) come last. Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -70,8 +70,8 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 ## Tests
 
 - `tools/mathtest`: maths functions against the original source built with Visual C++ 6
-- `tools/soundtest`: the mixer and the reader for sound files, number by number, without a sound card
-- `tools/gametest`: parts of the game that the port has beyond the original; with `/gamesounds`, started in the game's folder, all its sound files
+- `tools/soundtest`: the mixer, the music player and the readers for their files, number by number, without a sound card
+- `tools/gametest`: parts of the game that the port has beyond the original; with `/gamesounds` or `/gamemusic`, started in the game's folder, all its sound or music files
 - `tools/platformtest`: files, threads, time, settings, keyboard, controllers and sound card of the platform layer (`include/Platform*.h`), also on Linux
 - `tools/retailtest`: collision and physics against the code in the retail exe, or without it against `reference.txt`, checksums of the
   original's results: `retailtest -reference tools/retailtest/reference.txt`
@@ -79,3 +79,4 @@ One branch for each feature, finished there, then a pull request into `main`: [C
   the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step
 - A race with a human driver: `racers2 /renderer none /demo 0 /drive /racers 6 /seed 5 /fast 10 /keys tools/racekeys.txt /statehash a.txt /steps 1000`
   presses the keys in the file at the given steps
+- The sound of a race: `/soundfile a.wav` added to such a line writes it into a file, the same on every system (not in the build with DirectX)
