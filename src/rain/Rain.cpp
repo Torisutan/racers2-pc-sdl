@@ -364,8 +364,8 @@ void cWorldRain::Initialise()
             unsigned short *index = primitives->indexBase;
             for (int i = 0; i < dropCount; i++) {
                 int vertex = i * 6;
-                *index++ = vertex;
-                *index++ = vertex + 1;
+                *index++ = (unsigned short)vertex;
+                *index++ = (unsigned short)(vertex + 1);
             }
             primitives->Close(1, 1);
         }
@@ -388,18 +388,18 @@ void cWorldRain::Initialise()
             unsigned short *index = primitives->indexBase;
             for (int i = 0; i < dropCount; i++) {
                 int vertex = i * 6;
-                *index++ = vertex;
-                *index++ = vertex + 1;
-                *index++ = vertex + 2;
-                *index++ = vertex;
-                *index++ = vertex + 1;
-                *index++ = vertex + 3;
-                *index++ = vertex;
-                *index++ = vertex + 1;
-                *index++ = vertex + 4;
-                *index++ = vertex;
-                *index++ = vertex + 1;
-                *index++ = vertex + 5;
+                *index++ = (unsigned short)vertex;
+                *index++ = (unsigned short)(vertex + 1);
+                *index++ = (unsigned short)(vertex + 2);
+                *index++ = (unsigned short)vertex;
+                *index++ = (unsigned short)(vertex + 1);
+                *index++ = (unsigned short)(vertex + 3);
+                *index++ = (unsigned short)vertex;
+                *index++ = (unsigned short)(vertex + 1);
+                *index++ = (unsigned short)(vertex + 4);
+                *index++ = (unsigned short)vertex;
+                *index++ = (unsigned short)(vertex + 1);
+                *index++ = (unsigned short)(vertex + 5);
             }
             primitives->Close(1, 1);
         }
@@ -579,10 +579,10 @@ int cWorldRain::Update()
             }
         }
         cBGRA colour;
-        colour.a = drops[j].life;
-        colour.b = drops[j].life;
-        colour.g = drops[j].life;
-        colour.r = drops[j].life;
+        colour.a = (unsigned char)drops[j].life;
+        colour.b = (unsigned char)drops[j].life;
+        colour.g = (unsigned char)drops[j].life;
+        colour.r = (unsigned char)drops[j].life;
         drops[j].overlay1->SetColour(colour);
         drops[j].overlay2->SetColour(colour);
     }

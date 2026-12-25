@@ -670,8 +670,8 @@ void cAIQuad::MakeModel()
     props.f14 = 0.2f;
     props.f18 = 0.0f;
     props.f00 = 0;
-    g_AIQuadMaterial = gpRenderer->LoadMaterial(props, 1);
-    g_AIQuadTexture = gpRenderer->LoadTexture("Game Data\\Editor Only\\Common\\Textures\\AI.tga", 0, -1, 1, 1);
+    g_AIQuadMaterial = (short)gpRenderer->LoadMaterial(props, 1);
+    g_AIQuadTexture = (short)gpRenderer->LoadTexture("Game Data\\Editor Only\\Common\\Textures\\AI.tga", 0, -1, 1, 1);
 
     m_model->m_magic = 0x314c444d; // "MDL1"
     m_model->AllocateDetailLevels(1);

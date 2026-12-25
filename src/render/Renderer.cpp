@@ -48,7 +48,7 @@ void cPrimitiveBuffer::SetRectangleStripIndices(int width, int height)
     int rows = height - 1;
     unsigned short *p = indexBase;
     unsigned short top = 0;
-    unsigned short bottom = top + width;
+    unsigned short bottom = (unsigned short)(top + width);
     int needed = (2 * width + 1) * rows;
     int used = (int)(nextIndex - p);
     if (used < needed)
@@ -65,7 +65,7 @@ void cPrimitiveBuffer::SetRectangleStripIndices(int width, int height)
         *p = p[-1];
         p++;
         unsigned short low = bottom - 1;
-        unsigned short high = low + width;
+        unsigned short high = (unsigned short)(low + width);
         for (j = 0; j < width; j++) {
             *p++ = low--;
             *p++ = high--;
@@ -73,7 +73,7 @@ void cPrimitiveBuffer::SetRectangleStripIndices(int width, int height)
         *p = p[-1];
         p++;
         top = high + 1;
-        bottom = top + width;
+        bottom = (unsigned short)(top + width);
     }
 }
 
@@ -357,14 +357,14 @@ void cRenderer::MakeSphere(cRenderGroup *&group, int material, int texture, int 
             unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numIndices * sizeof(unsigned short), "Temp indices");
             unsigned short *index = indices;
             unsigned short upper = 0;
-            unsigned short lower = columns + 1;
+            unsigned short lower = (unsigned short)(columns + 1);
             for (int i = 0; i < rings >> 1; i++) {
                 AddIndexRow(index, upper, lower, rowVertices, 1);
                 upper = lower - 1;
-                lower = upper + columns + 1;
+                lower = (unsigned short)(upper + columns + 1);
                 AddIndexRow(index, upper, lower, rowVertices, -1);
                 upper = lower + 1;
-                lower = upper + columns + 1;
+                lower = (unsigned short)(upper + columns + 1);
             }
             primitives->AddIndices(indices, numIndices);
             cMemorySystem::GetMemorySys()->FreeMemory(indices);

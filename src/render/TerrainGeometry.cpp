@@ -151,8 +151,8 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
 
                         if (grid->kind != 7) {
                             for (z = lowZ; z < highZ; z++) {
-                                unsigned short near0 = numVertices + (z - lowZ) * columns;
-                                unsigned short far0 = near0 + columns;
+                                unsigned short near0 = (unsigned short)(numVertices + (z - lowZ) * columns);
+                                unsigned short far0 = (unsigned short)(near0 + columns);
                                 point = map->points + (z + 1) * map->width + lowX + 1;
                                 for (int x = lowX; x < highX; x++) {
                                     if (!point->topFlag) {
@@ -170,8 +170,8 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                             }
                         } else {
                             for (z = lowZ; z < highZ; z++) {
-                                unsigned short near0 = numVertices + (z - lowZ) * columns;
-                                unsigned short far0 = near0 + columns;
+                                unsigned short near0 = (unsigned short)(numVertices + (z - lowZ) * columns);
+                                unsigned short far0 = (unsigned short)(near0 + columns);
                                 int x;
                                 if (z & 1) {
                                     for (x = lowX; x < highX; x++) {

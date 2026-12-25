@@ -8,7 +8,7 @@
 int cAVIVideoFile::Initialise(const char *name)
 {
     strcpy(m_name, name);
-    field4 = gpRenderer->LoadTexture("", 0, 0, 0, 0);
+    field4 = (short)gpRenderer->LoadTexture("", 0, 0, 0, 0);
     return 1;
 }
 

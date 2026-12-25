@@ -1974,8 +1974,8 @@ void cLegoCar::InitialiseObject()
             WheelIniter.radius = 0.45f;
 
             WheelIniter.name = String24("Car x Wheel x");
-            WheelIniter.name.d[4] = '0' + racer->GetPlayerSlot();
-            WheelIniter.name.d[12] = '0' + i;
+            WheelIniter.name.d[4] = (char)('0' + racer->GetPlayerSlot());
+            WheelIniter.name.d[12] = (char)('0' + i);
             WheelIniter.modelFile =
                 gLegoWheelModelFileNames[gpRaceData->m_players[racer->GetPlayerSlot()].m_wheelData->m_kind];
             wheels[i] = new cLegoWheel(WheelIniter);

@@ -575,10 +575,10 @@ void sPixelFormat::Initialise(D3DFORMAT format)
             alpha >>= 1;
         }
     }
-    redLoss = MaskToCount(redMask >> redShift);
-    greenLoss = MaskToCount(greenMask >> greenShift);
-    blueLoss = MaskToCount(blueMask >> blueShift);
-    alphaLoss = MaskToCount(alphaMask >> alphaShift);
+    redLoss = (unsigned char)MaskToCount(redMask >> redShift);
+    greenLoss = (unsigned char)MaskToCount(greenMask >> greenShift);
+    blueLoss = (unsigned char)MaskToCount(blueMask >> blueShift);
+    alphaLoss = (unsigned char)MaskToCount(alphaMask >> alphaShift);
     bytesPerPixel = bitsPerPixel >> 3;
 }
 
@@ -773,7 +773,7 @@ cPS2Renderer::cPS2Renderer()
 {
     int i;
     for (i = 0; i < 32; i++)
-        lights[i].slot = i;
+        lights[i].slot = (unsigned short)i;
     for (i = 0; i < 800; i++)
         stageTexPool[i + 1] = i;
     for (i = 0; i < 16; i++)
@@ -968,7 +968,7 @@ int cPS2Renderer::Initialise()
     SetCurrentViewport(defaultViewport);
     FlushRenderStates();
     cRGBA black;
-    black.r = black.g = black.b = black.a = FloatToInt(0.0f);
+    black.r = black.g = black.b = black.a = (unsigned char)FloatToInt(0.0f);
     SetBackgroundColour(black);
     renderSetupCache.Initialise();
     FlushRenderStates();

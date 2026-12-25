@@ -225,7 +225,7 @@ void cExplosionScreenFlash::Render()
             dist = 0.0f;
         float a = (1.0f - dist / m_range) * m_level;
         if (a > 0.0f) {
-            overlay->SetAlpha(FloatToInt(a * 255.0f));
+            overlay->SetAlpha((unsigned char)FloatToInt(a * 255.0f));
             overlay->SetVisibility(1);
         } else {
             overlay->SetVisibility(0);

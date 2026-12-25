@@ -441,7 +441,7 @@ int cStreamingMusic::DecodeBlock()
             value = 32767;
         else if (value < -32768)
             value = -32768;
-        *sample++ = value;
+        *sample++ = (short)value;
     }
 
     m_ring->m_unk00++;

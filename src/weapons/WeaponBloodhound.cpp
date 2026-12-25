@@ -575,7 +575,7 @@ void cWeaponBloodhound::InitialiseObject()
         first = 1;
         char name[] = "game data\\common\\textures\\bh_engburst_01.tga";
         for (int i = 0; i < 3; i++) {
-            name[39] = '1' + i;
+            name[39] = (char)('1' + i);
             m_textures[i] = gpRenderer->LoadTexture(name, 0, -1, 1, 1);
         }
 
@@ -628,7 +628,7 @@ void cWeaponBloodhound::InitialiseObject()
         angle += step;
     }
 
-    unsigned char c = FloatToInt(255.0f);
+    unsigned char c = (unsigned char)FloatToInt(255.0f);
     cBGRA colour;
     colour.a = c;
     colour.b = c;

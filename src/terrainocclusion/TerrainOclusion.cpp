@@ -184,11 +184,11 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
     m_visibilityBytes = 0;
     for (i = 0; i < count; i++) {
         sOcclusionLevelInfo level;
-        level.m_level = i;
+        level.m_level = (signed char)i;
         int width = m_width;
         int depth = m_depth;
         width >>= level.m_level;
-        level.m_rowShift = Power2Shift(width);
+        level.m_rowShift = (signed char)Power2Shift(width);
         depth >>= level.m_level;
         m_levelBytes[i] = (width * depth + 3) >> 2;
         m_visibilityBytes += m_levelBytes[i];
@@ -205,8 +205,8 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
         for (int level = 0; level < count; level++) {
             int width = m_width;
             info->states = states;
-            info->m_level = level;
-            info->m_rowShift = Power2Shift(width >> info->m_level);
+            info->m_level = (signed char)level;
+            info->m_rowShift = (signed char)Power2Shift(width >> info->m_level);
             states += m_levelBytes[level];
             info++;
         }
@@ -1045,9 +1045,9 @@ int cOcclusionDeterminer::GetOcclusionLink(const Vector &pos, float radius, cOcc
         if (minX >= lo.x && maxX <= hi.x && minZ >= lo.z && maxZ <= hi.z &&
             maxY >= lo.y && hi.y + m_cellIncrement >= maxY) {
             int cell = (z << bufac[level].m_rowShift) + x;
-            link.m_shift = (cell & 3) << 1;
-            link.m_index = cell >> 2;
-            link.m_level = level;
+            link.m_shift = (unsigned char)((cell & 3) << 1);
+            link.m_index = (short)(cell >> 2);
+            link.m_level = (signed char)level;
             return 1;
         }
     }

@@ -651,7 +651,7 @@ void cWeaponPickupBandRenderer::Initialise()
         unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numVertices * sizeof(unsigned short), "Temp indices");
         unsigned short *index = indices;
         for (int i = 0; i < numVertices; i++)
-            *index++ = i;
+            *index++ = (unsigned short)i;
         primitives->AddIndices(indices, numVertices);
         cMemorySystem::GetMemorySys()->FreeMemory(indices);
         primitives->Close(1, 1);

@@ -144,7 +144,7 @@ cTexture *cRenderer::CreateTGATexture(const char *name, int type, int /*c*/, int
             texture->m_inUse = 1;
             texture->m_delayedLoad = 1;
             texture->Initialise(name, (eMapType)type, inUse);
-            texture->field4 = n;
+            texture->field4 = (short)n;
             if (load && !texture->Load()) {
                 texture->m_inUse = 0;
                 return 0;
@@ -160,12 +160,12 @@ cTexture *cRenderer::CreateTGATexture(const char *name, int type, int /*c*/, int
 // Fill a texture record: name, map type and name hash; not the default sky box until Load finds it is.
 void cTexture::Initialise(const char *name, eMapType type, int inUse)
 {
-    SetTextureInUse(inUse);
+    SetTextureInUse((char)inUse);
     strcpy(m_name, name);
     SetDefaultSkyBox(0);
-    m_type = type;
+    m_type = (short)type;
     m_i8e = 0;
-    SetHash(cBaseTexture::ComputeHash(m_name));
+    SetHash((unsigned char)cBaseTexture::ComputeHash(m_name));
 }
 
 // cTexture::IsAnimated()  (OG 0x00403910, 3B) — a plain texture is never animated (vtable slot 4).
@@ -234,7 +234,7 @@ void cTexture::Remove()
 int cMultiFrameTexture::Initialise(const char *name)
 {
     strcpy(m_name, name);
-    field4 = gpRenderer->LoadTexture("", 0, 0, 0, 0);
+    field4 = (short)gpRenderer->LoadTexture("", 0, 0, 0, 0);
     return 1;
 }
 
@@ -275,7 +275,7 @@ int cMultiFrameTexture::Load()
             if (extension != 0) {
                 extension[4] = 0;
                 strcpy(filePart, line);
-                m_frames[m_numFrames] = gpRenderer->LoadTexture(fileName, 0, -1, 1, 1);
+                m_frames[m_numFrames] = (short)gpRenderer->LoadTexture(fileName, 0, -1, 1, 1);
                 char *digit = number;
                 for (p = extension + 5; p < lineEnd; p++) {
                     if (*p >= '0' && *p <= '9')
@@ -284,7 +284,7 @@ int cMultiFrameTexture::Load()
                         break;
                 }
                 *digit = 0;
-                m_frameEnd[m_numFrames] = strlen(number) ? atoi(number) : 1;
+                m_frameEnd[m_numFrames] = strlen(number) ? (short)atoi(number) : 1;
                 m_numFrames++;
             }
         }
@@ -299,7 +299,7 @@ int cMultiFrameTexture::Load()
         for (i = 1; i < m_numFrames; i++)
             m_frameEnd[i] += m_frameEnd[i - 1];
         for (i = 0; i < m_numFrames; i++)
-            m_frameEnd[i] = FloatToInt(m_frameEnd[i] * frameTime);
+            m_frameEnd[i] = (short)FloatToInt(m_frameEnd[i] * frameTime);
         m_period = m_frameEnd[m_numFrames - 1];
         return 1;
     }
@@ -585,15 +585,15 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
     char *extension = len >= 4 ? &fileName[len - 4] : fileName;
     if (*extension != 0 && strcmp(extension, ".TGA") != 0) {
         if (strcmp(extension, ".IFL") == 0)
-            return AddTexture(CreateMultiFrameTexture(fileName, load), e);
+            return AddTexture(CreateMultiFrameTexture(fileName, load), (unsigned short)e);
         if (strcmp(extension, ".AVI") == 0)
-            return AddTexture(CreateAVIVideoFile(fileName, load), e);
+            return AddTexture(CreateAVIVideoFile(fileName, load), (unsigned short)e);
         return -1;
     } else if (DoesMapTypeUseAlphaChannel(mapType) == 1) {
         if (c != -1) {
             cTexture *tex = GetTexture(c);
-            tex->m_i8e = mapType;
-            return AddTexture(tex, e);
+            tex->m_i8e = (short)mapType;
+            return AddTexture(tex, (unsigned short)e);
         }
         return -1;
     } else {
@@ -613,7 +613,7 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
                 strcpy(&fileName[highResLen - 4], ".tga");
             ConvertToUpperCase(fileName);
         }
-        return AddTexture(CreateTGATexture(fileName, mapType, c, d, e, load), e);
+        return AddTexture(CreateTGATexture(fileName, mapType, c, d, e, load), (unsigned short)e);
     }
 }
 
@@ -697,7 +697,7 @@ void cMaterial::Allocate(const cMaterialProps &src, int mt)
     props.m_blendMode = src.props.m_blendMode;
     strcpy(name, src.name);
     animator = 0;
-    maptype = mt;
+    maptype = (unsigned char)mt;
 }
 
 // cRenderer::LoadMaterial(const cMaterialProps&, int)  (OG 0x004c0770, 0x194 bytes; PS2 0x0020ed60)

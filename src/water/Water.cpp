@@ -373,9 +373,9 @@ void cWaterSheet::UpdateVertexBuffer()
         int uvOffset = m_vertexBuffer->GetTextureCoordsOffset();
         int vOffset = uvOffset + 4;
         cBGRA colour;
-        colour.r = FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.r) * 255.0f);
-        colour.g = FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.g) * 255.0f);
-        colour.b = FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.b) * 255.0f);
+        colour.r = (unsigned char)FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.r) * 255.0f);
+        colour.g = (unsigned char)FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.g) * 255.0f);
+        colour.b = (unsigned char)FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.b) * 255.0f);
 
         Vector position;
         position.z = m_length * -0.5f;

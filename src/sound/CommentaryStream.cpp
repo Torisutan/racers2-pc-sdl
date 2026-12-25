@@ -42,10 +42,10 @@ cCommentaryStream::cCommentaryStream(const char *path, IDirectSound8 *device, in
     memset(&format, 0, sizeof(format));
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.cbSize = 0;
-    format.nChannels = channels;
+    format.nChannels = (WORD)channels;
     format.nSamplesPerSec = frequency;
     format.wBitsPerSample = 16;
-    format.nBlockAlign = channels * 2;
+    format.nBlockAlign = (WORD)(channels * 2);
     format.nAvgBytesPerSec = format.nBlockAlign * format.nSamplesPerSec;
 
     DSBUFFERDESC desc;
@@ -360,7 +360,7 @@ int cCommentaryStream::Decode(char *dest, int size)
                             val = 32767;
                         if (val < -32768)
                             val = -32768;
-                        *ptr = val;
+                        *ptr = (ogg_int16_t)val;
                         ptr += m_info.channels;
                     }
                 }
@@ -411,7 +411,7 @@ int cCommentaryStream::Decode(char *dest, int size)
                                         val = 32767;
                                     if (val < -32768)
                                         val = -32768;
-                                    *ptr = val;
+                                    *ptr = (ogg_int16_t)val;
                                     ptr += m_info.channels;
                                 }
                             }
@@ -466,10 +466,10 @@ void cCommentaryStream::CreatePlaybackBuffer(IDirectSound8 *device, int frequenc
     memset(&format, 0, sizeof(format));
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.cbSize = 0;
-    format.nChannels = channels;
+    format.nChannels = (WORD)channels;
     format.nSamplesPerSec = frequency;
     format.wBitsPerSample = 16;
-    format.nBlockAlign = channels * 2;
+    format.nBlockAlign = (WORD)(channels * 2);
     format.nAvgBytesPerSec = format.nBlockAlign * format.nSamplesPerSec;
 
     DSBUFFERDESC desc;

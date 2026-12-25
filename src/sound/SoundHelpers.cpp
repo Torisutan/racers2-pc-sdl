@@ -84,11 +84,11 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
         return 0;
 
     format.wFormatTag = WAVE_FORMAT_PCM;
-    format.nChannels = channels;
+    format.nChannels = (WORD)channels;
     format.nSamplesPerSec = rate;
     format.nAvgBytesPerSec = bits * rate / 8;
-    format.nBlockAlign = bits / 8;
-    format.wBitsPerSample = bits;
+    format.nBlockAlign = (WORD)(bits / 8);
+    format.wBitsPerSample = (WORD)bits;
     format.cbSize = 0;
     if (header != 0)
         *header = &format;

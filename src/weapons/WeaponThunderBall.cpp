@@ -93,12 +93,12 @@ void cWeaponThunderBall::InitialiseObject()
                 int bottom = (y + 1) * (m_XComplexity + 1);
                 for (x = 0; x < m_XComplexity; x++) {
                     int right = x + 1;
-                    indices[n++] = top + x;
-                    indices[n++] = bottom + right;
-                    indices[n++] = top + right;
-                    indices[n++] = top + x;
-                    indices[n++] = bottom + x;
-                    indices[n++] = bottom + right;
+                    indices[n++] = (unsigned short)(top + x);
+                    indices[n++] = (unsigned short)(bottom + right);
+                    indices[n++] = (unsigned short)(top + right);
+                    indices[n++] = (unsigned short)(top + x);
+                    indices[n++] = (unsigned short)(bottom + x);
+                    indices[n++] = (unsigned short)(bottom + right);
                 }
             }
             buffer->AddIndices(indices, m_NumIndices);

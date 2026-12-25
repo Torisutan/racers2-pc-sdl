@@ -343,7 +343,7 @@ void cTextString::SetText(const unsigned short *s, int flags, float f)
                 idx = mgr->GetSpecialCharIconIndex(p, len);
             if (idx > -1) {
                 specialIdx[specialCount++] = (unsigned char)(out - text);
-                *out = idx + 0xD903;
+                *out = (unsigned short)(idx + 0xD903);
                 out++;
             } else if (*p != 0x0A) {
                 *out = *p;

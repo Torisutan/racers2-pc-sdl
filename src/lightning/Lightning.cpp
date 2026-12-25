@@ -213,7 +213,7 @@ void cLightningThread::Initialise(sInitLightning &initData, int material, int te
         unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numIndices * 2, "Temp indices");
         unsigned short *p = indices;
         for (i = 0; i < triangleCount >> 2; i++) {
-            short base = i * 4;
+            short base = (short)(i * 4);
             *p++ = base;
             *p++ = base + 1;
             *p++ = base + 5;

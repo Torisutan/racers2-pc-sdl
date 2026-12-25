@@ -654,8 +654,8 @@ int cPS2Renderer::InitialiseTexture(cPS2Texture *texture, int width, int height,
         halved = 1;
     }
     texture->m_d3dTextures[0] = texture->m_d3dTextures[1] = 0;
-    texture->m_width = textureWidth;
-    texture->m_height = textureHeight;
+    texture->m_width = (short)textureWidth;
+    texture->m_height = (short)textureHeight;
     texture->m_i8e = 0;
     texture->m_bitsPerPixel = bitsPerPixel;
     texture->SetMipLevels(mipLevels);

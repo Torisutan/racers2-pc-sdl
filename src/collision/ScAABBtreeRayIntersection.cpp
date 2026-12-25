@@ -94,7 +94,7 @@ void scAABBtree::Intersect(const Vector &origin, const Vector &direction, cColli
                     top->Pos(1) = to.y;
                     top->Pos(2) = to.z;
                     if (RayCubeIntersect(origin, direction, distance, to, halfSize)) {
-                        top->m_scale = scale;
+                        top->m_scale = (unsigned short)scale;
                         top->m_node = branch->m_node + *child;
                         top = StackSpace.Push();
                     }

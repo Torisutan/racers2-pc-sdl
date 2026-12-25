@@ -411,13 +411,13 @@ static int MakeNode(int children, int depth)
 {
     int at = numNodes;
     int mask = depth == 0 ? 0 : 1 + Below((1 << children) - 1);
-    nodes[numNodes++] = mask;
+    nodes[numNodes++] = (unsigned short)mask;
     if (mask == 0) {
         int count = numNodes++, n = 0;
         for (int i = 0; i < 8; i++)
             if (Below(3) == 0)
-                nodes[numNodes++] = i, n++;
-        nodes[count] = n;
+                nodes[numNodes++] = (unsigned short)i, n++;
+        nodes[count] = (unsigned short)n;
         return at;
     }
     int first = numNodes, used = 0;
@@ -425,7 +425,7 @@ static int MakeNode(int children, int depth)
         used += mask >> i & 1;
     numNodes += used;
     for (int i = 0; i < used; i++)
-        nodes[first + i] = MakeNode(children, Below(4) ? depth - 1 : 0) - at;
+        nodes[first + i] = (unsigned short)(MakeNode(children, Below(4) ? depth - 1 : 0) - at);
     return at;
 }
 
@@ -810,8 +810,8 @@ static void MakeSurfaces()
     for (int i = 0; i < 8; i++) {
         sPhysicalSurfaceProps &p = surfaces.props[i];
         p.m_f00 = Fraction() * 2, p.m_f04 = Fraction(), p.m_magnitude = Fraction();
-        p.m_colour.r = Below(256), p.m_colour.g = Below(256), p.m_colour.b = Below(256), p.m_colour.a = Below(256);
-        p.m_surfaceId = Below(8) ? Below(20) : 100, p.m_bit0 = Below(2), p.m_bit1 = Below(2);
+        p.m_colour.r = (unsigned char)Below(256), p.m_colour.g = (unsigned char)Below(256), p.m_colour.b = (unsigned char)Below(256), p.m_colour.a = (unsigned char)Below(256);
+        p.m_surfaceId = Below(8) ? (short)Below(20) : 100, p.m_bit0 = (unsigned short)Below(2), p.m_bit1 = (unsigned short)Below(2);
     }
 }
 
@@ -985,7 +985,7 @@ TEST(LegoWheel_UpdatePhysics)
     cAtomPhysics *ground = Below(4) ? &MakeGround() : otherObject->m_physics;
     MakeSurfaces();
     ground->f58 = Below(8);
-    car.racer->m_surfaceFX.m_surfaceId = Below(20);
+    car.racer->m_surfaceFX.m_surfaceId = (short)Below(20);
     if (Below(2))
         MakePoints(w, ground, car.m_physics, 3);
     else
@@ -1090,7 +1090,7 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
         for (int k = 0; k < 3; k++)
             map[i].normal[k] = (signed char)(Below(255) - 127);
         map[i].hollow = Below(16) == 0;
-        map[i].weight0 = Below(16), map[i].weight1 = Below(16), map[i].weight2 = Below(16), map[i].weight3 = Below(16);
+        map[i].weight0 = (unsigned short)Below(16), map[i].weight1 = (unsigned short)Below(16), map[i].weight2 = (unsigned short)Below(16), map[i].weight3 = (unsigned short)Below(16);
     }
     for (int g = 0; g < GRIDS * GRIDS; g++) {
         sGridInfo &grid = grids[g];

@@ -99,9 +99,9 @@ struct cSourceVertexBuffer {
 inline void cSourceVertexBuffer::Setup(unsigned int flags, int vertices, int uvCount, int align)
 {
     size10 = 0;
-    field1a = vertices;
+    field1a = (unsigned short)vertices;
     count14 = uvCount;
-    flags18 = flags;
+    flags18 = (unsigned short)flags;
     if (flags & 1) {
         offset00 = size10;
         size10 += 12;

@@ -227,9 +227,9 @@ void cPS2Renderer::CreateBumpMapCoords(cRenderGroup &group)
                 normal = *vertices->GetNormal();
                 normal *= rotation;
                 cBGRA colour;
-                colour.r = FloatToInt(normal.x * 127.0f + 128.0f);
-                colour.g = FloatToInt(normal.z * 127.0f + 128.0f);
-                colour.b = FloatToInt(normal.y * 127.0f + 128.0f);
+                colour.r = (unsigned char)FloatToInt(normal.x * 127.0f + 128.0f);
+                colour.g = (unsigned char)FloatToInt(normal.z * 127.0f + 128.0f);
+                colour.b = (unsigned char)FloatToInt(normal.y * 127.0f + 128.0f);
                 vertices->SetColour(colour);
                 vertices->SetNextVertex();
             }
@@ -792,7 +792,7 @@ void cPS2Renderer::SetTextureCoordModifier(cTextureBlend *blend, eTextureModifie
         else
             coord = 0x30;
     }
-    blend->m_state.m_b6 = (blend->m_state.m_b6 & 0xf) | coord;
+    blend->m_state.m_b6 = (unsigned char)((blend->m_state.m_b6 & 0xf) | coord);
 }
 
 // PC-only statistics implementation (0x004dd240); PAL slot76 is a zeroing stub.
@@ -976,10 +976,10 @@ int cPS2Renderer::FinishRendering()
 void cPS2Renderer::SetAmbientColour(const sColour &colour)
 {
     ambientColour = colour;
-    ambientBGRA.r = FloatToInt(colour.r * 255.0f);
-    ambientBGRA.g = FloatToInt(colour.g * 255.0f);
-    ambientBGRA.b = FloatToInt(colour.b * 255.0f);
-    ambientBGRA.a = FloatToInt(colour.a * 255.0f);
+    ambientBGRA.r = (unsigned char)FloatToInt(colour.r * 255.0f);
+    ambientBGRA.g = (unsigned char)FloatToInt(colour.g * 255.0f);
+    ambientBGRA.b = (unsigned char)FloatToInt(colour.b * 255.0f);
+    ambientBGRA.a = (unsigned char)FloatToInt(colour.a * 255.0f);
     SetRenderState(D3DRS_AMBIENT, ambientBGRA.Packed());
 }
 
@@ -1704,10 +1704,10 @@ void cPS2Renderer::ProcessAndRenderGeometry(cRenderGroup &group)
         cMaterial *material = GetMaterial((short)group.f4);
         sColour colour = material->props.m_lightColour;
         cRGBA packed;
-        packed.r = FloatToInt(colour.r * 255.0f);
-        packed.g = FloatToInt(colour.g * 255.0f);
-        packed.b = FloatToInt(colour.b * 255.0f);
-        packed.a = FloatToInt((1.0f - material->GetTransparency()) * 255.0f);
+        packed.r = (unsigned char)FloatToInt(colour.r * 255.0f);
+        packed.g = (unsigned char)FloatToInt(colour.g * 255.0f);
+        packed.b = (unsigned char)FloatToInt(colour.b * 255.0f);
+        packed.a = (unsigned char)FloatToInt((1.0f - material->GetTransparency()) * 255.0f);
         SetMaterialColourOverride(packed);
         SetRenderState(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
         ApplyMaterial(group);

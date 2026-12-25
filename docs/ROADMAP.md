@@ -56,8 +56,9 @@
 - [x] Names that hide others (`-Wshadow`, on for all compilers). The language menu used the wrong variable and always began with the sixth language
 - [x] `float` becoming `double` unseen (`-Wdouble-promotion`, on for GCC and Clang)
 - [x] Whole numbers becoming `float` where digits can get lost (`-Wimplicit-int-float-conversion`, on for Clang)
-- [ ] Whole numbers cut to a smaller type unseen (280, `-Wimplicit-int-conversion`, GCC `-Wconversion`)
-- [ ] Numbers with a sign becoming ones without and the reverse (580, `-Wsign-conversion`), then `-Wconversion` on for good
+- [x] Whole numbers cut to a smaller type unseen (`-Wimplicit-int-conversion`, MSVC `/w34244`)
+- [ ] What GCC finds beyond that (about 170, mostly numbers put into single bits), then `-Wconversion` on for good
+- [ ] Numbers with a sign becoming ones without and the reverse (580, `-Wsign-conversion`, MSVC `/w34365`)
 - [ ] Skinning compared with the original number by number
 
 ## Sound and video (step 7)

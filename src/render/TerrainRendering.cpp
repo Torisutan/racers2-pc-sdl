@@ -333,8 +333,8 @@ void cPS2Renderer::AddTerrainGrid(sTerrainVertex *&vertex, sMapGrid *map, int le
     int height = map->height;
     int count = height * width;
     int lastRow = height - 1;
-    unsigned short near0 = numVertices;
-    unsigned short far0 = near0 + width;
+    unsigned short near0 = (unsigned short)numVertices;
+    unsigned short far0 = (unsigned short)(near0 + width);
     unsigned short *index = field_c7ee8->indexBase + numIndices;
     const sHMapPoint *point = map->points;
     int step = 1 << level;
@@ -589,11 +589,11 @@ void cPS2Renderer::FUN_004ec2c0(int mode)
     if (mode == 1) {
         cMaterialProps props;
         cShadeProps shade;
-        shade.f04.r = shade.f04.g = shade.f04.b = shade.f04.a = FloatToInt(0.0f);
+        shade.f04.r = shade.f04.g = shade.f04.b = shade.f04.a = (unsigned char)FloatToInt(0.0f);
         shade.f08 = cRGBA(0xffffffff);
         shade.f10 = 0.0f;
         shade.f14 = 0.0f;
-        shade.f0c.r = shade.f0c.g = shade.f0c.b = shade.f0c.a = FloatToInt(0.0f);
+        shade.f0c.r = shade.f0c.g = shade.f0c.b = shade.f0c.a = (unsigned char)FloatToInt(0.0f);
         shade.f18 = 0.0f;
         shade.f00 = UsingHardwareTransformation() == 1 ? 4 : 3;
         props.Convert(shade);

@@ -207,8 +207,8 @@ void cBrickManager::Update(float /*dt*/, struct sEdgeControlData &edge)
         int x = pos.x + dx;
         int z = pos.z + dz;
         if (x >= 0 && z >= 0 && x < dims.x && z < dims.z) {
-            pos.x = x;
-            pos.z = z;
+            pos.x = (unsigned char)x;
+            pos.z = (unsigned char)z;
         }
     }
     int rotation = currentBrick->m_rotation + rot;
@@ -552,9 +552,9 @@ void cBrickManager::MoveSelectedBrick(int dx, int dy, int dz)
         int i = currentBrickIndex;
         unsigned newY = brickGrid[i].y + dy;
         unsigned newZ = brickGrid[i].z + dz;
-        brickGrid[i].x += dx;
-        brickGrid[currentBrickIndex].y = newY;
-        brickGrid[currentBrickIndex].z = newZ;
+        brickGrid[i].x = (unsigned char)(brickGrid[i].x + dx);
+        brickGrid[currentBrickIndex].y = (unsigned char)newY;
+        brickGrid[currentBrickIndex].z = (unsigned char)newZ;
     }
 }
 
@@ -1492,7 +1492,7 @@ void cBrickManager::GetGridPosFromWorldPos(const Vector& pos, sBCDGridVector& ou
     int cellX = FloatToInt(p.x * invXZ);
     int cellY = FloatToInt(p.y * invY);
     int cellZ = FloatToInt(p.z * invXZ);
-    out.x = originCell.x + cellX;
-    out.y = originCell.y + cellY;
-    out.z = originCell.z + cellZ;
+    out.x = (unsigned char)(originCell.x + cellX);
+    out.y = (unsigned char)(originCell.y + cellY);
+    out.z = (unsigned char)(originCell.z + cellZ);
 }

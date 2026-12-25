@@ -196,7 +196,7 @@ void cWeaponNemesis::InitialiseObject()
     colour.g = 0x90;
     colour.r = 0xff;
     colour.a = 0xff;
-    unsigned char c = FloatToInt(0.0f);
+    unsigned char c = (unsigned char)FloatToInt(0.0f);
     cBGRA cleared;
     cleared.a = c;
     cleared.b = c;

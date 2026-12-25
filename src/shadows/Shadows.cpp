@@ -154,9 +154,9 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                         }
                         if (primitives->Open(0, primitives->GetNumIndicesUsed(), 0) == 1) {
                             for (j = 0; j < numTriangles; j++) {
-                                faces[numFaces].vertex[0] = primitives->GetIndices()[j * 3] + base;
-                                faces[numFaces].vertex[1] = primitives->GetIndices()[j * 3 + 1] + base;
-                                faces[numFaces].vertex[2] = primitives->GetIndices()[j * 3 + 2] + base;
+                                faces[numFaces].vertex[0] = (short)(primitives->GetIndices()[j * 3] + base);
+                                faces[numFaces].vertex[1] = (short)(primitives->GetIndices()[j * 3 + 1] + base);
+                                faces[numFaces].vertex[2] = (short)(primitives->GetIndices()[j * 3 + 2] + base);
                                 const Vector &v0 = vectors[faces[numFaces].vertex[0]];
                                 const Vector &v1 = vectors[faces[numFaces].vertex[1]];
                                 const Vector &v2 = vectors[faces[numFaces].vertex[2]];
@@ -183,7 +183,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                                 for (int f = 0; f < numFaces; f++)
                                     for (int k = 0; k < 3; k++)
                                         if (faces[f].vertex[k] == j)
-                                            faces[f].vertex[k] = i;
+                                            faces[f].vertex[k] = (short)i;
                             }
                         }
                     }
@@ -223,7 +223,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                                       edges[k].vertex[1] == faces[i].vertex[j])) &&
                                     edges[k].count < 8) {
                                     edges[k].reversed[edges[k].count] = edges[k].vertex[0] != faces[i].vertex[j];
-                                    edges[k].face[edges[k].count] = i;
+                                    edges[k].face[edges[k].count] = (short)i;
                                     edges[k].count++;
                                     break;
                                 }
@@ -232,7 +232,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                                 edges[numEdges].reversed[0] = 0;
                                 edges[numEdges].vertex[0] = faces[i].vertex[j];
                                 edges[numEdges].vertex[1] = faces[i].vertex[next];
-                                edges[numEdges].face[0] = i;
+                                edges[numEdges].face[0] = (short)i;
                                 edges[numEdges].count = 1;
                                 numEdges++;
                             }
@@ -284,7 +284,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                             for (j = 0; j < numEdges; j++)
                                 for (int k = 0; k < edges[j].count; k++)
                                     if (edges[j].face[k] == i)
-                                        edges[j].face[k] = index;
+                                        edges[j].face[k] = (short)index;
                         }
                     }
                 }

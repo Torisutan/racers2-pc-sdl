@@ -97,7 +97,7 @@ static unsigned char FindNearestColour(const cBGRA *palette, cBGRA colour)
             }
         }
     }
-    return nearest;
+    return (unsigned char)nearest;
 }
 
 // 0x004dac90 [inferred name], no PS2 counterpart. Work out one level of an image from the level above it: each texel is
@@ -123,10 +123,10 @@ static int CreateMipLevel(int level, cTGABitmap &bitmap)
                 unsigned int b = (unsigned int)(c0.b + c1.b + c2.b + c3.b) >> 2;
                 unsigned int a = (unsigned int)(c0.a + c1.a + c2.a + c3.a) >> 2;
                 cBGRA colour;
-                colour.r = r;
-                colour.g = g;
-                colour.b = b;
-                colour.a = a;
+                colour.r = (unsigned char)r;
+                colour.g = (unsigned char)g;
+                colour.b = (unsigned char)b;
+                colour.a = (unsigned char)a;
                 *out++ = FindNearestColour(palette, colour);
                 in += 2;
             }
@@ -150,7 +150,7 @@ static int CreateMipLevel(int level, cTGABitmap &bitmap)
                 unsigned int g = (g0 + g1 + g2 + g3) >> 2;
                 unsigned int b = (b0 + b1 + b2 + b3) >> 2;
                 unsigned int a = (a0 + a1 + a2 + a3) >> 2;
-                unsigned short colour = (((((a << 5) | r) << 5) | g) << 5) | b;
+                unsigned short colour = (unsigned short)((((((a << 5) | r) << 5) | g) << 5) | b);
                 *out++ = colour;
                 in += 2;
             }
@@ -170,9 +170,9 @@ static int CreateMipLevel(int level, cTGABitmap &bitmap)
                 unsigned int b1 = c1[0], g1 = c1[1], r1 = c1[2];
                 unsigned int b2 = c2[0], g2 = c2[1], r2 = c2[2];
                 unsigned int b3 = c3[0], g3 = c3[1], r3 = c3[2];
-                *out++ = (b0 + b1 + b2 + b3) >> 2;
-                *out++ = (g0 + g1 + g2 + g3) >> 2;
-                *out++ = (r0 + r1 + r2 + r3) >> 2;
+                *out++ = (unsigned char)((b0 + b1 + b2 + b3) >> 2);
+                *out++ = (unsigned char)((g0 + g1 + g2 + g3) >> 2);
+                *out++ = (unsigned char)((r0 + r1 + r2 + r3) >> 2);
                 in += 6;
             }
         }
@@ -319,9 +319,9 @@ int cRenderer::CreateNormalMap(const char *name, cTGABitmap &bitmap)
             float scale = 1.0f / (float)sqrt(delta.x * delta.x + delta.y * delta.y + 1.0f);
             Vector normal;
             normal.Set(-(delta.x * scale), delta.y * scale, scale);
-            out->r = FloatToInt(normal.x * 127.0f + 128.0f);
-            out->g = FloatToInt(normal.y * 127.0f + 128.0f);
-            out->b = FloatToInt(normal.z * 127.0f + 128.0f);
+            out->r = (unsigned char)FloatToInt(normal.x * 127.0f + 128.0f);
+            out->g = (unsigned char)FloatToInt(normal.y * 127.0f + 128.0f);
+            out->b = (unsigned char)FloatToInt(normal.z * 127.0f + 128.0f);
             out->a = 255;
             out++;
         }

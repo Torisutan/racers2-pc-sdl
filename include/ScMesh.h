@@ -82,9 +82,9 @@ struct scList16 {
     void InsertAfter(Node *previous, int value)
     {
         int next = previous->next;
-        previous->next = count;
-        nodes[count].next = next;
-        nodes[count].value = value;
+        previous->next = (unsigned short)count;
+        nodes[count].next = (unsigned short)next;
+        nodes[count].value = (unsigned short)value;
         count++;
     }
     // Insert a value in ascending order, searching from the cursor on and leaving the cursor in front of it.
@@ -113,18 +113,18 @@ struct scList16 {
     void InsertArrayAfter(const unsigned short *values, int num, Node *&cursor)
     {
         int next = cursor->next;
-        cursor->next = count;
+        cursor->next = (unsigned short)count;
         cursor = &nodes[count];
         const unsigned short *source = values;
         for (; num > 1; num--) {
             count++;
             cursor->value = *source;
-            cursor->next = count;
+            cursor->next = (unsigned short)count;
             cursor++;
             source++;
         }
         cursor->value = *source;
-        cursor->next = next;
+        cursor->next = (unsigned short)next;
         count++;
     }
     // PS2 InsertSortedArray__8scList16FPCUsi 0x0036f5d0.  0x0050a110. The second cursor lives to the end of the function:

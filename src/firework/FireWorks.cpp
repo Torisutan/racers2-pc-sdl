@@ -593,9 +593,9 @@ int cFireWork::Update()
             particle->SetSize(particle->m_f54, particle->m_f54);
             particle->m_pos = pos;
             particle->m_vel = velocity;
-            tint.r = r;
-            tint.g = g;
-            tint.b = b;
+            tint.r = (unsigned char)r;
+            tint.g = (unsigned char)g;
+            tint.b = (unsigned char)b;
         }
     }
     return 1;

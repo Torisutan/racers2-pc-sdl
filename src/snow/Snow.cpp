@@ -315,7 +315,7 @@ void cWorldSnow::RenderDirectly(void * /*pView*/)
 // open, then scatter all the particles round the centre again, half with each texture.
 void cWorldSnow::SetupParticles()
 {
-    unsigned char c = FloatToInt(m_fade * 255.0f);
+    unsigned char c = (unsigned char)FloatToInt(m_fade * 255.0f);
     cBGRA colour;
     colour.a = c;
     colour.b = c;
@@ -440,7 +440,7 @@ int cWorldSnow::Update()
             m_fade = 0.0f;
     }
 
-    unsigned char c = FloatToInt(m_fade * 255.0f);
+    unsigned char c = (unsigned char)FloatToInt(m_fade * 255.0f);
     cBGRA colour;
     colour.a = c;
     colour.b = c;
@@ -545,7 +545,7 @@ int cWorldSnow::Update()
             }
         }
         int life = flakes[i].m_life;
-        flakes[i].a->SetColour(cBGRA(life, life, life, life));
+        flakes[i].a->SetColour(cBGRA((unsigned char)life, (unsigned char)life, (unsigned char)life, (unsigned char)life));
     }
     return 1;
 }

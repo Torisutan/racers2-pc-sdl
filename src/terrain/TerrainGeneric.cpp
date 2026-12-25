@@ -196,10 +196,10 @@ void InterpolateHMapPoints(sHMapPoint *out, sHMapPoint **points, int *weights, i
     out->normal[0] = (signed char)(n0 / total);
     out->normal[1] = (signed char)(n1 / total);
     out->normal[2] = (signed char)(n2 / total);
-    out->weight0 = w0 / total;
-    out->weight1 = w1 / total;
-    out->weight2 = w2 / total;
-    out->weight3 = w3 / total;
+    out->weight0 = (unsigned short)(w0 / total);
+    out->weight1 = (unsigned short)(w1 / total);
+    out->weight2 = (unsigned short)(w2 / total);
+    out->weight3 = (unsigned short)(w3 / total);
     out->topFlag = points[centre]->topFlag;
 }
 
@@ -253,10 +253,10 @@ void cTerrain2::CreateMip4Accels(cFile *file)
     int i, j;
     for (i = 0; i < 16; i++) {
         for (j = 0; j < 16; j++) {
-            accel->m_x0 = i * cellsX;
-            accel->m_z0 = cellsZ * j;
-            accel->m_x1 = accel->m_x0 + cellsX;
-            accel->m_z1 = accel->m_z0 + cellsZ;
+            accel->m_x0 = (short)(i * cellsX);
+            accel->m_z0 = (short)(cellsZ * j);
+            accel->m_x1 = (short)(accel->m_x0 + cellsX);
+            accel->m_z1 = (short)(accel->m_z0 + cellsZ);
             accel++;
         }
     }
@@ -275,8 +275,8 @@ void cTerrain2::CreateMip4Accels(cFile *file)
     for (i = vertsZ >> 1; i > 0; i--) {
         int n;
         for (n = vertsX; n > 0; n--) {
-            *index++ = a++;
-            *index++ = b++;
+            *index++ = (unsigned short)(a++);
+            *index++ = (unsigned short)(b++);
             count += 2;
         }
         *index = index[-1];
@@ -285,8 +285,8 @@ void cTerrain2::CreateMip4Accels(cFile *file)
         a = (unsigned short)(b - 1);
         b = (unsigned short)(a + vertsX);
         for (n = vertsX; n > 0; n--) {
-            *index++ = a--;
-            *index++ = b--;
+            *index++ = (unsigned short)(a--);
+            *index++ = (unsigned short)(b--);
             count += 2;
         }
         if (i == 1) {
@@ -334,7 +334,7 @@ void cTerrain2::CreateMip4Accels(cFile *file)
     for (i = 0; i < 0x100; i++, accel++) {
         sTerrMip4Accel &mip = *accel;
         mip.m_group.SetNumVertices(numVerts);
-        mip.m_group.f0 = numPrims;
+        mip.m_group.f0 = (unsigned short)numPrims;
         mip.m_group.SetMaterial(m_baseMaterial);
         mip.m_group.SetVertexBuffer(gpRenderer->CreateVertexBuffer(0xb, mip.m_group.GetNumVertices(), 1, 0));
         mip.m_group.SetPrimitiveBuffer(indexBuffer);
@@ -431,8 +431,8 @@ void cTerrain2::CreateMipLevels()
         for (int g = 0; g < m_numGrids; g++, grid++) {
             sMapGrid *mip = &grid->mip[level];
             sMapGrid *prev = &grid->mip[level - 1];
-            mip->width = width;
-            mip->height = height;
+            mip->width = (short)width;
+            mip->height = (short)height;
             mip->points = &points[g * width * height];
             mip->src = 0;
             for (int e = 0; e < 4; e++) {
@@ -647,7 +647,7 @@ void cTerrain2::GetSurfacePropsCoverage(int minX, int minZ, int maxX, int maxZ, 
     out.m_colour.r = (unsigned char)FloatToInt(inverse * red);
     out.m_colour.g = (unsigned char)FloatToInt(inverse * green);
     out.m_colour.b = (unsigned char)FloatToInt(inverse * blue);
-    out.m_surfaceId = surfaceId;
+    out.m_surfaceId = (short)surfaceId;
     out.m_bit0 = ice > noIce;
     out.m_bit1 = skid > noSkid;
 }
@@ -688,9 +688,9 @@ void cTerrain2::CreateMipEdges()
                 mip->srcOff0[0] = mip->srcOff0[1] = mip->srcOff1[0] = mip->srcOff1[1] = -1;
                 mip->src = data + n * stride;
                 mip->srcOff0[2] = 0;
-                mip->srcOff0[3] = height;
-                mip->srcOff1[2] = run;
-                mip->srcOff1[3] = run + height;
+                mip->srcOff0[3] = (short)height;
+                mip->srcOff1[2] = (short)run;
+                mip->srcOff1[3] = (short)(run + height);
                 if (left) {
                     mip->srcOff0[0] = (short)(left->src + left->srcOff0[2] - mip->src);
                     mip->srcOff1[0] = (short)(left->src + left->srcOff1[2] - mip->src);
@@ -841,12 +841,12 @@ static void PointsFromFile(sHMapPoint *points, int count)
         const unsigned int bits = file.Byte();
         point.hollow = bits & 1;
         point.flags = bits >> 1 & 0x3f;
-        point.topFlag = bits >> 7;
+        point.topFlag = (unsigned char)(bits >> 7);
         const unsigned int weights = file.Word();
         point.weight0 = weights & 0xf;
         point.weight1 = weights >> 4 & 0xf;
         point.weight2 = weights >> 8 & 0xf;
-        point.weight3 = weights >> 12;
+        point.weight3 = (unsigned short)(weights >> 12);
     }
 }
 
@@ -947,7 +947,7 @@ static void ReadGrid(cFileReader &file, sGridInfo &grid, int levels, sHMapPoint 
     file.Skip(1);
     const int bits = file.SignedByte();
     grid.sameLayers = bits & 1 ? -1 : 0;
-    grid.kind = bits >> 1;
+    grid.kind = (signed char)(bits >> 1);
     grid.numLayers = file.SignedByte();
 }
 
@@ -1288,7 +1288,7 @@ void cTerrain2::FillGridPixels(cTGABitmap &bitmap, int grid, int value)
     char *pixels = (char *)bitmap.GetMipMapData() + bitmap.m_width * row * height + column * width;
     for (int i = 0; i < height; i++) {
         for (int j = 0; j < width; j++)
-            pixels[j] = value;
+            pixels[j] = (char)value;
         pixels += bitmap.m_width;
     }
 }
@@ -1406,17 +1406,17 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
     bitmap.LoadFile(alphaName, 1);
     unsigned int k;
     for (k = 0; k <= 4; k++)
-        ((cBGRA *)bitmap.GetPalette())[k] = cBGRA(k * 30, k * 30, k * 30, 255);
+        ((cBGRA *)bitmap.GetPalette())[k] = cBGRA((unsigned char)(k * 30), (unsigned char)(k * 30), (unsigned char)(k * 30), 255);
     for (; k < 16; k++)
-        ((cBGRA *)bitmap.GetPalette())[k] = cBGRA(0, 0, k * 30, 255);
+        ((cBGRA *)bitmap.GetPalette())[k] = cBGRA(0, 0, (unsigned char)(k * 30), 255);
 
     m_gridSpanX = stepX + 1;
     m_gridSpanZ = stepZ + 1;
     int x, z;
     for (x = 0; x < sizeX; x += stepX) {
         for (z = 0; z < sizeZ; z += stepZ) {
-            grids[i].originX = x;
-            grids[i].originZ = z;
+            grids[i].originX = (short)x;
+            grids[i].originZ = (short)z;
             grids[i].kind = 7;
             i++;
         }
@@ -1435,7 +1435,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
                 if (point.height < low)
                     low = point.height;
                 if (x != grid->originX && z != grid->originZ && point.topFlag)
-                    grid->kind = m_holeMipShift;
+                    grid->kind = (signed char)m_holeMipShift;
             }
         }
         Vector corner;
@@ -1484,7 +1484,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
                 if (numLayers >= 4)
                     tooMany++;
                 else
-                    grid->terrainLayers[numLayers] = i;
+                    grid->terrainLayers[numLayers] = (signed char)i;
                 numLayers++;
             }
         }
@@ -1497,8 +1497,8 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         }
         FillGridPixels(bitmap, g, numLayers);
         grid->mip[0].points = &points[offset];
-        grid->mip[0].width = m_gridSpanX;
-        grid->mip[0].height = m_gridSpanZ;
+        grid->mip[0].width = (short)m_gridSpanX;
+        grid->mip[0].height = (short)m_gridSpanZ;
         sHMapPoint *point = grid->mip[0].points;
         for (z = grid->originZ; z < grid->originZ + m_gridSpanZ; z++) {
             for (x = grid->originX; x < grid->originX + m_gridSpanX; x++) {
@@ -1558,7 +1558,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         if (grid->terrainLayers[k] == -1)
             break;
     }
-    grid->numLayers = k;
+    grid->numLayers = (signed char)k;
     for (g = 1; g < m_numGrids; g++) {
         sGridInfo *previous = m_gridList[g - 1];
         sGridInfo *next = m_gridList[g];
@@ -1571,7 +1571,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
             if (next->terrainLayers[k] == -1)
                 break;
         }
-        next->numLayers = k;
+        next->numLayers = (signed char)k;
     }
 }
 

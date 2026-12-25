@@ -154,7 +154,7 @@ int cWeaponOilslick::UpdateObject(float dt)
     case 2:
         timer += dt;
         if (timer > m_MaxOilTime - m_FadeDownTime) {
-            unsigned char v = FloatToInt((1.0f - (timer - m_FadeDownTime) * (1.0f / m_MaxOilTime)) * 255.0f);
+            unsigned char v = (unsigned char)FloatToInt((1.0f - (timer - m_FadeDownTime) * (1.0f / m_MaxOilTime)) * 255.0f);
             cBGRA c;
             c.a = v;
             c.b = v;

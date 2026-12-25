@@ -18,8 +18,8 @@
 void cPS2Renderer::SaveScreenshot()
 {
     IDirect3DSurface8 *surface = 0;
-    WORD screenWidth = GetSystemMetrics(SM_CXSCREEN);
-    WORD screenHeight = GetSystemMetrics(SM_CYSCREEN);
+    WORD screenWidth = (WORD)GetSystemMetrics(SM_CXSCREEN);
+    WORD screenHeight = (WORD)GetSystemMetrics(SM_CYSCREEN);
     unsigned int number = 0;
 
     if (gScreenshotDirectorySet) {

@@ -2164,14 +2164,14 @@ int cHUD::UpdateObject(float dt)
         int i;
         for (i = 0; i < 17; i++) {
             if (m_texts[i] != 0)
-                m_texts[i]->SetAlpha(FloatToInt(dt * 255.0f));
+                m_texts[i]->SetAlpha((unsigned char)FloatToInt(dt * 255.0f));
         }
         for (i = 0; i < 59; i++) {
             if (m_overlays[i] != 0) {
                 if (i != 34)
-                    m_overlays[i]->SetAlpha(FloatToInt(dt * 255.0f));
+                    m_overlays[i]->SetAlpha((unsigned char)FloatToInt(dt * 255.0f));
                 else
-                    m_overlays[34]->SetAlpha(FloatToInt(dt * 128.0f));
+                    m_overlays[34]->SetAlpha((unsigned char)FloatToInt(dt * 128.0f));
             }
         }
         break;

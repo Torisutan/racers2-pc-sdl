@@ -159,9 +159,9 @@ void LoadSplineMaterial(short &material, short &texture)
     shade.f14 = 0.2f;
     shade.f18 = 0.0f;
     shade.f00 = 0;
-    material = gpRenderer->LoadMaterial(shade, 1);
+    material = (short)gpRenderer->LoadMaterial(shade, 1);
     sFileName fileName;
-    texture = gpRenderer->LoadTexture("Game Data\\Editor Only\\Common\\Textures\\Arrow.tga", 0, -1, 1, 1);
+    texture = (short)gpRenderer->LoadTexture("Game Data\\Editor Only\\Common\\Textures\\Arrow.tga", 0, -1, 1, 1);
 }
 
 // cSpline::MakeSectionVertices(int &, int) const  (PC 0x004d1980, PAL 0x0021af80) -- eight cross-sections per

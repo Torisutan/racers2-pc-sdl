@@ -62,9 +62,9 @@ struct cBrickManager : cObject {
         // [inferred] cells covered on each axis; the same three lines stood in seven places of Brick Builder.cpp.
         void GetSize(sBCDGridVector &size) const
         {
-            size.x = maxX - minX + 1;
-            size.y = maxY - minY + 1;
-            size.z = maxZ - minZ + 1;
+            size.x = (unsigned char)(maxX - minX + 1);
+            size.y = (unsigned char)(maxY - minY + 1);
+            size.z = (unsigned char)(maxZ - minZ + 1);
         }
     };
 

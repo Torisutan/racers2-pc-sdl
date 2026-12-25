@@ -151,7 +151,7 @@ inline void scAABBtree::Subdivide2D(float minX, float minY, float maxX, float ma
                 if (want & bit) {
                     top->Pos(0) = pos[0] + step * corner->x;
                     top->Pos(1) = pos[1] + step * corner->y;
-                    top->m_scale = scale;
+                    top->m_scale = (unsigned short)scale;
                     top->m_node = branch->m_node + *child;
                     top = stack->Push();
                 }
@@ -222,7 +222,7 @@ inline void scAABBtree::Subdivide3D(float minX, float minY, float minZ, float ma
                     top->Pos(0) = pos[0] + step * corner->x;
                     top->Pos(1) = pos[1] + step * corner->y;
                     top->Pos(2) = pos[2] + step * corner->z;
-                    top->m_scale = scale;
+                    top->m_scale = (unsigned short)scale;
                     top->m_node = branch->m_node + *child;
                     top = stack->Push();
                 }
@@ -272,7 +272,7 @@ void scAABBtree::Subdivide1D(float lo, float hi, const scBranch *branch, scStack
             if (children & bit) {
                 if (want & bit) {
                     top->Pos(0) = branch->Pos(0) + step * *axisStep;
-                    top->m_scale = scale;
+                    top->m_scale = (unsigned short)scale;
                     top->m_node = branch->m_node + *child;
                     top = stack->Push();
                 }

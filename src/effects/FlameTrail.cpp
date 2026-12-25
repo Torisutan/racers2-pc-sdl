@@ -506,7 +506,7 @@ void cEffectFlameTrails::Initialise()
     props.props.m_blendMode   = 4;
     material = gpRenderer->LoadMaterial(&props, 0);
     for (int i = 0; i < 8; i++) {
-        name[37] = i + '1';
+        name[37] = (char)(i + '1');
         textures[i] = gpRenderer->LoadTexture(name, 0, -1, 1, 1);
     }
 
@@ -525,18 +525,18 @@ void cEffectFlameTrails::Initialise()
         int vertex = 0;
         unsigned short *index = primitive->GetPrimitiveBuffer()->indexBase;
         for (int row = 0; row < 15; row++) {
-            *index++ = vertex;
-            *index++ = vertex + 2;
-            *index++ = vertex + 5;
-            *index++ = vertex;
-            *index++ = vertex + 5;
-            *index++ = vertex + 3;
-            *index++ = vertex;
-            *index++ = vertex + 1;
-            *index++ = vertex + 4;
-            *index++ = vertex;
-            *index++ = vertex + 4;
-            *index++ = vertex + 3;
+            *index++ = (unsigned short)vertex;
+            *index++ = (unsigned short)(vertex + 2);
+            *index++ = (unsigned short)(vertex + 5);
+            *index++ = (unsigned short)vertex;
+            *index++ = (unsigned short)(vertex + 5);
+            *index++ = (unsigned short)(vertex + 3);
+            *index++ = (unsigned short)vertex;
+            *index++ = (unsigned short)(vertex + 1);
+            *index++ = (unsigned short)(vertex + 4);
+            *index++ = (unsigned short)vertex;
+            *index++ = (unsigned short)(vertex + 4);
+            *index++ = (unsigned short)(vertex + 3);
             vertex += 3;
         }
         primitive->GetPrimitiveBuffer()->Close(1, 1);

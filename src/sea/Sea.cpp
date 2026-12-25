@@ -304,7 +304,7 @@ void cSea::RenderGrid(cSeaGrid *g)
                             else if (depth > threshold2)
                                 packedColor.a = 0xff;
                             else
-                                packedColor.a = FloatToInt(depth * 95.0f) + 0x40;
+                                packedColor.a = (unsigned char)(FloatToInt(depth * 95.0f) + 0x40);
                             *ObjectAt<Vector>(vertexWriteCursor) = pos;
                             *(cBGRA *)(vertexWriteCursor + colorOffsetInVertex) = packedColor;
                             *ObjectAt<cTextureUV>(vertexWriteCursor + texcoordOffsetInVertex) = uv;
@@ -348,7 +348,7 @@ void cSea::RenderGrid(cSeaGrid *g)
             int alpha = left;
             int alphaStep = FloatToInt(mesh->step.u * (float)(right - left));
             for (int column = columns; column > 0; column--) {
-                packedColor.a = alpha >> 16;
+                packedColor.a = (unsigned char)(alpha >> 16);
                 *ObjectAt<Vector>(vertexWriteCursor) = pos;
                 *(cBGRA *)(vertexWriteCursor + colorOffsetInVertex) = packedColor;
                 *ObjectAt<cTextureUV>(vertexWriteCursor + texcoordOffsetInVertex) = uv;
@@ -364,8 +364,8 @@ void cSea::RenderGrid(cSeaGrid *g)
         }
     }
 
-    unsigned short upper = vertexCount;
-    unsigned short lower = upper + columns;
+    unsigned short upper = (unsigned short)vertexCount;
+    unsigned short lower = (unsigned short)(upper + columns);
     if (indexCount != 0) {
         *idxWriteCursor = idxWriteCursor[-1];
         idxWriteCursor++;
@@ -381,7 +381,7 @@ void cSea::RenderGrid(cSeaGrid *g)
         *idxWriteCursor = idxWriteCursor[-1];
         idxWriteCursor++;
         unsigned short backLower = lower - 1;
-        unsigned short backUpper = backLower + columns;
+        unsigned short backUpper = (unsigned short)(backLower + columns);
         for (i = 0; i < columns; i++) {
             *idxWriteCursor++ = backLower--;
             *idxWriteCursor++ = backUpper--;
@@ -389,7 +389,7 @@ void cSea::RenderGrid(cSeaGrid *g)
         *idxWriteCursor = idxWriteCursor[-1];
         idxWriteCursor++;
         upper = backUpper + 1;
-        lower = upper + columns;
+        lower = (unsigned short)(upper + columns);
     }
     vertexCount += numVertices;
     indexCount += numIndices;
@@ -482,8 +482,8 @@ void cSea::CreateRequiredGrids()
             if (worldHighest < top)
                 g->flags |= 0x20;
         }
-        g->gx = x;
-        g->gz = z;
+        g->gx = (signed char)x;
+        g->gz = (signed char)z;
         g->type = 0;
         g++;
     }
@@ -695,8 +695,8 @@ void cSea::CreateRequiredGrids()
 
     g = buffer;
     for (i = 0; i < gridCount; i++, g++) {
-        short u = FloatToInt(65536.0f * texelStep * g->pos.x);
-        short v = FloatToInt(65536.0f * texelStep * g->pos.z);
+        short u = (short)FloatToInt(65536.0f * texelStep * g->pos.x);
+        short v = (short)FloatToInt(65536.0f * texelStep * g->pos.z);
         g->uv.u = u * (1.0f / 65536.0f);
         g->uv.v = v * (1.0f / 65536.0f);
     }

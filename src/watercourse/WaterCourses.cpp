@@ -105,9 +105,9 @@ void cWaterCourse::InitialiseObject()
         unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numLineIndices * sizeof(unsigned short), "Temp indices");
         unsigned short *index = indices;
         for (i = 0; i < numLines; i++) {
-            *index++ = i;
-            *index++ = i + 1;
-            *index++ = i + 1;
+            *index++ = (unsigned short)i;
+            *index++ = (unsigned short)(i + 1);
+            *index++ = (unsigned short)(i + 1);
         }
         primitiveBuffer->AddIndices(indices, numLineIndices);
         cMemorySystem::GetMemorySys()->FreeMemory(indices);

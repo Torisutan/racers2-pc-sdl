@@ -86,7 +86,7 @@ void cSecondaryBackGroundManager::Update(float dt)
                 int first = m_handle28 * 4 + 0xe9;
                 for (i = 0; i < 4; i++) {
                     m_overlays[i + 4]->props.texture = textures->m_tex[first + i];
-                    m_overlays[i + 4]->SetAlpha(a);
+                    m_overlays[i + 4]->SetAlpha((unsigned char)a);
                     m_overlays[i + 4]->SetVisibility(1);
                 }
             } else {
@@ -105,7 +105,7 @@ void cSecondaryBackGroundManager::Update(float dt)
                 int first = m_current * 4 + 0xe9;
                 for (i = 0; i < 4; i++) {
                     m_overlays[i]->props.texture = textures->m_tex[first + i];
-                    m_overlays[i]->SetAlpha(a);
+                    m_overlays[i]->SetAlpha((unsigned char)a);
                     m_overlays[i]->SetVisibility(1);
                 }
             } else {

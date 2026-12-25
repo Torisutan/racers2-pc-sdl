@@ -585,7 +585,7 @@ void cNameEntry::CheckForKeyboardTyping(int &result, int &row, int &col)
         unsigned short *name = cControllerConfig::GetUnicodeStringFromMapping(1, mapping);
         if (name != 0 && name[0] != 0 && name[1] == 0) {
             unsigned short letter = name[0];
-            letter += CapitalOffset(letter);
+            letter = (unsigned short)(letter + CapitalOffset(letter));
             FindLetter(m_chars, m_lastRow, letter, charRow, charCol);
         }
     }
@@ -687,7 +687,7 @@ void cNameEntry::Begin(int id, const sPoint &position, unsigned short *name, int
     p.y += AlphabetGridGap.y;
     p.x = left;
     for (i = 0; i < 10; i++) {
-        m_chars[m_lastRow][i] = '0' + i;
+        m_chars[m_lastRow][i] = (unsigned short)('0' + i);
         unsigned short digit[2];
         digit[0] = m_chars[m_lastRow][i];
         digit[1] = 0;

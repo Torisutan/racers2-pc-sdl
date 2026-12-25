@@ -168,12 +168,12 @@ void cShockwaveRing::Initialise()
         unsigned short *index = m_renderGroup->GetPrimitiveBuffer()->indexBase;
         for (int segment = 0; segment < 32; segment++) {
             for (int band = 0; band < 2; band++) {
-                *index++ = vertex;
-                *index++ = vertex + 1;
-                *index++ = vertex + 3;
-                *index++ = vertex + 1;
-                *index++ = vertex + 4;
-                *index++ = vertex + 3;
+                *index++ = (unsigned short)vertex;
+                *index++ = (unsigned short)(vertex + 1);
+                *index++ = (unsigned short)(vertex + 3);
+                *index++ = (unsigned short)(vertex + 1);
+                *index++ = (unsigned short)(vertex + 4);
+                *index++ = (unsigned short)(vertex + 3);
                 vertex++;
             }
             vertex++;

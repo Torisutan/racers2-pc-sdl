@@ -119,12 +119,12 @@ void cShootingStars::InitialiseObject()
         unsigned short *p = indices;
         int base = 0;
         for (int i = 0; i < init.numStars; i++) {
-            *p++ = base;
-            *p++ = base + 1;
-            *p++ = base + 2;
-            *p++ = base + 1;
-            *p++ = base + 3;
-            *p++ = base + 2;
+            *p++ = (unsigned short)base;
+            *p++ = (unsigned short)(base + 1);
+            *p++ = (unsigned short)(base + 2);
+            *p++ = (unsigned short)(base + 1);
+            *p++ = (unsigned short)(base + 3);
+            *p++ = (unsigned short)(base + 2);
             base += 4;
         }
         primitives->AddIndices(indices, numIndices);
@@ -183,7 +183,7 @@ int cShootingStars::UpdateObject(float /*dt*/)
                         fade = 0.5f;
                     else
                         fade = (1250.0f - star->age) * 0.0005f;
-                    colour.a = FloatToInt(fade * 255.0f);
+                    colour.a = (unsigned char)FloatToInt(fade * 255.0f);
 
                     // Half the trail's width, across the line of sight.
                     Vector toEye = star->start;

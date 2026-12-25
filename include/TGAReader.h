@@ -36,12 +36,12 @@ struct cBitmap {
         m_unk10 = -1;
     }
     // [inferred] LoadFile 0x004f54a0 and CreateMipMaps 0x004da5e0 pass whole ints to them.
-    void SetNumColours(int count) { m_numColours = count; }
+    void SetNumColours(int count) { m_numColours = (unsigned short)count; }
     void ChangeTo4BitIfPossible();   // LR2.MAP ChangeTo4BitIfPossible__7cBitmapFv; unused, return type [inferred]
-    void SetMipMaps(int count) { colorMapType = count; }
-    void SetRecommendCompression(int on) { m_bit0e9 = on; }
-    void SetAllowCompression(int on) { m_bit0ea = on; }
-    void SetAlphaChannel(int on) { m_bit0eb = on; }
+    void SetMipMaps(int count) { colorMapType = (char)count; }
+    void SetRecommendCompression(int on) { m_bit0e9 = (unsigned short)on; }
+    void SetAllowCompression(int on) { m_bit0ea = (unsigned short)on; }
+    void SetAlphaChannel(int on) { m_bit0eb = (unsigned short)on; }
     void *GetData() const { return buf4; }   // [inferred]
     // [inferred, inlining evidence only; owner ruling 23.12.2026] cFont::Load 0x004c3540 needs a get and a set for every
     // member: only then does retail's call of the constructor (0x004c3d70) come out.
@@ -51,15 +51,15 @@ struct cBitmap {
     void SetPalette(void *palette) { buf0 = palette; }
     void SetData(void *data) { buf4 = data; }
     void SetType(int type) { m_unk10 = type; }
-    void SetBitsPerPixel(int bits) { bitsPerPixel = bits; }
-    void SetWidth(int width) { m_width = width; }
-    void SetHeight(int height) { m_height = height; }
+    void SetBitsPerPixel(int bits) { bitsPerPixel = (unsigned char)bits; }
+    void SetWidth(int width) { m_width = (short)width; }
+    void SetHeight(int height) { m_height = (short)height; }
     // [inferred] The size of one mip level: SaveFile 0x004f5bb4, PrepareBitmap 0x004d9b8f and
     // CreateMipMaps 0x004da7b9 carry the same loop, with the level narrowed to a short.
     int GetWidth() const { return m_width; }     // [inferred] cTerrain2::InitialiseObject 0x004c88c8
     int GetHeight() const { return m_height; }
-    int GetWidth(short level) const { return m_width >> level; }
-    int GetHeight(short level) const { return m_height >> level; }
+    int GetWidth(int level) const { return m_width >> level; }
+    int GetHeight(int level) const { return m_height >> level; }
     // PS2 GetRequiredMemory__7cBitmapFi 0x00210210 (multidef, a header inline): the bytes of all mip levels.
     int GetRequiredMemory(int texelSize = 0) const
     {

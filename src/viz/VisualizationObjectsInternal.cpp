@@ -98,11 +98,11 @@ int VizConeGeneric(Vector *v, int &numVerts, unsigned short *indices, int &numIn
     for (int i = 0; i < 8; i++) {
         if (numIndices + 6 > 48)
             Fatal("Wrong Number Of Indices.");
-        indices[numIndices++] = i;
+        indices[numIndices++] = (unsigned short)i;
         indices[numIndices++] = (i + 1) % 8;
         indices[numIndices++] = 8;
         indices[numIndices++] = (i + 1) % 8;
-        indices[numIndices++] = i;
+        indices[numIndices++] = (unsigned short)i;
         indices[numIndices++] = 9;
     }
     return 1;
@@ -135,12 +135,12 @@ int VizSphereGeneric(Vector *v, int &numVerts, unsigned short *indices, int &num
             int j1 = (j + 1) % 16;
             if (numIndices + 6 > 0xc00)
                 Fatal("Too Many Indices in VizSphere.");
-            indices[numIndices++] = i * 16 + j;
-            indices[numIndices++] = (i + 1) * 16 + j1;
-            indices[numIndices++] = i * 16 + j1;
-            indices[numIndices++] = i * 16 + j;
-            indices[numIndices++] = (i + 1) * 16 + j;
-            indices[numIndices++] = (i + 1) * 16 + j1;
+            indices[numIndices++] = (unsigned short)(i * 16 + j);
+            indices[numIndices++] = (unsigned short)((i + 1) * 16 + j1);
+            indices[numIndices++] = (unsigned short)(i * 16 + j1);
+            indices[numIndices++] = (unsigned short)(i * 16 + j);
+            indices[numIndices++] = (unsigned short)((i + 1) * 16 + j);
+            indices[numIndices++] = (unsigned short)((i + 1) * 16 + j1);
         }
     }
     return 1;
@@ -186,7 +186,7 @@ int VizArrowGeneric(Vector *v, int &numVerts, unsigned short *indices, int &numI
     for (i = 0; i < coneNumIndices; i++)
         indices[numIndices++] = coneIndices[i];
     for (i = 0; i < cubeNumIndices; i++) {
-        indices[numIndices] = cubeBase + cubeIndices[i];
+        indices[numIndices] = (unsigned short)(cubeBase + cubeIndices[i]);
         if (indices[i] > numVerts)
             Fatal("Wrong Index.");
         numIndices++;
@@ -216,20 +216,20 @@ int VizCylinderGeneric(Vector *v, int &numVerts, unsigned short *indices, int &n
         if (numIndices + 6 > 0xc0)
             Fatal("Too Many Indices in VizCylinder.");
         indices[numIndices++] = (i + 1) % 16;
-        indices[numIndices++] = i;
-        indices[numIndices++] = i + 16;
-        indices[numIndices++] = i + 16;
+        indices[numIndices++] = (unsigned short)i;
+        indices[numIndices++] = (unsigned short)(i + 16);
+        indices[numIndices++] = (unsigned short)(i + 16);
         indices[numIndices++] = (i + 1) % 16 + 16;
         indices[numIndices++] = (i + 1) % 16;
     }
     for (i = 0; i < 16; i++) {
         if (numIndices + 6 > 0xc0)
             Fatal("Too Many Indices in VizCylinder.");
-        indices[numIndices++] = i;
+        indices[numIndices++] = (unsigned short)i;
         indices[numIndices++] = (i + 1) % 16;
         indices[numIndices++] = 32;
         indices[numIndices++] = (i + 1) % 16 + 16;
-        indices[numIndices++] = i + 16;
+        indices[numIndices++] = (unsigned short)(i + 16);
         indices[numIndices++] = 33;
     }
     return 1;
@@ -387,13 +387,13 @@ void cPrimitiveBuffer::StackTriangles(unsigned short *tris, int numTris, int bas
     for (int i = 0; i < numTris; i++) {
         const unsigned short *tri = ObjectAt<unsigned short>((const char *)tris + i * strideBytes);
         if (!reverseWinding) {
-            *nextIndex++ = tri[0] + baseVertex;
-            *nextIndex++ = tri[1] + baseVertex;
-            *nextIndex++ = tri[2] + baseVertex;
+            *nextIndex++ = (unsigned short)(tri[0] + baseVertex);
+            *nextIndex++ = (unsigned short)(tri[1] + baseVertex);
+            *nextIndex++ = (unsigned short)(tri[2] + baseVertex);
         } else {
-            *nextIndex++ = tri[0] + baseVertex;
-            *nextIndex++ = tri[2] + baseVertex;
-            *nextIndex++ = tri[1] + baseVertex;
+            *nextIndex++ = (unsigned short)(tri[0] + baseVertex);
+            *nextIndex++ = (unsigned short)(tri[2] + baseVertex);
+            *nextIndex++ = (unsigned short)(tri[1] + baseVertex);
         }
     }
 }

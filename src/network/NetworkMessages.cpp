@@ -273,7 +273,7 @@ int cNetworkManager::TransmitMessage(unsigned char *msg, int len, int type, int 
         return 3;
     if (handle == 0)
         return 2;
-    return msgTable.GetStatus(tracker);
+    return msgTable.GetStatus((unsigned short)tracker);
 }
 
 // [inferred] name.  (PC 0x004047a0, folded with the other functions that return 0 and take one argument)
@@ -287,7 +287,7 @@ int cNetworkManager::IsSendQueueFull(unsigned long /*dpnid*/)
 // load of the argument proves the row's unsigned-int parameter (a short parameter would movzx).
 int cNetworkManager::GetMessageStatus(unsigned int msgId)
 {
-    return msgTable.GetStatus(msgId);
+    return msgTable.GetStatus((unsigned short)msgId);
 }
 
 // cNetworkManager::FreeMessage(unsigned int)  (OG 0x004f37f0, 0x24 bytes, ret 4) --
@@ -295,8 +295,8 @@ int cNetworkManager::GetMessageStatus(unsigned int msgId)
 // on the +0x70 pending table (call at 0x004f380a; the 2nd arg is unread by the callee, packet s5.4).
 void cNetworkManager::FreeMessage(unsigned int msgId)
 {
-    msgTable.FreeEntry(msgId);
-    pendingTable.ReleasePendingMessage(msgId, 0);
+    msgTable.FreeEntry((unsigned short)msgId);
+    pendingTable.ReleasePendingMessage((unsigned short)msgId, 0);
 }
 
 // Split the pool into its three sizes. (OG 0x004f3820, 0x102)
