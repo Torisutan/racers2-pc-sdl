@@ -46,6 +46,7 @@
 #include "StateHash.h"
 void SaveBackBuffer(const char *name);   // Screenshot.cpp
 #include "WindowsInfo.h"
+#include "PlatformTime.h"
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "FMemclear.h" // fmemclear -- the zero-fill twin (GetScreenResolution)
 #include <windows.h>
@@ -804,7 +805,7 @@ cPCPerformanceCounters::~cPCPerformanceCounters()
 
 void cPCPerformanceCounters::Read(sGraphicsPerformance &stats)
 {
-    unsigned long now = timeGetTime();
+    unsigned long now = PlatformMilliseconds();
     if (g_performanceSampleTime == 0)
         fmemset(&g_graphicsPerformance, 0, sizeof(g_graphicsPerformance));
 

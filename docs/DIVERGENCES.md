@@ -15,6 +15,9 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Movies | Played with DirectShow | Skipped for now (plan: step 7) | no |
 | Window without the focus | Draws nothing | Is drawn; full screen as in retail | no |
 | Music and commentary files | Opened exclusively | Opened for shared reading | no |
+| Clock | The CPU's cycle counter, measured against the system clock for a quarter of a second at the start | The system's clock | no |
+| Detail of a new game | From the measured speed of the CPU, different from start to start (5 or 6 of 10 on a PC of today) | The highest | yes, as when set by hand: up to 2 it means 4 cars, up to 4 it means 6, and boulders depend on it |
+| Priority of the process | High during the measurement, then normal | As it was started | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
 ## Fixed bugs of the original

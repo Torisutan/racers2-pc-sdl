@@ -7,8 +7,7 @@
 
 #include "Timing.h"   // cMDTimer (this TU is its owner)
 #include "MathsConstants.h"
-#include <windows.h>
-#include <mmsystem.h>
+#include "PlatformTime.h"
 
 
 // THE cMDTimer VTABLE IS 0x00535c74, PROVEN FROM THE CTOR, NOT INFERRED: cMDTimer::cMDTimer opens
@@ -32,58 +31,16 @@
 // milliseconds, which is what names the slot; there is nothing here to reconstruct.
 
 // cMDTimer::cMDTimer  (OG 0x004b29b0, 0x192 bytes; the PS2 one, 0x002076a0, only clears its members)
-// Measure the clock: count TSC ticks over a quarter of a second, by the performance counter or, without one, by
-// timeGetTime, then time a small float loop for the CPU rating.
+// The original counted the CPU's own cycles (rdtsc). It measured for a quarter of a second how many there are in a second,
+// timed a small float loop for the CPU rating and left the process at normal priority. The port uses the system's clock,
+// whose frequency is known.
 cMDTimer::cMDTimer()
 {
     m_depth = 0;
-    SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
-    LARGE_INTEGER frequency;
-    if (!QueryPerformanceFrequency(&frequency)) {
-        unsigned int start = GetTimeInMilliSeconds();
-        unsigned int now;
-        do {
-            now = GetTimeInMilliSeconds();
-        } while (now == start);
-        StartTiming();
-        now += 250;
-        while (start < now)
-            start = GetTimeInMilliSeconds();
-    } else {
-        LARGE_INTEGER start;
-        LARGE_INTEGER now;
-        QueryPerformanceCounter(&start);
-        now = start;
-        do {
-            QueryPerformanceCounter(&now);
-        } while (now.QuadPart == start.QuadPart);
-        StartTiming();
-        __int64 end = now.QuadPart + frequency.QuadPart / 4;
-        while (start.QuadPart < end)
-            QueryPerformanceCounter(&start);
-    }
-    m_frequency = StopTiming() * 4;
-    float a = 1.0f;
-    float b = 2.0f;
-    float c = 3.0f;
-    float d = 4.0f;
-    float result;
-    StartTiming();
-    // 100000 times result = a * b + c - d. Inline asm by owner ruling timer-ctor-asm-loop.
-    __asm {
-        mov  ecx, 100000
-    again:
-        fld  a
-        fmul b
-        fadd c
-        fsub d
-        fstp result
-        dec  ecx
-        jnz  again
-    }
-    __int64 cycles = StopTiming();
-    cpuRating = cycles > 1000 ? (int)(10000000 / cycles) : 10000;
-    SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+    m_frequency = PlatformTicksPerSecond();
+    // 10000000 / the cycles of the loop. Only the detail a new game starts with comes from it (cGameManager::InitialiseGameData),
+    // and that is highest from 46 on. A slow system needs a lower one.
+    cpuRating = 46;
     ResetTimers();
 }
 
@@ -96,10 +53,10 @@ __int64 cMDTimer::GetVFrame()
 }
 
 // cMDTimer::GetTimeInMilliSeconds  (OG 0x004b2c30, 6 bytes) -- vtable slot 2.
-// The OG slot is the WINMM timeGetTime import thunk itself (`jmp [0x0052f274]`), so the body is the call.
+// The OG slot is the WINMM timeGetTime import thunk itself (`jmp [0x0052f274]`).
 unsigned int cMDTimer::GetTimeInMilliSeconds()
 {
-    return timeGetTime();
+    return PlatformMilliseconds();
 }
 
 // cMDTimer::GetCPURating  (OG FUN_004b2b60, 0x004b2b60, 4 bytes) -- vtable slot 7.
@@ -115,37 +72,14 @@ int cMDTimer::GetCPURating()
 // ReadTSC  (OG FUN_004b2c00, 0x004b2c00, 0x23 bytes)  [name inferred: PC-only rdtsc reader]
 unsigned __int64 ReadTSC()
 {
-    unsigned __int64 t;
-    __asm {
-        push eax
-        push edx
-        push ecx
-        mov  ecx, 0x10
-        rdtsc
-        pop  ecx
-        mov  dword ptr t, eax
-        mov  dword ptr t+4, edx
-        pop  edx
-        pop  eax
-    }
-    return t;
+    return PlatformTicks();
 }
 
 // cMDTimer::StartTiming  (OG FUN_004b2b90, 0x004b2b90, 0x27 bytes)
-// Push the current CPU timestamp (rdtsc) onto the nesting-timer stack (depth at this+0x04,
-// 8-byte entries at this+0x08). Entirely inline asm (which is why MSVC keeps the frame pointer).
+// Push the current time onto the nesting-timer stack (depth at this+0x04, 8-byte entries at this+0x08).
 void cMDTimer::StartTiming()
 {
-    __asm {
-        mov  ecx, 0x10
-        rdtsc
-        mov  ebx, this
-        mov  ecx, [ebx+4]
-        inc  dword ptr [ebx+4]
-        lea  ebx, [ebx+8]
-        mov  [ebx+ecx*8], eax
-        mov  [ebx+ecx*8+4], edx
-    }
+    m_stack[m_depth++] = ReadTSC();
 }
 
 // cMDTimer::ResetTimers  (OG FUN_004b2b70, 0x004b2b70, 0x1b bytes)  [name inferred]
@@ -183,23 +117,10 @@ __int64 cMDTimer::GetRelativeTimeInMicroSeconds()
 }
 
 // cMDTimer::StopTiming  (OG FUN_004b2bc0, 0x004b2bc0, 0x35 bytes)
-// Pop the nesting-timer stack and return elapsed CPU cycles (rdtsc - pushed start), 64-bit.
+// Pop the nesting-timer stack and return the elapsed ticks, 64-bit.
 unsigned __int64 cMDTimer::StopTiming()
 {
-    unsigned __int64 t;
-    __asm {
-        mov  ecx, 0x10
-        rdtsc
-        mov  ebx, this
-        dec  dword ptr [ebx+4]
-        mov  ecx, [ebx+4]
-        lea  ebx, [ebx+8]
-        sub  eax, [ebx+ecx*8]
-        sbb  edx, [ebx+ecx*8+4]
-        mov  dword ptr t, eax
-        mov  dword ptr t+4, edx
-    }
-    return t;
+    return ReadTSC() - m_stack[--m_depth];
 }
 
 // gpTimer  (OG FUN_004b2960, 0x004b2960, 0x33 bytes)

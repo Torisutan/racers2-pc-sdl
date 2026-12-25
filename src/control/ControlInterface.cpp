@@ -1,6 +1,7 @@
 // Control Interface.cpp -- the control interface instance and its thread hooks. PC 0x004b93b0-0x004b95bf. Backend: sp5.
 #include "MathsConstants.h"      // TWOPI: this compiland's copy is 0x00679e28
 #include "MultimediaTimer.h"     // gpMultimediaTimer
+#include "PlatformTime.h"
 #include "ControlInterface.h"
 
 cPS2ControlInterface ControlInterface;                          // start-up code 0x004b93e0
@@ -20,7 +21,7 @@ void cPS2ControlInterface::UnlockControlInterface(unsigned int lock)
 }
 
 // [inferred name]  (OG 0x004b95b0, 0xf bytes) -- the timer event.
-static void CALLBACK PollControlInterface(UINT id, UINT msg, DWORD user, DWORD dw1, DWORD dw2)
+static void PollControlInterface()
 {
     ControlInterface.PollInputDevices(1);
 }
@@ -30,7 +31,7 @@ int cPS2ControlInterface::InitialiseThread()
 {
     InitialiseMultimediaTimer();
     gpMultimediaTimer->CreateNamedMutex(PollMutexName, &m_pollMutex);
-    gpMultimediaTimer->StartEvent(&m_pollEvent, PollControlInterface, fieldC * 1000 / field8 - 5);
+    m_pollEvent = PlatformStartTimer(PollControlInterface, fieldC * 1000 / field8 - 5);
     PollInputDevices(1);
     return 1;
 }
@@ -41,7 +42,8 @@ void cPS2ControlInterface::ShutdownThread()
     unsigned int lock = LockControlInterface();
     while (lock == 0)
         lock = LockControlInterface();
-    gpMultimediaTimer->StopEvent(&m_pollEvent);
+    PlatformStopTimer(m_pollEvent);
+    m_pollEvent = 0;
     UnlockControlInterface(lock);
     gpMultimediaTimer->CloseNamedMutex(&m_pollMutex);
     ShutdownMultimediaTimer();

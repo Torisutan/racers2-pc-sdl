@@ -35,8 +35,8 @@ struct cMDTimer : cTimer {
     // 04.12.2026: layout from StartTiming/StopTiming (+0x04 depth, +0x08 8-byte stack), ResetTimers and
     // GetRelativeTimeInMicroSeconds (+0x58 / +0x60 / +0x68). Names [inferred]. vptr at +0x00.
     int              m_depth;        // +0x04  nesting-timer stack depth
-    unsigned __int64 m_stack[10];    // +0x08  pushed rdtsc start values
-    __int64          m_frequency;    // +0x58  TSC ticks per second (GetRelativeTimeInMicroSeconds divisor)
+    unsigned __int64 m_stack[10];    // +0x08  pushed start values
+    __int64          m_frequency;    // +0x58  ticks per second (GetRelativeTimeInMicroSeconds divisor)
     unsigned __int64 m_resetTsc;     // +0x60  baseline latched by ResetTimers
     unsigned __int64 m_lastTsc;      // +0x68  re-baselined by GetRelativeTimeInMicroSeconds
     int  cpuRating;      // +0x70  written by the ctor (`mov [esi+0x70],eax`), read by GetCPURating

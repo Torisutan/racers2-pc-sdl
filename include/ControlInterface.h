@@ -154,7 +154,7 @@ struct cPS2ControlInterface : public cControlInterface {
     virtual unsigned int LockControlInterface();            // 0x004b94c0
     virtual void UnlockControlInterface(unsigned int lock); // 0x004b94e0
 
-    unsigned int m_pollEvent;    // +0xcc [inferred] the timer event that polls (MMRESULT)
+    struct cPlatformTimer *m_pollEvent;    // +0xcc [inferred] the timer that polls
     int          fieldD0_D4[2];  // +0xd0  not touched by any known body
     void        *m_pollMutex;    // +0xd8 [inferred] the poll mutex (HANDLE)
     int          fieldDC;        // +0xdc  not touched by any known body

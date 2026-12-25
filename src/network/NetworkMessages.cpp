@@ -2,7 +2,7 @@
 // 0x004f2fb0..0x004f490b, between its own start-up code and that of the next one at 0x004f4910. Names [inferred].
 #include <windows.h>
 #include <dplay8.h>
-#include <mmsystem.h>     // timeGetTime
+#include "PlatformTime.h"
 #include <dplobby8.h>
 #include "MemorySystem.h"
 #include "PS2Network.h"   // NetworkManager / gpNetworkManager
@@ -428,7 +428,7 @@ void cNetMsgStatus::Cancel(IDirectPlay8Peer *peer)
 void cNetMsgStatus::Start(unsigned short msgId)
 {
     id = msgId;
-    startTime = timeGetTime();
+    startTime = PlatformMilliseconds();
     status = 1;
 }
 
@@ -539,7 +539,7 @@ void cNetMsgStatusTable::FreeEntry(unsigned short msgId)
 // Forget the oldest messages while the table is more than three quarters full. (OG 0x004f3dd0)
 void cNetMsgStatusTable::Expire()
 {
-    unsigned long now = timeGetTime();
+    unsigned long now = PlatformMilliseconds();
     while (guard == 1)
         ;
     guard = 1;
