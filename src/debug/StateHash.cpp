@@ -66,8 +66,22 @@ static char *&PicturesLeft()
     return next;
 }
 
+static int sMoviePicture;       // the number of the picture that is shown next, if it is to be saved
+
+void StateHash_MoviePicture(int number)
+{
+    static const int wanted = CmdLine_HasArg("/moviepicture") ? CmdLine_GetArgInt("/moviepicture") : 0;
+    sMoviePicture = number == wanted ? number : 0;
+}
+
 int StateHash_PictureDue(char name[32])
 {
+    if (sMoviePicture) {
+        static int movie = 0;
+        snprintf(name, 32, "movie_%d.bmp", ++movie);
+        sMoviePicture = 0;
+        return 1;
+    }
     char *&next = PicturesLeft();
     if (*next == 0 || !sRacing || sStep < strtoul(next, 0, 10))
         return 0;

@@ -211,6 +211,7 @@ set(LR2_SOURCES
     src/lighting/Lights.cpp
     src/lighting/PS2Lighting.cpp
     src/render/ScreenshotDirectX8.cpp
+    src/render/MovieDirectX8.cpp
     src/textures/Textures.cpp
     src/laptimer/LapTimer.cpp
     src/nvr/NVRsystem.cpp
@@ -310,6 +311,6 @@ if(NOT LR2_DIRECTX)
     list(REMOVE_ITEM LR2_SOURCES
         src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
         src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp src/render/OverlayRenderer.cpp
-        src/render/ScreenshotDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp
+        src/render/ScreenshotDirectX8.cpp src/render/MovieDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp
         src/network/NetworkMessages.cpp)
 endif()

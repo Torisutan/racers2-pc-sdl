@@ -204,7 +204,10 @@ struct cRenderer {
     virtual void SwitchLight(int light, int on) = 0;
     virtual void SetAmbientLight(const struct sColour &colour) = 0;
     virtual void SaveScreenshot() {}      // F10: saves the picture in the folder for photos (Screenshot.h)
-    virtual void BeginMovie() {}          // before a movie takes over the screen
+    // A movie takes over the screen. 0 = this renderer shows none, the movie is skipped.
+    virtual int  BeginMovie(int /*width*/, int /*height*/) { return 0; }
+    virtual void ShowMoviePicture(const struct sMoviePicture &/*picture*/) {}       // over the whole screen, at once (MovieFile.h)
+    virtual void EndMovie() {}
     virtual ~cRenderer() = default;
     // 0x004be460 (PS2 ConvertHSVToBGR__9cRendererFiii) -- 10-bit fixed-point HSV -> packed BGRA.
     cBGRA ConvertHSVToBGR(int h, int s, int v);

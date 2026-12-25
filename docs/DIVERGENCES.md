@@ -12,7 +12,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 |---|---|---|---|
 | CD check | Asked for the disc at the start, before races and on the way back; refused to run straight from the disc | Removed | no |
 | Folder of movies and music | Read from the registry (`moviespath`) | The game's folder | no |
-| Movies | Played with DirectShow | Skipped for now (plan: step 7) | no |
+| Movies | Played with DirectShow; the picture always one behind; the window does not react meanwhile; Escape also counts while another program has the focus | Decoded by the port; the window can be moved and closed; Escape only with the focus. Skipped with `/renderer none`, `/demo` and `/nomovies` | no |
 | Window without the focus | Draws nothing | Is drawn; full screen as in retail | no |
 | Music and commentary files | Opened exclusively | Opened for shared reading | no |
 | Clock | The CPU's cycle counter, measured against the system clock for a quarter of a second at the start | The system's clock | no |
@@ -69,7 +69,7 @@ the terrain's grids (0x004c95b0).
 
 ## Added
 
-Command line: `/renderer NAME` (`directx8`, or `none`, which draws nothing and opens no window), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/seed N` (the same random numbers
+Command line: `/renderer NAME` (`directx8`, or `none`, which draws nothing and opens no window), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as

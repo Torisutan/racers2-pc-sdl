@@ -313,7 +313,9 @@ struct cPS2Renderer : cRenderer {
     virtual void SwitchLight(int light, int on);
     virtual void SetAmbientLight(const sColour &colour) { SetAmbientColour(colour); }
     virtual void SaveScreenshot();
-    virtual void BeginMovie() { PrepareMovieTexture(-1); }
+    virtual int  BeginMovie(int width, int height);
+    virtual void ShowMoviePicture(const struct sMoviePicture &picture);
+    virtual void EndMovie();
 
     // ---- non-virtual PC/DX8 members reached directly on gMDRenderer ----
     // 0x004aec70 -- 1 when the device can multitexture: D3DCAPS8 (@+0x820 -> caps) DevCaps lacks 0x4000

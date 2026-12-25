@@ -105,8 +105,6 @@ void cVideoInterface::PlayVideo(const sFileName &name, int notFirst)
         gpRenderer->DisplayBackSurface();
     }
 
-    gpRenderer->BeginMovie();
-
     cMemorySystem::GetMemorySys()->ReadAllMemory();
     cMemorySystem::GetMemorySys()->engineShutdown = 1;
     PlayMovieFile(name, notFirst);
