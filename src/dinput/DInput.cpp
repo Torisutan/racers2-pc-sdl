@@ -9,6 +9,7 @@
 // The devices are in their own .objs: DInputMouse.cpp, DInputKeyboard.cpp, DInputController.cpp.
 
 #include "DirectInput.h"
+#include "CmdLine.h"
 #include "WindowsInfo.h"
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "InputManager.h"   // g_inputManager @0x00549e80 (the shared singleton)
@@ -125,7 +126,8 @@ int cInputManager::Initialise()
     // shape that could NOT stay metric-neutral: __imp__SetActiveWindow@4 joins the 21 Win32 imports the
     // tree already carries unresolved (its sibling __imp__SetForegroundWindow@4 is one of them), which
     // is how imports are accounted here -- see docs/ai/imports.md.
-    SetActiveWindow(gWindowsInfo.hwnd);
+    if (!CmdLine_HasArg((char *)"/background"))
+        SetActiveWindow(gWindowsInfo.hwnd);
 
     IDirectInput8 **ppdi = &di;
     gInputLastHR = DirectInput8Create(gWindowsInfo.instance, 0x800,

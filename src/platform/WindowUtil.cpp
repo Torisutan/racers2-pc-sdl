@@ -100,9 +100,14 @@ int OpenMainWindow(int unused, int x, int y, int width, int height, int fullScre
         view = hwnd;
     }
     ShowWindow(hwnd, SW_HIDE);
-    SetForegroundWindow(hwnd);
-    SetFocus(hwnd);
-    ShowWindow(hwnd, SW_SHOWNORMAL);
+    if (CmdLine_HasArg((char *)"/background")) {   // port: for tests while somebody works at the computer
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+    } else {
+        SetForegroundWindow(hwnd);
+        SetFocus(hwnd);
+        ShowWindow(hwnd, SW_SHOWNORMAL);
+    }
     Window_ResizeClient(hwnd);
     gWindowsInfo.hwnd = hwnd;
     gWindowsInfo.viewHwnd = view;

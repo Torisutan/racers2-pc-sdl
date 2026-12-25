@@ -141,3 +141,33 @@ void SaveScreenshot()
             surface->Release();
     }
 }
+
+// Writes the finished picture as a bitmap, also if the window is covered. Not in the original, which copies the screen.
+void SaveBackBuffer(const char *name)
+{
+    IDirect3DSurface8 *back = 0, *copy = 0;
+    D3DSURFACE_DESC desc;
+    D3DLOCKED_RECT locked;
+    if (FAILED(gMDRenderer.pDevice->GetBackBuffer(0, D3DBACKBUFFER_TYPE_MONO, &back)))
+        return;
+    back->GetDesc(&desc);
+    if ((desc.Format == D3DFMT_X8R8G8B8 || desc.Format == D3DFMT_A8R8G8B8)
+        && SUCCEEDED(gMDRenderer.pDevice->CreateImageSurface(desc.Width, desc.Height, desc.Format, &copy))
+        && SUCCEEDED(gMDRenderer.pDevice->CopyRects(back, 0, 0, copy, 0)) && SUCCEEDED(copy->LockRect(&locked, 0, D3DLOCK_READONLY))) {
+        FILE *file = fopen(name, "wb");
+        if (file) {
+            BITMAPINFOHEADER info = { sizeof(info), (LONG)desc.Width, -(LONG)desc.Height, 1, 32, BI_RGB };
+            BITMAPFILEHEADER header = { 0x4d42, 0, 0, 0, sizeof(header) + sizeof(info) };
+            header.bfSize = header.bfOffBits + desc.Width * desc.Height * 4;
+            fwrite(&header, sizeof(header), 1, file);
+            fwrite(&info, sizeof(info), 1, file);
+            for (unsigned int y = 0; y < desc.Height; y++)
+                fwrite((char *)locked.pBits + y * locked.Pitch, desc.Width * 4, 1, file);
+            fclose(file);
+        }
+        copy->UnlockRect();
+    }
+    if (copy)
+        copy->Release();
+    back->Release();
+}

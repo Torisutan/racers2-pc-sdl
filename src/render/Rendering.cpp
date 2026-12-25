@@ -43,6 +43,8 @@
 // ============================================================================================
 
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
+#include "StateHash.h"
+void SaveBackBuffer(const char *name);   // Screenshot.cpp
 #include "WindowsInfo.h"
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "FMemclear.h" // fmemclear -- the zero-fill twin (GetScreenResolution)
@@ -947,6 +949,9 @@ int cPS2Renderer::DisplayBackSurface()
 {
     int i;
 
+    char picture[32];
+    if (StateHash_PictureDue(picture))
+        SaveBackBuffer(picture);
     pDevice->Present(0, 0, 0, 0);
     for (i = 0; i < 8; i++)
         samplerDirty[i] = 0x12345678;

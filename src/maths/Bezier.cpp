@@ -1,34 +1,50 @@
 #include "MathsConstants.h"
 #include "Maths.h"   // Vector
-#include <float.h>
+#include "FPUControl.h"
 #include <math.h>   // pow (VC6 _CIpow 0x0051b2a0)
+
+// The logarithm to base 2 and 2^x - 1 (for |x| <= 0.5) out of additions, multiplications and divisions only, which give the same
+// result everywhere. Those of the C libraries differ in the last bits from system to system.
+static const double LN2 = 0.69314718055994530942;
+
+static double Log2(double x)
+{
+    int exponent;
+    double m = frexp(x, &exponent);
+    if (m < 0.70710678118654752440) {
+        m *= 2.0;
+        exponent--;
+    }
+    double s = (m - 1.0) / (m + 1.0);   // |s| < 0.172
+    double s2 = s * s;
+    double sum = 0.0;
+    for (int n = 23; n >= 1; n -= 2)
+        sum = sum * s2 + 1.0 / n;
+    return exponent + 2.0 * s * sum / LN2;
+}
+
+static double Exp2Minus1(double x)
+{
+    x *= LN2;
+    double sum = 1.0;
+    for (int n = 15; n >= 2; n--)
+        sum = 1.0 + sum * x / n;
+    return sum * x;
+}
 
 // pow as the original computes it: Visual C++ 6 uses the logarithm and power instructions of the FPU, and the game has the
 // FPU round every sum to 24 bits, also the two inside pow.
-static float DoublePow(double base, int exponent)
+float FpuPow(double base, int exponent)
 {
+    cDoublePrecision precision;
     if (exponent == 0)
         return 1.0f;
     if (base == 0.0)
         return 0.0f;
-    double logarithm = exponent * log2(base);
+    double logarithm = exponent * Log2(base);
     double whole = nearbyint(logarithm);
     float fraction = (float)(logarithm - whole);
-    return (float)ldexp((float)(expm1(fraction * 0.69314718055994530942) + 1.0), (int)whole);
-}
-
-float FpuPow(double base, int exponent)
-{
-#ifdef _M_IX86
-    unsigned before, now;   // main.cpp has the FPU round to float; this needs doubles
-    __control87_2(0, 0, &before, 0);
-    __control87_2(_PC_53, _MCW_PC, &now, 0);
-    float result = DoublePow(base, exponent);
-    __control87_2(before, _MCW_PC, &now, 0);
-    return result;
-#else
-    return DoublePow(base, exponent);
-#endif
+    return (float)ldexp((float)(Exp2Minus1(fraction) + 1.0), (int)whole);
 }
 
 // 0x0050d860  Factorial(int)  (Bezier.cpp)

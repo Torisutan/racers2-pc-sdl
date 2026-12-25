@@ -1,0 +1,120 @@
+// StateHash.cpp -- a hash of the game's state after every physics step. Not in the original.
+//
+// It takes whole 32-bit values and not bytes, so it is the same on big-endian machines. 0 and -0 count as the same, as do all NaNs.
+#include "StateHash.h"
+#include "CmdLine.h"
+#include "MobilePhysics.h"
+#include "Object.h"
+#include "ObjectList.h"
+#include "Random.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static uint32_t sHash;
+static unsigned int sStep;
+static int sRacing;
+
+static void Add(uint32_t value)
+{
+    for (int shift = 0; shift < 32; shift += 8)
+        sHash = (sHash ^ ((value >> shift) & 0xff)) * 16777619u;   // FNV-1a
+}
+
+static void Add(const float *values, int count)
+{
+    for (int i = 0; i < count; i++) {
+        uint32_t bits;
+        memcpy(&bits, &values[i], 4);
+        if ((bits & 0x7fffffff) == 0)
+            bits = 0;
+        else if ((bits & 0x7fffffff) > 0x7f800000)
+            bits = 0x7fc00000;
+        Add(bits);
+    }
+}
+
+static void Add(const Vector &v) { Add(&v.x, 3); }
+
+static void AddMobile(const cMobilePhysics &body)
+{
+    const Quaternion &q = body.quat;
+    float w = q.w;
+    Add(body.pos), Add((const Vector &)q), Add(&w, 1);
+    Add(body.m_linMomentum), Add(body.m_angMomentum);
+}
+
+int StateHash_GetSeed(unsigned int &seed)
+{
+    static int given = CmdLine_HasArg((char *)"/seed");
+    if (given)
+        seed = (unsigned int)CmdLine_GetArgInt((char *)"/seed");
+    return given;
+}
+
+int StateHash_PictureDue(char name[32])
+{
+    static char list[200];
+    static char *next = 0;
+    if (next == 0) {
+        next = list;
+        if (CmdLine_HasArg((char *)"/pictures"))
+            CmdLine_GetArgValue((char *)"/pictures", list, sizeof(list));
+    }
+    if (*next == 0 || !sRacing || sStep < strtoul(next, 0, 10))
+        return 0;
+    snprintf(name, 32, "picture_%lu.bmp", strtoul(next, &next, 10));
+    if (*next)
+        next++;   // the comma
+    return 1;
+}
+
+void StateHash_Step(unsigned int step)
+{
+    sStep = step;
+    sRacing = cRandomWrapper::GetRandomWrapper()->m_randomEnabled;   // on only while a track runs
+    static FILE *file = 0;
+    static int state = 0, steps = 0;   // state: 0 not looked up yet, 1 on, 2 off
+    if (state == 0) {
+        char name[260];
+        state = 2;
+        if (CmdLine_HasArg((char *)"/statehash") && CmdLine_GetArgValue((char *)"/statehash", name, sizeof(name))) {
+            file = fopen(name, "w");
+            if (file)
+                state = 1;
+        }
+        steps = CmdLine_HasArg((char *)"/steps") ? CmdLine_GetArgInt((char *)"/steps") : 0;
+    }
+    if (state != 1)
+        return;
+
+    sHash = 2166136261u;
+    static int detail = CmdLine_HasArg((char *)"/detail") ? CmdLine_GetArgInt((char *)"/detail") : 0;   // each body for the first N steps
+    int bodies = 0;
+    for (unsigned int i = 0; i < cObjectList::NumPhysicalObjects; i++) {
+        const cAtomPhysics *physics = cObjectList::MainpPhysicalList[i]->m_physics;
+        // A driver's head follows the animation of the body, which is only calculated again after the body was drawn. So it
+        // depends on the frame rate. Nothing in the race depends on it.
+        if (physics && physics->IsMobile(0) && strcmp(cObjectList::MainpPhysicalList[i]->m_objName.d, "MiniFigHead") != 0) {
+            const cMobilePhysics &body = *(const cMobilePhysics *)physics;
+            AddMobile(body);
+            if ((int)step < detail) {
+                const cObject &object = *cObjectList::MainpPhysicalList[i];
+                fprintf(file, "  %u %d %s type %d flags %x quat %.9g %.9g %.9g %.9g pos %.9g %.9g %.9g mom %.9g %.9g %.9g ang %.9g %.9g %.9g\n", step, bodies,
+                        object.m_objName.d, object.m_objType, object.m_State.m_flags, ((const Vector &)body.quat).x, ((const Vector &)body.quat).y, ((const Vector &)body.quat).z, body.quat.w, body.pos.x, body.pos.y, body.pos.z,
+                        body.m_linMomentum.x, body.m_linMomentum.y, body.m_linMomentum.z,
+                        body.m_angMomentum.x, body.m_angMomentum.y, body.m_angMomentum.z);
+            }
+            bodies++;
+        }
+    }
+    const cRandomWrapper &random = *cRandomWrapper::GetRandomWrapper();
+    Add(random.a0.m_state), Add(random.b0.m_state);
+    fprintf(file, "%u %d %08x %08x\n", step, bodies, sHash, random.a0.m_state);
+    fflush(file);
+    if (steps && sRacing && (int)step >= steps) {
+        fclose(file);
+        _Exit(0);
+    }
+}

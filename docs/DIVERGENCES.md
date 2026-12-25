@@ -1,0 +1,48 @@
+# Differences from the retail game
+
+Everything in which this port behaves differently from the PC release of 2001. Every change that a player could notice, or that
+could change a result, gets a line here in the same commit. Fixed bugs are described in [BUGS.md](BUGS.md); problems of the decomp
+that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
+
+"Affects the race" means: with the same input a race can turn out differently than in retail.
+
+## Behaviour
+
+| What | Retail | Port | Affects the race |
+|---|---|---|---|
+| CD check | Asked for the disc at the start, before races and on the way back; refused to run straight from the disc | Removed | no |
+| Folder of movies and music | Read from the registry (`moviespath`) | The game's folder | no |
+| Movies | Played with DirectShow | Skipped for now (plan: step 7) | no |
+| Window without the focus | Draws nothing | Is drawn; full screen as in retail | no |
+| Music and commentary files | Opened exclusively | Opened for shared reading | no |
+| Crash | Message only | Also writes `crash.txt` with the call stack | no |
+
+## Fixed bugs of the original
+
+| What | Function | Affects the race |
+|---|---|---|
+| Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
+| Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
+| Unset size in rays against flat collision trees | `ScAABBtreeRayIntersection.cpp` | yes, in that case; as above |
+
+## Calculations
+
+The aim is the same result bit for bit; `tools/retailtest` and `tools/mathtest` check it. Known exceptions:
+
+| What | Difference | Affects the race |
+|---|---|---|
+| 0 and -0, kinds of NaN | Not told apart by the tests | no case known |
+| Very large and very small numbers | The FPU keeps a larger range between two steps than a float has. Seen in `Quaternion_CreateReorientationQuat` and `Matrix_CreateReorientationMatrix` (59 and 67 of 20000 extreme values, none of the ordinary ones) | no case known |
+| `sin`, `cos` and so on | From the compiler's library instead of the FPU. The same after rounding to float in all tests; to be replaced by own functions | no case known |
+| Triangle number of a contact | Not always set in either version, never read, left out of the test | no |
+
+Not tested against retail: everything the tests do not name, among them AI, weapons, placing bricks (0x0043eb90) and building
+the terrain's grids (0x004c95b0).
+
+## Added
+
+Command line: `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/seed N` (the same random numbers
+on every track; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
+for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
+physics step), `/pictures 300,600` (saves the picture after so many steps as
+`picture_N.bmp`), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps).

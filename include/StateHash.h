@@ -1,0 +1,12 @@
+#ifndef LR2_STATEHASH_H
+#define LR2_STATEHASH_H
+
+// A hash of the game's state after every physics step, to compare two runs or two builds ("/statehash FILE").
+// "/seed N" gives each track the same random numbers, "/steps N" ends the game after N steps of a race, "/detail N" lists each body
+// for the first N steps.
+
+void StateHash_Step(unsigned int step);             // after the objects have moved
+int  StateHash_PictureDue(char name[32]);            // before a picture is shown: 1 if it is to be saved ("/pictures 300,600")
+int  StateHash_GetSeed(unsigned int &seed);         // 0 without "/seed"
+
+#endif // LR2_STATEHASH_H

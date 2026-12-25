@@ -11,6 +11,7 @@
 // until 2026-07-30; they are now symbols (DInputGuids.cpp, DInputFormats.cpp).
 
 #include "DirectInput.h"
+#include "CmdLine.h"
 #include "WindowsInfo.h"
 
 #include "FMemset.h"   // fmemset -- the engine's fast fill
@@ -105,7 +106,8 @@ int cGameController::Init(const DIDEVICEINSTANCEA *lpddi)
 {
     IDirectInputDevice8 *localDev;
 
-    SetForegroundWindow(gWindowsInfo.hwnd);
+    if (!CmdLine_HasArg((char *)"/background"))
+        SetForegroundWindow(gWindowsInfo.hwnd);
     if (m_initialised != 0)
         Shutdown();
     type = 3;
@@ -224,7 +226,8 @@ cGameController::cGameController()
 // OG 0x004ed850
 void cGameController::Shutdown()
 {
-    SetForegroundWindow(gWindowsInfo.hwnd);
+    if (!CmdLine_HasArg((char *)"/background"))
+        SetForegroundWindow(gWindowsInfo.hwnd);
     Acquire();
     ReleaseEffects();
     SetAutoCentre(1);

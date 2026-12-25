@@ -9,6 +9,7 @@ set(LR2_SOURCES
     src/uniqueblocks/UniqueModifier.cpp
     src/crt/VectorCtorIterator.cpp
     src/battle/BattleControl.cpp
+    src/debug/StateHash.cpp
     src/demo/DemoMode.cpp
     src/gamecontrol/GameControl.cpp
     src/gamedata/GameData.cpp

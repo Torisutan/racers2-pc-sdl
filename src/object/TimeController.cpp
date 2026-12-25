@@ -14,6 +14,7 @@
 #include "GameControl.h"
 #include "Application.h"     // cApplication::GetApp / IsEditor
 #include "MobilePhysics.h"   // cAtomPhysics::PhysicsFPS
+#include "CmdLine.h"
 #include "Pause.h"           // g_pauseMode
 
 // cGameLoopTimeController::UpdateNewFrame(float&)  (OG 0x004a3840, 0x1d4; PS2 0x00216f60) -- 1 while another physics step is
@@ -41,6 +42,13 @@ int cGameLoopTimeController::UpdateNewFrame(float &delta)
         FirstTime = 0;
         delta = 0.0f;
         return 1;
+    }
+    static int fast = CmdLine_HasArg((char *)"/fast") ? CmdLine_GetArgInt((char *)"/fast") : 0;   // port: steps per picture, whatever the time
+    if (fast > 0) {
+        static int steps = 0;
+        delta = 0.0f;
+        steps = steps < fast ? steps + 1 : 0;
+        return steps != 0;
     }
     m_f0 = m_f4 / cAtomPhysics::PhysicsFPS;
     m_f1 = m_f4 % cAtomPhysics::PhysicsFPS * 1000000 / cAtomPhysics::PhysicsFPS;

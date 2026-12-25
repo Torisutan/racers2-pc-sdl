@@ -22,8 +22,17 @@ cmake --build --preset windows-x86
 
 Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window.
 
+Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
+
 ## Status
 
 - Movies are skipped (the original played them with DirectShow).
-- Next: a test harness that compares the port with the original, then SDL3 for window, input and sound, an OpenGL 3.3 renderer,
-  64-bit and Linux, new network code.
+- Next: a thin platform layer (window, time, threads, files, settings) with SDL3 behind it, then 64-bit and Linux as the first
+  milestone. After that sound, input, an OpenGL 3.3 renderer and new network code. Other systems (macOS, aarch64, Wii, PSP) come last.
+
+## Tests
+
+- `tools/mathtest`: maths functions against the original source built with Visual C++ 6
+- `tools/retailtest`: collision and physics against the code in the retail exe
+- Whole races: `tools/run.ps1` with `-Steps 300,1000 -GameArgs /windowed,/demo,0,/seed,5,/fast,10,/statehash,a.txt` runs a demo race in
+  the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step

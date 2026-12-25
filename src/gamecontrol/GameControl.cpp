@@ -1,6 +1,7 @@
 // Game Control.cpp — cGameManager (PC reconstruction). PS2 oracle: Game Control.cpp / cGameManager.
 // See include/GameControl.h for layout/anchors. Backend: TBD (sweep the batch).
 
+#include "StateHash.h"
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
 #include "CmdLine.h"          // CmdLine_HasArg
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
@@ -938,6 +939,11 @@ void cGameManager::LoadTrack()
     cRandomWrapper *random = cRandomWrapper::GetRandomWrapper();
     random->SetNetSeed(0, random->a0.m_state);
     random->SetNetSeed(1, random->b0.m_state);
+    unsigned int seed;
+    if (StateHash_GetSeed(seed)) {
+        random->SetNetSeed(0, seed);
+        random->SetNetSeed(1, seed);
+    }
     random->m_randomEnabled = 0;
 
     if (m_gameMode == 4) {

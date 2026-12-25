@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCES = ["src/maths/Maths.cpp", "src/maths/Bezier.cpp", "src/maths/IntSqrt.cpp", "src/collision/CollisionPhysics.cpp"]
+PORT_SOURCES = SOURCES + ["src/platform/FPUControl.cpp"]
 
 
 def run(cmd, cwd, env=None):
@@ -53,8 +54,8 @@ def link(exe, work, env=None):
 def build_port(a, work):
     vswhere = os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe")
     vs = subprocess.check_output([vswhere, "-latest", "-property", "installationPath"], text=True).strip()
-    src = " ".join('"%s"' % os.path.join(ROOT, s) for s in SOURCES + ["tools/mathtest/mathtest.cpp"])
-    objs = " ".join(os.path.splitext(os.path.basename(s))[0] + ".obj" for s in SOURCES) + " mathtest.obj"
+    src = " ".join('"%s"' % os.path.join(ROOT, s) for s in PORT_SOURCES + ["tools/mathtest/mathtest.cpp"])
+    objs = " ".join(os.path.splitext(os.path.basename(s))[0] + ".obj" for s in PORT_SOURCES) + " mathtest.obj"
     bat = os.path.join(work, "build.cmd")
     with open(bat, "w") as f:
         f.write('@echo off\ncall "%s\\VC\\Auxiliary\\Build\\vcvarsall.bat" %s >nul 2>&1\n' % (vs, a.arch))

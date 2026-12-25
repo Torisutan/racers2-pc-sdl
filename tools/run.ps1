@@ -1,6 +1,9 @@
-# Starts a game exe in its folder, takes pictures of its window and ends it.
+# Starts a game exe in its folder, takes pictures and ends it.
+# -Steps 300,600: racers2.exe saves the pictures itself after so many physics steps of a race and ends after the last one. The window
+# stays behind the others, without the focus, so that one can go on working.
+# -Shots 5,12: after so many seconds from the screen, for the original exe. This puts the window in front.
 #   pwsh tools/run.ps1 -Exe build/play/racers2.exe -Shots 5,12 -Out build/shots [-GameArgs "/windowed","/width","800"]
-param([string]$Exe, [string]$Shots = "10", [string]$Out = "build/shots", [string[]]$GameArgs = @("/windowed"))
+param([string]$Exe, [string]$Shots = "", [string]$Steps = "", [string]$Out = "build/shots", [string[]]$GameArgs = @("/windowed"))
 Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -17,6 +20,22 @@ public static class Win {
 [void][Win]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force $Out | Out-Null
 $path = (Resolve-Path $Exe).Path
+(Get-Process -Id $PID).PriorityClass = "BelowNormal"      # the game inherits it
+if ($Steps) {
+    $folder = Split-Path $path
+    Remove-Item "$folder/picture_*.bmp"
+    if ($GameArgs -notcontains "/steps") { $GameArgs += "/steps", (10 + [int]($Steps -split ",")[-1]) }
+    if ($GameArgs -notcontains "/statehash") { $GameArgs += "/statehash", "state.txt" }
+    $p = Start-Process $path -ArgumentList ($GameArgs + "/background", "/pictures", $Steps) -WorkingDirectory $folder -PassThru
+    [void]$p.Handle
+    if ($p.WaitForExit(100000)) { "ended, exit code 0x{0:x8}" -f $p.ExitCode } else { $p.Kill(); "stopped after 100 s" }
+    foreach ($file in Get-ChildItem "$folder/picture_*.bmp") {
+        $b = [Drawing.Image]::FromFile($file.FullName)
+        $b.Save((Join-Path (Resolve-Path $Out) "$($file.BaseName).png"), [Drawing.Imaging.ImageFormat]::Png)
+        "$($file.BaseName).png $($b.Width)x$($b.Height)"; $b.Dispose()
+    }
+    exit $p.ExitCode
+}
 $p = Start-Process $path -ArgumentList $GameArgs -WorkingDirectory (Split-Path $path) -PassThru
 [void]$p.Handle      # keeps the exit code readable
 $clock = [Diagnostics.Stopwatch]::StartNew()

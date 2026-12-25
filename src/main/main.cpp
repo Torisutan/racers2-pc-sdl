@@ -2,7 +2,6 @@
 // Its .obj is 0x004c2fc0..0x004c343f: opened by its start-up code, closed by that of Fonts.cpp, and it holds main
 // (0x004c3040, LR2.MAP main.cpp).
 #define _WIN32_DCOM             // CoInitializeEx
-#include <float.h>
 #include "WindowsInfo.h"
 #include <mmsystem.h>
 #include "MathsConstants.h"
@@ -32,23 +31,11 @@ LRESULT CALLBACK WindowProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
 
 // The program's entry point; PS2 main.cpp's main. A second copy only brings the window of the first one to the
 // front. F10 saves a photo of the screen. (OG 0x004c3040)
-// The physics must round every step to float, as the original did and as 64-bit builds do. A 32-bit compiler still uses the FPU
-// for some functions that return a float, whatever its options, and does not round there. So the FPU has to, as in the original
-// (there Direct3D 8 set it). Set again in the main loop, because drivers change it.
-static void RoundToFloat()
-{
-#ifdef _M_IX86
-    unsigned now;
-    __control87_2(_PC_24, _MCW_PC, &now, 0);
-#endif
-}
-
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR commandLine, int show)
 {
     if (CreateMutex(0, 0, MAIN_WINDOW_CLASS) != 0 && (GetLastError() != ERROR_ALREADY_EXISTS || strstr(commandLine, "/multi") != 0)) {
         SetUnhandledExceptionFilter(ExceptionFilter);
         CoInitializeEx(0, 0);
-        RoundToFloat();
         cMemorySystem::GetMemorySys();
         if (cMemorySystem::MemorySystemOK == 0)
             return 0;
@@ -73,7 +60,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR command
         PeekMessage(&message, 0, 0, 0, PM_NOREMOVE);
         gWindowsInfo.running = 1;
         while (message.message != WM_QUIT) {
-            RoundToFloat();
             int received;
             if (cApplication::GetApp()->DoNotWaitForWindowsMessages())
                 received = PeekMessage(&message, 0, 0, 0, PM_REMOVE);
