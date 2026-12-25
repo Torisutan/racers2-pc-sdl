@@ -6,6 +6,7 @@
 // .wav file as background music. The player is PC-only; its names are [inferred].
 
 #include <windows.h>
+#include <atomic>
 
 #include "SoundEffect.h"      // cSoundEffect
 #include "String24.h"         // cPS2SoundEffect's two name members
@@ -58,8 +59,7 @@ public:
     int  Pause(int pause);                                                // 0x004f1900
     void ChangeFile(const char *path);                                    // 0x004f1d10
 
-    static DWORD WINAPI WorkerThread(void *music);                        // 0x004f1320
-    static DWORD WINAPI RunWorker(cStreamingMusic *music, void *unused);  // 0x004f1340
+    static void WorkerThread(void *music);                                // 0x004f1320, 0x004f1340
 
     HANDLE               m_file;               // +0x00
     HANDLE               m_extraFile;          // +0x04  closed with the file, never opened here
@@ -80,13 +80,13 @@ public:
     IDirectSoundBuffer  *m_buffer;             // +0x70
     unsigned int         m_bufferSize;         // +0x74
     unsigned int         m_chunkSize;          // +0x78
-    long                 m_pendingChunks;      // +0x7c  FillBuffer reads it with a plain load beside its address (0x004f1a80)
-    HANDLE               m_workerEvent;        // +0x80
-    HANDLE               m_workerThread;       // +0x84
-    DWORD                m_workerThreadId;     // +0x88
+    std::atomic<int>     m_pendingChunks;      // +0x7c
+    HANDLE               m_workerEvent;        // +0x80  set by DirectSound
+    struct cPlatformThread *m_workerThread;    // +0x84
+    std::atomic<int>     m_workerQuit;         // +0x88  in the original the thread's number
     unsigned int         m_playCursor;         // +0x8c
-    volatile long        m_workerState;        // +0x90  shared with the worker; 1 keeps the worker out of the buffer
-    volatile int         m_playing;            // +0x94  read by the worker
+    std::atomic<int>     m_workerState;        // +0x90  shared with the worker; 1 keeps the worker out of the buffer
+    std::atomic<int>     m_playing;            // +0x94  read by the worker
     volatile int         m_wasPlaying;         // +0x98
     int                  m_loop;               // +0x9c
     int                  m_blockHeaderSize;    // +0xa0

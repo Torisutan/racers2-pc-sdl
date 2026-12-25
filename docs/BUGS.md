@@ -15,11 +15,11 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   the size of the whole box.
 - **A window that is not in front draws nothing**, although the race goes on: `cPS2Renderer::BeginRendering` (0x004dd130) checks
   for the foreground window. Now only in full screen.
+- **All copies of the game share one lock for the input**, the named mutex `ATDControlInterfacePollMutex` (0x004b94c0), so a
+  second copy (`/multi`) holds up the first. Each copy now has its own.
 
 ## Open
 
 - **A crash while the dinosaur world loads, seen once** (`/demo 2`, about 8 s after the start, with a second copy running): access
   violation in a string function of the C library, caller unknown. It may be the port's, the decomp's or the original's.
   The game now writes `crash.txt` with the call stack.
-- **All copies of the game share one named mutex** for the input (`ATDControlInterfacePollMutex`). To be solved with the
-  SDL input.

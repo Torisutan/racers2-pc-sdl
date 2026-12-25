@@ -7,36 +7,21 @@
 #include <stdlib.h>
 #include <string.h>
 #include "CommentaryStream.h"
+#include "PlatformThread.h"
+#include "PlatformTime.h"
 #include "MathsConstants.h"     // TWOPI: this compiland's copy is 0x006e4808
 
-// OG 0x004f1320
-DWORD WINAPI cStreamingMusic::WorkerThread(void *music)
+// Refills the buffer each time DirectSound signals, until the music is deleted. (OG 0x004f1320, 0x004f1340)
+void cStreamingMusic::WorkerThread(void *data)
 {
-    if (music)
-        return RunWorker((cStreamingMusic *)music, music);
-    return 0;
-}
-
-// Refills the buffer each time DirectSound signals, until a WM_QUIT comes in. (OG 0x004f1340)
-DWORD WINAPI cStreamingMusic::RunWorker(cStreamingMusic *music, void *unused)
-{
-    MSG msg;
-    int quit = 0;
-    do {
-        switch (MsgWaitForMultipleObjects(1, &music->m_workerEvent, FALSE, INFINITE, QS_ALLEVENTS)) {
-        case WAIT_OBJECT_0:
-            if (music->m_playing == 1)
-                music->FillBuffer(2);
-            break;
-        case WAIT_OBJECT_0 + 1:
-            while (PeekMessage(&msg, 0, 0, 0, PM_REMOVE)) {
-                if (msg.message == WM_QUIT)
-                    quit = 1;
-            }
-            break;
-        }
-    } while (quit == 0);
-    return 0;
+    cStreamingMusic *music = (cStreamingMusic *)data;
+    for (;;) {
+        WaitForSingleObject(music->m_workerEvent, INFINITE);
+        if (music->m_workerQuit)
+            return;
+        if (music->m_playing == 1)
+            music->FillBuffer(2);
+    }
 }
 
 // OG 0x004f13e0
@@ -53,8 +38,8 @@ cStreamingMusic::cStreamingMusic(const char *path, int loop, IDirectSound8 *devi
     m_workerThread = 0;
     m_workerState = 1;   // the worker stays out until OpenWaveFile has finished
     m_workerEvent = CreateEvent(0, FALSE, FALSE, 0);
-    m_workerThread = CreateThread(0, 0, WorkerThread, this, 0, &m_workerThreadId);
-    SetThreadPriority(m_workerThread, THREAD_PRIORITY_HIGHEST);
+    m_workerQuit = 0;
+    m_workerThread = PlatformStartThread(WorkerThread, this, "Music", PRIORITY_HIGH);
     OpenWaveFile(path, loop, device);
 }
 
@@ -63,9 +48,9 @@ cStreamingMusic::~cStreamingMusic()
 {
     CloseWaveFile();
     if (m_workerThread) {
-        PostThreadMessage(m_workerThreadId, WM_QUIT, 0, 0);
-        WaitForSingleObject(m_workerThread, INFINITE);
-        CloseHandle(m_workerThread);
+        m_workerQuit = 1;
+        SetEvent(m_workerEvent);
+        PlatformJoinThread(m_workerThread);
         m_workerThread = 0;
     }
     if (m_workerEvent) {
@@ -270,7 +255,7 @@ int cStreamingMusic::FillBuffer(int mode)
     DWORD size1;
     void *block2;
     DWORD size2;
-    if (InterlockedExchange((long *)&m_workerState, 1) == 0) {
+    if (m_workerState.exchange(1) == 0) {
         if (m_buffer && (m_playing == 1 || mode == 1)) {
             int size = 0;
             if (mode == 1) {
@@ -288,7 +273,7 @@ int cStreamingMusic::FillBuffer(int mode)
                 int chunks = (m_pendingChunks + 1) % 8;
                 size = m_chunkSize * chunks;
                 for (int i = 0; i < chunks - 1; i++)
-                    InterlockedDecrement(&m_pendingChunks);
+                    m_pendingChunks--;
             }
             if (size > 0) {
                 if (m_buffer->Lock(m_playCursor, size, &block1, &size1, &block2, &size2, 0) == DS_OK) {
@@ -307,11 +292,11 @@ int cStreamingMusic::FillBuffer(int mode)
                 }
             }
         }
-        InterlockedExchange((long *)&m_workerState, 0);
+        m_workerState = 0;
         return 1;
     }
     if (mode == 2)
-        InterlockedIncrement(&m_pendingChunks);
+        m_pendingChunks++;
     return 0;
 }
 
@@ -321,7 +306,7 @@ void cStreamingMusic::ReleasePlaybackBuffer()
     Stop();
     // Without a buffer there is nothing to wait for: a file that did not open leaves the state at 1 for ever.
     while (m_buffer && m_workerState == 1)
-        Sleep(0);
+        PlatformSleep(0);
     if (m_buffer) {
         m_buffer->Release();
         m_buffer = 0;

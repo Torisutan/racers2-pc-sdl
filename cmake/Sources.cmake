@@ -171,6 +171,7 @@ set(LR2_SOURCES
     src/dinput/DInput.cpp
     src/sound/SoundEngine.cpp
     src/network/Network.cpp
+    src/platform/sdl/Thread.cpp
     src/platform/sdl/Time.cpp
     src/timing/Timing.cpp
     src/overlay/Overlay.cpp
@@ -249,7 +250,6 @@ set(LR2_SOURCES
     src/sound/CommentaryStream.cpp
     src/network/NetworkMessages.cpp
     src/splines/SplineDefaults.cpp
-    src/timing/MultimediaTimer.cpp
     src/collision/ScInterfaceImplementation.cpp
     src/collision/ScPhysics.cpp
     src/partitioner/scPartitioner.cpp

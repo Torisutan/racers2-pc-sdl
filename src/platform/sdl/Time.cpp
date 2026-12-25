@@ -51,14 +51,14 @@ static int SDLCALL TimerThread(void *data)
 
 cPlatformTimer *PlatformStartTimer(void (*callback)(), unsigned int milliseconds)
 {
-    cPlatformTimer *timer = new cPlatformTimer;
+    cPlatformTimer *timer = (cPlatformTimer *)SDL_malloc(sizeof(cPlatformTimer));    // not the game's heap, see Thread.cpp
     timer->callback = callback;
     timer->milliseconds = milliseconds > 0 ? milliseconds : 1;
     timer->stop = SDL_CreateSemaphore(0);
     timer->thread = timer->stop ? SDL_CreateThread(TimerThread, "Timer", timer) : 0;
     if (timer->thread == 0) {
         SDL_DestroySemaphore(timer->stop);
-        delete timer;
+        SDL_free(timer);
         return 0;
     }
     return timer;
@@ -71,5 +71,5 @@ void PlatformStopTimer(cPlatformTimer *timer)
     SDL_SignalSemaphore(timer->stop);
     SDL_WaitThread(timer->thread, 0);
     SDL_DestroySemaphore(timer->stop);
-    delete timer;
+    SDL_free(timer);
 }

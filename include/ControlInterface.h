@@ -147,7 +147,7 @@ struct cControlInterface {
     void SetDigitalCharacteristics(int /*eAxisCentringType*/, float, float);  // LR2.MAP, unused; return type [inferred]
 };
 
-// The control interface of this machine (PS2 vtable 0x0039a6b8). On PC a multimedia timer polls the input devices behind a named mutex.
+// The control interface of this machine (PS2 vtable 0x0039a6b8). On PC a timer thread polls the input devices behind a lock.
 struct cPS2ControlInterface : public cControlInterface {
     virtual int  InitialiseThread();                        // 0x004b9500
     virtual void ShutdownThread();                          // 0x004b9560
@@ -156,7 +156,7 @@ struct cPS2ControlInterface : public cControlInterface {
 
     struct cPlatformTimer *m_pollEvent;    // +0xcc [inferred] the timer that polls
     int          fieldD0_D4[2];  // +0xd0  not touched by any known body
-    void        *m_pollMutex;    // +0xd8 [inferred] the poll mutex (HANDLE)
+    struct cPlatformLock *m_pollMutex;    // +0xd8 [inferred] held while polling
     int          fieldDC;        // +0xdc  not touched by any known body
 };
 LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0);   // the next object is 0x00679e28

@@ -27,6 +27,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
 | Unset size in rays against flat collision trees | `ScAABBtreeRayIntersection.cpp` | yes, in that case; as above |
+| All copies of the game share one lock for the input | `cPS2ControlInterface::LockControlInterface` 0x004b94c0 | no |
 
 ## Calculations
 

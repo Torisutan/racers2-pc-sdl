@@ -1,23 +1,24 @@
 // Control Interface.cpp -- the control interface instance and its thread hooks. PC 0x004b93b0-0x004b95bf. Backend: sp5.
 #include "MathsConstants.h"      // TWOPI: this compiland's copy is 0x00679e28
-#include "MultimediaTimer.h"     // gpMultimediaTimer
+#include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "ControlInterface.h"
 
 cPS2ControlInterface ControlInterface;                          // start-up code 0x004b93e0
 cControlInterface *g_controlInterface = &ControlInterface;
-static char PollMutexName[] = "ATDControlInterfacePollMutex";   // 0x0054a334, in .data [inferred name]
+// The original locked a named mutex, "ATDControlInterfacePollMutex", which all running copies of the game shared.
 
 // cPS2ControlInterface::LockControlInterface()  (OG 0x004b94c0, 0x13 bytes; PS2 0x002024f0) -- 0 while the poll runs.
 unsigned int cPS2ControlInterface::LockControlInterface()
 {
-    return (unsigned int)gpMultimediaTimer->LockNamedMutex(PollMutexName, 0);
+    return m_pollMutex != 0 && PlatformTryLock(m_pollMutex);
 }
 
 // cPS2ControlInterface::UnlockControlInterface(unsigned int)  (OG 0x004b94e0, 0x13 bytes; PS2 0x00202500)
 void cPS2ControlInterface::UnlockControlInterface(unsigned int lock)
 {
-    gpMultimediaTimer->UnlockNamedMutex((HANDLE *)&lock);
+    if (lock)
+        PlatformUnlock(m_pollMutex);
 }
 
 // [inferred name]  (OG 0x004b95b0, 0xf bytes) -- the timer event.
@@ -29,8 +30,7 @@ static void PollControlInterface()
 // cPS2ControlInterface::InitialiseThread()  (OG 0x004b9500, 0x5e bytes; PS2 0x00202510) -- poll once per input frame.
 int cPS2ControlInterface::InitialiseThread()
 {
-    InitialiseMultimediaTimer();
-    gpMultimediaTimer->CreateNamedMutex(PollMutexName, &m_pollMutex);
+    m_pollMutex = PlatformCreateLock();
     m_pollEvent = PlatformStartTimer(PollControlInterface, fieldC * 1000 / field8 - 5);
     PollInputDevices(1);
     return 1;
@@ -45,6 +45,6 @@ void cPS2ControlInterface::ShutdownThread()
     PlatformStopTimer(m_pollEvent);
     m_pollEvent = 0;
     UnlockControlInterface(lock);
-    gpMultimediaTimer->CloseNamedMutex(&m_pollMutex);
-    ShutdownMultimediaTimer();
+    PlatformDestroyLock(m_pollMutex);
+    m_pollMutex = 0;
 }
