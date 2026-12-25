@@ -11,6 +11,7 @@
 #include "InputDevice.h"
 #include "InputManager.h"
 #include "MovieFile.h"
+#include "MovieTextureRenderer.h"
 #include "Music.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
@@ -106,6 +107,36 @@ static void TestNewControllers()
         CHECK(g_controlInterface->controllers[i]->mapCount == (i == 0 ? 12 : 11));
     CHECK(WaitForButtons(controls, 2, 1));          // the keyboard still works
     g_controlInterface->ShutdownThread();
+}
+
+// A button of any controller ends a movie, once for each time it is pressed.
+static void TestMovieButtons()
+{
+    static cTestInput input;
+    cInputManager *before = g_inputManager;
+    g_inputManager = &input;
+    cMovieButtons buttons;
+    CHECK(!buttons.Pressed());                      // no controller
+    input.plugged[1] = true;
+    CHECK(!buttons.Pressed());
+    for (int button : { 0, 8 }) {
+        input.second.button = button;
+        CHECK(buttons.Pressed() && !buttons.Pressed());
+        input.second.button = -1;
+        CHECK(!buttons.Pressed());
+    }
+    input.second.button = 4;                        // back
+    CHECK(!buttons.Pressed());
+    input.keyboard.button = 0;
+    CHECK(!buttons.Pressed());
+    input.second.button = 0;                        // held down since before the movie
+    cMovieButtons next;
+    CHECK(!next.Pressed() && !next.Pressed());
+    input.second.button = -1;
+    CHECK(!next.Pressed());
+    input.second.button = 0;
+    CHECK(next.Pressed());
+    g_inputManager = before;
 }
 
 // The samples as one number. 32-bit Windows compared every sample with the readers of the original until these went with DirectSound (the
@@ -267,8 +298,10 @@ int main(int argc, char **argv)
         TestGameMusic();
     else if (argc > 1 && strcmp(argv[1], "/gamemovies") == 0)
         TestGameMovies();
-    else
+    else {
+        TestMovieButtons();
         TestNewControllers();
+    }
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);
     _Exit(failed);          // without the game's own shutdown

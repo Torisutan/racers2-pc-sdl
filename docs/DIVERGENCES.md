@@ -12,7 +12,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 |---|---|---|---|
 | CD check | Asked for the disc at the start, before races and on the way back; refused to run straight from the disc | Removed | no |
 | Folder of movies and music | Read from the registry (`moviespath`) | The game's folder | no |
-| Movies | Played with DirectShow; the picture always one behind; the window does not react meanwhile; Escape also counts while another program has the focus | Decoded by the port; the window can be moved and closed; Escape only with the focus. Skipped with `/renderer none`, `/demo` and `/nomovies` | no |
+| Movies | Played with DirectShow; the picture always one behind; the window does not react meanwhile; Escape also counts while another program has the focus | Decoded by the port; the window can be moved and closed; Escape only with the focus, and a button of a controller (yes or Start) does the same. Skipped with `/renderer none`, `/demo` and `/nomovies` | no |
 | Window without the focus | Draws nothing | Is drawn; full screen as in retail | no |
 | Music and commentary files | Opened exclusively | Opened for shared reading | no |
 | Clock | The CPU's cycle counter, measured against the system clock for a quarter of a second at the start | The system's clock | no |
