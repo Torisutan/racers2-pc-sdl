@@ -15,6 +15,9 @@ enum { PLATFORM_KEYS = 256 };
 // does not have the focus no key is pressed.
 void PlatformReadKeys(unsigned char (&pressed)[PLATFORM_KEYS]);
 
+// For tests: lets SDL report that a key was pressed (down = 1) or let go, as if it came from the keyboard. For the main thread. 0 = failed.
+int  PlatformSendKey(int key, int down);
+
 // A controller. axes are -1..1 and 0 at rest: 0 and 1 the left stick or the directional buttons (right and down are positive), 2 and
 // 3 the right stick. One without a known layout (a wheel for example) has its own first axes instead, up to six.
 enum { PLATFORM_CONTROLLERS = 2, PLATFORM_CONTROLLER_AXES = 6 };

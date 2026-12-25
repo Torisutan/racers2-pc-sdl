@@ -111,7 +111,7 @@ void cDemoManager::StartDemoRace()
     sDemoEntry *e = &Demos[idx];
     gpRaceData->m_world = e->a;
     gpRaceData->m_track = e->b;
-    gpRaceData->m_gameMode = 8;
+    gpRaceData->m_gameMode = CmdLine_HasArg("/drive") ? 0 : 8;   // port: "/drive" makes it a single race with a human driver
     gpRaceData->m_mode = 0;
     gTheGameManager.m_secondaryMgr->StartTheRace(1);
     ((cMenuManager *)gTheGameManager.m_menuMgr)->FinishMenu(1);

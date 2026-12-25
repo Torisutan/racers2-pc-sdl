@@ -31,6 +31,7 @@ cControllerMapper *cController::GetMapping(unsigned int index)
 }
 
 #include "ControlInterface.h"   // cControlInterface spine
+#include "KeyScript.h"
 // Device resolver singleton (pointer stored at 0x549e80); virtual slot 4 (vtable+0x10) resolves.
 #include "InputManager.h"   // g_inputManager @0x00549e80 -- GetDevice (virtual slot 4)
 #include "GameControl.h"
@@ -404,6 +405,8 @@ void cControlInterface::GetRealTimePhysicsFrame(unsigned int &sec, unsigned int 
 // with it.
 int cControlInterface::GetRealTimeInputFrame()
 {
+    if (KeyScript_Active())     // port: the frame of the physics step, whatever the time
+        return (int)((unsigned int)field18 / fieldC);
     unsigned int sec, usec, ticks;
     GetRealTimePhysicsFrame(sec, usec, ticks);
     return (int)(ticks / fieldC + 1);

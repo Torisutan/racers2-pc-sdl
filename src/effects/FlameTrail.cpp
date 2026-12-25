@@ -369,8 +369,9 @@ void cEffectFlameTrails::ExtendTrail(Vector &pos, Vector &dir, int half, sFlameT
 {
     Vector d;
     float length;
-    sFlameTrailPoint *pt = &tr->m_points[tr->m_count - 2];
+    sFlameTrailPoint *pt;
     if (tr->m_count > 1) {
+        pt = &tr->m_points[tr->m_count - 2];
         d = pos;
         d -= pt->m_position;
         length = d.GetLength();

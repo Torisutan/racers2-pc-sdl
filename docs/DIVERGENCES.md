@@ -64,4 +64,6 @@ Command line: `/renderer NAME` (`directx8`, or `none`, which draws nothing and o
 on every track; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
-`picture_N.bmp`), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps).
+`picture_N.bmp`), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
+a human driver instead of the demo), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
+then read once for each step and not by the clock).

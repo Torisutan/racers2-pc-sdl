@@ -62,6 +62,20 @@ static bool SDLCALL WatchKeys(void * /*unused*/, SDL_Event *event)
     return true;
 }
 
+int PlatformSendKey(int code, int down)
+{
+    for (const sKey &key : sKeys) {
+        if (key.code == code) {
+            SDL_Event event = {};
+            event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            event.key.scancode = key.scancode;
+            event.key.down = down != 0;
+            return SDL_PushEvent(&event);
+        }
+    }
+    return 0;
+}
+
 // Which button of a controller has which number. The numbers fit the original's fixed ones for menus (0 yes, 4 back, 8 pause) and its
 // default controls: 0 accelerate, 3 brake, 4 reverse, 6 weapon, 7 special attack, 1 action, 2 look back.
 struct sButton {

@@ -75,8 +75,9 @@ from them. 32-bit Windows keeps DirectInput until everything below is there.
 - [x] A controller that is first plugged in while the game runs also works in the menus (`tools/gametest`); the original only looks at the
   start
 - [x] Force feedback of the original as rumble of the controller. Spring and friction are left out, they only make sense in a wheel
-- [ ] A race that is driven by keys sent to SDL, with the same state hash on every system
-- [ ] SDL input on 32-bit Windows as well; DirectInput goes
+- [x] A race that is driven by keys sent to SDL (`tools/racekeys.txt`), with the same state hash on 64-bit Windows and Linux. 32-bit
+  Windows follows with the next box, DirectInput does not see these keys
+- [ ] SDL input on 32-bit Windows as well; DirectInput goes. The driven race then has to be the same there, with DirectX and "none"
 
 ## Waiting for the user
 

@@ -3,6 +3,7 @@
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "ControlInterface.h"
+#include "KeyScript.h"
 
 cPS2ControlInterface ControlInterface;                          // start-up code 0x004b93e0
 cControlInterface *g_controlInterface = &ControlInterface;
@@ -24,6 +25,8 @@ void cPS2ControlInterface::UnlockControlInterface(unsigned int lock)
 // [inferred name]  (OG 0x004b95b0, 0xf bytes) -- the timer event.
 static void PollControlInterface()
 {
+    if (KeyScript_Active())     // port: only the main thread reads then, so that the time has no influence
+        return;
     ControlInterface.PollInputDevices(1);
 }
 
