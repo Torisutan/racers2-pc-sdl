@@ -158,6 +158,25 @@ void cGameManager::DestroyWorld()
     cSoundInterface::GetSoundSystem(1)->FlushCache(0);
 }
 
+#include "WeaponsManager.h"
+
+// Port: takes down what is loaded, in the order in which the game leaves it for the menu. For the end of the program: retail shuts down
+// all objects in the order of the list there, and the racers then use models that are deleted already.
+void cGameManager::LeaveWorld()
+{
+    if (m_hudMgr != 0) {            // there as long as a track or the foyer is loaded
+        m_hudMgr->ClearAllHUDs();
+        if (m_gameMode == 3)
+            DestroyFoyer();
+        else {
+            m_weaponsMgr->DeActivateAllWeapons();
+            DestroyTrack();
+        }
+    }
+    if (m_world != 0)
+        DestroyWorld();
+}
+
 // cGameManager::DestroyFoyer()  (OG 0x00409880, 0xc1 bytes; PS2 0x2ba800) -- tear down the foyer world:
 // destroy its jump-point scripts (foyer @+0x84, only in the non-Explore foyer), cache face expressions, shut
 // down + delete the two foyer sub-objects (story-session @+0x28 and @+0x88), shut down the world's game objects

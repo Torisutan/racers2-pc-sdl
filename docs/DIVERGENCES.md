@@ -41,7 +41,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 |---|---|---|
 | Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
-| Deleted memory is used when a race or the game ends | `cLegoCar::ShutDownObject` 0x004425a0, `cThrusterMobile::ShutDownObject` 0x004520d0, `cParticleManager::FreeParticle` 0x004bd590 | no |
+| Deleted memory is used when a race or the game ends | `cLegoCar::ShutDownObject` 0x004425a0, `cThrusterMobile::ShutDownObject` 0x004520d0, `cParticleManager::FreeParticle` 0x004bd590, `ShutDownEngine` 0x004f6360 | no |
 | `/highqualitysound` and `/lowqualitysound` do nothing | `cSecondaryManager::SetSoundQuality` 0x00427970 | no |
 | Input thread and main thread use the same data without a lock | `cControlInterface` 0x004b7f60 and others | no |
 | Click at the start of every sound, its last 8 bytes missing (not yet in 32-bit Windows) | `ParseAiff` 0x00502d10 | no |

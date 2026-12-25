@@ -3,6 +3,7 @@
 // In the port the window, its messages and the entry point are behind PlatformWindow.h.
 #include <string.h>
 #include "MathsConstants.h"
+#include "GameControl.h"
 #include "GameMain.h"
 #include "Application.h"
 #include "InitEngine.h"
@@ -73,6 +74,7 @@ int GameMain(int argc, char **argv)
 
     while (HandleEvents())
         AppMainLoop();
+    gTheGameManager.LeaveWorld();
     ShutDownEngine();
     PlatformShutdown();
     return 0;
