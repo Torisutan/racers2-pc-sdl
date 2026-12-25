@@ -26,9 +26,12 @@
   told them apart by their size; it now records which places are in use
 - [x] The same with the sanitizers for addresses, undefined behaviour and unset values: `tools/sanitize.sh`
 - [x] Models with their shadows and skins read field by field instead of as whole structures (`include/FileRecord.h`)
-- [ ] The start records of a world's objects (`LoadWorld.cpp`, `World.cpp`) read the same way
+- [x] The start records of a world's objects read the same way. `src/loadworld/WorldRecords.cpp` lists the fields of every class, and the
+  compiler checks that each list fills its structure
 - [ ] Skeletons, animations and the collision of bricks as well
 - [ ] The remaining files: occlusion of the terrain, unique blocks, saved games, recorded input, languages, TGA
+- [ ] Bit fields in structures read from files (`sInitTerrain2`, `sPhysicalSurfaceProps`): big-endian compilers number the bits from
+  the other end
 - [ ] Memory sizes of arrays of pointers
 - [ ] Floats read as integers (`include/FloatBits.h`), other accesses through a pointer of the wrong type, unaligned reads
 - [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`

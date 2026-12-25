@@ -151,6 +151,7 @@ set(LR2_SOURCES
     src/video/PlayMovie.cpp
     src/engine/EnsureObjectsLinked.cpp
     src/loadworld/LoadWorld.cpp
+    src/loadworld/WorldRecords.cpp
     src/maths/IntSqrt.cpp
     src/text/WideString.cpp
     src/misc/Misc.cpp

@@ -101,8 +101,9 @@ struct sWorldObjectRecord {
     String24     m_className;   // +0x04  cClassRegister key (ObjectFactory arg 1)
     int          m_1c;          // +0x1c  (not read by any reconstructed body)
     int          m_dataSize;    // +0x20  size of the init data (ObjectFactory arg 2)
-    sInitCObject m_init;        // +0x24  the class init data (spawn descriptor); its head .ctl is the packed
-                                //        cObjectControl word (layer = bits 5..12). Never constructed here.
+    // +0x24, +0x28 where pointers have 8 bytes: the start record of the class, which may hold pointers (WorldRecords.h). Its head
+    // .ctl is the packed cObjectControl word (layer = bits 5..12). Never constructed here.
+    alignas(void *) sInitCObject m_init;
 };
 
 // cObject engine grand-base (Object.h) and cWorld (World.h, World.cpp).

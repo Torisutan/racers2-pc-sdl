@@ -103,7 +103,9 @@ struct sConfigRecord {
 
 #include <stdio.h>          // sprintf
 #include <string.h>
-#include "FMemcpy.h"
+#include "DebugHandling.h"
+#include "WorldRecords.h"   // the start records of the objects
+#include <stddef.h>         // offsetof
 #include "InitCObject.h"    // cObjectControl, the control word of a world file record
 #include "Renderer.h"       // gpRenderer -- the detail level
 #include "PlatformFile.h"
@@ -299,6 +301,13 @@ cLegoWorld::cLegoWorld(sFileName &name)
 // (func,global) symbol is out-of-line in exactly ONE compiland. This TU keeps only the CALLS, which
 // resolve through the declaration in LoadWorld.h:17.
 
+// The room a record takes in m_recordBuffer, up to the start of the next one.
+static size_t RecordSpace(const sWorldRecordHead &head)
+{
+    size_t recordSize = offsetof(sWorldObjectRecord, m_init) + WorldRecordSize(head.className.d, head.dataSize);
+    return (recordSize + alignof(sWorldObjectRecord) - 1) / alignof(sWorldObjectRecord) * alignof(sWorldObjectRecord);
+}
+
 // cLegoWorld::InitialiseObject()  (OG 0x0049ae80, 0x293 bytes; PS2 0x0026a450) -- load the world file in one go, keep
 // the object records this machine wants (no "cAIQuad", no detail objects at detail level 0 and 1) and create the
 // layer manager from its own record. The objects themselves are spawned later, layer by layer (LoadLayerMask).
@@ -311,7 +320,6 @@ void cLegoWorld::InitialiseObject()
     }
     cObject::InitialiseObject();
 
-    void *layerData = 0;
     cFile file(m_fileName.name, (FileAccessType)0, 0);
     int fileSize = file.Size();
     static char LoadingMessage[256];   // 0x0057865c
@@ -319,54 +327,50 @@ void cLegoWorld::InitialiseObject()
     char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(fileSize, LoadingMessage);
     file.Read(buffer, fileSize, 1);
 
-    // First pass: bit 24 of the control word (cObjectControl::flag24) marks the records to leave out. The file starts with
-    // two ints.
-    char *data = buffer + 8;
-    char *end = buffer + fileSize;
-    while (data < end) {
-        sWorldObjectHeader *header = (sWorldObjectHeader *)data;
-        data += sizeof(sWorldObjectHeader);
-        int size = *(int *)data;
-        data += sizeof(int);
-        sInitCObject *init = (sInitCObject *)data;
-        data += size;
-        int skip = 0;
-        if (strcmp(header->m_className.d, "cAIQuad") == 0)
-            skip = 1;
-        else if ((init->ctl & 3 << 26) != 0 && gpRenderer->m_detailLevel <= 1)
-            skip = 1;
-        init->ctl = (init->ctl & ~(1 << 24)) | skip << 24;
+    // First pass: how much memory the records take here. The file starts with two ints.
+    cFileReader records(buffer, fileSize);
+    records.Skip(8);
+    size_t bufferSize = 8;
+    while (records.pos < records.size) {
+        sWorldRecordHead head;
+        if (!head.Read(records) || records.Take(head.dataSize) == 0)
+            Fatal("World file '%s' is damaged", m_fileName.name);
+        bufferSize += RecordSpace(head);
     }
 
-    // Second pass: copy the others, packed, and remember where each one starts.
-    m_recordBuffer = (sWorldObjectRecord *)cMemorySystem::GetMemorySys()->GetMemoryHigh(fileSize, LoadingMessage);
+    // Second pass: read the wanted ones, packed, and remember where each one starts.
+    m_recordBuffer = (sWorldObjectRecord *)cMemorySystem::GetMemorySys()->GetMemoryHigh((int)bufferSize, LoadingMessage);
     char               *dest = (char *)m_recordBuffer;
-    sWorldObjectRecord *layerRecord;
-    int                 layerSize;
-    data = buffer + 8;
-    while (data < end) {
-        sWorldObjectHeader *header = (sWorldObjectHeader *)data;
-        data += sizeof(sWorldObjectHeader);
-        int size = *(int *)data;
-        data += sizeof(int);
-        sInitCObject *init = (sInitCObject *)data;
-        data += size;
-        if (!(init->ctl & 1 << 24)) {
-            int recordSize = size + 0x24;
-            fmemcpy(dest, header, recordSize);
-            m_records[m_numRecords] = (sWorldObjectRecord *)dest;
-            if (strcmp(init->name.d, "ceLayerManager") == 0) {
-                layerData = dest + 0x24;
-                layerRecord = (sWorldObjectRecord *)dest;
-                layerSize = size;
-            }
-            dest += recordSize;
-            m_numRecords++;
-        }
+    sWorldObjectRecord *layerRecord = 0;
+    records.pos = 8;
+    while (records.pos < records.size) {
+        sWorldRecordHead head;
+        head.Read(records);
+        const unsigned char *data = records.Take(head.dataSize);
+        int control = cFileReader(data, sizeof(int)).Int();
+        if (strcmp(head.className.d, "cAIQuad") == 0)
+            continue;
+        if ((control & 3 << 26) != 0 && gpRenderer->m_detailLevel <= 1)
+            continue;
+        sWorldObjectRecord *record = (sWorldObjectRecord *)dest;
+        record->m_00 = head.tag;
+        record->m_className = head.className;
+        record->m_1c = head.version;
+        record->m_dataSize = head.dataSize;
+        ReadWorldRecord(head.className.d, data, head.dataSize, &record->m_init);
+        record->m_init.ctl &= ~(1 << 24);       // cObjectControl::flag24; the original marked the records to leave out with it
+        m_records[m_numRecords] = record;
+        if (strcmp(record->m_init.name.d, "ceLayerManager") == 0)
+            layerRecord = record;
+        dest += RecordSpace(head);
+        m_numRecords++;
     }
     cMemorySystem::GetMemorySys()->FreeMemory(buffer);
+    if (layerRecord == 0)
+        Fatal("World file '%s' has no layer manager", m_fileName.name);
 
-    m_layerManager = (cLayerManager *)g_classRegister.ObjectFactory(layerRecord->m_className, layerSize, layerData, 1);
+    m_layerManager = (cLayerManager *)g_classRegister.ObjectFactory(layerRecord->m_className, layerRecord->m_dataSize,
+                                                                    &layerRecord->m_init, 1);
     m_layerManager->InitialiseObject();
 }
 

@@ -15,15 +15,6 @@
 #include "FileName.h"   // sFileName (0x80-byte path buffer)
 #include "String24.h"   // String24
 
-// The fixed 0x20-byte head of one object record in a world file, as cWorld::InitialiseObject reads it in ONE
-// Read(.., 0x20, ..) (PS2 0x219b60: one 0x20 read into a local whose +0x04 is a String24, then the 4-byte data
-// size, then the data). Same head as sWorldObjectRecord +0x00..+0x1f (LoadWorld.h). Name and fields [inferred].
-struct sWorldObjectHeader {
-    int      m_00;          // +0x00  (not read)
-    String24 m_className;   // +0x04  cClassRegister key
-    int      m_1c;          // +0x1c  (not read)
-};
-
 struct cWorld : cObject {
     // Inline (no ctor symbol in LR2.MAP); every world is eObjType(1) (=> m_objType 0x100). The name is a
     // MEMBER initialiser, so it is copied before the cWorld vptr store -- exactly the OG order
