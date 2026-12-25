@@ -50,6 +50,6 @@ struct cRenderSkin {
 
 LR2_CHECK(sizeof(cRenderSkin) == 0x20);
 LR2_CHECK(sizeof(sSkinLookup) == 0x0c);
-LR2_CHECK(sizeof(sBlendVertex) == 0x30);
+static_assert(sizeof(sBlendVertex) == 0x30, "the vertices are read from the file as a whole");
 
 #endif // LR2_SKINPROCESS_H

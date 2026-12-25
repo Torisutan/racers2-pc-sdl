@@ -27,6 +27,7 @@
 #include "MathsConstants.h"   // TWOPI: start-up code 0x004bd5e0 -> 0x0067a3cc
 #include <new>
 #include "FMemclear.h"
+#include "FileData.h"
 #include "VertexBuffer.h"
 
 // cPrimitiveBuffer::AddIndicesFromFile(cFile&, int) (OG 0x004be020) -- read `count` 16-bit indices
@@ -34,6 +35,7 @@
 void cPrimitiveBuffer::AddIndicesFromFile(cFile &file, int count)
 {
     file.Read(nextIndex, count * sizeof(unsigned short), 1);
+    ConvertFileShorts(nextIndex, count);
     nextIndex += count;
 }
 

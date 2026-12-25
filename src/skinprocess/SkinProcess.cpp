@@ -1,7 +1,7 @@
 // Skin Process.cpp -- CPU vertex skinning and render-buffer updates.
 #include "SkinProcess.h"
 #include "Bone.h"
-#include "File.h"
+#include "FileRecord.h"
 #include "MemorySystem.h"
 #include "Models.h"
 #include "RenderGroup.h"
@@ -15,22 +15,32 @@ cRenderSkin::cRenderSkin(cModel *m, cFile &file)
     skel = 0;
     model = m;
     field08 = 1;
-    file.Read(&vertexCount, sizeof(vertexCount), 1);
-    int nbytes;
-    file.Read(&nbytes, sizeof(nbytes), 1);
+    vertexCount = ReadFileInt(file);
+    int nbytes = ReadFileInt(file);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     verts = (sBlendVertex *)memory->GetMemoryHigh(nbytes, "blend vertices");
     file.Read(verts, nbytes, 1);
+    for (int i = 0; i < nbytes / (int)sizeof(sBlendVertex); i++) {
+        for (sBlendInfluence &influence : verts[i].inf) {
+            ConvertFileInts(&influence.pos, 3);
+            ConvertFileShorts(&influence.weight, 1);
+            ConvertFileShorts(&influence.bone, 1);
+        }
+        ConvertFileInts(&verts[i].out, 3);
+        ConvertFileShorts(&verts[i].count, 1);
+        ConvertFileShorts(&verts[i].pad2e, 1);
+    }
 
-    file.Read(&groupCount, sizeof(groupCount), 1);
+    groupCount = ReadFileInt(file);
     groups = new sSkinLookup[groupCount];
     sSkinLookup *group = groups;
     for (int i = 0; i < groupCount; i++) {
-        file.Read(&group->vertexCount, sizeof(group->vertexCount), 1);
-        file.Read(&nbytes, sizeof(nbytes), 1);
+        group->vertexCount = ReadFileInt(file);
+        nbytes = ReadFileInt(file);
         memory = cMemorySystem::GetMemorySys();
         group->lookup = (short *)memory->GetMemoryHigh(nbytes, "BlendVertex lookup array");
         file.Read(group->lookup, nbytes, 1);
+        ConvertFileShorts(group->lookup, nbytes / 2);
         memory = cMemorySystem::GetMemorySys();
         group->positions = (Vector *)memory->GetMemoryHigh(group->vertexCount * sizeof(Vector), "Vector positions");
         group++;

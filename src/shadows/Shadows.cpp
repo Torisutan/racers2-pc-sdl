@@ -30,6 +30,7 @@
 typedef unsigned long DWord;
 
 // cRenderer god-object spine (this TU owns the shadow-list slice: terrainShadowList @+0x4c4).
+#include "FileRecord.h"
 #include "Renderer.h"
 #include "MathsConstants.h"
 
@@ -73,6 +74,7 @@ struct sShadowEdge {
     short  face[2];             // +0x1c
     int    count;               // +0x20
 };
+static_assert(sizeof(sShadowEdge) == 0x24, "the table is read from the file as a whole");
 
 static inline float ShadowAbs(float value)   // [inferred]
 {
@@ -422,14 +424,22 @@ void cModel::ReadShadowInfo(cFile &f, unsigned tag, int size)
         if (gpRenderer->UsesShadowVolumes() == 1) {
             gpRenderer->InitialiseProjectedShadows();
             m_shadowInfo = new sShadowInfo;
-            f.Read(&m_shadowInfo->m_numFaces, 4, 1);
+            m_shadowInfo->m_numFaces = ReadFileInt(f);
             cMemorySystem *ms = cMemorySystem::GetMemorySys();
             m_shadowInfo->m_faces = ms->GetMemoryHigh(m_shadowInfo->m_numFaces * 0xc, "Shadow face info");
             f.Read(m_shadowInfo->m_faces, m_shadowInfo->m_numFaces * 0xc, 1);
-            f.Read(&m_shadowInfo->m_numEdges, 4, 1);
+            ConvertFileInts(m_shadowInfo->m_faces, m_shadowInfo->m_numFaces * 3);
+            m_shadowInfo->m_numEdges = ReadFileInt(f);
             ms = cMemorySystem::GetMemorySys();
             m_shadowInfo->m_edges = ms->GetMemoryHigh(m_shadowInfo->m_numEdges * 0x24, "Shadow edge info");
             f.Read(m_shadowInfo->m_edges, m_shadowInfo->m_numEdges * 0x24, 1);
+            sShadowEdge *edge = (sShadowEdge *)m_shadowInfo->m_edges;
+            for (int i = 0; i < m_shadowInfo->m_numEdges; i++, edge++) {
+                ConvertFileInts(edge->point, 6);
+                ConvertFileShorts(edge->reversed, 2);
+                ConvertFileShorts(edge->face, 2);
+                ConvertFileInts(&edge->count, 1);
+            }
             m_shadowInfo->m_allocMask |= 1 << m_shadowInfo->m_refCount;
             m_shadowInfo->m_refCount += 1;
             m_solidShadow = 1;

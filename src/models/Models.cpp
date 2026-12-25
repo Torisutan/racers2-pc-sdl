@@ -25,6 +25,7 @@
 #include "Camera.h"
 #include "PrimitiveBuffer.h" // cPrimitiveBuffer/cPS2PrimitiveBuffer
 #include "VertexBuffer.h"    // cVertexBuffer/cSourceVertexBuffer
+#include "FileRecord.h"
 #include "MathsConstants.h"
 
 #include "ShadowInfo.h"     // sShadowInfo (0x38; hoisted 2026-12-04 from the local views here + Shadows.cpp)
@@ -180,7 +181,15 @@ cModel *cModel::Read(const char *name, int a, int b, int c)
     unsigned int tag, size;
     bool reading = true; // [inferred] ordinary chunk-reader completion state
     while (reading) {
-        if (file.Read(&tag, 4, 1) == 0 || tag == 0 || file.Read(&size, 4, 1) == 0) {
+        cFileRecord<4> tagRecord(file);
+        tag = tagRecord.Unsigned();
+        if (tagRecord.found == 0 || tag == 0) {
+            reading = false;
+            continue;
+        }
+        cFileRecord<4> sizeRecord(file);
+        size = sizeRecord.Unsigned();
+        if (sizeRecord.found == 0) {
             reading = false;
             continue;
         }
@@ -492,7 +501,7 @@ struct sModelBitmapRecord {
     int mapType;       // +0x100
     int sourceIndex;   // +0x104; self-index means this record owns the texture load
 };
-LR2_CHECK(sizeof(sModelBitmapRecord) == 0x108);
+static_assert(sizeof(sModelBitmapRecord) == 0x108, "the table is read as a whole");
 
 // cBoundingBox::CalculateCircular 0x004a8ed0 is a header inline (RenderObject.h).
 
@@ -534,6 +543,125 @@ inline void cModel::CalculateBoundingBox(Vector &low, Vector &high, Vector &offs
     box->CalculateCircular();
 }
 
+// The records of a model file. They are the structures of the 32-bit original with its pointers, which mean nothing in a file.
+static Vector ReadVector(cFileReader &file)
+{
+    float x = file.Float(), y = file.Float(), z = file.Float();
+    return Vector(x, y, z);
+}
+
+static sColour ReadColour(cFileReader &file)
+{
+    sColour colour;
+    colour.r = file.Float();
+    colour.g = file.Float();
+    colour.b = file.Float();
+    colour.a = file.Float();
+    return colour;
+}
+
+static cRGBA ReadRGBA(cFileReader &file)
+{
+    cRGBA colour;
+    colour.r = file.Byte();
+    colour.g = file.Byte();
+    colour.b = file.Byte();
+    colour.a = file.Byte();
+    return colour;
+}
+
+static void ReadMaterial(cFile &file, cMaterialProps &material)
+{
+    cFileRecord<0x58> record(file);
+    material.props.m_colour0 = ReadColour(record);
+    material.props.m_colour10 = ReadColour(record);
+    material.props.m_colour20 = ReadColour(record);
+    material.props.m_lightColour = ReadColour(record);
+    material.props.m_unknown40 = record.Float();
+    material.props.m_unknown44 = record.Float();
+    material.props.m_blendMode = record.Int();
+    record.Bytes(material.name, sizeof(material.name));
+    material.animator = 0;
+}
+
+static void ReadShadeProps(cFile &file, cShadeProps &shade)
+{
+    cFileRecord<0x1c> record(file);
+    shade.f00 = record.Int();
+    shade.f04 = ReadRGBA(record);
+    shade.f08 = ReadRGBA(record);
+    shade.f0c = ReadRGBA(record);
+    shade.f10 = record.Float();
+    shade.f14 = record.Float();
+    shade.f18 = record.Float();
+}
+
+// Returns whether positions of the groups follow.
+static bool ReadDetailLevel(cFile &file, cDetailLevel &level)
+{
+    cFileRecord<0x14> record(file);
+    level.f0 = record.Int();
+    level.f4 = record.Int();
+    level.groupCount = record.Int();
+    return record.Unsigned() != 0;
+}
+
+static void ReadRenderGroup(cFile &file, cRenderGroup &group)
+{
+    cFileRecord<0x3c> record(file);
+    group.f0 = record.Word();
+    group.f2 = record.Word();
+    group.f4 = record.Word();
+    group.m_flags.SetWord(record.Word());
+    record.Skip(3 * 4);
+    group.m_bumpVectors = 0;
+    group.SetVertexBuffer(0);
+    group.SetPrimitiveBuffer(0);
+    cTextureBlends &blends = group.m_textureBlends;
+    blends.m_mapTypes = record.Unsigned();
+    blends.m_count = record.Short();
+    blends.m_b6 = record.Byte();
+    blends.m_b7 = record.Byte();
+    for (cTextureBlend &blend : blends.m_blends) {
+        blend.m_mapType = record.Int();
+        blend.m_state.m_texture = record.Short();
+        blend.m_state.m_b6 = record.Byte();
+        blend.m_state.m_b7 = record.Byte();
+    }
+}
+
+static void ReadVertexFormat(cFile &file, cSourceVertexBuffer &vertices)
+{
+    cFileRecord<0x28> record(file);
+    vertices.offset00 = record.Int();
+    vertices.offset04 = record.Int();
+    vertices.offset08 = record.Int();
+    vertices.offset0c = record.Int();
+    vertices.size10 = record.Int();
+    vertices.count14 = record.Int();
+    vertices.flags18 = record.Word();
+    vertices.field1a = record.Word();
+    vertices.m_ownsData = 0;
+    vertices.m_unknown1e = 0;
+    vertices.m_data = 0;
+    vertices.m_currentVertex = 0;
+}
+
+// The colours are single bytes, everything else in a vertex is floats.
+static void ConvertVertices(cSourceVertexBuffer &vertices)
+{
+    int flags = vertices.GetFlags();
+    for (int i = 0; i < vertices.GetNumVertices(); i++) {
+        char *vertex = vertices.GetVertexOffset(i);
+        if (flags & 1)
+            ConvertFileInts(vertex + vertices.offset00, 3);
+        if (flags & 2)
+            ConvertFileInts(vertex + vertices.offset04, 3);
+        if (flags & 8)
+            ConvertFileInts(vertex + vertices.offset0c, vertices.count14 * 2);
+    }
+}
+
 inline void cModel::AllocateRenderGroups(int level, int count)
 {
     DetailLevel(level).groups = new cRenderGroup[count];
@@ -545,26 +673,24 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
     unsigned tag;
     int size;
 
-    file.Read(&m_magic, 4, 1);
+    m_magic = (unsigned)ReadFileInt(file);
     if (m_magic >= 0x314c444d) { // "MDL1"
-        file.Read(&size, 4, 1);
+        size = ReadFileInt(file);
     }
-    file.Read(&m_unknown34, 12, 1);
-    file.Read(&m_radius, 4, 1);
+    cFileRecord<16> header(file);
+    m_unknown34 = header.Int();
+    m_unknown38 = header.Int();
+    m_unknown3c = header.Int();
+    m_radius = header.Float();
 
     if (m_magic >= 0x314c444d) {
-        file.Read(&m_referenceCount, 4, 1);
-        int hasBox;
-        file.Read(&hasBox, 4, 1);
-        if (hasBox != 0) {
+        m_referenceCount = ReadFileInt(file);
+        if (ReadFileInt(file) != 0) {
             m_boundingBox = new cBoundingBox;
-            struct sExtent {
-                Vector low, high, offset;
-            } extent;
-            float angle;
-            file.Read(&extent, sizeof(extent), 1);
-            file.Read(&angle, 4, 1);
-            CalculateBoundingBox(extent.low, extent.high, extent.offset, angle);
+            cFileRecord<0x28> extent(file);
+            Vector low = ReadVector(extent), high = ReadVector(extent), offset = ReadVector(extent);
+            float angle = extent.Float();
+            CalculateBoundingBox(low, high, offset, angle);
         }
         char spare[0x40];
         file.Read(spare, 0x40, 1);
@@ -573,8 +699,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
     }
 
     // The textures, through a table of names.
-    int numTextures;
-    file.Read(&numTextures, 4, 1);
+    int numTextures = ReadFileInt(file);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     sModelBitmapRecord *bitmaps = (sModelBitmapRecord *)memory->GetMemory(
         numTextures * sizeof(sModelBitmapRecord), "Temporary model bitmaps");
@@ -583,6 +708,8 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
     file.Read(bitmaps, numTextures * sizeof(sModelBitmapRecord), 1);
     int i;
     for (i = 0; i < numTextures; i++) {
+        ConvertFileInts(&bitmaps[i].mapType, 1);
+        ConvertFileInts(&bitmaps[i].sourceIndex, 1);
         if (gpRenderer->IsEffectAvailable((eMapType)bitmaps[i].mapType) == 1) {
             if (bitmaps[i].sourceIndex == i)
                 textures[i] = gpRenderer->LoadTexture(bitmaps[i].name, bitmaps[i].mapType, -1, 1, 1);
@@ -593,8 +720,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
             textures[i] = -1;
         }
     }
-    int numMaterials;
-    file.Read(&numMaterials, 4, 1);
+    int numMaterials = ReadFileInt(file);
     m_resources.Initialise(numTextures, numMaterials);
     for (i = 0; i < numTextures; i++)
         m_resources.SetTexture(i, textures[i]);
@@ -605,17 +731,17 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
         cShadeProps shade;
         cMaterialProps props;
         if (m_magic >= 0x324c444d) { // "MDL2"
-            file.Read(&props, sizeof(props), 1);
+            ReadMaterial(file, props);
         } else {
-            file.Read(&shade, sizeof(shade), 1);
+            ReadShadeProps(file, shade);
             props.Convert(shade);
         }
         m_resources.SetMaterial(i, gpRenderer->LoadMaterial(&props, 1));
     }
 
     if (m_magic >= 0x314c444d) {
-        file.Read(&tag, 4, 1);
-        file.Read(&size, 4, 1);
+        tag = (unsigned)ReadFileInt(file);
+        size = ReadFileInt(file);
     } else {
         tag = 0x304f4547; // "GEO0"
     }
@@ -624,24 +750,25 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
             platformGeometry = 1;
         else
             file.SeekCurrent(size);
-        file.Read(&tag, 4, 1);
-        file.Read(&size, 4, 1);
+        tag = (unsigned)ReadFileInt(file);
+        size = ReadFileInt(file);
     }
 
     if (tag == 0x304f4547 || tag == 0x314f4547) { // "GEO0", "GEO1"
-        file.Read(&m_detailCount, 4, 1);
+        m_detailCount = ReadFileInt(file);
         AllocateDetailLevels(m_detailCount);
         for (int level = 0; level < m_detailCount; level++) {
             int numGroups;
             if (tag == 0x314f4547) {
-                file.Read(&DetailLevel(level), sizeof(cDetailLevel), 1);
+                bool hasPositions = ReadDetailLevel(file, DetailLevel(level));
                 numGroups = DetailLevel(level).groupCount;
-                if (DetailLevel(level).groupData != 0) {
+                if (hasPositions) {
                     DetailLevel(level).groupData = new Vector[numGroups];
                     file.Read(DetailLevel(level).groupData, numGroups * sizeof(Vector), 1);
+                    ConvertFileInts(DetailLevel(level).groupData, numGroups * 3);
                 }
             } else {
-                file.Read(&numGroups, 4, 1);
+                numGroups = ReadFileInt(file);
                 DetailLevel(level).groupCount = numGroups;
             }
             AllocateRenderGroups(level, numGroups);
@@ -652,10 +779,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                 int changes = dynamic;
                 int stage;
                 int modified = 0;
-                file.Read(group, sizeof(cRenderGroup), 1);
-                group->m_bumpVectors = 0;
-                group->SetVertexBuffer(0);
-                group->SetPrimitiveBuffer(0);
+                ReadRenderGroup(file, *group);
                 for (stage = 0; stage < blends.m_count; stage++) {
                     if (gpRenderer->DoesMapTypeModifyVertices(blends.m_blends[stage].m_mapType) == 1)
                         modified = 1;
@@ -700,7 +824,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                 }
 
                 cSourceVertexBuffer source;
-                file.Read(&source, sizeof(source), 1);
+                ReadVertexFormat(file, source);
                 if (platformGeometry == 1) {
                     file.SeekCurrent(source.GetNumVertices() * source.GetVertexSize());
                     group->SetVertexBuffer(0);
@@ -712,6 +836,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                     source.m_data = (char *)vertexMemory->GetMemory(source.GetNumVertices() * vertexSize, "Temporary vertex buffer");
                     source.m_ownsData = 0;
                     file.Read(source.m_data, source.GetNumVertices() * source.GetVertexSize(), 1);
+                    ConvertVertices(source);
                     int flags = gpRenderer->GetAdditionalVertexFlags(blends.m_mapTypes);
                     group->SetVertexBuffer(gpRenderer->CreateVertexBuffer(
                         source.GetFlags() | flags, source.GetNumVertices(), (char)blends.m_b7, changes));
@@ -723,10 +848,10 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                 int type;
                 int numIndices;
                 if (m_magic >= 0x314c444d) {
-                    int header[3];
-                    file.Read(header, sizeof(header), 1);
-                    type = header[1];
-                    numIndices = header[2];
+                    cFileRecord<12> indexHeader(file);
+                    indexHeader.Skip(4);
+                    type = indexHeader.Int();
+                    numIndices = indexHeader.Int();
                     switch (type) {
                     case 0: group->SetNumPrimitives((numIndices / 3)); break;
                     case 1:
@@ -736,7 +861,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                     case 5: group->SetNumPrimitives(numIndices); break;
                     }
                 } else {
-                    file.Read(&type, 4, 1);
+                    type = ReadFileInt(file);
                     numIndices = group->GetNumIndices((ePrimitiveType)type);
                 }
 

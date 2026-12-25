@@ -62,6 +62,27 @@ struct cFileReader {
     }
 };
 
+// For tables without pointers, which can stay as they were read: turns `count` numbers of the file, one behind the other, into
+// the computer's own where they are. They need not be aligned.
+inline void ConvertFileInts(void *data, size_t count)       // 4 bytes each, whole numbers or floats
+{
+    unsigned char *place = (unsigned char *)data;
+    cFileReader file(data, count * 4);
+    for (size_t i = 0; i < count; i++) {
+        uint32_t value = file.Unsigned();
+        memcpy(place + i * 4, &value, 4);
+    }
+}
+inline void ConvertFileShorts(void *data, size_t count)     // 2 bytes each
+{
+    unsigned char *place = (unsigned char *)data;
+    cFileReader file(data, count * 2);
+    for (size_t i = 0; i < count; i++) {
+        uint16_t value = file.Word();
+        memcpy(place + i * 2, &value, 2);
+    }
+}
+
 // Writes one number after the other into memory that is large enough.
 struct cFileWriter {
     unsigned char *data;

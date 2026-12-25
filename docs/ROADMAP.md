@@ -25,8 +25,12 @@
 - [x] `retailtest` on 64-bit Linux: 68 of 68 the same. The list of contacts (`scColl`) kept addresses and numbers in the same place and
   told them apart by their size; it now records which places are in use
 - [x] The same with the sanitizers for addresses, undefined behaviour and unset values: `tools/sanitize.sh`
-- [ ] Models and the start records of a world read field by field instead of as whole structures; memory sizes of arrays of pointers;
-  floats read as integers (`include/FloatBits.h`); unaligned reads
+- [x] Models with their shadows and skins read field by field instead of as whole structures (`include/FileRecord.h`)
+- [ ] The start records of a world's objects (`LoadWorld.cpp`, `World.cpp`) read the same way
+- [ ] Skeletons, animations and the collision of bricks as well
+- [ ] The remaining files: occlusion of the terrain, unique blocks, saved games, recorded input, languages, TGA
+- [ ] Memory sizes of arrays of pointers
+- [ ] Floats read as integers (`include/FloatBits.h`), other accesses through a pointer of the wrong type, unaligned reads
 - [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
 - [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed memory
 - [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
