@@ -7,8 +7,8 @@
 | 3. Tests against the original, state hash of whole races | done |
 | 4. Platform layer: window, main loop, time, threads, files, settings behind own headers, SDL3 as the first implementation | done |
 | 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | done (see below) |
-| 6. Input | in progress (see below) |
-| 7. Sound and video | |
+| 6. Input | done (see below) |
+| 7. Sound and video | in progress (see below) |
 | 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | |
 | 9. Better picture: widescreen, high frame rates | |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
@@ -85,8 +85,21 @@ from them. DirectInput is gone.
 
 ## Sound and video (step 7)
 
-- `ParseWave` (`src/sound/SoundHelpers.cpp`) still uses the numbers of a WAVE file where they lie. The new sound code has to read them
-  with `cFileReader`, as `ParseAiff` and the music do.
+The game's own sound system (`src/sound/SoundEngine.cpp`: effects, priorities, listeners) stays. What it does with DirectSound goes to an
+own mixer, `include/SoundMixer.h`, that calculates with whole numbers and gives every system the same samples; SDL only plays them.
+Builds without DirectX use it first, 32-bit Windows follows at the end.
+
+- [x] The mixer (volume, pan, pitch, loops) and a reader for AIFF and WAVE files that is independent of the byte order, both tested number
+  by number (`tools/soundtest`)
+- [ ] `include/PlatformSound.h` for the sound card, with SDL. Without a sound card the game goes on in silence
+- [ ] The sound system on the mixer for builds without DirectX, with the outputs "basic" and "stereo". Every sound file of the game read
+  like the original does, except that it plays the 8 bytes in front of the samples as well and leaves out the last 8 (`ParseAiff`)
+- [ ] Sounds in space, as DirectSound calculates them for the output "3D": distance, direction, Doppler effect
+- [ ] Music: the ADPCM files, decoded in a thread of its own, compared with the decoder of the original
+- [ ] `/soundfile FILE` writes the sound of a race into a file, for tests: the same on every system
+- [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go
+- [ ] Movies: the MPEG-1 files of the game decoded to pictures and sound, tested without a renderer. The port plays none at the moment
+- [ ] Movies on the screen, through a function of `cRenderer` that every renderer can have
 
 ## Bug fixes and options (step 11)
 

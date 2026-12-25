@@ -177,6 +177,8 @@ set(LR2_SOURCES
     src/render/PCRendererSetup.cpp
     src/input/Input.cpp
     src/sound/SoundEngine.cpp
+    src/sound/SoundFile.cpp
+    src/sound/SoundMixer.cpp
     src/network/Network.cpp
     src/platform/sdl/File.cpp
     src/platform/sdl/Input.cpp

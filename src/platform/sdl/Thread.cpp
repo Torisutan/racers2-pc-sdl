@@ -52,6 +52,11 @@ void PlatformDestroyLock(cPlatformLock *lock)
     SDL_DestroyMutex((SDL_Mutex *)lock);
 }
 
+void PlatformLock(cPlatformLock *lock)
+{
+    SDL_LockMutex((SDL_Mutex *)lock);
+}
+
 int PlatformTryLock(cPlatformLock *lock)
 {
     return SDL_TryLockMutex((SDL_Mutex *)lock);

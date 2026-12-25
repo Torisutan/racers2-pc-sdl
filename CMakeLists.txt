@@ -87,6 +87,11 @@ add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
 
+# Tests include/SoundMixer.h without the game and without a sound card.
+add_executable(soundtest EXCLUDE_FROM_ALL tools/soundtest/main.cpp src/sound/SoundFile.cpp src/sound/SoundMixer.cpp src/platform/sdl/Thread.cpp)
+target_include_directories(soundtest PRIVATE include)
+target_link_libraries(soundtest PRIVATE SDL3::SDL3)
+
 # Tests what the port has beyond the original.
 add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)
 target_link_libraries(gametest PRIVATE racers2_settings)
