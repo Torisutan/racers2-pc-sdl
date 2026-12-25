@@ -24,6 +24,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Settings | Language in the registry; rendering options in the registry, read only when `/options` opened their dialog | `settings.ini` in the folder for saved games, read at every start; no dialog. What the registry holds is not taken over | no |
 | Picture in a window | The window with its borders is as large as the screen mode, so the picture is smaller (620x437 of 640x480) | The picture has the full size | no |
 | Window with a scaled desktop (125 % and so on) | Enlarged and blurred by Windows | Not enlarged | no |
+| Keyboard, builds without DirectInput | Only the keys that are down when it is read; a shorter press is lost | A press between two reads counts for one read. Media and power keys have no number | with such a short press, as if it had been longer |
+| Controllers, builds without DirectInput | Numbers and directions as the device reports them; at most those present at the start; directional buttons (POV) ignored | Buttons in a fixed order (`src/platform/sdl/Input.cpp`), directional buttons work like the left stick, triggers are buttons, the first tenth of a stick counts as its middle. Without a known layout: the numbers of the device, as in retail | no, other input only |
 | F10 (photo) | Also when another program has the focus | Only with the focus | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
