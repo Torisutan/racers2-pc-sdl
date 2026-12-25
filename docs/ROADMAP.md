@@ -91,7 +91,7 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
 
 - [x] The mixer (volume, pan, pitch, loops) and a reader for AIFF and WAVE files that is independent of the byte order, both tested number
   by number (`tools/soundtest`)
-- [ ] `include/PlatformSound.h` for the sound card, with SDL. Without a sound card the game goes on in silence
+- [x] `include/PlatformSound.h` for the sound card, with SDL. Without a sound card the game goes on in silence
 - [ ] The sound system on the mixer for builds without DirectX, with the outputs "basic" and "stereo". Every sound file of the game read
   like the original does, except that it plays the 8 bytes in front of the samples as well and leaves out the last 8 (`ParseAiff`)
 - [ ] Sounds in space, as DirectSound calculates them for the output "3D": distance, direction, Doppler effect

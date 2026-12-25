@@ -82,7 +82,7 @@ target_link_libraries(racers2 PRIVATE racers2_settings)
 
 # Tests include/Platform*.h without the game.
 add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
-    src/maths/PortableMaths.cpp src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Input.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp
+    src/maths/PortableMaths.cpp src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Input.cpp src/platform/sdl/Sound.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp
     src/input/Input.cpp)
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)

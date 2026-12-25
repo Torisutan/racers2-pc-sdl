@@ -182,6 +182,7 @@ set(LR2_SOURCES
     src/network/Network.cpp
     src/platform/sdl/File.cpp
     src/platform/sdl/Input.cpp
+    src/platform/sdl/Sound.cpp
     src/platform/sdl/Thread.cpp
     src/platform/sdl/Time.cpp
     src/platform/sdl/Window.cpp

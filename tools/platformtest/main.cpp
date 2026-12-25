@@ -2,16 +2,18 @@
 // started and leaves it there. Exit code 1: something failed.
 //
 // Windows: cmake --build --preset windows-x86 --target platformtest
-// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Thread,Time}.cpp -lSDL3 -o platformtest
+// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
+#include <vector>
 #include <SDL3/SDL.h>
 #include "IniFile.h"
 #include "InputDevice.h"
 #include "InputManager.h"
 #include "PlatformFile.h"
 #include "PlatformInput.h"
+#include "PlatformSound.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "PortableMaths.h"
@@ -464,6 +466,71 @@ static void TestControllers()
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
 }
 
+// Counts upwards: every frame has its number on the left and the negative number on the right.
+struct sSoundCounter {
+    std::atomic<int>  frames;
+    std::atomic<bool> stopped, calledAfterStop;
+};
+static void CountFrames(void *data, short *out, int frames)
+{
+    sSoundCounter &counter = *(sSoundCounter *)data;
+    if (counter.stopped)
+        counter.calledAfterStop = true;
+    int number = counter.frames;
+    for (int i = 0; i < frames; i++, number = number % 30000 + 1) {
+        out[i * 2] = (short)number;
+        out[i * 2 + 1] = (short)-number;
+    }
+    counter.frames = number;
+}
+
+// Nothing can be heard: the sound goes to a file, and once to a sound card that does not exist.
+static void TestSound()
+{
+    SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "disk");
+    SDL_SetHint(SDL_HINT_AUDIO_DISK_OUTPUT_FILE, "platformtest.tmp/sound.raw");
+    SDL_SetHint(SDL_HINT_AUDIO_FORMAT, "S16");
+    SDL_SetHint(SDL_HINT_AUDIO_FREQUENCY, "44100");
+    SDL_SetHint(SDL_HINT_AUDIO_CHANNELS, "2");
+    PlatformStopSound();                                                // not started: does nothing
+    for (int round = 0; round < 2; round++) {
+        sSoundCounter counter;
+        counter.frames = 1;
+        counter.stopped = counter.calledAfterStop = false;
+        CHECK(PlatformStartSound(CountFrames, &counter, 44100, 2));
+        CHECK(!PlatformStartSound(CountFrames, &counter, 44100, 2));    // only once at a time
+        unsigned int start = PlatformMilliseconds();
+        while (counter.frames < 5000 && PlatformMilliseconds() - start < 10000)
+            PlatformSleep(1);
+        PlatformStopSound();
+        counter.stopped = true;
+        CHECK(counter.frames >= 5000);
+        PlatformSleep(20);
+        CHECK(!counter.calledAfterStop);
+
+        // Everything has arrived in order, up to where it was stopped.
+        size_t size = 0;
+        void *bytes = SDL_LoadFile("platformtest.tmp/sound.raw", &size);
+        CHECK(bytes != 0 && size >= 2000 * 4);
+        std::vector<short> played(size / 2);
+        if (bytes)
+            memcpy(played.data(), bytes, played.size() * 2);
+        SDL_free(bytes);
+        size_t frame = 0;
+        while (frame * 2 < played.size() && played[frame * 2] == 0)
+            frame++;
+        int wrong = 0, right = 0;
+        for (short number = 1; frame * 2 + 1 < played.size() && number < 4000 && played[frame * 2] != 0; frame++, number++)
+            played[frame * 2] == number && played[frame * 2 + 1] == -number ? right++ : wrong++;
+        CHECK(right >= 2000 && wrong == 0);
+    }
+    SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "no such driver");
+    sSoundCounter counter;
+    counter.frames = 1;
+    CHECK(!PlatformStartSound(CountFrames, &counter, 44100, 2) && counter.frames == 1);
+    SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
+}
+
 int main()
 {
     TestFiles();
@@ -473,6 +540,7 @@ int main()
     TestMaths();
     TestKeyboard();
     TestControllers();
+    TestSound();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");
     return failed;
 }
