@@ -649,11 +649,9 @@ void cNetworkManager::RegisterController(int index, cController* controller)
     for (int i = 0; i < playerCount; i++) {
         if (playerTable[i].gameId == index) {
             playerTable[i].controller = controller;
-            if (index != this->GetLocalPlayerGameID()) {
-                controller->f178 = 1;
-            } else {
-                controller->f178 = 0;
-            }
+            const int remote = index != this->GetLocalPlayerGameID();
+            const cControlLock lock(g_controlInterface);
+            controller->f178 = remote;
         }
     }
 }

@@ -23,8 +23,7 @@
 
 // cController — one input device's mapping table + captured data buffer.
 struct cController {
-    volatile int    state;        // +0x00  volatile: SaveControlData 0x004b9126 loads it before the compare, and the ctor stores
-                                  //        it before it prepares the zero for the other members
+    int             state;        // +0x00  volatile in retail, see cControlInterface::field4
     void           *p4;           // +0x04
     int             p8;           // +0x08
     cControlData   *dataBuffer;   // +0x0c  0x4000 samples (0x10000 B), indexed & 0x3fff (typed 16.12.2026, was void *)

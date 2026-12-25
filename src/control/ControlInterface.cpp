@@ -9,10 +9,13 @@ cPS2ControlInterface ControlInterface;                          // start-up code
 cControlInterface *g_controlInterface = &ControlInterface;
 // The original locked a named mutex, "ATDControlInterfacePollMutex", which all running copies of the game shared.
 
-// cPS2ControlInterface::LockControlInterface()  (OG 0x004b94c0, 0x13 bytes; PS2 0x002024f0) -- 0 while the poll runs.
+// cPS2ControlInterface::LockControlInterface()  (OG 0x004b94c0, 0x13 bytes; PS2 0x002024f0) -- port: waits, see the header.
 unsigned int cPS2ControlInterface::LockControlInterface()
 {
-    return m_pollMutex != 0 && PlatformTryLock(m_pollMutex);
+    if (m_pollMutex == 0)
+        return 0;
+    PlatformLock(m_pollMutex);
+    return 1;
 }
 
 // cPS2ControlInterface::UnlockControlInterface(unsigned int)  (OG 0x004b94e0, 0x13 bytes; PS2 0x00202500)
@@ -42,12 +45,8 @@ int cPS2ControlInterface::InitialiseThread()
 // cPS2ControlInterface::ShutdownThread()  (OG 0x004b9560, 0x50 bytes; PS2 0x00202520)
 void cPS2ControlInterface::ShutdownThread()
 {
-    unsigned int lock = LockControlInterface();
-    while (lock == 0)
-        lock = LockControlInterface();
-    PlatformStopTimer(m_pollEvent);
+    PlatformStopTimer(m_pollEvent);     // port: without the lock, which the last poll may be waiting for
     m_pollEvent = 0;
-    UnlockControlInterface(lock);
     PlatformDestroyLock(m_pollMutex);
     m_pollMutex = 0;
 }

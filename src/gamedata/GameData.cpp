@@ -177,6 +177,7 @@ void cGameManager::InitialiseInitRaceData()
 // fixed pause button.
 void sLegoControllerMappings::MapController(cController *controller)
 {
+    const cControlLock lock(g_controlInterface);    // port: the input thread never sees half of the bindings
     cControllerMapper mapper;
     controller->mapCount = 0;
     mapper.b = 0;
