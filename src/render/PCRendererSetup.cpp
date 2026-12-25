@@ -12,6 +12,7 @@
 // This TU: the two device render-state cache wrappers (both [inferred] -- pure DX8, no PS2 twin):
 //   cPS2Renderer::SetRenderState        FUN_004adfe0 (OG 0x004adfe0, 0x2a)  device slot 50
 //   cPS2Renderer::SetTextureStageState  FUN_004ae310 (OG 0x004ae310, 0x42)  device slot 63
+#include <limits.h>
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "FMemclear.h" // fmemclear -- the zero-fill twin (GetScreenResolution)
@@ -788,6 +789,12 @@ cPS2Renderer::cPS2Renderer()
     }
 }
 
+// Port: from 2 GB on the original got negative numbers and took the card for one with little memory.
+static int MemorySize(size_t bytes)
+{
+    return bytes > INT_MAX ? INT_MAX : (int)bytes;
+}
+
 // cPS2Renderer::Initialise() -- PC 0x004ac130, renderer vtable slot 0; PS2 0x00224d00 (LR2.MAP). The screen settings are
 // shared with the PS2 twin, the Direct3D 8 part is PC-only, so its member names are [inferred].
 // This compiler places locals whose address is taken by their names: Width, Height and BPP are spelled as the PS2 debug
@@ -804,7 +811,7 @@ int cPS2Renderer::Initialise()
     MEMORYSTATUS memory;
     fmemclear(&memory, sizeof(memory));
     GlobalMemoryStatus(&memory);
-    field_81c = (int)memory.dwTotalPhys;
+    field_81c = MemorySize(memory.dwTotalPhys);
 
     g_screenSize = new sScreenSettings;
 
@@ -947,7 +954,7 @@ int cPS2Renderer::Initialise()
         SetScreenMode(g_screenSize, (int)displayMode.Width, (int)displayMode.Height, BPP, windowed == 0);
     }
 
-    field_814 = (int)pDevice->GetAvailableTextureMem();
+    field_814 = MemorySize(pDevice->GetAvailableTextureMem());
     fmemclear(&transforms.storedWorld, sizeof(transforms.storedWorld));
     transforms.storedWorld._11 = 1.0f;
     transforms.storedWorld._22 = 1.0f;

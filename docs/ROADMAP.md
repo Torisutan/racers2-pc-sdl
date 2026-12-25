@@ -133,8 +133,10 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] Window with an OpenGL context on Windows and Linux; clearing and showing the picture, `/pictures`, F10, and the movies.
   `OpenGLRenderer.cpp` takes what it cannot draw yet from `cNoRenderer`; at the end it is to be based on `cBasicRenderer` directly, then
   the compiler names what is missing
-- [ ] Textures: all formats of the game, smaller pictures, cube textures, how they repeat, redirection
-- [ ] Flat pictures: text, menus, loading screen, map (`RenderOverlay`, `RenderPolygon`, lists of lines and triangles)
+- [x] Textures: all formats of the game, smaller pictures, cube textures, the sky box of the level in chrome. `ReadTextureImage`
+  (`include/TextureImage.h`) turns every image into 32 bits for all later renderers. In all five demo races each texture is the same as
+  with DirectX (`/texturesums`)
+- [ ] Flat pictures: text, menus, loading screen, map; how textures repeat, redirection, white where there is no texture (`RenderOverlay`, `RenderPolygon`, lists of lines and triangles)
 - [ ] Models: vertices, indices, matrices, lights and materials, transparency, depth, fog
 - [ ] The kinds of texture on models (`eMapType`): several at once, environment, bumps, moving coordinates
 - [ ] Terrain with its levels of detail, and the sky

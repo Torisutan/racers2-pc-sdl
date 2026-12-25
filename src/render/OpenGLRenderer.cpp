@@ -11,6 +11,9 @@
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "Screenshot.h"
+#include "TGAReader.h"
+#include "Texture.h"
+#include "TextureImage.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,12 +39,35 @@ void main()
 }
 )";
 
+struct cOpenGLTexture : cTexture {
+    GLuint m_object;            // 0 = empty
+    int    m_sides;             // 6 = a cube, else 1
+
+    cOpenGLTexture() : m_object(0), m_sides(1)
+    {
+        m_name[0] = 0;
+        m_width = m_height = m_type = m_i8e = 0;
+        m_texInUse = 0;
+        m_defaultSkyBox = 0;
+        m_bitsPerPixel = 0;
+        m_mipLevels = 0;
+        field4 = 0;
+    }
+    GLenum Target() const { return m_sides == 6 ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D; }
+    GLenum Side(int side) const { return m_sides == 6 ? GL_TEXTURE_CUBE_MAP_POSITIVE_X + (GLenum)side : GL_TEXTURE_2D; }
+    int  Create(int width, int height, int levels, int sides);      // with undefined pixels
+    void Delete();
+    int  Fill(const cBitmap &bitmap, int side, int levels);
+    void UploadBitmap(cBitmap &bitmap) override { Fill(bitmap, 0, 1); }
+};
+
 struct cOpenGLRenderer : cNoRenderer {
     cOpenGLRenderer()
         : m_frame(0), m_frameColour(0), m_frameDepth(0), m_noVertices(0), m_movieProgram(0), m_movieTexture(0), m_movieWidth(0),
-          m_movieHeight(0), m_moviePixels(0), m_background(0, 0, 0, 255), m_checking(0) {}
+          m_movieHeight(0), m_moviePixels(0), m_background(0, 0, 0, 255), m_checking(0), m_copyFrame(0) {}
 
     void Shutdown() override;
+    int  SetLoadingState(int state) override;
     int  BeginRendering() override;
     void SetBackgroundColour(cRGBA colour) override { m_background = colour; }
     int  EraseBackSurface(unsigned int what) override;
@@ -51,12 +77,21 @@ struct cOpenGLRenderer : cNoRenderer {
     void ShowMoviePicture(const sMoviePicture &picture) override;
     void EndMovie() override;
 
+    cTexture *GetTexture(int texture) override { return &m_textures[texture]; }
+    int  CreateTexture(eBitmapType type, int texture, int width, int height, int mipLevels, int &hasAlpha, int noSystemCopy) override;
+    int  UploadTexture(int texture, cTGABitmap &bitmap, eMapType type, const char *name) override;
+    int  UploadCubeTexture(int texture, cTGABitmap &bitmap, const char *name, int side) override;
+    void RemoveTexture(int texture) override;
+    int  ReadTexture(int texture, int side, int level, unsigned char *pixels) override;
+
 protected:
     int OpenOutput() override;
 
 private:
     void SavePicture(const char *name);     // 0 = as a photo
     void CheckErrors(const char *where) const;
+    int  UploadSide(int texture, const cBitmap &bitmap, int side, int sides);
+    void CopyDefaultSkyBox();
 
     GLuint m_frame, m_frameColour, m_frameDepth;        // the game's picture
     GLuint m_noVertices;                                // for shaders that make their vertices themselves
@@ -65,6 +100,8 @@ private:
     unsigned char *m_moviePixels;
     cRGBA  m_background;
     int    m_checking;                                  // "/checkopengl"
+    GLuint m_copyFrame;                                 // to read textures
+    cOpenGLTexture m_textures[MAX_TEXTURES];
 };
 
 int cOpenGLRenderer::OpenOutput()
@@ -103,6 +140,7 @@ int cOpenGLRenderer::OpenOutput()
         return 0;
     }
 
+    gl.GenFramebuffers(1, &m_copyFrame);
     gl.GenVertexArrays(1, &m_noVertices);
     m_movieProgram = BuildOpenGLProgram("movie", sMovieVertexShader, sMovieFragmentShader);
     if (m_movieProgram == 0) {
@@ -119,13 +157,16 @@ int cOpenGLRenderer::OpenOutput()
 void cOpenGLRenderer::Shutdown()
 {
     EndMovie();
+    for (cOpenGLTexture &texture : m_textures)
+        texture.Delete();
+    gl.DeleteFramebuffers(1, &m_copyFrame);
     gl.DeleteProgram(m_movieProgram);
     gl.DeleteVertexArrays(1, &m_noVertices);
     gl.DeleteFramebuffers(1, &m_frame);
     gl.DeleteRenderbuffers(1, &m_frameDepth);
     gl.DeleteTextures(1, &m_frameColour);
     CheckErrors("end");
-    m_movieProgram = m_noVertices = m_frame = m_frameDepth = m_frameColour = 0;
+    m_movieProgram = m_noVertices = m_copyFrame = m_frame = m_frameDepth = m_frameColour = 0;
     cNoRenderer::Shutdown();
 }
 
@@ -277,6 +318,161 @@ void cOpenGLRenderer::ShowMoviePicture(const sMoviePicture &picture)
     gl.DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     FinishRendering();
     DisplayBackSurface();
+}
+
+
+// ---- textures
+
+int cOpenGLTexture::Create(int width, int height, int levels, int sides)
+{
+    Delete();
+    m_width = (short)width;
+    m_height = (short)height;
+    m_sides = sides;
+    SetMipLevels(levels);
+    gl.GenTextures(1, &m_object);
+    gl.ActiveTexture(GL_TEXTURE0);
+    gl.BindTexture(Target(), m_object);
+    for (int side = 0; side < sides; side++)
+        for (int level = 0; level < levels; level++)
+            gl.TexImage2D(Side(side), level, GL_RGBA8, width >> level, height >> level, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+    gl.TexParameteri(Target(), GL_TEXTURE_MAX_LEVEL, levels - 1);
+    gl.TexParameteri(Target(), GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    gl.TexParameteri(Target(), GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    return 1;
+}
+
+void cOpenGLTexture::Delete()
+{
+    if (m_object)
+        gl.DeleteTextures(1, &m_object);
+    m_object = 0;
+}
+
+int cOpenGLTexture::Fill(const cBitmap &bitmap, int side, int levels)
+{
+    unsigned char *pixels = (unsigned char *)malloc((size_t)m_width * (size_t)m_height * 4);
+    if (pixels == 0 || m_object == 0) {
+        free(pixels);
+        return 0;
+    }
+    gl.ActiveTexture(GL_TEXTURE0);
+    gl.BindTexture(Target(), m_object);
+    for (int level = 0; level < levels; level++) {
+        const int width = m_width >> level, height = m_height >> level;
+        ReadTextureImage(bitmap, width, height, pixels);
+        gl.TexSubImage2D(Side(side), level, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    }
+    free(pixels);
+    return 1;
+}
+
+// An empty texture for the game to draw into, or for the letters of a font.
+int cOpenGLRenderer::CreateTexture(eBitmapType type, int texture, int width, int height, int mipLevels, int &hasAlpha, int noSystemCopy)
+{
+    if (!cNoRenderer::CreateTexture(type, texture, width, height, mipLevels, hasAlpha, noSystemCopy))
+        return 0;
+    int levels = 0;
+    for (int size = width < height ? width : height; size >= 4 && (mipLevels == 0 || levels < mipLevels); size >>= 1)
+        levels++;
+    return m_textures[texture].Create(width, height, levels, 1);
+}
+
+int cOpenGLRenderer::UploadSide(int texture, const cBitmap &bitmap, int side, int sides)
+{
+    m_redirection[texture] = texture;
+    cOpenGLTexture &target = m_textures[texture];
+    if (side == 0) {
+        int width = bitmap.GetWidth(), height = bitmap.GetHeight(), levels = TextureLevels(bitmap);
+        if (levels == 0)
+            return 0;
+        if (sides == 6)
+            width = height = width > height ? width : height;
+        GLint most = 0;
+        gl.GetIntegerv(sides == 6 ? GL_MAX_CUBE_MAP_TEXTURE_SIZE : GL_MAX_TEXTURE_SIZE, &most);
+        const bool halved = field_4d8 >= 8 && levels > 4;       // the lowest detail of the textures goes without the full size
+        while (levels > 1 && (width > most || height > most || (halved && width == bitmap.GetWidth()))) {
+            width >>= 1;
+            height >>= 1;
+            levels--;
+        }
+        if (width > most || height > most)
+            return 0;
+        target.Create(width, height, levels, sides);
+    }
+    return target.Fill(bitmap, side, target.m_mipLevels);
+}
+
+int cOpenGLRenderer::UploadTexture(int texture, cTGABitmap &bitmap, eMapType, const char *)
+{
+    return UploadSide(texture, bitmap, 0, 1);
+}
+
+int cOpenGLRenderer::UploadCubeTexture(int texture, cTGABitmap &bitmap, const char *, int side)
+{
+    return UploadSide(texture, bitmap, side, 6);
+}
+
+void cOpenGLRenderer::RemoveTexture(int texture)
+{
+    if (texture != -1)
+        m_textures[texture].Delete();
+}
+
+int cOpenGLRenderer::ReadTexture(int texture, int side, int level, unsigned char *pixels)
+{
+    const cOpenGLTexture &source = m_textures[texture];
+    if (source.m_object == 0 || side >= source.m_sides || level >= source.m_mipLevels)
+        return 0;
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_copyFrame);
+    gl.FramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, source.Side(side), source.m_object, level);
+    gl.ReadPixels(0, 0, source.m_width >> level, source.m_height >> level, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    gl.FramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_frame);
+    return 1;
+}
+
+// 2 = a level is loaded.
+int cOpenGLRenderer::SetLoadingState(int state)
+{
+    if (state == 2)
+        CopyDefaultSkyBox();
+    return 1;
+}
+
+// The level's surroundings go into the textures that stand for them in models which are the same in every level (chrome). The sides are
+// single textures there. A texture smaller than them gets their smaller pictures.
+void cOpenGLRenderer::CopyDefaultSkyBox()
+{
+    if (field_4dc != 1)
+        return;
+    GLuint frames[2];
+    gl.GenFramebuffers(2, frames);
+    gl.BindFramebuffer(GL_READ_FRAMEBUFFER, frames[0]);
+    gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, frames[1]);
+    gl.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    for (cOpenGLTexture &texture : m_textures) {
+        if (!texture.IsInUse() || !texture.UsesDefaultSkyBox() || texture.m_object == 0)
+            continue;
+        for (int side = 0; side < texture.m_sides; side++) {
+            const int from = texture.m_sides == 6 ? m_envMapTextures[side] : m_envMapFlag;
+            if (from == -1 || m_textures[from].m_object == 0)
+                continue;
+            const cOpenGLTexture &source = m_textures[from];
+            int first = 0;
+            while (first < source.m_mipLevels - 1 && source.m_width >> first > texture.m_width)
+                first++;
+            for (int level = 0; level < texture.m_mipLevels && first + level < source.m_mipLevels; level++) {
+                gl.FramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, source.Side(0), source.m_object, first + level);
+                gl.FramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, texture.Side(side), texture.m_object, level);
+                gl.BlitFramebuffer(0, 0, source.m_width >> (first + level), source.m_height >> (first + level), 0, 0, texture.m_width >> level,
+                                   texture.m_height >> level, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            }
+        }
+    }
+    gl.BindFramebuffer(GL_FRAMEBUFFER, m_frame);
+    gl.DeleteFramebuffers(2, frames);
+    CheckErrors("sky box");
 }
 
 cRenderer *GetOpenGLRenderer()

@@ -8,6 +8,7 @@
 #include "StateHash.h"
 
 struct cNoRenderer : cBasicRenderer {
+    cTexture *GetTexture(int texture) override { return &m_textures[texture]; }
     int  SetLoadingState(int) override { return 1; }
     int  BeginRendering() override { return 1; }
     int  FinishRendering() override { return 0; }
@@ -69,6 +70,9 @@ struct cNoRenderer : cBasicRenderer {
         refresh = 60;
     }
     int  SetScreenResolution(int, int, int, int) override { return 1; }
+
+private:
+    cTexture m_textures[MAX_TEXTURES];
 };
 
 #endif // LR2_NORENDERER_H

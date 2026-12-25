@@ -3,6 +3,7 @@
 #include <atomic>
 #include <stdio.h>
 #include <stdlib.h>
+#include <initializer_list>
 #include <string.h>
 #include <vector>
 #include "ControlGeneric.h"
@@ -12,6 +13,8 @@
 #include "InputManager.h"
 #include "MovieFile.h"
 #include "MovieTextureRenderer.h"
+#include "TGAReader.h"
+#include "TextureImage.h"
 #include "Music.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
@@ -107,6 +110,53 @@ static void TestNewControllers()
         CHECK(g_controlInterface->controllers[i]->mapCount == (i == 0 ? 12 : 11));
     CHECK(WaitForButtons(controls, 2, 1));          // the keyboard still works
     g_controlInterface->ShutdownThread();
+}
+
+// The colours of all kinds of images, by hand, and their smaller pictures.
+static void TestTextureImages()
+{
+    unsigned char out[8 * 8 * 4];
+    unsigned char colours[] = { 10, 20, 30, 40, 50, 60, 70, 80 };       // two of them
+    cBitmap bitmap;
+    bitmap.m_width = 2;
+    bitmap.m_height = 1;
+    auto is = [&](int bits, int type, void *data, std::initializer_list<int> wanted) {
+        bitmap.SetBitsPerPixel(bits);
+        bitmap.SetType(type);
+        bitmap.SetData(data);
+        ReadTextureImage(bitmap, 2, 1, out);
+        int i = 0;
+        for (int value : wanted)
+            if (out[i++] != value)
+                return false;
+        return i == 8;
+    };
+    CHECK(is(32, 1, colours, { 30, 20, 10, 40, 70, 60, 50, 80 }));
+    CHECK(is(32, 0, colours, { 10, 20, 30, 40, 50, 60, 70, 80 }));
+    CHECK(is(24, 1, colours, { 30, 20, 10, 255, 60, 50, 40, 255 }));
+    unsigned short words[] = { 1 | 2 << 5 | 31 << 10, 0x8000 | 31 };
+    CHECK(is(16, 1, words, { 248, 16, 8, 255, 0, 0, 248, 0 }));
+    unsigned char indices[] = { 1, 0 };
+    bitmap.SetPalette(colours);
+    CHECK(is(8, 2, indices, { 70, 60, 50, 80, 30, 20, 10, 40 }));
+
+    unsigned char sizes[8 * 8 + 4 * 4 + 2 * 2];       // three pictures; each index names its picture and place
+    unsigned char palette[256 * 4];
+    for (int i = 0; i < 1024; i++)
+        palette[i] = (unsigned char)(i / 4);
+    for (int i = 0; i < (int)sizeof(sizes); i++)
+        sizes[i] = (unsigned char)i;
+    bitmap.m_width = bitmap.m_height = 8;
+    bitmap.SetPalette(palette);
+    bitmap.SetData(sizes);
+    bitmap.SetMipMaps(3);
+    CHECK(TextureLevels(bitmap) == 2);                // 2 x 2 is too small
+    ReadTextureImage(bitmap, 8, 8, out);
+    CHECK(out[0] == 0 && out[63 * 4] == 63);
+    ReadTextureImage(bitmap, 4, 4, out);
+    CHECK(out[0] == 64 && out[15 * 4] == 79);
+    ReadTextureImage(bitmap, 4, 2, out);              // no picture has this shape: every second row of the 4 x 4
+    CHECK(out[0] == 64 && out[4 * 4] == 72 && out[7 * 4] == 75);
 }
 
 // A button of any controller ends a movie, once for each time it is pressed.
@@ -299,6 +349,7 @@ int main(int argc, char **argv)
     else if (argc > 1 && strcmp(argv[1], "/gamemovies") == 0)
         TestGameMovies();
     else {
+        TestTextureImages();
         TestMovieButtons();
         TestNewControllers();
     }

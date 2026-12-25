@@ -518,9 +518,10 @@ int cBasicRenderer::CreateTexture(eBitmapType type, int texture, int width, int 
     if (width < 4 || height < 4)
         return 0;
     m_redirection[texture] = texture;
-    m_textures[texture].m_width = (short)width;
-    m_textures[texture].m_height = (short)height;
-    m_textures[texture].SetMipLevels(mipLevels);
+    cTexture &record = *GetTexture(texture);
+    record.m_width = (short)width;
+    record.m_height = (short)height;
+    record.SetMipLevels(mipLevels);
     hasAlpha = type == BITMAP_TYPE_1;
     return 1;
 }

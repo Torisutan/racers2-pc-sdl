@@ -313,6 +313,7 @@ struct cPS2Renderer : cRenderer {
     virtual void SwitchLight(int light, int on);
     virtual void SetAmbientLight(const sColour &colour) { SetAmbientColour(colour); }
     virtual void SaveScreenshot();
+    virtual int  ReadTexture(int texture, int side, int level, unsigned char *pixels);
     virtual int  BeginMovie(int width, int height);
     virtual void ShowMoviePicture(const struct sMoviePicture &picture);
     virtual void EndMovie();

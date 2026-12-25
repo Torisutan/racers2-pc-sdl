@@ -32,6 +32,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | F10 (photo) | Also when another program has the focus | Only with the focus | no |
 | Photos whose width is not a multiple of four | The rows are not filled up as a bitmap needs it, so they look slanted | Filled up | no |
 | Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
+| Sky | Coarse with 2 GB of memory or more | Always sharp | no |
+| Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
 | Picture with OpenGL | - | Not finished: films, otherwise empty. Films are sharper: with DirectX they are half a pixel off and each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
@@ -76,7 +78,7 @@ Command line: `/renderer NAME` (`directx8`, `opengl`, not finished, or `none`, w
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
-`picture_N.bmp`), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
+`picture_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
 a human driver instead of the demo), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
 then read once for each step and not by the clock), `/soundfile FILE` (writes the sound of the races into a WAVE file instead
 of playing it, one step of sound for each step of the race, whatever the clock says).

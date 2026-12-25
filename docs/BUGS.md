@@ -35,6 +35,10 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **Unset values in the sound system**: the quality it starts with, for each effect whether it was playing, which `Restore`
   (0x004b1150) reads, and how long the first pause of a sound that comes and goes lasts (`UpdateEffects`). They are set now.
 
+- **Coarse sky on computers with 2 GB of memory or more**: `cPS2Renderer::Initialise` (0x004ac130) keeps the size of the memory and of the
+  texture memory in numbers with a sign. They become negative, and `UseHighResolutionTextures` (0x004dc4c0) decides against the sharp sky.
+  The port stops at the largest number.
+
 - **A skeleton gets a random orientation** when its forward direction is the same as its up direction:
   `cWalkerSkeleton::MoveWalkerSkeleton` (0x004525b0) then uses a quaternion that was never set. It now keeps its orientation.
 - **A ray against a collision tree uses an unset size** in the axis that is not split (`ScAABBtreeRayIntersection.cpp`). Now it is
