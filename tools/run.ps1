@@ -28,7 +28,11 @@ if ($Steps) {
     if ($GameArgs -notcontains "/statehash") { $GameArgs += "/statehash", "state.txt" }
     $p = Start-Process $path -ArgumentList ($GameArgs + "/background", "/pictures", $Steps) -WorkingDirectory $folder -PassThru
     [void]$p.Handle
-    if ($p.WaitForExit(100000)) { "ended, exit code 0x{0:x8}" -f $p.ExitCode } else { $p.Kill(); "stopped after 100 s" }
+    # However slow a busy computer is: it is stopped only if it has not got any further for 100 s.
+    $hashes = Join-Path $folder $GameArgs[[array]::IndexOf($GameArgs, "/statehash") + 1]
+    do { $before = (Get-Item $hashes -ErrorAction Ignore).Length; $ended = $p.WaitForExit(100000) }
+    while (-not $ended -and (Get-Item $hashes -ErrorAction Ignore).Length -ne $before)
+    if ($ended) { "ended, exit code 0x{0:x8}" -f $p.ExitCode; if ($p.ExitCode -eq 3) { "PICTURES MISSING: nothing was drawn (screen locked, another program in full screen?)" } } else { $p.Kill(); "stopped: no progress for 100 s" }
     foreach ($file in Get-ChildItem "$folder/picture_*.bmp") {
         $b = [Drawing.Image]::FromFile($file.FullName)
         $b.Save((Join-Path (Resolve-Path $Out) "$($file.BaseName).png"), [Drawing.Imaging.ImageFormat]::Png)

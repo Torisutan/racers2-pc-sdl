@@ -53,7 +53,8 @@ int StateHash_GetSeed(unsigned int &seed)
     return given;
 }
 
-int StateHash_PictureDue(char name[32])
+// The numbers of the steps for which a picture is still to be saved.
+static char *&PicturesLeft()
 {
     static char list[200];
     static char *next = 0;
@@ -62,6 +63,12 @@ int StateHash_PictureDue(char name[32])
         if (CmdLine_HasArg((char *)"/pictures"))
             CmdLine_GetArgValue((char *)"/pictures", list, sizeof(list));
     }
+    return next;
+}
+
+int StateHash_PictureDue(char name[32])
+{
+    char *&next = PicturesLeft();
     if (*next == 0 || !sRacing || sStep < strtoul(next, 0, 10))
         return 0;
     snprintf(name, 32, "picture_%lu.bmp", strtoul(next, &next, 10));
@@ -75,7 +82,7 @@ void StateHash_Step(unsigned int step)
     sStep = step;
     sRacing = cRandomWrapper::GetRandomWrapper()->m_randomEnabled;   // on only while a track runs
     static FILE *file = 0;
-    static int state = 0, steps = 0;   // state: 0 not looked up yet, 1 on, 2 off
+    static int state = 0, steps = 0;   // state: 0 not looked up yet, 1 on, 2 off, 3 waits for the pictures
     if (state == 0) {
         char name[260];
         state = 2;
@@ -86,6 +93,9 @@ void StateHash_Step(unsigned int step)
         }
         steps = CmdLine_HasArg((char *)"/steps") ? CmdLine_GetArgInt((char *)"/steps") : 0;
     }
+    // On a busy computer many steps may pass before the next picture is drawn. If none is drawn at all, it ends with code 3.
+    if (state == 3 && (*PicturesLeft() == 0 || (int)step >= steps + 600))
+        _Exit(*PicturesLeft() ? 3 : 0);
     if (state != 1)
         return;
 
@@ -115,6 +125,8 @@ void StateHash_Step(unsigned int step)
     fflush(file);
     if (steps && sRacing && (int)step >= steps) {
         fclose(file);
-        _Exit(0);
+        if (*PicturesLeft() == 0)
+            _Exit(0);
+        state = 3;
     }
 }
