@@ -8,8 +8,8 @@
 | 4. Platform layer: window, main loop, time, threads, files, settings behind own headers, SDL3 as the first implementation | done |
 | 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | done (see below) |
 | 6. Input | done (see below) |
-| 7. Sound and video | in progress (see below) |
-| 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | |
+| 7. Sound and video | done (see below) |
+| 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | in progress (see below) |
 | 9. Better picture: widescreen, high frame rates | |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options | |
@@ -122,7 +122,25 @@ All builds use it.
   The same bytes with every compiler (`gametest /gamemovies`). Damaged files do no harm
 - [x] Movies on the screen (`src/video/MoviePlayer.cpp`), through `BeginMovie`, `ShowMoviePicture` and `EndMovie` of `cRenderer`. The three at the start
   of the game follow each other at the right moment; the sound that leaves the game is that of ffmpeg, without a gap
-- [ ] Skip a movie with a button of the controller, not only with Escape: the consoles have no keyboard
+- [x] The yes button and Start of a controller skip a movie as well, not only Escape: the consoles have no keyboard
+
+## OpenGL (step 8)
+
+A renderer of its own on top of `cBasicRenderer`, chosen with `/renderer opengl`; until it draws everything, DirectX stays the default where
+it exists. The window and the context come from `PlatformWindow.h`, so the renderer knows nothing of SDL. Only what OpenGL ES 3 has too.
+Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and against pictures of the DirectX renderer (`/pictures`).
+
+- [ ] Window with an OpenGL context on Windows and Linux; clearing and showing the picture, `/pictures`, F10, and the movies
+- [ ] Textures: all formats of the game, smaller pictures, cube textures, how they repeat, redirection
+- [ ] Flat pictures: text, menus, loading screen, map (`RenderOverlay`, `RenderPolygon`, lists of lines and triangles)
+- [ ] Models: vertices, indices, matrices, lights and materials, transparency, depth, fog
+- [ ] The kinds of texture on models (`eMapType`): several at once, environment, bumps, moving coordinates
+- [ ] Terrain with its levels of detail, and the sky
+- [ ] Particles and the sun
+- [ ] Shadows with the stencil buffer, drawing into textures
+- [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone
+- [ ] Default renderer of 64-bit Windows and Linux; full screen, changing the size, a lost context
+- [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests)
 
 ## Bug fixes and options (step 11)
 

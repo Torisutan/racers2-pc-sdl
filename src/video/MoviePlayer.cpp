@@ -1,10 +1,13 @@
 // MoviePlayer.cpp -- plays the game's movies (MovieFile.h). The original did this with a DirectShow graph and Microsoft's DirectShow
-// base classes. As there, the function returns when the movie is over, and Escape ends it if `canSkip` allows that.
+// base classes. As there, the function returns when the movie is over, and Escape ends it if `canSkip` allows that; here a button of a
+// controller does as well.
 #include "MovieTextureRenderer.h"
 #include <atomic>
 #include <string.h>
 #include "CmdLine.h"
 #include "GameMain.h"
+#include "InputDevice.h"
+#include "InputManager.h"
 #include "MovieFile.h"
 #include "PlatformSound.h"
 #include "PlatformTime.h"
@@ -62,6 +65,19 @@ private:
     short                     m_ring[ROOM * 2];
 };
 
+bool cMovieButtons::Pressed()
+{
+    bool down = false;
+    for (int i = 0; i < 2; i++) {
+        cInputDevice *controller = g_inputManager->GetDevice(i, 3);
+        if (controller && (controller->IsButtonPressed(0) || controller->IsButtonPressed(8)))
+            down = true;
+    }
+    const bool pressed = down && !m_down;
+    m_down = down;
+    return pressed;
+}
+
 // False: the movie is to end.
 static bool HandleEvents(bool canSkip)
 {
@@ -117,7 +133,8 @@ void sMoviePlayback::Play(bool canSkip)
     sMoviePicture picture;
     bool more = movie.ReadPicture(picture);
     int  number = 0, leftOut = 0;
-    while (HandleEvents(canSkip)) {
+    cMovieButtons buttons;
+    while (HandleEvents(canSkip) && !(buttons.Pressed() && canSkip)) {
         if (m_playing)
             sound.Fill(movie);
         const int due = more ? (int)(picture.time * 1000.0) : m_playing ? (int)((unsigned long long)sound.Length() * 1000 / (unsigned int)movie.Frequency()) : 0;
