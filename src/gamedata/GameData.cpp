@@ -55,7 +55,7 @@ void cGameManager::InitialiseGameData()
     m_gameData.SetPlayerName(sPlayerName("1UP"), 0);
     m_gameData.SetPlayerName(sPlayerName("2UP"), 1);
     for (i = 0; i < 25; i++)
-        m_gameData.m_laps[0][i] = DefaultNumberOfLapsPerTrack[0][i];
+        m_gameData.m_laps[i / 5][i % 5] = DefaultNumberOfLapsPerTrack[i / 5][i % 5];
     m_gameData.m_option90 = 1;
     m_gameData.m_option94 = 1;
     m_gameData.m_soundSetting98 = 0.8f;
@@ -96,12 +96,12 @@ void cGameManager::InitialiseGameData()
     m_gameData.m_runtimeTrackLock.UnlockWorld(0);
     m_gameData.m_runtimeTrackLock.UnlockAllTracksForUnlockedWorlds(1, 0);
     for (i = 0; i < 40; i++)
-        m_gameData.m_savedCars[0][i].m_lead = 0;
+        m_gameData.m_savedCars[i / 8][i % 8].m_lead = 0;
     for (i = 0; i < 2; i++)
         m_gameData.m_characters[i].head = m_gameData.m_characters[i].face = m_gameData.m_characters[i].torso = m_gameData.m_characters[i].legs = -1;
     PlayMusic(0, -1);
-    m_secondaryMgr->SetSoundSettings();
-    m_secondaryMgr->SetSoundQuality();
+    cSecondaryManager::SetSoundSettings();   // the manager itself does not exist yet
+    cSecondaryManager::SetSoundQuality();
     cSoundInterface::GetSoundSystem(1)->MasterSetReverb(0.0f, 0.0f);
 }
 

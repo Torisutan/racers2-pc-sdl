@@ -71,8 +71,8 @@ struct cSecondaryManager : cObject {
     // anchored order correspondence: PS2 runs RemoveSounds -> SetSoundSettings -> SetSoundQuality
     // -> Begin, and on PC the already-rowed RemoveSounds 0x004278d0 and Begin 0x004279b0 bracket
     // exactly these two.
-    void SetSoundSettings();   // 0x00427910
-    void SetSoundQuality();    // 0x00427970
+    static void SetSoundSettings();   // 0x00427910
+    static void SetSoundQuality();    // 0x00427970
     // ---- LAYOUT (raw-cleanup 27.11.2026). Every offset below is one the PC bodies in
     // src/secondaries/Secondaries.cpp read or write (byte-verified by their goldens); PS2 twins agree on
     // the same offsets minus the ABI delta. FIELD NAMES ARE REPO-LOCAL (the PS2 ELF carries no member

@@ -134,7 +134,7 @@ void cBodypartManager::InitialiseObject()
             cAsciiParser::GetNextString(pos, end, name, 1, 1, 1);
             if (set == 0) {
                 int length = strlen(name);
-                if (strcmp(&name[length - 5], "store") == 0) {
+                if (length > 5 && strcmp(&name[length - 5], "store") == 0) {
                     cache = 1;
                     char *p = &name[length - 6];
                     int   found = 0;
@@ -144,7 +144,7 @@ void cBodypartManager::InitialiseObject()
                             found = 1;
                         }
                         p--;
-                    } while (p != name && !found);
+                    } while (p > name && !found);
                 }
             }
             cAsciiParser::PreCatString(name, path);

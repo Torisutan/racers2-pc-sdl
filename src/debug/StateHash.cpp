@@ -102,7 +102,9 @@ void StateHash_Step(unsigned int step)
     sHash = 2166136261u;
     static int detail = CmdLine_HasArg("/detail") ? CmdLine_GetArgInt("/detail") : 0;   // each body for the first N steps
     int bodies = 0;
-    for (unsigned int i = 0; i < cObjectList::NumPhysicalObjects; i++) {
+    // Between two races the list may still hold objects that are gone; it is only made again in the next step.
+    unsigned int count = sRacing || cObjectList::PhysicalAndCollidablesValid ? cObjectList::NumPhysicalObjects : 0;
+    for (unsigned int i = 0; i < count; i++) {
         const cAtomPhysics *physics = cObjectList::MainpPhysicalList[i]->m_physics;
         // A driver's head follows the animation of the body, which is only calculated again after the body was drawn. So it
         // depends on the frame rate. Nothing in the race depends on it.

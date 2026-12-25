@@ -23,6 +23,12 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **Contacts get lost if the game's memory lies above 2 GB**: the list of contacts (`scColl`, read in 0x004f97f0 and 0x004f9d50) keeps an
   address or the number of the next free place in the same field, and takes it for an address if it is above 32 as a signed number.
   Retail never gets such addresses, 64-bit systems do. The list now records which places are in use.
+- **Loading a world could crash**: `cExplosionHotFragments::Initialise` (0x00471450) clears as many entries as a
+  counter says that nobody has set. It only went well as long as the memory happened to be 0. The counter starts at 0 now.
+- **Some models name a texture their table does not have** (`cModel::ReadModel`): the original took the number behind the table. The
+  port takes "none".
+- **Reads and writes just outside of texts and lists**: animated textures (`cMultiFrameTexture::Load`, end of the file), names of body
+  parts shorter than "store", and the lap timers, which read their start values again after these were gone.
 
 ## Open
 

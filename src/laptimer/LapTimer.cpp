@@ -161,12 +161,10 @@ void cTimerText::ConvertTimeToText(float time)
 // cLapTimerManager::InitialiseObject() (PC 0x004c1a60, PAL 0x00263c70)
 void cLapTimerManager::InitialiseObject()
 {
+    sInitLapTimer arg(sInitCObject(0xe, String24(""), m_objName));   // the timers read it again in their InitialiseObject
     if (!m_State.flag23) {
         m_memStore = (float *)
             cMemorySystem::GetMemorySys()->GetMemoryHigh(0x1e0, "LapTimesMemStore");
-        sInitCObject init(0xe, String24(""),
-                          m_objName);
-        sInitLapTimer arg(init);
         char buf[16];
         for (int i = 0; i < 8; i++) {
             sprintf(buf, "Lap Timer %d", i);

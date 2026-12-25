@@ -714,9 +714,12 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
         if (gpRenderer->IsEffectAvailable((eMapType)bitmaps[i].mapType) == 1) {
             if (bitmaps[i].sourceIndex == i)
                 textures[i] = gpRenderer->LoadTexture(bitmaps[i].name, bitmaps[i].mapType, -1, 1, 1);
-            else
-                textures[i] = gpRenderer->LoadTexture(bitmaps[i].name, bitmaps[i].mapType,
-                                                      textures[bitmaps[i].sourceIndex], 1, 1);
+            else {
+                // Some models name a texture their table does not have; the original used the memory behind it.
+                int source = bitmaps[i].sourceIndex;
+                textures[i] = gpRenderer->LoadTexture(bitmaps[i].name, bitmaps[i].mapType, source >= 0 && source < i ? textures[source] : -1,
+                                                      1, 1);
+            }
         } else {
             textures[i] = -1;
         }

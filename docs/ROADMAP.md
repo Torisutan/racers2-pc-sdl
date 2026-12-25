@@ -40,8 +40,11 @@
   on the computer: colours (`cBGRA::Packed`), smaller pictures of a texture, AIFF and ADPCM sounds. GCC's `-Wstrict-aliasing=2` names
   one place now, the file name in `sAnimSlot`, which is read as characters
 - [x] Unpacking `GAMEDATA.GTC` on 64-bit: the distance back was added as an unsigned number and pointed 4 GB ahead
-- [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
-- [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed memory
+- [x] The demo races on 64-bit Linux and as `windows-x64` with `/renderer none`: 1001 and 311 steps the same as on 32-bit Windows
+- [ ] The same race built with Clang: demo 3 differs from step 0 on, demo 0 is not tried yet. macOS needs it
+- [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed
+  memory. No access outside of memory is left. Open are values that nobody set (skeletons, network, `cCarAIObject::m_i2bc`, menu)
+  and objects used as a type they are not (`RigidPhysics.cpp`, cameras, `cWeaponSlizer`)
 - [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
 - [ ] Skinning compared with the original number by number
 

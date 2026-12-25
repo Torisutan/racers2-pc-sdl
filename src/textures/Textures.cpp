@@ -245,7 +245,7 @@ int cMultiFrameTexture::Load()
     char number[10];
     cFile file(m_name, kFileRead, 0);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    char *buffer = (char *)memory->GetMemory(file.Size(), "Temporary IFL file");
+    char *buffer = (char *)memory->GetMemory(file.Size() + 1, "Temporary IFL file");   // + 1: a 0 behind the last line
     char *end = buffer + file.Size();
     char *p = buffer;
     char fileName[128];
@@ -264,7 +264,7 @@ int cMultiFrameTexture::Load()
     }
     while (p < end) {
         char *line = p;
-        while (*p >= ' ' && p < end)
+        while (p < end && *p >= ' ')
             p++;
         char *lineEnd = p;
         if (lineEnd > line && *line != ';') {
@@ -287,7 +287,7 @@ int cMultiFrameTexture::Load()
                 m_numFrames++;
             }
         }
-        while (*p < ' ' && p < end)
+        while (p < end && *p < ' ')
             p++;
     }
     cMemorySystem::GetMemorySys()->FreeMemory(buffer);
@@ -581,9 +581,7 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
     int load = delayedFlag != 1;
     fmemcpy(fileName, name, len + 1);
     strupr(fileName);
-    char *extension = &fileName[len - 4];
-    if (extension < fileName)
-        extension = fileName;
+    char *extension = len >= 4 ? &fileName[len - 4] : fileName;
     if (*extension != 0 && strcmp(extension, ".TGA") != 0) {
         if (strcmp(extension, ".IFL") == 0)
             return AddTexture(CreateMultiFrameTexture(fileName, load), e);

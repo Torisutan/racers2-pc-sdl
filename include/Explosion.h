@@ -223,7 +223,8 @@ struct cExplosionFireball : cExplosionRenderer {
 // cExplosionHotFragments — effect subclass holding a particle array + live count. Shutdown ICF-
 // folds to cExplosionFireball::Shutdown (0x4718c0), so it is not a distinct target.
 struct cExplosionHotFragments : cExplosionRenderer {
-    cExplosionHotFragments() {}
+    // The original left `count` unset, and Initialise clears that many entries of the array: with an unlucky value far too many.
+    cExplosionHotFragments() : count(0) {}
     cParticle *particles[1000]; // +0x08 .. +0xfa8
     int   count;           // +0xfa8  live particle count
     // UNATTESTED NAMES, read only by Update (0x004714d0) -- the roles come from that body: +0xfb8 is
