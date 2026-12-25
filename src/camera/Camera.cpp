@@ -375,8 +375,8 @@ int cCamera::FlyCamera()
     g_controlInterface->ReadController(this, &data, 0, 0);
     float yaw = data.GetAxis(0) * (1.0f / 64.0f);
     float pitch = data.GetAxis(1) * (1.0f / 64.0f);
-    int forwardHeld = data.m_driving.accelerate;
-    int backHeld = data.m_driving.brake;
+    int forwardHeld = data.GetDrivingButton(DRIVE_ACCELERATE);
+    int backHeld = data.GetDrivingButton(DRIVE_BRAKE);
     Matrix *rot = GetRotationMat();
     Vector forward;
     rot->GetColumn(2, forward);

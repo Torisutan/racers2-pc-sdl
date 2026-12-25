@@ -52,8 +52,9 @@
 //   s  whole numbers of 2 bytes
 //   b  bytes that stay as they are: text, colours of 4 bytes, parts nobody reads
 //   p  pointers; 4 bytes in the file
+//   f  bit fields that share a number: the widths, which add up to 32 or 16 bits, as in "f1+1+30"
 //   a  the start of a structure with pointers, which begins at an address fit for one; nothing in the file
-// "n*" repeats to the end of the record, "64(...)" repeats a list. What the file has behind the listed fields is copied as it is;
+// "64(...)" repeats a list, "*(...)" repeats it to the end of the record. What the file has behind the listed fields is copied as it is;
 // no code reads it.
 //
 // Each record starts with an sInitCObject: "n b48", the control word and two names.
@@ -75,10 +76,27 @@ constexpr int ReadCount(const char *&fields, int missing)
 
 constexpr size_t AlignPointer(size_t place) { return (place + alignof(void *) - 1) / alignof(void *) * alignof(void *); }
 
+// The widths of bit fields; the result is the size of their number in bytes, or 0 if the widths do not fill one.
+constexpr size_t AddWidths(const char *&fields)
+{
+    int bits = ReadCount(fields, 0);
+    while (*fields == '+') {
+        fields++;
+        bits += ReadCount(fields, 0);
+    }
+    return bits == 32 ? 4 : bits == 16 ? 2 : 0;
+}
+
 // Adds up the list up to its end or its closing bracket; `fields` stands there afterwards.
 constexpr sRecordSizes AddFields(const char *&fields, sRecordSizes at)
 {
     while (*fields != 0 && *fields != ')') {
+        if (*fields == '*') {           // "*(": counted by the size of the file
+            fields += 2;
+            AddFields(fields, at);
+            fields++;
+            continue;
+        }
         const int repeat = ReadCount(fields, 1);
         const char kind = *fields++;
         if (kind == '(') {
@@ -88,11 +106,13 @@ constexpr sRecordSizes AddFields(const char *&fields, sRecordSizes at)
                 at = AddFields(fields, at);
             }
             fields++;
+        } else if (kind == 'f') {
+            const size_t bytes = AddWidths(fields);
+            if (bytes == 0)
+                return sRecordSizes{ 0, 0 };        // fits no structure
+            at.file += bytes;
+            at.memory += bytes;
         } else if (kind != ' ') {
-            if (*fields == '*') {       // counted by the size of the file
-                fields++;
-                continue;
-            }
             const size_t count = (size_t)ReadCount(fields, 1);
             const size_t bytes = kind == 'a' ? 0 : kind == 'b' ? 1 : kind == 's' ? 2 : 4;
             at.file += count * bytes;
@@ -126,7 +146,7 @@ constexpr sRecordLayout Layout(const char *className, size_t structureSize, cons
 
 #define OBJECT "n b48 "
 #define ATOM   "n10 "                       // sInitAtomPhysics
-#define MOBILE OBJECT ATOM "n4 b128 n "     // sInitGeneralMobile
+#define MOBILE OBJECT ATOM "n4 b128 f1+1+30 "     // sInitGeneralMobile
 #define STATIC OBJECT ATOM "b128 "          // sInitGeneralStatic
 #define MATERIAL "a n19 b8 p "                // cMaterialProps
 
@@ -142,7 +162,7 @@ static constexpr sRecordLayout RecordLayouts[] = {
     Layout("cBonusPickup", sizeof(sInitGeneralMobile), MOBILE),
     Layout("cBonusVortex", sizeof(sInitBonusVortex), STATIC "n"),
     Layout("cBoulderSpitter", sizeof(sInitBoulderSpitter), OBJECT "b16 n7"),
-    Layout("cCamera", sizeof(sInitCamera), OBJECT "n13"),
+    Layout("cCamera", sizeof(sInitCamera), OBJECT "n11 f3+1+1+2+1+24 n"),
     Layout("cCar", sizeof(sInitCar), MOBILE "n5"),
     Layout("cCarAIObject", sizeof(sInitCObject), OBJECT),
     Layout("cCheckPoint", sizeof(sInitCheckPoint), STATIC "n48"),
@@ -166,7 +186,7 @@ static constexpr sRecordLayout RecordLayouts[] = {
     Layout("cLaser", sizeof(sInitLaser), OBJECT "n7 b4 n9"),
     Layout("cLayerManager", sizeof(sInitLayerManager), OBJECT "b708 n80 b240"),
     Layout("cLegoStomperMech", sizeof(sInitLegoStomperMech), MOBILE "b256"),
-    Layout("cLegoTerrain", sizeof(sInitLegoTerrain), STATIC "n11 b12 n20"),
+    Layout("cLegoTerrain", sizeof(sInitLegoTerrain), STATIC "n11 b12 n3 f1+1+1+29 n16"),
     Layout("cLightning", sizeof(sInitLightning), OBJECT "n15"),
     Layout("cMapMarker", sizeof(sInitMapMarker), OBJECT "n5"),
     Layout("cMechAIObject", sizeof(sInitCObject), OBJECT),
@@ -185,15 +205,15 @@ static constexpr sRecordLayout RecordLayouts[] = {
     Layout("cSkeleton", sizeof(sInitSkeleton), MOBILE "b256"),
     Layout("cSkyBox", sizeof(sInitSkyBox), OBJECT "b128"),
     Layout("cSpinner", sizeof(sInitSpinner), OBJECT "n10"),
-    Layout("cSpline", sizeof(sInitSpline) - sizeof(cSplSection), OBJECT "n4 n*"),
+    Layout("cSpline", sizeof(sInitSpline) - sizeof(cSplSection), OBJECT "n4 *(n7 f1+31)"),
     Layout("cSplineLinker", sizeof(sInitSplineLinker), OBJECT "b48 n8"),
     Layout("cSplineSkeleton", sizeof(sInitSplineSkeleton), OBJECT "b48 n4"),
     Layout("cSpotLight", sizeof(sInitSpotLight), OBJECT "n25"),
     Layout("cSpotLightLinker", sizeof(sInitSpotLightLinker), OBJECT "b24 n2"),
     Layout("cSteamPoint", sizeof(sInitSteamPoint), OBJECT "n7 b4 n9 b24 n4"),
     Layout("cSunFlare", sizeof(sInitSun), OBJECT "n4"),
-    Layout("cSurfaceManager", sizeof(sInitSurfaceManager), OBJECT "64(n3 b4 s2) b1536"),
-    Layout("cTerrain2", sizeof(sInitTerrain2), STATIC "n11 b12 n20"),
+    Layout("cSurfaceManager", sizeof(sInitSurfaceManager), OBJECT "64(n3 b4 s f1+1+14) b1536"),
+    Layout("cTerrain2", sizeof(sInitTerrain2), STATIC "n11 b12 n3 f1+1+1+29 n16"),
     Layout("cThePits", sizeof(sInitThePits), STATIC),
     Layout("cThrusterMobile", sizeof(sInitThrusterMobile), MOBILE "b12 n"),
     Layout("cWaterCourse", sizeof(sInitWaterCourse), OBJECT "b256 n3 " MATERIAL "n168"),
@@ -275,9 +295,39 @@ struct cRecordCopy {
         place += bytes;
     }
 
+    void CopyBitFields(const char *&fields)
+    {
+        const char *widths = fields;
+        const size_t bytes = AddWidths(widths);
+        cBitFields number(bytes == 2 ? file.Word() : file.Unsigned(), (int)bytes * 8);
+        while (number.used < number.size) {
+            number.Take(ReadCount(fields, 1));
+            if (*fields == '+')
+                fields++;
+        }
+        if (bytes == 2) {
+            const uint16_t half = (uint16_t)number.memory;
+            memcpy(out + place, &half, sizeof(half));
+        } else {
+            memcpy(out + place, &number.memory, sizeof(number.memory));
+        }
+        place += bytes;
+    }
+
     void CopyFields(const char *&fields)
     {
         while (*fields != 0 && *fields != ')') {
+            if (*fields == '*') {
+                const char *list = fields + 2;
+                fields = list;
+                const size_t bytes = AddFields(fields, sRecordSizes{ 0, 0 }).file;
+                while (Left() >= bytes) {
+                    const char *start = list;
+                    CopyFields(start);
+                }
+                fields++;
+                continue;
+            }
             const int repeat = ReadCount(fields, 1);
             const char kind = *fields++;
             if (kind == '(') {
@@ -287,13 +337,10 @@ struct cRecordCopy {
                     CopyFields(fields);
                 }
                 fields++;
+            } else if (kind == 'f') {
+                CopyBitFields(fields);
             } else if (kind != ' ') {
-                if (*fields == '*') {
-                    fields++;
-                    Copy(kind, Left() / 4);
-                } else {
-                    Copy(kind, (size_t)ReadCount(fields, 1));
-                }
+                Copy(kind, (size_t)ReadCount(fields, 1));
             }
         }
     }

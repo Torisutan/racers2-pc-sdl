@@ -115,7 +115,7 @@ int cCarAIObject::IsTrackAIIsCrapAt()
 void cCarAIObject::UseCorkscrew(int use)
 {
     StandardProjectileUsage();
-    if (use != 0 && m_control.m_driving.useWeapon == 0) {
+    if (use != 0 && m_control.GetDrivingButton(DRIVE_USE_WEAPON) == 0) {
         float ahead = g_one532084 * m_targetDist;
         float margin = g_one532084 * 0.75f;
         if (ahead + margin < m_aheadDist) {
@@ -443,7 +443,7 @@ void cCarAIObject::StandardProjectileUsage()
 // `m_skill > 0.6f`. Switch shape and case order from the PS2 twin.
 void cCarAIObject::DoWeaponUsage(cLegoWeapon *weapon)
 {
-    if (m_control.m_driving.useWeapon == 0) {
+    if (m_control.GetDrivingButton(DRIVE_USE_WEAPON) == 0) {
         int skilled = m_skill > 0.6f;
         switch (weapon->m_kind) {
         case 1:
@@ -516,7 +516,7 @@ static inline float GetCriticalRandFloat(cRandomWrapper *random)
 void cCarAIObject::UseNemesis(int fire)
 {
     if (m_heldWeapon != 0) {
-        m_control.m_driving.useWeapon = 1;
+        m_control.SetButton(1 << DRIVE_USE_WEAPON, 1);
         if (fire == 0) {
             SetWeaponTimer(WeaponRetryTime);
             return;
@@ -548,10 +548,10 @@ void cCarAIObject::DoRageUsage()
 {
     cLegoRacer *racer = ((cLegoCar *)m_mobile)->racer;
     cLegoWeapon *w = gTheGameManager.m_weaponsMgr->DoesRacerHaveAWeapon(racer);
-    if (w != 0 && w->m_kind == 4 && m_control.m_driving.useWeapon != 0) {
+    if (w != 0 && w->m_kind == 4 && m_control.GetDrivingButton(DRIVE_USE_WEAPON) != 0) {
         float value = GetCriticalRandFloat(cRandomWrapper::GetRandomWrapper());
         if (value < 0.2f)
-            m_control.m_driving.useWeapon = 0;
+            m_control.SetButton(1 << DRIVE_USE_WEAPON, 0);
     }
     if (m_i2bc != 0) {
         if (m_aheadDist < g_one532084)
@@ -566,10 +566,10 @@ void cCarAIObject::DoRageUsage()
         }
     }
     if (m_i2bc != 0) {
-        m_control.m_driving.flag4 = 1;
+        m_control.SetButton(1 << DRIVE_FLAG4, 1);
         return;
     }
-    m_control.m_driving.flag4 = 0;
+    m_control.SetButton(1 << DRIVE_FLAG4, 0);
 }
 
 // cCarAIObject::UseThunderball(int)  (OG 0x00458e70, 0x14d; PS2 UseThunderball__12cCarAIObjectFi 0x280710)
@@ -600,7 +600,7 @@ void cCarAIObject::UseThunderball(int allowRandomDelay)
     float b = m_f250 / 4.0f;
     float a = m_f240 / 4.0f;
     if (threat > a + b) {
-        m_control.m_driving.useWeapon = 1;
+        m_control.SetButton(1 << DRIVE_USE_WEAPON, 1);
         if (allowRandomDelay != 0 && cRandomWrapper::GetRandomWrapper()->GetCriticalRandFloat() >= 0.3f) {
             SetWeaponTimer(cRandomWrapper::GetRandomWrapper()->GetCriticalRandFloat() + 1.0f);
             return;
@@ -1070,7 +1070,7 @@ void cCarAIObject::DecideWhereToGo(float dt)
         if ((unsigned char)m_mobile->m_State.flags13_20 == 3 && coastSpeed < m_speed &&
             static_cast<cLegoCar *>(m_mobile)->bestSlip > 4.0f)
             m_control.SetButton(1, 0);
-        if (!m_control.m_driving.flag4 && m_speed > m_speedThreshold)
+        if (!m_control.GetDrivingButton(DRIVE_FLAG4) && m_speed > m_speedThreshold)
             m_control.SetButton(1, 0);
 
         if (m_stateTimer > PathSpreadTime) {

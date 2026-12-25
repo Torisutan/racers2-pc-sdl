@@ -161,7 +161,7 @@ void cLegoBergRacer::ChangeBergMode(int mode)
 void cLegoBergRacer::ModeStanding(float dt)
 {
     cControlData edge = *GetControlData(0);
-    if (edge.m_driving.accelerate)
+    if (edge.GetDrivingButton(DRIVE_ACCELERATE))
         ChangeBergMode(10);
     if (m_runBlend > 0.0f) {
         m_runBlend -= m_IdleToRunFade * dt;

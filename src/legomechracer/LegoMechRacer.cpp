@@ -123,7 +123,7 @@ void cLegoMechRacer::ChangeMechMode(int mode)
 void cLegoMechRacer::ModeStanding(float dt)
 {
     cControlData edge = *GetControlData(0);
-    if (edge.m_driving.accelerate)
+    if (edge.GetDrivingButton(DRIVE_ACCELERATE))
         ChangeMechMode(7);
     if (m_standBlend > 0.0f) {
         m_standBlend -= m_IdleToRunFade * dt;
@@ -333,9 +333,9 @@ void cLegoMechRacer::ModeRunning(float dt)
     }
 
     cControlData edge = *GetControlData(0);
-    if (edge.m_driving.brake) {
+    if (edge.GetDrivingButton(DRIVE_BRAKE)) {
         m_runScale -= m_RunScaleAddition * 3.0f;
-    } else if (edge.m_driving.accelerate) {
+    } else if (edge.GetDrivingButton(DRIVE_ACCELERATE)) {
         if (m_runScale < m_MaxRunScale) {
             m_runScale += m_RunScaleAddition;
             if (m_runScale > m_MaxRunScale)

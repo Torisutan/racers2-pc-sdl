@@ -144,7 +144,7 @@ int cLegoNormalRacer::UpdateObject(float dt)
                 gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerFiresWeapon, this);
                 SetWeaponFiredTimer();
             }
-            if (GetControlData(0)->m_driving.flag4)
+            if (GetControlData(0)->GetDrivingButton(DRIVE_FLAG4))
                 m_rageRequest = 1.0f;
             if (m_car->chassisHp / m_car->f_2b0 == 0.0f)
                 SetModeOnFoot();
@@ -154,7 +154,7 @@ int cLegoNormalRacer::UpdateObject(float dt)
         case 2:
             if (m_car->chassisHp / m_car->f_2b0 != 0.0f)
                 SetModeDriving();
-            if (GetControlData(0)->m_driving.flag4)
+            if (GetControlData(0)->GetDrivingButton(DRIVE_FLAG4))
                 m_rageRequest = 1.0f;
             break;
         case 4:

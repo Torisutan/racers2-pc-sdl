@@ -951,7 +951,7 @@ void cLegoMiniFig::ModeOnFoot(float dt)
         break;
 
     case 3: {
-        if (control.m_driving.accelerate) {
+        if (control.GetDrivingButton(DRIVE_ACCELERATE)) {
             runBlend += 0.05f;
             if (runBlend > 1.0f)
                 runBlend = 1.0f;

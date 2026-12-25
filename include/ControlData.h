@@ -9,21 +9,11 @@
 // (one word store and two byte stores).
 // Member names [inferred].
 // CarAI sets individual bits of byte 1. LegoCar::UpdateObject reads the drive and brake bits.
-struct sDrivingButtons {
-    unsigned char otherButtons;
-    unsigned char accelerate : 1;
-    unsigned char brake : 1;
-    unsigned char reverse : 1;
-    unsigned char useWeapon : 1;
-    unsigned char flag4 : 1;
-    unsigned char otherDrivingButtons : 3;
-};
+// The bits of byte 1. Names [inferred].
+enum eDrivingButton { DRIVE_ACCELERATE, DRIVE_BRAKE, DRIVE_REVERSE, DRIVE_USE_WEAPON, DRIVE_FLAG4 };
 
 struct cControlData {
-    union {
-        unsigned char m_buttons[2];   // +0x00  digital button bytes
-        sDrivingButtons m_driving;
-    };
+    unsigned char m_buttons[2];   // +0x00  digital button bytes
     signed char   m_axis[2];      // +0x02  analog axes, [-127, 127]
     // Cleared on construction (owner ruling 22.12.2026): the cLegoRacer ctor 0x004484b0, FlyCamera 0x004bade0 and
     // the AI object ctors run ClearData's body, or call it, on every new frame.

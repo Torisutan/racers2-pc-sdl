@@ -83,6 +83,38 @@ inline void ConvertFileShorts(void *data, size_t count)     // 2 bytes each
     }
 }
 
+// A number of a file that holds bit fields: puts the fields where this computer's compiler has them. The files count them from the
+// lowest bit; compilers for big-endian computers begin at the highest one.
+struct cBitFields {
+    uint32_t file;
+    uint32_t memory;
+    int      used;
+    int      size;          // of the number, in bits
+    bool     lowestFirst;
+
+    static bool LowestFirst()
+    {
+        struct {
+            unsigned int first : 1;
+            unsigned int others : 31;
+        } probe = { 1, 0 };
+        uint32_t word;
+        static_assert(sizeof(probe) == sizeof(word), "bit fields share a number");
+        memcpy(&word, &probe, sizeof(word));
+        return word == 1;
+    }
+
+    cBitFields(uint32_t number, int bits) : file(number), memory(0), used(0), size(bits), lowestFirst(LowestFirst()) {}
+
+    // The next field, `width` bits wide.
+    void Take(int width)
+    {
+        const uint32_t field = file >> used & (0xffffffffu >> (32 - width));
+        memory |= field << (lowestFirst ? used : size - used - width);
+        used += width;
+    }
+};
+
 // Writes one number after the other into memory that is large enough.
 struct cFileWriter {
     unsigned char *data;
