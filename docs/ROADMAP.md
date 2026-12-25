@@ -84,6 +84,7 @@ from them. DirectInput is gone.
   strength of the rumble
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
   after a pause and after switching to another window, `/highqualitysound`
+- Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
 ## Sound and video (step 7)
 
@@ -119,7 +120,9 @@ All builds use it.
 - [x] The MPEG-1 files of the game decoded to pictures and sound (`include/MovieFile.h`), with pl_mpeg for the pictures and minimp3 for the sound
   (`third_party`). In all seven files as many pictures and sounds as ffmpeg finds; pictures at least 53 dB, sound at most 2 of 32768 away from it.
   The same bytes with every compiler (`gametest /gamemovies`). Damaged files do no harm
-- [ ] Movies on the screen, through a function of `cRenderer` that every renderer can have
+- [x] Movies on the screen (`src/video/MoviePlayer.cpp`), through `BeginMovie`, `ShowMoviePicture` and `EndMovie` of `cRenderer`. The three at the start
+  of the game follow each other at the right moment; the sound that leaves the game is that of ffmpeg, without a gap
+- [ ] Skip a movie with a button of the controller, not only with Escape: the consoles have no keyboard
 
 ## Bug fixes and options (step 11)
 
