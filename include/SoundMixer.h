@@ -36,6 +36,8 @@ public:
     int  GetPosition() const;           // 0 after the end was reached
     void SetFrequency(int frequency);   // of the samples, so it changes the pitch
     void SetVolume(int volume);         // hundredths of a decibel, SILENCE..FULL_VOLUME
+    // What the place of a sound adds to all this: a volume (not above 0), a pan as in SetPan and a factor for the pitch, 65536 = none.
+    void SetSpace(int volume, int pan, int pitch);
     void SetPan(int pan);               // the same for the left side (positive) or the right one (negative), -10000..10000
 
 private:
@@ -43,6 +45,7 @@ private:
     enum { RAMP_FRAMES = 256 };         // a new volume is reached after so many frames, or there would be a click
 
     void SetGains();
+    void SetStep();
     void MixInto(int32_t *out, int count);
 
     cSoundMixer   *m_mixer;
@@ -50,7 +53,8 @@ private:
     cSoundSamples *m_samples;
     uint64_t       m_position;          // in frames of the samples, 32 bits behind the point
     uint64_t       m_step;
-    int            m_volume, m_pan;
+    int            m_volume, m_pan, m_frequency;
+    int            m_spaceVolume, m_pitch;
     int32_t        m_gain[2];           // left and right, 65536 = unchanged
     int32_t        m_newGain[2];
     int            m_ramp;              // frames until m_gain has reached m_newGain

@@ -82,7 +82,27 @@ int cSoundVoice::GetPosition() const
 void cSoundVoice::SetFrequency(int frequency)
 {
     cMixerGuard guard(m_mixer->m_lock);
-    m_step = ((uint64_t)Limit(frequency, MIN_FREQUENCY, MAX_FREQUENCY) << 32) / cSoundMixer::FREQUENCY;
+    m_frequency = Limit(frequency, MIN_FREQUENCY, MAX_FREQUENCY);
+    SetStep();
+}
+
+void cSoundVoice::SetStep()
+{
+    m_step = (((uint64_t)m_frequency << 32) / cSoundMixer::FREQUENCY * (uint64_t)m_pitch) >> 16;
+}
+
+void cSoundVoice::SetSpace(int volume, int pan, int pitch)
+{
+    cMixerGuard guard(m_mixer->m_lock);
+    volume = Limit(volume, SILENCE, FULL_VOLUME);
+    pan = Limit(pan, SILENCE, -SILENCE);
+    if (volume != m_spaceVolume || pan != m_pan) {
+        m_spaceVolume = volume;
+        m_pan = pan;
+        SetGains();
+    }
+    m_pitch = Limit(pitch, 65536 / 16, 65536 * 16);
+    SetStep();
 }
 
 void cSoundVoice::SetVolume(int volume)
@@ -112,8 +132,9 @@ static int32_t VolumeToGain(int volume)
 
 void cSoundVoice::SetGains()
 {
-    m_newGain[0] = VolumeToGain(m_pan > 0 ? m_volume - m_pan : m_volume);
-    m_newGain[1] = VolumeToGain(m_pan < 0 ? m_volume + m_pan : m_volume);
+    const int volume = m_volume + m_spaceVolume;
+    m_newGain[0] = VolumeToGain(m_pan > 0 ? volume - m_pan : volume);
+    m_newGain[1] = VolumeToGain(m_pan < 0 ? volume + m_pan : volume);
     m_ramp = RAMP_FRAMES;
 }
 
@@ -176,7 +197,8 @@ cSoundVoice *cSoundMixer::CreateVoice(cSoundSamples *samples)
     voice->m_samples = samples;
     voice->m_position = 0;
     voice->m_volume = cSoundVoice::FULL_VOLUME;
-    voice->m_pan = 0;
+    voice->m_pan = voice->m_spaceVolume = 0;
+    voice->m_pitch = 65536;
     voice->m_playing = voice->m_loop = false;
     voice->SetGains();
     voice->m_gain[0] = voice->m_newGain[0];

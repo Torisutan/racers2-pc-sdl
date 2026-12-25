@@ -11,6 +11,7 @@
 #ifdef LR2_DIRECTX
 #include <windows.h>
 #else
+#include "Sound3D.h"
 #include "SoundMixer.h"
 #endif
 #include <atomic>
@@ -198,6 +199,10 @@ struct cPS2SoundEffect : cSoundEffect {
 #ifdef LR2_DIRECTX
     IDirectSound3DBuffer *m_buffer3D;    // +0xc4
     IUnknown           *m_unkc8;     // +0xc8  a second interface of the buffer
+#else
+    int                 m_placed;    // the output "3D" has set the two distances
+    float               m_fullDistance, m_farDistance;
+    sSoundPlace         m_place;     // used from the next UpdateListener on
 #endif
     int                 m_frequency; // +0xcc
     cPS2SoundEffect    *m_nextActive;    // +0xd0
@@ -328,7 +333,7 @@ struct cSoundOutputBasic : cSoundOutput {
 };
 #else
 
-// The outputs "basic" (the same on both sides) and "stereo" on the mixer. Port only.
+// The outputs "basic" (the same on both sides), "stereo" and "3D" on the mixer. Port only.
 struct cSoundOutputMixer : cSoundOutput {
     explicit cSoundOutputMixer(cSoundInterface::SoundQuality quality);
     ~cSoundOutputMixer() override;
@@ -349,7 +354,9 @@ struct cSoundOutputMixer : cSoundOutput {
 
     static void FillOutput(void *data, short *out, int frames);
 
-    cSoundInterface::SoundQuality m_quality;    // "3D" sounds like "stereo" so far
+    void UpdateEffect3D(cPS2SoundEffect *effect);
+
+    cSoundInterface::SoundQuality m_quality;
     cSoundMixer                   m_mixer;
     std::atomic<bool>             m_audible;
 };
