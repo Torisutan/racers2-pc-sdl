@@ -6,6 +6,7 @@
 // Unified 2026-07-19 from the former src/app/Application.cpp (a prior-session split of the same TU; the
 // cApplication local definition is the registered spine deferred_owner). Backend base. See include/LoadWorld.h.
 
+#include "ObjectAt.h"
 #include "LoadWorld.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory (teardown)
 #include "Object.h"         // eObjType (spine) + cObject base ctor (0x4a2e20) for the cLegoWorld ctor
@@ -348,7 +349,7 @@ void cLegoWorld::InitialiseObject()
             continue;
         if ((control & 3 << 26) != 0 && gpRenderer->m_detailLevel <= 1)
             continue;
-        sWorldObjectRecord *record = (sWorldObjectRecord *)dest;
+        sWorldObjectRecord *record = ObjectAt<sWorldObjectRecord>(dest);
         record->m_00 = head.tag;
         record->m_className = head.className;
         record->m_1c = head.version;

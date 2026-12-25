@@ -85,8 +85,7 @@ public:
     int            m_clientState;     // +0x64  client state machine (ctor 0xd)
     float          m_connectTimeout;  // +0x68
     char           m_pad6c[0x89c - 0x6c];  // +0x6c  not touched by any reconstructed method
-    char           m_serverList[0x2bc];    // +0x89c EnumServers output buffer (PC/DirectPlay-specific;
-                                           //        TODO element type)
+    cNetworkSessionDescription m_serverList[5];   // +0x89c  what GetSessions found
     int            m_numServers;      // +0xb58
     String24       m_serverName;      // +0xb5c
     cChatHandler   m_chat;            // +0xb74 (..+0xe4c)

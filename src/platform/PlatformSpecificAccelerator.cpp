@@ -1,6 +1,7 @@
 // Platform Specific Accelerator.cpp -- the accelerator singleton (PC reconstruction).
 // PS2 oracle compiland: Platform Specific Accelerator.cpp.
 
+#include "ObjectAt.h"
 #include "PlatformSpecificAccelerator.h"
 #include "Bone.h"
 #include "Models.h"
@@ -94,7 +95,7 @@ int cPCPlatformSpecificAccelerator::SkeletalPreRender(cRenderSkin *skin)
             int stride = buffer->GetVertexSize();
             for (int i = 0; i < count; i++) {
                 *dest = vertices[lookup[i]].out;
-                dest = (Vector *)((char *)dest + stride);
+                dest = ObjectAt<Vector>((char *)dest + stride);
             }
             buffer->Close(1);
         }

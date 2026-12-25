@@ -4,6 +4,7 @@
 // What a renderer needs whatever draws the picture: matrices, viewports, the lights' settings, vertices, indices and textures as the
 // game sees them, all in ordinary memory. A renderer derives from it and adds the drawing. Port only; the calculations are those of
 // the DirectX renderer (Rendering.cpp), which does not use this class.
+#include "ObjectAt.h"
 #include "Camera.h"            // cRect
 #include "Lighting.h"
 #include "PrimitiveBuffer.h"
@@ -46,7 +47,7 @@ struct cMemoryVertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     Vector     *GetVector() override { return cSourceVertexBuffer::GetVector(); }
     Vector     *GetVector(int i) override { return cSourceVertexBuffer::GetVector(i); }
     Vector     *GetNormal() override { return cSourceVertexBuffer::GetNormal(); }
-    Vector     *GetNormal(int i) override { return (Vector *)(m_data + i * size10 + offset04); }
+    Vector     *GetNormal(int i) override { return ObjectAt<Vector>(m_data + i * size10 + offset04); }
     cBGRA      *GetColour() override { return cSourceVertexBuffer::GetColour(); }
     cBGRA      *GetColour(int i) override { return (cBGRA *)(m_data + i * size10 + offset08); }
     cTextureUV *GetTextureCoord(int t) override { return cSourceVertexBuffer::GetTextureCoord(t); }

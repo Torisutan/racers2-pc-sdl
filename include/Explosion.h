@@ -1,5 +1,6 @@
 #ifndef LR2_EXPLOSION_H
 #define LR2_EXPLOSION_H
+#include "ObjectAt.h"
 #include "LayoutCheck.h"
 
 // Explosion effect subsystem (Explosion Manager.cpp / Explosion Effects.cpp).
@@ -44,7 +45,7 @@ struct cExplosionList {
     {
         if (idx >= capacity)
             return 0;
-        return (cExplosionRenderer *)((char *)base + (size_t)stride * idx);
+        return ObjectAt<cExplosionRenderer>((char *)base + (size_t)stride * idx);
     }
     inline cExplosionRenderer *GetElement();   // PS2 0x002f04e0 GetElement__14cExplosionListFv: claims the first free element
 };

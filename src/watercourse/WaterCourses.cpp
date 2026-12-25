@@ -1,5 +1,6 @@
 // Water Courses.cpp — cWaterCourse object-registry factory. PS2 twin Water Courses.cpp. Backend base.
 
+#include "ObjectAt.h"
 #include "WaterCourses.h"
 #include "PortableMaths.h"
 #include "MathsConstants.h"
@@ -468,9 +469,9 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
                 int angle = FloatToInt((row + start) * (256.0f / (PI + PI)));
                 for (int column = 0; column < m_size; column++) {
                     float lift = SineLut(((WaveFrequencies[column & 3] * angle) >> 16) & 0xff) * scale;
-                    ((Vector *)vertex)->y = lift + height;
-                    ((float *)coords)[0] = v0;
-                    ((float *)coords)[2] = v1;
+                    ObjectAt<Vector>(vertex)->y = lift + height;
+                    ObjectAt<float>(coords)[0] = v0;
+                    ObjectAt<float>(coords)[2] = v1;
                     vertex += stride;
                     coords += stride;
                 }

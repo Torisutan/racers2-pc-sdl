@@ -2,6 +2,7 @@
 // PS2 oracle: Memory.cpp / class cMemorySystem.  Byte-match target.
 // Reconstructed leaf-up; see include/memory.h for layout/anchors.
 
+#include "ObjectAt.h"
 #include "MemorySystem.h"
 #include "DebugHandling.h"
 #include "MathsConstants.h"
@@ -205,7 +206,7 @@ void cMemorySystem::InternalFixgpCurr()
 // `end` (second arg) and `this` are unused.
 void cMemorySystem::InternalBlockInit(unsigned char *blk, unsigned char * /*end*/, unsigned int n)
 {
-    header *h = (header *)blk;
+    header *h = ObjectAt<header>(blk);
     h->size  = n / sizeof(header);
     h->link0 = 0;
     h->link1 = 0;

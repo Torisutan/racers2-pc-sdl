@@ -14,6 +14,7 @@
 //   * a cSimpleList header,
 // then calls its virtual Initialise entry point.
 
+#include "ObjectAt.h"
 #include "FloatBits.h"
 #include "MemorySystem.h"
 #include "PortableMaths.h"
@@ -235,7 +236,7 @@ cBGRA cRenderer::ConvertHSVToBGR(int h, int s, int v)
 void cRenderer::AddTerrainToShadowList(void *terrain)
 {
     cSimpleList *l = terrainShadowList;
-    void **slot = (void **)(l->data + l->stride * l->count);
+    void **slot = ObjectAt<void *>(l->GetElement(l->count));
     l->count++;
     *slot = terrain;
 }

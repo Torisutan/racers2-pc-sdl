@@ -2,6 +2,7 @@
 // PS2 oracle: Localisation Strings.cpp (LR2.MAP). Backend sp5/8966 /O2 (File/Debug/Timing cohort).
 // See include/Localisation.h for the PC cluster map + how the TU was located.
 
+#include "ObjectAt.h"
 #include "Localisation.h"
 #include "FileRecord.h"
 #include "MathsConstants.h"
@@ -52,7 +53,7 @@ cLocalisationStringsManager::~cLocalisationStringsManager()
 int cLocalisationStringsManager::GetString(int index, unsigned short *&out)
 {
     if (index >= 0 && index < stringCount) {
-        out = stringsBase + *(int *)(loadedData + stride * (index + 1) - 4);
+        out = stringsBase + *ObjectAt<int>(loadedData + stride * (index + 1) - 4);
         return 1;
     }
     out = defaultStr;
@@ -135,22 +136,14 @@ void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const 
 
 // LoadLocalisationFile(int idx, void* data, int stride)  (OG FUN_004b77b0, 0x004b77b0, 0x10f bytes;
 // PS2 0x2e82a0). Load a localisation table into the string buffer: when data==0 read it from the
-// idx-th language file, else copy (maxStringSize+3)/4 dwords from data. Then parse the header (count
+// idx-th language file, else copy it from data. Then parse the header (count
 // at buf[0], stringCount at buf[n+3]), fix up each string's packed offset entry, publish loadedData/
 // stringsBase, and rebuild the order table.
 void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int strideArg)
 {
     stride = strideArg;   // subsequent reads use the field (this->stride), as the OG does
     if (data) {
-        int *src = (int *)data;
-        int *dst = (int *)stringsBuffer;
-        int i = 0;
-        while (i < (maxStringSize + 3) >> 2) {
-            *dst = *src;
-            ++i;
-            ++src;
-            ++dst;
-        }
+        memcpy(stringsBuffer, data, maxStringSize);
     } else {
         SetFileExtension(idx);
         cFile f((char *)&name, kFileRead, 0);
@@ -169,13 +162,13 @@ void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int 
     for (int i = 0; i < stringCount; ++i) {
         p += stride - 4;
         ConvertFileInts(p, 1);
-        int *off = (int *)p;
+        int *off = ObjectAt<int>(p);
         *off = *off - (stringCount - i) * stride;
         *off = *off + stride - 4;
         *off = *off >> 1;
         p += 4;
     }
-    stringsBase = (unsigned short *)p;
+    stringsBase = ObjectAt<unsigned short>(p);
     ConvertFileShorts(p, (stringsBuffer + maxStringSize - p) / 2);
     SetUpOrderLookupTable();
 }

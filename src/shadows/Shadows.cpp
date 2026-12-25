@@ -30,6 +30,7 @@
 typedef unsigned long DWord;
 
 // cRenderer god-object spine (this TU owns the shadow-list slice: terrainShadowList @+0x4c4).
+#include "ObjectAt.h"
 #include "FloatBits.h"
 #include "FileRecord.h"
 #include "Renderer.h"
@@ -394,13 +395,13 @@ void cModel::BuildShadowVolume(cRenderObject &object) const
                     Vector *b = &edge->point[1 - start];
                     Vector farA(away.x + a->x, away.y + a->y, away.z + a->z);
                     Vector farB(away.x + b->x, away.y + b->y, away.z + b->z);
-                    *(Vector *)vertex = *a;
+                    *ObjectAt<Vector>(vertex) = *a;
                     vertex += stride;
-                    *(Vector *)vertex = *b;
+                    *ObjectAt<Vector>(vertex) = *b;
                     vertex += stride;
-                    *(Vector *)vertex = farA;
+                    *ObjectAt<Vector>(vertex) = farA;
                     vertex += stride;
-                    *(Vector *)vertex = farB;
+                    *ObjectAt<Vector>(vertex) = farB;
                     vertex += stride;
                     numVertices += 4;
                 }

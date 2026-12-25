@@ -1,5 +1,6 @@
 // Lightning.cpp — the segmented lightning effect and its object factory.
 
+#include "ObjectAt.h"
 #include "FloatBits.h"
 #include "Lightning.h"
 #include "PortableMaths.h"
@@ -272,21 +273,21 @@ void cLightningThread::UpdateVertexBuffer()
             int n = init->pointCount;
             Vector *q = points;
             for (int i = 0; i < n; i++, q++) {
-                ((Vector *)p)->x = q->x + offsetA.x;
-                ((Vector *)p)->y = q->y + offsetA.y;
-                ((Vector *)p)->z = q->z + offsetA.z;
+                ObjectAt<Vector>(p)->x = q->x + offsetA.x;
+                ObjectAt<Vector>(p)->y = q->y + offsetA.y;
+                ObjectAt<Vector>(p)->z = q->z + offsetA.z;
                 p += stride;
-                ((Vector *)p)->x = q->x - offsetA.x;
-                ((Vector *)p)->y = q->y - offsetA.y;
-                ((Vector *)p)->z = q->z - offsetA.z;
+                ObjectAt<Vector>(p)->x = q->x - offsetA.x;
+                ObjectAt<Vector>(p)->y = q->y - offsetA.y;
+                ObjectAt<Vector>(p)->z = q->z - offsetA.z;
                 p += stride;
-                ((Vector *)p)->x = q->x + offsetB.x;
-                ((Vector *)p)->y = q->y + offsetB.y;
-                ((Vector *)p)->z = q->z + offsetB.z;
+                ObjectAt<Vector>(p)->x = q->x + offsetB.x;
+                ObjectAt<Vector>(p)->y = q->y + offsetB.y;
+                ObjectAt<Vector>(p)->z = q->z + offsetB.z;
                 p += stride;
-                ((Vector *)p)->x = q->x - offsetB.x;
-                ((Vector *)p)->y = q->y - offsetB.y;
-                ((Vector *)p)->z = q->z - offsetB.z;
+                ObjectAt<Vector>(p)->x = q->x - offsetB.x;
+                ObjectAt<Vector>(p)->y = q->y - offsetB.y;
+                ObjectAt<Vector>(p)->z = q->z - offsetB.z;
                 p += stride;
             }
             vb->Close(1);

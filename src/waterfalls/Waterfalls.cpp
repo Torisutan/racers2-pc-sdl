@@ -1,5 +1,6 @@
 // Waterfalls.cpp — cWaterFall / cSteamPoint object-registry factories. PS2 twin Waterfalls.cpp. Backend base.
 
+#include "ObjectAt.h"
 #include "Water.h"   // cWaterSheet, the type behind attachB
 #include "FloatBits.h"
 #include "Camera.h"   // gCurrentCamera @0x00679ef0 + cCamera::GetZOrder 0x004ba370
@@ -1019,19 +1020,19 @@ void cWaterFall::UpdateModel()
 
     if (vb->Open(0, 0, 1, 0) != 1)
         return;
-    float *uv = (float *)(vb->GetVertexOffset(0) + offset);
+    float *uv = ObjectAt<float>(vb->GetVertexOffset(0) + offset);
     int stride = vb->GetVertexSize();
     int n;
     if (vb->GetNumTextureCoords() > 1) {
         for (n = vb->GetNumVertices(); n > 0; n--) {
             uv[0] += du;
             uv[2] += dv;
-            uv = (float *)((char *)uv + stride);
+            uv = ObjectAt<float>((char *)uv + stride);
         }
     } else {
         for (n = vb->GetNumVertices(); n > 0; n--) {
             uv[0] += du;
-            uv = (float *)((char *)uv + stride);
+            uv = ObjectAt<float>((char *)uv + stride);
         }
     }
     vb->Close(1);

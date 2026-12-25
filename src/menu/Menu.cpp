@@ -2957,7 +2957,7 @@ void cMenuManager::SetUpNetworkSessionsMenu()
     cNetworkControl *network = gTheGameManager.m_networkControl;
     found = 0;
     for (i = 0; i < 5; i++) {
-        char *session = i < network->m_numServers ? &network->m_serverList[i * 0x8c] : 0;
+        char *session = i < network->m_numServers ? network->m_serverList[i].name : 0;
         if (!session)
             session = NoSessionName;
         char *src = session;

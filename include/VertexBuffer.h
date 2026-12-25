@@ -1,5 +1,6 @@
 #ifndef LR2_VERTEXBUFFER_H
 #define LR2_VERTEXBUFFER_H
+#include "ObjectAt.h"
 #include "LayoutCheck.h"
 
 #include "Maths.h"
@@ -60,33 +61,33 @@ struct cSourceVertexBuffer {
             ms->FreeMemory(m_data);
         }
     }
-    void SetVector(int i, const Vector &v) { *(Vector *)(m_data + i * size10 + offset00) = v; }
-    void SetNormal(int i, const Vector &v) { *(Vector *)(m_data + i * size10 + offset04) = v; }
+    void SetVector(int i, const Vector &v) { *ObjectAt<Vector>(m_data + i * size10 + offset00) = v; }
+    void SetNormal(int i, const Vector &v) { *ObjectAt<Vector>(m_data + i * size10 + offset04) = v; }
     // cOcclusionDeterminer::GetPolygons 0x004d54f0 reads vertex i's position as m_data + i*size10 + offset00,
     // inline (the cVertexBuffer interface's GetVector(int)).
     // Through GetVertexOffset, the interface's name too: only so is it small enough to cost no inlining budget in
     // cOcclusionDeterminer::IsPolygonBackFacing 0x004d5720.
     char *GetVertexOffset(int i) { return m_data + i * size10; }
-    Vector *GetVector(int i) { return (Vector *)(GetVertexOffset(i) + offset00); }
+    Vector *GetVector(int i) { return ObjectAt<Vector>(GetVertexOffset(i) + offset00); }
     // The write cursor (+0x24). cTerrain2::GetGridVertices 0x004ca880 expands all three INLINE and non-virtual
     // on a plain cSourceVertexBuffer (cursor = m_data; store at cursor + offset00; cursor += size10). Inline-only,
     // so LR2.MAP has no symbols; the names are the cVertexBuffer interface's, which cPS2VertexBuffer overrides.
     void SetVertex(int i) { m_currentVertex = m_data + i * size10; }
     void SetNextVertex() { m_currentVertex += size10; }
-    void SetVector(const Vector &v) { *(Vector *)(m_currentVertex + offset00) = v; }
+    void SetVector(const Vector &v) { *ObjectAt<Vector>(m_currentVertex + offset00) = v; }
     // cPS2VertexBuffer::AddVertices(cSourceVertexBuffer &, int) 0x004e9960 expands these; the names are the
     // cVertexBuffer interface's, which the other AddVertices 0x004e9b20 calls in the same places.
     int GetFlags() { return flags18; }
     int GetVertexSize() { return size10; }
     int GetNumVertices() { return field1a; }
     int GetNumTextureCoords() { return count14; }
-    Vector *GetVector() { return (Vector *)(m_currentVertex + offset00); }
-    Vector *GetNormal() { return (Vector *)(m_currentVertex + offset04); }
+    Vector *GetVector() { return ObjectAt<Vector>(m_currentVertex + offset00); }
+    Vector *GetNormal() { return ObjectAt<Vector>(m_currentVertex + offset04); }
     cBGRA *GetColour() { return (cBGRA *)(m_currentVertex + offset08); }
-    cTextureUV *GetTextureCoord(int t) { return (cTextureUV *)(m_currentVertex + offset0c) + t; }
+    cTextureUV *GetTextureCoord(int t) { return ObjectAt<cTextureUV>(m_currentVertex + offset0c) + t; }
     cTextureUV *GetTextureCoord(int i, int t) // [inferred], the interface's name; 0x004ab6f0 and 0x004ab820
-    { return (cTextureUV *)(m_data + i * size10 + offset0c) + t; }
-    void SetTextureCoord(int i, int t, const cTextureUV &uv) { ((cTextureUV *)(m_data + i * size10 + offset0c))[t] = uv; }
+    { return ObjectAt<cTextureUV>(m_data + i * size10 + offset0c) + t; }
+    void SetTextureCoord(int i, int t, const cTextureUV &uv) { ObjectAt<cTextureUV>(m_data + i * size10 + offset0c)[t] = uv; }
     void Setup(unsigned int flags, int vertices, int uvCount, int align); // PC 0x4b5f10
 };
 

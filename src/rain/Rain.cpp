@@ -1,6 +1,7 @@
 // Rain.cpp — cWorldRain (per-camera rain effect). PS2 twin Rain.cpp / cWorldRain.
 // One instance per player camera, created by cWorldRainManager. Base cEffectRenderer (abstract).
 
+#include "ObjectAt.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "Rain.h"
 #include "Overlay.h"          // cOverlay::Free (0x4b2e00)
@@ -82,11 +83,11 @@ void cWorldRain::RenderDirectly(void *pView)
                 move.x = drop->x - eye.x;
                 move.z = drop->z - eye.z;
                 if (move.GetLengthSquared() >= 2.25f) {
-                    *(Vector *)vertex = *drop;
+                    *ObjectAt<Vector>(vertex) = *drop;
                     vertex += stride;
-                    ((Vector *)vertex)->x = drop->x + streak.x;
-                    ((Vector *)vertex)->y = drop->y + streak.y;
-                    ((Vector *)vertex)->z = drop->z + streak.z;
+                    ObjectAt<Vector>(vertex)->x = drop->x + streak.x;
+                    ObjectAt<Vector>(vertex)->y = drop->y + streak.y;
+                    ObjectAt<Vector>(vertex)->z = drop->z + streak.z;
                     vertex += stride;
                     if (drawTips) {
                         Vector along;
@@ -98,15 +99,15 @@ void cWorldRain::RenderDirectly(void *pView)
                         along.z = z - 0.015f;
                         across.x = x - 0.015f;
                         across.z = z;
-                        *(Vector *)vertex = along;
+                        *ObjectAt<Vector>(vertex) = along;
                         vertex += stride;
-                        *(Vector *)vertex = across;
+                        *ObjectAt<Vector>(vertex) = across;
                         vertex += stride;
                         along.z += 0.03f;
                         across.x += 0.03f;
-                        *(Vector *)vertex = along;
+                        *ObjectAt<Vector>(vertex) = along;
                         vertex += stride;
-                        *(Vector *)vertex = across;
+                        *ObjectAt<Vector>(vertex) = across;
                         vertex += stride;
                     } else {
                         vertex += stride * 4;

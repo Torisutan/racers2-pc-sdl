@@ -116,7 +116,7 @@ void cNetworkControl::NeitherServerNorClient()
 void cNetworkControl::UpdateServerList()
 {
     m_numServers = 5;
-    gpNetworkManager->GetSessions((cNetworkSessionDescription *)m_serverList, m_numServers);
+    gpNetworkManager->GetSessions(m_serverList, m_numServers);
 }
 
 // cNetworkControl::ClearNetPlayerData()  (OG 0x004936d0, 0x6e bytes) — reset all 8 player records.

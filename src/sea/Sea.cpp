@@ -1,5 +1,6 @@
 // Sea.cpp - cSea and its object-registry factory.
 
+#include "ObjectAt.h"
 #include "FloatBits.h"
 #include <math.h>
 #include "PortableMaths.h"
@@ -304,9 +305,9 @@ void cSea::RenderGrid(cSeaGrid *g)
                                 packedColor.a = 0xff;
                             else
                                 packedColor.a = FloatToInt(depth * 95.0f) + 0x40;
-                            *(Vector *)vertexWriteCursor = pos;
+                            *ObjectAt<Vector>(vertexWriteCursor) = pos;
                             *(cBGRA *)(vertexWriteCursor + colorOffsetInVertex) = packedColor;
-                            *(cTextureUV *)(vertexWriteCursor + texcoordOffsetInVertex) = uv;
+                            *ObjectAt<cTextureUV>(vertexWriteCursor + texcoordOffsetInVertex) = uv;
                             vertexWriteCursor += vertexStride;
                             pos.x += step.x;
                             uv.u += uvStep.u;
@@ -325,9 +326,9 @@ void cSea::RenderGrid(cSeaGrid *g)
                 pos.x = g->pos.x;
                 uv.u = start.u;
                 for (int column = columns; column > 0; column--) {
-                    *(Vector *)vertexWriteCursor = pos;
+                    *ObjectAt<Vector>(vertexWriteCursor) = pos;
                     *(cBGRA *)(vertexWriteCursor + colorOffsetInVertex) = packedColor;
-                    *(cTextureUV *)(vertexWriteCursor + texcoordOffsetInVertex) = uv;
+                    *ObjectAt<cTextureUV>(vertexWriteCursor + texcoordOffsetInVertex) = uv;
                     vertexWriteCursor += vertexStride;
                     pos.x += step.x;
                     uv.u += uvStep.u;
@@ -348,9 +349,9 @@ void cSea::RenderGrid(cSeaGrid *g)
             int alphaStep = FloatToInt(mesh->step.u * (right - left));
             for (int column = columns; column > 0; column--) {
                 packedColor.a = alpha >> 16;
-                *(Vector *)vertexWriteCursor = pos;
+                *ObjectAt<Vector>(vertexWriteCursor) = pos;
                 *(cBGRA *)(vertexWriteCursor + colorOffsetInVertex) = packedColor;
-                *(cTextureUV *)(vertexWriteCursor + texcoordOffsetInVertex) = uv;
+                *ObjectAt<cTextureUV>(vertexWriteCursor + texcoordOffsetInVertex) = uv;
                 alpha += alphaStep;
                 vertexWriteCursor += vertexStride;
                 pos.x += step.x;

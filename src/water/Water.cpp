@@ -1,5 +1,6 @@
 // Water.cpp — cWaterSheet object-registry factory. PS2 twin Water.cpp. Backend base.
 
+#include "ObjectAt.h"
 #include "MinMax.h"
 #include "ActiveLights.h"   // cActiveLights (SetupLights 4th arg)
 #include "Water.h"
@@ -397,13 +398,13 @@ void cWaterSheet::UpdateVertexBuffer()
                 normal.y = scale;
                 normal.z *= scale;
                 colour.a = m_reflectTable[FloatToInt(scale * 255.0f)];
-                *(Vector *)vertex = position;
-                *(Vector *)(vertex + normalOffset) = normal;
+                *ObjectAt<Vector>(vertex) = position;
+                *ObjectAt<Vector>(vertex + normalOffset) = normal;
                 *(cBGRA *)(vertex + colourOffset) = colour;
                 float du = normal.x * -0.05f;
-                *(float *)(vertex + uvOffset) = du + u;
+                *ObjectAt<float>(vertex + uvOffset) = du + u;
                 float dv = normal.z * -0.05f;
-                *(float *)(vertex + vOffset) = dv + v;
+                *ObjectAt<float>(vertex + vOffset) = dv + v;
                 vertex += vertexSize;
                 position.x += stepX;
                 u += stepU;

@@ -9,6 +9,7 @@
 // and vzPhysics::Transform(Vector&,Matrix&). LoadingScreens.cpp owns the folded
 // PC entry shared by the two SetBuffer methods.
 
+#include "ObjectAt.h"
 #include "VisualizationObjectsInternal.h"
 #include "PortableMaths.h"
 #include "DebugHandling.h"   // Fatal
@@ -281,7 +282,7 @@ void vzVertexPack::Build(int firstVertex, cRGBA colour, vzPhysics *world, vzPhys
             buffer->SetColour(bgra);
             buffer->SetTextureCoord(0, cTextureUV(0.0f, 0.0f));
             buffer->SetNextVertex();
-            src = (Vector *)((char *)src + strideBytes);
+            src = ObjectAt<Vector>((char *)src + strideBytes);
         }
         buffer->Close(1);
     }
@@ -384,7 +385,7 @@ void cPrimitiveBuffer::StackTriangles(unsigned short *tris, int numTris, int bas
                                       int reverseWinding)
 {
     for (int i = 0; i < numTris; i++) {
-        const unsigned short *tri = (const unsigned short *)((const char *)tris + i * strideBytes);
+        const unsigned short *tri = ObjectAt<unsigned short>((const char *)tris + i * strideBytes);
         if (!reverseWinding) {
             *nextIndex++ = tri[0] + baseVertex;
             *nextIndex++ = tri[1] + baseVertex;

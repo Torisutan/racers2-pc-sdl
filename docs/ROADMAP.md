@@ -49,7 +49,7 @@
 - [x] Warnings raised in CMake: `/W3`; `-Wall -Wextra -Wformat=2 -Woverloaded-virtual`, Clang `-Wshorten-64-to-32`, GCC
   `-Wduplicated-branches`. No compiler has any left, with optimisation as well
 - [x] No header included by force: `Compiler.h` is gone. What only Visual C++ has is replaced by standard C++, `TextCase.h` and `MinMax.h`
-- [ ] Casts to types with a higher alignment, mostly vertex data (67, `-Wcast-align=strict`): aarch64, PSP and Wii care
+- [x] Casts to types with a higher alignment, mostly vertex data: they go through `ObjectAt.h`, whose alignment debug builds check; GCC and Clang warn about new ones
 - [ ] Classes with virtual functions but no virtual destructor (108, `-Wnon-virtual-dtor`)
 - [ ] Parameters nobody uses (260), then without `-Wno-unused-parameter`
 - [ ] Casts that drop `const` (50, `-Wcast-qual`) and names that hide others (120, `-Wshadow`, MSVC `/W4`)

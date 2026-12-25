@@ -1,5 +1,6 @@
 // retail.h -- calls functions of the original exe beside those of the port, with the same values.
 #pragma once
+#include "ObjectAt.h"
 #include <string.h>
 
 namespace retail {
@@ -33,7 +34,7 @@ template <class T> T &Var(unsigned address)
         return *(T *)address;
 #endif
     alignas(T) static char unused[sizeof(T)];
-    return *(T *)unused;
+    return *ObjectAt<T>(unused);
 }
 
 // A result; compared in words of 4 bytes, two NaNs count as equal, and 0 and -0. It has to be the same on every system: no

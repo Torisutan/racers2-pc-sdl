@@ -1,5 +1,6 @@
 // TerrainGeometry.cpp -- a part of the terrain as triangles, for shadows and the like. The same for all renderers; it stood in the
 // DirectX renderer of the original (TerrainRendering.cpp).
+#include "ObjectAt.h"
 #include "Renderer.h"
 #include "FloatToInt.h"
 #include "RenderGroup.h"
@@ -143,7 +144,7 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                                 vertex->x = (mapX + offsetX) * scale.x;
                                 vertex->z = worldZ;
                                 mapX += step;
-                                vertex = (Vector *)((char *)vertex + vertexSize);
+                                vertex = ObjectAt<Vector>((char *)vertex + vertexSize);
                                 point++;
                             } while (mapX <= lastMapX);
                         }

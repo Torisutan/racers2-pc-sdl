@@ -181,7 +181,7 @@ static void MakeTriangles(float range)
 
 static scColl &NewColl(scOBox *box = 0)
 {
-    static char memory[sizeof(scColl)];
+    alignas(scColl) static char memory[sizeof(scColl)];
     scColl &coll = *new ((void *)memory) scColl(box);
     // What the constructor leaves unset is the same everywhere.
     memset((void *)coll.edges, 0x55, sizeof(coll.edges));
@@ -431,9 +431,9 @@ static int MakeNode(int children, int depth)
 
 static scAABBtree &MakeTree(bool cube = false)
 {
-    static char memory[sizeof(scAABBtree)];
+    alignas(scAABBtree) static char memory[sizeof(scAABBtree)];
     memset(memory, 0, sizeof(memory));
-    scAABBtree &tree = *(scAABBtree *)memory;
+    scAABBtree &tree = *ObjectAt<scAABBtree>(memory);
     MakeTriangles(3);
     tree.m_mesh.m_triangles = triangles, tree.m_mesh.m_numTriangles = 8;
     tree.m_mesh.m_vertices = vertices, tree.m_mesh.m_numVertices = 16;
@@ -550,9 +550,9 @@ static scSphere shapeSpheres[3];
 static scOBox shapeBoxes[3];
 static scShape &MakeShape(bool cube = false)
 {
-    static char memory[sizeof(scShape)];
+    alignas(scShape) static char memory[sizeof(scShape)];
     memset(memory, 0, sizeof(memory));
-    scShape &shape = *(scShape *)memory;
+    scShape &shape = *ObjectAt<scShape>(memory);
     for (int i = 0; i < 3; i++) {
         shapeSpheres[i] = Sphere(2);
         shapeBoxes[i] = Box(2);
@@ -659,9 +659,9 @@ TEST(ObjectCollisionImpulse)
 
 static cObject &Owner()
 {
-    static char memory[1024];
+    alignas(cObject) static char memory[1024];
     memset(memory, 0, sizeof(memory));
-    return *(cObject *)memory;
+    return *ObjectAt<cObject>(memory);
 }
 static cMobilePhysics &MakePhysics(void *memory, cObject *owner)
 {
@@ -680,7 +680,7 @@ static cMobilePhysics &MakePhysics(void *memory, cObject *owner)
 }
 static cMobilePhysics &MakeMobile(int which)
 {
-    static char memory[2][sizeof(cMobilePhysics)];
+    alignas(cMobilePhysics) static char memory[2][sizeof(cMobilePhysics)];
     memset(memory[which], 0, sizeof(memory[which]));
     return MakePhysics(memory[which], &Owner());
 }
@@ -758,10 +758,10 @@ TEST(Quaternion_CreateDirectionOri)
 
 static cSpline &MakeSpline()
 {
-    static char memory[sizeof(cSpline)], cubic[sizeof(cCubicSpline)];
+    alignas(cSpline) static char memory[sizeof(cSpline)], cubic[sizeof(cCubicSpline)];
     static cSplSection sections[6];
     memset(memory, 0, sizeof(memory));
-    cSpline &s = *(cSpline *)memory;
+    cSpline &s = *ObjectAt<cSpline>(memory);
     for (int i = 0; i < 6; i++) {
         sections[i].a = V(100), sections[i].b = Unit();
         sections[i].m_length = 0, sections[i].m_straight = Below(4) == 0;
@@ -821,9 +821,9 @@ static void MakeSurfaces()
 
 template <class T> static T &Zeroed(int which = 0)
 {
-    static char memory[2][sizeof(T)];
+    alignas(T) static char memory[2][sizeof(T)];
     memset(memory[which], 0, sizeof(T));
-    return *(T *)memory[which];
+    return *ObjectAt<T>(memory[which]);
 }
 #ifndef _MSC_VER
 template <class T> static void StopBody(T *object) { object->cMobilePhysics::ZeroKineticEnergy(); }
@@ -846,7 +846,7 @@ template <class T> static T &MakeObject(int which = 0)
 }
 static cAtomPhysics &MakeGround()   // does not move
 {
-    static char memory[sizeof(cAtomPhysics)];
+    alignas(cAtomPhysics) static char memory[sizeof(cAtomPhysics)];
     static sInitAtomPhysics init(Vector(0, 0, 0), Quaternion(Vector(0, 0, 0), 1), 0, 0, 0);
     cObject &owner = Zeroed<cObject>();
     init.pos = V(10), init.quat = UnitQ(), init.f50 = Fraction(), init.m_restitution = Fraction();
@@ -977,8 +977,8 @@ TEST(LegoWheel_MoveTheWheel)
 }
 TEST(LegoWheel_UpdatePhysics)
 {
-    static char race[sizeof(sRaceData)];   // without a terrain
-    gpRaceData = Var<sRaceData *>(0x0053e3c0) = (sRaceData *)race;
+    alignas(sRaceData) static char race[sizeof(sRaceData)];   // without a terrain
+    gpRaceData = Var<sRaceData *>(0x0053e3c0) = ObjectAt<sRaceData>(race);
     cLegoCar &car = MakeCar();
     cLegoWheel &w = MakeWheel(car);
     cObject *otherObject = &MakeObject<cGeneralMobile>();
@@ -1009,8 +1009,8 @@ TEST(LegoWheel_UpdatePhysics)
 }
 TEST(LegoCar_CollisionCallBack)
 {
-    static char race[sizeof(sRaceData)];
-    gpRaceData = Var<sRaceData *>(0x0053e3c0) = (sRaceData *)race;
+    alignas(sRaceData) static char race[sizeof(sRaceData)];
+    gpRaceData = Var<sRaceData *>(0x0053e3c0) = ObjectAt<sRaceData>(race);
     static const int modes[] = { 0, 1, 5, 6, 7 };
     gpRaceData->m_gameMode = modes[Below(5)];
     gTheGameManager.m_gameMode = Var<int>(0x00554450) = Below(5);

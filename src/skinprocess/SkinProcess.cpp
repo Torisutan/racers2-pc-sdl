@@ -1,4 +1,5 @@
 // Skin Process.cpp -- CPU vertex skinning and render-buffer updates.
+#include "ObjectAt.h"
 #include "SkinProcess.h"
 #include "Bone.h"
 #include "FileRecord.h"
@@ -150,7 +151,7 @@ void cRenderSkin::UpdateModel()
             unsigned char *dest = (unsigned char *)buffer->GetVector();
             int stride = buffer->GetVertexSize();
             for (int j = count; j > 0; j--) {
-                *(Vector *)dest = vertices[*lookup].out;
+                *ObjectAt<Vector>(dest) = vertices[*lookup].out;
                 dest += stride;
                 lookup++;
             }

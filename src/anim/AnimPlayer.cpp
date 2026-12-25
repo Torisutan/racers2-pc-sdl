@@ -6,6 +6,7 @@
 //   cAnimPlayer::cAnimPlayer(int) PS2 0x2D1860 ; ~cAnimPlayer() 0x2D18D0.
 // Backend sp5.
 
+#include "ObjectAt.h"
 #include "AnimMaster.h"     // cAnimPlayer (the one header type; PS2 cAnimPlayer, size 0x34)
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys 0x004a3ed0 / GetMemoryHigh 0x004a4050 / FreeMemory 0x004a4150
 #include "MathsConstants.h"
@@ -108,7 +109,7 @@ void cAnimPlayer::UpdateAnim(float dt, int updateQuats)
     int   frameSize = m_entry->frameSize;
     char *data = (char *)m_entry->data;
     if (next == frame) {
-        Vector *source = (Vector *)(data + frame * frameSize);
+        Vector *source = ObjectAt<Vector>(data + frame * frameSize);
         if (m_entry->flags & 1) {
             m_frame.rootPos = Vector(0.0f, 0.0f, 0.0f);
             source++;
@@ -126,8 +127,8 @@ void cAnimPlayer::UpdateAnim(float dt, int updateQuats)
                 *to++ = *from++;
         }
     } else {
-        Vector *source = (Vector *)(data + frame * frameSize);
-        Vector *source2 = (Vector *)(data + next * frameSize);
+        Vector *source = ObjectAt<Vector>(data + frame * frameSize);
+        Vector *source2 = ObjectAt<Vector>(data + next * frameSize);
         if (m_entry->flags & 1) {
             float end = time + step;
             m_frame.rootPos = Vector(0.0f, 0.0f, 0.0f);
@@ -148,7 +149,7 @@ void cAnimPlayer::UpdateAnim(float dt, int updateQuats)
                 left = left + 1.0f - pos;
                 if (part > left)
                     part = left;
-                Vector *frameMove = (Vector *)(data + whole * frameSize + sizeof(Vector));
+                Vector *frameMove = ObjectAt<Vector>(data + whole * frameSize + sizeof(Vector));
                 move.AddScaled(part, *frameMove);
                 pos += part;
                 if (pos >= numFrames) {
