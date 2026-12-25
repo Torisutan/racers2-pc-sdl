@@ -64,6 +64,15 @@ cRenderSkin::~cRenderSkin()
     memory->FreeMemory(verts);
 }
 
+// A position in the space of a bone to that of the skeleton. The original adds in this order, x differently from y and z and from
+// SkeletalPreRender 0x004f5dd0; the last bit of the result depends on it.
+static inline Vector ToSkeletonSpace(const Vector &p, const Matrix &m, const Vector &t)
+{
+    return Vector((m.Get(0, 1) * p.y + m.Get(0, 2) * p.z) + m.Get(0, 0) * p.x + t.x,
+                  m.Get(1, 0) * p.x + m.Get(1, 1) * p.y + m.Get(1, 2) * p.z + t.y,
+                  m.Get(2, 0) * p.x + m.Get(2, 1) * p.y + m.Get(2, 2) * p.z + t.z);
+}
+
 // cRenderSkin::ProcessBlendVertices()  (OG 0x004e8090, 0x21f; PS2 ProcessBlendVertices__11cRenderSkinFv
 // 0x227de0) -- re-blend every skinned vertex into its object-space position, once per pose change.
 //
@@ -107,10 +116,7 @@ void cRenderSkin::ProcessBlendVertices()
             int k = p->bone;
             Matrix &m = allRots[k];
             Vector &t = allTrans[k];
-            Vector out;
-            out.x = m.Get(0, 0) * p->pos.x + m.Get(0, 1) * p->pos.y + m.Get(0, 2) * p->pos.z + t.x;
-            out.y = m.Get(1, 0) * p->pos.x + m.Get(1, 1) * p->pos.y + m.Get(1, 2) * p->pos.z + t.y;
-            out.z = m.Get(2, 0) * p->pos.x + m.Get(2, 1) * p->pos.y + m.Get(2, 2) * p->pos.z + t.z;
+            Vector out = ToSkeletonSpace(p->pos, m, t);
             if (v->count > 1) {
                 int c = v->count;
                 float w = p->weight * 0.00390625f;
@@ -120,10 +126,7 @@ void cRenderSkin::ProcessBlendVertices()
                     int nextBone = p->bone;
                     Matrix &nextRot = allRots[nextBone];
                     Vector &nextTrans = allTrans[nextBone];
-                    Vector add;
-                    add.x = nextRot.Get(0, 0) * p->pos.x + nextRot.Get(0, 1) * p->pos.y + nextRot.Get(0, 2) * p->pos.z + nextTrans.x;
-                    add.y = nextRot.Get(1, 0) * p->pos.x + nextRot.Get(1, 1) * p->pos.y + nextRot.Get(1, 2) * p->pos.z + nextTrans.y;
-                    add.z = nextRot.Get(2, 0) * p->pos.x + nextRot.Get(2, 1) * p->pos.y + nextRot.Get(2, 2) * p->pos.z + nextTrans.z;
+                    const Vector add = ToSkeletonSpace(p->pos, nextRot, nextTrans);
                     w = p->weight * 0.00390625f;
                     out.AddScaled(w, add);
                 }

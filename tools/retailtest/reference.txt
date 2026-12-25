@@ -204,3 +204,12 @@ Terrain_BuildCollisionTerrain 2 24ef0505 1cbf1523 c4dc8ae6 850323c9 9f2c5cc4 8b2
 CollisionShell_FromTerrain 0 cfdd7ebb f919fecb c3e02055 a2d5ac3a af34025a bdf410f4 16ff4f02 1b5e79b0
 CollisionShell_FromTerrain 1 0ac7eb6b 63aa950d f8f574e5 94670e2e b8d157b7 6a889313 1748b3f2 fb64b8ff
 CollisionShell_FromTerrain 2 e3d63b73 a4b16eed f9f13af2 6f4644d7 e79a0820 93db17a9 c9d5d842 9237bfd0
+Skin_ProcessBlendVertices 0 017e1730 d3f6ed43 69b454a6 c24fe9d1 5c01f914 991718b8 c285459f baac1a6d
+Skin_ProcessBlendVertices 1 be5083e7 2ce3a81c 06db3051 3ea21823 cd5d06aa a44f88c5 666ee626 40afd1a4
+Skin_ProcessBlendVertices 2 e09c5fb3 57bad22e cc13e21b 6cf0cdae b7d26ce9 b390b211 7e4db3f7 2fe1e8bd
+Skin_UpdateModel 0 4feae331 12ce42fe b1530312 2966c06c 3ebd2f66 d6a3efb1 79797a96 ec9a5e8d
+Skin_UpdateModel 1 aa397ee2 69a6d05b de8c66e3 477b04ee 6a6996a5 6e943234 85645226 fbf0b055
+Skin_UpdateModel 2 ee30d42e 4c1eca8a f644ed97 5588d593 89f4c1d3 c6252dcd 3e4dd180 b53103de
+Skin_SkeletalPreRender 0 9e4c64ce eb89f030 acfddd15 7584a447 32e765d0 56e1da66 93422f34 bb02b147
+Skin_SkeletalPreRender 1 6e83d072 a506f3ad 5e21b9dd 3af706a4 23217ef6 f307dd2e 03971f89 f37eef16
+Skin_SkeletalPreRender 2 1b509185 0ceb54e9 b6f79e81 eea4ed44 36dc0898 f2825a2e 4d2875f1 ad9b378b

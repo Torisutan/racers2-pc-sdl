@@ -43,12 +43,12 @@ bool MapOriginal(const char *path)
     if (!file)
         return false;
     fseek(file, 0, SEEK_END);
-    std::vector<unsigned char> data(ftell(file));
+    std::vector<unsigned char> data((size_t)ftell(file));
     fseek(file, 0, SEEK_SET);
     fread(&data[0], 1, data.size(), file);
     fclose(file);
 
-    IMAGE_NT_HEADERS32 *nt = (IMAGE_NT_HEADERS32 *)&data[((IMAGE_DOS_HEADER *)&data[0])->e_lfanew];
+    IMAGE_NT_HEADERS32 *nt = (IMAGE_NT_HEADERS32 *)&data[(size_t)((IMAGE_DOS_HEADER *)&data[0])->e_lfanew];
     if (nt->OptionalHeader.ImageBase != IMAGE_START || nt->OptionalHeader.SizeOfImage > IMAGE_LENGTH)
         return false;
     IMAGE_SECTION_HEADER *section = IMAGE_FIRST_SECTION(nt);
@@ -112,5 +112,5 @@ int StartWithOriginal(int argc, char **argv)
     WaitForSingleObject(process.hProcess, INFINITE);
     DWORD code;
     GetExitCodeProcess(process.hProcess, &code);
-    return code;
+    return (int)code;
 }

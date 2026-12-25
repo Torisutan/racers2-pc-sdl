@@ -3,12 +3,19 @@
 #include <math.h>
 #include "retail.h"
 #include "Maths.h"
+#include "BasicRenderer.h"
+#include "Bone.h"
 #include "CollisionSystem.h"
 #include "ScMesh.h"
 #include "ScSphere.h"
 #include "scFileRead.h"
 #include "MobilePhysics.h"
+#include "Models.h"
 #include "Object.h"
+#include "PlatformSpecificAccelerator.h"
+#include "RenderGroup.h"
+#include "Skeleton.h"
+#include "SkinProcess.h"
 #include "Spline.h"
 #include "ForceObjects.h"
 #include "GameControl.h"
@@ -1191,4 +1198,91 @@ TEST(CollisionShell_FromTerrain)
         new ((void *)&shell) cCollisionShell(&t);
     W(shell.m_type), W(shell.m_bound), W(shell.m_unk4c);
     shell.~cCollisionShell();
+}
+
+// ---- skins of characters -----------------------------------------------------------------------------------------------
+
+enum { SKIN_BONES = 64, SKIN_VERTICES = 24, SKIN_GROUPS = 2, GROUP_VERTICES = 32 };
+
+// A skin with a skeleton and a model whose vertices lie in ordinary memory, the first group with positions only, the second with
+// everything a vertex can have. The original calls the port's buffers through their function table.
+static cRenderSkin &MakeSkin()
+{
+    static cBone bones[SKIN_BONES];
+    static sBlendVertex blended[SKIN_VERTICES];
+    static short lookup[SKIN_GROUPS][GROUP_VERTICES];
+    static sSkinLookup skinGroups[SKIN_GROUPS];
+    static cRenderGroup renderGroups[SKIN_GROUPS];
+    static cMemoryVertexBuffer buffers[SKIN_GROUPS];
+
+    cSkeleton &skeleton = Zeroed<cSkeleton>();
+    skeleton.m_animBuf = bones;
+    skeleton.m_animBufSize = 1 + Below(SKIN_BONES);
+    for (cBone &bone : bones)
+        bone.rot = UnitQ(), bone.pos = V(4);
+
+    memset((void *)blended, 0, sizeof(blended));
+    for (sBlendVertex &vertex : blended) {
+        const int weight = kind == 2 ? Below(65536) - 32768 : Below(257);
+        const int second = kind == 2 ? Below(65536) - 32768 : 256 - weight;
+        vertex.inf[0].weight = (short)weight, vertex.inf[1].weight = (short)second;
+        for (sBlendInfluence &influence : vertex.inf)
+            influence.pos = V(2), influence.bone = (short)Below(skeleton.m_animBufSize);
+        vertex.count = (short)(1 + Below(2));
+        vertex.pad2e = 7;
+    }
+
+    cModel &model = Zeroed<cModel>();
+    model.m_detailLevels = &Zeroed<cDetailLevel>();
+    model.m_detailLevels->groups = renderGroups;
+    for (int i = 0; i < SKIN_GROUPS; i++) {
+        if (!buffers[i].m_inUse)
+            buffers[i].Create(i == 0 ? 1 : 0xf, GROUP_VERTICES, i, 1);
+        memset(buffers[i].m_data, 0, (size_t)(buffers[i].GetVertexSize() * GROUP_VERTICES));
+        renderGroups[i].fc = &buffers[i];
+        skinGroups[i].vertexCount = 1 + Below(GROUP_VERTICES);
+        skinGroups[i].lookup = lookup[i];
+        for (short &index : lookup[i])
+            index = (short)Below(SKIN_VERTICES);
+    }
+
+    cRenderSkin &skin = Zeroed<cRenderSkin>();
+    skin.skel = &skeleton, skin.model = &model, skin.dirty = Below(16) != 0;
+    skin.vertexCount = SKIN_VERTICES, skin.verts = blended;
+    skin.groupCount = SKIN_GROUPS, skin.groups = skinGroups;
+    return skin;
+}
+static void WriteSkin(const cRenderSkin &skin)
+{
+    W(skin.dirty);
+    for (int i = 0; i < SKIN_VERTICES; i++)
+        W(skin.verts[i].out), W((int)skin.verts[i].pad2e);
+    for (int i = 0; i < SKIN_GROUPS; i++) {
+        cVertexBuffer *buffer = skin.model->m_detailLevels->groups[i].fc;
+        Write(buffer->GetVertexOffset(0), buffer->GetVertexSize() * GROUP_VERTICES);
+    }
+}
+TEST(Skin_ProcessBlendVertices)
+{
+    cRenderSkin &skin = MakeSkin();
+    Hit(skin.dirty);
+    (skin MEMBER(0x004e8090, &cRenderSkin::ProcessBlendVertices))();
+    WriteSkin(skin);
+}
+TEST(Skin_UpdateModel)
+{
+    cRenderSkin &skin = MakeSkin();
+    for (int i = 0; i < SKIN_VERTICES; i++)
+        skin.verts[i].out = V(4);
+    Hit(1);
+    (skin MEMBER(0x004e82b0, &cRenderSkin::UpdateModel))();
+    WriteSkin(skin);
+}
+TEST(Skin_SkeletalPreRender)
+{
+    static cPCPlatformSpecificAccelerator accelerator;
+    cRenderSkin &skin = MakeSkin();
+    Hit(skin.dirty);
+    W(VIRTUAL(0x004f5dd0, accelerator, cPCPlatformSpecificAccelerator, SkeletalPreRender)(&skin));
+    WriteSkin(skin);
 }
