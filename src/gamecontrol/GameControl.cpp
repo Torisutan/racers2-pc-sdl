@@ -947,6 +947,7 @@ void cGameManager::LoadTrack()
     if (StateHash_GetSeed(seed)) {
         random->SetNetSeed(0, seed);
         random->SetNetSeed(1, seed);
+        random->a1.m_state = random->b1.m_state = seed;     // decoration and the views of the demo camera, which is where one hears from
     }
     random->m_randomEnabled = 0;
 

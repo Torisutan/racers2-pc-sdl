@@ -26,6 +26,7 @@
 #include "File.h"               // cFile
 #include "MathsConstants.h"
 #include "InitSoundEffect.h"
+#include "PortableMaths.h"
 
 void *g_soundInit;   // 0x00653128
 static int g_soundAtexitOnce = 1;   // 0x00549f50
@@ -94,7 +95,7 @@ float VolumeToPower(float volume)
         return 0.0f;
     if (volume >= 0.95f)
         return 1.0f;
-    return (float)log10(volume * 10.0f);
+    return (float)Log10((double)(volume * 10.0f));
 }
 
 // ---- the sound system ----
@@ -255,7 +256,7 @@ void cPS2SoundInterface::MasterPauseSounds(int pause)
 }
 
 // OG 0x004af810
-void cPS2SoundInterface::UpdateSoundSystem(int /*frames*/)
+void cPS2SoundInterface::UpdateSoundSystem(int step)
 {
     if (m_noOutput == 0 && m_suspended == 0) {
         m_frameTime = GetSecondsPerFrame();
@@ -263,6 +264,11 @@ void cPS2SoundInterface::UpdateSoundSystem(int /*frames*/)
         StopFinishedEffects();
         UpdateActiveEffects();
         gpSoundOutput->UpdateListener();
+#ifdef LR2_DIRECTX
+        (void)step;
+#else
+        static_cast<cSoundOutputMixer *>(gpSoundOutput)->Record(step);
+#endif
         if (m_commentaryOpen)
             PlayNextCommentary();
     }
@@ -312,7 +318,7 @@ inline void cPS2SoundEffect::WaitOffTime()
     if (m_offTimeB - m_offTimeA == 0.0f)
         m_duration = m_offTimeA;
     else
-        m_duration = (float)(rand() % FloatToInt(m_offTimeB - m_offTimeA)) + m_offTimeA + 1.0f;
+        m_duration = (float)(CRand() % FloatToInt(m_offTimeB - m_offTimeA)) + m_offTimeA + 1.0f;
 }
 
 inline void cPS2SoundEffect::WaitOnTime()
@@ -320,7 +326,7 @@ inline void cPS2SoundEffect::WaitOnTime()
     if (m_onTimeB - m_onTimeA == 0.0f)
         m_duration = m_onTimeA;
     else
-        m_duration = (float)(rand() % FloatToInt(m_onTimeB - m_onTimeA)) + m_onTimeA + 1.0f;
+        m_duration = (float)(CRand() % FloatToInt(m_onTimeB - m_onTimeA)) + m_onTimeA + 1.0f;
 }
 
 // Moves every effect with on and off times through its cycle, then picks the ones to play: those within hearing, best

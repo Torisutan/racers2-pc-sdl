@@ -68,9 +68,10 @@ the terrain's grids (0x004c95b0).
 ## Added
 
 Command line: `/renderer NAME` (`directx8`, or `none`, which draws nothing and opens no window), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/seed N` (the same random numbers
-on every track; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
+on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
 `picture_N.bmp`), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
 a human driver instead of the demo), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
-then read once for each step and not by the clock).
+then read once for each step and not by the clock), `/soundfile FILE` (without DirectX: writes the sound of the races into a WAVE file instead
+of playing it, one step of sound for each step of the race, whatever the clock says).

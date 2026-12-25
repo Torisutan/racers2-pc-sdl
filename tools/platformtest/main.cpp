@@ -4,6 +4,7 @@
 // Windows: cmake --build --preset windows-x86 --target platformtest
 // Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
@@ -188,6 +189,20 @@ static void TestMaths()
     }
     printf("maths: %016llx\n", sum);
     CHECK(sum == MATHS_SUM);
+
+    // The logarithm and its opposite, as good as those of the C library, in the range that volumes have.
+    double worst = 0.0;
+    int    others = 0;
+    for (int i = 1; i <= 100000; i++) {
+        const double x = i / 997.0;
+        worst = fmax(worst, fabs(Log10(x) - log10(x)));
+        worst = fmax(worst, fabs(Exp10(-i / 20000.0) / pow(10.0, -i / 20000.0) - 1.0));
+    }
+    for (int volume = -10000; volume <= 0; volume++)
+        others += (int)(Exp10(volume / 2000.0) * 65536.0 + 0.5) != (int)(pow(10.0, volume / 2000.0) * 65536.0 + 0.5);
+    CHECK(worst < 3e-15 && others == 0);
+    CHECK(Log10(1.0) == 0.0 && Exp10(0.0) == 1.0);
+    CHECK(CRand() == 41 && CRand() == 18467 && CRand() == 6334);        // known from Visual C++
 }
 
 static void SendKey(SDL_Scancode key, bool down, bool repeat = false)

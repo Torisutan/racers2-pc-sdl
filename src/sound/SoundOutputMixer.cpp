@@ -1,10 +1,87 @@
 // SoundOutputMixer.cpp -- the outputs "basic", "stereo" and "3D" on the port's own mixer, for builds without DirectSound. Port only.
 // Volumes and places are calculated as in SoundOutputBasic.cpp, SoundOutputStereo.cpp and SoundOutput3D.cpp.
 #include "SoundEngine.h"
+#include "CmdLine.h"
+#include "DustPuffs.h"          // Fatal
+#include "FileData.h"
+#include "MobilePhysics.h"      // PhysicsFPS
 #include "PlatformSound.h"
 #include "PlatformWindow.h"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
+
+// "/soundfile FILE": no sound card. Each step of a race makes as much sound as belongs to it, whatever the clock says, so every
+// system writes the same file. Menus and loading write nothing.
+static FILE *GetSoundFile()
+{
+    static FILE *file = 0;
+    static bool  looked = false;
+    if (!looked) {
+        looked = true;
+        char name[260];
+        if (CmdLine_HasArg("/soundfile") && CmdLine_GetArgValue("/soundfile", name, sizeof(name))) {
+            file = fopen(name, "wb");
+            if (file == 0)
+                Fatal("Cannot write %s", name);
+        }
+    }
+    return file;
+}
+
+// The start of a WAVE file, with its size so far: "/steps" ends the game without warning.
+static void WriteSoundHeader(FILE *file, uint32_t samplesSize)
+{
+    enum { FRAME = cSoundMixer::CHANNELS * 2 };
+    unsigned char bytes[44];
+    memcpy(bytes, "RIFF    WAVEfmt                     data    ", sizeof(bytes));
+    cFileWriter riff(bytes + 4), format(bytes + 16), data(bytes + 40);
+    riff.Int(samplesSize + 36);
+    format.Int(16);
+    format.Short(1);
+    format.Short(cSoundMixer::CHANNELS);
+    format.Int((int32_t)cSoundMixer::FREQUENCY);
+    format.Int((int32_t)cSoundMixer::FREQUENCY * FRAME);
+    format.Short(FRAME);
+    format.Short(16);
+    data.Int(samplesSize);
+    fseek(file, 0, SEEK_SET);
+    fwrite(bytes, 1, sizeof(bytes), file);
+    fseek(file, 0, SEEK_END);
+}
+
+void cSoundOutputMixer::Record(int step)
+{
+    static int      last = 0, rest = 0;
+    static uint32_t size = 0;
+    FILE           *file = GetSoundFile();
+    if (file == 0 || step < 0)
+        return;
+    if (step < last)                        // another race
+        last = 0;
+    rest += (step - last) * cSoundMixer::FREQUENCY;
+    last = step;
+    int frames = rest / cAtomPhysics::PhysicsFPS;
+    rest %= cAtomPhysics::PhysicsFPS;
+    while (frames > 0) {
+        short         samples[1024 * cSoundMixer::CHANNELS];
+        unsigned char bytes[sizeof(samples)];
+        const int     count = frames < 1024 ? frames : 1024;
+        gMusicPlayer.Fill();                // its thread may be late
+        m_mixer.Mix(samples, count);
+        cFileWriter writer(bytes);
+        for (int i = 0; i < count * cSoundMixer::CHANNELS; i++)
+            writer.Short((uint16_t)samples[i]);
+        if (size == 0)
+            WriteSoundHeader(file, 0);
+        fwrite(bytes, 1, writer.pos, file);
+        size += (uint32_t)writer.pos;
+        frames -= count;
+    }
+    if (size != 0)
+        WriteSoundHeader(file, size);
+    fflush(file);
+}
 
 // The sound card's thread fetches the samples here. While another window is in front nothing is heard, as with DirectSound, but
 // the sounds go on.
@@ -31,7 +108,7 @@ cSoundOutputMixer::~cSoundOutputMixer()
 void cSoundOutputMixer::Initialise(cSoundWindow /*window*/)
 {
     cSoundOutputMixer::UpdateListener();
-    m_status = PlatformStartSound(FillOutput, this, cSoundMixer::FREQUENCY, cSoundMixer::CHANNELS);
+    m_status = GetSoundFile() != 0 || PlatformStartSound(FillOutput, this, cSoundMixer::FREQUENCY, cSoundMixer::CHANNELS);
 }
 
 void cSoundOutputMixer::Release()

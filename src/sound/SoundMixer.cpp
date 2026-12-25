@@ -4,6 +4,7 @@
 #include "SoundMixer.h"
 #include "Music.h"
 #include "PlatformThread.h"
+#include "PortableMaths.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -130,7 +131,7 @@ int32_t SoundVolumeToGain(int volume)
 {
     if (volume > cSoundVoice::FULL_VOLUME)
         volume = cSoundVoice::FULL_VOLUME;
-    return volume <= cSoundVoice::SILENCE ? 0 : (int32_t)(pow(10.0, volume / 2000.0) * 65536.0 + 0.5);
+    return volume <= cSoundVoice::SILENCE ? 0 : (int32_t)(Exp10(volume / 2000.0) * 65536.0 + 0.5);
 }
 
 void cSoundVoice::SetGains()

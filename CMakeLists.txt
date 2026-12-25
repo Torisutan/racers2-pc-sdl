@@ -88,7 +88,7 @@ target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
 
 # Tests include/SoundMixer.h without the game and without a sound card.
-add_executable(soundtest EXCLUDE_FROM_ALL tools/soundtest/main.cpp src/sound/Music.cpp src/platform/sdl/File.cpp src/platform/sdl/Time.cpp src/sound/Sound3D.cpp src/sound/SoundFile.cpp src/sound/SoundMixer.cpp src/platform/sdl/Thread.cpp)
+add_executable(soundtest EXCLUDE_FROM_ALL tools/soundtest/main.cpp src/maths/PortableMaths.cpp src/sound/Music.cpp src/platform/sdl/File.cpp src/platform/sdl/Time.cpp src/sound/Sound3D.cpp src/sound/SoundFile.cpp src/sound/SoundMixer.cpp src/platform/sdl/Thread.cpp)
 target_include_directories(soundtest PRIVATE include)
 target_link_libraries(soundtest PRIVATE SDL3::SDL3)
 

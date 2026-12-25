@@ -354,6 +354,7 @@ struct cSoundOutputMixer : cSoundOutput {
     void UpdateEffect(cPS2SoundEffect *effect) override;
 
     static void FillOutput(void *data, short *out, int frames);
+    void Record(int step);              // for "/soundfile FILE": writes what is heard until this step of the race
 
     void UpdateEffect3D(cPS2SoundEffect *effect);
 
