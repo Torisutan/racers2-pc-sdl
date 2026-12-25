@@ -77,4 +77,4 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 - Whole races: `tools/run.ps1` with `-Steps 300,1000 -GameArgs /windowed,/demo,0,/seed,5,/fast,10,/statehash,a.txt` runs a demo race in
   the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step
 - A race with a human driver: `racers2 /renderer none /demo 0 /drive /racers 6 /seed 5 /fast 10 /keys tools/racekeys.txt /statehash a.txt /steps 1000`
-  presses the keys in the file at the given steps; not on 32-bit Windows, as long as that reads the keyboard with DirectInput
+  presses the keys in the file at the given steps

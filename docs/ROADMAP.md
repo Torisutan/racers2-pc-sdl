@@ -65,7 +65,7 @@
 ## Input (step 6)
 
 `include/PlatformInput.h` is for the keyboard, mouse and controllers of a system, `src/input/Input.cpp` makes the devices of the game
-from them. 32-bit Windows keeps DirectInput until everything below is there.
+from them. DirectInput is gone.
 
 - [x] Keyboard with SDL3, with the key numbers of the original, which are in saved games as well
 - [x] Mouse: not needed. The original has code for it in the menus, but only ever switches on two controllers and the keyboard, so nothing
@@ -75,13 +75,12 @@ from them. 32-bit Windows keeps DirectInput until everything below is there.
 - [x] A controller that is first plugged in while the game runs also works in the menus (`tools/gametest`); the original only looks at the
   start
 - [x] Force feedback of the original as rumble of the controller. Spring and friction are left out, they only make sense in a wheel
-- [x] A race that is driven by keys sent to SDL (`tools/racekeys.txt`), with the same state hash on 64-bit Windows and Linux. 32-bit
-  Windows follows with the next box, DirectInput does not see these keys
-- [ ] SDL input on 32-bit Windows as well; DirectInput goes. The driven race then has to be the same there, with DirectX and "none"
+- [x] A race that is driven by keys sent to SDL (`tools/racekeys.txt`), with the same state hash on every system
+- [x] SDL input on 32-bit Windows as well, DirectInput is gone. The driven race is the same there, with DirectX and "none"
 
 ## Waiting for the user
 
-- Trying a real controller, once 32-bit Windows uses SDL (the other builds have no picture yet): order of the buttons, feel of the stick,
+- Trying a keyboard and a real controller in the 32-bit Windows build (the other builds have no picture yet): order of the buttons, feel of the stick,
   strength of the rumble
 
 ## Sound and video (step 7)

@@ -1,4 +1,5 @@
-// Input.cpp -- the input devices on top of PlatformInput.h, for builds without DirectInput. Port only.
+// Input.cpp -- the input devices on top of PlatformInput.h. Port only; the original has DirectInput
+// here (0x004aece0..0x004af290, 0x004ec3d0..0x004ee1f0).
 // There is no mouse, as nothing in the game ever switches it on.
 #include "InputManager.h"
 #include <atomic>
@@ -8,7 +9,7 @@
 
 enum { KEYBOARD = 1, CONTROLLER = 3 };      // cInputDevice::type
 
-// As the class of this name in DInputKeyboard.cpp. The input thread writes the keys, menus read them in the main thread.
+// The input thread writes the keys, menus read them in the main thread.
 struct cKeyboardDevice : cInputDevice {
     std::atomic<unsigned char> keys[PLATFORM_KEYS];
 
@@ -66,7 +67,7 @@ private:
     unsigned int start;
 };
 
-// As cGameController of the original (DInputController.cpp). Its force feedback becomes the two motors of a gamepad: pushes, jolts and
+// As cGameController of the original. Its force feedback becomes the two motors of a gamepad: pushes, jolts and
 // the shaking of the camera go to the strong one, the vibration of the special attack (100 Hz) to the light one. Spring and friction
 // only make sense in a wheel.
 struct cControllerDevice : cInputDevice {

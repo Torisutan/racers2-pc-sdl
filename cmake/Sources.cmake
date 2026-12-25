@@ -175,7 +175,7 @@ set(LR2_SOURCES
     src/render/BasicRenderer.cpp
     src/render/NoRenderer.cpp
     src/render/PCRendererSetup.cpp
-    src/dinput/DInput.cpp
+    src/input/Input.cpp
     src/sound/SoundEngine.cpp
     src/network/Network.cpp
     src/platform/sdl/File.cpp
@@ -246,11 +246,6 @@ set(LR2_SOURCES
     src/render/VertexBuffers.cpp
     src/render/AVIVideoFile.cpp
     src/render/TerrainRendering.cpp
-    src/dinput/DInputMouse.cpp
-    src/dinput/DInputKeyboard.cpp
-    src/dinput/DInputFormat.cpp
-    src/dinput/ForceEffect.cpp
-    src/dinput/DInputController.cpp
     src/sound/SoundWindow.cpp
     src/sound/StreamingSFX.cpp
     src/sound/CdMusic.cpp
@@ -307,17 +302,13 @@ set(LR2_SOURCES
     src/maths/PortableMaths.cpp
     src/maths/Bezier.cpp
     src/collision/ScDebugOutput.cpp
-    src/dinput/DInputFormats.cpp
-    src/dinput/DInputGuids.cpp
     src/unknown/tu_00487860.cpp
 )
 
-# Without DirectX these files stay out; input, sound and network then have versions that do nothing, in the same place of the list.
+# Without DirectX these files stay out; sound and network then have versions that do nothing, in the same place of the list.
 if(NOT LR2_DIRECTX)
-    list(TRANSFORM LR2_SOURCES REPLACE "^src/dinput/DInput\\.cpp$" "src/input/Input.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundEngine\\.cpp$" "src/sound/NoSound.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
-    list(FILTER LR2_SOURCES EXCLUDE REGEX "^src/dinput/")
     list(REMOVE_ITEM LR2_SOURCES
         src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
         src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp src/render/OverlayRenderer.cpp

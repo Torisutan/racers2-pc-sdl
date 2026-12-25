@@ -9,7 +9,7 @@
 // On PC slots 0..3 are pure and the rest are empty header inlines: the base vtable 0x00536ed4 (stored by the base
 // ctor inlined in 0x004ed8c0) holds _purecall four times and then only `return 0` / empty bodies, and the keyboard
 // and mouse vtables (0x0053598c, 0x00535928) repeat them. LR2.MAP lists 17 of them as multidef. The three-argument body
-// is kept at 0x004aefe0, in the .obj that first builds a device (DInput.cpp); the others are folded.
+// is kept at 0x004aefe0, in the .obj that first builds a device; the others are folded.
 struct cInputDevice {
     virtual int  ReadState(int unused) = 0;                      // slot 0 [inferred]: cInputManager::Poll
                                                                  //   (0x004af170) calls it with 1 on every enabled device
@@ -42,8 +42,7 @@ struct cInputDevice {
     // Data: only what every PC device agrees on. +0x04 is zeroed by the base ctor that VC6 inlines into
     // cGameController::cGameController (0x004ed8c0, base vptr 0x00536ed4 -- slots 0..3 _purecall) and is
     // the 'enabled' flag cInputManager::Initialise sets; +0x08 is the device type the derived ctors store
-    // (keyboard 1, mouse 2, joystick 3). Names [inferred]. The DirectInput members (+0x0c..) live in the PC
-    // subclasses (DirectInput.h) -- PS2's cInputDevice is cross-platform.
+    // (keyboard 1, mouse 2, joystick 3). Names [inferred]. The subclasses are in src/input/Input.cpp.
     int enabled;   // +0x04
     int type;      // +0x08
     cInputDevice() : enabled(0) {}
