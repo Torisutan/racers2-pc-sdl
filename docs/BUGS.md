@@ -9,12 +9,17 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   `ReleasePlaybackBuffer` (0x004f1bc0). It now waits only if there is a buffer. Music and commentary files are also opened
   for shared reading.
 
+- **A skeleton gets a random orientation** when its forward direction is the same as its up direction:
+  `cWalkerSkeleton::MoveWalkerSkeleton` (0x004525b0) then uses a quaternion that was never set. It now keeps its orientation.
+- **A ray against a collision tree uses an unset size** in the axis that is not split (`ScAABBtreeRayIntersection.cpp`). Now it is
+  the size of the whole box.
+- **A window that is not in front draws nothing**, although the race goes on: `cPS2Renderer::BeginRendering` (0x004dd130) checks
+  for the foreground window. Now only in full screen.
+
 ## Open
 
 - **A crash while the dinosaur world loads, seen once** (`/demo 2`, about 8 s after the start, with a second copy running): access
   violation in a string function of the C library, caller unknown. It may be the port's, the decomp's or the original's.
   The game now writes `crash.txt` with the call stack.
-- **A window that is not in front draws nothing.** `cPS2Renderer::BeginRendering` (0x004dd130) checks for the foreground
-  window; the race goes on. To be solved with the OpenGL renderer.
 - **All copies of the game share one named mutex** for the input (`ATDControlInterfacePollMutex`). To be solved with the
   SDL input.

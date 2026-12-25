@@ -189,7 +189,7 @@ void cWalkerSkeleton::MoveWalkerSkeleton(float speed, int flag)
     }
 
     if (m_seed2e8.value != 0) {
-        Quaternion q;
+        Quaternion q = *GetQuaternion();   // stays if there is no such direction; the original has q unset then
         q.CreateLineOfSightOri(m_forwardDir, Vector(0.0f, 0.0f, 0.0f), m_unk2c4, 0);
         SetOrientation(q);
     }

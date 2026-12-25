@@ -10,6 +10,7 @@ public static class Win {
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p);
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint flags);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
 }
 "@
@@ -35,7 +36,7 @@ foreach ($s in $Shots -split "," | ForEach-Object { [double]$_ }) {
     $g = [Drawing.Graphics]::FromImage($b)
     $g.CopyFromScreen($o.X, $o.Y, 0, 0, $b.Size)
     $b.Save((Join-Path (Resolve-Path $Out) "$s.png")); $g.Dispose()
-    "$s s: '$($p.MainWindowTitle)' $($b.Width)x$($b.Height), $([int]($p.WorkingSet64/1MB)) MB, responding $($p.Responding)"
+    "$s s: '$($p.MainWindowTitle)' $($b.Width)x$($b.Height), $([int]($p.WorkingSet64/1MB)) MB, responding $($p.Responding), has the focus $([Win]::GetForegroundWindow() -eq $h)"
 }
 if ($p.HasExited) { "ended after {0:n1} s, exit code 0x{1:x8}" -f $clock.Elapsed.TotalSeconds, $p.ExitCode }
 else { $p.Kill(); "stopped" }

@@ -126,11 +126,11 @@ void cTerrain2::BuildCollisionTriangles(scTerrain &terrain, int width, int depth
                 nx = (float)(by * cz) - (float)(bz * cy);
                 ny = (float)(bz * cx) - (float)(bx * cz);
                 nz = (float)(bx * cy) - (float)(by * cx);
-                inverseLength = 1.0f / (float)sqrt((float)(nx * nx) + (float)(ny * ny) + (float)(nz * nz));
+                inverseLength = 1.0f / (float)sqrt((float)(nz * nz) + (float)(ny * ny) + (float)(nx * nx));
                 nx *= inverseLength;
                 ny *= inverseLength;
                 nz *= inverseLength;
-                triangle->planeK = (float)(nx * originX) + (float)(ny * originY) + (float)(nz * originZ);
+                triangle->planeK = (float)(nz * originZ) + (float)(ny * originY) + (float)(nx * originX);
                 triangle->normal.x = nx;
                 triangle->normal.y = ny;
                 triangle->normal.z = nz;
@@ -141,11 +141,11 @@ void cTerrain2::BuildCollisionTriangles(scTerrain &terrain, int width, int depth
                 nx = (float)(cy * dz) - (float)(cz * dy);
                 ny = (float)(cz * dx) - (float)(cx * dz);
                 nz = (float)(cx * dy) - (float)(cy * dx);
-                inverseLength = 1.0f / (float)sqrt((float)(nx * nx) + (float)(ny * ny) + (float)(nz * nz));
+                inverseLength = 1.0f / (float)sqrt((float)(nz * nz) + (float)(ny * ny) + (float)(nx * nx));
                 nx *= inverseLength;
                 ny *= inverseLength;
                 nz *= inverseLength;
-                triangle->planeK = (float)(nx * originX) + (float)(ny * originY) + (float)(nz * originZ);
+                triangle->planeK = (float)(nz * originZ) + (float)(ny * originY) + (float)(nx * originX);
                 triangle->normal.x = nx;
                 triangle->normal.y = ny;
                 triangle->normal.z = nz;

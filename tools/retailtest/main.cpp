@@ -36,8 +36,7 @@ void LowPrecision(bool on)
 
 void Write(const void *data, int size)
 {
-    if (original)
-        LowPrecision(false);
+    LowPrecision(false);
     std::vector<unsigned> &out = results[original];
     size_t at = out.size();
     out.resize(at + (size + 3) / 4);

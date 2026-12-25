@@ -10,6 +10,16 @@
 #include "MobilePhysics.h"
 #include "Object.h"
 #include "Spline.h"
+#include "ForceObjects.h"
+#include "GameControl.h"
+#include "LegoCar.h"
+#include "LegoRacer.h"
+#include "LegoWheel.h"
+#include "RaceData.h"
+#include "SurfaceManager.h"
+#include "Terrain2.h"
+#include "WalkerSkeleton.h"
+#include "WaterCourses.h"
 
 using namespace retail;
 
@@ -575,21 +585,25 @@ static cObject &Owner()
     memset(memory, 0, sizeof(memory));
     return *(cObject *)memory;
 }
-static cMobilePhysics &MakeMobile(int which)
+static cMobilePhysics &MakePhysics(void *memory, cObject *owner)
 {
-    static char memory[2][sizeof(cMobilePhysics)];
     static sInitMobilePhysics init(sInitAtomPhysics(Vector(0, 0, 0), Quaternion(Vector(0, 0, 0), 1), 0.5f, 0.5f, 0), 1, MatDiag(1, 1, 1));
     init.pos = V(100), init.quat = UnitQ();
     init.mass = 1.0f + Fraction() * 1000;
     init.inertia = MatDiag(1 + Fraction() * 200, 1 + Fraction() * 200, 1 + Fraction() * 200);
-    memset(memory[which], 0, sizeof(memory[which]));
-    cMobilePhysics &p = *new ((void *)memory[which]) cMobilePhysics(&Owner(), &init);
+    cMobilePhysics &p = *new (memory) cMobilePhysics(owner, &init);
     p.m_physGroup = p.m_98 = 100;
     float scale = Below(8) ? 20 * init.mass : 500 * init.mass;
     p.m_linMomentum = V(scale), p.m_angMomentum = V(Below(8) ? 200.0f : 50000.0f);
     p.m_accumFC = V(1000), p.m_accum108 = V(1000);
     p.m_vel = V(20), p.m_angVel = V(10);
     return p;
+}
+static cMobilePhysics &MakeMobile(int which)
+{
+    static char memory[2][sizeof(cMobilePhysics)];
+    memset(memory[which], 0, sizeof(memory[which]));
+    return MakePhysics(memory[which], &Owner());
 }
 static void WriteMobile(const cMobilePhysics &p) { Write((const char *)&p + 8, sizeof(p) - 8); }   // without the pointers in front
 
@@ -702,4 +716,373 @@ TEST(Spline_LengthAndPointAtDistance)
     int section = 0;
     W((s MEMBER(0x004d1d90, &cSpline::GetPointAtDistance))(r, Fraction() * length, section));
     W(r), W(section);
+}
+
+struct SurfaceManager : cSurfaceManagerBase {   // eight kinds of ground
+    sPhysicalSurfaceProps props[8];
+    SurfaceManager() : cSurfaceManagerBase(0) {}
+    sPhysicalSurfaceProps *GetpSurface(int index) { return &props[index & 7]; }
+    void CheatMode_RallySurfaces() {}
+};
+static void MakeSurfaces()
+{
+    static SurfaceManager surfaces;
+    cSurfaceManagerBase::pSurfaceManager = Var<cSurfaceManagerBase *>(0x006843dc) = &surfaces;
+    for (int i = 0; i < 8; i++) {
+        sPhysicalSurfaceProps &p = surfaces.props[i];
+        p.m_f00 = Fraction() * 2, p.m_f04 = Fraction(), p.m_magnitude = Fraction();
+        p.m_colour = cRGBA(Below(256), Below(256), Below(256), Below(256));
+        p.m_surfaceId = Below(8) ? Below(20) : 100, p.m_bit0 = Below(2), p.m_bit1 = Below(2);
+    }
+}
+
+// ---- forces, wheels and cars -------------------------------------------------------------------------------------------
+// The functions here call virtual functions only on the physics part of an object. So an object is zeroed memory of its size
+// with a real cMobilePhysics inside.
+
+template <class T> static T &Zeroed(int which = 0)
+{
+    static char memory[2][sizeof(T)];
+    memset(memory[which], 0, sizeof(T));
+    return *(T *)memory[which];
+}
+template <class T> static T &MakeObject(int which = 0)
+{
+    T &object = Zeroed<T>(which);
+    object.m_physics = &MakePhysics((void *)static_cast<cMobilePhysics *>(&object), &object);
+    return object;
+}
+static cAtomPhysics &MakeGround()   // does not move
+{
+    static char memory[sizeof(cAtomPhysics)];
+    static sInitAtomPhysics init(Vector(0, 0, 0), Quaternion(Vector(0, 0, 0), 1), 0, 0, 0);
+    cObject &owner = Zeroed<cObject>();
+    init.pos = V(10), init.quat = UnitQ(), init.f50 = Fraction(), init.m_restitution = Fraction();
+    memset(memory, 0, sizeof(memory));
+    cAtomPhysics &p = *new ((void *)memory) cAtomPhysics(&owner, &init);
+    owner.m_physics = &p;
+    return p;
+}
+static void MakePoints(cPassiveForceObject &force, cAtomPhysics *a, cAtomPhysics *b, float reach)
+{
+    cAtomPhysics *bodies[2] = { a, b };
+    for (int i = 0; i < 2; i++) {
+        cMaterialPoint &p = force.pts[i];
+        p.m_body = bodies[i];
+        p.m_pos = V(reach), p.m_accel = V(20), p.m_relPos = V(reach);
+        p.f28 = !bodies[i]->IsMobile(0);
+    }
+}
+
+TEST(MaterialPoint)
+{
+    cMobilePhysics &body = MakeMobile(0);
+    cForceContact &force = Zeroed<cForceContact>();
+    MakePoints(force, Below(8) ? &body : &MakeGround(), &body, 3);
+    cMaterialPoint &p = force.pts[0];
+    Vector r;
+    (p MEMBER(0x004cdec0, &cMaterialPoint::CacheWorldRelPos))(), W(p);
+    (p MEMBER(0x004cdff0, &cMaterialPoint::CacheAccelVec))(), W(p);
+    (p MEMBER(0x004cde60, &cMaterialPoint::GetWorldPos))(r), W(r);
+    (p MEMBER(0x004cdf10, &cMaterialPoint::GetWorldVel))(r), W(r);
+    (p MEMBER(0x004ce1c0, &cMaterialPoint::GetWorldAcceleration))(r), W(r);
+    Matrix m;
+    (p MEMBER(0x004ce300, &cMaterialPoint::GetEffectiveInvMassMatrix))(m), W(m);
+}
+TEST(Force_SetupContactPoints)
+{
+    cMobilePhysics &a = MakeMobile(0), &b = MakeMobile(1);
+    cForceContact &force = Zeroed<cForceContact>();
+    cCollisionInfo info = Contact();
+    info.bodyA = &a, info.bodyB = Below(2) ? &b : &MakeGround();
+    info.secondHitPoint = V(100);
+    (force MEMBER(0x004cdb00, &cPassiveForceObject::SetupContactPoints))(&info);
+    W(force.pts);
+}
+TEST(ForceContact)
+{
+    cMobilePhysics &a = MakeMobile(0), &b = MakeMobile(1);
+    cForceContact &force = Zeroed<cForceContact>();
+    cAtomPhysics *other = Below(2) ? &b : &MakeGround();
+    MakePoints(force, &a, other, 3);
+    force.normal = Unit();
+    a.f50 = Fraction(), b.f50 = Fraction();
+    a.m_vel = V(1), b.m_vel = V(1);
+    b.pos = a.pos;
+    VIRTUAL(0x004fba30, force, cForceContact, PreparePhysics)();
+    W(force);
+    W(VIRTUAL(0x004fbab0, force, cForceContact, UpdatePhysics)());
+    Hit(force.m_force.x != 0);
+    W(force), WriteMobile(a), WriteMobile(b);
+    VIRTUAL(0x004fbab0, force, cForceContact, UpdatePhysics)();
+    W(force), WriteMobile(a), WriteMobile(b);
+}
+
+static cLegoCar &MakeCar(int which = 0)
+{
+    cLegoCar &car = MakeObject<cLegoCar>(which);
+    cLegoRacer &racer = Zeroed<cLegoRacer>(which);
+    static sPhysicalSurfaceProps props[2];
+    car.racer = &racer;
+    car.m_surfaceProps = &props[which];
+    props[which].m_f00 = Fraction() * 2, props[which].m_bit0 = props[which].m_bit1 = 0;
+    racer.m_driveAndBrakeScale = Fraction() * 2, racer.m_gripLoss = Fraction(), racer.m_shieldTexture = -1;
+    car.m_f18c = Size(20000), car.m_f190 = Size(0.7f), car.m_f194 = Size(3000);
+    car.f_21c = Fraction() * 4;
+    car.m_motionLock = Below(4) ? 0 : 8;
+    car.m_vel = V(40);
+    return car;
+}
+static cLegoWheel &MakeWheel(cLegoCar &car)
+{
+    cLegoWheel &w = MakeObject<cLegoWheel>();
+    w.m_objParent = w.m_requestedParent = &car;
+    w.m_steerScale = Below(2) ? 1.0f : 0.0f, w.m_brakeTorqueScale = Fraction(), w.m_engineTorqueScale = Fraction();
+    w.m_suspensionAxis = Vector(0, 1, 0), w.m_axleAxis = Vector(1, 0, 0);
+    if (kind == 2)
+        w.m_suspensionAxis = Unit(), w.m_axleAxis = Unit();
+    w.m_radius = 0.2f + Fraction(), w.m_restLength = 0.1f + Fraction() * 0.5f;
+    w.m_springRate = -50000.0f * Fraction(), w.m_springDamping = -7000.0f * Fraction();
+    w.m_tyreGrip = Fraction() * 4, w.m_invWheelInertia = Fraction() * 0.05f, w.m_forceLeverScale = Fraction();
+    w.m_i238 = 0x10 << Below(4);
+    w.m_contactNormal = Unit(), w.m_contactDistance = Fraction();
+    w.m_wheelAngle = Fraction() * 6, w.m_f260 = Size(150);
+    w.m_suspensionLength = Fraction(), w.m_wheelOffset = V(3);
+    w.m_grounded = Below(2), w.m_contactAge = Below(20);
+    w.m_tyreMarks.handle = w.m_tyreMarks.iceHandle = -1;
+    return w;
+}
+
+TEST(Car_Torque)
+{
+    cLegoCar &car = MakeCar();
+    W(((cCar &)car MEMBER(0x004c7fd0, &cCar::GetEngineTorque))(Size(2), Size(100)));
+    W(((cCar &)car MEMBER(0x004c8010, &cCar::GetSteerAngle))(Size(2)));
+    W(((cCar &)car MEMBER(0x004c8020, &cCar::GetBrakeTorqueMagnitude))(Size(2)));
+    W((car MEMBER(0x00444d70, &cLegoCar::GetSurfaceGrip))());
+}
+TEST(Wheel_GetWheelDirection)
+{
+    cLegoWheel &w = MakeWheel(MakeCar());
+    Quaternion q;
+    ((cWheel &)w MEMBER(0x004cd2d0, &cWheel::GetWheelDirection))(q, Below(2));
+    W(q);
+}
+TEST(Wheel_MoveTheWheel)
+{
+    cLegoWheel &w = MakeWheel(MakeCar());
+    ((cWheel &)w MEMBER(0x004cd3e0, &cWheel::MoveTheWheel))(Fraction(), Size(3000));
+    W(w);
+}
+TEST(LegoWheel_MoveTheWheel)
+{
+    cLegoWheel &w = MakeWheel(MakeCar());
+    (w MEMBER(0x0044c750, &cLegoWheel::MoveTheWheel))(Fraction(), Size(3000));
+    W(w);
+}
+TEST(LegoWheel_UpdatePhysics)
+{
+    static char race[sizeof(sRaceData)];   // without a terrain
+    gpRaceData = Var<sRaceData *>(0x0053e3c0) = (sRaceData *)race;
+    cLegoCar &car = MakeCar();
+    cLegoWheel &w = MakeWheel(car);
+    cObject *otherObject = &MakeObject<cGeneralMobile>();
+    cAtomPhysics *ground = Below(4) ? &MakeGround() : otherObject->m_physics;
+    MakeSurfaces();
+    ground->f58 = Below(8);
+    car.racer->m_surfaceFX.m_surfaceId = Below(20);
+    if (Below(2))
+        MakePoints(w, ground, car.m_physics, 3);
+    else
+        MakePoints(w, car.m_physics, ground, 3);
+    // The contact is about where the wheel touches the ground, and mostly below it.
+    Vector mount = w.m_wheelOffset, up = w.m_suspensionAxis;
+    mount *= *car.MobilePhysics()->GetRotationMat(), up *= *car.MobilePhysics()->GetRotationMat();
+    mount += *car.MobilePhysics()->GetPosition();
+    mount.AddScaled(-2.0f * Fraction() * w.m_restLength, up);
+    cMaterialPoint &point = w.pts[w.pts[0].m_body == car.m_physics];
+    if (point.f28)
+        point.m_pos = mount;
+    if (Below(8))
+        w.m_contactNormal = up;
+    if (Below(16))
+        car.m_i1b4 = 0xf0;
+    car.m_killMotionTime = Below(8) ? 0.0f : 1.0f;
+    W(VIRTUAL(0x0044b3d0, w, cLegoWheel, UpdatePhysics)());
+    Hit(w.m_force.x != 0);
+    W(w), W(car), Write(car.racer, sizeof(cLegoRacer));
+}
+TEST(LegoCar_CollisionCallBack)
+{
+    static char race[sizeof(sRaceData)];
+    gpRaceData = Var<sRaceData *>(0x0053e3c0) = (sRaceData *)race;
+    static const int modes[] = { 0, 1, 5, 6, 7 };
+    gpRaceData->m_gameMode = modes[Below(5)];
+    gTheGameManager.m_gameMode = Var<int>(0x00554450) = Below(5);
+    cLegoCar &car = MakeCar();
+    cMobilePhysics &other = MakeMobile(0);
+    cCarShellManager &shell = Zeroed<cCarShellManager>();
+    car.shellManager = &shell;
+    shell.m_shellSize = 0.5f + Fraction() * 6;
+    MakeSurfaces();
+    cCollisionInfo info = Contact();
+    cAtomPhysics *second = Below(2) ? &other : &MakeGround();
+    info.bodyA = Below(2) ? car.m_physics : second;
+    info.bodyB = info.bodyA == second ? car.m_physics : second;
+    info.impulse = V(100);
+    car.f_220 = Fraction(), car.f_22c = Below(8) ? 0.0f : 0.1f;
+    cPhysicsCollInfo coll;
+    memset(&coll, 0, sizeof(coll));
+    coll.v14 = V(100), coll.v20 = V(100);
+    VIRTUAL(0x00444a00, car, cLegoCar, CollisionCallBack)(&info, coll);
+    Hit(car.f_230 != 0);
+    W(coll), W(car);
+}
+
+TEST(Walker_Move)
+{
+    cWalkerSkeleton &w = MakeObject<cWalkerSkeleton>();
+    w.m_rootMove = Below(16) ? V(1) : V(0.02f);
+    w._unk2a8 = Below(256), w._unk2f4 = Fraction() * 3, w._unk2f8 = Below(4) ? 0.0f : Size(0.1f);
+    w.m_surfaceNormal = Unit(), w.m_forwardDir = Unit(), w.m_unk2c4 = Unit();
+    if (fabsf(w.m_forwardDir.x * w.m_unk2c4.x + w.m_forwardDir.y * w.m_unk2c4.y + w.m_forwardDir.z * w.m_unk2c4.z) > 0.99f)
+        w.m_unk2c4 = Vector(w.m_forwardDir.y, w.m_forwardDir.z, w.m_forwardDir.x);   // the original uses unset values if they are the same
+    w.m_seed2e8.value = Below(2);
+    (w MEMBER(0x004525b0, &cWalkerSkeleton::MoveWalkerSkeleton))(Fraction() * 5, Below(4));
+    Hit(w.m_accumFC.x != 0);
+    W(w);
+}
+
+TEST(WaterCourse_GetBezierPoint)
+{
+    cWaterCourse &course = Zeroed<cWaterCourse>();
+    sInitWaterCourse &init = Zeroed<sInitWaterCourse>();
+    init.count = 2 + Below(5);
+    for (int i = 0; i < init.count; i++)
+        init.points[i].pos = V(100), init.points[i].width = Fraction() * 20;
+    Vector pos;
+    float width;
+    (course MEMBER(0x00501460, &cWaterCourse::GetBezierPoint))(init, pos, width, Fraction());
+    W(pos), W(width);
+}
+
+// ---- the terrain -------------------------------------------------------------------------------------------------------
+
+static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
+{
+    enum { POINTS = 33, GRIDS = 4, SPAN = 9 };
+    static sHMapPoint map[POINTS * POINTS], points[GRIDS * GRIDS][SPAN * SPAN];
+    static sGridInfo grids[GRIDS * GRIDS];
+    cTerrain2 &t = Zeroed<cTerrain2>();
+    static sInitAtomPhysics init(Vector(0, 0, 0), Quaternion(Vector(0, 0, 0), 1), 0, 0, 0);
+    init.pos = Below(2) ? Vector(0, 0, 0) : V(100);
+    init.quat = Below(2) ? Quaternion(Vector(0, 0, 0), 1) : UnitQ();
+    t.m_physics = new ((void *)static_cast<cAtomPhysics *>(&t)) cAtomPhysics(&t, &init);
+    t.m_scale = Vector(1 + Fraction() * 3, 0.001f + Fraction() * 0.01f, 1 + Fraction() * 3);
+    t.m_invScale = Vector(1 / t.m_scale.x, 1 / t.m_scale.y, 1 / t.m_scale.z);
+    t.m_dimX = t.m_dimZ = POINTS;
+    t.m_centerX = t.m_centerZ = (POINTS - 1) / 2;
+    t.m_gridRows = t.m_gridCols = GRIDS, t.m_numGrids = GRIDS * GRIDS;
+    t.m_gridSpanX = t.m_gridSpanZ = SPAN;
+    t.m_grids = grids, t.m_heightMap = map;
+    t.m_minHeight = Below(1000), t.m_maxHeight = 1000 + Below(4000);
+    memset(grids, 0, sizeof(grids)), memset(map, 0, sizeof(map));
+    int rough = 1 + Below(2000);
+    for (int i = 0; i < POINTS * POINTS; i++) {
+        map[i].height = (unsigned short)(1000 + Below(rough));
+        for (int k = 0; k < 3; k++)
+            map[i].normal[k] = (signed char)(Below(255) - 127);
+        map[i].hollow = Below(16) == 0;
+        map[i].weight0 = Below(16), map[i].weight1 = Below(16), map[i].weight2 = Below(16), map[i].weight3 = Below(16);
+    }
+    for (int g = 0; g < GRIDS * GRIDS; g++) {
+        sGridInfo &grid = grids[g];
+        grid.originX = (short)(g / GRIDS * (SPAN - 1)), grid.originZ = (short)(g % GRIDS * (SPAN - 1));
+        grid.mip[0].points = (int)points[g], grid.mip[0].width = grid.mip[0].height = SPAN;
+        for (int z = 0; z < SPAN; z++)
+            for (int x = 0; x < SPAN; x++)
+                points[g][z * SPAN + x] = map[(grid.originZ + z) * POINTS + grid.originX + x];
+        for (int k = 0; k < 4; k++)
+            grid.terrainLayers[k] = (signed char)(Below(4) ? k : -1);
+    }
+    return t;
+}
+static Vector OnTerrain(const cTerrain2 &t)   // in the terrain's own axes
+{
+    float x = Size(18) * t.m_scale.x, z = Size(18) * t.m_scale.z;
+    return Vector(x, (1000 + Below(2000)) * t.m_scale.y, z);
+}
+
+TEST(Terrain_Lookups)
+{
+    cTerrain2 &t = MakeTerrain();
+    int a = Below(33), b = Below(33);
+    W((t MEMBER(0x004cb680, &cTerrain2::GetHeightMapGrid))(a, b) - (int)t.m_grids);
+    W((int)*(t MEMBER(0x004cb630, &cTerrain2::GetHeightmapPoint))(a, b));
+    Vector v;
+    (t MEMBER(0x004ca630, &cTerrain2::GetVertexPos))(a, b, (unsigned short)Next(), v), W(v);
+    (t MEMBER(0x004c9260, &cTerrain2::CalcSurfaceNormal))(v, a, b), W(v);
+    W((t MEMBER(0x004c4140, &cTerrain2::GetPmin))()), W((t MEMBER(0x004c41a0, &cTerrain2::GetPmax))());
+    Vector corners[4];
+    memset(corners, 0, sizeof(corners));
+    W((t MEMBER(0x004c3f40, &cTerrain2::GetCornerPoints))(Below(36) - 2, Below(36) - 2, corners)), W(corners);
+    int area[4] = {};
+    W((t MEMBER(0x004c4d30, &cTerrain2::GetTerrainCoverage))(OnTerrain(t), Fraction() * 8, area[0], area[1], area[2], area[3]));
+    W(area);
+}
+TEST(Terrain_GetSurfacePropsAtPos)
+{
+    cTerrain2 &t = MakeTerrain();
+    MakeSurfaces();
+    for (int i = 0; i < 16; i++)
+        t.m_surfaceIds[i] = Below(8);
+    Vector p = OnTerrain(t);
+    p *= *t.cAtomPhysics::GetRotationMat(), p += *t.cAtomPhysics::GetPosition();
+    sPhysicalSurfaceProps out;
+    VIRTUAL(0x004cb6d0, t, cTerrain2, GetSurfacePropsAtPos)(out, p, Fraction() * 4);
+    W(out);
+}
+TEST(Terrain_GetSupportPoint)
+{
+    cTerrain2 &t = MakeTerrain();
+    Vector p = OnTerrain(t), support(0, 0, 0), normal(0, 0, 0);
+    p *= *t.cAtomPhysics::GetRotationMat(), p += *t.cAtomPhysics::GetPosition();
+    int r = (t MEMBER(0x004c4200, &cTerrain2::GetSupportPoint))(p, support, normal);
+    Hit(r);
+    W(r), W(support), W(normal);
+}
+static scTerrain &MakeCollisionTerrain()
+{
+    static scTerrain &terrain = *new scTerrain;
+    cTerrain2 &t = MakeTerrain();
+    if (!terrain.m_mesh.m_vertices)
+        terrain.Build(&t);
+    memset(terrain.m_mesh.m_vertices, 0, 0x5a * sizeof(scVertex));
+    memset(terrain.m_mesh.m_triangles, 0, 0x90 * sizeof(scTriangle));
+    manager.numContacts = 0;
+    return terrain;
+}
+TEST(Terrain_BuildCollisionTerrain)
+{
+    scTerrain &terrain = MakeCollisionTerrain();
+    cTerrain2 &t = *terrain.m_terrain;
+    (t MEMBER(0x004c4cb0, &cTerrain2::BuildCollisionTerrain))(terrain, OnTerrain(t), Fraction() * 3);
+    Hit(terrain.m_mesh.m_numTriangles);
+    W(terrain.m_mesh.m_numVertices), W(terrain.m_mesh.m_numTriangles);
+    Write(terrain.m_mesh.m_vertices, 0x5a * sizeof(scVertex));
+    Write(terrain.m_mesh.m_triangles, terrain.m_mesh.m_numTriangles * sizeof(scTriangle));
+}
+TEST(CollisionShell_FromTerrain)
+{
+    cTerrain2 &t = MakeTerrain();
+    cCollisionShell &shell = Zeroed<cCollisionShell>();
+    typedef cCollisionShell *(__thiscall *Constructor)(cCollisionShell *, cTerrain2 *);
+    if (original) {
+        LowPrecision(true);
+        ((Constructor)0x004d7be0)(&shell, &t);
+    } else
+        new ((void *)&shell) cCollisionShell(&t);
+    W(shell.m_type), W(shell.m_bound), W(shell.m_unk4c);
+    LowPrecision(false);
+    shell.~cCollisionShell();
 }

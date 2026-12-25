@@ -175,8 +175,8 @@ void cReactiveForceObject::GetWorldForceToProduceAccelerationInDirection(Vector 
     out = dir;
     out *= m_transform;
     Vector v = out;
-    float f = (((accel.z)) * dir.z + accel.x * dir.x + accel.y * dir.y) /
-              (v.z * dir.z + v.x * dir.x + v.y * dir.y);
+    float f = (((accel.z)) * dir.z + accel.y * dir.y + accel.x * dir.x) /
+              (v.z * dir.z + v.y * dir.y + v.x * dir.x);
     out.x = f * dir.x;
     out.y = f * dir.y;
     out.z = f * dir.z;

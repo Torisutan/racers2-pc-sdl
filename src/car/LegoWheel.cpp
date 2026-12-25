@@ -220,7 +220,7 @@ int cLegoWheel::UpdatePhysics()
     Vector offset = mount;
     offset += carPosition;
     offset -= contact;
-    float length = offset.Dot(springAxis);
+    float length = offset.x * springAxis.x + offset.z * springAxis.z + offset.y * springAxis.y;
     if (length < 0.0f)
         length = 0.0f;
     else if (length > 2.0f * m_restLength)
@@ -235,7 +235,7 @@ int cLegoWheel::UpdatePhysics()
     Vector groundVelocity;
     ground.GetWorldVel(groundVelocity);
     velocity -= groundVelocity;
-    float load = (length - m_restLength) * m_springRate + velocity.Dot(springAxis) * m_springDamping;
+    float load = (length - m_restLength) * m_springRate + (velocity.x * springAxis.x + velocity.z * springAxis.z + velocity.y * springAxis.y) * m_springDamping;
     if (load > 0.0f) {
         if (load > 25000.0f)
             load = 25000.0f;
@@ -283,7 +283,7 @@ int cLegoWheel::UpdatePhysics()
         if (slipSpeed < 2.0f)
             grip = grip * (slipSpeed / 2.0f);
         friction.SetScaled(slip, grip / slipSpeed);
-        roadTorque = -(friction.Dot(tread) * m_radius);
+        roadTorque = -((friction.x * tread.x + friction.z * tread.z + friction.y * tread.y) * m_radius);
     }
 
     Vector lever = wheel.GetPos();

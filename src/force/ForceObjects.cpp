@@ -124,7 +124,7 @@ int cForceContact::UpdatePhysics()
         friction = other;
     float slipSquared = slip.GetLengthSquared();
     if (slipSquared >= 0.001f) {
-        slip *= friction * (float)sqrt(m_force.GetLengthSquared() / slipSquared);
+        slip *= friction * (float)sqrt((m_force.x * m_force.x + m_force.y * m_force.y + m_force.z * m_force.z) / slipSquared);
         m_force -= slip;
     }
     ApplyForce(0);

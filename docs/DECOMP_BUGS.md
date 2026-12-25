@@ -11,25 +11,22 @@ that the original game has too are in [BUGS.md](BUGS.md).
 | `include/Timing.h:19` | `cTimer::GetVFrame` is declared but has no body anywhere, so the program does not link. | Has a body in the header. |
 | `src/file/FileSupportGeneric.cpp:31` | Declares `strrchr` itself instead of including `string.h`; the declaration clashes with current headers. | Removed. |
 
-## Not byte-identical, so not proven
+## Not byte-identical, so not proven there
 
-The ledger does not list these functions as DONE. Whether they compute the same as the
-retail exe has not been tested yet; no fault is known.
+The ledger does not list 15 functions as DONE. `tools/retailtest` runs the code of the retail exe and the port's with the same
+values. These 13 give the same results bit for bit:
 
-| Address | File |
-|---|---|
-| 0x0043eb90 | `src/car/LegoCarBricks.cpp` |
-| 0x00444a00 | `src/car/LegoCar.cpp` |
-| 0x0044b3d0 | `src/car/LegoWheel.cpp` |
-| 0x004525b0 | `src/skeleton/WalkerSkeleton.cpp` |
-| 0x004c95b0 | `src/terrain/TerrainGeneric.cpp` |
-| 0x004d7be0 | `src/collision/ScShell.cpp` |
+0x00444a00, 0x0044b3d0, 0x004525b0, 0x004a5910, 0x004d7be0, 0x004f97f0, 0x004f9d50, 0x004fc050, 0x004fc1f0, 0x00505ae0,
+0x00509d00, 0x0050bc70, 0x0050cdb0
 
-The other nine of the fifteen (0x004a5910, 0x004f97f0, 0x004f9d50, 0x004fc050, 0x004fc1f0, 0x00505ae0, 0x00509d00,
-0x0050bc70, 0x0050cdb0) give the same results as the original's code, bit for bit, see `tools/retailtest`.
+Not covered by the test: in 0x0044b3d0 the wheel on the terrain object, skid marks and flame trails; in 0x00444a00 the shield
+and the bonus game.
+
+Not tested, no fault known: 0x0043eb90 (`src/car/LegoCarBricks.cpp`, puts the bricks on a car) and 0x004c95b0
+(`src/terrain/TerrainGeneric.cpp`, builds the terrain's grids). Both mostly move data and do hardly any maths.
 
 ## Order of additions
 
 The original adds with 24-bit precision on the FPU, so `a + b + c` depends on the order, and Visual C++ 6 chose a different one
 at nearly every place. The decomp has the same machine code there, but only because its source is compiled by that compiler. A
-current compiler follows the source. Where that changed results, the source here has the original's order.
+current compiler follows the source. Where a test showed a difference, the source here has the original's order.

@@ -1,10 +1,11 @@
 #include "MathsConstants.h"
 #include "Maths.h"   // Vector
+#include <float.h>
 #include <math.h>   // pow (VC6 _CIpow 0x0051b2a0)
 
 // pow as the original computes it: Visual C++ 6 uses the logarithm and power instructions of the FPU, and the game has the
 // FPU round every sum to 24 bits, also the two inside pow.
-float FpuPow(double base, int exponent)
+static float DoublePow(double base, int exponent)
 {
     if (exponent == 0)
         return 1.0f;
@@ -14,6 +15,20 @@ float FpuPow(double base, int exponent)
     double whole = nearbyint(logarithm);
     float fraction = (float)(logarithm - whole);
     return (float)ldexp((float)(expm1(fraction * 0.69314718055994530942) + 1.0), (int)whole);
+}
+
+float FpuPow(double base, int exponent)
+{
+#ifdef _M_IX86
+    unsigned before, now;   // main.cpp has the FPU round to float; this needs doubles
+    __control87_2(0, 0, &before, 0);
+    __control87_2(_PC_53, _MCW_PC, &now, 0);
+    float result = DoublePow(base, exponent);
+    __control87_2(before, _MCW_PC, &now, 0);
+    return result;
+#else
+    return DoublePow(base, exponent);
+#endif
 }
 
 // 0x0050d860  Factorial(int)  (Bezier.cpp)

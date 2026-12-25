@@ -1639,7 +1639,7 @@ void cPS2Renderer::RenderShadow()
 int cPS2Renderer::BeginRendering()
 {
     if (resourcesReady != 0
-        && (cApplication::GetApp()->RenderInBackground() != 0
+        && (cApplication::GetApp()->RenderInBackground() != 0 || presentParameters.Windowed   // the original stops without the focus
             || (GetForegroundWindow() == gWindowsInfo.hwnd && !IsIconic(gWindowsInfo.hwnd)))) {
         HRESULT result = pDevice->TestCooperativeLevel();
         if (result != D3DERR_DEVICELOST) {

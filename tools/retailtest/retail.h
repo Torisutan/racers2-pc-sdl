@@ -10,9 +10,10 @@ void LowPrecision(bool on);   // x87 with 24 bits, as the original sets it for i
 // and arguments fit. For a member function this works because a pointer to one is a plain address (single inheritance).
 template <class F> F At(unsigned address, F port)
 {
-    static_assert(sizeof(F) == 4, "not a plain address");
+    static_assert(sizeof(F) <= 8, "not an address");   // 8: with the offset of the base class, which stays
+    LowPrecision(true);
     if (original) {
-        LowPrecision(true);   // until the next Write: the values are made with the port's functions
+          // until the next Write: the values are made with the port's functions
         memcpy(&port, &address, 4);
     }
     return port;
@@ -47,3 +48,8 @@ struct Test {
     static retail::Test test_##name(#name, name); \
     static void name()
 #define MEMBER(address, function) .*retail::At(address, function)
+
+// The same for a virtual function, which the port must call without the function table:
+// VIRTUAL(0x0044b3d0, wheel, cLegoWheel, UpdatePhysics)()
+#define VIRTUAL(address, object, Class, function) \
+    [&](auto &&...args) { retail::LowPrecision(true); return retail::original ? ((object) MEMBER(address, &Class::function))(args...) : (object).Class::function(args...); }
