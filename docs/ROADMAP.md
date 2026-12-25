@@ -53,7 +53,7 @@
 - [x] Classes with virtual functions but no virtual destructor (`-Wnon-virtual-dtor`, on for GCC and Clang): the 15 classes the others derive from have one
 - [x] Parameters nobody uses: the original does not read them either, as far as the address of the function is known, so their names became comments; all compilers warn about new ones
 - [x] Casts that drop `const` (`-Wcast-qual`, on for GCC and Clang): the types say now what is only read
-- [ ] Names that hide others (108, `-Wshadow`, MSVC `/W4`)
+- [x] Names that hide others (`-Wshadow`, on for all compilers). The language menu used the wrong variable and always began with the sixth language
 - [ ] Numbers changing type unseen (about 1400, `-Wconversion -Wsign-conversion -Wdouble-promotion`), step by step
 - [ ] Skinning compared with the original number by number
 

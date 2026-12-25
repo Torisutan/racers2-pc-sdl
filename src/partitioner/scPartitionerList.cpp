@@ -16,9 +16,9 @@
 
 // scNodeBuffer::scNodeBuffer(int)  (OG 0x005073a0, 0x62 bytes; PS2 0x002ca5c0) — store the capacity, allocate the
 // node pool with array new (its loop and null test are compiler-generated), then reset the free list.
-scNodeBuffer::scNodeBuffer(int count)
+scNodeBuffer::scNodeBuffer(int number)
 {
-    capacity = count;
+    capacity = number;
     pool = new scNodePtr[capacity];
     Reset();
 }

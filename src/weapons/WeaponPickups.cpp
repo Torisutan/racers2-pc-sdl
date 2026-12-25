@@ -264,14 +264,14 @@ int cWeaponPickup::UpdateObject(float dt)
 // PS2 calls sinf and cosf and builds the quaternion with its constructor.
 void cWeaponPickup::UpdateFloatingBrick(float dt)
 {
-    Vector pos = *GetPosition();
+    Vector position = *GetPosition();
 
     m_bobPhase += dt;
     m_spin += dt;
-    pos.y += (float)Sin(m_bobPhase * 3.0f) * 0.2f;
+    position.y += (float)Sin(m_bobPhase * 3.0f) * 0.2f;
 
     Quaternion q(Vector(0.0f, (float)Cos(m_spin), 0.0f), (float)Sin(m_spin));
-    m_spawn->SetPosition(pos);
+    m_spawn->SetPosition(position);
     m_spawn->SetOrientation(q);
 }
 

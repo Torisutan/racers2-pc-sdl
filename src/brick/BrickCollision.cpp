@@ -13,9 +13,9 @@ static const Vector AxesVec[3] = {   // 0x00553890
 // store the owning unique-block, then allocate the 140000-byte voxel-flag grid from the high heap. Written as a
 // CHAINED expression (GetMemorySys()->GetMemoryHigh) so MSVC pushes the two GetMemoryHigh args before the
 // GetMemorySys call, then loads the singleton into ecx — matching the OG's push-args-first scheduling.
-cBrickCollisionData::cBrickCollisionData(cLegoUniqueBlocks *owner)
+cBrickCollisionData::cBrickCollisionData(cLegoUniqueBlocks *newOwner)
 {
-    this->owner = owner;
+    this->owner = newOwner;
     this->grid = cMemorySystem::GetMemorySys()->GetMemoryHigh(140000, "Memory for storing car builder collision data ");
 }
 

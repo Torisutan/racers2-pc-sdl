@@ -95,17 +95,17 @@ int cLocalisationStringsManager::GetString(const String24 &key, unsigned short *
 // Initialise(const sDirectoryName& fname, const char* extSrc, int count)  (OG FUN_004b75c0,
 // 0x004b75c0, 0x17c bytes; PS2 0x2e8020). Copy the base filename, build the extension array, size
 // the string buffer to the largest language file, load file 0's table, and allocate the order table.
-void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const char *extSrc, int count)
+void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const char *extSrc, int numFiles)
 {
     name = fname;                       // 128-byte struct copy (rep movsd)
-    this->count = count;
+    this->count = numFiles;
     extArray = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(
-                   count * 4, "Localisation - File extension array space");
+                   numFiles * 4, "Localisation - File extension array space");
 
     // Copy the `count` extension strings (4-byte-strided source and destination).
     const char *src = extSrc;
     char *dst = extArray;
-    for (int i = 0; i < count; ++i) {
+    for (int i = 0; i < numFiles; ++i) {
         strcpy(dst, src);
         src += 4;
         dst += 4;
@@ -113,7 +113,7 @@ void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const 
 
     // Size the string buffer to the largest of the `count` language files.
     maxStringSize = 0;
-    for (int j = 0; j < count; ++j) {
+    for (int j = 0; j < numFiles; ++j) {
         SetFileExtension(j);
         cFile f((char *)&name, kFileRead, 0);
         int sz = f.Size();

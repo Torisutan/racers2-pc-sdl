@@ -35,10 +35,10 @@ void cLeagueTracks::Initialise(cFont *f)
 // cLeagueTracks::SetControlsActive(int)  (OG 0x00416fe0, 0x25 bytes; PS2 0x00335540) — set the active flag
 // @+0x48; when activating, reset the selection idx @+0x4c, (re)build the track strings, and set the flag
 // @+0x58. Body-confirmed vs PS2 0x335540.
-void cLeagueTracks::SetControlsActive(int active)
+void cLeagueTracks::SetControlsActive(int on)
 {
-    this->active = active;
-    if (active != 0) {
+    this->active = on;
+    if (on != 0) {
         selected = 0;
         SetTrackStrings();
         stringsBuilt = 1;
@@ -71,14 +71,14 @@ void cLeagueTracks::GetMouseActiveOption(int &out, const cMouseControl *mouse)
 // and set or clear their highlight bit 0x40 @str+0x228. Selected rows take NiceRedColour and get the bit;
 // unselected rows are opaque white if the league is unlocked (index < gpRaceData+0x1a6c) and 200-alpha
 // white if it is still locked. Body-confirmed vs PS2 0x335840 (the flag word is PS2 +0x224 / PC +0x228).
-void cLeagueTracks::HighlightString(int index, int selected)
+void cLeagueTracks::HighlightString(int index, int isSelected)
 {
     cTextString *name = trackName[index];
     cTextString *sub  = lapText[index];
 
     cBGRA colour;
     int highlighted = 0;
-    if (selected != 0) {
+    if (isSelected != 0) {
         highlighted = 1;
         colour = NiceRedColour;
     } else if (index >= gpRaceData->m_numLeagueRaces) {

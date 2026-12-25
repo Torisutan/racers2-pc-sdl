@@ -228,14 +228,14 @@ void cCamera::SetDimensions(cRect r)
 
 // cCamera::StoreSubFrameState(const Vector &pos, const Quaternion &quat)  (OG 0x004ba870, 0xb7 bytes; PS2
 // 0x00208760) -- keep this frame's eye position (plus the camera's eye offset), eye orientation and view direction.
-void cCamera::StoreSubFrameState(const Vector &pos, const Quaternion &quat)
+void cCamera::StoreSubFrameState(const Vector &position, const Quaternion &orientation)
 {
-    Vector p = pos;
+    Vector p = position;
     p += m_eyeOffset;
 
     Matrix m;
-    m = quat;
-    m_eyeQuat = quat;
+    m = orientation;
+    m_eyeQuat = orientation;
     m_eyePos = p;
     m_forward.Set(m.m[2], m.m[5], m.m[8]);
 }
@@ -300,15 +300,15 @@ int cCamera::CameraOnPole(cAtomPhysics *phys)
     Vector up(rot->m[1], rot->m[4], rot->m[7]);
     float pole, height;
     GetPoleParams(pole, height);
-    Vector pos;
-    pos.x = forward.x * pole;
-    pos.y = forward.y * pole;
-    pos.z = forward.z * pole;
-    pos.x += up.x * height;
-    pos.y += up.y * height;
-    pos.z += up.z * height;
-    pos += *phys->GetPosition();
-    SetPosition(pos);
+    Vector position;
+    position.x = forward.x * pole;
+    position.y = forward.y * pole;
+    position.z = forward.z * pole;
+    position.x += up.x * height;
+    position.y += up.y * height;
+    position.z += up.z * height;
+    position += *phys->GetPosition();
+    SetPosition(position);
     SetOrientation(*phys->GetQuaternion());
     return 1;
 }
@@ -322,15 +322,15 @@ int cCamera::CameraBackAbove(cAtomPhysics *phys)
     float back, above;
     GetBackAndAboveParams(back, above);
     Vector up(0.0f, 1.0f, 0.0f);
-    Vector pos;
-    pos.x = forward.x * back;
-    pos.y = forward.y * back;
-    pos.z = forward.z * back;
-    pos.x += up.x * above;
-    pos.y += up.y * above;
-    pos.z += up.z * above;
-    pos += *phys->GetPosition();
-    SetPosition(pos);
+    Vector position;
+    position.x = forward.x * back;
+    position.y = forward.y * back;
+    position.z = forward.z * back;
+    position.x += up.x * above;
+    position.y += up.y * above;
+    position.z += up.z * above;
+    position += *phys->GetPosition();
+    SetPosition(position);
     Vector target = *phys->GetPosition();
     target.y += 0.8f;
     Quaternion q = *GetQuaternion();
@@ -390,9 +390,9 @@ int cCamera::FlyCamera()
     else
         m_flySpeed = 0.0f;
     speed *= m_flySpeed;
-    Vector pos = *GetPosition();
-    pos.AddScaled(speed, forward);
-    SetPosition(pos);
+    Vector position = *GetPosition();
+    position.AddScaled(speed, forward);
+    SetPosition(position);
     m_flyAngles.y -= yaw;
     m_flyAngles.x += pitch;
     Matrix m;

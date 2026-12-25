@@ -743,26 +743,26 @@ static inline float NonCriticalRand(cRandomWrapper *random, float scale)
 // `count` particles (fewer below detail level 8, never over the 1000 slots). Each fragment is a `size` quad at
 // the centre flying out along a random direction on the sphere at `speed`, plus a per-axis jitter of a fifth
 // of the speed. Same velocity construction as cExplosionSmokingDebris::Initiate below.
-void cExplosionHotFragments::Initiate(const Vector &pos, float speed, float life, int host, int count,
+void cExplosionHotFragments::Initiate(const Vector &pos, float speed, float lifetime, int host, int number,
                                       cBGRA colour, float size)
 {
     float jitter = speed * 0.2f;
     m_pos = pos;
     size = size * 0.25f;
-    this->life = life;
+    this->life = lifetime;
     m_colour = colour;
     m_colour.a = 0xff;
     age = 0;
     fade = 0;
     fadeRate = cAtomPhysics::PhysicsDeltaTime * (PI * 4.0f);
     if (gpRenderer->m_detailLevel < 8)
-        count = FloatToInt((1.0f - (8 - gpRenderer->m_detailLevel) * 0.09f) * count);
-    if (count > 1000)
-        count = 1000;
+        number = FloatToInt((1.0f - (8 - gpRenderer->m_detailLevel) * 0.09f) * number);
+    if (number > 1000)
+        number = 1000;
 
     int i = 0;
     cParticle **slot = particles;
-    for (; i < count; i++) {
+    for (; i < number; i++) {
         cParticle *p = gParticleManager.GetParticle();
         *slot = p;
         if (p == 0)

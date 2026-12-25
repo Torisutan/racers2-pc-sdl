@@ -80,13 +80,13 @@ void cModel::ReplaceTexture(int oldId, int newId)
 // mode 0: plain case-insensitive whole-string match against the record name @+4. Otherwise: a
 // case-insensitive PREFIX match of length strlen(name), accepted when the lengths are equal, or when the
 // record name ends in '~' and is exactly one char longer (a truncation wildcard).
-int cModelFileInfo::IsModelSame(const char *name)
+int cModelFileInfo::IsModelSame(const char *otherName)
 {
     if (cApplication::GetApp()->IsEditor() == 0)
-        return CompareIgnoringCase(name, this->name) == 0;
-    int nameLen = (int)strlen(name);
+        return CompareIgnoringCase(otherName, this->name) == 0;
+    int nameLen = (int)strlen(otherName);
     int recLen = (int)strlen(this->name);
-    if (CompareIgnoringCase(name, this->name, nameLen) == 0) {
+    if (CompareIgnoringCase(otherName, this->name, nameLen) == 0) {
         if (nameLen == recLen)
             return 1;
         if (this->name[recLen - 1] == '~' && nameLen == recLen - 1)
@@ -97,10 +97,10 @@ int cModelFileInfo::IsModelSame(const char *name)
 
 // 0x004a79a0. LR2.MAP StoreNewRecord__14cModelFileInfoFP6cModelPCc;
 // PAL Read 0x20a860 inlines the model assignment, strcpy, and initial reference.
-void cModelFileInfo::StoreNewRecord(cModel *model, const char *name)
+void cModelFileInfo::StoreNewRecord(cModel *newModel, const char *newName)
 {
-    this->model = model;
-    strcpy(this->name, name);
+    this->model = newModel;
+    strcpy(this->name, newName);
     refcount = 1;
 }
 

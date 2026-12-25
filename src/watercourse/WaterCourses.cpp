@@ -143,8 +143,8 @@ void cWaterCourse::InitialiseObject()
         cWaterCourseGrid *grid = &records[i];
         cMemorySystem *memory = cMemorySystem::GetMemorySys();
         grid->m_heights = (float *)memory->GetMemoryHigh(m_gridSize * sizeof(float), "Water course grid heights");
-        cVertexBuffer *vertexBuffer = gpRenderer->CreateVertexBuffer(0xb, numVertices, 2, 1);
-        grid->m_vertexBuffer = vertexBuffer;
+        cVertexBuffer *gridBuffer = gpRenderer->CreateVertexBuffer(0xb, numVertices, 2, 1);
+        grid->m_vertexBuffer = gridBuffer;
         grid->m_uv[0] = grid->m_uv[1] = uv;
         grid->m_uvSize = cTextureUV(0.0f, m_init.points[i].uvLength);
         float t = start;
@@ -152,8 +152,8 @@ void cWaterCourse::InitialiseObject()
         step *= i + 1;
         step -= start;
         step /= m_gridSize - 1;
-        if (vertexBuffer->Open(0, 0, 1, 0) == 1) {
-            vertexBuffer->SetVertex(0);
+        if (gridBuffer->Open(0, 0, 1, 0) == 1) {
+            gridBuffer->SetVertex(0);
             for (int row = 0; row < m_gridSize; row++) {
                 Vector edges[2];
                 GetCurveNormal(t, edges);
@@ -161,15 +161,15 @@ void cWaterCourse::InitialiseObject()
                 across -= edges[0];
                 across *= 1.0f / (m_gridSize - 1);
                 for (int column = 0; column < m_gridSize; column++) {
-                    vertexBuffer->SetVector(edges[0]);
-                    vertexBuffer->SetNormal(Vector(0.0f, 1.0f, 0.0f));
-                    vertexBuffer->SetNextVertex();
+                    gridBuffer->SetVector(edges[0]);
+                    gridBuffer->SetNormal(Vector(0.0f, 1.0f, 0.0f));
+                    gridBuffer->SetNextVertex();
                     edges[0] += across;
                 }
                 start = t;
                 t += step;
             }
-            vertexBuffer->Close(1);
+            gridBuffer->Close(1);
         }
         uv += grid->m_uvSize;
         grid->m_size = m_gridSize;

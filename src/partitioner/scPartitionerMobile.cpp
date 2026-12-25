@@ -159,46 +159,46 @@ void scTestList::Intersect(const scTestList &other) const
 // scTestList::scTestList(int capacity, scInfoList *master)  (OG 0x005078c0, 0x49 bytes) — allocate the sorted
 // test-node buffer (capacity*8 bytes, "high" heap) and seed the list bookkeeping: head sentinel (0xffff), the
 // buffer + its top guard (@+0x7fff8), unique/count cleared, and the master back-pointer @+0x1c.
-scTestList::scTestList(int capacity, scInfoList *master)
+scTestList::scTestList(int size, scInfoList *infoList)
 {
-    this->capacity = capacity;
+    this->capacity = size;
     cMemorySystem *sys = cMemorySystem::GetMemorySys();
     nodes = (scNode32 *)sys->GetMemoryHigh(this->capacity * sizeof(scNode32), "New scList32.");
     head.next = 0xffff;
     sentinel = nodes + 0xffff;
     unique = 0;
     count = 0;
-    this->master = master;
+    this->master = infoList;
 }
 
 // scXSpanList::scXSpanList(scInfoList *master, scNodeBuffer *buffer)  (OG 0x00507be0, 0x22 bytes) — construct the
 // sweep-and-prune axis list: base scListPtr(buffer, NULL comparator), install the scXSpanList vtable (it overrides
 // Update), then store the master back-pointer @+0x10.
-scXSpanList::scXSpanList(scInfoList *master, scNodeBuffer *buffer)
-    : scListPtr(buffer, 0)
+scXSpanList::scXSpanList(scInfoList *infoList, scNodeBuffer *nodeBuffer)
+    : scListPtr(nodeBuffer, 0)
 {
-    this->master = master;
+    this->master = infoList;
 }
 
 // scZSpanList::scZSpanList(scInfoList *master, scNodeBuffer *buffer)  (OG 0x00507cb0, 0x22 bytes) — the Z-axis
 // twin of scXSpanList's ctor (identical body, its own vtable 0x005375d4).
-scZSpanList::scZSpanList(scInfoList *master, scNodeBuffer *buffer)
-    : scListPtr(buffer, 0)
+scZSpanList::scZSpanList(scInfoList *infoList, scNodeBuffer *nodeBuffer)
+    : scListPtr(nodeBuffer, 0)
 {
-    this->master = master;
+    this->master = infoList;
 }
 
 // scPartitionerMobile::scPartitionerMobile(int capacity, scNodeBuffer *pool, scInfoList *master)  (OG 0x00507d10,
 // 0x46 bytes) — construct the mobile sweep-and-prune: the two axis span lists (X/Z, master+pool), two test lists
 // (capacity+master), then store the master/pool back-pointers @+0x6c/+0x68.
-scPartitionerMobile::scPartitionerMobile(int capacity, scNodeBuffer *pool, scInfoList *master)
-    : xList(master, pool),
-      zList(master, pool),
-      tests0(capacity, master),
-      tests1(capacity, master)
+scPartitionerMobile::scPartitionerMobile(int capacity, scNodeBuffer *nodePool, scInfoList *infoList)
+    : xList(infoList, nodePool),
+      zList(infoList, nodePool),
+      tests0(capacity, infoList),
+      tests1(capacity, infoList)
 {
-    this->master = master;
-    this->pool = pool;
+    this->master = infoList;
+    this->pool = nodePool;
 }
 
 // scXSpanList::Remove(scNodePtr*)  (OG 0x00507ca0, 0x0d bytes) — forward to the base list Remove.

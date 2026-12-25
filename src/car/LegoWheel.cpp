@@ -563,14 +563,14 @@ int cLegoWheel::PreventCollisionImpulse(cCollisionInfo *info)
 
 // cLegoWheel::StoreSubFrameState(const Vector&,const Quaternion&)  (OG 0x0044bde0, 0x16d; PS2 0x00353450) -- a wheel
 // on a car follows the car's render object and leans with it.
-void cLegoWheel::StoreSubFrameState(const Vector &pos, const Quaternion &rot)
+void cLegoWheel::StoreSubFrameState(const Vector &position, const Quaternion &rot)
 {
     if (m_objParent == 0) {
-        cObject::StoreSubFrameState(pos, rot);
+        cObject::StoreSubFrameState(position, rot);
         return;
     }
 
-    Vector p = pos;
+    Vector p = position;
     Quaternion q = rot;
     cRenderObject *carRender = m_objParent->m_renderObject;
     GetpCar();   // retail calls it twice and drops the first result

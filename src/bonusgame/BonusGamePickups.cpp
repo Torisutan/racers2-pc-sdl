@@ -389,13 +389,13 @@ void cBonusPickup::StateInAir(float dt)
 
     float t = m_stateTimer * g_bpInvAirTime;
 
-    Vector pos = spawnPos;
+    Vector position = spawnPos;
     Vector vel = spawnVel;
     vel *= t;
     vel.y += (float)Sin(t * PI) * g_bpAirHeight;
-    pos += vel;
+    position += vel;
 
-    m_spawn->SetPosition(pos);
+    m_spawn->SetPosition(position);
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -447,11 +447,11 @@ void cBonusPickup::SetState(int newState, Vector *origin, Vector *target)
     case 3: {
         spawnPos = *origin;
         spawnVel = *target;
-        Vector *pos = &spawnPos;
+        Vector *position = &spawnPos;
         Vector *vel = &spawnVel;
-        vel->x = vel->x - pos->x;
-        vel->y = vel->y - pos->y;
-        vel->z = vel->z - pos->z;
+        vel->x = vel->x - position->x;
+        vel->y = vel->y - position->y;
+        vel->z = vel->z - position->z;
         m_State.SetSleepingRender(1);
         m_State.SetFlag1(1);
         cCollisionSystem::DisableCollisions(m_collObj);

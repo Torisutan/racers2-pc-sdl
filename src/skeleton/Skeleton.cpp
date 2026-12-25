@@ -66,27 +66,27 @@ void cSkeleton::RefreshSkeletonForNewFrame()
 {
     Matrix turn;
     cBone *bone = m_animBuf;
-    Vector pos = bone->localPosition;
+    Vector position = bone->localPosition;
     Quaternion rot = bone->localRotation;
-    pos += m_rootPos;
+    position += m_rootPos;
     bone->rot = rot;
-    bone->pos = pos;
-    Vector parentPos = pos;
+    bone->pos = position;
+    Vector parentPos = position;
     for (int i = 1; i < m_animBufSize; i++) {
         bone++;
-        pos = bone->localPosition;
+        position = bone->localPosition;
         if (bone->parentIndex != i - 1) {
             cBone *parent = &m_animBuf[bone->parentIndex];
             rot = parent->rot;
             parentPos = parent->pos;
         }
         turn = rot;
-        pos *= turn;
-        pos += parentPos;
+        position *= turn;
+        position += parentPos;
         rot *= bone->localRotation;
         bone->rot = rot;
-        bone->pos = pos;
-        parentPos = pos;
+        bone->pos = position;
+        parentPos = position;
     }
 }
 #include <new>
@@ -239,14 +239,14 @@ int cSkeleton::UpdatePhysics()
         m_rootMoveStart = *m_physics->GetPosition();
         m_rootMoveTime = 0.0f;
     }
-    Vector pos = *GetPosition();
+    Vector position = *GetPosition();
     Vector move = m_rootMove;
-    Matrix mat;
-    mat = *GetQuaternion();
-    move *= mat;
+    Matrix rotation;
+    rotation = *GetQuaternion();
+    move *= rotation;
     move *= DeltaTime;
-    pos += move;
-    m_physics->SetPosition(pos);
+    position += move;
+    m_physics->SetPosition(position);
     return 1;
 }
 
@@ -383,23 +383,23 @@ void cSkeleton::CalculateHeadPoint(float dt)
         bodyRot.x = -bodyRot.x;
         bodyRot.y = -bodyRot.y;
         bodyRot.z = -bodyRot.z;
-        Matrix mat;
-        mat = bodyRot;
-        look *= mat;
+        Matrix rotation;
+        rotation = bodyRot;
+        look *= rotation;
 
         Quaternion headRot(Vector(0.0f, 0.0f, 0.0f), 1.0f);
         Quaternion parentRot = parent->rot;
         parentRot.x = -parentRot.x;
         parentRot.y = -parentRot.y;
         parentRot.z = -parentRot.z;
-        mat = parentRot;
-        look *= mat;
+        rotation = parentRot;
+        look *= rotation;
         look.Normalise();
         headRot.CreateLineOfSightOri(look, Vector(0.0f, 0.0f, 0.0f), m_headForward, 1);
 
         Vector forward(0.0f, 0.0f, 1.0f);
-        mat = parentRot;
-        forward *= mat;
+        rotation = parentRot;
+        forward *= rotation;
         if (look.x * forward.x + forward.y * look.y + forward.z * look.z < m_headMaxViewCos) {
             if (m_headFlags & 1) {
                 m_headFlags &= ~1;
@@ -432,7 +432,7 @@ void cSkeleton::CalculateHeadPoint(float dt)
 // cSkeleton::GetHeadPosAndOrient(Vector&, Quaternion&)  (OG 0x004c2b60, 0x1f7; PS2 0x00220790) -- where the head bone is
 // and how it is turned in the world. The bone's own axes differ from the head model's: X and Y change places and Z is
 // turned round.
-void cSkeleton::GetHeadPosAndOrient(Vector &pos, Quaternion &orient)
+void cSkeleton::GetHeadPosAndOrient(Vector &position, Quaternion &orient)
 {
     Quaternion bodyRot = *GetQuaternion();
     cBone *head = &m_animBuf[m_headBone];
@@ -446,20 +446,20 @@ void cSkeleton::GetHeadPosAndOrient(Vector &pos, Quaternion &orient)
     headPos *= bodyMat;
     headPos += *GetPosition();
 
-    Matrix mat;
-    mat = rot;
+    Matrix rotation;
+    rotation = rot;
     Vector right, up, forward;
-    mat.GetColumn(0, right);
-    mat.GetColumn(1, up);
-    mat.GetColumn(2, forward);
+    rotation.GetColumn(0, right);
+    rotation.GetColumn(1, up);
+    rotation.GetColumn(2, forward);
     forward *= -1.0f;
-    mat.SetColumn(0, up);
-    mat.SetColumn(1, right);
-    mat.SetColumn(2, forward);
+    rotation.SetColumn(0, up);
+    rotation.SetColumn(1, right);
+    rotation.SetColumn(2, forward);
     Quaternion headRot;
-    headRot = mat;
-    pos = headPos;
-    orient = mat;
+    headRot = rotation;
+    position = headPos;
+    orient = rotation;
 }
 
 // cSkeleton::GetCameraMode()  (vtable slot 16, folded with cCar at 0x004c8150)

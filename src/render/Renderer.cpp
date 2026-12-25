@@ -553,15 +553,15 @@ void cShadowRenderCache::Render()
             }
             gpRenderer->SetRenderPipeline((eRenderPipeline)3);
             for (head = orderTable; *head != 0; ++head) {
-                cRenderLink *item = *head;
+                cRenderLink *link = *head;
                 do {
-                    cRenderObject *object = (cRenderObject *)item->object;
+                    cRenderObject *object = (cRenderObject *)link->object;
                     cModel *model = object->m_model;
                     int hasVolume = model->HasShadowVolume();
                     if (hasVolume == 1)
                         model->BuildShadowVolume(*object);
-                    item = item->next;
-                } while (item != 0);
+                    link = link->next;
+                } while (link != 0);
             }
             gpRenderer->RenderShadow();
             gpRenderer->SetRenderPipeline((eRenderPipeline)4);

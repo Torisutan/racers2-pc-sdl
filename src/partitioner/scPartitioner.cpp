@@ -18,8 +18,8 @@
 
 // scInfoList::scInfoList(scNodeBuffer*)  (OG 0x004f5140, 0x18 bytes) — construct the base scListPtr
 // (buffer, no comparator) then install the scInfoList vtable.
-scInfoList::scInfoList(scNodeBuffer *buffer)
-    : scListPtr(buffer, 0)
+scInfoList::scInfoList(scNodeBuffer *nodeBuffer)
+    : scListPtr(nodeBuffer, 0)
 {
 }
 

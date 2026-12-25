@@ -574,7 +574,7 @@ void cWeaponSensor::Reset()
 // cWeaponSensor::SetSensorPosition(const Vector&, const Vector&, const Vector&)  (OG 0x0048d8d0, PS2 0x002fd890)
 // -- face the sensor along `dir` with its sideways component (across `vel` and world up) removed, place it two
 // units ahead of `pos`, turn it from up onto that facing, and forget the last hit.
-void cWeaponSensor::SetSensorPosition(const Vector &pos, const Vector &dir, const Vector &vel)
+void cWeaponSensor::SetSensorPosition(const Vector &position, const Vector &dir, const Vector &vel)
 {
     Vector up(0.0f, 1.0f, 0.0f);
     Vector side;
@@ -587,7 +587,7 @@ void cWeaponSensor::SetSensorPosition(const Vector &pos, const Vector &dir, cons
     m_facing -= Vector(side.x * d, side.y * d, side.z * d);
     m_facing.Normalise();
 
-    this->pos = pos;
+    this->pos = position;
     this->pos.AddScaled(2.0f, m_facing);
     quat.CreateReorientationQuat(up, m_facing);
     Reset();

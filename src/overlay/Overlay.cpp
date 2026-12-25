@@ -61,9 +61,9 @@ void cOverlay::SetVisibility(int v)                                        // FU
 // confirms the props block really does start at +0x04.
 //
 // The state store comes AFTER the copy (the OG puts it between `pop edi` and `pop esi`), so keep it last.
-void cOverlay::ReInitialise(const sOverlayProps &props)
+void cOverlay::ReInitialise(const sOverlayProps &newProps)
 {
-    this->props = props;
+    this->props = newProps;
     state = 3;
 }
 
@@ -402,12 +402,12 @@ void cTextString::SetText(int id, int flags, float f)
 // Two further levers, each worth real instructions: the count test is written != 0 and MSVC folds it into
 // cmp eax,edx only once k is live in EDX there; and the SetText scale arg uses a typed float view -- a
 // char*+offset float lvalue costs fld/fstp, the typed lvalue costs a plain mov ecx,[edi+234h] as the OG has.
-void cTextString::CatText(const unsigned short *text, int flags)
+void cTextString::CatText(const unsigned short *added, int flags)
 {
     unsigned short *p = this->text;
     static unsigned short TextBuffer[256];   // 0x00655020
     unsigned short *out = TextBuffer;
-    const unsigned short *t = text;
+    const unsigned short *t = added;
     int k = 0;
     int i = 0;
     int limit = -1;
@@ -738,12 +738,12 @@ cTextString *cOverlayManager::GetTextString(const sTextStringProps &props, int s
 // The third SetText argument is a FLOAT parameter fed from a field the header declares `int`; the OG just
 // pushes the raw dword, so it is reinterpreted rather than converted -- an int-to-float conversion would
 // emit x87 here and there is none.
-void cTextString::ReInitialise(int slot, const sTextStringProps &props)
+void cTextString::ReInitialise(int slot, const sTextStringProps &newProps)
 {
     // NOT a named `sTextStringProps *p`. Naming the copy makes VC6 materialise a second base pointer and
     // address the fields off it (`lea ebx,[ebp+520]` then `[ebx+44]`/`[ebx+32]`, plus an `add ebx,8`);
     // the OG keeps ONE base -- `this` -- and uses absolute displacements throughout.
-    this->props = props;
+    this->props = newProps;
     stateFlags = 3;
     SetText(slot, this->props.styleFlags, this->props.charPeriod);
     SetPosition(this->props.position, this->props.styleFlags);

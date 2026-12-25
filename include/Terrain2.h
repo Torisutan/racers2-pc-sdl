@@ -30,7 +30,7 @@ struct sInitTerrain2 : sInitCObject {
     unsigned int        _bit1 : 1;
     unsigned int        useTemporaryHoles : 1;  // bit 2
     int                 surfaceIds[16];         // +0x124
-    sInitTerrain2(int ctl, const String24 &name, const String24 &owner) : sInitCObject(ctl, name, owner) {}
+    sInitTerrain2(int control, const String24 &newName, const String24 &newOwner) : sInitCObject(control, newName, newOwner) {}
 };
 
 // InterpolateHMapPoints names this type in LR2.MAP. Field names are [inferred].

@@ -297,27 +297,27 @@ void cHUD::InitialiseObject()
     }
 
     if (manager->m_mapMode == 1) {
-        sOverlayProps props;
+        sOverlayProps mapProps;
         sBonusGameHUDItems items;
-        props.corner[0] = manager->GetHUDPosition(0x41);
-        props.corner[1] = props.corner[0];
-        props.corner[1] += manager->GetHUDPosition(0x42);
-        props.flags = 0;
-        props.texture.m_uv[0].u = 0.0f;
-        props.texture.m_uv[0].v = 1.0f;
-        props.texture.m_uv[1].u = 1.0f;
-        props.texture.m_uv[1].v = 0.0f;
+        mapProps.corner[0] = manager->GetHUDPosition(0x41);
+        mapProps.corner[1] = mapProps.corner[0];
+        mapProps.corner[1] += manager->GetHUDPosition(0x42);
+        mapProps.flags = 0;
+        mapProps.texture.m_uv[0].u = 0.0f;
+        mapProps.texture.m_uv[0].v = 1.0f;
+        mapProps.texture.m_uv[1].u = 1.0f;
+        mapProps.texture.m_uv[1].v = 0.0f;
         int texture = gpRenderer->LoadTexture(BonusMapTexture, 0, -1, 1, 1);
-        props.texture.m_handle = texture;
-        props.i44 = 7;
-        props.colour = cBGRA(255, 255, 255, 0);
-        m_overlays[34] = gOverlayManager.GetOverlay(props);
+        mapProps.texture.m_handle = texture;
+        mapProps.i44 = 7;
+        mapProps.colour = cBGRA(255, 255, 255, 0);
+        m_overlays[34] = gOverlayManager.GetOverlay(mapProps);
         items.f4 = m_overlays[34];
         m_overlays[34]->SetVisibility(0);
-        props.i44 = 0;
-        props.colour = cBGRA(0xffffffff);
+        mapProps.i44 = 0;
+        mapProps.colour = cBGRA(0xffffffff);
         for (int i = 35; i < 59; i++) {
-            m_overlays[i] = gOverlayManager.GetOverlay(props);
+            m_overlays[i] = gOverlayManager.GetOverlay(mapProps);
             m_overlays[i]->SetLayer(2);
             m_overlays[i]->SetVisibility(0);
         }
@@ -687,11 +687,11 @@ void cGreenHudArrowThing::Render()
             Matrix rot;
             rot = gCurrentCamera->m_eyeQuat;
             Vector forward(rot.m[2], rot.m[5], rot.m[8]);
-            Vector pos = gCurrentCamera->m_eyePos;
-            pos.x += forward.x;
-            pos.y += forward.y;
-            pos.z += forward.z;
-            m_renderObject->m_bbox->m_centre = pos;
+            Vector eye = gCurrentCamera->m_eyePos;
+            eye.x += forward.x;
+            eye.y += forward.y;
+            eye.z += forward.z;
+            m_renderObject->m_bbox->m_centre = eye;
             m_renderObject->Render();
             m_renderObject->m_bbox->m_centre = saved;
         } else {
@@ -1268,8 +1268,8 @@ void cHUD::UpdateTarget()
                 cFont *font = (cFont *)gTheGameManager.m_fontMgr->m_fonts[3];
                 txt->SetFont(*font);
                 txt->SetLayer(4);
-                cHUDManager *manager = this->manager;
-                txt->SetScale(manager->hudPositions.GetHUDPosition(0x30)->x);
+                cHUDManager *hudManager = this->manager;
+                txt->SetScale(hudManager->hudPositions.GetHUDPosition(0x30)->x);
                 txt->SetText(0x347, 8, 0.0f);
                 txt->CatText((const unsigned char *)buf, 0);
                 txt->CatText(id, 0);

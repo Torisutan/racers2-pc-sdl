@@ -322,9 +322,9 @@ struct cMobilePhysics : cAtomPhysics {
         m_oldPos  = *GetPosition();
         m_oldQuat = *GetQuaternion();
     }
-    virtual int         GetOldPQ(Vector &pos, Quaternion &q) const // slot 17  0x0042f1d0
+    virtual int         GetOldPQ(Vector &position, Quaternion &q) const // slot 17  0x0042f1d0
     {
-        pos = m_oldPos;
+        position = m_oldPos;
         q   = m_oldQuat;
         return 1;
     }

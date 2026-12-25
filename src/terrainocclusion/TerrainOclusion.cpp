@@ -728,11 +728,11 @@ int ProcessTerrainCell(int x, int z)
 // the ground of level-0 cell (gx, gz): every terrain grid in the cell is read at mip 0 into m_gridVertices,
 // and each of its quads is written to m_polygonVertices as four corners (x,z) (x+1,z) (x,z+1) (x+1,z+1);
 // `count` receives the number of quads. IsPolygonBackFacing then reads them back four at a time.
-void cOcclusionDeterminer::GetPolygons(cTerrain2 &terrain, int gx, int gz, int &count)
+void cOcclusionDeterminer::GetPolygons(cTerrain2 &terrain, int gx, int gz, int &numPolygons)
 {
     gx <<= m_levelShift;
     gz <<= m_levelShift;
-    count = 0;
+    numPolygons = 0;
     m_polygonVertices->SetVertex(0);
     for (int i = 0; i < m_gridsPerCell; i++) {
         for (int j = 0; j < m_gridsPerCell; j++) {
@@ -748,7 +748,7 @@ void cOcclusionDeterminer::GetPolygons(cTerrain2 &terrain, int gx, int gz, int &
                     m_polygonVertices->SetNextVertex();
                     m_polygonVertices->SetVector(*m_gridVertices->GetVector((z + 1) * width + x + 1));
                     m_polygonVertices->SetNextVertex();
-                    count++;
+                    numPolygons++;
                 }
             }
         }

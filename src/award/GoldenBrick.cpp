@@ -293,12 +293,12 @@ void cGoldenBrick::Render()
         Quaternion ring = m_shardOrient;
         float bob = m_bobAngle;
         for (int i = 0; i < 6; i++) {
-            Vector pos = centre;
-            pos += offset;
-            pos.y += (float)Sin(bob) * BrickBobHeight;
+            Vector position = centre;
+            position += offset;
+            position.y += (float)Sin(bob) * BrickBobHeight;
             Quaternion orientation = ring;
             orientation *= m_shardSpin;
-            RenderShard(pos, orientation, m_models[i & 1]);
+            RenderShard(position, orientation, m_models[i & 1]);
             if (i == 5)
                 break;
             rotation = m_shardStep;
@@ -340,11 +340,11 @@ void cGoldenBrick::RenderDirectly(void * /*ctx*/)
 
 // cGoldenBrick::RenderShard(const Vector&,const Quaternion&,cModel*)  (OG 0x0043c060, 0x9b; PS2 0x003522d0) --
 // draw one piece of the brick through the shard render object.
-void cGoldenBrick::RenderShard(const Vector &pos, const Quaternion &orientation, cModel *model)
+void cGoldenBrick::RenderShard(const Vector &position, const Quaternion &orientation, cModel *model)
 {
     cRenderObject *brick = m_renderObject;
     m_renderObject = m_shardObject;
-    m_renderObject->SetPosition(pos);
+    m_renderObject->SetPosition(position);
     m_renderObject->SetOrientation(orientation);
     m_renderObject->m_model = model;
     if (IsVisible() == 1) {
@@ -373,7 +373,7 @@ int cGoldenBrick::PreventCollisionImpulse(cCollisionInfo *info)
 }
 
 // cGoldenBrick::CalculateRotationQuat(Quaternion&,const Vector&,float)  (OG 0x0043c1a0, 0x8b; PS2 0x003525d0)
-void cGoldenBrick::CalculateRotationQuat(Quaternion &quat, const Vector &axis, float angle)
+void cGoldenBrick::CalculateRotationQuat(Quaternion &orientation, const Vector &axis, float angle)
 {
     Vector v = axis;
     angle *= 0.5f;
@@ -382,5 +382,5 @@ void cGoldenBrick::CalculateRotationQuat(Quaternion &quat, const Vector &axis, f
     v.x *= s;
     v.y *= s;
     v.z *= s;
-    quat = Quaternion(v, (float)Cos(angle));
+    orientation = Quaternion(v, (float)Cos(angle));
 }

@@ -124,12 +124,12 @@ int cLegoCar::UpdateObject(float dt)
         for (int i = 0; i < 4; ++i) {
             cLegoWheel *wheel = wheels[i];
             wheel->SetFadeAmount(racer->GetFadeAmount());
-            int stealth = racer->m_i80;
-            cCamera *fadeCamera = racer->m_fadeCamera;
-            if (stealth) {
+            int wheelStealth = racer->m_i80;
+            cCamera *wheelFadeCamera = racer->m_fadeCamera;
+            if (wheelStealth) {
                 wheel->m_stealth = 1;
             } else {
-                wheel->m_fadeCamera = fadeCamera;
+                wheel->m_fadeCamera = wheelFadeCamera;
                 wheel->m_stealth = 0;
             }
             if (racer->CanHaveShield() == 1) {
@@ -1546,8 +1546,8 @@ static inline unsigned int StartTimedCollSFX(unsigned int lastFrame, int id, Vec
 // rage, and the surface sets friction and spring by the speed.
 void cLegoCar::SetFeedback(float speed)
 {
-    cLegoRacer *racer = this->racer;
-    sPhysicalSurfaceProps *surface = &racer->m_surfaceFX;
+    cLegoRacer *driver = this->racer;
+    sPhysicalSurfaceProps *surface = &driver->m_surfaceFX;
     float weight = 0.0f;
     if (i_1dc == 0) {
         surface = 0;
@@ -1566,7 +1566,7 @@ void cLegoCar::SetFeedback(float speed)
 
     if ((cAtomPhysics::UniqueFrameID & 3) == 0) {
         if (f_2c4 > 0.0f) {
-            racer->m_feedback.ApplyImpact(f_2c4);
+            driver->m_feedback.ApplyImpact(f_2c4);
             if (i_2cc != 0) {
                 i_290 = StartTimedCollSFX(i_290, i_2cc, &pos, f_2c8);
                 i_2cc = 0;
@@ -1742,7 +1742,7 @@ void cLegoCar::GetBackWheelOffset(Vector &out)
 // both in Maths.h, and the two helpers above are its own.
 void cLegoCar::CalcWheeliePosOffset(Vector &out, Quaternion &q)
 {
-    Vector pos;
+    Vector position;
     Vector off;
     Matrix mq;
     Matrix mo;
@@ -1759,23 +1759,23 @@ void cLegoCar::CalcWheeliePosOffset(Vector &out, Quaternion &q)
     mo = *MobilePhysics()->GetQuaternion();
     off *= mo;
 
-    GetBackWheelPos(pos);
+    GetBackWheelPos(position);
     const Vector *p = MobilePhysics()->GetPosition();
 
     // pos.z is never stored back: VC6 keeps it live on the x87 stack across all three groups below,
     // because the only consumer is the final accumulate. Written as ordinary statements -- the chaining
     // is the compiler's, not something the source has to spell.
-    pos.x = pos.x - p->x;
-    pos.y = pos.y - p->y;
-    pos.z = pos.z - p->z;
+    position.x = position.x - p->x;
+    position.y = position.y - p->y;
+    position.z = position.z - p->z;
 
-    pos.x = pos.x - off.x;
-    pos.y = pos.y - off.y;
-    pos.z = pos.z - off.z;
+    position.x = position.x - off.x;
+    position.y = position.y - off.y;
+    position.z = position.z - off.z;
 
-    out.x = pos.x + out.x;
-    out.y = pos.y + out.y;
-    out.z = pos.z + out.z;
+    out.x = position.x + out.x;
+    out.y = position.y + out.y;
+    out.z = position.z + out.z;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -2244,9 +2244,9 @@ void cLegoCar::InitialiseObject()
 
 // cLegoCar::StoreSubFrameState(const Vector&,const Quaternion&)  (OG 0x004436e0, 0xa8; PS2 0x00285600) -- the
 // in-between position is kept with the racer's seat offset applied.
-void cLegoCar::StoreSubFrameState(const Vector &pos, const Quaternion &rot)
+void cLegoCar::StoreSubFrameState(const Vector &position, const Quaternion &rot)
 {
-    Vector seatPos = pos;
+    Vector seatPos = position;
     Vector offset = racer->m_seatOffset;
     seatPos += offset;
     Quaternion seatRot = rot;

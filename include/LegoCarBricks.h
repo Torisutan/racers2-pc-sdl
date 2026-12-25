@@ -48,11 +48,11 @@ struct sInitCarBrickManager : sInitCObject {
     // [inferred] signature. cLegoCar::InitialiseObject builds the names of an sInitCObject(0) on both platforms, reads the
     // brick source after them (0x00440e5b) and never uses them: a first argument, as in sInitGeneralMobile, that this
     // constructor ignores. The base is built with cObjectControl's ten zeros and the two default names, like sInitClouds.
-    sInitCarBrickManager(const sInitCObject &/*object*/, sBrickCreationWrapper *source, cLegoCar *owner)
+    sInitCarBrickManager(const sInitCObject &/*object*/, sBrickCreationWrapper *source, cLegoCar *newOwner)
         : sInitCObject(cObjectControl(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), String24("NoName"), String24(""))
     {
         brickSource = source;
-        car = owner;
+        car = newOwner;
     }
 };
 

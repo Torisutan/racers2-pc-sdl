@@ -472,15 +472,15 @@ int cFireWork::Update()
         float length = way.GetLength();
         way.Normalise();
         for (float distance = 0.0f; distance < length; distance += length / 4.0f) {
-            float x = gRandom()->GetNonCriticalRandFloat();
-            float z = gRandom()->GetNonCriticalRandFloat();
-            x *= 0.3f;
-            x -= 0.15f;
-            z *= 0.3f;
-            z -= 0.15f;
+            float driftX = gRandom()->GetNonCriticalRandFloat();
+            float driftZ = gRandom()->GetNonCriticalRandFloat();
+            driftX *= 0.3f;
+            driftX -= 0.15f;
+            driftZ *= 0.3f;
+            driftZ -= 0.15f;
             SetNextTrailParticle(trail);
-            trail.x += x;
-            trail.z += z;
+            trail.x += driftX;
+            trail.z += driftZ;
             trail += way;
         }
         m_sounds[0]->SetPosition(m_rocketPos.x, m_rocketPos.y, m_rocketPos.z);

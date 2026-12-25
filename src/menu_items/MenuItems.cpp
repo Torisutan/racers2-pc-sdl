@@ -939,8 +939,8 @@ void cSlider::Begin(int id, const sPoint &pos, float value, float step, String24
     SetMessageText();
 
     float halfWidth = (f50 * 0.5f);   // brackets known only from the bytes
-    sPoint arrows = m_position;
-    SetUpArrowOverlays(arrows, halfWidth, -1, 1.0f);
+    sPoint arrowPos = m_position;
+    SetUpArrowOverlays(arrowPos, halfWidth, -1, 1.0f);
     FindMenuItemBounds();
 }
 
@@ -1472,10 +1472,10 @@ void cDial::Begin(int item, const sPoint &position, float value, int soundFlags,
     m_overlay[1]->SetLayer(10);
     SetDotPosition();
 
-    sPoint arrows = m_centre;
-    arrows.y += 0.145f;
+    sPoint arrowPos = m_centre;
+    arrowPos.y += 0.145f;
     float halfWidth = m_text->GetStringWidth() * 0.5f;
-    SetUpArrowOverlays(arrows, halfWidth, -1, 1.0f);
+    SetUpArrowOverlays(arrowPos, halfWidth, -1, 1.0f);
     FindMenuItemBounds();
 }
 

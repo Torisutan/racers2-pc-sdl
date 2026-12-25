@@ -150,9 +150,9 @@ struct cLegoRacer;   // pointer-only 1st parameter (LR2.MAP:1237); NULL at 7 of 
 // String24 as trivially copyable, include/String24.h) while the two LITERALS go through the ctor. Three
 // copies, two ctor calls -- do not let the toolchain route a literal through a copy or an arg through a
 // ctor. Frame `sub esp,0x30` is exactly the two 24-byte temporaries and nothing else.
-sInitLegoMiniFig::sInitLegoMiniFig(cLegoRacer *racer, int i1, int i2, int i3, int i4, const String24 &name)
+sInitLegoMiniFig::sInitLegoMiniFig(cLegoRacer *driver, int i1, int i2, int i3, int i4, const String24 &objectName)
     : sInitCObject(2, String24("NoName"), String24("")),
-      racer(racer), f38(i1), head(i2), face(0), torso(i3), legs(i4), f4c(name)
+      racer(driver), f38(i1), head(i2), face(0), torso(i3), legs(i4), f4c(objectName)
 {
 }
 
@@ -496,9 +496,9 @@ void cLegoMiniFig::PickFace(int index)
 // the skeleton's physics m_immobile bit (PS2: skeleton+0x60 &= ~1), then dispatch to the per-mode ModeInit*.
 // Switch cases written in the OG's physical block order (Driving/OnFoot/Builder/CarBuilder/NoAnimation/Standing).
 // The flag work is the inline cObjectControl::SetSleepingRender and cAtomPhysics::SetImmobile.
-void cLegoMiniFig::ChangeMiniFigMode(int mode)
+void cLegoMiniFig::ChangeMiniFigMode(int newMode)
 {
-    if (mode == 5) {
+    if (newMode == 5) {
         skeleton->SetSkeletonDisplayOff(1);
         head->m_State.SetSleepingRender(1);
     } else {
@@ -506,7 +506,7 @@ void cLegoMiniFig::ChangeMiniFigMode(int mode)
         head->m_State.SetSleepingRender(0);
     }
     skeleton->SetImmobile(0);
-    switch (mode) {
+    switch (newMode) {
     case 1: ModeInitDriving();     break;
     case 2: ModeInitOnFoot();      break;
     case 3: ModeInitBuilder();     break;
@@ -820,7 +820,7 @@ void cLegoMiniFig::ModeBuilder(float dt)
 // toggle uses SETZ AL and +0x16c loads after it), whereas our VC6 keeps blend in a register -- a choice driven
 // by the twins' differing live-value pressure (SetNextAnim spills a String24 + two floats), not by the body,
 // which matches instruction-for-instruction modulo register names. 0x00531b24 is MF_ShortBlendTime.
-void cLegoMiniFig::SetNextBuilderAnim(const char *anim, float speed, int head)
+void cLegoMiniFig::SetNextBuilderAnim(const char *anim, float speed, int builderHead)
 {
     if (builderFade <= MF_ShortBlendTime) {
         pendingAnim = anim;
@@ -838,9 +838,9 @@ void cLegoMiniFig::SetNextBuilderAnim(const char *anim, float speed, int head)
         elem->m_entry->length / speed - MF_ShortBlendTime;
     am->SetManualSpeed(builderSlot, speed);
     builderSlot = (builderSlot == 0);
-    if (head != headLook) {
-        this->skeleton->HeadOverride(head);
-        headLook = head;
+    if (builderHead != headLook) {
+        this->skeleton->HeadOverride(builderHead);
+        headLook = builderHead;
     }
 }
 
@@ -1131,13 +1131,13 @@ void cLegoMiniFig::ModeStanding(float /*dt*/)
     // the bonus-game manager back-to-back and only then starts branching. Reading `mode` at its point of use
     // instead sinks the load past two branches and costs the match.
     int pending = gpRaceData->m_world;
-    int mode = gTheGameManager.m_bonusGameMgr->statePhase;
+    int phase = gTheGameManager.m_bonusGameMgr->statePhase;
 
     if (pending != 0)
         return;
     if (racer != 0)
         return;
-    if (mode != 1 && mode != 2)
+    if (phase != 1 && phase != 2)
         return;
 
     skeleton->MoveWalkerSkeleton(1.0f, 1);
@@ -1177,9 +1177,9 @@ void cLegoMiniFig::MakeTheMiniFigLookSomewhereInteresting()
 // -- vtable slot 17. Hand the camera request straight to the racer at +0x5c with the two fixed tuning
 // constants, and report that it was handled (return 1). Discovered by the vtable walk (slot 17, no row);
 // see include/Minifigs.h for the four-strand attestation of the name.
-int cLegoMiniFig::SpecialCameraControl(cCamera *cam, int &mode)
+int cLegoMiniFig::SpecialCameraControl(cCamera *cam, int &cameraMode)
 {
-    racer->ProcessNormalRacerCamera(cam, mode, 6.0f, 1.0f);
+    racer->ProcessNormalRacerCamera(cam, cameraMode, 6.0f, 1.0f);
     return 1;
 }
 

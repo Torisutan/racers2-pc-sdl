@@ -32,9 +32,9 @@ int cBaseTexture::ComputeHash(const char *name)
 
 // cMaterialProps::SetAnimName(char*) [inferred]  (OG 0x004c04e0, 0x2b bytes)
 // Copy the material name into the record's name field @+0x4c (inline strcpy).
-void cMaterialProps::SetAnimName(const char *name)
+void cMaterialProps::SetAnimName(const char *newName)
 {
-    strcpy(this->name, name);
+    strcpy(this->name, newName);
 }
 
 // cTexture::LoadNormalMapFile(const char*, cTGABitmap&) [inferred]  (OG 0x004bf920, 0x134 bytes; PC only)

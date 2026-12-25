@@ -299,9 +299,9 @@ void cBestTimes::SetBestLapTime(int world, int track, const sBestTime &t)
 }
 
 // SetBestBonusTime  (OG FUN_0040af90; PS2 0x3250b0) -- store into bonus[world*2+bonus].
-void cBestTimes::SetBestBonusTime(int world, int bonus, const sBestTime &t)
+void cBestTimes::SetBestBonusTime(int world, int game, const sBestTime &t)
 {
-    this->bonus[world * 2 + bonus] = t;
+    this->bonus[world * 2 + game] = t;
 }
 
 // GetBestLapTime  (OG FUN_0040afc0; PS2 0x325110) -- &lap[world*5+track-1].
@@ -311,7 +311,7 @@ sBestTime *cBestTimes::GetBestLapTime(int world, int track)
 }
 
 // GetBestBonusTime  (OG FUN_0040afe0; PS2 0x325140) -- &bonus[world*2+bonus].
-sBestTime *cBestTimes::GetBestBonusTime(int world, int bonus)
+sBestTime *cBestTimes::GetBestBonusTime(int world, int game)
 {
-    return &this->bonus[world * 2 + bonus];
+    return &this->bonus[world * 2 + game];
 }

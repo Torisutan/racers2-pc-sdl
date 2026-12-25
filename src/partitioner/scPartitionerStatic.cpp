@@ -259,16 +259,16 @@ void scPartitionerStatic::Intersect(scPartitionerInfo *info)
 
 // scPartitionerStatic::scPartitionerStatic(int, const Vector&, float, int, scNodeBuffer*)  (OG 0x00508690, 0xa7 bytes;
 // PS2 0x002cc960) -- a square of width x width voxels around `centre`. Width is a power of two.
-scPartitionerStatic::scPartitionerStatic(int width, const Vector &centre, float half, int /*b*/, scNodeBuffer *pool)
+scPartitionerStatic::scPartitionerStatic(int cells, const Vector &centre, float half, int /*b*/, scNodeBuffer *nodePool)
 {
-    this->width = width;
+    this->width = cells;
     extent = half + half;
-    cellScale = width / extent;
+    cellScale = cells / extent;
     origin = centre;
     origin.x -= half;
     origin.z -= half;
-    shift = FindPowerOfTwo(width);
-    this->pool = pool;
+    shift = FindPowerOfTwo(cells);
+    this->pool = nodePool;
     voxels = new scVoxel[this->width * this->width];
 }
 

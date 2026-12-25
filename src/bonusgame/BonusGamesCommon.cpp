@@ -35,7 +35,7 @@ const float BonusEndPauseTime = 5.0f;   // 0x0053455c  [inferred]
 const float BonusAwardPauseTime = 3.0f; // 0x00534560  [inferred]
 const float BonusDropSpeed = 10.0f;     // 0x00534570  [inferred]
 
-static sInitCObject init(2, String24("NoName"), String24(""));   // 0x00578218
+static sInitCObject managerInit(2, String24("NoName"), String24(""));   // 0x00578218
 
 // Tints of the three kinds of dot on the bonus game's map: all opaque white. Names from LR2.MAP.
 static const sPoint MAP_DOT_SIZE(0.02f, 0.026666665f);      // 0x005784a8
@@ -46,7 +46,7 @@ static const cBGRA TARGET_DOT_COLOUR(255, 255, 255, 255);   // 0x0057849c
 // type tag eObjType(9)==0x900, the sInitCObject blob @0x578218 and a null cAtomPhysics*, then clear field128
 // and install the manager vtable. eObjType(9) is materialised in-place in cObject's first arg slot (9<<8).
 cBonusGameManager::cBonusGameManager()
-    : cObject(9, &init, 0)
+    : cObject(9, &managerInit, 0)
     , field128(0)   // 20r: tried in the MEM-INITIALIZER LIST to see whether it precedes the vptr store
 {
 }

@@ -396,8 +396,8 @@ void cWeaponShockwave::Render()
     if (f188 == 1)
         return;
 
-    Vector pos = m_target->m_mobile->m_renderObject->m_position;
-    Vector top = pos;
+    Vector position = m_target->m_mobile->m_renderObject->m_position;
+    Vector top = position;
     top.y += 1.0f;
 
     for (int i = 0; i < 6; i++) {
@@ -408,7 +408,7 @@ void cWeaponShockwave::Render()
         m_ring.Render(m_ringRadius[i], height, CalculateRingColour(m_ringRadius[i]), m_ringPhase[i], top);
     }
 
-    m_particles.Render(pos);
+    m_particles.Render(position);
 }
 
 // cShockwaveParticles::Render(Vector&)  (OG 0x0048b2e0, 0x44 bytes; PS2 Render__19cShockwaveParticlesFR6Vector

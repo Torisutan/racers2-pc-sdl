@@ -146,14 +146,14 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                     if (primitives->GetType() == 0) {
                         if (vertices->Open(0, count, 0, 0) == 1) {
                             vertices->SetVertex(0);
-                            for (int j = 0; j < count; j++) {
+                            for (j = 0; j < count; j++) {
                                 vectors[numVectors++] = *vertices->GetVector();
                                 vertices->SetNextVertex();
                             }
                             vertices->Close(0);
                         }
                         if (primitives->Open(0, primitives->GetNumIndicesUsed(), 0) == 1) {
-                            for (int j = 0; j < numTriangles; j++) {
+                            for (j = 0; j < numTriangles; j++) {
                                 faces[numFaces].vertex[0] = primitives->GetIndices()[j * 3] + base;
                                 faces[numFaces].vertex[1] = primitives->GetIndices()[j * 3 + 1] + base;
                                 faces[numFaces].vertex[2] = primitives->GetIndices()[j * 3 + 2] + base;
@@ -178,7 +178,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                 // Weld the vertices that share a place.
                 if (bad == 0) {
                     for (i = 0; i < numVectors; i++) {
-                        for (int j = i + 1; j < numVectors; j++) {
+                        for (j = i + 1; j < numVectors; j++) {
                             if (SameVector(vectors[i], vectors[j])) {
                                 for (int f = 0; f < numFaces; f++)
                                     for (int k = 0; k < 3; k++)
@@ -192,7 +192,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                 // Drop a face that covers another one and looks the same way.
                 for (i = 0; i < numFaces; i++) {
                     if (faces[i].live) {
-                        for (int j = i + 1; j < numFaces; j++) {
+                        for (j = i + 1; j < numFaces; j++) {
                             if (faces[j].live) {
                                 int k;
                                 for (k = 0; k < 3; k++) {
@@ -213,7 +213,7 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                 // Every edge once, with the faces that meet in it.
                 for (i = 0; i < numFaces; i++) {
                     if (faces[i].live) {
-                        for (int j = 0; j < 3; j++) {
+                        for (j = 0; j < 3; j++) {
                             int next = (j + 1) % 3;
                             int k;
                             for (k = 0; k < numEdges; k++) {

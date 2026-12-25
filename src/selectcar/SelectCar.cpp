@@ -51,9 +51,9 @@ static const Vector CarSelectDirLight2Dir(-0.707f, 0.0f, -0.707f);   // 0x0056ba
 //  2. WRITE THE VALUE-PRODUCING STORE FIRST, not in the OG's emitted order. Source order here is
 //     +4 (the loaded value), then the two zero stores; VC6 SINKS the +4 store below the zeros, emitting
 //     `load v / +8=0 / +0xc=0 / +4=v`. Writing them in the emitted order instead scores 88.5%.
-void cCarSelect::Initialise(cFont *font)
+void cCarSelect::Initialise(cFont *newFont)
 {
-    this->font = font;
+    this->font = newFont;
     m_display = new cCarDisplay(gTheGameManager.GetSecondaryManager()->m_uniqueBlocks);
     m_display->Initialise();
 }

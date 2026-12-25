@@ -271,13 +271,13 @@ int cWeaponNemesis::UpdateObject(float dt)
     }
 
     if (_unk4594 & 1) {
-        Vector pos = *m_target->GetMobile()->GetPosition();
+        Vector position = *m_target->GetMobile()->GetPosition();
         Vector behind(0.0f, 0.0f, -3.0f);
         Matrix rotation;
         rotation = *m_target->GetOrientation();
         behind *= rotation;
-        pos += behind;
-        m_origin = pos;
+        position += behind;
+        m_origin = position;
     }
 
     for (int i = 6; i >= 0; i--)
@@ -403,9 +403,9 @@ int cWeaponNemesis::PreparePhysics()
     cAtomPhysics **object = pPhysObs;
     for (i = 0; i < count; i++, object++) {
         cAtomPhysics *body = *object;
-        Vector pos = *body->GetPosition();
-        pos -= m_origin;
-        float distanceSquared = pos.GetLengthSquared();
+        Vector position = *body->GetPosition();
+        position -= m_origin;
+        float distanceSquared = position.GetLengthSquared();
         if (distanceSquared > reachSquared)
             continue;
         int group = ((cGeneralMobile *)body->m_owner)->GetPhysicsGroup();
@@ -463,13 +463,13 @@ void cWeaponNemesis::Render()
     if (state == 5 && f188 != 1) {
         Vector centre;
         if (_unk4594 & 1) {
-            Vector pos = m_target->m_mobile->m_renderObject->m_position;
+            Vector position = m_target->m_mobile->m_renderObject->m_position;
             Vector behind(0.0f, 0.0f, -3.0f);
             Matrix rotation;
             rotation = *m_target->GetOrientation();
             behind *= rotation;
-            pos += behind;
-            centre = pos;
+            position += behind;
+            centre = position;
         } else {
             centre = *GetPosition();
         }

@@ -603,11 +603,11 @@ int cNetRingBuffer::Push(sNetworkMessage *msg)
         guard = 0;
         return 0;
     }
-    int size = msg->size;
+    int payloadSize = msg->size;
     int receivedSize = 0;
     void *received = 0;
     int used = bytesUsed;
-    int length = size + sizeof(sNetworkMessage);
+    int length = payloadSize + sizeof(sNetworkMessage);
     void *data = msg->data;
     char *position = write;
     if (msg->messageId == DPN_MSGID_RECEIVE) {
@@ -642,8 +642,8 @@ int cNetRingBuffer::Push(sNetworkMessage *msg)
     msg->data = position + sizeof(sNetworkMessage);
     fmemcpy(position, msg, sizeof(sNetworkMessage));
     position += sizeof(sNetworkMessage);
-    fmemcpy(position, data, size);
-    position += size;
+    fmemcpy(position, data, payloadSize);
+    position += payloadSize;
     if (receivedSize > 0) {
         fmemcpy(position, received, receivedSize);
         position += receivedSize;

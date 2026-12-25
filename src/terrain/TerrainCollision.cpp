@@ -209,10 +209,10 @@ void cTerrain2::BuildCollisionTerrain(scTerrain &terrain, const Vector &centre, 
 }
 
 // PC 0x004c4d30.
-int cTerrain2::GetTerrainCoverage(const Vector &pos, float radius, int &minX, int &minZ,
+int cTerrain2::GetTerrainCoverage(const Vector &position, float radius, int &minX, int &minZ,
                                    int &maxX, int &maxZ)
 {
-    Vector centre = pos;
+    Vector centre = position;
     float x = centre.x * m_invScale.x;
     x += m_centerX;
     float z = centre.z * m_invScale.z;
@@ -245,9 +245,9 @@ static inline float SupportFAbs(float value)
 
 // PC 0x004c4200, PAL 0x00310530.
 // The support point is where the vertical line through pos meets the triangle's plane.
-int cTerrain2::GetSupportPoint(const Vector &pos, Vector &support, Vector &normal)
+int cTerrain2::GetSupportPoint(const Vector &position, Vector &support, Vector &normal)
 {
-    Vector local = pos;
+    Vector local = position;
     local -= *m_physics->GetPosition();
     local.TransposedMatMul(*m_physics->GetRotationMat());
     int x, z, maxX, maxZ;

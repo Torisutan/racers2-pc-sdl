@@ -371,9 +371,9 @@ void cTerrain2::CreateMip4Accels(cFile *file)
                     sHMapPoint *point = grid->mip[3].points + grid->mip[3].width * pz + px;
                     int sx = grid->originX + px * 8;
                     int sz = grid->originZ + pz * 8;
-                    Vector pos;
-                    GetVertexPos(sx, sz, point->height, pos);
-                    vb->SetVector(pos);
+                    Vector position;
+                    GetVertexPos(sx, sz, point->height, position);
+                    vb->SetVector(position);
                     Vector normal;
                     normal.x = point->normal[0] * 127.0f;
                     normal.y = point->normal[1] * 127.0f;
@@ -383,18 +383,18 @@ void cTerrain2::CreateMip4Accels(cFile *file)
                     cTextureUV uv((float)sx / m_dimX, (float)sz / m_dimZ);
                     vb->SetTextureCoord(0, uv);
                 } else {
-                    Vector pos;
+                    Vector position;
                     Vector normal;
                     cTextureUV uv;
-                    pos.x = data.Float();
-                    pos.y = data.Float();
-                    pos.z = data.Float();
+                    position.x = data.Float();
+                    position.y = data.Float();
+                    position.z = data.Float();
                     normal.x = data.Float();
                     normal.y = data.Float();
                     normal.z = data.Float();
                     uv.u = data.Float();
                     uv.v = data.Float();
-                    vb->SetVector(pos);
+                    vb->SetVector(position);
                     vb->SetNormal(normal);
                     vb->SetTextureCoord(0, uv);
                 }
@@ -574,9 +574,9 @@ sHMapPoint *cTerrain2::GetHeightmapPoint(int a, int b) const
 }
 
 // PC 0x004cb6d0, PAL 0x0030a990. The argument is in world coordinates.
-void cTerrain2::GetSurfacePropsAtPos(sPhysicalSurfaceProps &out, const Vector &pos, float radius)
+void cTerrain2::GetSurfacePropsAtPos(sPhysicalSurfaceProps &out, const Vector &position, float radius)
 {
-    Vector local = pos;
+    Vector local = position;
     const Vector &origin = *m_physics->GetPosition();
     local.x -= origin.x;
     local.y -= origin.y;
@@ -1172,13 +1172,13 @@ void cTerrain2::ShutDownObject()
         if (m_preOffsetHeights != 0) {
             if (m_editDirty != 0)
                 eWriteDataToDisk(0);
-            cMemorySystem *memory = cMemorySystem::GetMemorySys();
-            memory->FreeMemory(m_preOffsetHeights);
+            cMemorySystem *heap = cMemorySystem::GetMemorySys();
+            heap->FreeMemory(m_preOffsetHeights);
             m_preOffsetHeights = 0;
         }
         if (m_heightOffsets != 0) {
-            cMemorySystem *memory = cMemorySystem::GetMemorySys();
-            memory->FreeMemory(m_heightOffsets);
+            cMemorySystem *heap = cMemorySystem::GetMemorySys();
+            heap->FreeMemory(m_heightOffsets);
             m_heightOffsets = 0;
         }
         delete m_renderGroup;

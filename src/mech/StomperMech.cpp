@@ -268,7 +268,7 @@ int cLegoStomperMech::UpdateObject(float dt)
         // table entry), so dt is the left operand. The mirrored spelling flips both the fld/fcomp operands
         // and the fnstsw mask (test ah,1/jnz vs test ah,65/jz).
         if (dt >= step->trigger && m_cycleDone == 0) {
-            Vector pos = *GetPosition();   // inherited cMobilePhysics slot 5, `this` adjusted by +0x58 (no null test)
+            Vector position = *GetPosition();   // inherited cMobilePhysics slot 5, `this` adjusted by +0x58 (no null test)
             m_stepIndex = m_stepIndex + 1;
             // `idx >= count`, not `count <= idx`: the OG emits `cmp eax,ecx / jl`, i.e. the index is the
             // LEFT operand. The mirrored spelling gives `cmp ecx,eax / jg`.
@@ -283,7 +283,7 @@ int cLegoStomperMech::UpdateObject(float dt)
             dt = step->shake;
             if (dt != 0.0f)
                 ((cEffectCameraShaker *)gTheGameManager.m_effectsMgr->camShaker)
-                    ->MakeAShake(3, pos, 0.2f, 45.0f, dt, 0);
+                    ->MakeAShake(3, position, 0.2f, 45.0f, dt, 0);
         }
         r = 1;
     }

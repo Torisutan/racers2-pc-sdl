@@ -64,9 +64,9 @@ static inline float FloatAbs(float value)
 // a[6]@+0x18); then indices 5..0 are walked DOWN, releasing d[i]/c[i] under the third flag and
 // b[i]/a[i] under the second. Each slot is null-guarded and cleared after Free().
 // Body-confirmed vs PS2 0x317af0 (identical flag/array pairing and walk direction).
-void cCircularThing::ReturnOverlays(int a, int b, int c)
+void cCircularThing::ReturnOverlays(int first, int second, int third)
 {
-    if (a != 0) {
+    if (first != 0) {
         if (this->b[6] != 0) {
             this->b[6]->Free();
             this->b[6] = 0;
@@ -80,7 +80,7 @@ void cCircularThing::ReturnOverlays(int a, int b, int c)
     // (d/c/b/a = p[6]/p[0]/p[-7]/p[-14] off &c[i]) -- the OG shape; no hand-written pointer walk needed.
     int i = 5;
     do {
-        if (c != 0) {
+        if (third != 0) {
             if (this->d[i] != 0) {
                 this->d[i]->Free();
                 this->d[i] = 0;
@@ -90,7 +90,7 @@ void cCircularThing::ReturnOverlays(int a, int b, int c)
                 this->c[i] = 0;
             }
         }
-        if (b != 0) {
+        if (second != 0) {
             if (this->b[i] != 0) {
                 this->b[i]->Free();
                 this->b[i] = 0;
@@ -303,10 +303,10 @@ void cCircularThing::CalcIconPos(float angle, sPoint &outPos, float &outScale)
     while (angle > twoPi)
         angle -= twoPi;
 
-    float a = angle;
-    a += g_ctPhase55e63c;
-    float u = (float)Sin(a - PI * 0.5f);
-    float v = -((float)Sin(a) * IconCircleSquash);
+    float phase = angle;
+    phase += g_ctPhase55e63c;
+    float u = (float)Sin(phase - PI * 0.5f);
+    float v = -((float)Sin(phase) * IconCircleSquash);
 
     outPos.x = (CircularThingYAxis.x * v + CircularThingXAxis.x * u) * IconCircleRadius;
     outPos.y = (CircularThingYAxis.y * v + CircularThingXAxis.y * u) * IconCircleRadius;

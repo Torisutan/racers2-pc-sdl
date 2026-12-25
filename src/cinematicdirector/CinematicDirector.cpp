@@ -17,12 +17,12 @@ cCinematicDirector *cCinematicDirector::m_pInstance;                       // 0x
 // The director's cObject init block: PS2 LR2.MAP:23844 names it `init` (.bss, 0x34, CinematicDirector.cpp);
 // PC 0x0056f950, built at load time by the dynamic initializer 0x0045b8c0 (thunk 0x0045b8b0): control 10,
 // name "NoName", owner "". The right-to-left argument order is why "" (owner) is constructed first.
-static sInitCObject init(10, String24("NoName"), String24(""));
+static sInitCObject directorInit(10, String24("NoName"), String24(""));
 
 // cCinematicDirector::cCinematicDirector()  (OG 0x0045b920, 0x8b; inlined into Instance on PS2) -- cObject
 // base with eObjType(9) and the file-static init block, then allocate the 0xc20 imp block (its implicit
 // ctor builds the 4 viewport operators and 16 shot records) and clear its shot pool and camera count.
-cCinematicDirector::cCinematicDirector() : cObject(9, &init, 0)
+cCinematicDirector::cCinematicDirector() : cObject(9, &directorInit, 0)
 {
     m_imp = new cCinematicDirectorImp;
     m_imp->m_gameInterface = 0;

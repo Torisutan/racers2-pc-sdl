@@ -3236,7 +3236,7 @@ void cMenuManager::CreateMenu(int type, int option)
             cSecondaryManager *secondary = gTheGameManager.m_secondaryMgr;
             int numReses = secondary->m_numScreenReses;
             if (numReses > 1) {
-                for (int i = 0; i < numReses; i++)
+                for (i = 0; i < numReses; i++)
                     sprintf(names[i].d, "%d x %d x %d", secondary->m_screenReses[i].width, secondary->m_screenReses[i].height,
                             secondary->m_screenReses[i].depth);
                 sScreenResStore current;
@@ -3266,7 +3266,7 @@ void cMenuManager::CreateMenu(int type, int option)
         if (select != 0) {
             const int (*languages)[2] = cApplication::GetApp()->IsNTSCBuild() ? LanguageTableNTSC : LanguageTablePAL;
             int numLanguages = cApplication::GetApp()->IsNTSCBuild() ? 1 : 8;
-            for (int i = 0; i < numLanguages; i++)
+            for (i = 0; i < numLanguages; i++)
                 if (languages[i][0] == gpGameData->m_language)
                     break;
             if (i == numLanguages)
@@ -3617,7 +3617,7 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[1]->SetText(0xae, 0, 0.0f);
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
-        for (int i = 0; i < 2; i++)
+        for (i = 0; i < 2; i++)
             if (!gpGameData->m_runtimeTrackLock.IsBonusUnlocked(gpRaceData->m_world, i))
                 m_optionDisabled[i] = 1;
         break;
@@ -3647,7 +3647,7 @@ void cMenuManager::CreateMenu(int type, int option)
             int face = gTheGameManager.m_bodypartMgr->m_numFaceRows - 8;
             int torso = gTheGameManager.m_bodypartMgr->m_numTorsos - 8;
             int legs = gTheGameManager.m_bodypartMgr->m_numLegs - 8;
-            for (int i = 0; i < 8; i++)
+            for (i = 0; i < 8; i++)
                 select->AddMiniFig(sCharacterInfo(head + i, face + i, torso + i, legs + i));
             for (i = 0; i < 2; i++)
                 select->AddMiniFig(gpGameData->m_characters[i]);
@@ -3687,7 +3687,7 @@ void cMenuManager::CreateMenu(int type, int option)
             select->Begin(0, sPoint(0.5f, 0.3f), 1.0f, isSubItem, 1, 1);
             select->f1c = 1;
             int j;
-            for (int i = 0; i < 5; i++) {
+            for (i = 0; i < 5; i++) {
                 sBrickCreationWrapper **cars = &gTheGameManager.m_secondaryMgr->m_carCreationData[firstCar[i]];
                 for (j = 0; j < numWorldCars[i]; j++) {
                     select->AddCar(cars[j]);

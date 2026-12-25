@@ -230,12 +230,12 @@ void cBrickManager::Update(float /*dt*/, struct sEdgeControlData &edge)
         if (dz | dx)
             sound = 3;
         if (rot | dz | dx) {
-            sBCDGridVector grid = pos;
+            sBCDGridVector place = pos;
             rotation = currentBrick->m_rotation;
             id = currentBrick->m_uniqueId;
-            score = FindBestGridPos(id, rotation, grid, 1);
+            score = FindBestGridPos(id, rotation, place, 1);
             Vector world;
-            GetWorldPosFromGridPos(world, grid);
+            GetWorldPosFromGridPos(world, place);
             currentBrick->SetNewWireframeEffectPos(*currentBrick->GetPosition(), world, score == 4);
         }
     }
@@ -1139,7 +1139,7 @@ void cBrickManager::GetBrickBounds(int id, int rot, const sBCDGridVector &gv, sB
 {
     sBlockCollisionHeader *rec = uniqueBlocks->m_collision->m_headers[id];
     sBCDGridVector extent;
-    sBCDGridVector dims;
+    sBCDGridVector size;
 
     if (rot & 1) {
         extent.x = rec->extent.z;
@@ -1149,19 +1149,19 @@ void cBrickManager::GetBrickBounds(int id, int rot, const sBCDGridVector &gv, sB
         extent = rec->extent;
     }
     if (rot & 1) {
-        dims.x = rec->dims.z;
-        dims.y = rec->dims.y;
-        dims.z = rec->dims.x;
+        size.x = rec->dims.z;
+        size.y = rec->dims.y;
+        size.z = rec->dims.x;
     } else {
-        dims = rec->dims;
+        size = rec->dims;
     }
 
     out.minX = gv.x - extent.x;
     out.minY = gv.y - extent.y;
     out.minZ = gv.z - extent.z;
-    out.maxX = out.minX + dims.x - 1;
-    out.maxY = out.minY + dims.y - 1;
-    out.maxZ = out.minZ + dims.z - 1;
+    out.maxX = out.minX + size.x - 1;
+    out.maxY = out.minY + size.y - 1;
+    out.maxZ = out.minZ + size.z - 1;
 }
 
 

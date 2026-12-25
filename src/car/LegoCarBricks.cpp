@@ -735,10 +735,10 @@ void cLegoCarBrick::CollisionEffectCallBack(cCollisionInfo *info)
     cAtomPhysics *other = info->bodyB;
 
     a = info->hitPoint;
-    const Vector *pos = first->GetPosition();
-    a.x = a.x + pos->x;
-    a.y = a.y + pos->y;
-    a.z = a.z + pos->z;
+    const Vector *position = first->GetPosition();
+    a.x = a.x + position->x;
+    a.y = a.y + position->y;
+    a.z = a.z + position->z;
 
     // **RE-READ, DO NOT REUSE `first`.** The OG fetches bodyA a second time here (`mov edi,[esi+28]`).
     if (info->bodyB == m_physics)

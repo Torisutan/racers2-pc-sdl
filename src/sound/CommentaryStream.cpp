@@ -343,8 +343,8 @@ int cCommentaryStream::Decode(char *dest, int size)
 
             // The caller's buffer is full when this packet does not fit any more.
             samples = vorbis_synthesis_pcmout(&m_dspState, 0);
-            int bout = (samples < m_convSize ? samples : m_convSize);
-            if (written + bout * m_info.channels * 2 > size)
+            int fitting = (samples < m_convSize ? samples : m_convSize);
+            if (written + fitting * m_info.channels * 2 > size)
                 full = true;
 
             while ((samples = vorbis_synthesis_pcmout(&m_dspState, &pcm)) > 0 && !full) {
@@ -389,16 +389,13 @@ int cCommentaryStream::Decode(char *dest, int size)
                     if (result < 0) {
                         // missing or corrupt data at this page position
                     } else {
-                        float **pcm;
-                        int samples;
-
                         if (vorbis_synthesis(&m_block, &m_packet) == 0)
                             vorbis_synthesis_blockin(&m_dspState, &m_block);
 
                         // The caller's buffer is full when this packet does not fit any more.
                         samples = vorbis_synthesis_pcmout(&m_dspState, 0);
-                        int bout = (samples < m_convSize ? samples : m_convSize);
-                        if (written + bout * m_info.channels * 2 > size)
+                        int fitting = (samples < m_convSize ? samples : m_convSize);
+                        if (written + fitting * m_info.channels * 2 > size)
                             full = true;
 
                         while ((samples = vorbis_synthesis_pcmout(&m_dspState, &pcm)) > 0 && !full) {

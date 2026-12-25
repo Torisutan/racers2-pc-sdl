@@ -117,13 +117,13 @@ void cRenderSkin::ProcessBlendVertices()
                 out *= w;
                 while (--c > 0) {
                     p++;
-                    int k = p->bone;
-                    Matrix &m = allRots[k];
-                    Vector &t = allTrans[k];
+                    int nextBone = p->bone;
+                    Matrix &nextRot = allRots[nextBone];
+                    Vector &nextTrans = allTrans[nextBone];
                     Vector add;
-                    add.x = m.Get(0, 0) * p->pos.x + m.Get(0, 1) * p->pos.y + m.Get(0, 2) * p->pos.z + t.x;
-                    add.y = m.Get(1, 0) * p->pos.x + m.Get(1, 1) * p->pos.y + m.Get(1, 2) * p->pos.z + t.y;
-                    add.z = m.Get(2, 0) * p->pos.x + m.Get(2, 1) * p->pos.y + m.Get(2, 2) * p->pos.z + t.z;
+                    add.x = nextRot.Get(0, 0) * p->pos.x + nextRot.Get(0, 1) * p->pos.y + nextRot.Get(0, 2) * p->pos.z + nextTrans.x;
+                    add.y = nextRot.Get(1, 0) * p->pos.x + nextRot.Get(1, 1) * p->pos.y + nextRot.Get(1, 2) * p->pos.z + nextTrans.y;
+                    add.z = nextRot.Get(2, 0) * p->pos.x + nextRot.Get(2, 1) * p->pos.y + nextRot.Get(2, 2) * p->pos.z + nextTrans.z;
                     w = p->weight * 0.00390625f;
                     out.AddScaled(w, add);
                 }

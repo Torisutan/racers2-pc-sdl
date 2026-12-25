@@ -37,9 +37,9 @@ void *cLegoBrickObject::GetModelPointer()
 // cLegoBrickObject::MoveThisBrick(Vector &)  (PC 0x004037f0, PAL 0x002c0ee0) -- relative move.
 void cLegoBrickObject::MoveThisBrick(Vector &d)
 {
-    Vector pos = *GetPosition();
-    pos += d;
-    SetPosition(pos);
+    Vector position = *GetPosition();
+    position += d;
+    SetPosition(position);
 }
 
 // cLegoBrickObject::PositionThisBrick(Vector &)  (PC 0x00403850, PAL 0x002c0f80) -- absolute move.

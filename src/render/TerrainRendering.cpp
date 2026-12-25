@@ -104,7 +104,7 @@ static inline void SetLayerAlpha(sTerrainScreenVertex *vertex, const sHMapPoint 
 void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
 {
     int i;
-    cActiveLights lights;
+    cActiveLights activeLights;
     sColour oldAmbient = ambientColour;
     sColour ambient(terrain->m_shade.f04.r * (1.0f / 255.0f), terrain->m_shade.f04.g * (1.0f / 255.0f), terrain->m_shade.f04.b * (1.0f / 255.0f), 1.0f);
 
@@ -126,7 +126,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
         SetTextureStageState(i, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     }
     const Vector *eye = gCurrentCamera->GetPosition();
-    SetupLights(eye, 1000.0f, 0, lights);
+    SetupLights(eye, 1000.0f, 0, activeLights);
     if (!UsingHardwareTransformation()) {
         float brightness = GetDirectionalBrightness();
         sColour colour(1.0f, 1.0f, 1.0f, 1.0f);
@@ -161,7 +161,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
         numIndices >>= 3;
     }
     for (i = 0; i < terrain->m_numGrids; i++, grid++) {
-        float depth;
+        float gridDepth;
         __asm {
             mov  edx, grid
             fld  dword ptr [edx]
@@ -174,9 +174,9 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
             faddp st(2), st
             faddp st(1), st
             fadd nearDepth
-            fstp depth
+            fstp gridDepth
         }
-        if (!(FloatBits(depth) & 0x80000000)
+        if (!(FloatBits(gridDepth) & 0x80000000)
             && !(occlusion->GetTerrainGridVisibility(i >> occlusion->m_gridColShift, i & occlusion->m_gridColMask) & 7)) {
             int level = maxLevel;
             float *dist = maxDist;
