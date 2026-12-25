@@ -29,6 +29,7 @@ struct cInputManager {
     virtual void ShutDown();                     // slot 2, 0x004af050 [inferred]
     virtual void Poll();                         // slot 3, 0x004af170 [inferred]
     virtual cInputDevice *GetDevice(int index, int kind); // slot 4, 0x004af1a0
+    virtual ~cInputManager() = default;
 
     IDirectInput8A *di;                          // +0x04
     int count;                                   // +0x08

@@ -48,6 +48,7 @@ struct scListPtr {
     // non-virtually and feeds the returned EAX straight into GetTag, which proves the return type.
     virtual scNodePtr *Add(void *item);               // vtable[0] 0x005075e0  sorted insert
     virtual void       Update(scNodePtr *node);       // vtable[1] 0x00507670  re-sort a node
+    virtual ~scListPtr() = default;
 
     scNodePtr    *head;                               // +0x04
     scNodeBuffer *buffer;                             // +0x08

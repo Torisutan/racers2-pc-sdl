@@ -17,6 +17,7 @@ struct cRenderLink {
 struct cRenderCache {
     virtual void Add(eRenderType, void *, void *, int) = 0;
     virtual void Render() = 0;
+    virtual ~cRenderCache() = default;
 
     // Sorted caches store list heads; grouped caches store addresses of order-table heads.
     union {

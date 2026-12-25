@@ -20,6 +20,7 @@ struct cBaseTexture {
     virtual int IsAnimated() = 0;                     // slot 4
     virtual void SetAnimationFrame(int frame) {}      // slot 5
     virtual int UsesDefaultSkyBox() { return 0; }      // slot 6
+    virtual ~cBaseTexture() = default;
     short         field4;                              // +0x04  the renderer texture handle
     // +0x06 packed flags: bit0 in-use, bit1 pending delayed load, bits 6..13 name hash. Read as a byte
     // (GetTextureBind's `test byte`) and as a word (IsTextureTheSame / Initialise's hash pack).

@@ -19,6 +19,7 @@ public:
     virtual void PlayVideo(const sFileName &name, int notFirst);
     virtual void StopVideo();
     virtual int  IsVideoPlaying() const;
+    virtual ~cVideoInterface() = default;
 
     // [inferred] An empty constructor: VC6 registers an atexit stub for a function-local static whose class has a
     // constructor. With no destructor the stub is a bare ret, as at 0x0049a3d0; a destructor would store the vtable there.

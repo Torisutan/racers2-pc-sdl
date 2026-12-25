@@ -58,6 +58,7 @@ struct cPauseModeController {
     virtual void BeginPauseMode(cObject *obj);  // slot 2  0x004bb9a0 (PS2 0x2da7c0)
     virtual void EndPauseMode();                // slot 3  folded onto 0x005075d0
     virtual void UpdatePauseMode(float dt);     // slot 4  0x004bb9b0 (PS2 0x2da7e0)
+    virtual ~cPauseModeController() = default;
 
     cObject *m_pausedObj;                       // +0x04
 };

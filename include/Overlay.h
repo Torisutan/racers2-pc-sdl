@@ -121,13 +121,13 @@ struct cTextString {
     // Overlay.cpp). PS2 cTextString::__vt 0x0039b570 is 0x14 = 2 header + 3 slots, and the PC table 0x00535CA0
     // holds exactly { 0x004b44e0, 0x004b43d0, 0x004b3fd0 } = { CalcStringWidth, Update, Render } in PS2
     // declaration order -- so the compiler-placed vptr is at +0x000 exactly where the explicit member was.
-    // Non-virtual, empty, header-inline dtor: PS2 __dt__11cTextStringFv 0x0022dd70 only re-stores
+    // Empty, header-inline dtor, not virtual in the original: PS2 __dt__11cTextStringFv 0x0022dd70 only re-stores
     // __vt__11cTextString (no slot in the 3-entry vtable), and PC ??_GcOverlayManager 0x004b3330 inlines it
     // as the 200-slot reverse loop storing 0x00535ca0 over textBank.
     // Inline ctor (PS2 cTextString::cTextString 0x0022ddc0; the PC cOverlayManager ctor 0x004b30c0 expands it
     // for each of the 200 bank slots: state word, props defaults, vptr, cached width, empty string).
     cTextString() : stateFlags(0), cachedWidth(0.0f) { text[0] = 0; }
-    ~cTextString() {}
+    virtual ~cTextString() {}
     virtual float CalcStringWidth();                // slot 0  0x004b44e0 (PS2 0x22F990); returns the width (`fld` at ret)
     virtual void  Update(float dt);                  // slot 1  0x004b43d0 (PS2 0x22F870) -- see the note below
     virtual void  Render(cTextureBlends &blends);    // slot 2  0x004b3fd0 (PS2 0x22F210) [void inferred]

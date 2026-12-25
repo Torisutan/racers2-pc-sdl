@@ -205,6 +205,7 @@ struct cRenderer {
     virtual void SetAmbientLight(const struct sColour &colour) = 0;
     virtual void SaveScreenshot() {}      // F10: saves the picture in the folder for photos (Screenshot.h)
     virtual void BeginMovie() {}          // before a movie takes over the screen
+    virtual ~cRenderer() = default;
     // 0x004be460 (PS2 ConvertHSVToBGR__9cRendererFiii) -- 10-bit fixed-point HSV -> packed BGRA.
     cBGRA ConvertHSVToBGR(int h, int s, int v);
     // 0x004be8d0 (LR2.MAP signature). Parameter names and the void return [inferred] from

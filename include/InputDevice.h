@@ -37,6 +37,7 @@ struct cInputDevice {
     virtual void RemoveSquarePeriodic() {}                       // slot 22
     virtual void RemoveJolt() {}                                 // slot 23
     virtual void RemoveRumble() {}                               // slot 24
+    virtual ~cInputDevice() = default;
 
     // Data: only what every PC device agrees on. +0x04 is zeroed by the base ctor that VC6 inlines into
     // cGameController::cGameController (0x004ed8c0, base vptr 0x00536ed4 -- slots 0..3 _purecall) and is

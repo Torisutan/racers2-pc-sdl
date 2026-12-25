@@ -17,7 +17,7 @@
 // cRegisterX() ctor emit the vtable store themselves. VTABLE READ FROM THE IMAGE: base 0x00536318 =
 // { 0x0040ec90, _purecall 0x0051a08f, 0x00403910, 0x0040eca0 }; derived tables are 0x10 apart (4 slots),
 // e.g. cRegisterAISupervisor 0x00535e68 = { 0x0040ec90, MakeGameObj 0x004b6c80, 0x004ba110 (`mov eax,imm;
-// ret`, ICF-shared), ConvertInitDataToNewFormat 0x004b6cb0 }. No virtual dtor. Slot names from the PS2
+// ret`, ICF-shared), ConvertInitDataToNewFormat 0x004b6cb0 }. The original has no virtual dtor. Slot names from the PS2
 // oracle (cClassRegistration::GetName / GetVersionNum / ConvertInitDataToNewFormat, all attested); the
 // slot ORDER is the PC table's (slot 1 = MakeGameObj is what cClassRegister::ObjectFactory calls).
 struct cClassRegistration {
@@ -34,6 +34,7 @@ struct cClassRegistration {
     virtual int   GetVersionNum() { return 0; }               // slot 2  0x00403910 (ICF fold)
     virtual int   ConvertInitDataToNewFormat(void *data, unsigned int &size, int version,
                                              unsigned int avail) { return 0; }   // slot 3  0x0040eca0
+    virtual ~cClassRegistration() = default;
     void InsertSpace(char *, unsigned int, char *, unsigned int &, unsigned int);  // LR2.MAP, unused; return type [inferred]
 };
 LR2_CHECK(sizeof(cClassRegistration) == 0x1c);

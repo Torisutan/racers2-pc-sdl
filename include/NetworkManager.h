@@ -293,6 +293,7 @@ struct cNetworkManager {
     virtual void StopForData(struct cController *controller, unsigned int frame);         // 31 0x004f4710
     virtual int  AreWeBroadcastingControlData();                            // 32 0x004b1520
     virtual void SetBroadcastingControlData(int data);                      // 33 0x004b1530
+    virtual ~cNetworkManager() = default;
 
     // Data members: PC-only (the PS2 instance is the vptr alone), so every name is [inferred]; offsets are
     // measured (discovery docs/ai/discovery/Network.md "Class model"). Object size 0x230 (next static 0x00654998).

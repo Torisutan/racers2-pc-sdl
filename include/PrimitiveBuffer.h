@@ -36,7 +36,7 @@ struct cPrimitiveBuffer {
     unsigned short *nextIndex;            // +0x14
 
     cPrimitiveBuffer() { m_ownsData = 0; }
-    ~cPrimitiveBuffer() { Delete(); }                    // both expanded in the renderer's destructor, 0x004ab491..0x004ab4d8
+    virtual ~cPrimitiveBuffer() { Delete(); }            // both expanded in the renderer's destructor, 0x004ab491..0x004ab4d8
 
     void StackTriangles(unsigned short *tris, int numTris, int baseVertex,
                         int strideBytes, int reverseWinding); // 0x00502a90

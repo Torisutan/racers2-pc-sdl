@@ -94,6 +94,7 @@ struct cControlInterface {
     virtual void ShutdownThread() = 0;                      // vtable slot 1 (called before freeing controllers)
     virtual unsigned int LockControlInterface() = 0;        // vtable slot 2 [return type inferred]
     virtual void UnlockControlInterface(unsigned int lock) = 0; // vtable slot 3
+    virtual ~cControlInterface() = default;
 
     // PS2 __ct__17cControlInterfacev 0x00202530; inlined into the start-up code of ControlInterface on PC.
     cControlInterface()

@@ -19,6 +19,7 @@ struct cTimer {
     virtual void ResetTimers() = 0;                                    // slot 5
     virtual int64_t GetVFrame() { return 0; }                          // slot 6 (PS2 cTimer::GetVFrame)
     virtual int GetCPURating() = 0;                                    // slot 7
+    virtual ~cTimer() = default;
 };
 
 // The timer singleton object (@0x654ba0), handed out by gpTimer(). Overrides all eight cTimer slots in

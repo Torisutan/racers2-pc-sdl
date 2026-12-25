@@ -173,6 +173,7 @@ struct cVertexBuffer {
     virtual void SetColour(int, const cBGRA &) = 0;
     virtual void SetTextureCoord(int, const cTextureUV &) = 0;
     virtual void SetTextureCoord(int, int, const cTextureUV &) = 0;
+    virtual ~cVertexBuffer() = default;
 
     int m_modifiable;             // +4, PC 0x4e9df0 [inferred member name]
 };
