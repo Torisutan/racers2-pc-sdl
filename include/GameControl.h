@@ -242,7 +242,9 @@ struct cGameManager : cObject {
     // HKCU "Software\LEGO media\games\LEGO Racers 2" and writes (write != 0, 0 <= *language < 9) or reads the
     // "Language" REG_DWORD. ret 8, `this` unused. Callers 0x0040a970, 0x00427a00, 0x00428270, 0x00429580.
     // Evidence: docs/ai/discovery/Secondaries.md s4.
-    int  RegistryLanguage(int write, int *language);               // 0x0040a540 [inferred name]
+    int  LanguageSetting(int write, int *language);                // 0x0040a540 [inferred name]
+    static int ReadSetting(const char *section, const char *name, int *value);    // port: settings.ini; 0 = not there
+    static int WriteSetting(const char *section, const char *name, int value);    // 0 = failed
     // "<My Documents>\Games\LEGO Racers 2" into dir, creating both levels when makeDirs. NAME + SIGNATURE
     // ORACLE-ATTESTED: LR2.MAP:10478 GetLR2DirectoryPath__12cGameManagerFR14sDirectoryNamei (Game Control.cpp).
     void GetLR2DirectoryPath(sDirectoryName &dir, int makeDirs);   // 0x0040a7d0

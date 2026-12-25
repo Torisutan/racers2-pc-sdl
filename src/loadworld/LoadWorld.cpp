@@ -6,7 +6,7 @@
 // Unified 2026-07-19 from the former src/app/Application.cpp (a prior-session split of the same TU; the
 // cApplication local definition is the registered spine deferred_owner). Backend base. See include/LoadWorld.h.
 
-#include <windows.h>        // WM_* (WindowProcessor), CreateDirectory (SaveConfigFile), DialogBoxParam
+#include <windows.h>        // WM_* (WindowProcessor), 
 #include "LoadWorld.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory (teardown)
 #include "Object.h"         // eObjType (spine) + cObject base ctor (0x4a2e20) for the cLegoWorld ctor
@@ -77,7 +77,7 @@ struct cLegoRacer2Application : cApplication {
     int          GetInputPhysicsTicks() const { return 1; }   // slot 29 -> 0x00403920 (mov eax,1 fold)
     int          IsNTSCBuild() const { return 1; }            // slot 31 -> 0x00486a70 (multi-class mov eax,1 hub)
     void         SetGraphicsSettings(const sAppGraphicsSettings &s, int apply);  // FUN_0049b5a0 slot 33 -- PC-only
-    void         RenderingOptions();                          // FUN_0049a800 slot 36 -- the options dialog
+    void         RenderingOptions();                          // FUN_0049a800 slot 36 -- from settings.ini
     int          RenderInBackground() { return 0; }           // slot 37 -> 0x00403910 (xor eax,eax fold)
 };
 #include "NetworkControl.h"   // cNetworkControl (m_serverState/m_clientState/m_unk2a84, m_chat.m_keyboard = cKeyboardBuffer @+0xdc0; WriteChar 0x00494f40)
@@ -123,22 +123,6 @@ struct sConfigRecord {
 // emit ??_GcApplication@@UAEPAXI@Z here (vptr restore + conditional delete; no call to a separate dtor).
 // cLegoRacer2Application's implicit ??_G is byte-identical and ICF-folds onto it (derived slot 2 ==
 // 0x0049a6b0), and the atexit thunk 0x0049a7a0 is the same inlined dtor chain.
-
-// --- cLegoRacer2Application::RenderingOptions (slot 36; PS2 cApplication::RenderingOptions 0x26b1e0) ----
-// The PC override opens the rendering-options dialog (resource 0x66, procedure 0x0049a820 below). Slot 36 of
-// the derived vtable 0x00534994 is this body (phaseb slot join); the base slot is the bare-ret hub.
-// The check boxes of the rendering options dialog. Names [inferred].
-enum {
-    IDC_DITHERING = 1000,
-    IDC_ANTIALIASING = 1001,
-    IDC_WRITEONLYVBS = 1002,
-    IDC_LARGEVBS = 1003,
-    IDC_HARDWARETL = 1004,
-    IDC_NVIDIA = 1005,
-    IDC_VSYNC = 1006,
-    IDC_TRIPLEBUFFER = 1007
-};
-static int CheckStates[2] = { BST_UNCHECKED, BST_CHECKED };   // 0x00549780
 
 // cLegoRacer2Application::WindowProcessor(uint,uint,uint,uint) const  (OG FUN_00493550, slot 14, 0x51 bytes)
 // -- the PC-only derived override of the base stub at 0x0049a6e0 (which just `return 1`). It exists to feed
@@ -264,95 +248,26 @@ const char *cLegoRacer2Application::GetAppName() const { return "LEGO Racers 2";
 // cLegoRacer2Application::memGetHeapSize() const  (OG FUN_0049a7e0, slot 19) -- game heap size (25 MiB).
 unsigned int cLegoRacer2Application::memGetHeapSize() const { return 0x1900000; }
 
-// The dialog procedure of RenderingOptions  (OG 0x0049a820, 0x572 bytes; PC only, name [inferred]) -- the settings are
-// read from the registry when the dialog opens and written back on OK.
-static BOOL CALLBACK RenderingOptionsProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
-{
-    HKEY  key;
-    DWORD disposition;
-    DWORD size;
-    DWORD value;
-
-    switch (message) {
-    case WM_INITDIALOG:
-        RegCreateKeyEx(HKEY_LOCAL_MACHINE, "Software\\Attention To Detail\\Rendering Options", 0, "", 0,
-                       KEY_ALL_ACCESS, 0, &key, &disposition);
-        size = sizeof(value);
-        if (RegQueryValueEx(key, "Dithering", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->ditherEnable = value;
-        if (RegQueryValueEx(key, "AntiAliasing", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->antiAliasing = value;
-        if (RegQueryValueEx(key, "WriteOnlyVBs", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->writeOnlyVBs = value;
-        if (RegQueryValueEx(key, "LargeVBs", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->largeVertexStorage = value;
-        if (RegQueryValueEx(key, "HardwareTransformAndLighting", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->hardwareTransformAndLighting = value;
-        if (RegQueryValueEx(key, "NVidia", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->nVidia = value;
-        if (RegQueryValueEx(key, "VSync", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->vSync = value;
-        if (RegQueryValueEx(key, "TripleBuffer", 0, 0, (BYTE *)&value, &size) == ERROR_SUCCESS)
-            g_screenSize->tripleBuffer = value;
-        SendDlgItemMessage(window, IDC_DITHERING, BM_SETCHECK, CheckStates[g_screenSize->ditherEnable], 0);
-        SendDlgItemMessage(window, IDC_ANTIALIASING, BM_SETCHECK, CheckStates[g_screenSize->antiAliasing], 0);
-        SendDlgItemMessage(window, IDC_WRITEONLYVBS, BM_SETCHECK, CheckStates[g_screenSize->writeOnlyVBs], 0);
-        SendDlgItemMessage(window, IDC_LARGEVBS, BM_SETCHECK, CheckStates[g_screenSize->largeVertexStorage], 0);
-        SendDlgItemMessage(window, IDC_HARDWARETL, BM_SETCHECK, CheckStates[g_screenSize->hardwareTransformAndLighting], 0);
-        SendDlgItemMessage(window, IDC_NVIDIA, BM_SETCHECK, CheckStates[g_screenSize->nVidia], 0);
-        SendDlgItemMessage(window, IDC_VSYNC, BM_SETCHECK, CheckStates[g_screenSize->vSync], 0);
-        SendDlgItemMessage(window, IDC_TRIPLEBUFFER, BM_SETCHECK, CheckStates[g_screenSize->tripleBuffer], 0);
-        RegCloseKey(key);
-        break;
-
-    case WM_COMMAND:
-        if (LOWORD(wParam) == IDOK) {
-            RegCreateKeyEx(HKEY_LOCAL_MACHINE, "Software\\Attention To Detail\\Rendering Options", 0, "", 0,
-                           KEY_ALL_ACCESS, 0, &key, &disposition);
-            g_screenSize->ditherEnable = SendDlgItemMessage(window, IDC_DITHERING, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->antiAliasing = SendDlgItemMessage(window, IDC_ANTIALIASING, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->writeOnlyVBs = SendDlgItemMessage(window, IDC_WRITEONLYVBS, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->largeVertexStorage = SendDlgItemMessage(window, IDC_LARGEVBS, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->hardwareTransformAndLighting = SendDlgItemMessage(window, IDC_HARDWARETL, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->nVidia = SendDlgItemMessage(window, IDC_NVIDIA, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->vSync = SendDlgItemMessage(window, IDC_VSYNC, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            g_screenSize->tripleBuffer = SendDlgItemMessage(window, IDC_TRIPLEBUFFER, BM_GETCHECK, 0, 0) == BST_CHECKED;
-            value = g_screenSize->ditherEnable;
-            RegSetValueEx(key, "Dithering", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->antiAliasing;
-            RegSetValueEx(key, "AntiAliasing", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->writeOnlyVBs;
-            RegSetValueEx(key, "WriteOnlyVBs", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->largeVertexStorage;
-            RegSetValueEx(key, "LargeVBs", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->hardwareTransformAndLighting;
-            RegSetValueEx(key, "HardwareTransformAndLighting", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->nVidia;
-            RegSetValueEx(key, "NVidia", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->vSync;
-            RegSetValueEx(key, "VSync", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            value = g_screenSize->tripleBuffer;
-            RegSetValueEx(key, "TripleBuffer", 0, REG_DWORD, (BYTE *)&value, sizeof(value));
-            RegCloseKey(key);
-            EndDialog(window, IDOK);
-            return TRUE;
-        }
-        if (LOWORD(wParam) == IDCANCEL) {
-            EndDialog(window, IDCANCEL);
-            return TRUE;
-        }
-        break;
-
-    default:
-        return FALSE;
-    }
-    return TRUE;
-}
-
-// DialogBoxParam from <windows.h> (dllimport -> `call dword ptr [__imp__DialogBoxParamA]`, ff 15, as the OG).
+// cLegoRacer2Application::RenderingOptions()  (OG 0x0049a800, slot 36; its dialog 0x0049a820)
+// The original opened a dialog with these check boxes for /options, and only then read them from the registry. The port reads
+// them from settings.ini at every start; what is not in the file keeps its default.
 void cLegoRacer2Application::RenderingOptions()
 {
-    DialogBoxParam(gWindowsInfo.instance, MAKEINTRESOURCE(0x66), NULL, RenderingOptionsProc, 0);
+    const struct { const char *name; int *value; } options[] = {
+        { "Dithering", &g_screenSize->ditherEnable },
+        { "AntiAliasing", &g_screenSize->antiAliasing },
+        { "WriteOnlyVBs", &g_screenSize->writeOnlyVBs },
+        { "LargeVBs", &g_screenSize->largeVertexStorage },
+        { "HardwareTransformAndLighting", &g_screenSize->hardwareTransformAndLighting },
+        { "NVidia", &g_screenSize->nVidia },
+        { "VSync", &g_screenSize->vSync },
+        { "TripleBuffer", &g_screenSize->tripleBuffer }
+    };
+    for (int i = 0; i < (int)(sizeof(options) / sizeof(options[0])); i++) {
+        int value;
+        if (cGameManager::ReadSetting("Rendering", options[i].name, &value))
+            *options[i].value = value != 0;
+    }
 }
 
 // cFile::UserFunc_GetFileSysMode()  (OG 0x0049ada0, 6 bytes; PS2 0x0026A280) -- the title's answer to

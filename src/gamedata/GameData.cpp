@@ -53,7 +53,7 @@ void cGameManager::InitialiseGameData()
     m_gameData.m_playerFlagA8[0] = 1;
     m_gameData.m_playerFlagA8[1] = 1;
     int language;
-    if (RegistryLanguage(0, &language))
+    if (LanguageSetting(0, &language))
         m_gameData.m_language = language;
     m_gameData.m_i210 = 8;
     m_gameData.m_i214 = 3;

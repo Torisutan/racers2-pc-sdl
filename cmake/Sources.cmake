@@ -176,6 +176,7 @@ set(LR2_SOURCES
     src/platform/sdl/Time.cpp
     src/timing/Timing.cpp
     src/overlay/Overlay.cpp
+    src/platform/IniFile.cpp
     src/platform/CmdLine.cpp
     src/platform/CrashLog.cpp
     src/platform/WindowUtil.cpp

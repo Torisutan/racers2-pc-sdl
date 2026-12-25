@@ -1185,36 +1185,39 @@ void cGameManager::SetDefaultControllerMappings(sLegoControllerMappings *map, in
 
 
 // ===== cGameManager::GetLR2DirectoryPath ==============================================================
-#include <windows.h>
+#include "IniFile.h"
 #include "PlatformFile.h"
 #include <string.h>     // strcat -> inlined (/O2 /Oi) to the OG's scasb + rep-movs append
 #include "File.h"       // cFileCat, FileExists
 
-// cGameManager::RegistryLanguage(int, int *)  (OG 0x0040a540, 0xb9 bytes; PC-only, name [inferred]) -- write or read
-// the "Language" value of the current user's key. 1 when a language number below 9 went through.
-int cGameManager::RegistryLanguage(int write, int *language)
+// settings.ini in the game's folder below the documents. Port only.
+static void GetSettingsPath(sDirectoryName &path, int makeDirs)
 {
-    HKEY key = 0;
-    DWORD disposition = 0;
-    int result = 0;
-    RegCreateKeyExA(HKEY_CURRENT_USER, "Software\\LEGO media\\games\\LEGO Racers 2", 0, 0, 0, KEY_ALL_ACCESS, 0,
-                    &key, &disposition);
-    if (write) {
-        if (*language >= 0 && *language < 9) {
-            RegSetValueExA(key, "Language", 0, REG_DWORD, (const BYTE *)language, 4);
-            result = 1;
-        }
-    } else if (disposition == REG_OPENED_EXISTING_KEY) {
-        int value;
-        DWORD size = 4;
-        if (RegQueryValueExA(key, "Language", 0, 0, (BYTE *)&value, &size) == 0) {
-            *language = value;
-            if (value >= 0 && value < 9)
-                result = 1;
-        }
-    }
-    RegCloseKey(key);
-    return result;
+    gTheGameManager.GetLR2DirectoryPath(path, makeDirs);
+    strcat(path.path, "\\settings.ini");
+}
+
+int cGameManager::ReadSetting(const char *section, const char *name, int *value)
+{
+    sDirectoryName path;
+    GetSettingsPath(path, 0);
+    return ReadIniNumber(path.path, section, name, value);
+}
+
+int cGameManager::WriteSetting(const char *section, const char *name, int value)
+{
+    sDirectoryName path;
+    GetSettingsPath(path, 1);
+    return WriteIniNumber(path.path, section, name, value);
+}
+
+// cGameManager::LanguageSetting(int, int *)  (OG 0x0040a540, 0xb9 bytes; PC-only, name [inferred]) -- write or read the
+// language, in the original the value "Language" in the registry. 1 when a language number below 9 went through.
+int cGameManager::LanguageSetting(int write, int *language)
+{
+    if (write)
+        return *language >= 0 && *language < 9 && WriteSetting("Game", "Language", *language);
+    return ReadSetting("Game", "Language", language) && *language >= 0 && *language < 9;
 }
 
 // cGameManager::SetUpPhotoDirectory() [inferred]  (OG 0x0040a760, 0x67 bytes; PC-only)

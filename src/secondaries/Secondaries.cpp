@@ -624,7 +624,7 @@ int cSecondaryManager::UpdateObject(float dt)
                 if (m_pendingMenu == 0) {
                     if (!cApplication::GetApp()->IsNTSCBuild()) {
                         int language;
-                        if (!gTheGameManager.RegistryLanguage(0, &language))
+                        if (!gTheGameManager.LanguageSetting(0, &language))
                             menu = 0xb;
                     }
                     m_pendingMenu = 1;
@@ -922,7 +922,7 @@ void cSecondaryManager::UpdateLoadSave(float dt)
                             SetUpStuffAfterLoadingGameData();
                     } else {
                         int language = gpGameData->m_language;
-                        gTheGameManager.RegistryLanguage(1, &language);
+                        gTheGameManager.LanguageSetting(1, &language);
                     }
                 }
                 gTheGameManager.m_menuMgr->NotifyLoadSaveHasFinished(m_loadSaveResult);
@@ -1617,7 +1617,7 @@ int cSecondaryManager::BeginLoadGame()
 
 // cSecondaryManager::SetUpStuffAfterLoadingGameData()  (OG 0x00429580, 0x94 bytes; PS2 0x002a5ba0) -- push the
 // freshly loaded game data out to the systems that mirror it: re-register both player names, the sound
-// settings and quality, the renderer options, and the language (the registry's choice wins when it has one).
+// settings and quality, the renderer options, and the language (the choice in settings.ini wins when it has one).
 void cSecondaryManager::SetUpStuffAfterLoadingGameData()
 {
     for (int i = 0; i < 2; i++)
@@ -1626,7 +1626,7 @@ void cSecondaryManager::SetUpStuffAfterLoadingGameData()
     SetSoundQuality();
     gpRenderer->SetOptions(gpGameData->m_numRacersSetting, gpGameData->m_i210, gpGameData->m_i214);
     int language;
-    if (gTheGameManager.RegistryLanguage(0, &language))
+    if (gTheGameManager.LanguageSetting(0, &language))
         gpGameData->m_language = language;
     SetNewLanguage(gpGameData->m_language);
 }

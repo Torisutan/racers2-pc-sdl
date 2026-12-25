@@ -20,6 +20,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Priority of the process | High during the measurement, then normal | As it was started | no |
 | File that another program holds | Waits for ever until it is free | Gives up after two seconds, as if the file were missing | no |
 | Folder for saved games | Documents, by a path in the system's code page | The same folder, by a path in UTF-8; the game's folder if the path is too long (the original wrote past the end of its buffer) | no |
+| Settings | Language in the registry; rendering options in the registry, read only when `/options` opened their dialog | `settings.ini` in the folder for saved games, read at every start; no dialog. What the registry holds is not taken over | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
 ## Fixed bugs of the original

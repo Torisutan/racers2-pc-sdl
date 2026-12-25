@@ -2,10 +2,11 @@
 // started and leaves it there. Exit code 1: something failed.
 //
 // Windows: cmake --build --preset windows-x86 --target platformtest
-// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/sdl/{File,Thread,Time}.cpp -lSDL3 -o platformtest
+// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/platform/sdl/{File,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
+#include "IniFile.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
@@ -56,6 +57,48 @@ static void TestFiles()
             *p -= 32;
     CHECK(PlatformPathExists(folder));
     CHECK(!PlatformDocumentsFolder(folder, 3));
+}
+
+static void SetText(const char *text)
+{
+    cPlatformFile *file = PlatformOpenFile("platformtest.tmp\\test.ini", FILE_MODE_WRITE);
+    PlatformWriteFile(file, text, (int)strlen(text));
+    PlatformCloseFile(file);
+}
+
+static int TextIs(const char *expected)
+{
+    char text[256] = "";
+    cPlatformFile *file = PlatformOpenFile("platformtest.tmp\\test.ini", FILE_MODE_READ);
+    PlatformReadFile(file, text, sizeof(text) - 1);
+    PlatformCloseFile(file);
+    if (strcmp(text, expected) != 0)
+        printf("the file is:\n%s\n", text);
+    return strcmp(text, expected) == 0;
+}
+
+static void TestIni()
+{
+    const char *path = "platformtest.tmp\\test.ini";
+    int value = 7;
+    SetText("");
+    CHECK(!ReadIniNumber(path, "Game", "Language", &value) && value == 7);
+    CHECK(WriteIniNumber(path, "Game", "Language", 5) && TextIs("[Game]\nLanguage = 5\n"));
+    CHECK(WriteIniNumber(path, "Rendering", "VSync", 0) && TextIs("[Game]\nLanguage = 5\n\n[Rendering]\nVSync = 0\n"));
+    CHECK(WriteIniNumber(path, "game", "Other", -1) && TextIs("[Game]\nLanguage = 5\nOther = -1\n\n[Rendering]\nVSync = 0\n"));
+    CHECK(WriteIniNumber(path, "Game", "language", 3) && TextIs("[Game]\nlanguage = 3\nOther = -1\n\n[Rendering]\nVSync = 0\n"));
+    CHECK(ReadIniNumber(path, "GAME", "OTHER", &value) && value == -1);
+    CHECK(!ReadIniNumber(path, "Game", "VSync", &value));
+
+    // As people write it: comments, spaces, Windows line ends, nonsense, no end of line at the end.
+    SetText("; Language = 1\r\nVSync=1\r\n [ Rendering ] \r\n# VSync = 2\r\n  vsync=3 ; why\r\nEmpty =\r\nWord = x\r\nLast = 9");
+    CHECK(ReadIniNumber(path, "Rendering", "VSync", &value) && value == 3);
+    CHECK(ReadIniNumber(path, "Rendering", "Last", &value) && value == 9);
+    CHECK(!ReadIniNumber(path, "Rendering", "Empty", &value) && !ReadIniNumber(path, "Rendering", "Word", &value));
+    CHECK(!ReadIniNumber(path, "Rendering", "Las", &value) && !ReadIniNumber(path, "Rendering", "Lasts", &value) && value == 9);
+    CHECK(WriteIniNumber(path, "Rendering", "New", 4) && ReadIniNumber(path, "Rendering", "Last", &value) && value == 9
+          && ReadIniNumber(path, "Rendering", "New", &value) && value == 4);
+    CHECK(!WriteIniNumber("platformtest.tmp\\nothing\\test.ini", "Game", "Language", 1));
 }
 
 static cPlatformLock *lock;
@@ -114,6 +157,7 @@ static void TestTime()
 int main()
 {
     TestFiles();
+    TestIni();
     TestThreads();
     TestTime();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");

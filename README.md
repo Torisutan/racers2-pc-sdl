@@ -23,6 +23,22 @@ cmake --build --preset windows-x86
 
 Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window.
 
+Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2\settings.ini`. All of them, with their defaults:
+
+```
+[Game]
+Language = 3
+[Rendering]
+Dithering = 1
+AntiAliasing = 0
+WriteOnlyVBs = 1
+LargeVBs = 1
+HardwareTransformAndLighting = 1
+NVidia = 0
+VSync = 1
+TripleBuffer = 0
+```
+
 Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 
 ## Status

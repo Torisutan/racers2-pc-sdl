@@ -830,8 +830,7 @@ int cPS2Renderer::Initialise()
         windowed = CmdLine_HasArg("/windowed");
     SetScreenMode(g_screenSize, Width, Height, BPP, windowed == 0);
     ((sScreenSettings *)g_screenSize)->adapter = deviceOrdinal;
-    if (CmdLine_HasArg("/options"))
-        cApplication::GetApp()->RenderingOptions();
+    cApplication::GetApp()->RenderingOptions();
 
     vertexBufferUsage = g_screenSize->writeOnlyVBs == 1 ? D3DUSAGE_WRITEONLY : 0;
     CreateMainWindow(gWindowsInfo.windowProcedure);
