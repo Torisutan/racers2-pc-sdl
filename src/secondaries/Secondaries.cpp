@@ -277,6 +277,7 @@ void *operator new(unsigned int n);   // 0x004a4190 (the OG's only allocator; 10
 
 #include "PlayMovie.h"   // cVideoInterface
 #include "WindowsInfo.h"
+#include "PlatformFile.h"
 
 // cSecondaryManager::cSecondaryManager(sInitSecondaryManager*)  (OG 0x00426f20, 0x13d bytes; PS2 0x002a0e20) -- the
 // front-end manager starts in state 9 with every pool handle free (-1), every pointer and table cleared, the
@@ -942,7 +943,7 @@ void cSecondaryManager::UpdateLoadSave(float dt)
             gTheGameManager.GetLR2DirectoryPath(path, 0);
             strcat(path.path, "\\");
             strcat(path.path, SaveGameFileDirName);
-            CreateDirectoryA(path.path, 0);
+            PlatformCreateFolder(path.path);
             strcat(path.path, "\\");
             strcat(path.path, SaveGameFileName);
             cFile file(path.path, kFileWrite, 0);

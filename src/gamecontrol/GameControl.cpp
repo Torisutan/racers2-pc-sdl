@@ -1186,7 +1186,7 @@ void cGameManager::SetDefaultControllerMappings(sLegoControllerMappings *map, in
 
 // ===== cGameManager::GetLR2DirectoryPath ==============================================================
 #include <windows.h>
-#include <shlobj.h>     // SHGetFolderPathA
+#include "PlatformFile.h"
 #include <string.h>     // strcat -> inlined (/O2 /Oi) to the OG's scasb + rep-movs append
 #include "File.h"       // cFileCat, FileExists
 
@@ -1230,13 +1230,15 @@ void cGameManager::SetUpPhotoDirectory()
 // -- "<My Documents>\Games\LEGO Racers 2", creating each level on the way when makeDirs is set.
 void cGameManager::GetLR2DirectoryPath(sDirectoryName &dir, int makeDirs)
 {
-    SHGetFolderPathA(0, CSIDL_PERSONAL | CSIDL_FLAG_CREATE, 0, 0, dir.path);
+    // What is added below and by the callers has to fit as well. The original wrote past the end.
+    if (!PlatformDocumentsFolder(dir.path, sizeof(dir.path) - 64))
+        strcpy(dir.path, ".");
     strcat(dir.path, "\\Games");
     if (makeDirs)
-        CreateDirectoryA(dir.path, 0);
+        PlatformCreateFolder(dir.path);
     strcat(dir.path, "\\LEGO Racers 2");
     if (makeDirs)
-        CreateDirectoryA(dir.path, 0);
+        PlatformCreateFolder(dir.path);
 }
 
 

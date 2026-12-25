@@ -10,6 +10,7 @@
 #include "Camera.h"        // g_screenSize
 #include "PS2Renderer.h"
 #include "WindowsInfo.h"
+#include "PlatformFile.h"
 #include "WindowUtil.h"
 #include "MathsConstants.h"
 
@@ -108,7 +109,7 @@ void SaveScreenshot()
         info.biClrUsed = 0;
         info.biClrImportant = 0;
 
-        CreateDirectory(gScreenshotDirectory.path, 0);
+        PlatformCreateFolder(gScreenshotDirectory.path);
         cFileCat::GetFileCat()->SetFlags(1, 1);
 
         int ok = 0;

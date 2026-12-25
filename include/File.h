@@ -32,7 +32,7 @@ struct cFileCat;  // catalog singleton; full layout out of scope here (see cFile
 // 24-byte, non-polymorphic (the ctor stores no vtable). Layout from the PC disassembly of the
 // ctor (0x004a21b0), OpenFileForReading (0x004a4570), and OpenReleaseFile (0x004a2a30).
 struct cFile {
-    void *hFile;      // +0x00  Win32 HANDLE for a loose file; 0 for an archive slice
+    struct cPlatformFile *hFile;   // +0x00  a loose file; 0 for an archive slice
     int   field04;    // +0x04  file SIZE for an archive slice (catalog entry +0x84); -1 for a loose file
                       //        (ctor -1; GetFileSize/CloseFile branch on == -1 to mean "loose")
     int   field08;    // +0x08  ctor  0; archive: catalog entry +0x80   (TODO role)
@@ -67,10 +67,10 @@ struct cFile {
     int OpenFileForAppending(const char *name);   // FUN_004a47b0
 
     // Platform loose-file primitives (File Support.cpp TU; extern), operating on hFile (+0x00).
-    void InternalCloseFile();                     // FUN_004a4b60 (CloseHandle; hFile=-1)
-    int  InternalSize();                          // FUN_004a4b40 (GetFileSize(hFile); 0 if invalid)
+    void InternalCloseFile();                     // FUN_004a4b60 (hFile=0)
+    int  InternalSize();                          // FUN_004a4b40 (0 if invalid)
     int  InternalRead(void *buf, int size, int offset, int count);  // FUN_004a4a90 (archive->ReadDecompressed / loose->InternalReadFile)
-    // Loose-file read leaf: ReadFile(hFile, buf, size, &bytesRead, 0); return bytesRead==size.
+    // Loose-file read leaf: returns whether all of it was read.
     // Extra args (offset,count) are ignored (the file is pre-positioned by Seek). __thiscall.
     // Name inferred (PC-specific; no PS2 symbol -- PS2 has no loose/archive split). TODO confirm.
     int  ReadDecompressed(void *buf, int size, int offset, int count);

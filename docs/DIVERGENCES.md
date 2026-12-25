@@ -18,6 +18,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Clock | The CPU's cycle counter, measured against the system clock for a quarter of a second at the start | The system's clock | no |
 | Detail of a new game | From the measured speed of the CPU, different from start to start (5 or 6 of 10 on a PC of today) | The highest | yes, as when set by hand: up to 2 it means 4 cars, up to 4 it means 6, and boulders depend on it |
 | Priority of the process | High during the measurement, then normal | As it was started | no |
+| File that another program holds | Waits for ever until it is free | Gives up after two seconds, as if the file were missing | no |
+| Folder for saved games | Documents, by a path in the system's code page | The same folder, by a path in UTF-8; the game's folder if the path is too long (the original wrote past the end of its buffer) | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
 ## Fixed bugs of the original

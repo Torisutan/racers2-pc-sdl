@@ -1,7 +1,7 @@
 // File Support.cpp — PC/Win32 platform file back-end (reconstruction).
 // PS2 oracle: File Support.cpp (cFile platform primitives). This is a DISTINCT TU from
 // "File Support Generic.cpp" (src/file/FileSupportGeneric.cpp, named File.cpp until t1265): the
-// Win32 openers/read/seek/write live here,
+// openers/read/seek/write live here (in the port on top of PlatformFile.h),
 // clustered around 0x004a4500-0x004a4b80 in the PC image.
 //
 // Backend for this TU is not yet pinned by a strcpy/loop discriminator; the leaf wrappers here
@@ -11,6 +11,8 @@
 #include "File.h"
 #include "MemorySystem.h"
 #include "FileSupportGeneric.h"
+#include "PlatformFile.h"
+#include "PlatformTime.h"
 
 
 // --- cCompressedArchive: the GAMEDATA.GTC decompressed-block cache -----------------------------
@@ -54,49 +56,18 @@ cCompressedArchive gCompressedArchive;
 // The LZ core, defined in the IDX File System.cpp TU (src/file/IDXFileSystem.cpp).
 extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int flag);
 
-// Win32 APIs are called through the import table (CALL dword ptr [__imp__X]); declaring them
-// __declspec(dllimport) reproduces the indirect FF/15 calls the OG emits. HANDLE=void*,
-// DWORD=unsigned long, BOOL=int.
-extern "C" {
-__declspec(dllimport) int __stdcall
-ReadFile(void *hFile, void *buf, unsigned long n, unsigned long *read, void *ovl);
-__declspec(dllimport) int __stdcall
-WriteFile(void *hFile, const void *buf, unsigned long n, unsigned long *written, void *ovl);
-__declspec(dllimport) unsigned long __stdcall
-SetFilePointer(void *hFile, long dist, long *distHigh, unsigned long method);
-__declspec(dllimport) unsigned long __stdcall
-GetFileSize(void *hFile, unsigned long *sizeHigh);
-__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
-__declspec(dllimport) void *__stdcall FindFirstFileA(const char *name, void *findData);
-__declspec(dllimport) int __stdcall FindClose(void *hFind);
-__declspec(dllimport) void *__stdcall
-CreateFileA(const char *name, unsigned long access, unsigned long share, void *sa,
-            unsigned long disposition, unsigned long flags, void *templ);
-__declspec(dllimport) unsigned long __stdcall GetLastError(void);
-__declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *root);
-__declspec(dllimport) void __stdcall Sleep(unsigned long ms);
-}
-
 // cFile::InternalReadFile  (OG FUN_004a4ac0, 0x30 bytes)
-// Read `size` bytes from the loose Win32 handle (this+0x00); return whether the full count was
-// read. `offset`/`count` unused (handle is pre-Seek'd). Compiler aliases the dead `size` slot.
+// Read `size` bytes from the loose file; return whether the full count was read. `offset`/`count` unused (the file is
+// pre-Seek'd).
 int cFile::InternalReadFile(void *buf, int size, int, int)
 {
-    unsigned long bytesRead;
-
-    if (ReadFile(hFile, buf, (unsigned long)size, &bytesRead, 0) == 0)
-        return 0;
-    return bytesRead == (unsigned long)size;
+    return PlatformReadFile(hFile, buf, size) == size;
 }
 
-// cFile::Write  (OG FUN_004a4b00, 0x30 bytes) — WriteFile mirror of InternalReadFile.
+// cFile::Write  (OG FUN_004a4b00, 0x30 bytes) — mirror of InternalReadFile.
 int cFile::Write(const void *buf, int size)
 {
-    unsigned long written;
-
-    if (WriteFile(hFile, buf, (unsigned long)size, &written, 0) == 0)
-        return 0;
-    return written == (unsigned long)size;
+    return PlatformWriteFile(hFile, buf, size) == size;
 }
 
 // cFile::Seek  (OG FUN_004a4740, 0x45 bytes) — clamp offset to [-Size, +Size]; seek from END for
@@ -110,13 +81,8 @@ int cFile::Seek(int offset)
     if (offset > size)
         offset = size;
 
-    unsigned long pos;
-    if (offset >= 0)
-        pos = SetFilePointer(hFile, offset, 0, 0 /*FILE_BEGIN*/);
-    else
-        pos = SetFilePointer(hFile, offset, 0, 2 /*FILE_END*/);
-
-    return (pos != 0xffffffff) ? pos : 0;
+    int pos = PlatformSeekFile(hFile, offset, offset >= 0 ? SEEK_FROM_START : SEEK_FROM_END);
+    return (pos != -1) ? pos : 0;
 }
 
 // --- GTC redirect support for OpenFileForReading ---------------------------------------------
@@ -126,10 +92,20 @@ int cFile::Seek(int offset)
 #include <string.h>
 static int gGtcRedirectEnabled = 1;   // 0x00549b58
 
+// Opens a loose file. If another program holds it, tries again for two seconds; the original did so for ever.
+static cPlatformFile *OpenLooseFile(const char *name, ePlatformFileMode mode)
+{
+    for (int tries = 4;; tries--) {
+        cPlatformFile *file = PlatformOpenFile(name, mode);
+        if (file != 0 || tries == 0 || !PlatformPathExists(name))
+            return file;
+        PlatformSleep(500);
+    }
+}
+
 // cFile::OpenFileForReading  (OG FUN_004a4570, 0xac bytes)
 // Open for read; if the GTC redirect is enabled and we're not in the editor, a "GameData.dat"
-// request is served from the "GameData.gtc" archive instead (sets isArchive). Retry on sharing
-// violation -- note the retry re-opens the ORIGINAL name, not the redirected one.
+// request is served from the "GameData.gtc" archive instead (sets isArchive).
 int cFile::OpenFileForReading(const char *name)
 {
     const char *fname = name;
@@ -142,41 +118,22 @@ int cFile::OpenFileForReading(const char *name)
         }
     }
 
-    void *h = CreateFileA(fname, 0x80000000, 1, 0, 3, 0x8000080, 0);
-    hFile = h;
-    while (h == (void *)0xffffffff && GetLastError() == 0x21 /*ERROR_SHARING_VIOLATION*/) {
-        Sleep(500);
-        h = CreateFileA(name, 0x80000000, 1, 0, 3, 0x8000080, 0);
-        hFile = h;
-    }
-    return hFile != (void *)0xffffffff;
+    hFile = OpenLooseFile(fname, FILE_MODE_READ);
+    return hFile != 0;
 }
 
-// cFile::OpenFileForWriting  (OG FUN_004a4620, 0x6f bytes)
-// CreateFileA(GENERIC_READ|WRITE, no-share, CREATE_ALWAYS); retry on sharing violation.
+// cFile::OpenFileForWriting  (OG FUN_004a4620, 0x6f bytes) — read and write, always a new file.
 int cFile::OpenFileForWriting(const char *name)
 {
-    void *h = CreateFileA(name, 0xc0000000, 0, 0, 2, 0x80, 0);
-    hFile = h;
-    while (h == (void *)0xffffffff && GetLastError() == 0x21 /*ERROR_SHARING_VIOLATION*/) {
-        Sleep(500);
-        h = CreateFileA(name, 0xc0000000, 0, 0, 2, 0x80, 0);
-        hFile = h;
-    }
-    return hFile != (void *)0xffffffff;
+    hFile = OpenLooseFile(name, FILE_MODE_WRITE);
+    return hFile != 0;
 }
 
-// cFile::OpenFileForAll  (OG FUN_004a46a0, 0x6f bytes) — mirror of Writing with OPEN_ALWAYS (4).
+// cFile::OpenFileForAll  (OG FUN_004a46a0, 0x6f bytes) — mirror of Writing that keeps an existing file.
 int cFile::OpenFileForAll(const char *name)
 {
-    void *h = CreateFileA(name, 0xc0000000, 0, 0, 4, 0x80, 0);
-    hFile = h;
-    while (h == (void *)0xffffffff && GetLastError() == 0x21 /*ERROR_SHARING_VIOLATION*/) {
-        Sleep(500);
-        h = CreateFileA(name, 0xc0000000, 0, 0, 4, 0x80, 0);
-        hFile = h;
-    }
-    return hFile != (void *)0xffffffff;
+    hFile = OpenLooseFile(name, FILE_MODE_UPDATE);
+    return hFile != 0;
 }
 
 // cFile::OpenFileForAppending  (OG FUN_004a47b0, 0x2a bytes) — open (all-access) then seek to EOF.
@@ -189,50 +146,40 @@ int cFile::OpenFileForAppending(const char *name)
     return 1;
 }
 
-// cFile::GetToEndOfFile  (OG FUN_004a4720, 0x19 bytes) — SetFilePointer to FILE_END; ret pos, 0 on fail.
+// cFile::GetToEndOfFile  (OG FUN_004a4720, 0x19 bytes) — ret pos, 0 on fail.
 int cFile::GetToEndOfFile()
 {
-    unsigned long pos = SetFilePointer(hFile, 0, 0, 2 /*FILE_END*/);
-    return (pos != 0xffffffff) ? pos : 0;
+    int pos = PlatformSeekFile(hFile, 0, SEEK_FROM_END);
+    return (pos != -1) ? pos : 0;
 }
 
-// cFile::InternalSeekCurrent  (OG FUN_004a4790, 0x1e bytes) — SetFilePointer relative to the
+// cFile::InternalSeekCurrent  (OG FUN_004a4790, 0x1e bytes) — seek relative to the
 // current position by `offset`; return the new position, or 0 on failure.
 int cFile::InternalSeekCurrent(int offset)
 {
-    unsigned long pos = SetFilePointer(hFile, offset, 0, 1 /*FILE_CURRENT*/);
-    return (pos != 0xffffffff) ? pos : 0;
+    int pos = PlatformSeekFile(hFile, offset, SEEK_FROM_HERE);
+    return (pos != -1) ? pos : 0;
 }
 
-// cFile::InternalSize  (OG FUN_004a4b40, 0x13 bytes) — GetFileSize; 0 on failure.
+// cFile::InternalSize  (OG FUN_004a4b40, 0x13 bytes) — 0 on failure.
 int cFile::InternalSize()
 {
-    unsigned long size = GetFileSize(hFile, 0);
-
-    if (size == 0xffffffff)
-        size = 0;
-    return size;
+    int size = PlatformFileSize(hFile);
+    return (size != -1) ? size : 0;
 }
 
-// cFile::InternalCloseFile  (OG FUN_004a4b60, 0x19 bytes) — CloseHandle if valid; reset to -1.
+// cFile::InternalCloseFile  (OG FUN_004a4b60, 0x19 bytes)
 void cFile::InternalCloseFile()
 {
-    if (hFile != (void *)0xffffffff)
-        CloseHandle(hFile);
-    hFile = (void *)0xffffffff;
+    PlatformCloseFile(hFile);
+    hFile = 0;
 }
 
-// FileExists_Internal  (OG FUN_004a4b80, 0x37 bytes) — FindFirstFileA/FindClose existence probe.
+// FileExists_Internal  (OG FUN_004a4b80, 0x37 bytes)
 // Free __cdecl function (PS2: FileExists_Internal(const char*)); called by cFileCat::FileExists.
 extern "C" int FileExists_Internal(const char *name)
 {
-    char findData[320];   // WIN32_FIND_DATAA (0x140 bytes)
-    void *h = FindFirstFileA(name, &findData);
-
-    if (h == (void *)0xffffffff)
-        return 0;
-    FindClose(h);
-    return 1;
+    return PlatformPathExists(name);
 }
 
 // cCompressedArchive::cCompressedArchive  (OG FUN_004a4820, 0xb3 bytes)

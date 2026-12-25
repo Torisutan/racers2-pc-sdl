@@ -10,6 +10,7 @@
 
 struct IDirectSound8;
 struct IDirectSoundBuffer;
+struct cPlatformFile;
 
 // 0x42f8 bytes (operator new at 0x004ee74b).
 class cCommentaryStream {
@@ -34,7 +35,7 @@ public:
     int                  m_clipSize;           // +0x0c
     IDirectSoundBuffer  *m_buffer;             // +0x10
     int                  m_decoding;           // +0x14  1 until the clip has been decoded to its end
-    HANDLE               m_file;               // +0x18
+    cPlatformFile       *m_file;               // +0x18
     int                  m_filePosition;       // +0x1c
     int                  m_finished;           // +0x20
     int                  m_unk24;              // +0x24
@@ -53,21 +54,19 @@ public:
 };
 LR2_CHECK(sizeof(cCommentaryStream) == 0x42f8);
 
-// One overlapped read of the commentary file. [inferred]
+// One read of the commentary file. The original could also have read in the background, but never did. [inferred]
 struct sAsyncRead {
     int        m_active;         // +0x00
-    int        m_overlapped;     // +0x04  0 = the read was finished when it started
-    HANDLE     m_file;           // +0x08
+    cPlatformFile *m_file;       // +0x08
     DWORD      m_size;           // +0x0c
     DWORD      m_bytesRead;      // +0x10
     void      *m_buffer;         // +0x14  where the read goes
     void      *m_dest;           // +0x18  where the caller wants it
-    OVERLAPPED m_overlap;        // +0x1c
 };
 const int MAX_ASYNC_READS = 32;
 extern sAsyncRead gAsyncReads[MAX_ASYNC_READS];                           // 0x006e4810
 
-int  StartAsyncRead(HANDLE file, int offset, void *dest, DWORD size);     // 0x004f25a0, -1 when it fails
+int  StartAsyncRead(cPlatformFile *file, int offset, void *dest, DWORD size);     // 0x004f25a0, -1 when it fails
 int  WaitForAsyncRead(int index, DWORD *bytesRead);                       // 0x004f2610
 int  GetNumAsyncReads();                                                  // 0x004f2690
 int  FindFinishedAsyncRead(int *index);                                   // 0x004f26b0

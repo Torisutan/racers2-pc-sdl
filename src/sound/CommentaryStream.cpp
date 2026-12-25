@@ -10,6 +10,7 @@
 #include <string.h>
 #include <math.h>
 #include "CommentaryStream.h"
+#include "PlatformFile.h"
 #include "SoundEngine.h"         // CopyBlock
 #include "DebugBreak.h"
 
@@ -30,8 +31,8 @@ cCommentaryStream::cCommentaryStream(const char *path, IDirectSound8 *device, in
     m_finished = 0;
     m_playing = 0;
     m_convSize = 4096;
-    m_file = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, 0);
-    if (m_file == INVALID_HANDLE_VALUE) {
+    m_file = PlatformOpenFile(path, FILE_MODE_READ);
+    if (m_file == 0) {
         DebugBreakpoint();
         return;
     }
@@ -69,7 +70,7 @@ cCommentaryStream::~cCommentaryStream()
 {
     Stop();
     m_buffer->Release();
-    CloseHandle(m_file);
+    PlatformCloseFile(m_file);
 }
 
 // Decodes the next piece into the buffer as soon as the play cursor has left it; silence after the end. (OG 0x004f2270)
@@ -134,7 +135,7 @@ void cCommentaryStream::Update()
 void cCommentaryStream::Play(int offset, int size)
 {
     if (size == -1) {
-        size = GetFileSize(m_file, 0);
+        size = PlatformFileSize(m_file);
         if (size == -1)
             DebugBreakpoint();
     }
@@ -142,7 +143,7 @@ void cCommentaryStream::Play(int offset, int size)
     m_finished = 0;
     m_startOffset = offset;
     m_clipSize = size;
-    SetFilePointer(m_file, offset, 0, FILE_BEGIN);
+    PlatformSeekFile(m_file, offset, SEEK_FROM_START);
     m_filePosition = offset;
     if (m_decoderOpen)
         CloseDecoder();
@@ -180,7 +181,7 @@ int cCommentaryStream::IsDecoding()
 }
 
 // OG 0x004f25a0
-int StartAsyncRead(HANDLE file, int offset, void *dest, DWORD size)
+int StartAsyncRead(cPlatformFile *file, int offset, void *dest, DWORD size)
 {
     for (int i = 0; i < MAX_ASYNC_READS; i++) {
         if (gAsyncReads[i].m_active == 0) {
@@ -188,12 +189,12 @@ int StartAsyncRead(HANDLE file, int offset, void *dest, DWORD size)
             read->m_file = file;
             read->m_size = size;
             read->m_dest = dest;
-            read->m_overlapped = 0;
             if (dest == 0)
                 read->m_dest = read->m_buffer;
             read->m_active = 1;
-            if (!ReadFile(file, read->m_buffer, size, &read->m_bytesRead, 0))
+            if (read->m_buffer == 0)      // always so: nothing sets it, see docs/BUGS.md
                 return -1;
+            read->m_bytesRead = PlatformReadFile(file, read->m_buffer, size);
             return i;
         }
     }
@@ -207,12 +208,6 @@ int WaitForAsyncRead(int index, DWORD *bytesRead)
     if (index < 0)
         return 0;
     sAsyncRead *read = &gAsyncReads[index];
-    if (read->m_overlapped == 1) {
-        if (!GetOverlappedResult(read->m_file, &read->m_overlap, &read->m_bytesRead, TRUE)) {
-            read->m_active = 0;
-            return 0;
-        }
-    }
     if (read->m_dest != read->m_buffer)
         CopyBlock(read->m_dest, read->m_buffer, read->m_bytesRead);
     *bytesRead = read->m_bytesRead;
@@ -237,13 +232,6 @@ int FindFinishedAsyncRead(int *index)
     for (int i = *index; i < MAX_ASYNC_READS; i++) {
         sAsyncRead *read = &gAsyncReads[i];
         if (read->m_active == 1) {
-            if (read->m_overlapped == 1) {
-                if (!GetOverlappedResult(read->m_file, &read->m_overlap, &read->m_bytesRead, FALSE)) {
-                    if (GetLastError() == ERROR_IO_PENDING)
-                        continue;
-                    read->m_bytesRead = 0;
-                }
-            }
             read->m_active = 0;
             *index = i;
             return 1;

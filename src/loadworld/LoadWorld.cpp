@@ -112,6 +112,7 @@ struct sConfigRecord {
 #include "Renderer.h"       // gpRenderer -- the detail level
 #pragma intrinsic(strcmp, memcpy)
 #include "WindowsInfo.h"
+#include "PlatformFile.h"
 
 // cApplication::~cApplication() [scalar deleting destructor]  (??_G, OG 0x0049a6b0, 0x20 bytes) --
 // slot 2 of the base vtable 0x00534a2c. Anchored by the SELF-VERIFYING vtable test: the vtable this
@@ -696,8 +697,7 @@ void cLegoRacer2Application::LoadConfigFile()
 
 // ===== cLegoRacer2Application::SaveConfigFile =======================================================
 
-// CreateDirectory (<windows.h>, dllimport -> CALL dword ptr [__imp__CreateDirectoryA] @0x0052f134) -- the
-// save path must exist before the file is opened for writing (unlike LoadConfigFile, which only reads).
+// The save path must exist before the file is opened for writing (unlike LoadConfigFile, which only reads).
 
 // The on-disk config header magic: a file-scope int laid out immediately before the display triple so a
 // single 16-byte Write emits {magic, width, height, bpp}. 0x00578760.
@@ -714,7 +714,7 @@ void cLegoRacer2Application::SaveConfigFile()
     gTheGameManager.GetLR2DirectoryPath(dir, 0);
     strcat(dir.path, "\\");
     strcat(dir.path, g_savedGamesDir);
-    CreateDirectory(dir.path, NULL);
+    PlatformCreateFolder(dir.path);
     strcat(dir.path, "\\");
     strcat(dir.path, g_configFileName);
 

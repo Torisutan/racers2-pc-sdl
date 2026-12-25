@@ -171,6 +171,7 @@ set(LR2_SOURCES
     src/dinput/DInput.cpp
     src/sound/SoundEngine.cpp
     src/network/Network.cpp
+    src/platform/sdl/File.cpp
     src/platform/sdl/Thread.cpp
     src/platform/sdl/Time.cpp
     src/timing/Timing.cpp

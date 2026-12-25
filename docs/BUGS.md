@@ -23,3 +23,5 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **A crash while the dinosaur world loads, seen once** (`/demo 2`, about 8 s after the start, with a second copy running): access
   violation in a string function of the C library, caller unknown. It may be the port's, the decomp's or the original's.
   The game now writes `crash.txt` with the call stack.
+- **The player for race commentary cannot read its file**: nothing sets the buffer its reads go to (`gAsyncReads` 0x006e4810). Nothing
+  starts it either (`cPS2SoundInterface::StreamingSFXInit` 0x004ee700), so it is not noticed.

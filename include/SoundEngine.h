@@ -61,8 +61,8 @@ public:
 
     static void WorkerThread(void *music);                                // 0x004f1320, 0x004f1340
 
-    HANDLE               m_file;               // +0x00
-    HANDLE               m_extraFile;          // +0x04  closed with the file, never opened here
+    struct cPlatformFile *m_file;              // +0x00
+    struct cPlatformFile *m_extraFile;         // +0x04  closed with the file, never opened here
     unsigned int         m_filePosition;       // +0x08
     WAVEFORMATEX         m_format;             // +0x0c  the `fmt ` chunk
     unsigned short       m_samplesPerBlock;    // +0x1e  MS-ADPCM extension

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "CommentaryStream.h"
+#include "PlatformFile.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "MathsConstants.h"     // TWOPI: this compiland's copy is 0x006e4808
@@ -27,7 +28,7 @@ void cStreamingMusic::WorkerThread(void *data)
 // OG 0x004f13e0
 cStreamingMusic::cStreamingMusic(const char *path, int loop, IDirectSound8 *device)
 {
-    m_file = INVALID_HANDLE_VALUE;
+    m_file = 0;
     m_extraFile = 0;
     m_ring = 0;
     m_extraFormatSize = 0;
@@ -68,8 +69,8 @@ int cStreamingMusic::OpenWaveFile(const char *path, int loop, IDirectSound8 *dev
     DWORD riffSize;
     DWORD chunkSize;
 
-    m_file = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, 0);
-    if (m_file == INVALID_HANDLE_VALUE)
+    m_file = PlatformOpenFile(path, FILE_MODE_READ);
+    if (m_file == 0)
         return 0;
     m_filePosition = 0;
     Read(&chunkId, sizeof(chunkId));
@@ -173,12 +174,12 @@ int cStreamingMusic::CloseWaveFile()
         m_extraFormat = 0;
     }
     if (m_extraFile) {
-        CloseHandle(m_extraFile);
+        PlatformCloseFile(m_extraFile);
         m_extraFile = 0;
     }
-    if (m_file != INVALID_HANDLE_VALUE) {
-        CloseHandle(m_file);
-        m_file = INVALID_HANDLE_VALUE;
+    if (m_file) {
+        PlatformCloseFile(m_file);
+        m_file = 0;
     }
     return 1;
 }
@@ -232,7 +233,7 @@ int cStreamingMusic::Rewind()
         m_ring->m_readPosition = 0;
         m_ring->m_samplesRead = 0;
         if (m_filePosition != m_dataOffset)
-            SetFilePointer(m_file, m_dataOffset, 0, FILE_BEGIN);
+            PlatformSeekFile(m_file, m_dataOffset, SEEK_FROM_START);
         return 1;
     }
     return 0;
@@ -477,19 +478,16 @@ int cStreamingMusic::ReadSamples(short *dest, int count)
 // OG 0x004f2070
 int cStreamingMusic::Read(void *dest, unsigned int size)
 {
-    DWORD bytesRead;
-    if (!ReadFile(m_file, dest, size, &bytesRead, 0))
+    if (PlatformReadFile(m_file, dest, size) != (int)size)
         return 0;
-    if (bytesRead != size)
-        return 0;
-    m_filePosition += bytesRead;
+    m_filePosition += size;
     return 1;
 }
 
 // OG 0x004f20c0
 void cStreamingMusic::Skip(int size)
 {
-    SetFilePointer(m_file, size, 0, FILE_CURRENT);
+    PlatformSeekFile(m_file, size, SEEK_FROM_HERE);
     m_filePosition += size;
 }
 
