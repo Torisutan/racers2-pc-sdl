@@ -15,6 +15,7 @@
 // then calls its virtual Initialise entry point.
 
 #include "MemorySystem.h"
+#include "PortableMaths.h"
 
 // Engine operator-new wrapper (tagged "Memory for New" heap alloc). OG FUN_004a4190.
 extern void *operator new(unsigned int size);
@@ -334,13 +335,13 @@ void cRenderer::MakeSphere(cRenderGroup *&group, int material, int texture, int 
         vertices->SetVertex(0);
         for (int ring = 0; ring <= rings; ring++) {
             float ringAngle = ring * ringStep;
-            float ringRadius = (float)sin(ringAngle) * radius;
+            float ringRadius = (float)Sin(ringAngle) * radius;
             for (int column = 0; column <= columns; column++) {
                 float columnAngle = column * columnStep;
                 Vector pos;
-                pos.x = (float)sin(columnAngle) * ringRadius;
-                pos.y = -((float)cos(ringAngle) * radius);
-                pos.z = -((float)cos(columnAngle) * ringRadius);
+                pos.x = (float)Sin(columnAngle) * ringRadius;
+                pos.y = -((float)Cos(ringAngle) * radius);
+                pos.z = -((float)Cos(columnAngle) * ringRadius);
                 vertices->SetVector(pos);
                 pos.Normalise();
                 vertices->SetNormal(pos);

@@ -2,6 +2,7 @@
 // PS2 oracle: Weapons Manager.cpp. See include/WeaponsManager.h. Backend: base.
 
 #include "WeaponsManager.h"
+#include "PortableMaths.h"
 #include "Renderer.h"     // cRenderer::UnloadTexture (0x4c0ee0) / UnloadMaterial (0x4c1050)
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
@@ -69,8 +70,8 @@ int cWeaponPickupBandRenderer::Update()
     m_shell.m_angles += m_shell.m_angleStep;
     m_shell.m_rotation.RotAnglesToMatrix(m_shell.m_angles);
     m_shell.m_colour = gpRenderer->ConvertHSVToBGR(m_shell.m_hue >> 16, 0x3ff, 0x3ff);
-    m_shell.m_brightness = (float)sin(m_shell.m_angles.y) * 0.25f + 0.75f;
-    m_band.m_brightness = (float)cos(m_shell.m_angles.y) * 0.25f + 0.75f;
+    m_shell.m_brightness = (float)Sin(m_shell.m_angles.y) * 0.25f + 0.75f;
+    m_band.m_brightness = (float)Cos(m_shell.m_angles.y) * 0.25f + 0.75f;
     return 1;
 }
 
@@ -665,12 +666,12 @@ void cWeaponPickupBandRenderer::Initialise()
         vertices->SetVertex(0);
         for (int i = 0; i < m_numSegments; i++) {
             Vector normal;
-            normal = Vector(-cosf(angle), 0.0f, sinf(angle));
-            vertices->SetVector(Vector(-cosf(angle) * 0.95f, 0.15f, sinf(angle) * 0.95f));
+            normal = Vector(-(float)Cos(angle), 0.0f, (float)Sin(angle));
+            vertices->SetVector(Vector(-(float)Cos(angle) * 0.95f, 0.15f, (float)Sin(angle) * 0.95f));
             vertices->SetNormal(normal);
             vertices->SetTextureCoord(0, cTextureUV(0.0f, v));
             vertices->SetNextVertex();
-            vertices->SetVector(Vector(-cosf(angle) * 0.95f, -0.15f, sinf(angle) * 0.95f));
+            vertices->SetVector(Vector(-(float)Cos(angle) * 0.95f, -0.15f, (float)Sin(angle) * 0.95f));
             vertices->SetNormal(normal);
             vertices->SetTextureCoord(0, cTextureUV(1.0f, v));
             vertices->SetNextVertex();

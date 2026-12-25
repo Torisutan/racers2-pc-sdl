@@ -1,6 +1,7 @@
 // Lego Car Bricks.cpp - cLegoCarBrick. PS2 twin Lego Car Bricks.cpp / cLegoCarBrick. Backend base.
 
 #include "LegoCarBricks.h"
+#include "PortableMaths.h"
 #include "ObjectControlInline.h"   // PS2 calls that constructor for DefaultBrick
 #include "RenderObject.h"
 #include "Maths.h"   // Vector (override fields are Vectors)
@@ -652,10 +653,10 @@ int cLegoCarBrick::UpdateObject(float dt)
         offset.y = (time * 1.5f);
         float degrees = time * 360.0f;
         float angle = degrees * (PI * (1.0f / 180.0f));
-        offset.x = time * ((float)cos(angle) * 1.3f);
-        offset.z = time * ((float)sin(angle) * 1.3f);
+        offset.x = time * ((float)Cos(angle) * 1.3f);
+        offset.z = time * ((float)Sin(angle) * 1.3f);
         float half = angle * time * 0.5f;
-        Quaternion spin(Vector(0.0f, (float)sin(half), 0.0f), (float)cos(half));
+        Quaternion spin(Vector(0.0f, (float)Sin(half), 0.0f), (float)Cos(half));
         position += offset;
         spin *= orientation;
         orientation = spin;

@@ -1,6 +1,7 @@
 // Weapon Nemesis.cpp — cWeaponNemesis. PS2 twin Weapon Nemesis.cpp / cWeaponNemesis. Backend base.
 
 #include "InitSoundEffect.h"   // sInitSoundEffect -- the four SFX group statics
+#include "PortableMaths.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "WeaponNemesis.h"
 #include "FileName.h"   // sDirectoryName (128-byte path value type) -- the four SFXFile statics
@@ -485,8 +486,8 @@ void cWeaponNemesis::Render()
             float height = (float)j;
             float sway = (float)(j + 1) * 0.2f * scale;
             float angle = height * 0.6f + m_f1b4;
-            WhorlCentreLevels[j].x = (float)cos(angle) * sway;
-            WhorlCentreLevels[j].z = (float)sin(angle) * sway;
+            WhorlCentreLevels[j].x = (float)Cos(angle) * sway;
+            WhorlCentreLevels[j].z = (float)Sin(angle) * sway;
             WhorlCentreLevels[j].y = height * m_f1a4 * 0.8f;
             WhorlCentreLevels[j] += centre;
         }
@@ -501,9 +502,9 @@ void cWeaponNemesis::Render()
             float wobble = m_f1bc;
             Vector *point = WhorlPoints[i];
             for (j = 0; j < 16; j++, point++) {
-                point->x = (float)cos(angle) * radius + middle.x;
-                point->y = (float)cos(wobble) * radius * 0.1f + middle.y;
-                point->z = (float)sin(angle) * radius + middle.z;
+                point->x = (float)Cos(angle) * radius + middle.x;
+                point->y = (float)Cos(wobble) * radius * 0.1f + middle.y;
+                point->z = (float)Sin(angle) * radius + middle.z;
                 angle += m_WhorlCircleAngle;
                 wobble += m_WhorlCircleAngle;
             }
@@ -516,9 +517,9 @@ void cWeaponNemesis::Render()
                 float toRadians = PI * (1.0f / 180.0f);
                 float step = toRadians * 15.0f;
                 for (j = 0; j < 7; j++) {
-                    point->x = (float)cos(angle) * radius * 1.1f + middle.x;
-                    point->y = (float)cos(wobble) * radius * 0.1f + middle.y;
-                    point->z = (float)sin(angle) * radius * 1.1f + middle.z;
+                    point->x = (float)Cos(angle) * radius * 1.1f + middle.x;
+                    point->y = (float)Cos(wobble) * radius * 0.1f + middle.y;
+                    point->z = (float)Sin(angle) * radius * 1.1f + middle.z;
                     point++;
                     *point = point[-1];
                     point->y += height;

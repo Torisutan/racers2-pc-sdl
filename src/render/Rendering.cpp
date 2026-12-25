@@ -43,6 +43,7 @@
 // ============================================================================================
 
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
+#include "PortableMaths.h"
 #include "StateHash.h"
 void SaveBackBuffer(const char *name);   // Screenshot.cpp
 #include "PlatformWindow.h"
@@ -87,8 +88,8 @@ D3DMATRIX gSphereMapTransform2 = {   // 0x0054ae70
 // [inferred] Cotangent of a half view angle; both projection scales go through it.
 inline float Cot(float angle)
 {
-    float c = (float)cos(angle);
-    float s = (float)sin(angle);
+    float c = (float)Cos(angle);
+    float s = (float)Sin(angle);
     return c / s;
 }
 
@@ -208,9 +209,9 @@ void cPS2Renderer::CreateBumpMapCoords(cRenderGroup &group)
         world.Set(1, 2, transforms.world._32);
         world.Set(2, 2, transforms.world._33);
         Vector light;
-        light.x = sinf(gBumpLightAngle);
+        light.x = (float)Sin(gBumpLightAngle);
         light.y = 1.0f;
-        light.z = cosf(gBumpLightAngle);
+        light.z = (float)Cos(gBumpLightAngle);
         light.Normalise();
         gBumpLightAngle += 0.02f;
         Vector normal;
@@ -257,9 +258,9 @@ void cPS2Renderer::CreateBumpMapCoords(cRenderGroup &group)
         float texelU = 1.0f / texture->m_width;
         float texelV = 1.0f / texture->m_height;
         Vector light;
-        light.x = sinf(gBumpMapLightAngle);
+        light.x = (float)Sin(gBumpMapLightAngle);
         light.y = 1.0f;
-        light.z = cosf(gBumpMapLightAngle);
+        light.z = (float)Cos(gBumpMapLightAngle);
         light.Normalise();
         gBumpMapLightAngle += 0.002f;
         light *= world;
@@ -1351,8 +1352,8 @@ void cPS2Renderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
     renderSetupCache.ApplyStage(blends, 0);
     if (*(int *)&overlay->angle != 0) {
         float angle = -overlay->angle;
-        float s = (float)sin(angle);
-        float c = (float)cos(angle);
+        float s = (float)Sin(angle);
+        float c = (float)Cos(angle);
         sPoint half = overlay->corner[1];
         half -= overlay->corner[0];
         half *= 0.5f;
@@ -2011,9 +2012,9 @@ void cPS2Renderer::ApplyMaterial(int index)
 // Matrix::RotAnglesToMatrix 0x004a4f60.
 void CreateRotation(const Vector &angles, D3DMATRIX *matrix)
 {
-    float sx = sinf(angles.x), cx = cosf(angles.x);
-    float sy = sinf(angles.y), cy = cosf(angles.y);
-    float sz = sinf(angles.z), cz = cosf(angles.z);
+    float sx = (float)Sin(angles.x), cx = (float)Cos(angles.x);
+    float sy = (float)Sin(angles.y), cy = (float)Cos(angles.y);
+    float sz = (float)Sin(angles.z), cz = (float)Cos(angles.z);
     float sysx = sy * sx;
     float sycx = sy * cx;
     matrix->_11 = cz * cy;

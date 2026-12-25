@@ -1,5 +1,6 @@
 // Weapon Pickups.cpp — cWeaponPickup. PS2 twin Weapon Pickups.cpp / cWeaponPickup. Backend base.
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
+#include "PortableMaths.h"
 #include "LegoBricks.h"   // cGeneralStatic::RealDtor 0x004a3db0 (the real base dtor body)
 
 #include "WeaponPickups.h"
@@ -268,9 +269,9 @@ void cWeaponPickup::UpdateFloatingBrick(float dt)
 
     m_bobPhase += dt;
     m_spin += dt;
-    pos.y += sinf(m_bobPhase * 3.0f) * 0.2f;
+    pos.y += (float)Sin(m_bobPhase * 3.0f) * 0.2f;
 
-    Quaternion q(Vector(0.0f, cosf(m_spin), 0.0f), sinf(m_spin));
+    Quaternion q(Vector(0.0f, (float)Cos(m_spin), 0.0f), (float)Sin(m_spin));
     m_spawn->SetPosition(pos);
     m_spawn->SetOrientation(q);
 }

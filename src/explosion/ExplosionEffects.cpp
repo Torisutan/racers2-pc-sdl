@@ -18,6 +18,7 @@
 // which is what a `src` on an unreconstructed row means. Nothing was moved and nothing was written.
 
 #include "SoundEffect.h"   // cSoundEffect::StartSound (slot 13) on m_sound
+#include "PortableMaths.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline; LR2.MAP lists a copy for Explosion Effects.cpp)
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
 #include "Explosion.h"
@@ -282,8 +283,6 @@ void cExplosionSmokingDebris::Shutdown()
 //
 
 
-#pragma intrinsic(sin)   // /Oi: bare `fsin` / `fcos`, no CRT call -- the body has ZERO libc calls
-#pragma intrinsic(cos)
 
 // [inferred] A draw from the race's own stream, always 0 while m_randomEnabled is clear (PS2 0x2edbc4..0x2edc34 and seven more).
 static inline float CriticalRand(cRandomWrapper *random, float range)
@@ -355,9 +354,9 @@ void cExplosionSmokingDebris::Initiate(const Vector &pos, cModel *model, float l
     float polar = CriticalRand(gRandom(), spread) + PI;
     Vector jitterVel(CriticalRand(gRandom(), jitter), CriticalRand(gRandom(), jitter), CriticalRand(gRandom(), jitter));
     Vector vel;
-    vel.x = sinf(azim) * sinf(polar) * scale;
-    vel.y = -(cosf(polar) * scale);
-    vel.z = cosf(azim) * sinf(polar) * scale;
+    vel.x = (float)Sin(azim) * (float)Sin(polar) * scale;
+    vel.y = -((float)Cos(polar) * scale);
+    vel.z = (float)Cos(azim) * (float)Sin(polar) * scale;
     vel += jitterVel;
     SetVel(GetDebrisObject(), vel);
 
@@ -455,9 +454,9 @@ void cExplosionBlastRing::Render()
     for (int i = 0; i < 25; i++, angle += angStep) {   // 25 angles x 2 radii = a CLOSED ring (v25 == v0)
         // PS2 0x2ecb20 renders the ring update as Vector += with a literal 0.0 y (pfVar2[1] = pfVar2[1] + 0.0):
         // the inline operator+= is what keeps the OG's y self-moves (mov esi,[eax-8] / mov [eax-8],esi).
-        float sn = sin(angle);
+        float sn = Sin(angle);
         *p = *centre; p++;
-        float cs = cos(angle);
+        float cs = Cos(angle);
         p[-1] += Vector(sn * m_radius, 0.0f, cs * m_radius);
         *p = *centre; p++;
         p[-1] += Vector(sn * outer, 0.0f, cs * outer);
@@ -637,7 +636,7 @@ void cExplosionHotFragments::RenderDirectly(void *)
     cBGRA tints[16];
     for (int i = 0; i < 16; i++) {
         tints[i] = m_colour;
-        float wave = (float)sin(phase) * 0.5f;
+        float wave = (float)Sin(phase) * 0.5f;
         tints[i] *= (wave + 0.5f) * shimmer + glow;
         phase = (PI + PI) * 0.0625f + phase;
     }
@@ -772,9 +771,9 @@ void cExplosionHotFragments::Initiate(const Vector &pos, float speed, float life
         float azim = NonCriticalRand(gRandom(), PI + PI);
         float polar = NonCriticalRand(gRandom(), PI + PI);
         Vector vel;
-        vel.x = speed * (sinf(azim) * sinf(polar));
-        vel.y = speed * -cosf(polar);
-        vel.z = speed * (sinf(polar) * cosf(azim));
+        vel.x = speed * ((float)Sin(azim) * (float)Sin(polar));
+        vel.y = speed * -(float)Cos(polar);
+        vel.z = speed * ((float)Sin(polar) * (float)Cos(azim));
         vel += offset;
         (*slot)->m_vel = vel;
         slot++;

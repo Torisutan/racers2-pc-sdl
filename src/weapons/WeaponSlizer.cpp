@@ -1,6 +1,7 @@
 // Weapon Slizer.cpp — cWeaponSlizer. PS2 twin Weapon Slizer.cpp / cWeaponSlizer. Backend base.
 
 #include "InitSoundEffect.h"   // sInitSoundEffect -- the four preload descriptors
+#include "PortableMaths.h"
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
 #include "WeaponSlizer.h"
 #include "LegoRacer.h"   // cLegoRacer::GetControlData (GetLaunchRotation)
@@ -729,7 +730,7 @@ int cWeaponSlizer::UpdateObject(float dt)
         m_v1b0.z += (m_sensorHit.z - m_v1b0.z) * dt * 10.0f;
         m_v1b0.Normalise();
 
-        Vector spin(sinf(m_spinAngle), 0.0f, cosf(m_spinAngle));
+        Vector spin((float)Sin(m_spinAngle), 0.0f, (float)Cos(m_spinAngle));
         Vector side;
         side.CrossProduct(m_v1b0, spin);
         side.Normalise();

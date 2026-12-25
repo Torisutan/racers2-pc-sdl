@@ -1,6 +1,7 @@
 // Walker Skeleton.cpp - cWalkerSkeleton. PS2 twin Walker Skeleton.cpp / cWalkerSkeleton. Backend base.
 
 #include "WalkerSkeleton.h"
+#include "PortableMaths.h"
 #include "AnimMaster.h"   // cAnimMaster::m_elems (ProcessFootsteps)
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
@@ -208,8 +209,8 @@ void cWalkerSkeleton::SteerWalkerSkeletonByAngle(float angle)
     angle *= cMobilePhysics::DeltaTime;
     Vector axis = m_unk2c4;
     angle *= 0.5f;
-    float c = (float)cos(angle);
-    angle = (float)sin(angle);
+    float c = (float)Cos(angle);
+    angle = (float)Sin(angle);
     axis *= angle;
     Quaternion q(axis, c);
     Matrix m;

@@ -5,6 +5,7 @@
 // (row-major); Quaternion = 4 floats.
 
 #include <math.h>    // sqrt -- VC6 /O2 emits the `fsqrt` intrinsic, matching the OG's bare fsqrt
+#include "PortableMaths.h"
 #include "Maths.h"   // Vector - spine type (was a local POD copy; the OG Vector has ctors)
 #include "MathsConstants.h"
 #include "FloatToInt.h"
@@ -395,9 +396,9 @@ float Quaternion::Normalise()
 Matrix *Matrix::RotAnglesToMatrix(const Vector &angles)
 {
     // The original keeps the sines of x and y in the FPU, not rounded to float; its products are rounded.
-    double sx = sin(angles.x), sy = sin(angles.y);
-    float cx = (float)cos(angles.x), cy = (float)cos(angles.y);
-    float sz = (float)sin(angles.z), cz = (float)cos(angles.z);
+    double sx = Sin(angles.x), sy = Sin(angles.y);
+    float cx = (float)Cos(angles.x), cy = (float)Cos(angles.y);
+    float sz = (float)Sin(angles.z), cz = (float)Cos(angles.z);
     float sysx = (float)(sy * sx);
     float sycx = (float)(sy * cx);
     m[0] = cz * cy;
@@ -509,7 +510,7 @@ void InitSineTable(float *table, int count)
     float step = 1.0f / count;
     for (int i = 0; i < count; i++) {
         float a = step * (i * PI);   // OG: fild i; fmul pi; fmul step -- this association order
-        table[i] = (float)sin(a + a);
+        table[i] = (float)Sin(a + a);
     }
 }
 
@@ -568,11 +569,11 @@ void RotVectorAroundAnAxis(Vector &v, const Vector &axis, float angle, unsigned 
     if (normalise)
         unit.Normalise();
     float half = angle * 0.5f;
-    double s = sin(half);   // not rounded to float in the original
+    double s = Sin(half);   // not rounded to float in the original
     unit.x = (float)(unit.x * s);
     unit.y = (float)(unit.y * s);
     unit.z = (float)(unit.z * s);
-    Quaternion q(unit, (float)cos(half));
+    Quaternion q(unit, (float)Cos(half));
     Matrix rotation;
     rotation = q;
     v *= rotation;

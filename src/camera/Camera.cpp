@@ -16,6 +16,7 @@
 void operator delete(void *p);                   // @0x004a41b0
 
 #include "Camera.h"   // cCamera spine (this TU owns the accessor/dtor bodies below)
+#include "PortableMaths.h"
 #include "Maths.h"    // Vector / Matrix / Quaternion — needed this high up for cCamera::Use's locals and
 #include "MathsConstants.h"
                       // for the renderer vtable view's SetViewTransform signature below
@@ -79,10 +80,10 @@ void cCamera::SetCameraActive()
     int width = m_viewRect.w;
     if (height >= width && _unk318 != 0) {
         m_proj1d4 = PI * m_fov * (1.0f / 180.0f);
-        m_proj1d0 = atanf((float)width / height * tanf(m_proj1d4 * 0.5f)) * 2.0f;
+        m_proj1d0 = (float)Atan((float)width / height * (float)Tan(m_proj1d4 * 0.5f)) * 2.0f;
     } else {
         m_proj1d0 = PI * m_fov * (1.0f / 180.0f);
-        m_proj1d4 = atanf((float)height / width * tanf(m_proj1d0 * 0.5f)) * 2.0f;
+        m_proj1d4 = (float)Atan((float)height / width * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
     }
     float halfAngleX = m_proj1d0 * 0.5f;
     float halfAngleY = m_proj1d4 * 0.5f;
@@ -92,10 +93,10 @@ void cCamera::SetCameraActive()
     cameraAxes = m_eyeQuat;
     int i;
     if (m_projMode != 0) {
-        m_cameraPlanes.SetNormal(1, Vector(cosf(halfAngleX), 0.0f, sinf(halfAngleX)));
-        m_cameraPlanes.SetNormal(2, Vector(-cosf(halfAngleX), 0.0f, sinf(halfAngleX)));
-        m_cameraPlanes.SetNormal(3, Vector(0.0f, cosf(halfAngleY), sinf(halfAngleY)));
-        m_cameraPlanes.SetNormal(4, Vector(0.0f, -cosf(halfAngleY), sinf(halfAngleY)));
+        m_cameraPlanes.SetNormal(1, Vector((float)Cos(halfAngleX), 0.0f, (float)Sin(halfAngleX)));
+        m_cameraPlanes.SetNormal(2, Vector(-(float)Cos(halfAngleX), 0.0f, (float)Sin(halfAngleX)));
+        m_cameraPlanes.SetNormal(3, Vector(0.0f, (float)Cos(halfAngleY), (float)Sin(halfAngleY)));
+        m_cameraPlanes.SetNormal(4, Vector(0.0f, -(float)Cos(halfAngleY), (float)Sin(halfAngleY)));
         for (i = 1; i < 5; i++)
             m_cameraPlanes.SetPoint(i, Vector(0.0f, 0.0f, 0.0f));
     } else {

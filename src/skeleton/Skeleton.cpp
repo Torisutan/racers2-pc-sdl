@@ -1,6 +1,7 @@
 // skeleton.cpp — cSkeleton. PS2 twin skeleton.cpp / cSkeleton. Backend base.
 
 #include "Skeleton.h"
+#include "PortableMaths.h"
 #include "SkinProcess.h"
 #include "PlatformSpecificAccelerator.h"
 #include "Maths.h"       // Vector (SetExternalForce)
@@ -161,7 +162,7 @@ void cSkeleton::HeadOverride(int on)
 // cSkeleton::SetHeadMaxViewAngle(float) (OG 0x004c2770, PAL 0x002202d0).
 void cSkeleton::SetHeadMaxViewAngle(float degrees)
 {
-    m_headMaxViewCos = cosf(PI * degrees / 180.0f);
+    m_headMaxViewCos = (float)Cos(PI * degrees / 180.0f);
 }
 
 // cSkeleton::SetSkeletonDisplayOff(int)  (OG 0x004c1e10, 0x5d bytes, 28 instructions; PS2

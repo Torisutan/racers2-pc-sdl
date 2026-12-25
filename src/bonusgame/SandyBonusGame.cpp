@@ -3,6 +3,7 @@
 // -1 sentinel at +0x204 (this ctor shape is what identifies it vs PS2 __ct__15cSandyBonusGameFv). Backend base.
 
 #include "SoundEffect.h"   // cSoundEffect -- the +0xe8 / +0xec emitters
+#include "PortableMaths.h"
 #include "BonusGames.h"
 #include "AnimMaster.h"
 #include "CollisionSystem.h"   // cCollisionSystem::EnableCollisions (MakeThePassengerStandUpAgain)
@@ -742,7 +743,7 @@ void cSandyBonusGame::UpdateMapHUDItems()
 
     GetMapDotPosition(pt, *racer->GetPosition());
     m = *racer->GetOrientation();
-    hud110->SetAngle((float)(atan2(m.m[2], -m.m[8]) - 0.5f * PI));
+    hud110->SetAngle((float)(Atan2(m.m[2], -m.m[8]) - 0.5f * PI));
     hud110->SetPosition(pt);
     hud110->SetVisibility(1);
 

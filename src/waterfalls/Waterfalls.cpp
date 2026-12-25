@@ -1,6 +1,7 @@
 // Waterfalls.cpp — cWaterFall / cSteamPoint object-registry factories. PS2 twin Waterfalls.cpp. Backend base.
 
 #include "Camera.h"   // gCurrentCamera @0x00679ef0 + cCamera::GetZOrder 0x004ba370
+#include "PortableMaths.h"
 #include "Application.h"   // cApplication::GetApp() @0x0049a760 -- the canonical static getter
 #include "Waterfalls.h"
 #include "ReverbArea.h"   // cObject::GetcObject 0x004a37f0 (the one shared declaration)
@@ -399,8 +400,8 @@ int cSteamPoint::UpdateObject(float dt)
                 float angle = NonCriticalRand(PI + PI, cRandomWrapper::GetRandomWrapper());
                 float distance = NonCriticalRand(m_init.m_size, cRandomWrapper::GetRandomWrapper());
                 p->m_tex = cTextureRect(m_texture, cTextureUV(0.0f, 0.0f), cTextureUV(1.0f, 1.0f));
-                pos.x += sinf(angle) * distance;
-                pos.z += cosf(angle) * distance;
+                pos.x += (float)Sin(angle) * distance;
+                pos.z += (float)Cos(angle) * distance;
                 p->m_pos = pos;
                 p->m_vel = m_emitVel;
                 p->SetTint(0);

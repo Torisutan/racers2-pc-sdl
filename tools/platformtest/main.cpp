@@ -10,8 +10,10 @@
 #include "PlatformFile.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
+#include "PortableMaths.h"
 
 static int failed;
+static const unsigned long long MATHS_SUM = 0x50096fd599385c2dull;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failed = 1; } } while (0)
 
 static void TestFiles()
@@ -154,12 +156,41 @@ static void TestTime()
     printf("20 calls every 10 ms took %u ms\n", time);
 }
 
+// Every bit of the results has to be the same on every system. That they are the original's is for tools/mathtest.
+static void TestMaths()
+{
+    unsigned int seed = 0x9e3779b9u;
+    unsigned long long sum = 14695981039346656037ull;
+    for (int i = 0; i < 200000; i++) {
+        float in[2];
+        for (int j = 0; j < 2; j++) {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            unsigned int bits = (seed & 0x807fffffu) | ((127 - 20 + (seed >> 23) % 40) << 23);      // 2^-20 to 2^20
+            memcpy(&in[j], &bits, 4);
+        }
+        float part = in[1];
+        while (part > 1.0f || part < -1.0f)
+            part *= 0.5f;
+        double out[6] = { Sin(in[0]), Cos(in[0]), Tan(in[0]), Atan(in[0]), Atan2(in[0], in[1]), Acos(part) };
+        for (int j = 0; j < 6; j++) {
+            unsigned long long bits;
+            memcpy(&bits, &out[j], 8);
+            sum = (sum ^ bits) * 1099511628211ull;
+        }
+    }
+    printf("maths: %016llx\n", sum);
+    CHECK(sum == MATHS_SUM);
+}
+
 int main()
 {
     TestFiles();
     TestIni();
     TestThreads();
     TestTime();
+    TestMaths();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");
     return failed;
 }

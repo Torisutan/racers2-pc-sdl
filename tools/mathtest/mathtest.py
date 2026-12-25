@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SOURCES = ["src/maths/Maths.cpp", "src/maths/Bezier.cpp", "src/maths/IntSqrt.cpp", "src/collision/CollisionPhysics.cpp"]
-PORT_SOURCES = SOURCES + ["src/platform/FPUControl.cpp"]
+PORT_SOURCES = SOURCES + ["src/maths/PortableMaths.cpp", "src/platform/FPUControl.cpp"]
 
 
 def run(cmd, cwd, env=None):

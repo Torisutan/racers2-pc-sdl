@@ -2,6 +2,7 @@
 // PS2 oracle: Car Builder Manager.cpp. See include/CarBuilderManager.h. Backend: base.
 
 #include "CarBuilderManager.h"
+#include "PortableMaths.h"
 #include "LegoCar.h"   // gLegoWheelModelFileNames (0x0056d998, Lego Car.cpp)
 #include "MathsConstants.h"
 #include "Lighting.h"   // cLight::SwitchLight 0x004bed30 plus cAmbientLight/cDirectionalLight::SetLightInfo (all PS2-attested)
@@ -988,7 +989,7 @@ void cCarBuilderManager::UpdateCameras(float dt)
     at += lookAt;
     m_cameras[0]->PointAtThereFromHere(eye, at, TopDownCameraUpDir);
 
-    Vector circle(((float)cos(m_orbitAngle) * 30.0f), 0.0f, ((float)sin(m_orbitAngle) * 30.0f));
+    Vector circle(((float)Cos(m_orbitAngle) * 30.0f), 0.0f, ((float)Sin(m_orbitAngle) * 30.0f));
     circle.x += ThreeDCameraCircleCentre.x;
     circle.y += ThreeDCameraCircleCentre.y;
     circle.z += ThreeDCameraCircleCentre.z;

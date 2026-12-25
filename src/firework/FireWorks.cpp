@@ -6,6 +6,7 @@
 // slot layout only (its own methods live elsewhere in this .obj). Backend base.
 
 #include "FireWorks.h"  // cFireWorkManager (promoted 10.12.2026 so EffectsManager/GameControl reach it)
+#include "PortableMaths.h"
 #include "Maths.h"      // Vector -- SetNextTrailParticle takes the spawn position BY VALUE (3 pushed dwords)
 #include "Overlay.h"    // cBGRA -- the trail colour is built BYTE-WISE in a 4-byte local, then stored as one dword
 #include "Random.h"
@@ -424,13 +425,13 @@ int cFireWork::Update()
             cBGRA colour = m_colour;
             for (i = 0; i < 16; i++) {
                 float ringAngle = i * slice;
-                float ringSin = sinf(ringAngle);
+                float ringSin = (float)Sin(ringAngle);
                 gRandom()->GetNonCriticalRandInt();
                 for (int spoke = 0; spoke < 32; spoke++) {
                     if ((spoke & 1) == (i & 1)) {
                         float life = gRandom()->GetNonCriticalRandFloat(2.0f);
                         float angle = spoke * segment;
-                        Vector direction(sinf(angle) * ringSin, -cosf(ringAngle), -cosf(angle) * ringSin);
+                        Vector direction((float)Sin(angle) * ringSin, -(float)Cos(ringAngle), -(float)Cos(angle) * ringSin);
                         direction.Normalise();
                         direction *= 1.0f;
                         (*p)->m_tint = colour;

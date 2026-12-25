@@ -9,6 +9,7 @@
 // so they are __thiscall members even though neither body ever touches `this`.
 
 #include "GameControl.h"
+#include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "RaceStartConstants.h"
 #include "MaterialAnimators.h"   // sShieldLink + ShieldLinks / NumShieldLinks / NumTankTrackLinks
@@ -140,7 +141,6 @@ void cGameManager::RemoveFromTankTrackAnimator(cRenderObject *obj)
 #include <math.h>          // sin / sqrt (the real CRT header, not a hand declaration)
 #include "FloatToInt.h"    // FloatToInt (TankTrackMaterialAnimator)
 #include "MobilePhysics.h" // cMobilePhysics::m_vel / GetRotationMat (TankTrackMaterialAnimator)
-#pragma intrinsic(sin)          // the OG has NO call at any of the three sine sites -- bare `fsin`
 #pragma intrinsic(strcmp)       // and the name compare is the inline 2-bytes-at-a-time walk
 #include "Models.h"         // cModel / cDetailLevel (PortalMaterialAnimator)
 #include "RenderObject.h"
@@ -170,7 +170,7 @@ int CrystalMaterialAnimator(cMaterial *material, int mode)
         Rotation.z += 0.004f;
         RotationMatrix.RotAnglesToMatrix(Rotation);
         Intensity += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 8);
-        float s = (float)sin(Intensity);
+        float s = (float)Sin(Intensity);
         float a = s * 0.15f + 0.45f;
         material->props.m_colour0 = sColour(a, a, a, a);
         s *= 0.5f;
@@ -207,7 +207,7 @@ int CrystalMaterialAnimator2(cMaterial *material, int mode)
         Rotation.z += 0.004f;
         RotationMatrix.RotAnglesToMatrix(Rotation);
         Intensity += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 16);
-        float s = (float)sin(Intensity);
+        float s = (float)Sin(Intensity);
         float a = s * 0.15f + 0.45f;
         material->props.m_colour0 = sColour(a, a, a, a);
         s *= 0.3f;
@@ -312,7 +312,7 @@ int ShaftsMaterialAnimator(cMaterial *material, int mode)
                 Scale = 0.25f * random->GetNonCriticalRandFloat();
             }
         }
-        float s = (float)sin(Angle);
+        float s = (float)Sin(Angle);
         float e = s * Scale + 0.5f;
         Emissive = sColour(e, e, 0.0f, 0.0f);
     }
@@ -443,14 +443,14 @@ int PortalMaterialAnimator(cMaterial *material, int mode)
         Intensity += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 8);
         XAngle += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 10);
         YAngle += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 14);
-        float s = sinf(0.5f * Intensity);
+        float s = (float)Sin(0.5f * Intensity);
         s *= 0.5f;
         s += 0.5f;
         Scale = s;
         Scale = 0.1f + 0.8f * Scale;
-        XOffset = (1.0f - Scale) * (0.5f * sinf(XAngle));
-        YOffset = (1.0f - Scale) * (0.5f * sinf(YAngle));
-        material->props.m_unknown44 = 0.4f + 0.2f * sinf(Intensity);
+        XOffset = (1.0f - Scale) * (0.5f * (float)Sin(XAngle));
+        YOffset = (1.0f - Scale) * (0.5f * (float)Sin(YAngle));
+        material->props.m_unknown44 = 0.4f + 0.2f * (float)Sin(Intensity);
     } else if (mode == 2) {
         material->props.m_colour0 = sColour(0.0f, 0.0f, 0.0f, 0.0f);
         material->props.m_colour10 = sColour(0.0f, 0.0f, 0.0f, 0.0f);

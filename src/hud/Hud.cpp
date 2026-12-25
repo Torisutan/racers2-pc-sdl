@@ -8,6 +8,7 @@
 // the destructor pair is reconstructed here so far.
 
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
+#include "PortableMaths.h"
 #include "RenderObject.h"
 #include "Models.h"
 #include "RenderGroup.h"
@@ -660,8 +661,8 @@ void cHUD::StartHUD(cLegoRacer *racer)
         m_arrow->ShowInCameraOnly(m_camera);
     m_shownSpeed = 0.0f;
     m_speedHold = 1.0f;
-    m_screenScaleX = 0.5f / (float)tan(m_camera->m_proj1d0 * 0.5f);
-    m_screenScaleY = 0.5f / (float)tan(m_camera->m_proj1d4 * 0.5f);
+    m_screenScaleX = 0.5f / (float)Tan(m_camera->m_proj1d0 * 0.5f);
+    m_screenScaleY = 0.5f / (float)Tan(m_camera->m_proj1d4 * 0.5f);
     m_mode = 0;
     m_stateTime = 0.0f;
     m_rage = ownerRacer->GetRage();
@@ -1775,7 +1776,7 @@ void cHUD::UpdateCPArrow(float dt)
     orientation.LinearInterpolatation(old, orientation, 0.9f);
     if (bobbing) {
         m_arrowTime += dt * CPArrowBobSpeed;
-        Vector offset(0.0f, 0.0f, (float)sin(m_arrowTime) * bobSize);
+        Vector offset(0.0f, 0.0f, (float)Sin(m_arrowTime) * bobSize);
         Matrix rotation;
         rotation = orientation;
         offset *= rotation;

@@ -1,6 +1,7 @@
 // Golden Brick.cpp - cGoldenBrick. PS2 twin Golden Brick.cpp / cGoldenBrick. Backend base.
 
 #include "GoldenBrick.h"
+#include "PortableMaths.h"
 #include "CollisionSystem.h"   // cCollisionInfo
 #include "Models.h"
 #include <math.h>
@@ -206,8 +207,8 @@ int cGoldenBrick::UpdateObject(float dt)
                 float azimuth = random->a1.rand() * range;
                 random = cRandomWrapper::GetRandomWrapper();
                 float elevation = random->GetNonCriticalRandFloat(PI + PI);
-                float s = sinf(elevation);
-                Vector offset((sinf(azimuth) * s) * 1.5f, cosf(elevation) * -1.5f, (cosf(azimuth) * s) * 1.5f);
+                float s = (float)Sin(elevation);
+                Vector offset(((float)Sin(azimuth) * s) * 1.5f, (float)Cos(elevation) * -1.5f, ((float)Cos(azimuth) * s) * 1.5f);
                 offset += *GetPosition();
                 p->m_f38 = 0.25f;
                 p->m_f3c = 0.25f;
@@ -295,7 +296,7 @@ void cGoldenBrick::Render()
         for (int i = 0; i < 6; i++) {
             Vector pos = centre;
             pos += offset;
-            pos.y += (float)sin(bob) * BrickBobHeight;
+            pos.y += (float)Sin(bob) * BrickBobHeight;
             Quaternion orientation = ring;
             orientation *= m_shardSpin;
             RenderShard(pos, orientation, m_models[i & 1]);
@@ -378,9 +379,9 @@ void cGoldenBrick::CalculateRotationQuat(Quaternion &quat, const Vector &axis, f
     Vector v = axis;
     angle *= 0.5f;
     v.Normalise();
-    float s = (float)sin(angle);
+    float s = (float)Sin(angle);
     v.x *= s;
     v.y *= s;
     v.z *= s;
-    quat = Quaternion(v, (float)cos(angle));
+    quat = Quaternion(v, (float)Cos(angle));
 }

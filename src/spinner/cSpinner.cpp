@@ -1,6 +1,7 @@
 // cSpinner.cpp — cSpinner object-registry factory. PS2 twin cSpinner.cpp. Backend base.
 
 #include "Spinner.h"
+#include "PortableMaths.h"
 #include <math.h>
 #include "Maths.h"          // Vector / Quaternion + their Normalise (0x004a4c80 / 0x004a5310)
 #include "MobilePhysics.h"  // cAtomPhysics::PhysicsDeltaTime @0x005790d0 [NAME ATTESTED]
@@ -56,12 +57,12 @@ void cSpinner::CalculateRotationQuat()
     m_axis.Normalise();
 
     float h = m_angle * 0.5f;
-    float s = (float)sin(h);
+    float s = (float)Sin(h);
     Vector v = m_axis;
     v.x = v.x * s;
     v.y = v.y * s;
     v.z = v.z * s;
-    m_rotation = Quaternion(v, (float)cos(h));
+    m_rotation = Quaternion(v, (float)Cos(h));
     m_rotation.Normalise();
 }
 

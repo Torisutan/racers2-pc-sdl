@@ -2,6 +2,7 @@
 // oracle map + field layout. Backend base. The manager (Bonus Games Common.cpp) drives these via ProcessPickup.
 
 #include "BonusGamePickups.h"
+#include "PortableMaths.h"
 #include "WeaponsManager.h"   // g_weaponsManager @0x005544a4 -- Render's draw receiver
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 #include "MathsConstants.h"
@@ -288,7 +289,6 @@ void cBonusPickup::InitialiseObject()
 // into its own local reproduces it exactly. Likewise `ang + ang`, not `* 2.0f`: VC6 reassociates the
 // flat product and folds PI * 2.0f into a single pooled constant, losing the OG's `fadd st0,st0`.
 #include <math.h>
-#pragma intrinsic(sin)
 
 // 0x005781f0 = 1.0f / 0.75f, produced by the dynamic initializer at 0x00495ac0 (thunk 0x00495ab0) and
 // read only here -- two references in the entire binary. [LOCAL NAMES -- no oracle symbols; the two
@@ -328,7 +328,7 @@ void cBonusPickup::StateActive(float dt)
     Vector bobPos = pos;
     float rate = g_bpInvBobPeriod * PI;
     float ang = rate * m_bobPhase;
-    bobPos.y = (float)sin(ang + ang) * g_bpBobHeight + bobPos.y;
+    bobPos.y = (float)Sin(ang + ang) * g_bpBobHeight + bobPos.y;
     m_spawn->SetPosition(bobPos);
 }
 
@@ -392,7 +392,7 @@ void cBonusPickup::StateInAir(float dt)
     Vector pos = spawnPos;
     Vector vel = spawnVel;
     vel *= t;
-    vel.y += (float)sin(t * PI) * g_bpAirHeight;
+    vel.y += (float)Sin(t * PI) * g_bpAirHeight;
     pos += vel;
 
     m_spawn->SetPosition(pos);

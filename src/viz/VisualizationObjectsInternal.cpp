@@ -10,6 +10,7 @@
 // PC entry shared by the two SetBuffer methods.
 
 #include "VisualizationObjectsInternal.h"
+#include "PortableMaths.h"
 #include "DebugHandling.h"   // Fatal
 #include <math.h>            // sin / cos
 #include <string.h>          // memcpy
@@ -93,7 +94,7 @@ int VizConeGeneric(Vector *v, int &numVerts, unsigned short *indices, int &numIn
     numIndices = 0;
     float angle = 0.0f;
     for (numVerts = 0; numVerts < 8; numVerts++) {
-        v[numVerts] = Vector((float)cos(angle), 0.0f, (float)sin(angle));
+        v[numVerts] = Vector((float)Cos(angle), 0.0f, (float)Sin(angle));
         angle += PI * 0.25f;
     }
     if (numVerts + 2 > 10)
@@ -126,10 +127,10 @@ int VizSphereGeneric(Vector *v, int &numVerts, unsigned short *indices, int &num
     numIndices = 0;
     for (i = 0; i <= 8; i++) {
         float lat = i * latStep;
-        float r = (float)sin(lat);
+        float r = (float)Sin(lat);
         for (j = 0; j < 16; j++) {
             float lon = j * lonStep;
-            v[numVerts] = Vector((float)sin(lon) * r, (float)-cos(lat), (float)-cos(lon) * r);
+            v[numVerts] = Vector((float)Sin(lon) * r, (float)-Cos(lat), (float)-Cos(lon) * r);
             numVerts++;
             if (numVerts > 144)
                 Fatal("Wrong Number Of Vertices.");
@@ -209,7 +210,7 @@ int VizCylinderGeneric(Vector *v, int &numVerts, unsigned short *indices, int &n
     float angle = 0.0f;
     int i;
     for (numVerts = 0; numVerts < 16; numVerts++) {
-        v[numVerts] = Vector((float)cos(angle), 0.0f, (float)sin(angle));
+        v[numVerts] = Vector((float)Cos(angle), 0.0f, (float)Sin(angle));
         v[numVerts + 16] = v[numVerts];
         v[numVerts + 16] += Vector(0.0f, 1.0f, 0.0f);
         angle += PI * 0.125f;

@@ -1,6 +1,7 @@
 // Car Smoke.cpp — cEffectCarSmoke. PS2 twin Car Smoke.cpp / cEffectCarSmoke. Backend base.
 
 #include "CarSmoke.h"
+#include "PortableMaths.h"
 #include "GameControl.h"     // gTheGameManager.m_effectsMgr
 #include "EffectsManager.h"  // cEffectsManager::wind
 #include "Random.h"
@@ -156,8 +157,8 @@ void cEffectCarSmoke::MakeSmokeCloud(Vector &pos)
     float step = (PI + PI) * (1.0f / 64.0f);
     for (int i = 0; i < 64; i++) {
         Vector p = pos;
-        p.x += (float)sin(angle) * 3.0f;
-        p.z += (float)cos(angle) * 3.0f;
+        p.x += (float)Sin(angle) * 3.0f;
+        p.z += (float)Cos(angle) * 3.0f;
         StartSmokeParticle(p, 0.0f, 0x7f7f7f7f);
         angle += step;
     }

@@ -1,6 +1,7 @@
 // Waveforms.cpp — cWaveForm and its six shape subclasses. PS2 twin Waveforms.cpp. Backend base.
 
 #include <math.h>   // sin -- VC6 /O2 implies /Oi, so this inlines to the OG bare fsin (precedent
+#include "PortableMaths.h"
                     // src/weapons/WeaponStealth.cpp:3)
 #include "Waveforms.h"
 #include "MathsConstants.h"
@@ -39,7 +40,7 @@ cWaveForm *cWaveForm::Factory(const sInitWaveForm &init)
 // (t + f14) * twoPi -- writing it as f14 + t * twoPi changes the FLD/FADD order and diverges first.
 float cWaveFormSin::PhaseEvaluate(float phase)
 {
-    return (float)sin((phase + f14) * TWOPI) * f08 + f04;
+    return (float)Sin((phase + f14) * TWOPI) * f08 + f04;
 }
 
 // cWaveFormSaw::PhaseEvaluate(float)  (OG 0x0047b0d0, 0x18 bytes; PS2 0x0035D380, size 0x34) --
@@ -93,7 +94,7 @@ float cWaveFormSin::Evaluate(float t)
     f14 = t * f10 + f0c;
     int i = FloatToInt(f14 - 0.5f);
     f14 = f14 - (float)i;
-    return (float)sin(f14 * TWOPI) * f08 + f04;
+    return (float)Sin(f14 * TWOPI) * f08 + f04;
 }
 
 // cWaveFormSaw::Evaluate(float)  (OG 0x0047b090, 0x3c; PS2 0x0035D2C0) -- tail = Saw::PhaseEvaluate shape.
@@ -160,7 +161,7 @@ float cWaveFormNoise::Evaluate(float t)
     f14 = t * f10 + f0c;
     int i = FloatToInt(f14 - 0.5f);
     f14 = f14 - (float)i;
-    float v = (float)sin(f14 * TWOPI) * f08 + f04;
+    float v = (float)Sin(f14 * TWOPI) * f08 + f04;
     return cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat() * v;
 }
 
@@ -169,6 +170,6 @@ float cWaveFormNoise::Evaluate(float t)
 // state(+0x10) = state * mult(+0) + inc(+4); bits = (state & mask(+0xc)) | bias(+8) -> float in [1,2).
 float cWaveFormNoise::PhaseEvaluate(float phase)
 {
-    float v = (float)sin((phase + f14) * TWOPI) * f08 + f04;
+    float v = (float)Sin((phase + f14) * TWOPI) * f08 + f04;
     return v * cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat();
 }

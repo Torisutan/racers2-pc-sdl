@@ -1,6 +1,7 @@
 // Lightning.cpp — the segmented lightning effect and its object factory.
 
 #include "Lightning.h"
+#include "PortableMaths.h"
 #include "Camera.h"        // gCurrentCamera -> m_cullingPlanes (cCullingPlanes)
 #include "Particles.h"     // gParticleManager.FreeParticle (0x4bd590)
 #include "Renderer.h"      // cRenderer::UnloadTexture (0x4c0ee0) / UnloadMaterial (0x4c1050)
@@ -459,7 +460,7 @@ int cLightningThread::Update()
     waveOffset.y = 0.0f;
     waveOffset.z = 0.0f;
     for (int n = 0; n < init->pointCount; n++) {
-        float scale = sinf(wave) * SineLut(angle >> 16);
+        float scale = (float)Sin(wave) * SineLut(angle >> 16);
         angle += angleStep;
         wave += phaseStep;
         offset.x = (interpolated[n].x + waveOffset.x) * scale;

@@ -1,6 +1,7 @@
 // Weapon Icespikes.cpp — cWeaponIcespikes. PS2 twin Weapon Icespikes.cpp / cWeaponIcespikes. Backend base.
 
 #include "WeaponIcespikes.h"
+#include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
 
@@ -40,9 +41,6 @@ void cWeaponIcespikes::DeactivateWeapon()
 }
 
 #include "Random.h"   // cRandomWrapper::GetRandomWrapper 0x004b99b0
-
-extern "C" float sinf(float);
-extern "C" float cosf(float);
 
 // One signed random draw in [-k, +k], with the RNG's enable flag (+0x48) short-circuiting to zero.
 // Written as ONE inline helper on purpose: the OG calls an out-of-line copy (0x0043bcb0) at three sites and
@@ -329,8 +327,8 @@ void cWeaponIcespikes::ShatterSpike()
         shard->m_velocity.y = Spread(m_ShardVelMax, 2.0f);
         shard->m_velocity.z = Spread(m_ShardVelMax, 1.0f);
         float a = Spread(m_ShardMaxRot, 1.0f);
-        shard->m_spinSin = sinf(a);
-        shard->m_spinCos = cosf(a);
+        shard->m_spinSin = (float)Sin(a);
+        shard->m_spinCos = (float)Cos(a);
     }
 }
 
@@ -437,12 +435,12 @@ void cWeaponIcespikes::InitialiseObject()
             float angle = 0.0f;
             Vector *shape = m_ShardPositions[0];
             for (int j = 0; j < 16; j++, shape += 4) {
-                left.x = (float)cos(angle) * m_ShardBaseRadius;
-                right.x = (float)cos(angle + step) * m_ShardBaseRadius;
-                left.z = (float)sin(angle) * m_ShardBaseRadius;
-                right.z = (float)sin(angle + step) * m_ShardBaseRadius;
-                middle.x = (float)cos(angle + step * 0.5f) * (m_ShardBaseRadius * 0.5f);
-                middle.z = (float)sin(angle + step * 0.5f) * (m_ShardBaseRadius * 0.5f);
+                left.x = (float)Cos(angle) * m_ShardBaseRadius;
+                right.x = (float)Cos(angle + step) * m_ShardBaseRadius;
+                left.z = (float)Sin(angle) * m_ShardBaseRadius;
+                right.z = (float)Sin(angle + step) * m_ShardBaseRadius;
+                middle.x = (float)Cos(angle + step * 0.5f) * (m_ShardBaseRadius * 0.5f);
+                middle.z = (float)Sin(angle + step * 0.5f) * (m_ShardBaseRadius * 0.5f);
                 shape[0] = top;
                 shape[1] = left;
                 shape[2] = right;

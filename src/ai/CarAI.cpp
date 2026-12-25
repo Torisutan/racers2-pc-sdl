@@ -1,6 +1,7 @@
 // Car AI.cpp - cCarAIObject. PS2 twin Car AI.cpp / cCarAIObject. Backend base.
 
 #include "CarAI.h"
+#include "PortableMaths.h"
 #include "AISystem.h"   // cAISupervisor::FindWhereIAm (cross-TU call target)
 #include "Maths.h"      // Vector, Quaternion::CreateLineOfSightOri
 #include "Random.h"     // cRandomWrapper::GetRandomWrapper (UseNemesis inlines its LCG)
@@ -46,7 +47,7 @@ static const int PerceptPriority[6] = { 2, 5, 3, 4, 6, 0 };   // 0x005320b8
 float g_aiPerceptRangeSq56f7c8 = LaneBlockDistance * LaneBlockDistance;   // 0x0056f7c8
 
 // A target counts as straight ahead within 20 degrees.
-static const float PickupMaxDotP = (float)cos(20.0f * (PI * (1.0f / 180.0f)));   // 0x0056f7dc
+static const float PickupMaxDotP = (float)Cos(20.0f * (PI * (1.0f / 180.0f)));   // 0x0056f7dc
 
 // The object-registry entry of cCarAIObject; pCarAIObj points here.
 cRegisterCarAIObject RegisterCarAIObject;   // 0x0056f7e0 [inferred name]

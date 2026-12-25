@@ -7,6 +7,7 @@
 // minimal vtable-emitter (documented floor).
 
 #include "BonusVortex.h"
+#include "PortableMaths.h"
 #include "StoryControl.h"   // g_storyMgr @0x00554484 -- IsBonusVortexActive 0x004112b0
 #include "Random.h"         // cRandomWrapper::GetRandomWrapper 0x004b99b0 (stream a1 @+0x14)
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
@@ -141,8 +142,8 @@ void cBonusVortex::Render()
         float height = (float)level;
         float sway = (float)(level + 1) * 0.2f;
         float angle = height * 0.6f + m_spinA;
-        centres[level].x = (float)cos(angle) * sway;
-        centres[level].z = (float)sin(angle) * sway;
+        centres[level].x = (float)Cos(angle) * sway;
+        centres[level].z = (float)Sin(angle) * sway;
         centres[level].y = height * m_scale * 0.8f;
         centres[level] += centre;
     }
@@ -157,9 +158,9 @@ void cBonusVortex::Render()
         float wobble = m_spinC;
         Vector *point = rings[i];
         for (j = 0; j < 16; j++, point++) {
-            point->x = (float)cos(angle) * radius + middle.x;
-            point->y = (float)cos(wobble) * radius * 0.1f + middle.y;
-            point->z = (float)sin(angle) * radius + middle.z;
+            point->x = (float)Cos(angle) * radius + middle.x;
+            point->y = (float)Cos(wobble) * radius * 0.1f + middle.y;
+            point->z = (float)Sin(angle) * radius + middle.z;
             angle += VortexPointAngle;
             wobble += VortexPointAngle;
         }
@@ -172,9 +173,9 @@ void cBonusVortex::Render()
             float toRadians = PI * (1.0f / 180.0f);
             float step = toRadians * 15.0f;
             for (j = 0; j < 7; j++) {
-                point->x = (float)cos(angle) * radius * 1.1f + middle.x;
-                point->y = (float)cos(wobble) * radius * 0.1f + middle.y;
-                point->z = (float)sin(angle) * radius * 1.1f + middle.z;
+                point->x = (float)Cos(angle) * radius * 1.1f + middle.x;
+                point->y = (float)Cos(wobble) * radius * 0.1f + middle.y;
+                point->z = (float)Sin(angle) * radius * 1.1f + middle.z;
                 point++;
                 *point = point[-1];
                 point->y += height;

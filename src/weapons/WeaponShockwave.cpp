@@ -1,6 +1,7 @@
 // Weapon Shockwave.cpp — cWeaponShockwave. PS2 twin Weapon Shockwave.cpp / cWeaponShockwave. Backend base.
 
 #include "WeaponShockwave.h"
+#include "PortableMaths.h"
 #include "Maths.h"    // Vector — the per-vertex position handed to the vertex buffer
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
@@ -501,9 +502,9 @@ void cShockwaveParticles::Initialise(float buildTime, float totalTime)
         float theta = NonCriticalRand(gRandom(), PI + PI);
         float phi = NonCriticalRand(gRandom(), PI + PI);
         float radius = NonCriticalRand(gRandom(), 5.0f) + 10.0f;
-        offset.x = radius * sinf(phi) * sinf(theta);
-        offset.y = radius * -cosf(phi);
-        offset.z = radius * sinf(phi) * cosf(theta);
+        offset.x = radius * (float)Sin(phi) * (float)Sin(theta);
+        offset.y = radius * -(float)Cos(phi);
+        offset.z = radius * (float)Sin(phi) * (float)Cos(theta);
         CloudOffset(p) = offset;
         p->SetTint(0xffff8000u);
         p->SetSize(0.25f, 0.25f);

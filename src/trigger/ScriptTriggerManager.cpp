@@ -2,6 +2,7 @@
 // Backend base.
 
 #include "ScriptTriggerManager.h"
+#include "PortableMaths.h"
 #include "InitCObject.h"      // sInitCObject
 #include "InitSoundEffect.h"  // sInitSoundEffect
 #include "MathsConstants.h"
@@ -130,7 +131,6 @@ void cTriggerManager::ShutDownObject()
 }
 
 #include <math.h>
-#pragma intrinsic(sin)
 #include "Point.h"     // sPoint -- the 8-byte {float x, y} pair cOverlay::SetPosition takes
 
 // PI is the shared header constant, not a literal. Its copy 0x005331e4 lives in THIS TU's own .rdata, immediately before the
@@ -173,7 +173,7 @@ int cTriggerManager::UpdateObject(float dt)
         float s = dt + m_rippleClock;
         m_rippleClock = s;
 
-        float t = (float)sin(s * PI * 0.25f) * 0.05f;
+        float t = (float)Sin(s * PI * 0.25f) * 0.05f;
         int   b = *(int *)&t & 0x7fffffff;              // |t|, done on the bits
 
         float a = *(float *)&b + m_ripplePhase;

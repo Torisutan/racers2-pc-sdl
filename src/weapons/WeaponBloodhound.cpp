@@ -1,6 +1,7 @@
 // Weapon Bloodhound.cpp — cWeaponBloodhound. PS2 twin Weapon Bloodhound.cpp / cWeaponBloodhound. Backend base.
 
 #include <math.h>
+#include "PortableMaths.h"
 #include "WeaponBloodhound.h"
 #include "LegoRacer.h"   // cLegoRacer::GetEdgeControlData (0x44a520) + IsStealthy (0x44b0a0)
 #include "CheckPoint.h"   // cCheckPointObjectInfo::m_i3c (race position)
@@ -346,9 +347,9 @@ cWeaponBloodhound::cWeaponBloodhound(sInitLegoWeapon *init) : cLegoWeapon(init)
 {
     m_kind = 3;
     float degree = PI * (1.0f / 180.0f);
-    m_BestAngleDot = (float)cos(degree * 4.0f);
+    m_BestAngleDot = (float)Cos(degree * 4.0f);
     m_BestAngleRemainder = (float)sqrt(1.0f - m_BestAngleDot * m_BestAngleDot);
-    m_FastAngleDot = (float)cos(degree * 8.0f);
+    m_FastAngleDot = (float)Cos(degree * 8.0f);
     m_FastAngleRemainder = (float)sqrt(1.0f - m_FastAngleDot * m_FastAngleDot);
 }
 
@@ -622,7 +623,7 @@ void cWeaponBloodhound::InitialiseObject()
     float step = (PI + PI) * (1.0f / 8.0f);
     int i;
     for (i = 0; i < 8; i++) {
-        m_burstCos[i] = m_burstCos[i + 8] = (float)cos(angle) * 0.28f;
+        m_burstCos[i] = m_burstCos[i + 8] = (float)Cos(angle) * 0.28f;
         angle += step;
     }
 

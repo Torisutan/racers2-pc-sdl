@@ -6,6 +6,17 @@
 #include <string.h>
 #include <float.h>
 #include "Maths.h"
+#if _MSC_VER < 1300      /* the original: instructions of the FPU, as in the game */
+#pragma intrinsic(sin, cos, tan, atan, atan2, acos)
+#define Sin sin
+#define Cos cos
+#define Tan tan
+#define Atan atan
+#define Atan2 atan2
+#define Acos acos
+#else
+#include "PortableMaths.h"
+#endif
 
 float Factorial(int n);
 void GetBezierPoint(const Vector *points, int count, float t, Vector &out);
@@ -118,6 +129,16 @@ TEST(BezierPoint) { Vector p[8], r; int n = 2 + Next() % 5; for (int i = 0; i < 
 TEST(DisplacementRatio) { float a = F(), b = F(), x, y; a = Positive(a); b = Positive(b); CalculateDisplacementRatio(a, b, x, y); W(x); W(y); }
 TEST(DisplacementAmount) { W(ComputeDisplacementAmount(F())); }
 
+/* The game keeps some of these as double; the FPU then has 64 bits, so only the float is compared. */
+static float Angle() { return kind == 2 && (Next() & 1) ? (int)(Next() % 65 - 32) * 0.78539816339744830962f : F(); }
+TEST(Sin_) { W((float)Sin(Angle())); }
+TEST(Cos_) { W((float)Cos(Angle())); }
+TEST(Tan_) { W((float)Tan(Angle())); }
+TEST(Atan_) { W((float)Atan(F())); }
+/* For y = -0 the library of Visual C++ 6 gives 0 instead of -0. The game subtracts from every result, so the sign is dropped. */
+TEST(Atan2_) { float y = F(), x = F(); W((float)Atan2(y, x) + 0.0f); }
+TEST(Acos_) { float x = Unit(); if (Next() & 1) x = -x; W((float)Acos(x)); }
+
 #define T(name) { #name, name }
 static const struct { const char *name; void (*test)(); } tests[] = {
     T(Vector_LinearInterpolation), T(Vector_Normalise),
@@ -128,7 +149,7 @@ static const struct { const char *name; void (*test)(); } tests[] = {
     T(Matrix_TransposedDiagMatMul), T(Matrix_Transpose), T(Matrix_RotAnglesToMatrix), T(Matrix_Invert),
     T(Matrix_CreateSkewSymTransSquared), T(Matrix_add), T(Matrix_Determinant), T(Matrix_CreateReorientationMatrix),
     T(RotVector), T(RotVectorUnit), T(SineTable), T(Power2_), T(IntSqrt_), T(Factorial_), T(BezierPoint),
-    T(DisplacementRatio), T(DisplacementAmount)
+    T(DisplacementRatio), T(DisplacementAmount), T(Sin_), T(Cos_), T(Tan_), T(Atan_), T(Atan2_), T(Acos_)
 };
 
 /* mathtest FILE COUNT: COUNT calls of each function for each kind of value. */

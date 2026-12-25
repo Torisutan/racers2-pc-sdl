@@ -1,6 +1,7 @@
 // Weapon Stealth.cpp — cWeaponStealth. PS2 twin Weapon Stealth.cpp / cWeaponStealth. Backend base.
 
 #include <math.h>   // sin -- VC6 /O2 implies /Oi, so this inlines to the OG's bare `fsin`
+#include "PortableMaths.h"
 #include "WeaponStealth.h"
 #include "LegoRacer.h"    // cLegoRacer::m_f70 / m_i80 / m_flags (the bound racer @+0x190)
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
@@ -50,7 +51,7 @@ cWeaponStealth::cWeaponStealth(sInitLegoWeapon *init) : cLegoWeapon(init)
 // operands into 64-bit `dc` forms.
 float cWeaponStealth::CalcFadeValue(float a, float b, float t)
 {
-    return (float)sin((t - 0.5f) * 3.1415927f) * ((b - a) * 0.5f) + (a + b) * 0.5f;
+    return (float)Sin((t - 0.5f) * 3.1415927f) * ((b - a) * 0.5f) + (a + b) * 0.5f;
 }
 
 // cWeaponStealth::~cWeaponStealth()  (OG 0x0048dbd0, 0x12 bytes) — restore both vtables (primary

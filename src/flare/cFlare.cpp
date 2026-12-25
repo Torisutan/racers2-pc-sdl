@@ -1,6 +1,7 @@
 // cFlare.cpp — cFlare (lens-flare game object). PS2 twin cFlare.cpp / cFlare. Backend base.
 
 #include "FloatToInt.h"   // FloatToInt__Ff (the OG fistp + EBP frame)
+#include "PortableMaths.h"
 #include "cFlare.h"
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 #include "MathsConstants.h"
@@ -111,7 +112,6 @@ struct cFlareReleaser { void Release(void *flare); };   // 0x004bd590 (= cPartic
 
 // Named constants of this file: retail keeps each at an address of its own, plain numbers are shared. Names [inferred].
 static const float g_pt1_531104 = 0.1f;   // 0x00531104
-#pragma intrinsic(cos, sin)
 
                               // by the reciprocal -- the two builds fold this constant in opposite
                               // directions from each other.
@@ -161,8 +161,8 @@ void cFlareCircle::InitialiseObject()
         float a = 0.0f;
         for (int i = 0; i < m_count; i++) {
                 init.pos = cfg->centre;
-                init.pos.x += cosf(a) * cfg->radius;
-                init.pos.z += sinf(a) * cfg->radius;
+                init.pos.x += (float)Cos(a) * cfg->radius;
+                init.pos.z += (float)Sin(a) * cfg->radius;
                 cEffectFlares *fx = gTheGameManager.m_effectsMgr->flares;
                 m_handles[i] = fx->StartFlare(init);
                 a += step;

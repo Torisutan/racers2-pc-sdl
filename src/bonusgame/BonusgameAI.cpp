@@ -13,6 +13,7 @@
 // Bonusgame AI.cpp's .obj.
 
 #include "BonusAIObject.h"
+#include "PortableMaths.h"
 #include "GameData.h"       // gpRaceData @0x0053e3c0 -- racer array at +0x28
 #include "Maths.h"          // Vector
 #include "MathsConstants.h"
@@ -228,7 +229,7 @@ void cBonusAIObject::DecideWhereToGo(float dt)
         angle = 1.0f;
     else if (angle < -1.0f)
         angle = -1.0f;
-    angle = (float)acos(angle) / (90.0f * (PI * (1.0f / 180.0f)));
+    angle = (float)Acos(angle) / (90.0f * (PI * (1.0f / 180.0f)));
 
     m = m_mobile->GetRotationMat();
     m->GetColumn(0, axis);

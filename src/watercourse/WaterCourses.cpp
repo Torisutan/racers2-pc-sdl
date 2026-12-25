@@ -1,6 +1,7 @@
 // Water Courses.cpp — cWaterCourse object-registry factory. PS2 twin Water Courses.cpp. Backend base.
 
 #include "WaterCourses.h"
+#include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "PrimitiveBuffer.h"
 
@@ -441,11 +442,11 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
             for (int column = 0; column < m_size; column++) {
                 cTextureUV waved = uv0;
                 float frequency = WaveFrequencies[column & 3] * (1.0f / 65536.0f);
-                waved.u = (float)sin(frequency * ((m_size - 1) * grid + row)) * scale + uv0.u;
+                waved.u = (float)Sin(frequency * ((m_size - 1) * grid + row)) * scale + uv0.u;
                 m_vertexBuffer->SetTextureCoord(0, waved);
                 waved = uv1;
                 frequency = WaveFrequencies[(column + 1) & 3] * (1.0f / 65536.0f);
-                waved.u = (float)sin(frequency * ((m_size - 1) * grid + row)) * scale + uv1.u;
+                waved.u = (float)Sin(frequency * ((m_size - 1) * grid + row)) * scale + uv1.u;
                 m_vertexBuffer->SetTextureCoord(1, waved);
                 m_vertexBuffer->SetNextVertex();
                 uv0.u += step.u;

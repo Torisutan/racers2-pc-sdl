@@ -2,6 +2,7 @@
 // See include/MenuItems.h for layout/anchors. Backend: base.
 
 #include "MenuItems.h"
+#include "PortableMaths.h"
 #include "MouseControl.h"     // cMouseControl hit-tests + SetCursorActive — cYesNo/cMenuItem mouse methods
 #include "EdgeControlData.h"  // sEdgeControlData (cMenuItem::UpdateArrows analog/analogEdge masks)
 #include "MathsConstants.h"
@@ -22,8 +23,6 @@
 // wants `d9 e1` inline on the value already in ST(0).
 #include <math.h>
 #pragma intrinsic(fabs)
-// sin/cos as intrinsics -- cDial::SetDotPosition wants the inline `fsin` / `fcos` opcodes.
-#pragma intrinsic(sin, cos)
 
 #include "SoundInterface.h"
 #include "Menu.h"   // NiceRedColour / NiceBlueColour
@@ -571,8 +570,8 @@ void cDial::SetDotPosition()
     sPoint p;
     // Offset first, centre added after (PS2 order): the OG stores the bare x offset, computes the cos
     // term, then reloads x to add the centre.
-    p.x = (float)sin(a) * DialOverlayPositions[1].y * 0.75f;
-    p.y = (float)cos(a) * DialOverlayPositions[1].y;
+    p.x = (float)Sin(a) * DialOverlayPositions[1].y * 0.75f;
+    p.y = (float)Cos(a) * DialOverlayPositions[1].y;
     p.x += m_centre.x;
     p.y += m_centre.y;
     m_overlay[1]->SetPosition(p);

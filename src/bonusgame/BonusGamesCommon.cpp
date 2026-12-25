@@ -3,6 +3,7 @@
 // Backend base.
 
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
+#include "PortableMaths.h"
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
 #include "CmdLine.h"
 #include "BonusGames.h"
@@ -873,7 +874,7 @@ void cBonusGameManager::UpdateMapHUDItems()
 
     GetMapDotPosition(pt, *racer->GetPosition());
     m = *racer->GetOrientation();
-    hud110->SetAngle((float)(atan2(m.m[2], -m.m[8]) - PI * 0.5f));
+    hud110->SetAngle((float)(Atan2(m.m[2], -m.m[8]) - PI * 0.5f));
     hud110->SetPosition(pt);
     hud110->SetVisibility(1);
 

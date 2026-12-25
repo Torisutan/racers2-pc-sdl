@@ -1,6 +1,7 @@
 // Weapon ThunderBall.cpp — cWeaponThunderBall. PS2 twin Weapon ThunderBall.cpp / cWeaponThunderBall. Backend base.
 
 #include "WeaponThunderBall.h"
+#include "PortableMaths.h"
 #include "LegoRacer.h"   // cLegoRacer::m_mobile (+0x1e8)
 #include "MathsConstants.h"
 #include "Random.h"
@@ -264,15 +265,15 @@ void cWeaponThunderBall::GenerateVertices(float radius, int mode)
         if (mode == 0) {
             float v = 0.0f;
             for (stack = 0; stack <= m_YComplexity; stack++) {
-                float ring = (float)sin(stack * m_GV_DeltaY) * radius;
+                float ring = (float)Sin(stack * m_GV_DeltaY) * radius;
                 float down = (float)stack;
                 float u = 0.0f;
                 for (slice = 0; slice <= m_XComplexity; slice++) {
                     float angle = slice * m_GV_Delta;
                     Vector position;
-                    position.x = (float)sin(angle) * ring;
-                    position.y = -(float)cos(down * m_GV_DeltaY) * radius;
-                    position.z = -((float)cos(angle) * ring);
+                    position.x = (float)Sin(angle) * ring;
+                    position.y = -(float)Cos(down * m_GV_DeltaY) * radius;
+                    position.z = -((float)Cos(angle) * ring);
                     vertices->SetVector(position);
                     position.Normalise();
                     vertices->SetNormal(position);

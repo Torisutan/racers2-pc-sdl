@@ -1,6 +1,7 @@
 // Wheel.cpp — cWheel. PS2 twin Wheel.cpp / cWheel. Backend base.
 
 #include "Wheel.h"
+#include "PortableMaths.h"
 #include "Car.h"
 #include "MathsConstants.h"
 
@@ -220,18 +221,18 @@ void cWheel::GetWheelDirection(Quaternion &direction, int relative)
         if (m_i238 & 0x50)
             steer += PI;
         steer *= 0.5f;
-        Vector axis(0.0f, (float)sin(steer), 0.0f);
-        direction = Quaternion(axis, (float)cos(steer));
+        Vector axis(0.0f, (float)Sin(steer), 0.0f);
+        direction = Quaternion(axis, (float)Cos(steer));
         return;
     }
 
     steer *= 0.5f;
-    float s = (float)sin(steer);
+    float s = (float)Sin(steer);
     Matrix *rotation = car->MobilePhysics()->GetRotationMat();
     Vector axis;
     rotation->GetColumn(1, axis);
     axis *= s;
-    direction = Quaternion(axis, (float)cos(steer));
+    direction = Quaternion(axis, (float)Cos(steer));
 }
 
 // PC 0x004cd3e0, PAL 0x002229c0. Advance the spring travel, steer, and wheel spin.
@@ -282,7 +283,7 @@ void cWheel::MoveTheWheel(float length, float roadTorque)
     m_relPos = offset;
 
     angle *= 0.5f;
-    Quaternion roll(Vector((float)sin(angle), 0.0f, 0.0f), (float)cos(angle));
+    Quaternion roll(Vector((float)Sin(angle), 0.0f, 0.0f), (float)Cos(angle));
     Quaternion direction;
     GetWheelDirection(direction, 1);
     direction *= roll;

@@ -2,6 +2,7 @@
 // PS2 oracle: Builder Common.cpp. See include/BuilderCommon.h for layout/anchors. Backend: base.
 
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
+#include "PortableMaths.h"
 #include "BuilderCommon.h"
 #include "Maths.h"        // Quaternion + the extern const PI (CalculateRotationQuat)
 #include "RenderObject.h"   // cRenderObject::m_model (Destroy)
@@ -800,7 +801,6 @@ void cScrollingMenu::EndBuild()
 // PI is an EXTERN CONST, which is exactly why the OG computes 2*PI as a RUNTIME `PI + PI` instead of
 // folding it -- the same reason Maths.h records for scPartitioner.cpp's `gTwoPi = PI + PI`.
 #include <math.h>
-#pragma intrinsic(sin, cos)
 
 void cScrollingMenu::CalculateRotationQuat(Quaternion &out, int deg)
 {
@@ -808,11 +808,11 @@ void cScrollingMenu::CalculateRotationQuat(Quaternion &out, int deg)
     Vector v(0.0f, 1.0f, 0.0f);
     float angle = (float)(deg % 360) / 360.0f;
     angle = angle * (2.0f * PI) * 0.5f;
-    float s = (float)sin(angle);
+    float s = (float)Sin(angle);
     v.x *= s;
     v.y *= s;
     v.z *= s;
-    out = Quaternion(v, (float)cos(angle));
+    out = Quaternion(v, (float)Cos(angle));
 }
 
 // cScrollingMenu::Update(float)  (OG 0x00461de0, 0x315; PS2 Update__14cScrollingMenuFf 0x274c40)
@@ -1401,7 +1401,7 @@ void cScrollingMenu::DoMoveUp()
         in = (NormalIconSize + VerticalIconGap) * ASPECT_RATIO * fade;
         out = (1.0f - fade) * (NormalIconSize + VerticalIconGap) * ASPECT_RATIO;
     } else {
-        fade = (float)sin(t * PI * (1.0f / 0.65f)) * 0.03f;
+        fade = (float)Sin(t * PI * (1.0f / 0.65f)) * 0.03f;
         in = -fade;
         out = (NormalIconSize + VerticalIconGap) * ASPECT_RATIO + fade;
     }
@@ -1422,7 +1422,7 @@ void cScrollingMenu::DoMoveDown()
         in = (NormalIconSize + VerticalIconGap) * ASPECT_RATIO * fade;
         out = (1.0f - fade) * (NormalIconSize + VerticalIconGap) * ASPECT_RATIO;
     } else {
-        fade = (float)sin(t * PI * (1.0f / 0.65f)) * 0.03f;
+        fade = (float)Sin(t * PI * (1.0f / 0.65f)) * 0.03f;
         in = -fade;
         out = (NormalIconSize + VerticalIconGap) * ASPECT_RATIO + fade;
     }

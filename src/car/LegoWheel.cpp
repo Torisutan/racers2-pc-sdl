@@ -1,4 +1,5 @@
 #include "LegoTerrain.h"
+#include "PortableMaths.h"
 // Lego Wheel.cpp - cLegoWheel. PS2 twin Lego Wheel.cpp / cLegoWheel. Backend base.
 
 #include "LegoWheel.h"
@@ -61,7 +62,7 @@ void cLegoWheel::MoveTheWheel(float length, float roadTorque)
     m_relPos = offset;
 
     angle *= 0.5f;
-    Quaternion roll(Vector((float)sin(angle), 0.0f, 0.0f), (float)cos(angle));
+    Quaternion roll(Vector((float)Sin(angle), 0.0f, 0.0f), (float)Cos(angle));
     Quaternion direction;
     GetWheelDirection(direction, 1);
     direction *= roll;

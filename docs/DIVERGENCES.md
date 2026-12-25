@@ -46,8 +46,8 @@ The aim is the same result bit for bit; `tools/retailtest` and `tools/mathtest` 
 | What | Difference | Affects the race |
 |---|---|---|
 | 0 and -0, kinds of NaN | Not told apart by the tests | no case known |
-| Very large and very small numbers | The FPU keeps a larger range between two steps than a float has. Seen in `Quaternion_CreateReorientationQuat` and `Matrix_CreateReorientationMatrix` (59 and 67 of 20000 extreme values, none of the ordinary ones) | no case known |
-| `sin`, `cos` and so on | From the compiler's library instead of the FPU. The same after rounding to float in all tests; to be replaced by own functions | no case known |
+| Very large and very small numbers | The FPU keeps a larger range between two steps than a float has. Seen in `Quaternion_CreateReorientationQuat` and `Matrix_CreateReorientationMatrix` (59 and 67 of 20000 extreme values, none of the ordinary ones) and once in 200000 in `Matrix_Invert` | no case known |
+| `sin`, `cos`, `tan`, `atan`, `atan2`, `acos` | Own functions (`src/maths/PortableMaths.cpp`) instead of the FPU, with the same result on every system. The same as the FPU after rounding to float in 800000 calls of each (`tools/mathtest`); where the original goes on with the unrounded value (`RotAnglesToMatrix`, `RotVectorAroundAnAxis`), its end results are compared. `atan2(-0, x)` is -0 instead of 0, which no caller can notice | no case known |
 | Triangle number of a contact | Not always set in either version, never read, left out of the test | no |
 
 Not tested against retail: everything the tests do not name, among them AI, weapons, placing bricks (0x0043eb90) and building

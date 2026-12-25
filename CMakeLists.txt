@@ -35,12 +35,18 @@ if(MSVC)
     target_compile_options(racers2_settings INTERFACE /MP /permissive /Zc:forScope- /Zc:strictStrings- /Zc:wchar_t-
         /fp:precise /arch:SSE2 /W1 /Zi)
     target_link_options(racers2 PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /MAP)
+else()
+    # The same results as on Windows: no a * b + c in one operation, on 32-bit x86 no FPU.
+    add_compile_options(-ffp-contract=off)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "86" AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        add_compile_options(-msse2 -mfpmath=sse)
+    endif()
 endif()
 target_link_libraries(racers2 PRIVATE racers2_settings)
 
 # Tests include/Platform*.h without the game.
 add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
-    src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp)
+    src/maths/PortableMaths.cpp src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp)
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
 

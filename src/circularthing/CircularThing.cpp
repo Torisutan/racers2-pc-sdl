@@ -2,6 +2,7 @@
 // Circular Thing.cpp / cCircularThing. Backend base. See include/CircularThing.h for the layout.
 
 #include "CircularThing.h"
+#include "PortableMaths.h"
 #include <string.h>
 #include <math.h>
 #include "OverlayTextures.h"   // cOverlayTextureManager::m_tex -- the icon texture records
@@ -303,15 +304,15 @@ void cCircularThing::CalcIconPos(float angle, sPoint &outPos, float &outScale)
 
     float a = angle;
     a += g_ctPhase55e63c;
-    float u = (float)sin(a - PI * 0.5f);
-    float v = -((float)sin(a) * IconCircleSquash);
+    float u = (float)Sin(a - PI * 0.5f);
+    float v = -((float)Sin(a) * IconCircleSquash);
 
     outPos.x = (CircularThingYAxis.x * v + CircularThingXAxis.x * u) * IconCircleRadius;
     outPos.y = (CircularThingYAxis.y * v + CircularThingXAxis.y * u) * IconCircleRadius;
     outPos += CircularThingPos;
     outPos += CircularThingCentreOffset;
 
-    float w = (float)sin(angle + PI * 0.5f);
+    float w = (float)Sin(angle + PI * 0.5f);
     outScale = (w > 0.0f ? FrontIconScale : BackIconScale) * w + 1.0f;
 }
 

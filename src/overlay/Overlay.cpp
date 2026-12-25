@@ -6,6 +6,7 @@
 // LR2.MAP + behavior; class anchor is behavioral (no PC string), so [MEDIUM] on the class, HIGH per-method.
 
 #include "FloatToInt.h"
+#include "PortableMaths.h"
 #include "Fonts.h"   // cFont -- CANONICAL (oracle name, Fonts.cpp). Was duplicated here as a local
 #include "MathsConstants.h"
                     // `struct cFont { char pad[0x24]; }`; only +0x18/+0x20 are read, and always by raw
@@ -17,7 +18,6 @@
 #include "Camera.h"       // gCurrentCamera @0x00679ef0 (RenderOverlay reads its camera type / m_affectsWorld)
 #include "TextureBlends.h"// cTextureBlends (RenderOverlay builds one on the stack)
 #include <math.h>
-#pragma intrinsic(sin)   // /Oi: a bare `fsin` with no CRT call -- the OG body has zero libc calls
 
 // cOverlay — sibling sprite widget in Overlay.cpp. Fields: clip min @+0x14/+0x18, clip max @+0x1c/+0x20,
 // colour @+0x2c (alpha @+0x2f), texture page @+0x30, angle @+0x44, layer @+0x54. Correlated by PS2 order
@@ -894,7 +894,7 @@ void cTextString::Render(cTextureBlends &blends)
     overlay.clip[0] = props.clip[0];
     overlay.clip[1] = props.clip[1];
     if (IsStyleSet(*this, 0x40)) // pulse the alpha
-        colour.a = (unsigned char)FloatToInt(sinf(PI * animTime * 3.0f) * 95.0f + 160.0f);
+        colour.a = (unsigned char)FloatToInt((float)Sin(PI * animTime * 3.0f) * 95.0f + 160.0f);
     overlay.i44 = 7;
 
     unsigned short ch;
@@ -914,7 +914,7 @@ void cTextString::Render(cTextureBlends &blends)
             overlay.colour = colour;
             overlay.corner[0] = cursor;
             if (IsStyleSet(*this, 0x20)) {
-                float jitter = sinf(animTime * props.charPeriod + (index << 2)) * 0.01f;
+                float jitter = (float)Sin(animTime * props.charPeriod + (index << 2)) * 0.01f;
                 if (scaling)
                     jitter *= scaleY;
                 overlay.corner[0].y += jitter;

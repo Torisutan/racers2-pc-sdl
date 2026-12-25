@@ -294,6 +294,7 @@ set(LR2_SOURCES
     src/collision/ScAABBtreeAABBoxIntersection.cpp
     src/collision/ScAABBtreeRayIntersection.cpp
     src/collision/ScTriangle.cpp
+    src/maths/PortableMaths.cpp
     src/maths/Bezier.cpp
     src/collision/ScDebugOutput.cpp
     src/dinput/DInputFormats.cpp

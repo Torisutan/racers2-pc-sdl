@@ -1,6 +1,7 @@
 // Boulder Spitter.cpp — cBoulderSpitter object-registry factory. PS2 twin Boulder Spitter.cpp. Backend base.
 
 #include "BoulderSpitter.h"
+#include "PortableMaths.h"
 #include "GameControl.h"
 #include "EffectsManager.h"
 #include "Explosion.h"
@@ -89,8 +90,8 @@ int cBoulderSpitter::UpdateObject(float dt)
         float angle = CriticalRandFloat(PI + PI, cRandomWrapper::GetRandomWrapper());
         float radius = CriticalRandFloat(m_init.m_unk50[0], cRandomWrapper::GetRandomWrapper());
         Vector pos = m_init.m_direction;
-        pos.x += radius * (float)sin(angle);
-        pos.z += radius * (float)cos(angle);
+        pos.x += radius * (float)Sin(angle);
+        pos.z += radius * (float)Cos(angle);
         gTheGameManager.m_effectsMgr->explosion->InitiateVolanicBoulder(pos, m_init.m_unk50[1], m_init.m_unk50[2], m_model);
     }
     return 0;

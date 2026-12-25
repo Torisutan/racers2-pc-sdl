@@ -1,6 +1,7 @@
 // Shooting Stars.cpp — cShootingStars sky effect. PS2 twin Shooting Stars.cpp. Backend base.
 
 #include "ShootingStars.h"
+#include "PortableMaths.h"
 #include "Camera.h"
 #include "MathsConstants.h"
 
@@ -251,8 +252,8 @@ int cShootingStars::UpdateObject(float dt)
         freeStar->speed = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(speed * 0.75f, speed);
         float angle = NonCriticalRand(PI + PI, gRandom());
         float distance = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(1536.0f) + 3072.0f;
-        freeStar->start.x = (float)sin(angle) * distance;
-        freeStar->start.z = (float)cos(angle) * distance;
+        freeStar->start.x = (float)Sin(angle) * distance;
+        freeStar->start.z = (float)Cos(angle) * distance;
         freeStar->start.y = 1536.0f;
         freeStar->end = freeStar->start;
     }

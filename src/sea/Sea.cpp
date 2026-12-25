@@ -1,6 +1,7 @@
 // Sea.cpp - cSea and its object-registry factory.
 
 #include <math.h>
+#include "PortableMaths.h"
 #include "Sea.h"
 #include "MobilePhysics.h"   // cAtomPhysics::Physics30FPSRatio and Maths.h PI
 #include "MathsConstants.h"
@@ -125,9 +126,9 @@ int cSea::UpdateObject(float)
     if (wavePhase > 2.0f * PI)
         wavePhase -= 2.0f * PI;
 
-    sinAmp = initData.waveAmplitude * sinf(wavePhase);
-    m_uvOffset.u = 0.075f * sinf(wavePhase);
-    m_uvOffset.v = 0.15f * sinf(wavePhase + 1.0f);
+    sinAmp = initData.waveAmplitude * (float)Sin(wavePhase);
+    m_uvOffset.u = 0.075f * (float)Sin(wavePhase);
+    m_uvOffset.v = 0.15f * (float)Sin(wavePhase + 1.0f);
     return 0;
 }
 

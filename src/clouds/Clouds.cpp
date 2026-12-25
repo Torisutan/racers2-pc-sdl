@@ -1,6 +1,7 @@
 // Clouds.cpp — cClouds object-registry factory. PS2 twin Clouds.cpp. Backend base.
 
 #include "Clouds.h"
+#include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "Renderer.h"
 #include "Camera.h"       // gCurrentCamera
@@ -67,8 +68,8 @@ void cClouds::InitialiseObject()
     cCloud *cloud = m_clouds;
     for (int i = 0; i < 3; i++) {
         float angle = windAngle + NonCriticalRand(gRandom(), PI * 0.35f);
-        float sine = (float)sin(angle);
-        float cosine = (float)cos(angle);
+        float sine = (float)Sin(angle);
+        float cosine = (float)Cos(angle);
         for (int j = 0; j < m_init.m_layerClouds[i]; j++, cloud++) {
             float change = gRandom()->GetNonCriticalRandFloat(m_init.m_layerSpeed[i] * 0.25f) - 0.125f;
             float speed = m_init.m_layerSpeed[i] + change;

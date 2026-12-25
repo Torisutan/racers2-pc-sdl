@@ -5,6 +5,7 @@
 // DoFirstPersonView's gap G2 closed 2026-12-05).
 
 #include "CinematicOperator.h"   // cCinematicOperator / sCinematicShot (+ Maths, MobilePhysics, Camera,
+#include "PortableMaths.h"
                                   // CinematicCamera, CinematicSpline)
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
@@ -249,7 +250,6 @@ float cCinematicOperator::DefaultZoom(float)
     return m_fov;
 }
 
-extern "C" double atan(double x);   // intrinsic under /O2 -- compiles to `fld1; fpatan`, no call
 #pragma intrinsic(sqrt)
 
 // cCinematicOperator::FixedValueZoom(float)  (OG 0x0045cdb0, 6 bytes) -- `fld [ecx+0x28]; ret 4`.
@@ -264,14 +264,14 @@ float cCinematicOperator::FixedValueZoom(float)
 // `extern const float` (Maths.h) -- so `180.0f / PI` reproduces it.
 float cCinematicOperator::FixedSizeZoom(float dist)
 {
-    return (float)atan(m_targetSize / dist) * (180.0f / PI) * MIN_ZOOM_FACTOR;
+    return (float)Atan(m_targetSize / dist) * (180.0f / PI) * MIN_ZOOM_FACTOR;
 }
 
 // cCinematicOperator::CustomSizeZoom(float dist)  (OG 0x0045cd90, 0x1f bytes) -- FixedSizeZoom with the
 // final scale taken from the shot's zoomValue.
 float cCinematicOperator::CustomSizeZoom(float dist)
 {
-    return (float)atan(m_targetSize / dist) * (180.0f / PI)
+    return (float)Atan(m_targetSize / dist) * (180.0f / PI)
          * m_shot.zoomValue;
 }
 
@@ -286,7 +286,7 @@ float cCinematicOperator::ZoomInHold(float dist)
         t = 1.0f;
     else
         t = m_invHalfLength * m_timer;
-    return (float)atan(m_targetSize / dist)
+    return (float)Atan(m_targetSize / dist)
          * (MAX_ZOOM_FACTOR - ZOOM_FACTOR_RANGE * t) * (180.0f / PI);
 }
 
@@ -299,7 +299,7 @@ float cCinematicOperator::ZoomIn(float dist)
         t = 1.0f;
     else
         t = m_invLength * m_timer;
-    return (float)atan(m_targetSize / dist)
+    return (float)Atan(m_targetSize / dist)
          * (MAX_ZOOM_FACTOR - ZOOM_FACTOR_RANGE * t) * (180.0f / PI);
 }
 
@@ -316,7 +316,7 @@ float cCinematicOperator::HoldZoomOut(float dist)
     } else {
         t = 0.0f;
     }
-    return (float)atan(m_targetSize / dist)
+    return (float)Atan(m_targetSize / dist)
          * (MAX_ZOOM_FACTOR - ZOOM_FACTOR_RANGE * t) * (180.0f / PI);
 }
 
@@ -328,7 +328,7 @@ float cCinematicOperator::ZoomOut(float dist)
         t = (m_shot.length - m_timer) * m_invLength;
     else
         t = 0.0f;
-    return (float)atan(m_targetSize / dist)
+    return (float)Atan(m_targetSize / dist)
          * (MAX_ZOOM_FACTOR - ZOOM_FACTOR_RANGE * t) * (180.0f / PI);
 }
 
