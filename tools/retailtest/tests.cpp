@@ -27,6 +27,9 @@ int RayCubeIntersect(const Vector &origin, const Vector &direction, float &dista
 
 static scCollisionManager manager;
 
+void SetUp() { pCollisionManager = &manager; }
+
+#ifdef WITH_ORIGINAL
 void SetUpOriginal()
 {
     // The original's own start-up code for the constants of the physics.
@@ -35,9 +38,47 @@ void SetUpOriginal()
     for (int i = 0; i < sizeof(startup) / sizeof(startup[0]); i++)
         ((void (*)())startup[i])();
 
-    pCollisionManager = &manager;
     Var<scCollisionManager *>(0x00679e30) = &manager;
     memcpy(&Var<scList16>(0x006fdfd8), &scAABBtree::TriList, sizeof(scList16));   // both use the same nodes
+}
+#endif
+
+// ---- structures with pointers: the reference file has only what the tested functions change ----------------------------
+
+static void W(const cCollisionInfo &c)
+{
+    Whole(&c, sizeof(c));
+    W(c.hitPoint), W(c.normal), W(c.normalCopy), W(c.dist), W(c.impulse), W(c.secondHitPoint);
+}
+static void W(const cPhysicsCollInfo &c) { Whole(&c, sizeof(c)), W(c.v14), W(c.v20); }
+static void W(const sPhysicalSurfaceProps &p)
+{
+    Whole(&p, sizeof(p));
+    W(p.m_f00), W(p.m_f04), W(p.m_magnitude), W((int)p.m_surfaceId), W((int)p.m_bit0), W((int)p.m_bit1);
+    W((int)p.m_colour.r), W((int)p.m_colour.g), W((int)p.m_colour.b), W((int)p.m_colour.a);
+}
+static void W(const cMaterialPoint &p) { Whole(&p, sizeof(p)), W(p.m_pos), W(p.m_accel), W(p.m_relPos), W((int)p.f28); }
+static void WriteBody(const cMobilePhysics &p)
+{
+    W((int)p.flags), W(p.quat), W(p.pos), W(p.mat), W(p.m_linMomentum), W(p.m_angMomentum), W(p.m_vel), W(p.m_angVel);
+    W(p.m_matD8), W(p.m_accumFC), W(p.m_accum108);
+}
+static void W(const cForceContact &f) { Whole(&f, sizeof(f)), W(f.pts[0]), W(f.pts[1]), W(f.m_force), W(f.m_transform), W((int)f.m_bc); }
+static void W(const cLegoWheel &w)
+{
+    Whole(&w, sizeof(w));
+    WriteBody(w), W(w.m_relPos), W(w.m_relQuat), W(w.pts[0]), W(w.pts[1]), W(w.m_force), W(w.m_wheelAngle), W(w.m_f260), W(w.m_suspensionLength);
+    W((int)(w.m_contactOwner != 0)), W(w.m_f284), W(w.m_treadVelocity), W((int)w.m_i2ac);
+}
+static void W(const cLegoCar &c)
+{
+    Whole(&c, sizeof(c));
+    WriteBody(c), W((int)c.flags_214), W(c.f_22c), W(c.f_230), W(c.v_234);
+}
+static void W(const cWalkerSkeleton &w)
+{
+    Whole(&w, sizeof(w));
+    WriteBody(w), W((int)w.m_skelFlags), W(w.m_surfaceNormal), W((int)w._unk2a8), W(w.m_forwardDir), W(w._unk2f8);
 }
 
 // ---- values ------------------------------------------------------------------------------------------------------------
@@ -90,7 +131,8 @@ static scOBox Box(float range)
     box.m_centre = V(range);
     Matrix m = Rotation(UnitQ());
     memcpy(box.m_axis, m.m, 36);
-    box.m_halfExtent = Vector(0.25f + 2 * Fraction(), 0.25f + 2 * Fraction(), 0.25f + 2 * Fraction());
+    float x = Fraction(), y = Fraction(), z = Fraction();
+    box.m_halfExtent = Vector(0.25f + 2 * x, 0.25f + 2 * y, 0.25f + 2 * z);
     return box;
 }
 
@@ -143,7 +185,26 @@ static scColl &NewColl(scOBox *box = 0)
     memset(memory, 0x55, sizeof(memory));
     return *new ((void *)memory) scColl(box);
 }
-static void WriteColl(const scColl &coll) { Write(&coll, sizeof(coll)); }
+static int VertexNumber(const scVertex *v) { return v >= vertices && v < vertices + 16 ? (int)(v - vertices) : -1; }
+static int TriangleNumber(const scTriangle *t) { return t >= triangles && t < triangles + 8 ? (int)(t - triangles) : -1; }
+static void WriteRecord(cCollisionInfo *c) { W(c->hitPoint), W(c->normal), W(c->normalCopy), W(c->dist); }
+static void WriteColl(scColl &coll)
+{
+    Whole(&coll, sizeof(coll));
+    W(coll.edgeCount), W(coll.pointCount), W(coll.planeCount);
+    for (int i = 0; i < 32; i++) {      // a free slot holds the number of the next one instead of an address
+        int v0 = VertexNumber(coll.edges[i].v0), v1 = VertexNumber(coll.edges[i].v1), point = VertexNumber(coll.points[i]);
+        W(v0), W(v1), W(point);
+        if (v0 >= 0)
+            WriteRecord(coll.GetEdgeRecord(i));
+        if (point >= 0)
+            WriteRecord(coll.GetPointRecord(i));
+        int plane = i < 16 ? TriangleNumber(coll.planes[i]) : -1;
+        W(plane);
+        if (plane >= 0)
+            WriteRecord(coll.GetPlaneRecord(i));
+    }
+}
 
 // ---- boxes and spheres -------------------------------------------------------------------------------------------------
 
@@ -258,7 +319,7 @@ TEST(Triangle_RayIntersect)
 TEST(Triangle_FindMin)
 {
     MakeTriangles(4);
-    W((int)(triangles[0] MEMBER(0x0050c390, &scTriangle::FindMin))(Unit()));
+    W(VertexNumber((triangles[0] MEMBER(0x0050c390, &scTriangle::FindMin))(Unit())));
 }
 TEST(Triangle_FastOverlap)
 {
@@ -368,7 +429,8 @@ static scAABBtree &MakeTree(bool cube = false)
     tree.m_mesh.m_triangles = triangles, tree.m_mesh.m_numTriangles = 8;
     tree.m_mesh.m_vertices = vertices, tree.m_mesh.m_numVertices = 16;
     tree.m_box.m_centre = V(1);
-    tree.m_box.m_halfSize = Vector(3 + Fraction(), 3 + Fraction(), 3 + Fraction());
+    float x = Fraction(), y = Fraction(), z = Fraction();
+    tree.m_box.m_halfSize = Vector(3 + x, 3 + y, 3 + z);
     int flat = Below(5);
     if (flat < 3 && !cube)
         (&tree.m_box.m_halfSize.x)[flat] *= 0.0625f;
@@ -395,10 +457,14 @@ TEST(Tree_GetSubdivisionInfo)
     scAABBtree &tree = MakeTree();
     memset(tree.m_corners, 0, sizeof(tree.m_corners));
     memset(tree.m_cornerPairs, 0, sizeof(tree.m_cornerPairs));
-    for (int i = 0; i < 3; i++)
-        (&tree.m_box.m_halfSize.x)[i] = (1 + Below(64)) * 0.125f * (kind ? 1.0f : 1.0f + Fraction());
+    for (int i = 0; i < 3; i++) {
+        float size = (1 + Below(64)) * 0.125f;
+        (&tree.m_box.m_halfSize.x)[i] = kind ? size : size * (1.0f + Fraction());
+    }
     (tree MEMBER(0x00508ee0, &scAABBtree::GetSubdivisionInfo))();
-    W(tree);
+    Whole(&tree, sizeof(tree));
+    W(tree.m_numCorners), W((int)tree.m_axisFlags), W((int)tree.m_numAxes), W(tree.m_min), W(tree.m_max);
+    W(tree.m_corners), W(tree.m_cornerPairs);
 }
 TEST(Tree_IntersectBounds)
 {
@@ -460,7 +526,9 @@ TEST(Tree_RayIntersect)   // not with a flat tree: there the original uses a hal
 }
 TEST(RayCubeIntersect_)
 {
-    Vector origin = V(4), direction = V(8), centre = V(2), half(Fraction() * 2, Fraction() * 2, Fraction() * 2);
+    Vector origin = V(4), direction = V(8), centre = V(2);
+    float x = Fraction(), y = Fraction(), z = Fraction();
+    Vector half(x * 2, y * 2, z * 2);
     float distance = 1.0f;
     int r = At(0x0050ad60, &RayCubeIntersect)(origin, direction, distance, centre, half);
     Hit(r);
@@ -539,7 +607,8 @@ struct Body {
     {
         linear = V(500), angular = V(200);
         Matrix r = Rotation(UnitQ());
-        Vector d(0.001f + Fraction() * 0.1f, 0.001f + Fraction() * 0.1f, 0.001f + Fraction() * 0.1f);
+        float x = Fraction(), y = Fraction(), z = Fraction();
+        Vector d(0.001f + x * 0.1f, 0.001f + y * 0.1f, 0.001f + z * 0.1f);
         for (int row = 0; row < 3; row++)
             for (int col = 0; col < 3; col++)
                 inertia.m[row * 3 + col] = r.m[row] * d.x * r.m[col] + r.m[3 + row] * d.y * r.m[3 + col] + r.m[6 + row] * d.z * r.m[6 + col];
@@ -590,7 +659,8 @@ static cMobilePhysics &MakePhysics(void *memory, cObject *owner)
     static sInitMobilePhysics init(sInitAtomPhysics(Vector(0, 0, 0), Quaternion(Vector(0, 0, 0), 1), 0.5f, 0.5f, 0), 1, MatDiag(1, 1, 1));
     init.pos = V(100), init.quat = UnitQ();
     init.mass = 1.0f + Fraction() * 1000;
-    init.inertia = MatDiag(1 + Fraction() * 200, 1 + Fraction() * 200, 1 + Fraction() * 200);
+    float x = Fraction(), y = Fraction(), z = Fraction();
+    init.inertia = MatDiag(1 + x * 200, 1 + y * 200, 1 + z * 200);
     cMobilePhysics &p = *new (memory) cMobilePhysics(owner, &init);
     p.m_physGroup = p.m_98 = 100;
     float scale = Below(8) ? 20 * init.mass : 500 * init.mass;
@@ -605,7 +675,7 @@ static cMobilePhysics &MakeMobile(int which)
     memset(memory[which], 0, sizeof(memory[which]));
     return MakePhysics(memory[which], &Owner());
 }
-static void WriteMobile(const cMobilePhysics &p) { Write((const char *)&p + 8, sizeof(p) - 8); }   // without the pointers in front
+static void WriteMobile(const cMobilePhysics &p) { Whole((const char *)&p + 8, sizeof(p) - 8), WriteBody(p); }   // without the pointers in front
 
 TEST(Physics_constants)
 {
@@ -731,7 +801,7 @@ static void MakeSurfaces()
     for (int i = 0; i < 8; i++) {
         sPhysicalSurfaceProps &p = surfaces.props[i];
         p.m_f00 = Fraction() * 2, p.m_f04 = Fraction(), p.m_magnitude = Fraction();
-        p.m_colour = cRGBA(Below(256), Below(256), Below(256), Below(256));
+        p.m_colour.r = Below(256), p.m_colour.g = Below(256), p.m_colour.b = Below(256), p.m_colour.a = Below(256);
         p.m_surfaceId = Below(8) ? Below(20) : 100, p.m_bit0 = Below(2), p.m_bit1 = Below(2);
     }
 }
@@ -797,7 +867,7 @@ TEST(Force_SetupContactPoints)
     info.bodyA = &a, info.bodyB = Below(2) ? &b : &MakeGround();
     info.secondHitPoint = V(100);
     (force MEMBER(0x004cdb00, &cPassiveForceObject::SetupContactPoints))(&info);
-    W(force.pts);
+    W(force.pts[0]), W(force.pts[1]);
 }
 TEST(ForceContact)
 {
@@ -856,7 +926,8 @@ static cLegoWheel &MakeWheel(cLegoCar &car)
 TEST(Car_Torque)
 {
     cLegoCar &car = MakeCar();
-    W(((cCar &)car MEMBER(0x004c7fd0, &cCar::GetEngineTorque))(Size(2), Size(100)));
+    float gas = Size(2), speed = Size(100);
+    W(((cCar &)car MEMBER(0x004c7fd0, &cCar::GetEngineTorque))(gas, speed));
     W(((cCar &)car MEMBER(0x004c8010, &cCar::GetSteerAngle))(Size(2)));
     W(((cCar &)car MEMBER(0x004c8020, &cCar::GetBrakeTorqueMagnitude))(Size(2)));
     W((car MEMBER(0x00444d70, &cLegoCar::GetSurfaceGrip))());
@@ -871,13 +942,15 @@ TEST(Wheel_GetWheelDirection)
 TEST(Wheel_MoveTheWheel)
 {
     cLegoWheel &w = MakeWheel(MakeCar());
-    ((cWheel &)w MEMBER(0x004cd3e0, &cWheel::MoveTheWheel))(Fraction(), Size(3000));
+    float time = Fraction(), torque = Size(3000);
+    ((cWheel &)w MEMBER(0x004cd3e0, &cWheel::MoveTheWheel))(time, torque);
     W(w);
 }
 TEST(LegoWheel_MoveTheWheel)
 {
     cLegoWheel &w = MakeWheel(MakeCar());
-    (w MEMBER(0x0044c750, &cLegoWheel::MoveTheWheel))(Fraction(), Size(3000));
+    float time = Fraction(), torque = Size(3000);
+    (w MEMBER(0x0044c750, &cLegoWheel::MoveTheWheel))(time, torque);
     W(w);
 }
 TEST(LegoWheel_UpdatePhysics)
@@ -910,7 +983,7 @@ TEST(LegoWheel_UpdatePhysics)
     car.m_killMotionTime = Below(8) ? 0.0f : 1.0f;
     W(VIRTUAL(0x0044b3d0, w, cLegoWheel, UpdatePhysics)());
     Hit(w.m_force.x != 0);
-    W(w), W(car), Write(car.racer, sizeof(cLegoRacer));
+    W(w), W(car), Whole(car.racer, sizeof(cLegoRacer)), W(car.racer->m_surfaceFX);
 }
 TEST(LegoCar_CollisionCallBack)
 {
@@ -948,7 +1021,8 @@ TEST(Walker_Move)
     if (fabsf(w.m_forwardDir.x * w.m_unk2c4.x + w.m_forwardDir.y * w.m_unk2c4.y + w.m_forwardDir.z * w.m_unk2c4.z) > 0.99f)
         w.m_unk2c4 = Vector(w.m_forwardDir.y, w.m_forwardDir.z, w.m_forwardDir.x);   // the original uses unset values if they are the same
     w.m_seed2e8.value = Below(2);
-    (w MEMBER(0x004525b0, &cWalkerSkeleton::MoveWalkerSkeleton))(Fraction() * 5, Below(4));
+    float time = Fraction() * 5;
+    (w MEMBER(0x004525b0, &cWalkerSkeleton::MoveWalkerSkeleton))(time, Below(4));
     Hit(w.m_accumFC.x != 0);
     W(w);
 }
@@ -978,7 +1052,8 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
     init.pos = Below(2) ? Vector(0, 0, 0) : V(100);
     init.quat = Below(2) ? Quaternion(Vector(0, 0, 0), 1) : UnitQ();
     t.m_physics = new ((void *)static_cast<cAtomPhysics *>(&t)) cAtomPhysics(&t, &init);
-    t.m_scale = Vector(1 + Fraction() * 3, 0.001f + Fraction() * 0.01f, 1 + Fraction() * 3);
+    float scaleX = Fraction(), scaleY = Fraction(), scaleZ = Fraction();
+    t.m_scale = Vector(1 + scaleX * 3, 0.001f + scaleY * 0.01f, 1 + scaleZ * 3);
     t.m_invScale = Vector(1 / t.m_scale.x, 1 / t.m_scale.y, 1 / t.m_scale.z);
     t.m_dimX = t.m_dimZ = POINTS;
     t.m_centerX = t.m_centerZ = (POINTS - 1) / 2;
@@ -1017,7 +1092,7 @@ TEST(Terrain_Lookups)
 {
     cTerrain2 &t = MakeTerrain();
     int a = Below(33), b = Below(33);
-    W((t MEMBER(0x004cb680, &cTerrain2::GetHeightMapGrid))(a, b) - (int)t.m_grids);
+    W(((t MEMBER(0x004cb680, &cTerrain2::GetHeightMapGrid))(a, b) - (int)t.m_grids) / (int)sizeof(sGridInfo));
     W((int)*(t MEMBER(0x004cb630, &cTerrain2::GetHeightmapPoint))(a, b));
     Vector v;
     (t MEMBER(0x004ca630, &cTerrain2::GetVertexPos))(a, b, (unsigned short)Next(), v), W(v);
@@ -1025,9 +1100,11 @@ TEST(Terrain_Lookups)
     W((t MEMBER(0x004c4140, &cTerrain2::GetPmin))()), W((t MEMBER(0x004c41a0, &cTerrain2::GetPmax))());
     Vector corners[4];
     memset(corners, 0, sizeof(corners));
-    W((t MEMBER(0x004c3f40, &cTerrain2::GetCornerPoints))(Below(36) - 2, Below(36) - 2, corners)), W(corners);
+    a = Below(36) - 2, b = Below(36) - 2;
+    W((t MEMBER(0x004c3f40, &cTerrain2::GetCornerPoints))(a, b, corners)), W(corners);
     int area[4] = {};
-    W((t MEMBER(0x004c4d30, &cTerrain2::GetTerrainCoverage))(OnTerrain(t), Fraction() * 8, area[0], area[1], area[2], area[3]));
+    Vector centre = OnTerrain(t);
+    W((t MEMBER(0x004c4d30, &cTerrain2::GetTerrainCoverage))(centre, Fraction() * 8, area[0], area[1], area[2], area[3]));
     W(area);
 }
 TEST(Terrain_GetSurfacePropsAtPos)
@@ -1066,23 +1143,30 @@ TEST(Terrain_BuildCollisionTerrain)
 {
     scTerrain &terrain = MakeCollisionTerrain();
     cTerrain2 &t = *terrain.m_terrain;
-    (t MEMBER(0x004c4cb0, &cTerrain2::BuildCollisionTerrain))(terrain, OnTerrain(t), Fraction() * 3);
+    Vector centre = OnTerrain(t);
+    (t MEMBER(0x004c4cb0, &cTerrain2::BuildCollisionTerrain))(terrain, centre, Fraction() * 3);
     Hit(terrain.m_mesh.m_numTriangles);
     W(terrain.m_mesh.m_numVertices), W(terrain.m_mesh.m_numTriangles);
     Write(terrain.m_mesh.m_vertices, 0x5a * sizeof(scVertex));
-    Write(terrain.m_mesh.m_triangles, terrain.m_mesh.m_numTriangles * sizeof(scTriangle));
+    Whole(terrain.m_mesh.m_triangles, terrain.m_mesh.m_numTriangles * sizeof(scTriangle));
+    for (int i = 0; i < terrain.m_mesh.m_numTriangles; i++) {
+        const scTriangle &triangle = terrain.m_mesh.m_triangles[i];
+        for (int k = 0; k < 3; k++)
+            W((int)(triangle.vertices[k] - terrain.m_mesh.m_vertices));
+        W(triangle.normal), W(triangle.planeK);
+    }
 }
 TEST(CollisionShell_FromTerrain)
 {
     cTerrain2 &t = MakeTerrain();
     cCollisionShell &shell = Zeroed<cCollisionShell>();
+#ifdef WITH_ORIGINAL
     typedef cCollisionShell *(__thiscall *Constructor)(cCollisionShell *, cTerrain2 *);
     if (original) {
-        LowPrecision(true);
         ((Constructor)0x004d7be0)(&shell, &t);
     } else
+#endif
         new ((void *)&shell) cCollisionShell(&t);
     W(shell.m_type), W(shell.m_bound), W(shell.m_unk4c);
-    LowPrecision(false);
     shell.~cCollisionShell();
 }

@@ -41,7 +41,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 
 ## Calculations
 
-The aim is the same result bit for bit; `tools/retailtest` and `tools/mathtest` check it. Known exceptions:
+The aim is the same result bit for bit; `tools/retailtest` and `tools/mathtest` check it, on systems
+other than 32-bit Windows with the checksums in `tools/retailtest/reference.txt`. Known exceptions:
 
 | What | Difference | Affects the race |
 |---|---|---|

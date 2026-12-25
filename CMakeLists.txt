@@ -50,10 +50,12 @@ add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
 
-# Compares functions with the original exe. Only for 32-bit Windows; the original's code is called at its own address.
+# Compares functions with the results of the original in tools/retailtest/reference.txt, and in 32-bit Windows with the
+# original exe itself, whose code is called at its own address.
+add_executable(retailtest EXCLUDE_FROM_ALL tools/retailtest/main.cpp tools/retailtest/tests.cpp $<TARGET_OBJECTS:racers2_objects>)
+target_link_libraries(retailtest PRIVATE racers2_settings)
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-    add_executable(retailtest EXCLUDE_FROM_ALL tools/retailtest/main.cpp tools/retailtest/tests.cpp
-        $<TARGET_OBJECTS:racers2_objects>)
-    target_link_libraries(retailtest PRIVATE racers2_settings)
+    target_sources(retailtest PRIVATE tools/retailtest/original.cpp)
+    target_compile_definitions(retailtest PRIVATE WITH_ORIGINAL)
     target_link_options(retailtest PRIVATE /DEBUG /INCREMENTAL:NO /BASE:0x20000000 /FIXED /DYNAMICBASE:NO /SAFESEH:NO)
 endif()

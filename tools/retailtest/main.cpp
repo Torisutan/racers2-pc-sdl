@@ -1,16 +1,33 @@
-// main.cpp -- runs the tests: retailtest "LEGO Racers 2.exe" [-n CALLS] [name part ...]
+// main.cpp -- runs the tests.
 //
-// The original exe has to be at 0x00400000 and has no relocations. A new process of this program is started suspended, the
-// addresses are reserved in it, and only then it runs. The original's code is mapped, its memory functions lead to the
-// port's, and nothing of it runs but the functions under test.
-#include <windows.h>
-#include <float.h>
+//   retailtest "LEGO Racers 2.exe" [-n CALLS] [name part ...]          port beside original, 32-bit Windows only
+//   retailtest "LEGO Racers 2.exe" -write FILE                         writes the original's results into a reference file
+//   retailtest -reference FILE [name part ...]                         compares the port with that file, on every system
+//   retailtest -reference FILE -show NAME KIND CASE                    prints the port's results of one case
+//
+// The reference file holds only checksums, one for each BLOCK cases. If one differs, -show on two systems gives the values.
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <string>
 #include <vector>
+#ifdef _MSC_VER
+#include <crtdbg.h>
+#endif
 #include "retail.h"
-#include "Application.h"
 #include "MemorySystem.h"
+
+void SetUp();                // tests.cpp
+#ifdef WITH_ORIGINAL
+void SetUpOriginal();        // tests.cpp
+bool MapOriginal(const char *path);
+bool RunGuarded(void (*body)());
+int StartWithOriginal(int argc, char **argv);
+#else
+static bool RunGuarded(void (*body)()) { body(); return true; }
+#endif
+
+enum { BLOCK = 250, BLOCKS = 8 };
 
 namespace retail {
 bool original;
@@ -18,6 +35,7 @@ int kind;
 static unsigned seed;
 static Test *first;
 static std::vector<unsigned> results[2];
+static std::vector<unsigned> portable;      // of the last run: what does not depend on addresses
 static int hits;
 
 Test::Test(const char *n, void (*b)()) : name(n), body(b), next(0)
@@ -28,19 +46,21 @@ Test::Test(const char *n, void (*b)()) : name(n), body(b), next(0)
     *end = this;
 }
 
-void LowPrecision(bool on)
+void Whole(const void *data, int size)
 {
-    unsigned now;
-    __control87_2(on ? _PC_24 : _PC_53, _MCW_PC, &now, 0);
-}
-
-void Write(const void *data, int size)
-{
-    LowPrecision(false);
+    if (size == 0)
+        return;
     std::vector<unsigned> &out = results[original];
     size_t at = out.size();
     out.resize(at + (size + 3) / 4);
     memcpy(&out[at], data, size);
+}
+
+void Write(const void *data, int size)
+{
+    Whole(data, size);
+    const std::vector<unsigned> &out = results[original];
+    portable.insert(portable.end(), out.end() - (size + 3) / 4, out.end());
 }
 
 void Hit(int result) { hits += !original && result != 0; }
@@ -72,115 +92,62 @@ float Size(float range)
 
 using namespace retail;
 
-static const unsigned IMAGE_START = 0x00400000, IMAGE_LENGTH = 0x00306000;
-
-static void Jump(unsigned address, void *to)
-{
-    *(unsigned char *)address = 0xe9;
-    *(int *)(address + 1) = (int)to - (int)(address + 5);
-}
-template <class F> static void Redirect(unsigned address, F to)
-{
-    static_assert(sizeof(F) == 4, "not a plain address");
-    void *p;
-    memcpy(&p, &to, 4);
-    Jump(address, p);
-}
-
-static bool MapOriginal(const char *path)
-{
-    FILE *file = fopen(path, "rb");
-    if (!file)
-        return false;
-    fseek(file, 0, SEEK_END);
-    std::vector<unsigned char> data(ftell(file));
-    fseek(file, 0, SEEK_SET);
-    fread(&data[0], 1, data.size(), file);
-    fclose(file);
-
-    IMAGE_NT_HEADERS32 *nt = (IMAGE_NT_HEADERS32 *)&data[((IMAGE_DOS_HEADER *)&data[0])->e_lfanew];
-    if (nt->OptionalHeader.ImageBase != IMAGE_START || nt->OptionalHeader.SizeOfImage > IMAGE_LENGTH)
-        return false;
-    IMAGE_SECTION_HEADER *section = IMAGE_FIRST_SECTION(nt);
-    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, section++) {
-        DWORD size = min(section->SizeOfRawData, section->Misc.VirtualSize);
-        memcpy((void *)(IMAGE_START + section->VirtualAddress), &data[section->PointerToRawData], size);
-    }
-    IMAGE_IMPORT_DESCRIPTOR *import = (IMAGE_IMPORT_DESCRIPTOR *)(IMAGE_START + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
-    for (; import->Name; import++) {
-        HMODULE module = LoadLibraryA((const char *)(IMAGE_START + import->Name));
-        IMAGE_THUNK_DATA32 *thunk = (IMAGE_THUNK_DATA32 *)(IMAGE_START + import->FirstThunk);
-        for (; module && thunk->u1.AddressOfData; thunk++) {
-            DWORD entry = thunk->u1.AddressOfData;
-            const char *name = entry & 0x80000000 ? (const char *)(entry & 0xffff) : (const char *)(IMAGE_START + entry + 2);
-            thunk->u1.Function = (DWORD)GetProcAddress(module, name);
-        }
-    }
-
-    Redirect(0x004a3ed0, &cMemorySystem::GetMemorySys);
-    Redirect(0x004a4050, &cMemorySystem::GetMemoryHigh);
-    Redirect(0x004a40d0, &cMemorySystem::GetMemory);
-    Redirect(0x004a4150, &cMemorySystem::FreeMemory);
-    Redirect(0x004a4190, static_cast<void *(__cdecl *)(unsigned)>(&operator new));
-    Redirect(0x004a41b0, static_cast<void (__cdecl *)(void *)>(&operator delete));
-    Redirect(0x0049a760, &cApplication::GetApp);
-    return true;
-}
-
-void SetUpOriginal();   // tests.cpp
-
 static bool Same(unsigned a, unsigned b)
 {
     return a == b || ((a & 0x7fffffff) > 0x7f800000 && (b & 0x7fffffff) > 0x7f800000) || ((a | b) & 0x7fffffff) == 0;
 }
 
-static bool RunBody(Test *test, unsigned start, bool useOriginal)
+// The checksum treats as equal what Same does.
+static void AddToSum(unsigned &sum)
 {
-    seed = start;
+    for (size_t i = 0; i < portable.size(); i++) {
+        unsigned word = portable[i];
+        if ((word & 0x7fffffff) > 0x7f800000)
+            word = 0x7fc00000;
+        else if (word == 0x80000000)
+            word = 0;
+        for (int shift = 0; shift < 32; shift += 8)
+            sum = (sum ^ (word >> shift & 0xff)) * 16777619u;
+    }
+    sum = (sum ^ (unsigned)(portable.size() & 0xff)) * 16777619u;
+}
+
+static bool RunCase(Test *test, int number, bool useOriginal)
+{
+    seed = 0x9e3779b9u * (number + 1) + kind * 0x1234567u;
+    seed += !seed;
     original = useOriginal;
     results[original].clear();
-    bool ok = true;
-    __try {
-        test->body();
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        ok = false;
-    }
+    portable.clear();
+    LowPrecision(true);      // also for making the values: 32-bit code uses the FPU in some functions, depending on the options
+    bool ok = RunGuarded(test->body);
     LowPrecision(false);
     return ok;
 }
 
-static int Child(int argc, char **argv)
+static bool Wanted(const Test *test, int names, char **name)
 {
-    int calls = 20000, firstName = 3;
-    if (argc > 4 && strcmp(argv[3], "-n") == 0) {
-        calls = atoi(argv[4]);
-        firstName = 5;
-    }
-    cMemorySystem::GetMemorySys();
-    if (!MapOriginal(argv[2])) {
-        printf("cannot map %s\n", argv[2]);
-        return 2;
-    }
-    SetUpOriginal();
+    bool wanted = names == 0;
+    for (int i = 0; i < names; i++)
+        wanted |= strstr(test->name, name[i]) != 0;
+    return wanted;
+}
 
+static int CompareWithOriginal(int calls, int names, char **name)
+{
     int failed = 0, count = 0;
     for (Test *test = first; test; test = test->next) {
-        bool wanted = firstName >= argc;
-        for (int i = firstName; i < argc; i++)
-            wanted |= strstr(test->name, argv[i]) != 0;
-        if (!wanted)
+        if (!Wanted(test, names, name))
             continue;
         count++;
         int bad[3] = {}, reached = 0;
         char detail[200] = "";
         for (kind = 0; kind < 3; kind++) {
             for (int i = 0; i < calls; i++) {
-                unsigned start = 0x9e3779b9u * (i + 1) + kind * 0x1234567u;
-                start += !start;
                 hits = 0;
-                bool a = RunBody(test, start, false);
+                bool a = RunCase(test, i, false);
                 reached += hits != 0;
-                bool b = RunBody(test, start, true);
+                bool b = RunCase(test, i, true);
                 size_t at = 0;
                 const std::vector<unsigned> &x = results[0], &y = results[1];
                 while (at < x.size() && at < y.size() && Same(x[at], y[at]))
@@ -212,40 +179,145 @@ static int Child(int argc, char **argv)
         fflush(stdout);
     }
     printf("%d of %d the same, %d calls each\n", count - failed, count, calls * 3);
-    fflush(stdout);
-    TerminateProcess(GetCurrentProcess(), failed ? 1 : 0);   // without the game's own shutdown
-    return 0;
+    return failed ? 1 : 0;
+}
+
+static bool SumsOf(Test *test, bool useOriginal, unsigned (&sums)[BLOCKS])
+{
+    bool ok = true;
+    for (int block = 0; block < BLOCKS; block++) {
+        sums[block] = 2166136261u;
+        for (int i = 0; i < BLOCK; i++) {
+            ok &= RunCase(test, block * BLOCK + i, useOriginal);
+            AddToSum(sums[block]);
+        }
+    }
+    return ok;
+}
+
+static int WriteReference(const char *path)
+{
+    FILE *file = fopen(path, "wb");
+    if (!file)
+        return 2;
+    fprintf(file, "# Checksums of the results of the original game, made by retailtest -write (main.cpp): test, kind of values,\n"
+                  "# one sum for each %d cases.\n", BLOCK);
+    for (Test *test = first; test; test = test->next)
+        for (kind = 0; kind < 3; kind++) {
+            unsigned sums[BLOCKS];
+            if (!SumsOf(test, true, sums)) {
+                printf("%s crashed\n", test->name);
+                return 2;
+            }
+            fprintf(file, "%s %d", test->name, kind);
+            for (int i = 0; i < BLOCKS; i++)
+                fprintf(file, " %08x", sums[i]);
+            fputc('\n', file);
+        }
+    return fclose(file) ? 2 : 0;
+}
+
+static int CompareWithReference(const char *path, int names, char **name)
+{
+    std::string text;
+    FILE *file = fopen(path, "rb");
+    if (!file) {
+        printf("cannot open %s\n", path);
+        return 2;
+    }
+    char part[4096];
+    for (size_t n; (n = fread(part, 1, sizeof(part), file)) > 0;)
+        text.append(part, n);
+    fclose(file);
+
+    int failed = 0, count = 0;
+    for (Test *test = first; test; test = test->next) {
+        if (!Wanted(test, names, name))
+            continue;
+        count++;
+        bool ok = true;
+        for (kind = 0; kind < 3; kind++) {
+            char key[100];
+            snprintf(key, sizeof(key), "\n%s %d ", test->name, kind);
+            size_t at = text.find(key);
+            if (at == std::string::npos) {
+                printf("DIFF %-40s kind %d is not in the reference file\n", test->name, kind);
+                ok = false;
+                continue;
+            }
+            char *next = &text[at + strlen(key)];
+            unsigned sums[BLOCKS];
+            bool ran = SumsOf(test, false, sums);
+            for (int i = 0; i < BLOCKS; i++)
+                if (strtoul(next, &next, 16) != sums[i] || !ran) {
+                    printf("DIFF %-40s kind %d, cases %d to %d%s\n", test->name, kind, i * BLOCK, (i + 1) * BLOCK - 1, ran ? "" : ", crash");
+                    ok = false;
+                }
+        }
+        failed += !ok;
+    }
+    printf("%d of %d as in the reference file, %d calls each\n", count - failed, count, BLOCK * BLOCKS * 3);
+    return failed || !count ? 1 : 0;
+}
+
+static int Show(const char *name, int number)
+{
+    for (Test *test = first; test; test = test->next)
+        if (strcmp(test->name, name) == 0) {
+            RunCase(test, number, false);
+            for (size_t i = 0; i < portable.size(); i++) {
+                float f;
+                memcpy(&f, &portable[i], 4);
+                printf("%4d %08x %.9g\n", (int)i, portable[i], f);
+            }
+            return 0;
+        }
+    return 2;
+}
+
+static int Run(int argc, char **argv)
+{
+    cMemorySystem::GetMemorySys();
+    SetUp();
+    if (argc >= 3 && strcmp(argv[1], "-reference") == 0) {
+        if (argc == 7 && strcmp(argv[3], "-show") == 0) {
+            kind = atoi(argv[5]);
+            return Show(argv[4], atoi(argv[6]));
+        }
+        return CompareWithReference(argv[2], argc - 3, argv + 3);
+    }
+#ifdef WITH_ORIGINAL
+    if (argc >= 3 && strcmp(argv[1], "--child") == 0) {
+        if (!MapOriginal(argv[2])) {
+            printf("cannot map %s\n", argv[2]);
+            return 2;
+        }
+        SetUpOriginal();
+        if (argc == 5 && strcmp(argv[3], "-write") == 0)
+            return WriteReference(argv[4]);
+        bool number = argc > 4 && strcmp(argv[3], "-n") == 0;
+        return CompareWithOriginal(number ? atoi(argv[4]) : 20000, argc - (number ? 5 : 3), argv + (number ? 5 : 3));
+    }
+#endif
+    printf("usage: see tools/retailtest/main.cpp\n");
+    return 2;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc > 2 && strcmp(argv[1], "--child") == 0)
-        return Child(argc, argv);
-    if (argc < 2) {
-        printf("usage: retailtest \"LEGO Racers 2.exe\" [-n CALLS] [name part ...]\n");
-        return 2;
+#ifdef _MSC_VER      // messages of the runtime library go to the console, not into a window that waits for somebody
+    _set_error_mode(_OUT_TO_STDERR);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    for (int type = 0; type < _CRT_ERRCNT; type++) {
+        _CrtSetReportMode(type, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile(type, _CRTDBG_FILE_STDERR);
     }
-    char self[MAX_PATH];
-    GetModuleFileNameA(0, self, MAX_PATH);
-    static char line[8192];
-    sprintf(line, "\"%s\" --child", self);
-    for (int i = 1; i < argc; i++) {
-        strcat(line, " \"");
-        strcat(line, argv[i]);
-        strcat(line, "\"");
-    }
-    STARTUPINFOA startup = { sizeof(startup) };
-    PROCESS_INFORMATION process;
-    if (!CreateProcessA(self, line, 0, 0, TRUE, CREATE_SUSPENDED, 0, 0, &startup, &process))
-        return 2;
-    if (!VirtualAllocEx(process.hProcess, (void *)IMAGE_START, IMAGE_LENGTH, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)) {
-        printf("the original's addresses are taken\n");
-        TerminateProcess(process.hProcess, 2);
-        return 2;
-    }
-    ResumeThread(process.hThread);
-    WaitForSingleObject(process.hProcess, INFINITE);
-    DWORD code;
-    GetExitCodeProcess(process.hProcess, &code);
-    return code;
+#endif
+#ifdef WITH_ORIGINAL
+    if (argc >= 2 && argv[1][0] != '-')
+        return StartWithOriginal(argc, argv);
+#endif
+    int result = Run(argc, argv);
+    fflush(stdout);
+    _Exit(result);      // without the game's own shutdown
 }
