@@ -18,7 +18,7 @@ cLegoTerrain::cLegoTerrain(sInitLegoTerrain &init)
 // cRegisterLegoTerrain::MakeGameObj(int, void*)  (OG 0x0044b220, 0x25 bytes) — allocate a cLegoTerrain (0x4af0)
 // and construct from init data; null on alloc fail. Size 0x4af0 collides with cTerrain2; disambiguated by the
 // factory's ctor 0x0044b170 (the derived cLegoTerrain ctor, which calls the cTerrain2 base ctor 0x004c81e0).
-void *cRegisterLegoTerrain::MakeGameObj(int version, void *initData)
+void *cRegisterLegoTerrain::MakeGameObj(int /*version*/, void *initData)
 {
     return new cLegoTerrain(*(sInitLegoTerrain *)initData);
 }

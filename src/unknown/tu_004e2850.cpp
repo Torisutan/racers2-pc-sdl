@@ -1129,7 +1129,7 @@ unsigned int cRenderSetupCache::RemoveHighestPriorityMap(unsigned int mapTypes)
 // PC 0x004e4fd0 -- fallback multipass setups. [inferred name]
 // PC-only; PS2 CreateRenderSetup is a stub. Local static guard ordering gives
 // the source case order 0x11, 0x101, 0x21, 0x201, 0x205, 3.
-int cRenderSetupCache::BuildFallbackRenderSetup(cRenderGroup *rg, int unused)
+int cRenderSetupCache::BuildFallbackRenderSetup(cRenderGroup *rg, int /*unused*/)
 {
     switch ((int)rg->GetMapTypes()) {
     case 0x11: {

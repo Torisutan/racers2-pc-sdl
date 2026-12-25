@@ -76,7 +76,7 @@ void cSoundOutput3D::Release()
 }
 
 // A static buffer with the samples of a .wav image. (OG 0x004efb20)
-IDirectSoundBuffer *cSoundOutput3D::CreateBuffer(const void *wave, unsigned int flags)
+IDirectSoundBuffer *cSoundOutput3D::CreateBuffer(const void *wave, unsigned int /*flags*/)
 {
     void *block1 = 0;
     int size1 = 0;
@@ -171,7 +171,7 @@ void cSoundOutput3D::ReleaseEffect(cPS2SoundEffect *effect)
 }
 
 // OG 0x004efdd0
-unsigned int cSoundOutput3D::GetSampleRate(const void *wave, unsigned int unused)
+unsigned int cSoundOutput3D::GetSampleRate(const void *wave, unsigned int /*unused*/)
 {
     WAVEFORMATEX *header = 0;
     unsigned char *data = 0;

@@ -209,7 +209,7 @@ void cPS2SoundInterface::CdPauseTrack(int pause)
 }
 
 // From here on the music comes from files, not from the CD. (OG 0x004ef360)
-void cPS2SoundInterface::CdSetStreamingMusic(const sFileName &file, int loop)
+void cPS2SoundInterface::CdSetStreamingMusic(const sFileName &file, int /*loop*/)
 {
     if (m_noOutput == 0 && m_suspended == 0) {
         m_useStreamingMusic = 1;
@@ -252,12 +252,12 @@ void cPS2SoundInterface::StopStreamingMusic()
 }
 
 // OG 0x004ef550
-void cPS2SoundInterface::PauseStreamingMusic(int pause)
+void cPS2SoundInterface::PauseStreamingMusic(int /*pause*/)
 {
 }
 
 // OG 0x004ef560
-void cPS2SoundInterface::SetStreamingMusicVolume(float left, float right)
+void cPS2SoundInterface::SetStreamingMusicVolume(float left, float /*right*/)
 {
     m_musicVolume = VolumeToPower(left);
     if (m_musicCreated && m_music)

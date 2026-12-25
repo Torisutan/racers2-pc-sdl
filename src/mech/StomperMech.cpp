@@ -218,7 +218,7 @@ void cLegoStomperMech::ShutDownObject()
 
 // cRegisterLegoStomperMech::MakeGameObj(int, void*)  (OG 0x004933f0, 0x25 bytes) — allocate a cLegoStomperMech
 // (0x31c = its GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x31c.
-void *cRegisterLegoStomperMech::MakeGameObj(int version, void *initData)
+void *cRegisterLegoStomperMech::MakeGameObj(int /*version*/, void *initData)
 {
     return new cLegoStomperMech(*(sInitLegoStomperMech *)initData);
 }

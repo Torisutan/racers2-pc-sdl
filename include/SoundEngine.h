@@ -317,11 +317,11 @@ struct cPS2SoundInterface : cSoundInterface {
     virtual void SetQuality(SoundQuality q);                                 // 0x004af6d0
     // The PC class leaves these six empty; the linker folded them.
     virtual void CreateSoundSample() {}
-    virtual void MasterStopSounds(float fade, int mode) {}
+    virtual void MasterStopSounds(float /*fade*/, int /*mode*/) {}
     virtual void UpLoadAllSounds() {}
-    virtual void SetCacheSizes(unsigned int a, unsigned int b, unsigned int c) {}
-    virtual void FlushCache(unsigned int mode) {}
-    virtual void SetFileRootPath(const char *path) {}
+    virtual void SetCacheSizes(unsigned int /*a*/, unsigned int /*b*/, unsigned int /*c*/) {}
+    virtual void FlushCache(unsigned int /*mode*/) {}
+    virtual void SetFileRootPath(const char * /*path*/) {}
     virtual void UpdateSoundSystem(int frames);                              // 0x004af810
     virtual void MasterSetVolume(float left, float right);                   // 0x004af710
     virtual void MasterGetVolume(float &left, float &right);                 // 0x004af790

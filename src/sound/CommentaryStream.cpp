@@ -181,7 +181,7 @@ int cCommentaryStream::IsDecoding()
 }
 
 // OG 0x004f25a0
-int StartAsyncRead(cPlatformFile *file, int offset, void *dest, DWORD size)
+int StartAsyncRead(cPlatformFile *file, int /*offset*/, void *dest, DWORD size)
 {
     for (int i = 0; i < MAX_ASYNC_READS; i++) {
         if (gAsyncReads[i].m_active == 0) {

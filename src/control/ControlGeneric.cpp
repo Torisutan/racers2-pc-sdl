@@ -227,7 +227,7 @@ char *cController::GetData(unsigned index)
 // AssignObject(owner, mode, unused)  (OG 0x004b7d80, 0x11 bytes; LR2.MAP, unused on PS2)
 // Stash the requesting object + mode on the controller (p4/p8). The 3rd arg is consumed (ret 0xc) but
 // unused - GetController passes 0, the assign-controls path passes 1.
-void cController::AssignObject(void *owner, int mode, int unused)
+void cController::AssignObject(void *owner, int mode, int /*unused*/)
 {
     p4 = owner;
     p8 = mode;

@@ -14,7 +14,7 @@ struct cRegisterBonusPickup : cClassRegistration {
 
 // cRegisterBonusPickup::MakeGameObj(int, void*)  (OG 0x496450, 0x25 bytes) — allocate a cBonusPickup (0x1c4) and construct from the
 // init data; null on alloc fail. Size-collision assignment disambiguated by: object-type tag 0xa (== PS2 objType 0xa00) + cGeneralMobile base ctor + secondary vptr; size 0x1c4 collides with cAwardDisplay (a cGeneralStatic subtype).
-void *cRegisterBonusPickup::MakeGameObj(int version, void *initData)
+void *cRegisterBonusPickup::MakeGameObj(int /*version*/, void *initData)
 {
     // t287: the parameter is a POINTER to sInitGeneralMobile, not a reference to an invented
     // `sInitBonusPickup` -- LR2.MAP's __ct__12cBonusPickupFP18sInitGeneralMobile settles it. The

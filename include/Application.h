@@ -38,7 +38,7 @@ struct cApplication {
     virtual void SaveConfigFile() {}                                  // slot 1
     virtual ~cApplication() {}                                        // slot 2  (??_G 0x0049a6b0)
     virtual float GetVersionNumber() const;                           // slot 3
-    virtual void LR2_PRINTF(2, 3) DisplayStatus(const char *fmt, ...) const {}               // slot 4  (__cdecl: variadic)
+    virtual void LR2_PRINTF(2, 3) DisplayStatus(const char * /*fmt*/, ...) const {}               // slot 4  (__cdecl: variadic)
     virtual int  IsEditor() const { return 0; }                       // slot 5
     virtual int  ForceMainLoop() const { return 0; }                  // slot 6
     virtual int  DoNotProcessAppMainLoop() const { return 0; }        // slot 7
@@ -48,7 +48,7 @@ struct cApplication {
     virtual const char *GetAppName() const;                           // slot 11
     virtual int  DrawLines() const { return 0; }                      // slot 12
     virtual int  DrawOverdrawMap() const { return 0; }                // slot 13
-    virtual void CharacterTyped(unsigned int character) const {}      // slot 14, the original's WindowProcessor
+    virtual void CharacterTyped(unsigned int /*character*/) const {}      // slot 14, the original's WindowProcessor
     virtual int  GetMainIconHandle() const { return 0; }              // slot 15
     virtual int  GetMainKeyboardAccelerators() const { return 0; }   // slot 16
     virtual void PerformPreEngineInit() const {}                      // slot 17
@@ -69,8 +69,8 @@ struct cApplication {
     // PC body 0x0040ec90 = `lea eax,[ecx+4]; ret` (ICF-shared) -> the address of the display triple.
     virtual const sAppGraphicsSettings &GetGraphicsSettings() const { return m_graphicsSettings; }  // slot 32
     virtual void SetGraphicsSettings(const sAppGraphicsSettings &s, int apply);  // slot 33
-    virtual void DisplayStringToWindow(const char *s) {}                    // slot 34
-    virtual void RegenerateCollisionData(const char *name, cModel *model) {}     // slot 35
+    virtual void DisplayStringToWindow(const char * /*s*/) {}                    // slot 34
+    virtual void RegenerateCollisionData(const char * /*name*/, cModel * /*model*/) {}     // slot 35
     virtual void RenderingOptions() {}                                // slot 36
     virtual int  RenderInBackground() { return 1; }                   // slot 37
 

@@ -22,7 +22,7 @@
 
 // cLegoPauseDetector::UpdateObject(float) (PC 0x0040b4e0, PS2 0x002db500): pause when a player or the
 // keyboard asks for it, as long as the current game state allows it.
-int cLegoPauseDetector::UpdateObject(float dt)
+int cLegoPauseDetector::UpdateObject(float /*dt*/)
 {
     if (gpRaceData->m_mode == 2)
         return 0;

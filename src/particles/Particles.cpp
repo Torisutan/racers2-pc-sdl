@@ -59,7 +59,7 @@ void cParticleManager::Render()
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_END_PARTICLES);
 }
 
-int cParticleManager::UpdateObject(float dt)
+int cParticleManager::UpdateObject(float /*dt*/)
 {
     cEffectRenderer **pp = renderers;
     for (int i = 0; i < rendererCount; ++i, ++pp)

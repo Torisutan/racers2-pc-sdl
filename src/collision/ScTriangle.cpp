@@ -58,7 +58,7 @@ int scTriangle::RayIntersect(const Vector &origin, const Vector &direction, cCol
 // expand, and the point one is expanded at both of Intersect's corner exits (0x0050b6ad and 0x0050b793).
 inline int AddSphereEdgeContact(const scTriangle *triangle, const scSphere &sphere,
                                  const scVertex *from, const scVertex *to,
-                                 const Vector &edgeOffset, const scVertex *start,
+                                 const Vector &/*edgeOffset*/, const scVertex * /*start*/,
                                  float fraction, scColl &coll) // 0x0050bc70 [inferred]
 {
     cCollisionInfo *contact = coll.AddEdgeCollision(from, to, 0);

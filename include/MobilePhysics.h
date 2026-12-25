@@ -122,12 +122,12 @@ struct cAtomPhysics {
     // Bricks.cpp among them; its .obj is the first in the link, so the folded copies 0x004038d0..0x00403930 lie there). Layout is
     // unchanged: still exactly one vptr at +0x00. Callers that read slot 0 (`IsMobile(0)` on a body whose
     // static type is cAtomPhysics -- cObject::m_physics) now dispatch through a real member.
-    virtual int         IsMobile(int checkMobileFlag) const { return 0; }   // slot  0  0x00403900 (static body: 0)
+    virtual int         IsMobile(int /*checkMobileFlag*/) const { return 0; }   // slot  0  0x00403900 (static body: 0)
     virtual int         GetPhysicsGroup() { return 0; }        // slot  1
     virtual int         CanBePutToSleep() { return 1; }        // slot  2  0x00403920 (PS2 0x00209610, attested)
     virtual void        GetSurfacePropsAtPos(sPhysicalSurfaceProps &out,
                                              const Vector &pos, float r);   // slot 3  0x004a6460
-    virtual void        CollisionEffectCallBack(struct cCollisionInfo *info) {}   // slot 4 (stub `ret 4`)
+    virtual void        CollisionEffectCallBack(struct cCollisionInfo * /*info*/) {}   // slot 4 (stub `ret 4`)
     // Slots 5-7 are HEADER INLINES (18.12.2026): LR2.MAP tags GetPosition/GetQuaternion/GetRotationMat
     // __C12cAtomPhysicsFv as 8-byte bodies first emitted in Camera.cpp (PS2 0x208b10/0x208b20/0x208cf0,
     // `addiu v0,a0,N`); the PC COMDATs 0x00403940/50/60 (`lea eax,[ecx+N]; ret`) sit ahead of Lego Bricks.cpp.
@@ -139,12 +139,12 @@ struct cAtomPhysics {
     virtual cAtomPhysics *GetpParentPhysics() { return 0; }      // slot 10
     virtual int         UpdatePhysics() { return 0; }          // slot 11
     virtual int         PreparePhysics() { return 0; }         // slot 12
-    virtual int         PreventCollisionImpulse(struct cCollisionInfo *info) { return 0; }   // slot 13
-    virtual void        StoreSpecialContact(struct cCollisionInfo *info) {}       // slot 14
-    virtual void        CollisionCallBack(struct cCollisionInfo *info,
-                                          struct cPhysicsCollInfo &coll) {}     // slot 15
+    virtual int         PreventCollisionImpulse(struct cCollisionInfo * /*info*/) { return 0; }   // slot 13
+    virtual void        StoreSpecialContact(struct cCollisionInfo * /*info*/) {}       // slot 14
+    virtual void        CollisionCallBack(struct cCollisionInfo * /*info*/,
+                                          struct cPhysicsCollInfo &/*coll*/) {}     // slot 15
     virtual void        StoreOldPQ() {}                        // slot 16
-    virtual int         GetOldPQ(Vector &pos, Quaternion &q) const { return 0; }   // slot 17
+    virtual int         GetOldPQ(Vector &/*pos*/, Quaternion &/*q*/) const { return 0; }   // slot 17
     // slot 18: 0x00451600 is the ??_GcAtomPhysics COMDAT (the vtable entry), with this body inlined into it.
     // INLINE `{}` (04.12.2026): retail never calls an out-of-line ~cAtomPhysics -- ??_G 0x00451600, the
     // gLegoCollisionEffects atexit teardown 0x00451630 and ~cGeneralStatic 0x004a3db0 all inline the bare

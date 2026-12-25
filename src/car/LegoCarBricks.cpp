@@ -440,7 +440,7 @@ int cLegoCarBrick::UpdatePhysics()
 // cCarBrickManager::DetatchBrickFromCar(int, float)  (OG 0x0043f560, 0x1af; PS2 0x00293240) -- knock brick `idx` off the
 // car: it takes the car's velocity and a random push of up to 4000 sideways and 0..8000 upwards, leaves the shell and
 // joins the ring of detached bricks. `dt` is not used.
-void cCarBrickManager::DetatchBrickFromCar(int idx, float dt)
+void cCarBrickManager::DetatchBrickFromCar(int idx, float /*dt*/)
 {
     m_car->PlayDetatchBrickSound();
 

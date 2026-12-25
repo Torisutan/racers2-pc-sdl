@@ -250,7 +250,7 @@ void cWaterCourse::ShutDownObject()
 //
 // Constants read from the image, not invented: 0.001f @0x00530658 (the speed scale) and 8.0f @0x00530478
 // (the UV wrap point). Both are .rdata literals, so folding is not a concern here.
-int cWaterCourse::UpdateObject(float dt)
+int cWaterCourse::UpdateObject(float /*dt*/)
 {
     ++m_frame;
 
@@ -277,7 +277,7 @@ int cWaterCourse::UpdateObject(float dt)
 
 // cRegisterWaterCourse::MakeGameObj(int, void*)  (OG 0x501af0, 0x25 bytes) — allocate a cWaterCourse (0x4b0) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterWaterCourse::MakeGameObj by unique object size 0x4b0.
-void *cRegisterWaterCourse::MakeGameObj(int version, void *initData)
+void *cRegisterWaterCourse::MakeGameObj(int /*version*/, void *initData)
 {
     return new cWaterCourse(*(sInitWaterCourse *)initData);
 }
@@ -343,7 +343,7 @@ void cWaterCourse::GetBezierPoint(sInitWaterCourse &init, Vector &pos, float &wi
 // cWaterCourse::RenderDirectly(void*)  (OG 0x00501270, 0x1ef bytes; PS2 0x00346b60) -- link the grids to the
 // occlusion table the first time, then draw every grid that is on screen and not hidden, waves and all; the
 // editor also gets the course's own geometry.
-void cWaterCourse::RenderDirectly(void *ctx)
+void cWaterCourse::RenderDirectly(void * /*ctx*/)
 {
     float waveSize = m_init.m_waveSize * 0.1f;
     cOcclusionDeterminer *occlusion = cOcclusionDeterminer::pOcclusionDeter;

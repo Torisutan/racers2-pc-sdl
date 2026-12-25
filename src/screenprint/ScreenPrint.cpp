@@ -63,7 +63,7 @@ void cScreenPrint::FixUpFonts()
 
 // cScreenPrint::UpdateObject(float dt)  (OG 0x0045f8a0, 0x2e bytes; PS2 0x00278480) — per-frame: while no debug
 // font is loaded ((void *)g_legoFontMgr->m_fonts[0] == 0) blank all 4 lines and report active (1); once a font exists, do nothing (0).
-int cScreenPrint::UpdateObject(float dt)
+int cScreenPrint::UpdateObject(float /*dt*/)
 {
     if ((void *)gTheGameManager.m_fontMgr->m_fonts[0] == 0) {
         int i = 0;

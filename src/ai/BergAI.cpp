@@ -20,7 +20,7 @@ cBergAIObject::cBergAIObject(sInitCObject &init) : cLegoAIObject(9, &init)
 
 // cRegisterBergAIObject::MakeGameObj(int, void*)  (OG 0x00453450, 0x25 bytes) — allocate a cBergAIObject (0x2e8
 // = its GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x2e8.
-void *cRegisterBergAIObject::MakeGameObj(int version, void *initData)
+void *cRegisterBergAIObject::MakeGameObj(int /*version*/, void *initData)
 {
     return new cBergAIObject(*(sInitCObject *)initData);
 }

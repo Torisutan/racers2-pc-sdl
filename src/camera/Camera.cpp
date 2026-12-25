@@ -476,7 +476,7 @@ int cCamera::PointAtThereFromHere(const Vector &from, const Vector &at, const Ve
 // cRegisterCamera::MakeGameObj(int,void*)  (OG 0x004b9a70, 0x6d bytes; PS2 0x00209730) -- outside the editor
 // only the FIRST camera record is built, with its view rect zeroed and bits 0-4 of +0x60 cleared; later
 // records are refused. The once-flag (0x00679ef4) is unnamed in LR2.MAP: a function-local static here.
-void *cRegisterCamera::MakeGameObj(int version, void *initData)
+void *cRegisterCamera::MakeGameObj(int /*version*/, void *initData)
 {
     sInitCamera *init = (sInitCamera *)initData;
     if (!cApplication::GetApp()->IsEditor()) {

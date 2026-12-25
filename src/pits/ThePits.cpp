@@ -65,7 +65,7 @@ void cThePits::InitialiseObject()
 // `push 0xb4` at start+0x16 / `CALL 0x004a4190`). Same shape as cRegisterGoldenBrick::MakeGameObj 0x0043b4b0,
 // plus the flag-set preamble that the GoldenBrick factory does not have.
 
-void *cRegisterThePits::MakeGameObj(int version, void *initData)
+void *cRegisterThePits::MakeGameObj(int /*version*/, void *initData)
 {
     ((sInitThePits *)initData)->ctl |= 4;
     return new cThePits((sInitThePits *)initData);

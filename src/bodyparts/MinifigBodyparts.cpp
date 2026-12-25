@@ -233,7 +233,7 @@ void cBodypartManager::ShutDownObject()
 }
 
 // PS2 0x0028cd00
-int cBodypartManager::UpdateObject(float dt)
+int cBodypartManager::UpdateObject(float /*dt*/)
 {
     return 0;
 }

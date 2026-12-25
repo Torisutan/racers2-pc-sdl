@@ -1361,7 +1361,7 @@ void cGameManager::LoadWorld()
 // cGameManager::UpdateObject(float)  (OG 0x004082a0, 0x3e1 bytes, then the jump table; PS2 0x002b8070) -- the game's
 // state machine: front end, load the world, leave it, foyer, track, battle, bonus game. Each of the last four loads
 // what it needs in its first frame.
-int cGameManager::UpdateObject(float dt)
+int cGameManager::UpdateObject(float /*dt*/)
 {
     switch (m_gameMode) {
     case 0:

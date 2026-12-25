@@ -32,7 +32,7 @@ cDemoManager::cDemoManager()
 
 // cDemoManager::StateMenu(float)  (OG 0x00406cd0, 8 bytes; PS2 0x00351190) -- the menu-phase state handler
 // is a stub that always returns 1 ("stay in this state / keep the demo alive").
-int cDemoManager::StateMenu(float dt)
+int cDemoManager::StateMenu(float /*dt*/)
 {
     return 1;
 }
@@ -43,7 +43,7 @@ int cDemoManager::StateMenu(float dt)
 // create the caption the first time the race reaches that state, and hide it again if the race leaves
 // that state while a caption exists. Returns 1 to stay in the state. Body-confirmed 1:1 vs PS2 0x351010,
 // field for field on the 13-dword props block.
-int cDemoManager::StateActive(float dt)
+int cDemoManager::StateActive(float /*dt*/)
 {
     if (gTheGameManager.m_gameMode != 4)
         return 0;

@@ -78,7 +78,7 @@ void cEffectSparkles::Render()
 // float local routes it through the FPU and emits the OG's `fld`/`fstp` pair (the `push ecx` before each
 // `fstp [esp]` is the 4-byte stack reservation for a by-value float argument, not a real push of ecx).
 // Declaration order is load-bearing: `b` (+0x34) is read BEFORE `a` (+0x38), matching the OG's fld order.
-void cEffectSparkles::RenderDirectly(void *ctx)
+void cEffectSparkles::RenderDirectly(void * /*ctx*/)
 {
     cParticle **slot = particles;
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);

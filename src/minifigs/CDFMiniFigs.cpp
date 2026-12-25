@@ -129,7 +129,7 @@ cClassRegistration *pRegisterMiniFig = &theMiniFigRegistration;   // 0x00541fec
 // descriptor from the level record: its layer and name, the character's head/torso part ids, and -- for a
 // character whose parts are all stock (flag 0) -- the face (= head) and legs too; otherwise mark the face
 // -1/-2 by the flag. Build the figure and hand it its start position and orientation.
-void *cRegisterMiniFig::MakeGameObj(int version, void *initData)
+void *cRegisterMiniFig::MakeGameObj(int /*version*/, void *initData)
 {
     sInitMiniFig *init = (sInitMiniFig *)initData;
     cBodypartManager *parts = gTheGameManager.m_bodypartMgr;

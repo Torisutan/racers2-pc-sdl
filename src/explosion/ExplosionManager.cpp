@@ -313,7 +313,7 @@ void cExplosionManager::InitiateHotFragments(const Vector &pos, float scale, flo
 //      `lea eax,[esi+0xc]` / `push eax` / `call` with no reload.
 //  (3) THE RECEIVER OF THE ARMING CALL IS THE ALLOCATED RECORD (`mov ecx,eax`), not the manager.
 //  (4) The manager's +0xbc is read BEFORE the position argument and pushed FIRST (rightmost).
-void cExplosionManager::InitiateFireball(const Vector &pos, float scale)
+void cExplosionManager::InitiateFireball(const Vector &pos, float /*scale*/)
 {
     cExplosionFireball *fb =
         static_cast<cExplosionFireball *>(AddToList(&m_fireballs));

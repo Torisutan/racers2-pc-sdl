@@ -103,7 +103,7 @@ void cWeaponPickupBandRenderer::RenderDirectly(void *ctx)
 // 0x002e1590, vtable slot 6) — tick the two EMBEDDED renderer sub-objects @+0x220 and @+0x2f8 via their own
 // vtable slot 1, then return 1. The dt argument is ignored (matches the OG: no forward). PS2 calls the subs'
 // slot 3; PC slot 1 (the PS2=PC+8 vtable-byte rule). Body-confirmed vs PS2 0x2e1590.
-int cWeaponsManager::UpdateObject(float dt)
+int cWeaponsManager::UpdateObject(float /*dt*/)
 {
     m_bandRenderer.Update();
     m_bonusRenderer.Update();
@@ -398,7 +398,7 @@ cLegoWeapon* cWeaponsManager::DoesRacerHaveAWeapon(cLegoRacer* racer)
 // Find the weapon in the active list and clear its racer slot. Statement shape from the PS2 twin: a plain
 // counted for over m_numActive, indexed compare, store + return on the hit (the earlier hand-rotated do-while
 // with a pointer walk was the 65% 'regalloc floor'; the PS2 form is byte-identical).
-void cWeaponsManager::WeaponIsStolen(cLegoWeapon* weapon, cLegoRacer* racer)
+void cWeaponsManager::WeaponIsStolen(cLegoWeapon* weapon, cLegoRacer* /*racer*/)
 {
     for (int i = 0; i < m_numActive; i++) {
         if (m_active[i].weapon == weapon) {
@@ -422,7 +422,7 @@ void cWeaponsManager::GiveRacerStolenWeapon(cLegoWeapon* weapon, cLegoRacer* rac
 // cWeaponsManager::WeaponIsInactive(cLegoWeapon*, cLegoRacer*)  (OG 0x004901b0, 0x54 bytes; PS2 0x002e18f0)
 // Find the weapon, swap-remove it (copy the last pair into its slot), decrement the count. Statement shape from
 // the PS2 twin: the count read once into n, a plain counted for, the field-by-field copy, then the decrement.
-void cWeaponsManager::WeaponIsInactive(cLegoWeapon* weapon, cLegoRacer* racer)
+void cWeaponsManager::WeaponIsInactive(cLegoWeapon* weapon, cLegoRacer* /*racer*/)
 {
     int n = m_numActive;
     for (int i = 0; i < n; i++) {

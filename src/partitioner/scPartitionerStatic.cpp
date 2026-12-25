@@ -259,7 +259,7 @@ void scPartitionerStatic::Intersect(scPartitionerInfo *info)
 
 // scPartitionerStatic::scPartitionerStatic(int, const Vector&, float, int, scNodeBuffer*)  (OG 0x00508690, 0xa7 bytes;
 // PS2 0x002cc960) -- a square of width x width voxels around `centre`. Width is a power of two.
-scPartitionerStatic::scPartitionerStatic(int width, const Vector &centre, float half, int b, scNodeBuffer *pool)
+scPartitionerStatic::scPartitionerStatic(int width, const Vector &centre, float half, int /*b*/, scNodeBuffer *pool)
 {
     this->width = width;
     extent = half + half;
@@ -283,7 +283,7 @@ scPartitionerStatic *pPartitionerTested;
 
 // scPartitionerStatic::RayIntersect(scPartitionerInfo*, const Vector&, const Vector&, cCollisionInfo&)
 // (OG 0x005088f0, 0x7f bytes; PS2 0x002cd240) -- walk the voxels below the ray.
-unsigned scPartitionerStatic::RayIntersect(scPartitionerInfo *info, const Vector &a, const Vector &dir,
+unsigned scPartitionerStatic::RayIntersect(scPartitionerInfo * /*info*/, const Vector &a, const Vector &dir,
                                            cCollisionInfo &ci)
 {
     pPartitionerTested = this;

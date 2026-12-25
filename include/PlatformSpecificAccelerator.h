@@ -12,7 +12,7 @@ struct cRenderSkin;
 
 struct cPlatformSpecificAccelerator {
     virtual ~cPlatformSpecificAccelerator() {}                       // ??_G 0x004f5da0
-    virtual int SkeletalPreRender(cRenderSkin *skin) { return 0; }   // 0x00403900 (ICF stub)
+    virtual int SkeletalPreRender(cRenderSkin * /*skin*/) { return 0; }   // 0x00403900 (ICF stub)
 };
 
 // The PC subclass (the PS2 one is cPS2PlatformSpecificAccelerator). Class name [inferred].

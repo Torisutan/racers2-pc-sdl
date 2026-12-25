@@ -146,7 +146,7 @@ cLegoRacer2Application::cLegoRacer2Application()
 // ===== cApplication (base) =========================================================================
 
 // cApplication::MessageIsNotASpecialCase(void*) const  (OG FUN_0049a640, slot 8) -- always true.
-int cApplication::MessageIsNotASpecialCase(void *msg) const { return 1; }
+int cApplication::MessageIsNotASpecialCase(void * /*msg*/) const { return 1; }
 
 // cApplication::GetvizMaxIndices() const  (OG FUN_0049a650, slot 23) -- viz index-buffer cap.
 unsigned int cApplication::GetvizMaxIndices() const { return 0xffff; }
@@ -190,7 +190,7 @@ int cApplication::GetPhysicsFPS() const { return 0x3c; }
 // cApplication::GetInputPhysicsTicks() const  (OG FUN_0049a730, slot 29) -- base input tick rate.
 int cApplication::GetInputPhysicsTicks() const { return 2; }
 
-void cApplication::SetGraphicsSettings(const sAppGraphicsSettings &s, int apply)
+void cApplication::SetGraphicsSettings(const sAppGraphicsSettings &s, int /*apply*/)
 {
     m_graphicsSettings = s;
 }
@@ -434,7 +434,7 @@ void cLegoWorld::LoadLayerMask(const String24 &name, int on)
 // array (objArr@+0x32e8, objCount@+0x32e4), unwinding `count` (layer[idx].count@+0x3310+idx*0x24) of
 // them via each object's vtable slot 0 (scalar-deleting dtor). The String24& arg is unused (PS2 body
 // ignores it) but keeps the __thiscall RET 4. Correlated to PS2 RemoveLayerMask__10cLegoWorld @0x26abd0.
-void cLegoWorld::RemoveLayerMask(const String24 &name)
+void cLegoWorld::RemoveLayerMask(const String24 &/*name*/)
 {
     int idx = --m_numLayers;
     int n = m_layers[idx].count;
@@ -640,7 +640,7 @@ float cApplication::GetVersionNumber() const
 
 // cRegisterLayerManager::MakeGameObj(int, void*)  (OG 0x004e6510, 0x25 bytes) — allocate a cLayerManager (0x288
 // = its GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x288.
-void *cRegisterLayerManager::MakeGameObj(int version, void *initData)
+void *cRegisterLayerManager::MakeGameObj(int /*version*/, void *initData)
 {
     return new cLayerManager((sInitLayerManager *)initData);
 }

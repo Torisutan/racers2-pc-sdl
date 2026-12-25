@@ -71,7 +71,7 @@ void cSoundOutputBasic::Release()
 }
 
 // OG 0x004f0c50
-IDirectSoundBuffer *cSoundOutputBasic::CreateBuffer(const void *wave, unsigned int flags)
+IDirectSoundBuffer *cSoundOutputBasic::CreateBuffer(const void *wave, unsigned int /*flags*/)
 {
     void *block1 = 0;
     int size1 = 0;
@@ -162,7 +162,7 @@ void cSoundOutputBasic::UpdateListener()
 }
 
 // Folded with the cSoundOutput3D one (0x004efdd0)
-unsigned int cSoundOutputBasic::GetSampleRate(const void *wave, unsigned int unused)
+unsigned int cSoundOutputBasic::GetSampleRate(const void *wave, unsigned int /*unused*/)
 {
     WAVEFORMATEX *header = 0;
     unsigned char *data = 0;

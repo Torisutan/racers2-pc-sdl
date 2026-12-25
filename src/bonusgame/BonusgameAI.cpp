@@ -45,7 +45,7 @@ cRegisterBonusAIObject RegisterBonusAIObject;
 cClassRegistration *pBonusAIObj = &RegisterBonusAIObject;   // 0x00543578
 
 // cRegisterBonusAIObject::MakeGameObj(int,void*)  (OG 0x00454cb0, 0x25; PS2 0x002d3590)
-void *cRegisterBonusAIObject::MakeGameObj(int version, void *initData)
+void *cRegisterBonusAIObject::MakeGameObj(int /*version*/, void *initData)
 {
     return new cBonusAIObject(*(sInitCObject *)initData);
 }

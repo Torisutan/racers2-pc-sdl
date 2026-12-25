@@ -49,7 +49,7 @@ void cLightningThread::Render()
 }
 
 // 0x004fdbd0, PAL 0x00371cf0. Render each active thread.
-void cLightning::RenderDirectly(void *ctx)
+void cLightning::RenderDirectly(void * /*ctx*/)
 {
     gpRenderer->SetNoWorldMatrix();
 
@@ -100,7 +100,7 @@ void cLightning::ShutDownObject()
 }
 
 // 0x004fdce0. PAL 0x00371ef0 allocates the same 0x20c0-byte object.
-void *cRegisterLightning::MakeGameObj(int version, void *initData)
+void *cRegisterLightning::MakeGameObj(int /*version*/, void *initData)
 {
     return new cLightning((sInitLightning *)initData);
 }
@@ -367,7 +367,7 @@ void cLightning::InitialiseObject()
 //      (immediate read at 0x004fdb04).
 //  (7) `dt` IS DEAD -- never read, only balanced by `ret 4`.
 //  Both draws take the scaled overload with 1.0: the PS2 twin (0x00371a90) keeps the `* 1.0`.
-int cLightning::UpdateObject(float dt)
+int cLightning::UpdateObject(float /*dt*/)
 {
     float scaled = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(1.0f) * descriptor.particleSize;
     float flicker = scaled + descriptor.particleSize;

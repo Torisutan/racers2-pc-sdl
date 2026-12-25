@@ -71,10 +71,10 @@ if(MSVC)
         target_compile_options(racers2_settings INTERFACE /arch:SSE2)
     endif()
     target_compile_options(racers2_settings INTERFACE /MP /permissive- /Zc:wchar_t-
-        /fp:precise /W3 /Zi)
+        /fp:precise /W3 /w34100 /Zi)
     target_link_options(racers2 PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /MAP)
 else()
-    target_compile_options(racers2_settings INTERFACE -Wall -Wextra -Wno-unused-parameter -pedantic-errors -Wformat=2 -Woverloaded-virtual -Wnon-virtual-dtor
+    target_compile_options(racers2_settings INTERFACE -Wall -Wextra -pedantic-errors -Wformat=2 -Woverloaded-virtual -Wnon-virtual-dtor
         $<$<CXX_COMPILER_ID:GNU>:-Wduplicated-branches -Wcast-align=strict> $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wshorten-64-to-32 -Wcast-align>)
 endif()
 target_link_libraries(racers2 PRIVATE racers2_settings)

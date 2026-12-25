@@ -89,7 +89,7 @@ inline cReverbGateway::~cReverbGateway()
 }
 
 // PS2 0x003577f0
-int cReverbGateway::UpdateObject(float dt)
+int cReverbGateway::UpdateObject(float /*dt*/)
 {
     return 1;
 }
@@ -112,7 +112,7 @@ static inline void SetSleepingUpdate(sInitCObject &init, int sleep)
 {
     init.SetSleepingUpdate(sleep);
 }
-void *cRegisterReverbArea::MakeGameObj(int version, void *initData)
+void *cRegisterReverbArea::MakeGameObj(int /*version*/, void *initData)
 {
     sInitReverbArea *init = (sInitReverbArea *)initData;
     SetSleepingUpdate(*init, 1);
@@ -125,7 +125,7 @@ cClassRegistration *pRegisterReverbGateway = &gRegisterReverbGateway;   // 0x005
 // cRegisterReverbGateway::MakeGameObj(int, void*)  (OG 0x0043cf40, 0x288 bytes, ret 8; PS2 0x00357280) --
 // force control bit 2 on in the descriptor, then allocate 0xa8 and run the inline cReverbGateway ctor. Its
 // Vector *=/+=/-= calls past VC6's inline budget are what emit the out-of-line copies 0x0043d1d0/200/230.
-void *cRegisterReverbGateway::MakeGameObj(int version, void *initData)
+void *cRegisterReverbGateway::MakeGameObj(int /*version*/, void *initData)
 {
     sInitReverbGateway *init = (sInitReverbGateway *)initData;
     SetSleepingUpdate(*init, 1);
@@ -146,7 +146,7 @@ void *cRegisterReverbGateway::MakeGameObj(int version, void *initData)
 //
 // The type tag is eObjType(0xa) = 0xa00, and the derived vtable 0x005312a8 is stored AFTER the base ctor.
 // `ret 8` = two arguments; the `version` one is DEAD, exactly as in the cRegisterReverbArea twin.
-void *cRegisterReverbInit::MakeGameObj(int version, void *initData)
+void *cRegisterReverbInit::MakeGameObj(int /*version*/, void *initData)
 {
     return new cReverbInit((sInitCObject *)initData);
 }
@@ -357,7 +357,7 @@ int cReverbAreaManager::CameraHasJumped(int slot, Vector pos)
 
 // cReverbAreaManager::UpdateObject(float)  (OG 0x0043d8d0): follows each listener through the gateways. A
 // listener that jumped is looked up by position instead.
-int cReverbAreaManager::UpdateObject(float dt)
+int cReverbAreaManager::UpdateObject(float /*dt*/)
 {
     if (gTheGameManager.m_gameMode < 3)
         return 0;

@@ -57,7 +57,7 @@ void *scInfoList::GetObject(int index) const
 // four heap sub-objects: the node pool, the master info list, the static grid and the mobile set.
 // Each `new` carries the compiler's null-check-then-construct idiom; stores land as pool, master,
 // grid, mobile (the OG's +0xc, +8, +0, +4 order).
-scPartitioner::scPartitioner(int a, const Vector &v, float f, int count, int e, int g)
+scPartitioner::scPartitioner(int a, const Vector &v, float f, int count, int e, int /*g*/)
 {
     pool   = new scNodeBuffer(count);
     master = new scInfoList(pool);

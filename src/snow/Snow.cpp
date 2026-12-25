@@ -120,7 +120,7 @@ cWorldSnowManager::cWorldSnowManager(sInitSnow *pInit)
 }
 
 // PS2 0x0026ce40; on PC folded with cWorldRainManager::UpdateObject at 0x0046d6f0.
-int cWorldSnowManager::UpdateObject(float dt)
+int cWorldSnowManager::UpdateObject(float /*dt*/)
 {
     for (int i = 0; i < count; i++)
         children[i]->Update();
@@ -250,7 +250,7 @@ cClassRegistration *pRegisterWorldSnow = &gRegisterWorldSnow;   // 0x0054714c
 
 // cRegisterWorldSnow::MakeGameObj(int, void *)  (OG 0x0046eb70; PS2 cRegisterWorldSnow @0x26d030) -- allocate
 // and construct the snow manager from the spawn descriptor.
-void *cRegisterWorldSnow::MakeGameObj(int version, void *initData)
+void *cRegisterWorldSnow::MakeGameObj(int /*version*/, void *initData)
 {
     return new cWorldSnowManager((sInitSnow *)initData);
 }
@@ -279,7 +279,7 @@ void cScreenSnow::Regenerate(float aspect)
 // camera, scatter it again when the camera has jumped more than half of that, and draw both halves, one texture each.
 // OPEN (66%), one difference only: retail calls Vector::Dot 0x00431ef0 for the length of the jump, ours expands it (inline
 // share 64, limit 54). With that call forced in a scratch probe every other byte is identical.
-void cWorldSnow::RenderDirectly(void *pView)
+void cWorldSnow::RenderDirectly(void * /*pView*/)
 {
     if (fieldc > 0) {
         Vector ahead;

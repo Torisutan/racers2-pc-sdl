@@ -84,7 +84,7 @@ struct cLegoAIObject : cAIObject {
     virtual void SwitchingToAIControl() {}               // slot 22, empty: 0x004038d0 in the table of cBonusAIObject
     virtual void StartSequenceInitiated() {}             // slot 23, the same
     virtual void PinkMe() = 0;                           // slot 24
-    virtual void BeginCutScene(Vector &from, Vector &to) {} // slot 25, empty: 0x004038e0 there
+    virtual void BeginCutScene(Vector &/*from*/, Vector &/*to*/) {} // slot 25, empty: 0x004038e0 there
     virtual void EndCutScene();                          // slot 26
     virtual int HasAIReachedTarget();                    // slot 27
 };

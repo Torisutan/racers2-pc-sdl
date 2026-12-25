@@ -45,7 +45,7 @@ struct cLegoMechRacer : cLegoRacer {
     void SetPosition(const Vector &pos, int update);                     // slot 23  0x00446640 (PS2 0x00330630)
     void SetOrientation(const Quaternion &q, int update);                // slot 24  0x0043e710 ICF w/ berg (PS2 0x003306e0)
     void RepairRacer() {}                                                  // slot 25  0x004038d0 ICF stub (PS2 0x003317c0)
-    void HitThePits(float dt) {}                                           // slot 26  0x00403930 ICF stub (PS2 0x003317d0)
+    void HitThePits(float /*dt*/) {}                                           // slot 26  0x00403930 ICF stub (PS2 0x003317d0)
     void TurboBoost(float amount);                                       // slot 27  0x004ef550 ICF (PS2 0x00330620)
     void StopPlayerMoving(int stop);                                     // slot 29  0x004ef550 ICF (PS2 0x003305f0)
     void KillPlayerMotion();                                             // slot 30  0x00479030 ICF stub (PS2 0x00330600)

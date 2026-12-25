@@ -75,7 +75,7 @@ cClassRegistration *pRegisterShootingStars = &gRegisterShootingStars;   // 0x005
 //
 #include <new>
 
-void *cRegisterShootingStars::MakeGameObj(int version, void *initData)
+void *cRegisterShootingStars::MakeGameObj(int /*version*/, void *initData)
 {
     return new cShootingStars((sInitShootingStars *)initData);
 }
@@ -153,7 +153,7 @@ static inline float NonCriticalRand(float scale, cRandomWrapper *random)
 
 // cShootingStars::UpdateObject(float)  (OG 0x00479540, 0x54f; PS2 0x0036d060) -- move every live star on, lay its trail
 // as a strip of four vertices bent down with the distance, and now and then send a free star off.
-int cShootingStars::UpdateObject(float dt)
+int cShootingStars::UpdateObject(float /*dt*/)
 {
     int numVertices = 0;
     cShootingStar *freeStar = 0;

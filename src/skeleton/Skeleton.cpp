@@ -93,7 +93,7 @@ void cSkeleton::RefreshSkeletonForNewFrame()
 
 // cRegisterSkeleton::MakeGameObj(int, void*)  (OG 0x004c2d90, 0x25 bytes) — allocate a cSkeleton (0x2a4 = its
 // GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x2a4.
-void *cRegisterSkeleton::MakeGameObj(int version, void *initData)
+void *cRegisterSkeleton::MakeGameObj(int /*version*/, void *initData)
 {
     return new cSkeleton(*(sInitSkeleton *)initData);
 }

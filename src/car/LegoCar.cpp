@@ -1796,7 +1796,7 @@ struct cRegisterLegoCar : cClassRegistration {
 };
 static cRegisterLegoCar gRegisterLegoCar;   // 0x0056d6b8  [inferred] name
 
-void *cRegisterLegoCar::MakeGameObj(int version, void *initData)
+void *cRegisterLegoCar::MakeGameObj(int /*version*/, void *initData)
 {
     ((sInitLegoCar *)initData)->mobilePhysics.inertia = MatDiag(0.440366954f, 0.352941155f, 1.066666603f);
     ((sInitLegoCar *)initData)->m_f8 = 0.5f;

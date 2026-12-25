@@ -33,7 +33,7 @@ struct cRegisterPatch : cClassRegistration {
 
 // cRegisterPatch::MakeGameObj(int, void*)  (OG 0x004c2f80, 0x34 bytes; PS2 0x00219f10) -- a patch is a plain cGeneralStatic: both
 // builds allocate its 0xb4 bytes and call its constructor (PC 0x004a3cd0, PS2 0x00302f10).
-void *cRegisterPatch::MakeGameObj(int version, void *initData)
+void *cRegisterPatch::MakeGameObj(int /*version*/, void *initData)
 {
     return new cGeneralStatic(9, (sInitGeneralStatic *)initData);
 }

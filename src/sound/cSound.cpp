@@ -36,7 +36,7 @@ cClassRegistration *pRegisterSound = &gRegisterSound;   // 0x0054b9cc
 // cRegisterSound::MakeGameObj(int,void*)  (OG 0x004ff930, 0x37 bytes; PS2 0x00349c90) -- a sound record
 // creates no object: if it names a sound, register it with the sound system (no owner, flags 1); the
 // non-null token 1 tells the loader it was handled (same shape as cRegisterGeyser/cRegisterFireWork).
-void *cRegisterSound::MakeGameObj(int version, void *initData)
+void *cRegisterSound::MakeGameObj(int /*version*/, void *initData)
 {
     sInitSound *init = (sInitSound *)initData;
     if (strlen(init->sound.m_objName.d))

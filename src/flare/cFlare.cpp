@@ -244,7 +244,7 @@ cClassRegistration *pRegisterFlare = &gRegisterFlare;   // 0x0054220c
 // handle-then-vptr order is MSVC's own (mem-initializers run before the vptr store; the PS2 twin 0x35bb20
 // stores the vptr first because CodeWarrior orders it the other way). cFlare vtable = 0x00531054.
 
-void *cRegisterFlare::MakeGameObj(int version, void *initData)
+void *cRegisterFlare::MakeGameObj(int /*version*/, void *initData)
 {
     return new cFlare((sInitCObject *)initData);
 }
@@ -290,7 +290,7 @@ cClassRegistration *pRegisterFlareCircle = &gRegisterFlareCircle;   // 0x0054221
 //
 // The constructor (cFlare.h) is expanded here: 0x80 handles set to -1 from +0x5c to the end of the object; the count at
 // +0x58 stays unset.
-void *cRegisterFlareCircle::MakeGameObj(int version, void *initData)
+void *cRegisterFlareCircle::MakeGameObj(int /*version*/, void *initData)
 {
     return new cFlareCircle((sInitCObject *)initData);
 }

@@ -322,7 +322,7 @@ int ShaftsMaterialAnimator(cMaterial *material, int mode)
 // PS2 shape: mode 1 only flags an update; the next mode 0 first advances every link's 16.16 track offset
 // (f8) by the vehicle's forward speed -- the velocity's component along the body's third matrix column,
 // clamped to +-0.6 -- then, for the link of the object being rendered, sets its texture's animation frame.
-int TankTrackMaterialAnimator(cMaterial *material, int mode)
+int TankTrackMaterialAnimator(cMaterial * /*material*/, int mode)
 {
     static int Update = 0;                              // 0x00570c30
 

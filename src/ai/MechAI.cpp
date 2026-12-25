@@ -18,7 +18,7 @@ cClassRegistration *pMechAIObj = &gRegisterMechAIObject;   // 0x005435a8
 
 // cRegisterMechAIObject::MakeGameObj(int, void*)  (OG 0x004598e0, 0x25 bytes) — allocate a cMechAIObject (0x2e0
 // = its GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x2e0.
-void *cRegisterMechAIObject::MakeGameObj(int version, void *initData)
+void *cRegisterMechAIObject::MakeGameObj(int /*version*/, void *initData)
 {
     return new cMechAIObject(*(sInitCObject *)initData);
 }

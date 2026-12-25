@@ -333,7 +333,7 @@ void cMemorySystem::SetEngineShutDown()
 // Public low-heap allocate: CRT malloc if shut down; otherwise guard InternalMalloc(_,0)
 // with Enter/ExitFunction and, on failure, emit diagnostics (an extra line in the editor).
 // `name` is unused (kept for the ABI / RET 8).
-void *cMemorySystem::GetMemory(unsigned size, const char *name)
+void *cMemorySystem::GetMemory(unsigned size, const char * /*name*/)
 {
     if (engineShutdown || separateBlocks)
         return malloc(size);
@@ -431,7 +431,7 @@ void cMemorySystem::InternalFree(void *ptr)
 
 // cMemorySystem::GetMemoryHigh  (OG FUN_004a4050, 0x004a4050, 126 bytes)
 // Mirror of GetMemory but allocates from the high heap: InternalMalloc(aligned, 1).
-void *cMemorySystem::GetMemoryHigh(unsigned size, const char *name)
+void *cMemorySystem::GetMemoryHigh(unsigned size, const char * /*name*/)
 {
     if (engineShutdown || separateBlocks)
         return malloc(size);

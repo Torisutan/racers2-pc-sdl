@@ -466,7 +466,7 @@ void cMenuManager::FinishMenuMode(int a)
 // the menu stack back to the entry of the requested `type` (when type != -1, walking records of 0x14 stride
 // down from depth@+0x198, bailing if a record's field@+8 is set), then re-arm the tab phase (+0x1a8=1,+0x1ac=0)
 // and refresh the current-menu-type (+0x1a0)/highlight(+0x1a4). `ctrl` is unused. Body-confirmed == PS2.
-void cMenuManager::RestartMenu(int ctrl, int type)
+void cMenuManager::RestartMenu(int /*ctrl*/, int type)
 {
     if (type != -1) {
         int depth = m_depth;
@@ -2579,7 +2579,7 @@ const float MenuTabTextScale = 0.5f;   // 0x005302ac  [inferred]
 // 0x00298400) -- the box beside the menu: what the highlighted entry stands for (world picture, game mode, track, best
 // time, league list). `size` grows to the space the texts need; the picture itself is placed for the selected tab only.
 // The locals halfWidth are [inferred, known only from the bytes (owner OK 24.12.2026)].
-void cMenuManager::SetUpMenuTab(int selected, int menuType, int tab, const sPoint &pos, sPoint &size)
+void cMenuManager::SetUpMenuTab(int selected, int /*menuType*/, int tab, const sPoint &pos, sPoint &size)
 {
     if (m_unk1dc == 0)
         return;

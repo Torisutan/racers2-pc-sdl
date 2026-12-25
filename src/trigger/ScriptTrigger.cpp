@@ -172,7 +172,7 @@ cClassRegistration *pRegisterScriptTrigger = &gRegisterScriptTrigger;   // 0x005
 
 // cRegisterScriptTrigger::MakeGameObj(int, void*)  (OG 0x47ee00, 0x25 bytes) — allocate a cScriptTrigger (0x188) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterScriptTrigger::MakeGameObj by unique object size 0x188.
-void *cRegisterScriptTrigger::MakeGameObj(int version, void *initData)
+void *cRegisterScriptTrigger::MakeGameObj(int /*version*/, void *initData)
 {
     return new cScriptTrigger((sInitScriptTrigger *)initData);
 }

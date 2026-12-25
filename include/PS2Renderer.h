@@ -236,7 +236,7 @@ struct cPS2Renderer : cRenderer {
     virtual int DoesMapTypeUseAlphaChannel(int);   // slot  27  -> PC 0x004e1f20
     virtual int DoesMapTypeHaveCoordSet(int);   // slot  28  -> PC 0x004e1f50
     virtual int DoesMapTypeModifyVertices(int);   // slot  29  -> PC 0x004e1f80
-    virtual int IsEffectAvailable(eMapType type) { return 1; }   // slot  30  -> PC 0x00406cd0
+    virtual int IsEffectAvailable(eMapType /*type*/) { return 1; }   // slot  30  -> PC 0x00406cd0
     virtual int IsStencilBufferPresent() { return field_24570; }   // slot  31  -> PC 0x004ac030
     virtual void CreateRenderSetup(cRenderGroup &); // slot 32 -> PC 0x004e24f0
     virtual void CreateBumpMapDirections(cRenderGroup &); // slot 33 -> PC 0x004de460

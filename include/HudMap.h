@@ -35,7 +35,7 @@ LR2_CHECK(sizeof(cMapMarker) == 0x6c);
 // 0x0042d1b0) = the inline ctor. MakeGameObj: same byte-identical shape as RaceStart.cpp's factories.
 struct cRegisterMapMarker : cClassRegistration {
     cRegisterMapMarker() : cClassRegistration("cMapMarker") {}
-    void *MakeGameObj(int version, void *initData)   // 0x0042d1e0 (PS2 0x00337750, multidef)
+    void *MakeGameObj(int /*version*/, void *initData)   // 0x0042d1e0 (PS2 0x00337750, multidef)
     {
         sInitMapMarker *init = (sInitMapMarker *)initData;
         init->SetSleepingUpdate(1);

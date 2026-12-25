@@ -136,7 +136,7 @@ struct cRenderer {
     virtual void SetZBufferWriteOnly() = 0;   // slot  40  -> PC 0x004dc900
     virtual void SetSkyBoxClearsZBuffer(unsigned int enable) = 0;   // slot  41  -> PC 0x004dc960; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual int SkyBoxClearsZBuffer() = 0;   // slot  42  -> PC 0x004dc990
-    virtual int SunIsVisibleAt(float x, float y, int &visible) { return 0; }   // slot  43  -> PC 0x004abdd0 (PS2 SunIsVisibleAt__9cRendererFffRi)
+    virtual int SunIsVisibleAt(float /*x*/, float /*y*/, int &/*visible*/) { return 0; }   // slot  43  -> PC 0x004abdd0 (PS2 SunIsVisibleAt__9cRendererFffRi)
     virtual unsigned int CreateViewport(cRect) = 0;   // slot  44  -> PC 0x004ae360 (PS2 CreateViewport__12cPS2RendererG5cRect: a viewport index)
     virtual void SetViewport(unsigned int viewport, cRect r) = 0;   // slot  45  -> PC 0x004ae3d0 (PS2 SetViewport(unsigned int,cRect))
     virtual void SetCurrentViewport(unsigned int viewport) = 0;   // slot  46  -> PC 0x004ae430; PS2 EraseBackSurface__12cPS2RendererFUi
@@ -188,8 +188,8 @@ struct cRenderer {
     virtual void GetScreenResolution(int, int &, int &, int &, int &) = 0;   // slot  92  -> PC 0x004ad5c0 (LR2.MAP signature; PS2 0x2253c0 void)
     virtual int SetScreenResolution(int, int, int, int) = 0;   // slot  93  -> PC 0x004ad640 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (4) is measured]
     virtual int UseHighResolutionTextures() { return 0; }   // slot  94  -> PC 0x004dc4c0
-    virtual void SetMirrored(int mirrored) {}   // slot  95, empty inline in LR2.MAP and in the base table 0x00535728
-    virtual void SetLoadingTexture(int texture) {}   // slot  96, the same
+    virtual void SetMirrored(int /*mirrored*/) {}   // slot  95, empty inline in LR2.MAP and in the base table 0x00535728
+    virtual void SetLoadingTexture(int /*texture*/) {}   // slot  96, the same
     virtual eVideoRAMScheme GetVideoRAMScheme() { return VIDEO_RAM_SCHEME_1; }   // slot  97  -> PC 0x004ac110
     virtual void SetVideoRAMScheme(eVideoRAMScheme) {}   // slot  98  -> PC 0x004dc510; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual int DegradeVideoRAMScheme() { return 0; }   // slot  99  -> PC 0x004dc250

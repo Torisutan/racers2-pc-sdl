@@ -200,7 +200,7 @@ void cLegoBergRacer::RepairRacer()
 }
 
 // PS2 0x00361020. Empty on PS2 and PC.
-void cLegoBergRacer::HitThePits(float dt)
+void cLegoBergRacer::HitThePits(float /*dt*/)
 {
 }
 
@@ -418,7 +418,7 @@ void cLegoBergRacer::ModeRunning(float dt)
 }
 
 // PS2 0x00360aa0. Empty on PS2 and PC.
-void cLegoBergRacer::StopPlayerMoving(int stop)
+void cLegoBergRacer::StopPlayerMoving(int /*stop*/)
 {
 }
 
@@ -434,7 +434,7 @@ void cLegoBergRacer::SetIgnorePlayerInputs(int ignore)
 }
 
 // PS2 0x00360ad0. Empty on PS2 and PC.
-void cLegoBergRacer::TurboBoost(float amount)
+void cLegoBergRacer::TurboBoost(float /*amount*/)
 {
 }
 
@@ -513,6 +513,6 @@ void cLegoBergRacer::ShutDownObject()
     delete m_skeleton;
 }
 
-void cLegoBergRacer::HitRacerWithWeapon(int weapon, float strength, void *source)
+void cLegoBergRacer::HitRacerWithWeapon(int /*weapon*/, float /*strength*/, void * /*source*/)
 {
 }

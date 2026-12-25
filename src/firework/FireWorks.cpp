@@ -92,7 +92,7 @@ struct cFireWork : cEffectRenderer {
 // The two float args go through NAMED FLOAT LOCALS on purpose (the float-local lever, same as DustPuffs):
 // a named float routes the copy through the FPU and emits the OG's `fld`/`fstp` pair, where an inline
 // `*(float *)` read would compile to an integer `mov`.
-void cFireWork::RenderDirectly(void *ctx)
+void cFireWork::RenderDirectly(void * /*ctx*/)
 {
     cParticle **p = m_trail;
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);
@@ -696,7 +696,7 @@ struct sInitFireWork : sInitCObject {
     float  scale;   // +0x40  MakeFireWork arg 2 (stamped into cFireWork::m_field46c)
 };
 
-void *cRegisterFireWork::MakeGameObj(int version, void *initData)
+void *cRegisterFireWork::MakeGameObj(int /*version*/, void *initData)
 {
     cFireWorkManager *mgr = gTheGameManager.m_effectsMgr->firework;
     sInitFireWork *init = (sInitFireWork *)initData;

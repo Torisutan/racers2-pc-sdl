@@ -108,7 +108,7 @@ struct cFoyerStartPos : cDirectionalObj {
 #include "ClassRegistration.h"
 struct cRegisterFoyerStartPos : cClassRegistration {
     cRegisterFoyerStartPos() : cClassRegistration("cFoyerStartPos") {}
-    void *MakeGameObj(int version, void *initData)  // 0x0043a200 (PS2 0x00296200)
+    void *MakeGameObj(int /*version*/, void *initData)  // 0x0043a200 (PS2 0x00296200)
     {
         sInitFoyerStartPos *init = (sInitFoyerStartPos *)initData;
         init->SetSleepingUpdate(1);

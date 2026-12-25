@@ -23,7 +23,7 @@ cClassRegistration *pRegisterCamera = &register_camera;   // 0x005435bc
 
 // cRegisterCinematicCamera::MakeGameObj(int, void*)  (OG 0x45b220, 0x25 bytes) — allocate a cCinematicCamera (0xa4) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterCinematicCamera::MakeGameObj by unique object size 0xa4.
-void *cRegisterCinematicCamera::MakeGameObj(int version, void *initData)
+void *cRegisterCinematicCamera::MakeGameObj(int /*version*/, void *initData)
 {
     return new cCinematicCamera((sInitCinematicCamera *)initData);
 }

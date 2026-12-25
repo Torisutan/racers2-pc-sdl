@@ -78,7 +78,7 @@ int cCar::DetachWheels()
 
 // cRegisterCar::MakeGameObj(int,void*)  (OG 0x004c7800, 0x458 bytes; PS2 0x00221340) -- build a car and, outside the
 // editor, its four wheels at the corners of the body: the front pair steers, the rear pair brakes and drives.
-void *cRegisterCar::MakeGameObj(int version, void *initData)
+void *cRegisterCar::MakeGameObj(int /*version*/, void *initData)
 {
     sInitCar *carInit = (sInitCar *)initData;
     cCar *car = new cCar(carInit);

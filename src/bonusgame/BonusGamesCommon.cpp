@@ -187,7 +187,7 @@ void cBonusGameManager::ShutDownObject()   // = ShutDownObject (cObject vtable s
 // latch (+0x158), freeze the player car and start the intro NPC prompt (npcType 0, textType 4). Returns 1 the
 // frame the intro completes, else 0. `dt` is unused (the state ignores it). The +0x158 clear reuses the eax
 // register that already holds the (zero) IsRunning result inside the taken branch.
-int cBonusGameManager::StateIntro(float dt)
+int cBonusGameManager::StateIntro(float /*dt*/)
 {
     if (eventList->IsRunning() == 0) {
         statePhase = 1;
@@ -209,7 +209,7 @@ int cBonusGameManager::StateIntro(float dt)
 // controller (zeroed 4-byte buffer). With NO input, arm the readiness latch (+0x158=1) the first such frame.
 // Once armed, the first frame WITH input fires: play music 3, reset the input manager,
 // go to phase 2 (Active), unfreeze the player and clear the NPC prompt. `dt` is unused.
-int cBonusGameManager::StatePressWhenReady(float dt)
+int cBonusGameManager::StatePressWhenReady(float /*dt*/)
 {
     cControlData data;
     g_controlInterface->ReadController(racer, &data, 0, 1);
@@ -233,7 +233,7 @@ int cBonusGameManager::StatePressWhenReady(float dt)
 // event finishes, lock the player's controls (SetIgnoreControllerInputs + the racer's control-lock vtable slot),
 // then open the correct end menu: the summary/quit menu (0x30, phase 5) when the bonus was both completed
 // (field5c) and story-relevant (field60), otherwise the plain quit menu (0x29, phase 7). `dt` is unused.
-int cBonusGameManager::StateOutro(float dt)
+int cBonusGameManager::StateOutro(float /*dt*/)
 {
     if (eventList->IsRunning() == 0) {
         racer->SetIgnoreControllerInputs(1);

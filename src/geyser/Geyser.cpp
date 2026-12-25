@@ -255,7 +255,7 @@ void cGeyserObject::Render()
 // SHAPE: ebx is pushed INSIDE the guarded branch (the `jz` at +0x0c lands on `pop edi`, past `pop ebx`),
 // the same shrink-wrap the FireWork pair shows. The float test is `fld`/`fcomp`/`fnstsw`/`test ah,0x41`,
 // i.e. a `>` against the shared zero constant in MEMORY -- an immediate 0.0f would not emit the fcomp.
-void cGeyserObject::RenderDirectly(void *ctx)
+void cGeyserObject::RenderDirectly(void * /*ctx*/)
 {
     cParticle **slot = m_particles;
     int bound = 0;
@@ -462,7 +462,7 @@ struct sInitGeyser : sInitCObject {
 };
 LR2_CHECK((unsigned)&((sInitGeyser *)0)->colour == 0x44);
 
-void *cRegisterGeyser::MakeGameObj(int version, void *initData)
+void *cRegisterGeyser::MakeGameObj(int /*version*/, void *initData)
 {
     cEffectGeyser *mgr = gTheGameManager.m_effectsMgr->geyser;   // +0x7c
     sInitGeyser *init = (sInitGeyser *)initData;

@@ -564,7 +564,7 @@ void cLayerMask::FlipLayer(unsigned char nn)
 // layer (m_State.layer) to be enabled in it. `this` is dead (iterates the master list). String24::operator== is
 // inlined on PC (PS2 calls it). The hit goes through a result local + break: per-hit returns lose the OG's
 // `xor eax,eax` before the loop test.
-cObject *cObjectList::GetcObject(const String24 &key, int unused, cLayerMask *layer)
+cObject *cObjectList::GetcObject(const String24 &key, int /*unused*/, cLayerMask *layer)
 {
     cObject *found = 0;
     for (unsigned int i = 0; i < cObjectList::NumOfWorldObjects; i++) {

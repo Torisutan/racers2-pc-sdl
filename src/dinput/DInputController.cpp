@@ -157,7 +157,7 @@ int cGameController::CountFFActuators(const DIDEVICEOBJECTINSTANCEA *lpddoi)
 }
 
 // The EnumDevices callback: a joystick that initialises joins the input manager's list. (OG 0x004edb50)
-int __stdcall DeviceEnumCallback(const DIDEVICEINSTANCEA *instance, void *unused)
+int __stdcall DeviceEnumCallback(const DIDEVICEINSTANCEA *instance, void * /*unused*/)
 {
     cGameController *controller = new cGameController;
     if (controller->Init(instance) == 1)
@@ -416,7 +416,7 @@ void cGameController::ResetForceFeedback()
 }
 
 // Makes the seven effects of the stick; the argument is never read. (OG 0x004ee190)
-void cGameController::CreateEffects(cGameController *unused)
+void cGameController::CreateEffects(cGameController * /*unused*/)
 {
     ResetForceFeedback();
     m_effects[EFFECT_CONSTANT] = cForceEffect(GetDevice(), EFFECT_CONSTANT, m_numActuators);

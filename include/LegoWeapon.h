@@ -133,7 +133,7 @@ struct cLegoWeapon : cGeneralMobile {
     // arity matches the mangling; the same stub family is catalogued at include/Object.h:90-91, and the
     // PS2 twin LR2.MAP:17451 @0x002e0760 is 8 bytes = the same "no target" answer), and the caller
     // consumes EAX as a flag with `85 c0` test eax,eax @0x00432b29.
-    virtual int GetWeaponTarget(cLegoRacer *&racer) { return 0; }   // slot 25 (PRIMARY vtable 0x005334ec +0x64)
+    virtual int GetWeaponTarget(cLegoRacer *&/*racer*/) { return 0; }   // slot 25 (PRIMARY vtable 0x005334ec +0x64)
 };
 
 #endif // LR2_LEGOWEAPON_H

@@ -883,7 +883,7 @@ inline void cLegoMiniFig::LookSomewhereElse()
 // cLegoMiniFig::ModeCarBuilder(float)  (OG 0x004504a0, 0x5b; PS2 ModeCarBuilder__12cLegoMiniFigFf) -- the
 // mode-4 tick: sit the figure at the car builder's driver seat, nudged up 0.16 and back 0.1, then re-seat
 // the head (PS2 inlines PositionFigHead; the PC calls it).
-void cLegoMiniFig::ModeCarBuilder(float dt)
+void cLegoMiniFig::ModeCarBuilder(float /*dt*/)
 {
     Vector pos;
     gTheGameManager.m_secondaryMgr->m_carBuilder->GetDriverPos(pos);
@@ -1056,7 +1056,7 @@ void cLegoMiniFig::ModeInitNoAnimation()
 }
 
 // PS2 0x00290bd0. Empty on PS2 and PC.
-void cLegoMiniFig::ModeNoAnimation(float dt)
+void cLegoMiniFig::ModeNoAnimation(float /*dt*/)
 {
 }
 
@@ -1121,7 +1121,7 @@ void cLegoMiniFig::ModeInitStanding()
 //
 // 0x005544b4 IS gTheGameManager.m_bonusGameMgr (0x005543f8 + 0xbc): PS2 ModeStanding reads
 // gTheGameManager+0xbc -> +0xf8 at the same offsets. +0xf8 = cBonusGameManager::statePhase (1 or 2 allow the tick).
-void cLegoMiniFig::ModeStanding(float dt)
+void cLegoMiniFig::ModeStanding(float /*dt*/)
 {
     PositionFigHead();
 
@@ -1481,7 +1481,7 @@ void cLegoSkeleton::CollisionEffectCallBack(cCollisionInfo *info)
 // Push order gives the argument order: `push 0.5f` then `push 100.0f` means 100.0f is arg1.
 //
 // [NO NAME IS CLAIMED for this function or any callee; the vtable slots below are BYTE OFFSETS only.]
-void cLegoSkeleton::SetFeedback(float speed)
+void cLegoSkeleton::SetFeedback(float /*speed*/)
 {
     cLegoMiniFig *a = m_minifig;
     if (a != 0) {

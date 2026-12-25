@@ -19,7 +19,7 @@ cBoulderSpitter::cBoulderSpitter(sInitBoulderSpitter &init) : cObject(9, &init, 
 
 // cRegisterBoulderSpitter::MakeGameObj(int, void*)  (OG 0x46fa80, 0x25 bytes) — allocate a cBoulderSpitter (0xc4) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterBoulderSpitter::MakeGameObj by unique object size 0xc4.
-void *cRegisterBoulderSpitter::MakeGameObj(int version, void *initData)
+void *cRegisterBoulderSpitter::MakeGameObj(int /*version*/, void *initData)
 {
     return new cBoulderSpitter(*(sInitBoulderSpitter *)initData);
 }
@@ -76,7 +76,7 @@ static inline float CriticalRandFloat(float scale, cRandomWrapper *random)
 // cBoulderSpitter::UpdateObject(float)  (OG 0x0046f840, 0x1d8; PS2 0x0036c6a0) -- when the time is up, throw a boulder at a
 // random spot in the circle around the target and draw the time to the next one (one in four follows after half a second).
 // Residual: the operand order of one multiplication in a random draw.
-int cBoulderSpitter::UpdateObject(float dt)
+int cBoulderSpitter::UpdateObject(float /*dt*/)
 {
     m_timer += cAtomPhysics::PhysicsDeltaMS;
     if (m_timer >= m_nextSpawn && cRandomWrapper::GetRandomWrapper()->m_randomEnabled) {

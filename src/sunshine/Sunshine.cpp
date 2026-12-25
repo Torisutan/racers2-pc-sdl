@@ -18,13 +18,13 @@ cSunFlare::cSunFlare(sInitSun *init)
 }
 
 // 0x0046f6f0
-void *cRegisterSunFlare::MakeGameObj(int version, void *initData)
+void *cRegisterSunFlare::MakeGameObj(int /*version*/, void *initData)
 {
     return new cSunFlare((sInitSun *)initData);
 }
 
 // UpdateObject, 0x0046f0a0. The clock comes from the physics system.
-int cSunFlare::UpdateObject(float dt)
+int cSunFlare::UpdateObject(float /*dt*/)
 {
     float step = 1.0f / (150.0f / cAtomPhysics::PhysicsDeltaMS) * m_maxAlpha;
     if (!m_visible) {

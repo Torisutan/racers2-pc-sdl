@@ -82,7 +82,7 @@ struct cObject {
     virtual void YouveBeenUnlinked() {}           // slot  3  0x004038d0 stub `ret` (post-unlink notify)
     virtual void InitialiseObject();               // slot  4  0x004a2f10 (PS2 InitialiseObject__7cObjectFv 0x216220)
     virtual int  ReInitialisable() { return 1; }          // slot  5  0x00403920 `mov eax,1; ret`
-    virtual int  UpdateObject(float dt) { return 0; }  // slot  6  0x00403900 `xor eax,eax; ret 4` (PS2 UpdateObject__7cObjectFf)
+    virtual int  UpdateObject(float /*dt*/) { return 0; }  // slot  6  0x00403900 `xor eax,eax; ret 4` (PS2 UpdateObject__7cObjectFf)
     virtual void ShutDownObject();                 // slot  7  0x004a2fe0 (PS2 ShutDownObject__7cObjectFv 0x216380)
     virtual int  UpdatePhysics() { return 0; }     // slot  8  0x00403910 `xor eax,eax; ret`
     virtual int  PreparePhysics() { return 0; }    // slot  9  0x00403910 `xor eax,eax; ret`
@@ -92,14 +92,14 @@ struct cObject {
     // Named 2026-12-11: it replaces both the old `objSlot12` placeholder and a separate non-virtual
     // `Render()` callee view of the same function; every subclass's Render() is now its override.
     virtual void Render();                         // slot 12  0x004aa790
-    virtual void RenderDirectly(void *ctx) {}      // slot 13  0x00403930 `ret 4` (PS2 RenderDirectly__7cObjectFPv)
+    virtual void RenderDirectly(void * /*ctx*/) {}      // slot 13  0x00403930 `ret 4` (PS2 RenderDirectly__7cObjectFPv)
     virtual int  GetSpecialType() { return 0; }         // slot 14  0x00403910
     // slot 15 = ProcessMessage(String24&, void*). NAMED 30.11.2026: cLegoCar's primary vtable 0x00531604
     // holds 0x004439f0 (byte-matched cLegoCar::ProcessMessage, PS2 ProcessMessage__8cLegoCarFR8String24Pv)
     // at +0x3c, and every message sender (CarAI, LegoRacer, WeaponSlizer, the collision overrides) dispatches
     // vtbl+0x3c. Base body is the shared `ret 8` stub. Derived same-signature members become overrides
     // (primary chain, so `this` is unchanged); no tree code calls ProcessMessage unqualified on itself.
-    virtual void ProcessMessage(struct String24 &msg, void *param) {}   // slot 15  0x004038e0 `ret 8`
+    virtual void ProcessMessage(struct String24 &/*msg*/, void * /*param*/) {}   // slot 15  0x004038e0 `ret 8`
     virtual int  GetCameraMode() { return 0; }         // slot 16  0x00403910
     virtual int  SpecialCameraControl(struct cCamera *, int &) { return 0; }   // slot 17  0x004038f0 `xor eax,eax; ret 8`
     virtual void LinkToOcclusion(struct cOcclusionDeterminer *det); // slot 18  0x004a30e0 (body: src/object/ObjectControl.cpp)

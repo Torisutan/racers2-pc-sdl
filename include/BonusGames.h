@@ -201,7 +201,7 @@ struct cBonusGameManager : cObject {
     // 27 = 0x004975b0, 28 = the et 4 hub 0x00403930, 30 = 0x004974f0 (virtualised 2026-12-11).
     virtual void ProcessPickup(void *pickup) = 0;   // slot 26 (Arctic 0x004957d0; Mars/CC/Adventurers ICF 0x004984f0; Sandy empty)
     virtual void DropAllPickups();                  // slot 27 (0x004975b0; cSandyBonusGame overrides 0x00499410)
-    virtual void StaticCollision(float dt) {}       // slot 28 (et 4 hub 0x00403930)
+    virtual void StaticCollision(float /*dt*/) {}       // slot 28 (et 4 hub 0x00403930)
     // Slot 29 NAMED t316. The Arctic vtable slot 29 holds 0x00495830, which the oracle names
     // BonusGameGravity__16cArcticBonusGameFv (found in Arctic Bonus Game.cpp); the BASE vtable's slot 29
     // holds 0x004954b0, the ICF-folded cBonusGameManager::BonusGameGravity() that the other FIVE vtables

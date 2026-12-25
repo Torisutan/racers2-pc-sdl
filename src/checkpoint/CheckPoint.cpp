@@ -35,7 +35,7 @@ cCheckPoint::cCheckPoint(sInitCheckPoint &init)
 
 // cRegisterCheckPoint::MakeGameObj(int, void*)  (OG 0x004bcce0, 0x25 bytes) — allocate a cCheckPoint and
 // construct it from the init data; null on allocation failure.
-void *cRegisterCheckPoint::MakeGameObj(int version, void *initData)
+void *cRegisterCheckPoint::MakeGameObj(int /*version*/, void *initData)
 {
     return new cCheckPoint(*(sInitCheckPoint *)initData);
 }
@@ -53,7 +53,7 @@ cCheckPointSupervisor::cCheckPointSupervisor(sInitCheckPointSupervisor &init)
 
 // cRegisterCheckPointSupervisor::MakeGameObj(int, void*)  (OG 0x004bcc40) — allocate + construct a
 // cCheckPointSupervisor.
-void *cRegisterCheckPointSupervisor::MakeGameObj(int version, void *initData)
+void *cRegisterCheckPointSupervisor::MakeGameObj(int /*version*/, void *initData)
 {
     return new cCheckPointSupervisor(*(sInitCheckPointSupervisor *)initData);
 }

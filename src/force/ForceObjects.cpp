@@ -152,12 +152,12 @@ int cContactForceController::UpdatePhysics()
 // Class names from the registered strings; gRegisterX object names are LR2.MAP's (owner ruling 21.12).
 struct cRegisterForceSpring : cClassRegistration {
     cRegisterForceSpring() : cClassRegistration("cForceSpring") {}
-    void *MakeGameObj(int version, void *initData) { return 0; }
+    void *MakeGameObj(int /*version*/, void * /*initData*/) { return 0; }
 };
 cRegisterForceSpring gRegisterForceSpring;       // 0x006f99b0
 
 struct cRegisterForceUniJoint : cClassRegistration {
     cRegisterForceUniJoint() : cClassRegistration("cForceUniJoint") {}
-    void *MakeGameObj(int version, void *initData) { return 0; }
+    void *MakeGameObj(int /*version*/, void * /*initData*/) { return 0; }
 };
 cRegisterForceUniJoint gRegisterForceUniJoint;   // 0x006f9990

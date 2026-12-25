@@ -273,7 +273,7 @@ int cLaserEffect::UpdateObject(float dt)
 // masked reloc); only the MANGLED NAME was wrong.
 #include <new>
 
-void *cRegisterLaser::MakeGameObj(int version, void *initData)
+void *cRegisterLaser::MakeGameObj(int /*version*/, void *initData)
 {
     return new cLaserEffect((sInitLaser *)initData);
 }

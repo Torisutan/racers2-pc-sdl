@@ -139,7 +139,7 @@ int cEffectCarSmoke::MakeSmokeMask(Vector &pos, float life, unsigned int colour)
 }
 
 // cEffectCarSmoke::RenderDirectly(void*)  (OG 0x004703b0, 0x7f; PS2 0x002d0530)
-void cEffectCarSmoke::RenderDirectly(void *ctx)
+void cEffectCarSmoke::RenderDirectly(void * /*ctx*/)
 {
     cParticle **p = particles;
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);

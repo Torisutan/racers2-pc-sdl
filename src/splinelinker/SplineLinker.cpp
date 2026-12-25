@@ -84,7 +84,7 @@ cClassRegistration *pRegisterSplineLinker = &gRegisterSplineLinker;   // 0x0054a
 
 // cRegisterSplineLinker::MakeGameObj(int, void*)  (OG 0x004d7360, 0x25; PS2 0x002c7430) -- build a
 // cSplineLinker from the spawn descriptor.
-void *cRegisterSplineLinker::MakeGameObj(int version, void *initData)
+void *cRegisterSplineLinker::MakeGameObj(int /*version*/, void *initData)
 {
     return new cSplineLinker((sInitSplineLinker *)initData);
 }

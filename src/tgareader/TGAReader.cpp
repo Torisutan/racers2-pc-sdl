@@ -64,7 +64,7 @@ void sTGAHeader::Write(cFileWriter &file) const
 // true colour Targa file. The ID field of a .MIP file holds its mip-map settings, any other file gets the defaults. A
 // short file fills only part of the pixels.
 // OPEN (98.8%): retail multiplies colour count by entry size, ours entry size by colour count, in the palette read.
-int cTGABitmap::LoadFile(const char *name, int flags)
+int cTGABitmap::LoadFile(const char *name, int /*flags*/)
 {
     int opened = 0;
     unsigned char idField[256];

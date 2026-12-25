@@ -841,7 +841,7 @@ void cExplosionSmokingDebris::ToggleDebrisObject(int on)
 // The two `fld`/`fstp` pairs in the OG are float COPIES (by-value args to BeginBatch), not arithmetic.
 // NOTE the scan and the draw loops SHARE their induction: the draw loop starts at whatever index the
 // scan stopped at, and the OG derives its trip count as `0x6e - i` -- so they must be one `i`.
-void cExplosionSmokingDebris::RenderDirectly(void *ctx)
+void cExplosionSmokingDebris::RenderDirectly(void * /*ctx*/)
 {
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);
 
@@ -1053,7 +1053,7 @@ void cBoulderObject::Render()
 
 // cBoulderObject::CollisionCallBack(cCollisionInfo*,cPhysicsCollInfo&)  (OG 0x00473ae0, 0x2e; PS2 0x002eed50) --
 // note that the boulder has hit something that does not move.
-void cBoulderObject::CollisionCallBack(cCollisionInfo *info, cPhysicsCollInfo &coll)
+void cBoulderObject::CollisionCallBack(cCollisionInfo *info, cPhysicsCollInfo &/*coll*/)
 {
     cAtomPhysics *other = info->GetOtherBody(m_physics);
     if (other->IsMobile(0) == 0)
@@ -1061,7 +1061,7 @@ void cBoulderObject::CollisionCallBack(cCollisionInfo *info, cPhysicsCollInfo &c
 }
 
 // cBoulderObject::RenderDirectly(void*)  (OG 0x00472e20, 0xf; PS2 0x002ee760) -- draw the model now.
-void cBoulderObject::RenderDirectly(void *ctx)
+void cBoulderObject::RenderDirectly(void * /*ctx*/)
 {
     m_renderObject->m_model->RenderDirectly(*m_renderObject);
 }

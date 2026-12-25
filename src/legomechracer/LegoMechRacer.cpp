@@ -178,7 +178,7 @@ void cLegoMechRacer::SetIgnorePlayerInputs(int ignore)
 }
 
 // PS2 0x00330620. Empty on PS2 and PC.
-void cLegoMechRacer::TurboBoost(float amount)
+void cLegoMechRacer::TurboBoost(float /*amount*/)
 {
 }
 
@@ -292,7 +292,7 @@ void cMechSkeleton::ProcessMessage(String24 &msg, void *param)
 
 // cLegoMechRacer::HitRacerWithWeapon(int,float,void*)  (OG 0x004466b0, 0xd; PS2 0x00330770) -- weapons do not
 // hurt the mech: it only shows its shield for five seconds.
-void cLegoMechRacer::HitRacerWithWeapon(int weapon, float strength, void *source)
+void cLegoMechRacer::HitRacerWithWeapon(int /*weapon*/, float /*strength*/, void * /*source*/)
 {
     TriggerShield(5.0f);
 }
@@ -356,12 +356,12 @@ void cLegoMechRacer::ModeRunning(float dt)
 }
 
 // PS2 0x003305e0. Empty on PS2 and PC.
-void cLegoMechRacer::ModeJumping(float dt)
+void cLegoMechRacer::ModeJumping(float /*dt*/)
 {
 }
 
 // PS2 0x003305f0. Empty on PS2 and PC.
-void cLegoMechRacer::StopPlayerMoving(int stop)
+void cLegoMechRacer::StopPlayerMoving(int /*stop*/)
 {
 }
 

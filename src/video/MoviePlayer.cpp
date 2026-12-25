@@ -3,7 +3,7 @@
 #include "MovieTextureRenderer.h"
 
 // TODO: decode and show the movie. Until then every movie is skipped.
-int PlayMovieFile(const sFileName &name, int canSkip)
+int PlayMovieFile(const sFileName &/*name*/, int /*canSkip*/)
 {
     return 0;
 }

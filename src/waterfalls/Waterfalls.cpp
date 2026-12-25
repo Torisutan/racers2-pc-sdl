@@ -130,7 +130,7 @@ int cWaterFall::UpdateObject(float dt)
 // covers the drops bank (@+0x1dc, count @+0x4c4); close with batch mode 6. Non-null entries only.
 // `ctx` is unused but the OG still ends in `ret 4`. Structural twin of cSteamPoint::RenderDirectly
 // (0x004d0940) below -- same renderer slots, same two levers, so it is written in the identical form.
-void cWaterFall::RenderDirectly(void *ctx)
+void cWaterFall::RenderDirectly(void * /*ctx*/)
 {
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);
     gpRenderer->SetupParticleRendering(textureHandleB, (eTransparencyType)2, 1.0f, 1.0f);
@@ -161,14 +161,14 @@ void cWaterFall::RenderDirectly(void *ctx)
 
 // cRegisterWaterFall::MakeGameObj(int, void*)  (OG 0x004cfe30, 0x25 bytes) — allocate a cWaterFall (0x4dc) and
 // construct from init data; null on alloc fail. Correlated to PS2 by unique object size 0x4dc.
-void *cRegisterWaterFall::MakeGameObj(int version, void *initData)
+void *cRegisterWaterFall::MakeGameObj(int /*version*/, void *initData)
 {
     return new cWaterFall((sInitWaterFall *)initData);
 }
 
 // cRegisterSteamPoint::MakeGameObj(int, void*)  (OG 0x004d0b10, 0x25 bytes) — allocate a cSteamPoint (0x150) and
 // construct from init data; null on alloc fail. Correlated to PS2 by unique object size 0x150.
-void *cRegisterSteamPoint::MakeGameObj(int version, void *initData)
+void *cRegisterSteamPoint::MakeGameObj(int /*version*/, void *initData)
 {
     return new cSteamPoint((sInitSteamPoint *)initData);
 }
@@ -239,7 +239,7 @@ void cSteamPoint::ShutDownObject()
 // still ends in `ret 4`). Body-confirmed vs PS2 0x329230 — every renderer slot is PS2 = PC + 8
 // (0x12c/0x14c/0x150 -> 0x124/0x144/0x148), and the PC vcalls gpRenderer's vptr directly where the PS2
 // hops through its sub-object at +0x4f8.
-void cSteamPoint::RenderDirectly(void *ctx)
+void cSteamPoint::RenderDirectly(void * /*ctx*/)
 {
     // Re-read gpRenderer at EVERY vcall — caching it in a local costs an extra callee-saved register.
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);
@@ -381,7 +381,7 @@ void cWaterFall::CreateWaterDrops()
 // cSteamPoint::UpdateObject(float)  (OG 0x004d0480, 0x410; PS2 UpdateObject__11cSteamPointFf 0x00328aa0, slot 6) -- start a
 // new puff in every free slot, at a random place in the disc round the emitter, and age the others: fade in, hold, fade
 // out, grow, turn and rise. A puff that starts further out ages faster.
-int cSteamPoint::UpdateObject(float dt)
+int cSteamPoint::UpdateObject(float /*dt*/)
 {
     int moving;
     if (m_init.m_emitSpeed == 0.0f)

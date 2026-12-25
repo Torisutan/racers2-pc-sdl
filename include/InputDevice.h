@@ -18,17 +18,17 @@ struct cInputDevice {
     virtual float GetAxisValue(int axis) = 0;                     // slot 3 [inferred] -1..1
     virtual int  GetButtonsNum() const { return 0; }             // slot 4
     virtual int  GetAxesNum() const { return 0; }                // slot 5
-    virtual void SwitchForceFeedBack(int on) {}                  // slot 6
+    virtual void SwitchForceFeedBack(int /*on*/) {}                  // slot 6
     virtual int  IsDeviceConnected() const { return 0; }         // slot 7
     virtual void Shutdown() {}                                   // slot 8
     virtual int  IsAForceFeedbackDevice() const { return 0; }    // slot 9
-    virtual void ApplyConstantForce(unsigned int dir, float mag) {} // slot 10
-    virtual void ApplySpring(float k) {}                         // slot 11
-    virtual void ApplyFriction(float k) {}                       // slot 12
-    virtual void ApplyJolt(float mag) {}                         // slot 13
-    virtual void ApplySinePeriodic(float a, float b) {}          // slot 14
-    virtual void ApplySquarePeriodic(float a, float b, float c) {} // slot 15
-    virtual void ApplyRumble(float a, float b, float c) {}       // slot 16
+    virtual void ApplyConstantForce(unsigned int /*dir*/, float /*mag*/) {} // slot 10
+    virtual void ApplySpring(float /*k*/) {}                         // slot 11
+    virtual void ApplyFriction(float /*k*/) {}                       // slot 12
+    virtual void ApplyJolt(float /*mag*/) {}                         // slot 13
+    virtual void ApplySinePeriodic(float /*a*/, float /*b*/) {}          // slot 14
+    virtual void ApplySquarePeriodic(float /*a*/, float /*b*/, float /*c*/) {} // slot 15
+    virtual void ApplyRumble(float /*a*/, float /*b*/, float /*c*/) {}       // slot 16
     virtual void RemoveAllForces() {}                            // slot 17
     virtual void RemoveConstantForce() {}                        // slot 18
     virtual void RemoveSpring() {}                               // slot 19

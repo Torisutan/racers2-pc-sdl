@@ -53,7 +53,7 @@ int cSecondaryControls::IsControllerActive(int n) const
 }
 
 // PS2 0x0032b500 asks the pads. On PC there is always a keyboard: SelectMenuItem calls 0x00406cd0, a folded `return 1`.
-int cSecondaryControls::AreControllersPresent(int count)
+int cSecondaryControls::AreControllersPresent(int /*count*/)
 {
     return 1;
 }

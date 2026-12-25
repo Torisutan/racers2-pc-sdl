@@ -164,7 +164,7 @@ struct cScriptedEvent {
     virtual void Execute() = 0;          // slot 0
     virtual void Initialise() {}         // slot 1  (0x004038d0 in the base table)
     virtual void Shutdown() {}           // slot 2  (0x004038d0)
-    virtual void Stretch(float s) {}     // slot 3  (0x00403930)
+    virtual void Stretch(float /*s*/) {}     // slot 3  (0x00403930)
     virtual ~cScriptedEvent() {}
 };
 

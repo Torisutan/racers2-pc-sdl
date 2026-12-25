@@ -74,7 +74,7 @@ void cSoundOutputStereo::Release()
 }
 
 // Folded with the cSoundOutputBasic one (0x004f0c50)
-IDirectSoundBuffer *cSoundOutputStereo::CreateBuffer(const void *wave, unsigned int flags)
+IDirectSoundBuffer *cSoundOutputStereo::CreateBuffer(const void *wave, unsigned int /*flags*/)
 {
     void *block1 = 0;
     int size1 = 0;
@@ -165,7 +165,7 @@ void cSoundOutputStereo::UpdateListener()
 }
 
 // Folded with the cSoundOutput3D one (0x004efdd0)
-unsigned int cSoundOutputStereo::GetSampleRate(const void *wave, unsigned int unused)
+unsigned int cSoundOutputStereo::GetSampleRate(const void *wave, unsigned int /*unused*/)
 {
     WAVEFORMATEX *header = 0;
     unsigned char *data = 0;

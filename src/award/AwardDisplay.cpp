@@ -13,7 +13,7 @@ cRegisterAwardDisplay RegisterAwardDisplay;   // 0x0056c2f0
 cClassRegistration *pRegisterAwardDisplay = &RegisterAwardDisplay;   // 0x00541b64
 
 // cRegisterAwardDisplay::MakeGameObj(int, void *)  (PC 0x00439120, PAL 0x002948c0)
-void *cRegisterAwardDisplay::MakeGameObj(int version, void *initData)
+void *cRegisterAwardDisplay::MakeGameObj(int /*version*/, void *initData)
 {
     return new cAwardDisplay((sInitAwardDisplay *)initData);
 }
@@ -55,7 +55,7 @@ void cAwardDisplay::ShutDownObject()
 // cAwardDisplay::UpdateObject(float dt)  (OG 0x00439290, 0x3c bytes; PS2 0x00294710) — the first frame the award
 // turns on (0x1c0 latch clear + IsAwardOn), mark it shown and hand the award model (@+0x1b8) to its host slot
 // (*(this+0x48))->+8. Returns 1 that frame, 0 otherwise. dt unused.
-int cAwardDisplay::UpdateObject(float dt)
+int cAwardDisplay::UpdateObject(float /*dt*/)
 {
     int result = 0;
     if (m_shown == 0 && IsAwardOn()) {

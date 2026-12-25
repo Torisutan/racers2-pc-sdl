@@ -176,7 +176,7 @@ void cBrickManager::ShutDownObject()
 // cBrickManager::Update(float, sEdgeControlData&)  (OG 0x00401490, 0x222; PS2 0x2be020) -- move the selected brick one
 // cell with the analog edges or turn it with the buttons, let FindBestGridPos settle it, restart its wireframe effect
 // and play the front-end sound that fits (2 = refused, 1 = turned, 3 = moved).
-void cBrickManager::Update(float dt, struct sEdgeControlData &edge)
+void cBrickManager::Update(float /*dt*/, struct sEdgeControlData &edge)
 {
     if (currentBrickIndex < 0 || currentBrickIndex == fadingBrickIdx)
         return;

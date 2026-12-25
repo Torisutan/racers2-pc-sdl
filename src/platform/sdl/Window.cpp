@@ -28,7 +28,7 @@ void PlatformShutdown()
 }
 
 // The mutex and the window class have the names of the original, so that the two also notice each other.
-int PlatformIsOnlyCopy(const char *id)
+int PlatformIsOnlyCopy([[maybe_unused]] const char *id)
 {
 #ifdef SDL_PLATFORM_WINDOWS
     return CreateMutexA(0, FALSE, id) != 0 && GetLastError() != ERROR_ALREADY_EXISTS;
@@ -37,7 +37,7 @@ int PlatformIsOnlyCopy(const char *id)
 #endif
 }
 
-void PlatformShowOtherCopy(const char *id, const char *title)
+void PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] const char *title)
 {
 #ifdef SDL_PLATFORM_WINDOWS
     HWND window = FindWindowA(id, title);

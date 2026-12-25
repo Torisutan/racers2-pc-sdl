@@ -34,7 +34,7 @@ void cEffectDustPuffs::Render()
 // scan stopped (unlike cExplosionSmokingDebris::RenderDirectly, which shares one induction). Close (mode 6).
 // The counters are compared UNSIGNED in the OG (`jc`/`jnc`), so the locals are unsigned; the two fld/fstp
 // pairs are float BY-VALUE args to BeginBatch, not arithmetic.
-void cEffectDustPuffs::RenderDirectly(void *ctx)
+void cEffectDustPuffs::RenderDirectly(void * /*ctx*/)
 {
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);
 
@@ -215,7 +215,7 @@ cParticle *cEffectDustPuffs::GetFreeParticle()
 // global pool aborts. The new particle takes the colour (+0x0c and +0x1c), the position (+0x10), the 0.25f
 // size (+0x34), the scale in both +0x38/+0x3c, mode 2, a cleared +0x4c, and the dust texture quad (+0x20).
 // The alpha argument is not read (PS2 leaves $f13 unused).
-void cEffectDustPuffs::MakeDustParticle(const Vector &pos, const cBGRA &colour, float scale, float alpha)
+void cEffectDustPuffs::MakeDustParticle(const Vector &pos, const cBGRA &colour, float scale, float /*alpha*/)
 {
     if (gpRenderer->m_detailLevel > 3) {
         cParticle *p = GetFreeParticle();

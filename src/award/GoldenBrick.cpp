@@ -127,7 +127,7 @@ void cGoldenBrick::ShutDownObject()
 // cRegisterGoldenBrick::MakeGameObj(int, void*)  (OG 0x0043b4b0, 0x25 bytes) — allocate a cGoldenBrick
 // (0x128 = its GetObjectSize) and construct it from the init data; null on allocation failure. Correlated to
 // the PS2 cRegisterGoldenBrick::MakeGameObj by unique object size 0x128 (== cGoldenBrick::GetObjectSize).
-void *cRegisterGoldenBrick::MakeGameObj(int version, void *initData)
+void *cRegisterGoldenBrick::MakeGameObj(int /*version*/, void *initData)
 {
     return new cGoldenBrick(*(sInitGoldenBrick *)initData);
 }
@@ -313,7 +313,7 @@ void cGoldenBrick::Render()
 
 // cGoldenBrick::RenderDirectly(void*)  (OG 0x0043bee0, 0x180; PS2 0x00352040) -- the sparkles, faded in and out along a sine.
 // The first live one sets the texture and size for all.
-void cGoldenBrick::RenderDirectly(void *ctx)
+void cGoldenBrick::RenderDirectly(void * /*ctx*/)
 {
     gpRenderer->SetRenderPipeline(RENDER_PIPELINE_BEGIN_PARTICLES);
     cParticle **p = m_particles;

@@ -25,12 +25,12 @@ cGeneralMobileReplayChecker::~cGeneralMobileReplayChecker()
 }
 
 // PS2 0x00303590. Empty on PS2 and PC.
-void cGeneralMobileReplayChecker::SetMobileReplayCheckerMode(int mode)
+void cGeneralMobileReplayChecker::SetMobileReplayCheckerMode(int /*mode*/)
 {
 }
 
 // PS2 0x003035a0. Empty on PS2 and PC.
-void cGeneralMobileReplayChecker::DoMobileReplayCheck(int frame, int stage)
+void cGeneralMobileReplayChecker::DoMobileReplayCheck(int /*frame*/, int /*stage*/)
 {
 }
 
@@ -178,7 +178,7 @@ cClassRegistration *pRegisterGenMobile = &gRegisterGenMobile;   // 0x0054a430
 // cRegisterGenMobile::MakeGameObj(int, void *)  (PC 0x004bd040, PAL 0x003038e0) -- object type 9. Bit 2 of the
 // control word is forced on for every object this factory spawns.
 #include "InitGeneralMobile.h"
-void *cRegisterGenMobile::MakeGameObj(int version, void *initData)
+void *cRegisterGenMobile::MakeGameObj(int /*version*/, void *initData)
 {
     sInitGeneralMobile *init = (sInitGeneralMobile *)initData;
     init->SetSleepingUpdate(1);

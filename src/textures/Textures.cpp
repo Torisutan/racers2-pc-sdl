@@ -124,7 +124,7 @@ int cTexture::Load()
 // cRenderer::CreateTGATexture(const char*, eMapType, int, int, int, int)  (OG 0x004bfb50, 0x18e; PS2 0x0020dc80) -- the
 // texture record for an image file: one that already holds it, when sharing is asked for, or else the first free one.
 // Returns 0 when all records are taken or the image does not load.
-cTexture *cRenderer::CreateTGATexture(const char *name, int type, int c, int inUse, int e, int load)
+cTexture *cRenderer::CreateTGATexture(const char *name, int type, int /*c*/, int inUse, int /*e*/, int load)
 {
     int hash = cBaseTexture::ComputeHash(name);
     cTGABitmap bitmap;

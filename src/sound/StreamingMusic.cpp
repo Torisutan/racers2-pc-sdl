@@ -186,7 +186,7 @@ int cStreamingMusic::CloseWaveFile()
 }
 
 // OG 0x004f1860
-int cStreamingMusic::Play(int from, int volume)
+int cStreamingMusic::Play(int /*from*/, int /*volume*/)
 {
     if (m_buffer && m_playing == 0) {
         FillBuffer(1);
@@ -316,7 +316,7 @@ void cStreamingMusic::ReleasePlaybackBuffer()
 }
 
 // A looping buffer of half a second, with an event at the end of every eighth. (OG 0x004f1c00)
-void cStreamingMusic::CreatePlaybackBuffer(IDirectSound8 *device, int frequency, int channels)
+void cStreamingMusic::CreatePlaybackBuffer(IDirectSound8 *device, int /*frequency*/, int /*channels*/)
 {
     IDirectSoundNotify *notify = 0;
     DSBUFFERDESC desc;

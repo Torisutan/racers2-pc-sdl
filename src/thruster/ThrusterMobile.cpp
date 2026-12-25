@@ -33,7 +33,7 @@ cThrusterMobile::cThrusterMobile(sInitThrusterMobile &init)
 
 // cRegisterThrusterMobile::MakeGameObj(int, void*)  (OG 0x4522f0, 0x25 bytes) — allocate a cThrusterMobile (0x19c) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterThrusterMobile::MakeGameObj by unique object size 0x19c.
-void *cRegisterThrusterMobile::MakeGameObj(int version, void *initData)
+void *cRegisterThrusterMobile::MakeGameObj(int /*version*/, void *initData)
 {
     return new cThrusterMobile(*(sInitThrusterMobile *)initData);
 }
@@ -55,7 +55,7 @@ cThrusterMobile::~cThrusterMobile()
 }
 
 // cThrusterMobile::UpdateObject(float) (PS2 0x00355970; folded onto 0x004047a0)
-int cThrusterMobile::UpdateObject(float dt)
+int cThrusterMobile::UpdateObject(float /*dt*/)
 {
     return 0;
 }

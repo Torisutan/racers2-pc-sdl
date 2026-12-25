@@ -224,7 +224,7 @@ static const float g_3_53477c = 3.0f;   // 0x0053477c
 // squared distance from marker to player is under 250, advance to state 3, mark that route entry
 // done, lock the controls, freeze the racer and load the matching "dropoff%i" event list.
 // dt is unused -- the OG never reads it.
-void cSandyBonusGame::StateDrivingWithPassenger(float dt)
+void cSandyBonusGame::StateDrivingWithPassenger(float /*dt*/)
 {
     PutThePassengerInTheTaxi();
     Vector m = *m_targets[f1f8]->GetPosition();
@@ -760,11 +760,11 @@ void cSandyBonusGame::UpdateMapHUDItems()
 
 // cSandyBonusGame::ProcessPickup(void*)  (PS2 0x3172b0, 8 B: an empty override -- the taxi game collects
 // passengers through its own state machine). PC: slot 26 of 0x00534780 is the shared `ret 4` hub 0x00403930.
-void cSandyBonusGame::ProcessPickup(void *pickup)
+void cSandyBonusGame::ProcessPickup(void * /*pickup*/)
 {
 }
 
 // PS2 0x003172c0. Empty on PS2 and PC.
-void cSandyBonusGame::StaticCollision(float dt)
+void cSandyBonusGame::StaticCollision(float /*dt*/)
 {
 }

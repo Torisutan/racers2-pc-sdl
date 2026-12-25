@@ -467,7 +467,7 @@ static inline void CrossProduct(Vector &out, const Vector &a, const Vector &b)
 // cEffectFlameTrails::UpdateFlamePoint(Vector&, sFlameTrail*)  (OG 0x00476dd0, 0x134; PS2 0x0035b610) -- set the
 // newest point's sideways offset: across the last segment and level with the ground, 0.4 long. The second point also
 // gives its offset to the first, which had no segment of its own. `dir` is unused in both binaries.
-void cEffectFlameTrails::UpdateFlamePoint(Vector &dir, sFlameTrail *tr)
+void cEffectFlameTrails::UpdateFlamePoint(Vector &/*dir*/, sFlameTrail *tr)
 {
     sFlameTrailPoint *pt = &tr->m_points[tr->m_count - 1];
     Vector d = pt->m_position;

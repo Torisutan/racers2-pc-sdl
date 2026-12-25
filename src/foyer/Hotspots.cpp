@@ -59,7 +59,7 @@ cRegisterFoyerHotSpot gRegisterFoyerHotSpot;   // 0x0056cc08
 
 // cRegisterFoyerHotSpot::MakeGameObj(int,void*)  (OG 0x0043c280, 0x6c bytes, ret 8; PS2 0x002964b0) -- allocate
 // 0x6c and run the inline cPositionalObj -> cFoyerHotSpot ctor chain.
-void *cRegisterFoyerHotSpot::MakeGameObj(int version, void *initData)
+void *cRegisterFoyerHotSpot::MakeGameObj(int /*version*/, void *initData)
 {
     return new cFoyerHotSpot((sInitFoyerHotSpot *)initData);
 }

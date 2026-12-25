@@ -15,7 +15,7 @@
 
 // cRegisterWaterSheet::MakeGameObj(int, void*)  (OG 0x4f8290, 0x25 bytes) — allocate a cWaterSheet (0x3a8) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterWaterSheet::MakeGameObj by unique object size 0x3a8.
-void *cRegisterWaterSheet::MakeGameObj(int version, void *initData)
+void *cRegisterWaterSheet::MakeGameObj(int /*version*/, void *initData)
 {
     return new cWaterSheet(*(sInitWaterSheet *)initData);
 }
@@ -294,7 +294,7 @@ inline void cWaterSheet::StepInnerCell(sRipplePair *cell)
 // cWaterSheet::UpdateObject(float)  (OG 0x004f78b0, 0x3d6 bytes; PS2 0x002c85c0, vtable slot 6) -- one step of the ripples
 // while the sheet is seen and the detail level allows it. The sheet wraps round on both axes, so its edges are stepped
 // one by one. Afterwards the cells move, less the mean height, so the water neither rises nor sinks.
-int cWaterSheet::UpdateObject(float dt)
+int cWaterSheet::UpdateObject(float /*dt*/)
 {
     if (m_visible) {
         m_visible = 0;

@@ -453,7 +453,7 @@ void cShockwaveRing::Render(float radius, float height, float colour, int phase,
 
 // cShockwaveParticles::RenderDirectly(void*)  (OG 0x0048b330, 0x110; PS2 0x002e7680) -- carry the particles
 // along with the weapon, then draw them.
-void cShockwaveParticles::RenderDirectly(void *ctx)
+void cShockwaveParticles::RenderDirectly(void * /*ctx*/)
 {
     Vector move = m_position;
     Vector &lastMove = m_lastMove;

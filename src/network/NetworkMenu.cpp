@@ -154,7 +154,7 @@ void cLobbyDetailsDisplay::End()
 // cLobbyDetailsDisplay::Update(int &, const sEdgeControlData &)  (OG 0x00425dc0, 0x360 bytes; PS2 0x0032d500) -- fill
 // the panel: the players' names with the track and the race type, the line being typed with the cursor behind it, or the
 // chat lines.
-int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &ec)
+int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &/*ec*/)
 {
     result = -1;
     cNetworkControl *network = gTheGameManager.m_networkControl;

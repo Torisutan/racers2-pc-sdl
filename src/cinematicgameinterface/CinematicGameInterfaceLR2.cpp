@@ -46,7 +46,7 @@ cCinematicGameInterfaceLR2::cCinematicGameInterfaceLR2()
 // one candidate shot per racer, reset from the clear shot: its interest rating (the viewport's own racer is
 // raised to at least 8), the racer's body as the target, a 7.5s end time and a 1.5s first band -- randomised
 // by up to 3s unless the rating is 9. Returns the racer count; `max` is not consulted.
-int cCinematicGameInterfaceLR2::BuildShotList(int viewport, int max, sCinematicShot *shots)
+int cCinematicGameInterfaceLR2::BuildShotList(int viewport, int /*max*/, sCinematicShot *shots)
 {
     float rnd = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat() * 3.0f;
     for (int i = 0; i < gpRaceData->m_numRacers; i++) {

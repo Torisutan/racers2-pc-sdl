@@ -1202,7 +1202,7 @@ void cLegoRacer::CheckRage(float dt)
 //      guard (2) tests as a DWORD against -1 -- is re-read here as a WORD.
 //  (5) The tail materialises 2.5f ONCE in a register (`mov eax,0x40200000`) and stores it to BOTH
 //      +0x1a8 and +0x1ac.
-void cLegoRacer::TriggerShield(float duration)
+void cLegoRacer::TriggerShield(float /*duration*/)
 {
     if (m_shieldTexture == -1 || !gpRaceData->m_storyActive)
         return;

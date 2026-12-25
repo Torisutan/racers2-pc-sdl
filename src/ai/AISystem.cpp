@@ -69,7 +69,7 @@ cAISupervisor::cAISupervisor(sInitAISupervisor &init)
 
 // cRegisterAISupervisor::MakeGameObj(int, void*)  (OG 0x004b6c80, 0x25 bytes) — allocate a cAISupervisor (0x90c
 // = its GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x90c.
-void *cRegisterAISupervisor::MakeGameObj(int version, void *initData)
+void *cRegisterAISupervisor::MakeGameObj(int /*version*/, void *initData)
 {
     return new cAISupervisor(*(sInitAISupervisor *)initData);
 }
@@ -77,7 +77,7 @@ void *cRegisterAISupervisor::MakeGameObj(int version, void *initData)
 // cRegisterKillSphereSupervisor::MakeGameObj(int, void*)  (OG 0x004b6f70, 0x25 bytes) — allocate a
 // cKillSphereSupervisor (0x258) and construct from init data; null on alloc fail. Correlated to PS2 by unique
 // object size 0x258.
-void *cRegisterKillSphereSupervisor::MakeGameObj(int version, void *initData)
+void *cRegisterKillSphereSupervisor::MakeGameObj(int /*version*/, void *initData)
 {
     return new cKillSphereSupervisor(*(sInitCObject *)initData);
 }
@@ -106,7 +106,7 @@ void cAIQuad::ShutDownObject()
 // cRegisterAIQuad::MakeGameObj(int, void*)  (OG 0x004b6d90, 0x25 bytes) — allocate a cAIQuad (0xc0 = its
 // GetObjectSize) and construct from init data; null on alloc fail. Size 0xc0 collides with cSplineSkeleton/
 // cSplineLinker; disambiguated by the factory's ctor 0x004b57f0 == cAIQuad's ctor.
-void *cRegisterAIQuad::MakeGameObj(int version, void *initData)
+void *cRegisterAIQuad::MakeGameObj(int /*version*/, void *initData)
 {
     return new cAIQuad((sInitAIQuad *)initData);
 }
@@ -459,7 +459,7 @@ void cKillSphere::ShutDownObject()
 // ARGUMENT ORDER: `push ecx` (radius from +0x64) then `push esi` (the Vector at +0x58) pushes right-to-left,
 // so the Vector is the FIRST parameter -- which is also what the mangled name RC6Vectorf says. The PS2
 // decompiler prints the two swapped; the mangling is the authority.
-int cKillSphere::UpdateObject(float dt)
+int cKillSphere::UpdateObject(float /*dt*/)
 {
     if (cApplication::GetApp()->IsEditor() &&
         m_State.GetEditorSleepAll() == 0) {
@@ -492,7 +492,7 @@ int cKillSphere::UpdateObject(float dt)
 // COUNTS: 8 vertices and 12 TRIANGLES (not 12 indices). The mangling `vizAddMesh__FP6VectorPUsii` fixes the
 // parameter types, and the table at 0x0054a14c reads as triangle triples, so 12 is the triangle count and
 // the table is 36 shorts -- a triangulated box, 6 quad faces x 2.
-int cKillBox::UpdateObject(float dt)
+int cKillBox::UpdateObject(float /*dt*/)
 {
     if (cApplication::GetApp()->IsEditor() &&
         m_State.GetEditorSleepAll() == 0) {
@@ -721,7 +721,7 @@ void cAIQuad::MakeModel()
 // flag-set preamble. NB the flag test is on the DWORD -- Ghidra renders it as a (byte) cast, but writing the
 // byte form emits `mov al,[esi]; and al,4; cmp al,4` and does NOT match; the OG masks the dword and lets MSVC
 // narrow only the compare to `cmp cl,4`.
-void *cRegisterAISection::MakeGameObj(int version, void *initData)
+void *cRegisterAISection::MakeGameObj(int /*version*/, void *initData)
 {
     ((sInitAISection *)initData)->ctl |= 4;
     return new cAISection(*(sInitAISection *)initData);
@@ -731,7 +731,7 @@ void *cRegisterAISection::MakeGameObj(int version, void *initData)
 // (0x004b6450, 0x299 bytes; PS2 0x002c4160) -- score every link of the section, forwards or backwards, and move to the
 // one with the lowest score. Without a mobile the score is how far the link turns away from `dir`; with one it is the
 // distance to the section that mobile is in. `a` is not read.
-void cAISupervisor::AdvanceSection(cAISection *&sec, const Vector &a, Vector &dir, int mode, int flag,
+void cAISupervisor::AdvanceSection(cAISection *&sec, const Vector &/*a*/, Vector &dir, int mode, int flag,
                                    cGeneralMobile *mobile)
 {
     int *links;
@@ -1064,7 +1064,7 @@ void cAISupervisor::GetAverageCurve(cAISection **sec, int *idx, const Vector &po
 // (fromSec, fromIdx)? Same section: compare the nodes. Directly linked: the link list decides. Otherwise the
 // side with the shorter walk wins; `flag` decides when neither side reaches it.
 int cAISupervisor::IsPointInFront(cAISection *fromSec, int fromIdx, cAISection *sec, int idx,
-                                  int backwards, int flag)
+                                  int /*backwards*/, int flag)
 {
     if (m_i58 <= 2)
         return 1;
@@ -1225,7 +1225,7 @@ inline cRegisterKillSphereSupervisor::cRegisterKillSphereSupervisor()
 cRegisterKillSphereSupervisor gRegisterKillSphereSupervisor;   // 0x00679be8   init 0x004b6f50
 
 // cRegisterKillSphere::MakeGameObj(int, void*)  (OG 0x004b6df0, 0x7b; PS2 0x002c57d0)
-void *cRegisterKillSphere::MakeGameObj(int version, void *initData)
+void *cRegisterKillSphere::MakeGameObj(int /*version*/, void *initData)
 {
     sInitKillSphere *init = (sInitKillSphere *)initData;
     init->SetSleepingUpdate(1);
@@ -1233,7 +1233,7 @@ void *cRegisterKillSphere::MakeGameObj(int version, void *initData)
 }
 
 // cRegisterKillBox::MakeGameObj(int, void*)  (OG 0x004b6ea0, 0x90; PS2 0x002c56d0)
-void *cRegisterKillBox::MakeGameObj(int version, void *initData)
+void *cRegisterKillBox::MakeGameObj(int /*version*/, void *initData)
 {
     sInitKillBox *init = (sInitKillBox *)initData;
     init->SetSleepingUpdate(1);

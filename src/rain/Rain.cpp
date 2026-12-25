@@ -31,7 +31,7 @@
 // cWorldRain::RenderDirectly(void*)  (OG 0x0046cba0, 0x72e; PS2 0x002f32c0) -- keep the rain 10 units tip of the camera,
 // write one centre (and, with full detail, a small cross at its tip) for every drop that is not too close to the eye, and
 // draw both groups as bright as the rain is heavy.
-void cWorldRain::RenderDirectly(void *pView)
+void cWorldRain::RenderDirectly(void * /*pView*/)
 {
     Vector ahead;
     camera->MobilePhysics()->GetRotationMat()->GetColumn(2, ahead);

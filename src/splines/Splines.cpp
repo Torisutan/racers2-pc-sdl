@@ -44,7 +44,7 @@ cClassRegistration *pRegisterSpline = &RegisterSpline;   // 0x0054ab28
 
 // cRegisterSpline::MakeGameObj(int, void *)  (PC 0x004d0b90, PAL 0x0021c820). Bit 2 of the control word is
 // forced on for every spline.
-void *cRegisterSpline::MakeGameObj(int version, void *initData)
+void *cRegisterSpline::MakeGameObj(int /*version*/, void *initData)
 {
     sInitSpline *init = (sInitSpline *)initData;
     init->SetSleepingUpdate(1);

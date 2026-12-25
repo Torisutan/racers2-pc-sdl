@@ -51,7 +51,7 @@ void cEffectSkidmarks::Render()
 // lever. `movsx` on the +4 id is what makes it a SIGNED short.
 //
 
-void cEffectSkidmarks::RenderDirectly(void *ctx)
+void cEffectSkidmarks::RenderDirectly(void * /*ctx*/)
 {
     gpRenderer->SetNoWorldMatrix();                   // slot 13 (+0x34)
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);   // slot 19 (+0x4c)
@@ -367,7 +367,7 @@ cWheelTrack::cWheelTrack()
 
 // cWheelTrack::Open(float, const Vector &, const Vector &, const cBGRA &, cEffectSkidmarks *)  (OG 0x00479f30, 0xd0 bytes)
 // -- start a trail at one point; the first step gives it its width. b is not used.
-void cWheelTrack::Open(float t, const Vector &a, const Vector &b, const cBGRA &c, cEffectSkidmarks *owner)
+void cWheelTrack::Open(float t, const Vector &a, const Vector &/*b*/, const cBGRA &c, cEffectSkidmarks *owner)
 {
     m_width = t;
     m_points[0] = a;

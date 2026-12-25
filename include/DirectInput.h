@@ -32,7 +32,7 @@ struct cKeyboardDevice : cDirectInputDevice {
     virtual int   ReadState(int unused);                  // 0x004ec590
     virtual int   IsButtonPressed(int key);               // 0x004ec630
     virtual float GetButtonValue(int key);                // folded with cGameController's, 0x004ee050
-    virtual float GetAxisValue(int axis) { return 0.0f; } // 0x004aeff0, in the .obj that builds the device
+    virtual float GetAxisValue(int /*axis*/) { return 0.0f; } // 0x004aeff0, in the .obj that builds the device
 };
 LR2_CHECK(sizeof(cKeyboardDevice) == 0x1bc);
 

@@ -194,7 +194,7 @@ long cNetworkManager::ProcessMessage(sNetworkMessage* msg)
 }
 
 // OG 0x004f3550
-void cNetworkManager::ProcessInternalMessage(int* msg, int size, int sender)
+void cNetworkManager::ProcessInternalMessage(int* msg, int /*size*/, int sender)
 {
     switch (msg[0]) {
     case -100:
@@ -277,7 +277,7 @@ int cNetworkManager::TransmitMessage(unsigned char *msg, int len, int type, int 
 }
 
 // [inferred] name.  (PC 0x004047a0, folded with the other functions that return 0 and take one argument)
-int cNetworkManager::IsSendQueueFull(unsigned long dpnid)
+int cNetworkManager::IsSendQueueFull(unsigned long /*dpnid*/)
 {
     return 0;
 }
@@ -402,7 +402,7 @@ cNetPacket *cNetPendingTable::FindBuffer(int size)
 }
 
 // OG 0x004f3a90
-void cNetPendingTable::ReleasePendingMessage(unsigned short msgId, int flag)
+void cNetPendingTable::ReleasePendingMessage(unsigned short msgId, int /*flag*/)
 {
     while (guard == 1)
         ;
@@ -705,7 +705,7 @@ inline int cNetworkManager::IsFrameSent(unsigned int frame)
 // PS2 0x00322140: an empty stub, so the PC body is the only evidence. Send this machine's controls for `frame`, once. The host
 // sends them to everybody, stops for a player whose frames are further behind than the input delay, and passes on the frames it
 // has from each player but has not sent yet.
-void cNetworkManager::BroadcastControlData(cController *controller, cControlData &data, unsigned int frame)
+void cNetworkManager::BroadcastControlData(cController * /*controller*/, cControlData &data, unsigned int frame)
 {
     sNetworkControlMessage msg;
     unsigned int tracker;
@@ -770,7 +770,7 @@ void cNetworkManager::RequestControlData(cController *controller, unsigned int f
 }
 
 // Takes a player's controller frame; the host also passes it on to everyone else. (OG 0x004f44c0)
-void cNetworkManager::ReceiveControlData(sNetworkControlMessage *msg, int sender)
+void cNetworkManager::ReceiveControlData(sNetworkControlMessage *msg, int /*sender*/)
 {
     int i;
     cNetPlayerRecord *player;
@@ -857,7 +857,7 @@ void cNetworkManager::StopForData(cController *controller, unsigned int frame)
 }
 
 // Has the frame StopForData waits for arrived? If not, ask for it again every 90 ms. (OG 0x004f47c0)
-int cNetworkManager::HasStopFrameArrived(int unused)
+int cNetworkManager::HasStopFrameArrived(int /*unused*/)
 {
     if (m_stopPlayer == 0)
         return 1;

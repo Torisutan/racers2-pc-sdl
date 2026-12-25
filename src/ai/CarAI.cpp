@@ -78,7 +78,7 @@ int cCarAIObject::RefCount; // 0x0056f818; PS2 LR2.MAP names cCarAIObject::RefCo
 
 // cRegisterCarAIObject::MakeGameObj(int, void*)  (OG 0x00455c70, 0x25 bytes) — allocate a cCarAIObject (0x32c
 // = its GetObjectSize) and construct from init data; null on alloc fail. Correlated to PS2 by unique size 0x32c.
-void *cRegisterCarAIObject::MakeGameObj(int version, void *initData)
+void *cRegisterCarAIObject::MakeGameObj(int /*version*/, void *initData)
 {
     return new cCarAIObject(*(sInitCObject *)initData);
 }
@@ -474,14 +474,14 @@ void cCarAIObject::DoWeaponUsage(cLegoWeapon *weapon)
 
 // cCarAIObject::UseSlizer(int)  (OG 0x00458e60, 8 bytes; PS2 UseSlizer__12cCarAIObjectFi) -- the plain
 // projectile rule.
-void cCarAIObject::UseSlizer(int use)
+void cCarAIObject::UseSlizer(int /*use*/)
 {
     StandardProjectileUsage();
 }
 
 // cCarAIObject::UseShockwave(int)  (OG 0x00459160, 0x16 bytes; PS2 UseShockwave__12cCarAIObjectFi) -- fire at
 // once: same body as UseBloodhound.
-void cCarAIObject::UseShockwave(int use)
+void cCarAIObject::UseShockwave(int /*use*/)
 {
     m_control.m_buttons[1] |= 8;
     SetWeaponTimer(WeaponRetryTime);
@@ -489,7 +489,7 @@ void cCarAIObject::UseShockwave(int use)
 
 // cCarAIObject::UseBloodhound(int use)  (OG 0x00458fc0, 0x16 bytes; PS2 0x00280940) — flag the bloodhound weapon
 // as in-use (state bit @+0x5d |= 8) and arm its 0.1s usage timer (@+0x2e4). The `use` arg is unused.
-void cCarAIObject::UseBloodhound(int use)
+void cCarAIObject::UseBloodhound(int /*use*/)
 {
     m_control.m_buttons[1] |= 8;
     SetWeaponTimer(WeaponRetryTime);

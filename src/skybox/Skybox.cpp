@@ -120,7 +120,7 @@ cRegisterSkyBox gRegisterSkyBox;   // 0x006844e0
 cClassRegistration *pRegisterSkyBox = &gRegisterSkyBox;   // 0x0054aff4
 
 // 0x004e93d0, PAL 0x00302e00. The PAL compiler inlines the cSkyBox constructor here.
-void *cRegisterSkyBox::MakeGameObj(int version, void *initData)
+void *cRegisterSkyBox::MakeGameObj(int /*version*/, void *initData)
 {
     return new cSkyBox((sInitSkyBox *)initData);
 }

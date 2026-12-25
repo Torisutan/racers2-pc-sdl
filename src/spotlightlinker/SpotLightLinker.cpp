@@ -72,7 +72,7 @@ int cSpotLightLinker::UpdateObject(float dt)
 
 // cSpotLightLinker::FollowSpline(cSpline *, cSpotLight *, float)  (PC 0x00501c70, PAL 0x00333ff0) -- move along the
 // spline, wrapping at both ends, and point the light at the new place.
-void cSpotLightLinker::FollowSpline(cSpline *spline, cSpotLight *light, float dt)
+void cSpotLightLinker::FollowSpline(cSpline *spline, cSpotLight * /*light*/, float dt)
 {
     float distance = dt * m_speed + m_distance;
     if (distance >= m_length)
@@ -112,7 +112,7 @@ cClassRegistration *pRegisterSpotLightLinker = &RegisterSpotLightLinker;   // 0x
 // the ctor it calls IS 0x00501b40, whose vtable proves the class.
 // The real cRegisterReverbArea::MakeGameObj (PS2 0x00357800) is the PC body at 0x0043ced0, which
 // allocates 0x8c and calls the cReverbArea ctor at 0x0043ce00 instead.
-void *cRegisterSpotLightLinker::MakeGameObj(int version, void *initData)
+void *cRegisterSpotLightLinker::MakeGameObj(int /*version*/, void *initData)
 {
     return new cSpotLightLinker((sInitSpotLightLinker *)initData);
 }

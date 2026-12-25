@@ -218,7 +218,7 @@ void cMobilePhysics::BumpMobilePhysicsValue()
 // 0x214590) -- clear the momenta/derived vectors and accumulators, rebuild the inverse inertia and velocities,
 // reset the parent link to identity, take a new physics group, and (if built from an init descriptor) reload
 // the pose from it; a body heavier than 999999.9 takes its immobile bit from slot 0.
-void cMobilePhysics::InitMobilePhysics(cObject *owner)
+void cMobilePhysics::InitMobilePhysics(cObject * /*owner*/)
 {
     Vector zero(0.0f, 0.0f, 0.0f);
     m_flag1 = 0;
@@ -479,7 +479,7 @@ cWorldProperties::cWorldProperties(sInitWorldProperties *init)
 // MakeGameObj is LR2.MAP multidef = defined in the class body; it calls the out-of-line ctor (no hand vptr).
 struct cRegisterWorldProperties : cClassRegistration {
     cRegisterWorldProperties() : cClassRegistration("cWorldProperties") {}   // 0x004a71e0
-    void *MakeGameObj(int version, void *initData)                           // 0x004a7200 (PS2 0x00215c00)
+    void *MakeGameObj(int /*version*/, void *initData)                           // 0x004a7200 (PS2 0x00215c00)
     {
         return new cWorldProperties((sInitWorldProperties *)initData);
     }

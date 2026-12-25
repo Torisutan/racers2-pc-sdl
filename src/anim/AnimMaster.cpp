@@ -91,7 +91,7 @@ void cAnimMaster::ProcessActiveAnims(float dt, int reset)
 // K the lowest case label (here 1, so the subtract degenerates to `dec`). An `if (state != 1)` folds the
 // whole test into `cmp dword ptr [esi+0x88],1` and never materialises the register, which is exactly the
 // one-instruction residual 35b parked at 90.3 (and a named local for the field folded straight back).
-void cAnimMaster::ProcessAutoAnimation(float dt)
+void cAnimMaster::ProcessAutoAnimation(float /*dt*/)
 {
     switch (m_runState) {
     case 1:
@@ -290,7 +290,7 @@ void cAnimMaster::InitAnimIDIntoSlot(int animId, int slot)
 // The comparison is String24::operator==, DEFINED INLINE in include/String24.h precisely because every PC
 // use site inlines it; that body's `o.d[i] != d[i]` operand order is what puts the copy's char in dl and
 // the table entry's in memory, so the entry must be the LEFT operand here.
-int cAnimMaster::FindAnimationID(const char *name, int flag)
+int cAnimMaster::FindAnimationID(const char *name, int /*flag*/)
 {
     String24 want(name);
     int count = m_numAnims;

@@ -1523,7 +1523,7 @@ int cSecondaryManager::GetAmbientLight(cAmbientLight *&out)
 
 // cSecondaryManager::ReturnAmbientLight(cAmbientLight*&, int) — OG FUN_00429280. Release the current ambient light
 // (mark slot @+0x138 free = -1) and null the caller's handle.
-void cSecondaryManager::ReturnAmbientLight(cAmbientLight *&out, int flag)
+void cSecondaryManager::ReturnAmbientLight(cAmbientLight *&out, int /*flag*/)
 {
     m_ambientLightId = -1;
     out = 0;

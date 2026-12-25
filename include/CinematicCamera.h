@@ -108,7 +108,7 @@ struct cRegisterCinematicCamera : cClassRegistration {
 // The camera used while no placed one is: it can film nothing and has no track (vtable 0x005323b8).
 struct cNULLCinematicCamera : cCinematicCamera {
     cNULLCinematicCamera(sInitCinematicCamera init = sInitCinematicCamera());          // 0x0045b780
-    virtual int CanFilmPosition(const Vector &pos) { return 1; }
+    virtual int CanFilmPosition(const Vector &/*pos*/) { return 1; }
     virtual int HasTrackSpline() { return 0; }
 };
 
@@ -120,7 +120,7 @@ struct cRegisterCinematicTarget : cClassRegistration {
     cRegisterCinematicTarget();      // 0x0045b260  the file-scope initializer
     // vtable slot 1, 0x0045b280: a header inline (PS2 multidef), emitted as the COMDAT of the vtable the
     // file-scope initializer stores. The cCinematicTarget ctor stays a call (it is out-of-line on PC).
-    void *MakeGameObj(int version, void *initData) { return new cCinematicTarget((sInitCinematicTarget *)initData); }
+    void *MakeGameObj(int /*version*/, void *initData) { return new cCinematicTarget((sInitCinematicTarget *)initData); }
 };
 
 // Registration pointer(s) the link pass calls GetVersionNum (vtable slot 2) through. NAMES ATTESTED:

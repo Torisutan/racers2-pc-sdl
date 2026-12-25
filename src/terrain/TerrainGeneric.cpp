@@ -82,7 +82,7 @@ struct cRegisterTerrain2 : cClassRegistration {
 // cRegisterTerrain2::MakeGameObj(int, void*)  (OG 0x004c81b0, 0x25 bytes) — allocate a cTerrain2 (0x4af0) and
 // construct from init data; null on alloc fail. Size 0x4af0 collides with cLegoTerrain; disambiguated by the
 // factory's ctor 0x004c81e0 == cTerrain2::cTerrain2 (status.json IDENTIFIED).
-void *cRegisterTerrain2::MakeGameObj(int version, void *initData)
+void *cRegisterTerrain2::MakeGameObj(int /*version*/, void *initData)
 {
     return new cTerrain2(*(sInitTerrain2 *)initData);
 }

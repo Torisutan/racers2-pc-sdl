@@ -18,7 +18,7 @@ struct cBaseTexture {
     virtual void Update() = 0;                        // slot 2
     virtual void Remove() = 0;                        // slot 3
     virtual int IsAnimated() = 0;                     // slot 4
-    virtual void SetAnimationFrame(int frame) {}      // slot 5
+    virtual void SetAnimationFrame(int /*frame*/) {}      // slot 5
     virtual int UsesDefaultSkyBox() { return 0; }      // slot 6
     virtual ~cBaseTexture() = default;
     short         field4;                              // +0x04  the renderer texture handle
@@ -65,7 +65,7 @@ struct cTexture : cBaseTexture {
     int LoadMIPFile(const char *name, struct cTGABitmap &bitmap);           // 0x004bfa60 (PS2 LoadMIPFile__8cTextureFPCcR10cTGABitmap)
     int LoadNormalMapFile(const char *name, struct cTGABitmap &bitmap);    // 0x004bf920 [inferred], PC only
     int IsAnimated();                                  // 0x00403910  base: return 0 (vtable slot 4)
-    int Initialise(const char *name) { return 1; }      // PAL 0x00210b20
+    int Initialise(const char * /*name*/) { return 1; }      // PAL 0x00210b20
     int Load();                                       // PC 0x004bfd70
     void Update() {}                                  // PAL 0x00210b30
     virtual int UsesDefaultSkyBox() { return m_defaultSkyBox; }            // PC 0x004abe80

@@ -32,8 +32,8 @@ struct cClassRegistration {
     virtual char *GetName() { return m_name.d; }              // slot 0  0x0040ec90
     virtual void *MakeGameObj(int version, void *initData) = 0;   // slot 1  (_purecall in the base)
     virtual int   GetVersionNum() { return 0; }               // slot 2  0x00403910 (ICF fold)
-    virtual int   ConvertInitDataToNewFormat(void *data, unsigned int &size, int version,
-                                             unsigned int avail) { return 0; }   // slot 3  0x0040eca0
+    virtual int   ConvertInitDataToNewFormat(void * /*data*/, unsigned int &/*size*/, int /*version*/,
+                                             unsigned int /*avail*/) { return 0; }   // slot 3  0x0040eca0
     virtual ~cClassRegistration() = default;
     void InsertSpace(char *, unsigned int, char *, unsigned int &, unsigned int);  // LR2.MAP, unused; return type [inferred]
 };

@@ -177,7 +177,7 @@ int cInputManager::Initialise()
 // If hr is S_OK (0), return 1. Otherwise report the failure through the device's error slot
 // (vtable+0x54, called with the HRESULT-by-address so the adjacent `what` string is picked up),
 // then return 0. __cdecl, FPO (no frame); the `what` arg is passed but read only via &hr's slot.
-int CheckHR(IDirectInputDevice8 *dev, HRESULT hr, const char *what)
+int CheckHR(IDirectInputDevice8 *dev, HRESULT hr, const char * /*what*/)
 {
     if (hr == 0)
         return 1;

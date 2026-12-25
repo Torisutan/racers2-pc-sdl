@@ -13,7 +13,7 @@ extern bool original;   // the test body runs twice: first the port's functions,
 
 // The port's function or the original one at `address`. The type comes from the port's declaration, so calling convention
 // and arguments fit. For a member function this works because a pointer to one is a plain address (single inheritance).
-template <class F> F At(unsigned address, F port)
+template <class F> F At([[maybe_unused]] unsigned address, F port)
 {
 #ifdef WITH_ORIGINAL
     static_assert(sizeof(F) <= 8, "not an address");   // 8: with the offset of the base class, which stays
@@ -27,7 +27,7 @@ template <class F> F At(unsigned address, F port)
 #ifdef WITH_ORIGINAL
 extern bool mapped;
 #endif
-template <class T> T &Var(unsigned address)
+template <class T> T &Var([[maybe_unused]] unsigned address)
 {
 #ifdef WITH_ORIGINAL
     if (mapped)

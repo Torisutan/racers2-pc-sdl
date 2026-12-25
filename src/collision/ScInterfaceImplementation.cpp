@@ -186,7 +186,7 @@ float ciCollisionSystem::RestObject(cCollisionObject *obj, const Vector &dir, fl
 
 // The probe shares the five-byte PC return-zero body at 0x004047a0. Its
 // name is inferred from LR2.MAP; PAL folds the test inside RestObject.
-int ciCollisionSystem::Interfer(cCollisionObject *obj)
+int ciCollisionSystem::Interfer(cCollisionObject * /*obj*/)
 {
     return 0;
 }

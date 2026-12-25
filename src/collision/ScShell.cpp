@@ -195,7 +195,7 @@ void cCollisionObject::Enable()
 // Guards (BOTH platforms): reject index < 0, reject index > [shell+0x14] -- the INCLUSIVE upper bound
 // is an off-by-one in the original; reproduced, not fixed. The Quaternion is IGNORED on both
 // platforms (PC pops 0xc and never reads the third stack arg; PS2 only uses the float).
-void cCollisionObject::UpdateBox(int index, const Vector &v, const Quaternion &q)
+void cCollisionObject::UpdateBox(int index, const Vector &v, const Quaternion &/*q*/)
 {
     if (index < 0)
         return;

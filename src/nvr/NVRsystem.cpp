@@ -8,51 +8,51 @@ cPS2NVRInterface::cPS2NVRInterface()
 {
 }
 
-void cPS2NVRInterface::OnBootCheck(sResource *r)
+void cPS2NVRInterface::OnBootCheck(sResource * /*r*/)
 {
 }
 
 // OG 0x004c1d00
-cNVRInterface::sResource *cPS2NVRInterface::CreateResource(signed char *a, signed char *b, signed char *c, int d, int e, signed char *f)
+cNVRInterface::sResource *cPS2NVRInterface::CreateResource(signed char * /*a*/, signed char * /*b*/, signed char * /*c*/, int /*d*/, int /*e*/, signed char * /*f*/)
 {
     return 0;
 }
 
-void cPS2NVRInterface::DestroyResource(sResource *r)
+void cPS2NVRInterface::DestroyResource(sResource * /*r*/)
 {
 }
 
 // OG 0x004c1d10
-int cPS2NVRInterface::GetNVRStatusInfo(int a, int b, int c, int d)
+int cPS2NVRInterface::GetNVRStatusInfo(int /*a*/, int /*b*/, int /*c*/, int /*d*/)
 {
     return 0;
 }
 
-void cPS2NVRInterface::InterrorgateNVRDevice(int a, int b)
+void cPS2NVRInterface::InterrorgateNVRDevice(int /*a*/, int /*b*/)
 {
 }
 
-void cPS2NVRInterface::OpenNVRFile(int a)
+void cPS2NVRInterface::OpenNVRFile(int /*a*/)
 {
 }
 
-void cPS2NVRInterface::SeekNVRFile(int a, int b, int c)
+void cPS2NVRInterface::SeekNVRFile(int /*a*/, int /*b*/, int /*c*/)
 {
 }
 
-void cPS2NVRInterface::ReadNVRFile(int a, int b, int c)
+void cPS2NVRInterface::ReadNVRFile(int /*a*/, int /*b*/, int /*c*/)
 {
 }
 
-void cPS2NVRInterface::WriteNVRFile(int a, int b, int c)
+void cPS2NVRInterface::WriteNVRFile(int /*a*/, int /*b*/, int /*c*/)
 {
 }
 
-void cPS2NVRInterface::FormatNVRDevice(int a)
+void cPS2NVRInterface::FormatNVRDevice(int /*a*/)
 {
 }
 
-void cPS2NVRInterface::CloseNVRFile(int a)
+void cPS2NVRInterface::CloseNVRFile(int /*a*/)
 {
 }
 

@@ -96,7 +96,7 @@ void vizSetTrianglePack(unsigned short *indices, int count, int strideBytes)
 
 // vizAddMesh (OG 0x004e8720, PAL 0x002118c0). Each pack writes into the
 // first render group, and appends its own element count after a successful build.
-void vizAddMesh(const Vector &pos, const Matrix &ori, const Vector &scale, int mode)
+void vizAddMesh(const Vector &pos, const Matrix &ori, const Vector &scale, int /*mode*/)
 {
     if (vizActive_004e86b0()) {
         vzPhysics phys(pos, ori, scale);

@@ -101,7 +101,7 @@ inline float Clamp(float value, float low, float high)   // [inferred]
 }
 
 // cPS2SoundInterface::cPS2SoundInterface(int)  (OG 0x004af380)
-cPS2SoundInterface::cPS2SoundInterface(int reverbType)
+cPS2SoundInterface::cPS2SoundInterface(int /*reverbType*/)
 {
     Initialise();
 }
@@ -218,7 +218,7 @@ void cPS2SoundInterface::MasterPauseSounds(int pause)
 }
 
 // OG 0x004af810
-void cPS2SoundInterface::UpdateSoundSystem(int frames)
+void cPS2SoundInterface::UpdateSoundSystem(int /*frames*/)
 {
     if (m_noOutput == 0 && m_suspended == 0) {
         m_frameTime = GetSecondsPerFrame();
@@ -401,7 +401,7 @@ void cPS2SoundInterface::UpdateEffects()
 }
 
 // OG 0x004aff40
-void cPS2SoundInterface::SfxAddSound(sInitSoundEffect *init, void *owner, unsigned int flags)
+void cPS2SoundInterface::SfxAddSound(sInitSoundEffect *init, void *owner, unsigned int /*flags*/)
 {
     cPS2SoundEffect *effect = GetFreeEffect();
     if (effect) {
@@ -621,7 +621,7 @@ void cPS2SoundEffect::SetDirection(float x, float y, float z)
 }
 
 // Only the second distance is kept. (OG 0x004b05c0)
-void cPS2SoundEffect::SetObjectDistances(float a, float b)
+void cPS2SoundEffect::SetObjectDistances(float /*a*/, float b)
 {
     m_minDistance = b;
 }

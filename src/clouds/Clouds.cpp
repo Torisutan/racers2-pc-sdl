@@ -121,7 +121,7 @@ cClouds::~cClouds()
 
 // cRegisterClouds::MakeGameObj(int, void*)  (OG 0x46b2c0, 0x25 bytes) — allocate a cClouds (0x1e8) and construct it from
 // the init data; null on allocation failure. Correlated to PS2 cRegisterClouds::MakeGameObj by unique object size 0x1e8.
-void *cRegisterClouds::MakeGameObj(int version, void *initData)
+void *cRegisterClouds::MakeGameObj(int /*version*/, void *initData)
 {
     return new cClouds(*(sInitClouds *)initData);
 }
@@ -139,7 +139,7 @@ void *cRegisterClouds::MakeGameObj(int version, void *initData)
 //
 // The half-width at +0xb8 is RE-READ for all four comparisons (the OG reloads `[ecx+0xb8]` every time) and
 // the loop bound at +0x1dc is RE-READ at the bottom -- neither is cached.
-int cClouds::UpdateObject(float dt)
+int cClouds::UpdateObject(float /*dt*/)
 {
     float span = m_init.m_halfWidth + m_init.m_halfWidth;
     cCloud *c = m_clouds;
