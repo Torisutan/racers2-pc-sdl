@@ -30,7 +30,7 @@ cCommentaryStream::cCommentaryStream(const char *path, IDirectSound8 *device, in
     m_finished = 0;
     m_playing = 0;
     m_convSize = 4096;
-    m_file = CreateFile(path, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, 0);
+    m_file = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, 0);
     if (m_file == INVALID_HANDLE_VALUE) {
         DebugBreakpoint();
         return;

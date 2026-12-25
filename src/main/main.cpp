@@ -11,6 +11,7 @@
 #include "SoundInterface.h"
 #include "MemorySystem.h"
 #include "CmdLine.h"
+#include "CrashLog.h"
 #include "WindowUtil.h"
 #include "Screenshot.h"
 #include "ObjectControl.h"
@@ -32,7 +33,7 @@ LRESULT CALLBACK WindowProcedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM 
 // front. F10 saves a photo of the screen. (OG 0x004c3040)
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR commandLine, int show)
 {
-    if (CreateMutex(0, 0, MAIN_WINDOW_CLASS) != 0 && GetLastError() != ERROR_ALREADY_EXISTS) {
+    if (CreateMutex(0, 0, MAIN_WINDOW_CLASS) != 0 && (GetLastError() != ERROR_ALREADY_EXISTS || strstr(commandLine, "/multi") != 0)) {
         SetUnhandledExceptionFilter(ExceptionFilter);
         CoInitializeEx(0, 0);
         cMemorySystem::GetMemorySys();
@@ -99,6 +100,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previousInstance, LPSTR command
 // Ends the program without the system's error box. (OG 0x004c32b0) [inferred]
 LONG WINAPI ExceptionFilter(EXCEPTION_POINTERS *info)
 {
+    WriteCrashLog(info);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 

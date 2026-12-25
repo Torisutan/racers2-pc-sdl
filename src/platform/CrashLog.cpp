@@ -1,0 +1,60 @@
+// CrashLog.cpp -- port: writes crash.txt with the call stack when the game crashes.
+#include <windows.h>
+#include <dbghelp.h>
+#include <stdio.h>
+#include "CrashLog.h"
+
+#pragma comment(lib, "dbghelp.lib")
+
+void WriteCrashLog(EXCEPTION_POINTERS *info)
+{
+    FILE *file = fopen("crash.txt", "w");
+    if (file == 0)
+        return;
+
+    const EXCEPTION_RECORD *record = info->ExceptionRecord;
+    fprintf(file, "exception 0x%08lx at %p", record->ExceptionCode, record->ExceptionAddress);
+    if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2)
+        fprintf(file, ", %s address %p", record->ExceptionInformation[0] ? "writing" : "reading",
+                (void *)record->ExceptionInformation[1]);
+    fprintf(file, "\ncommand line: %s\n\n", GetCommandLineA());
+
+    HANDLE process = GetCurrentProcess();
+    SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+    SymInitialize(process, 0, TRUE);
+
+    CONTEXT context = *info->ContextRecord;
+    STACKFRAME64 frame = {};
+    frame.AddrPC.Mode = frame.AddrFrame.Mode = frame.AddrStack.Mode = AddrModeFlat;
+#ifdef _M_IX86
+    DWORD machine = IMAGE_FILE_MACHINE_I386;
+    frame.AddrPC.Offset = context.Eip;
+    frame.AddrFrame.Offset = context.Ebp;
+    frame.AddrStack.Offset = context.Esp;
+#else
+    DWORD machine = IMAGE_FILE_MACHINE_AMD64;
+    frame.AddrPC.Offset = context.Rip;
+    frame.AddrFrame.Offset = context.Rbp;
+    frame.AddrStack.Offset = context.Rsp;
+#endif
+    for (int i = 0; i < 40; i++) {
+        if (!StackWalk64(machine, process, GetCurrentThread(), &frame, &context, 0, SymFunctionTableAccess64,
+                         SymGetModuleBase64, 0) || frame.AddrPC.Offset == 0)
+            break;
+        char buffer[sizeof(SYMBOL_INFO) + 256] = {};
+        SYMBOL_INFO *symbol = (SYMBOL_INFO *)buffer;
+        symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+        symbol->MaxNameLen = 255;
+        DWORD64 offset = 0;
+        IMAGEHLP_LINE64 line = { sizeof(line) };
+        DWORD column = 0;
+        DWORD64 address = frame.AddrPC.Offset - (i != 0);   // a return address belongs to the call before it
+        fprintf(file, "%08llx ", (unsigned long long)frame.AddrPC.Offset);
+        if (SymFromAddr(process, address, &offset, symbol))
+            fprintf(file, "%s+0x%llx", symbol->Name, (unsigned long long)offset);
+        if (SymGetLineFromAddr64(process, address, &column, &line))
+            fprintf(file, "  %s:%lu", line.FileName, line.LineNumber);
+        fprintf(file, "\n");
+    }
+    fclose(file);
+}

@@ -6,6 +6,7 @@
 #include "MathsConstants.h"
 #include "RaceStartConstants.h"
 #include "InitCObject.h"
+#include "CmdLine.h"
 #include "Timing.h"   // gpTimer (the first demo is picked by the clock)
 
 // Named constants of this file: retail keeps each at an address of its own, plain numbers are shared. Names [inferred].
@@ -126,6 +127,12 @@ int cDemoManager::StateCountdown(float dt)
 {
     float t = m_timer - dt;
     m_timer = t;
+    static int commandLineDemo = CmdLine_HasArg("/demo");   // port: "/demo N" starts race N of the list without the wait
+    if (commandLineDemo) {
+        commandLineDemo = 0;
+        m_demoIndex = (unsigned)CmdLine_GetArgInt("/demo") % 5;
+        t = -1.0f;
+    }
     if (t < 0.0f)
         StartDemoRace();
     return 1;

@@ -83,7 +83,7 @@ int cStreamingMusic::OpenWaveFile(const char *path, int loop, IDirectSound8 *dev
     DWORD riffSize;
     DWORD chunkSize;
 
-    m_file = CreateFile(path, GENERIC_READ, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, 0);
+    m_file = CreateFile(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, 0);
     if (m_file == INVALID_HANDLE_VALUE)
         return 0;
     m_filePosition = 0;
@@ -319,8 +319,9 @@ int cStreamingMusic::FillBuffer(int mode)
 void cStreamingMusic::ReleasePlaybackBuffer()
 {
     Stop();
-    while (m_workerState == 1)
-        ;
+    // Without a buffer there is nothing to wait for: a file that did not open leaves the state at 1 for ever.
+    while (m_buffer && m_workerState == 1)
+        Sleep(0);
     if (m_buffer) {
         m_buffer->Release();
         m_buffer = 0;

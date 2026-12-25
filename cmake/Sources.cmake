@@ -173,6 +173,7 @@ set(LR2_SOURCES
     src/timing/Timing.cpp
     src/overlay/Overlay.cpp
     src/platform/CmdLine.cpp
+    src/platform/CrashLog.cpp
     src/platform/WindowUtil.cpp
     src/ai/AISystem.cpp
     src/localisation/LocalisationStrings.cpp
