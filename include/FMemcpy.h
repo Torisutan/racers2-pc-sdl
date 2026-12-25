@@ -14,7 +14,7 @@
 // with the arguments living in memory (the inlined-__asm frame), which no C memcpy spelling reproduces
 // (the intrinsic emits the guard-free expansion). User-approved 07.12.2026 as the second attested inline-asm
 // exception after FloatToInt (journal fmemcpy-asm-ruling; pinned in tools/user_rulings.py).
-inline void fmemcpy(void *dst, const void *src, int n)
+inline void fmemcpy(void *dst, const void *src, size_t n)
 {
     memmove(dst, src, n);   // the original copies upwards, so ranges that overlap downwards have to work
 }

@@ -176,7 +176,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
             fadd nearDepth
             fstp gridDepth
         }
-        if (!(FloatBits(gridDepth) & 0x80000000)
+        if (!HasSignBit(gridDepth)
             && !(occlusion->GetTerrainGridVisibility(i >> occlusion->m_gridColShift, i & occlusion->m_gridColMask) & 7)) {
             int level = maxLevel;
             float *dist = maxDist;

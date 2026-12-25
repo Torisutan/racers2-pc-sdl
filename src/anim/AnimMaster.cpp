@@ -18,7 +18,7 @@ void cAnimMaster::InitialiseObject()
     cObject::InitialiseObject();                    // cObject::InitialiseObject 0x004a2f10 (real base init)
     m_animBufSize = m_owner->m_animBufSize;
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
-    m_frame.quats = (Quaternion *)ms->GetMemoryHigh(m_animBufSize << 4, "QSpace for anim master");
+    m_frame.quats = (Quaternion *)ms->GetMemoryHigh((size_t)(m_animBufSize << 4), "QSpace for anim master");
     for (int i = 0; i < 4; i++)
         m_elems[i] = new cAnimPlayer(m_animBufSize);
     m_handler = cAnimHandler::GetHandler();
@@ -132,7 +132,7 @@ void cAnimMaster::SetupAllAnimsInSkeleton()
     if (m_animData == 0) {
         cFile file(m_owner->m_skeletonFile.name, kFileRead, 0);
         int size = file.Size();
-        data = (unsigned char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "ANIMMASTER buffer");
+        data = (unsigned char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)size, "ANIMMASTER buffer");
         file.Read(data, size, 1);
     } else {
         data = m_animData;

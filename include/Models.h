@@ -106,7 +106,7 @@ struct cModel {
     void AllocateDetailLevels(int count)
     {
         m_detailCount = count;
-        m_detailLevels = new cDetailLevel[count];
+        m_detailLevels = new cDetailLevel[(size_t)count];
         for (int i = 0; i < count; i++)
             m_detailLevels[i].f0 = i + 1;
     }

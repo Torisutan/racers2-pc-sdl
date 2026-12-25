@@ -128,6 +128,7 @@ struct cFileWriter {
         Byte(value & 0xff);
         Byte(value >> 8 & 0xff);
     }
+    void Int(int32_t value) { Int((uint32_t)value); }
     void Int(uint32_t value)
     {
         Short(value & 0xffff);

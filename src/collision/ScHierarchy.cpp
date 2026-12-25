@@ -58,7 +58,7 @@ cCollisionObject **scChilds::AddCollisionObjects(cCollisionObject *parent, int &
         return 0;
     }
     outCount = m_numPhysics;
-    cCollisionObject **arr = new cCollisionObject *[outCount];
+    cCollisionObject **arr = new cCollisionObject *[(size_t)outCount];
     for (int i = 0; i < m_numPhysics; i++) {
         cAtomPhysics *atom = parent->m_atom;
         arr[i] = (cCollisionObject *)cCollisionSystem::Add(m_shells[m_index[i]], atom);

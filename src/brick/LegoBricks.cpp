@@ -122,7 +122,7 @@ void cLegoBrickObject::SelectBrick()
 // branch. Writing the plain source reproduces both.
 void cLegoBrickObject::DeselectBrick()
 {
-    m_stateFlags &= 0xffffffdf;
+    m_stateFlags &= ~0x20;
     if (m_stateFlags & 0x10)
         m_State.SetSleepingRender(0);
     else
@@ -133,7 +133,7 @@ void cLegoBrickObject::DeselectBrick()
 // "wireframe fading" flag bit 0x100 in the state word @+0xb4.
 void cLegoBrickObject::EndFadingWireframeEffect()
 {
-    m_stateFlags &= 0xfffffeff;
+    m_stateFlags &= ~0x100;
 }
 
 // cLegoBrickObject::InitialiseObject()  (OG 0x004039c0, 108 bytes; PS2 0x002c10a0) -- chain the base
@@ -222,7 +222,7 @@ cLegoBrickObject::~cLegoBrickObject()
 // is right here; a materialised pointer is only needed when the base is itself a load (13q, 13u, 13v).
 void cLegoBrickObject::Deactivate()
 {
-    m_stateFlags &= 0xffffffef;
+    m_stateFlags &= ~0x10;
 
     m_State.SetSleepingRender(1);
     m_State.SetSleepingUpdate(1);

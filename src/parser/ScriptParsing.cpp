@@ -519,7 +519,7 @@ void cEventList::Build()
 {
     cFile f(scriptName.name, kFileRead, 0);         // FUN_004a21b0 (ctor + open)
     int size = f.Size();                            // FUN_004a22c0
-    cEventList::m_pBuffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size, "cEventList::Build - temp mem buffer");
+    cEventList::m_pBuffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)size, "cEventList::Build - temp mem buffer");
     f.Read(cEventList::m_pBuffer, size, 1);                 // FUN_004a2290
     cEventList::m_pEnd = cEventList::m_pBuffer + size - 1;
     cEventList::m_pCurrent = cEventList::m_pBuffer;

@@ -62,7 +62,7 @@ void cClouds::InitialiseObject()
     if (m_init.m_textures[1].name[0] != 0)
         tex1e4 = gpRenderer->LoadTexture(m_init.m_textures[1].name, 0, -1, 1, 1);
 
-    m_clouds = new cCloud[m_numClouds];
+    m_clouds = new cCloud[(size_t)m_numClouds];
     cCloud *cloud = m_clouds;
     for (int i = 0; i < 3; i++) {
         float angle = windAngle + NonCriticalRand(gRandom(), PI * 0.35f);
@@ -226,7 +226,7 @@ void cClouds::Render()
                 opacity = 255.0f;
             opacity *= cloud->m_layer;
             if (opacity > 0.0f) {
-                unsigned int level = FloatToInt(opacity);
+                unsigned int level = (unsigned int)FloatToInt(opacity);
                 cBGRA colour((((level << 8) | level) << 8) | level);
                 cPolygonVertex *vertex = cloud->m_quad.m_vertices;
                 cloud->m_quad.SetColour(colour);

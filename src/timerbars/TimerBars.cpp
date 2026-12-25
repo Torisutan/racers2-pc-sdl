@@ -140,7 +140,7 @@ void TimeBar_Stop(sTimeBarHandle *handle)
     if (timeBar != 0) {
         unsigned int seconds, micros;
         gpTimer()->GetTimeInMicroSeconds(&seconds, &micros);
-        int elapsed = (seconds - handle->startSeconds) * 1000000 - handle->startMicros + micros;
+        int elapsed = (int)((seconds - handle->startSeconds) * 1000000 - handle->startMicros + micros);
         handle->length = (float)elapsed / (timeBar->timeScale * 1000.0f);
         handle->length *= TimeBarRight - TimeBarLeft;
         handle->running = 0;

@@ -26,7 +26,7 @@ cRandqfloat::cRandqfloat()
     m_bias  = 1.0f;
     m_mask  = 0x7fffff;
     m_state = 0;
-    m_state = g_controlInterface->GetRealTimeInputFrame();
+    m_state = (unsigned int)g_controlInterface->GetRealTimeInputFrame();
 }
 
 // cRandqUINT32::cRandqUINT32()  (OG 0x004b9980, 0x29 bytes; PS2 __ct__12cRandqUINT32Fv, Random.cpp) -- the
@@ -36,7 +36,7 @@ cRandqUINT32::cRandqUINT32()
     m_mult  = 0x19660d;
     m_inc   = 0x3c6ef35f;
     m_state = 0;
-    m_state = g_controlInterface->GetRealTimeInputFrame();
+    m_state = (unsigned int)g_controlInterface->GetRealTimeInputFrame();
 }
 
 // cRandomWrapper::GetRandomWrapper()  (OG 0x004b99b0, 0x5f bytes; PS2 0x219d90) — the RNG singleton accessor

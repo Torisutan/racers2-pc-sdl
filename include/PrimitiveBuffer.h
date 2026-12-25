@@ -59,7 +59,7 @@ struct cPrimitiveBuffer {
     int GetNumIndicesUsed() const { return (int)(nextIndex - indexBase); }
     void AddIndices(const unsigned short *indices, int count)
     {
-        fmemcpy(nextIndex, indices, count * sizeof(unsigned short));
+        fmemcpy(nextIndex, indices, (size_t)count * sizeof(unsigned short));
         nextIndex += count;
     }
 };

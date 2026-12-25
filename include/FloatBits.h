@@ -13,6 +13,12 @@ inline int32_t FloatBits(float value)
     return bits;
 }
 
+// Also true for -0.
+inline bool HasSignBit(float value)
+{
+    return FloatBits(value) < 0;
+}
+
 inline float BitsToFloat(int32_t bits)
 {
     float value;

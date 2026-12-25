@@ -69,13 +69,9 @@ sEdgeControlData *cSecondaryControls::GetEdgeControlData(int n)
 // (0x10 stride @ this+0x08). IsControllerActive is out-of-line on PC (inlined on PS2).
 int cSecondaryControls::AnyControllerActivity()
 {
-    int i = 0;
-    int *p = &m_edge[0].buttonEdge;           // walk anchored on +0x08: analogEdge = p[2]
-    for (; i < 4; i++, p += 4) {
-        if (IsControllerActive(i)) {
-            if (p[2] != 0 || *p != 0)
-                return 1;
-        }
+    for (int i = 0; i < 4; i++) {
+        if (IsControllerActive(i) && (m_edge[i].analogEdge != 0 || m_edge[i].buttonEdge != 0))
+            return 1;
     }
     return 0;
 }
@@ -175,7 +171,7 @@ void cSecondaryControls::Initialise()
                     mapper.type = 3;
                     mapper.a = n - 2;
                     mapper.c = 6;
-                    mapper.d = SecJoystickMappings[n - 2];
+                    mapper.d = (int)SecJoystickMappings[n - 2];
                 }
                 g_controlInterface->AddNewMapping(cObj, i, mapper);
             }
@@ -190,11 +186,11 @@ void cSecondaryControls::Initialise()
                 if (n < 4) {
                     mapper.type = (n & 1) ? 2 : 1;
                     mapper.a = (n & 2) != 0;
-                    mapper.d = SecKeyboardMappings[n];
+                    mapper.d = (int)SecKeyboardMappings[n];
                 } else {
                     mapper.type = 3;
                     mapper.a = n - 4;
-                    mapper.d = SecKeyboardMappings[n];
+                    mapper.d = (int)SecKeyboardMappings[n];
                 }
                 g_controlInterface->AddNewMapping(cObj, 2, mapper);
             }

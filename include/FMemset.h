@@ -10,7 +10,7 @@
 //     mov ecx,edx / mov edi,dst / shr ecx,2 / jecxz / rep stosd / mov ecx,edx / and ecx,3 / jz / rep stosb
 // with the arguments living in memory, which no C memset spelling reproduces. Owner-approved 15.12.2026 under the
 // same rules as fmemcpy (pinned in tools/user_rulings.py).
-inline void fmemset(void *dst, int value, int n)
+inline void fmemset(void *dst, int value, size_t n)
 {
     memset(dst, value, n);
 }

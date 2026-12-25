@@ -624,7 +624,7 @@ cSoundEffect *cTextBox::GetRandomJibber(int idx, int &io)
     // NO MODULO: a `%`, a logical final shift or an unsigned multiply is a BEHAVIOUR change.
     cRandqUINT32 *b1 = &cRandomWrapper::GetRandomWrapper()->b1;
     b1->m_state = b1->m_state * b1->m_mult + b1->m_inc;
-    int v = (int)((b1->m_state >> 8) * count) >> 24;
+    int v = (int)((b1->m_state >> 8) * (unsigned int)count) >> 24;
 
     // ... and bump past the floor the caller gave us. Both this and the `count-1` above RE-READ io; the
     // store is the only write to it.

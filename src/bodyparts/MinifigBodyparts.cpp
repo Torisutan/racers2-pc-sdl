@@ -24,56 +24,56 @@ void cBodypartManager::InitialiseObject()
         case 1: {
             cFile file(m_torsoFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "torso texture names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "torso texture names");
             file.Read(buffer, size, 1);
             break;
         }
         case 2: {
             cFile file(m_legFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "leg texture names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "leg texture names");
             file.Read(buffer, size, 1);
             break;
         }
         case 3: {
             cFile file(m_faceFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "face texture names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "face texture names");
             file.Read(buffer, size, 1);
             break;
         }
         case 4: {
             cFile file(m_alienHeadFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "alienhead names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "alienhead names");
             file.Read(buffer, size, 1);
             break;
         }
         case 5: {
             cFile file(m_alienTorsoFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "alientorso names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "alientorso names");
             file.Read(buffer, size, 1);
             break;
         }
         case 6: {
             cFile file(m_ramaHeadFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "Ramahead names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "Ramahead names");
             file.Read(buffer, size, 1);
             break;
         }
         case 7: {
             cFile file(m_ramaTorsoFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "Ramatorso names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "Ramatorso names");
             file.Read(buffer, size, 1);
             break;
         }
         default: {
             cFile file(m_headFile.name, kFileRead, 0);
             size = file.Size();
-            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 0x40, "head model names");
+            buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 0x40), "head model names");
             file.Read(buffer, size, 1);
             break;
         }
@@ -94,35 +94,35 @@ void cBodypartManager::InitialiseObject()
         switch (set) {
         case 1:
             strcpy(path, "game data\\characters\\bodies\\textures\\");
-            m_torsos = new sBodypartTexture[lines];
+            m_torsos = new sBodypartTexture[(size_t)lines];
             break;
         case 2:
             strcpy(path, "game data\\characters\\bodies\\textures\\");
-            m_legs = new sBodypartTexture[lines];
+            m_legs = new sBodypartTexture[(size_t)lines];
             break;
         case 3:
             strcpy(path, "game data\\characters\\heads\\textures\\");
-            m_faces = new sBodypartTexture[lines];
+            m_faces = new sBodypartTexture[(size_t)lines];
             break;
         case 4:
             strcpy(path, "game data\\Aliens\\alien heads\\models\\");
-            m_heads1 = new sBodypartHead[lines];
+            m_heads1 = new sBodypartHead[(size_t)lines];
             break;
         case 5:
             strcpy(path, "game data\\Aliens\\Alien Bodies\\textures\\");
-            m_torsos1 = new sBodypartTexture[lines];
+            m_torsos1 = new sBodypartTexture[(size_t)lines];
             break;
         case 6:
             strcpy(path, "game data\\Ramas\\Rama heads\\models\\");
-            m_heads2 = new sBodypartHead[lines];
+            m_heads2 = new sBodypartHead[(size_t)lines];
             break;
         case 7:
             strcpy(path, "game data\\Ramas\\Rama Bodies\\textures\\");
-            m_torsos2 = new sBodypartTexture[lines];
+            m_torsos2 = new sBodypartTexture[(size_t)lines];
             break;
         default:
             strcpy(path, "game data\\characters\\heads\\models\\");
-            m_heads = new sBodypartHead[lines];
+            m_heads = new sBodypartHead[(size_t)lines];
             break;
         }
 
@@ -291,7 +291,7 @@ void cBodypartManager::ClearHeadCache()
         if (m_heads[i].m_flags & 2) {
             delete m_heads[i].m_model;
             m_heads[i].m_model = 0;
-            m_heads[i].m_flags &= ~2;
+            m_heads[i].m_flags &= ~2u;
         }
     }
 }

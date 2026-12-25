@@ -39,7 +39,7 @@ cAnimPlayer::cAnimPlayer(int count)
     m_frame.rootMove = Vector(0.0f, 0.0f, 0.0f);
     // PS2 0x2d1860 sizes the block from the MEMBER (re-read), not the argument.
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
-    m_frame.quats = (Quaternion *)ms->GetMemoryHigh(m_frameCount << 4, "Frame Quat space for animplayer");
+    m_frame.quats = (Quaternion *)ms->GetMemoryHigh((size_t)(m_frameCount << 4), "Frame Quat space for animplayer");
 }
 // cAnimPlayer::~cAnimPlayer()  (OG 0x004f68a0) -- hand the player's frame/quat block back to the memory
 // system. That block is the one this class's ctor allocates via GetMemoryHigh (see the TODO above), so

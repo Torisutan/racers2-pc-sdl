@@ -83,7 +83,7 @@ void cHUDPositions::ReadHUDPositionsFromFile(const sFileName &name)
 {
     cFile file(name.name, kFileRead, 0);
     int size = file.Size();
-    char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "HUD positions read-in");
+    char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)size, "HUD positions read-in");
     file.Read(buffer, size, 1);
 
     char *pos = buffer;

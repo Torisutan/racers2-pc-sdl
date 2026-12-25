@@ -43,7 +43,7 @@ int cTexture::LoadNormalMapFile(const char *name, cTGABitmap &bitmap)
 {
     char mipName[136];
     int len = (int)strlen(name);
-    fmemcpy(mipName, name, len + 1);
+    fmemcpy(mipName, name, (size_t)(len + 1));
     char *extension = &mipName[len - 4];
     strcpy(extension, "_NM");
     strcat(extension, MIPExtention);
@@ -65,7 +65,7 @@ int cTexture::LoadMIPFile(const char *name, cTGABitmap &bitmap)
 {
     char mipName[132];
     int len = (int)strlen(name);
-    fmemcpy(mipName, name, len + 1);
+    fmemcpy(mipName, name, (size_t)(len + 1));
     strcpy(&mipName[len - 4], MIPExtention);
     if (!bitmap.LoadFile(mipName, 0)) {
         if (!bitmap.LoadFile(name, 0))
@@ -96,7 +96,7 @@ int cTexture::Load()
         }
         if (m_type == 9 && gpRenderer->AreCubeTexturesAvailable() == 1) {
             char mipName[132];
-            fmemcpy(mipName, m_name, len + 1);
+            fmemcpy(mipName, m_name, (size_t)(len + 1));
             for (int i = 0; i < 6; i++) {
                 strcpy(&mipName[len - 4], pSuffixes[i]);
                 if (LoadMIPFile(mipName, bitmap) != 1)
@@ -131,10 +131,10 @@ cTexture *cRenderer::CreateTGATexture(const char *name, int type, int /*c*/, int
     if (name[0] == 0)
         inUse = 0;
     if (inUse == 1) {
-        if (m_textureHash[hash] && m_textureHash[hash]->IsTextureTheSame(name, hash, type))
+        if (m_textureHash[hash] && m_textureHash[hash]->IsTextureTheSame(name, (unsigned int)hash, type))
             return m_textureHash[hash];
         for (int i = 0; i < 800; i++) {
-            if (GetTexture(i)->IsTextureTheSame(name, hash, type))
+            if (GetTexture(i)->IsTextureTheSame(name, (unsigned int)hash, type))
                 return GetTexture(i);
         }
     }
@@ -209,7 +209,7 @@ void cMultiFrameTexture::Update()
     if (m_numFrames > 0) {
         short phase = (short)(m_time % m_period);
         // FloatToInt (attested header inline): PS2 expands it to the +-0.49999 bias + cvt, PC to fld/fistp.
-        m_time += FloatToInt(cAtomPhysics::PhysicsDeltaMS);
+        m_time += (unsigned int)FloatToInt(cAtomPhysics::PhysicsDeltaMS);
         int count = m_numFrames;
         for (int i = 0; i < count; i++) {
             if (phase < m_frameEnd[i]) {
@@ -246,7 +246,7 @@ int cMultiFrameTexture::Load()
     char number[10];
     cFile file(m_name, kFileRead, 0);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    char *buffer = (char *)memory->GetMemory(file.Size() + 1, "Temporary IFL file");   // + 1: a 0 behind the last line
+    char *buffer = (char *)memory->GetMemory((size_t)(file.Size() + 1), "Temporary IFL file");   // + 1: a 0 behind the last line
     char *end = buffer + file.Size();
     char *p = buffer;
     char fileName[128];
@@ -300,7 +300,7 @@ int cMultiFrameTexture::Load()
             m_frameEnd[i] += m_frameEnd[i - 1];
         for (i = 0; i < m_numFrames; i++)
             m_frameEnd[i] = (short)FloatToInt(m_frameEnd[i] * frameTime);
-        m_period = m_frameEnd[m_numFrames - 1];
+        m_period = (unsigned int)m_frameEnd[m_numFrames - 1];
         return 1;
     }
     return 0;
@@ -441,7 +441,7 @@ int cRenderer::AddTexture(cBaseTexture *tex, unsigned short maptype)
         bindCount++;
         b->tex = tex;
         b->refcount = 0;
-        b->maptype = maptype;
+        b->maptype = (short)maptype;
         if (tex->IsAnimated() != 0) {
             releaseList[releaseCount] = b;
             releaseCount++;
@@ -580,7 +580,7 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
     char fileName[140];
     int len = (int)strlen(name);
     int load = delayedFlag != 1;
-    fmemcpy(fileName, name, len + 1);
+    fmemcpy(fileName, name, (size_t)(len + 1));
     ConvertToUpperCase(fileName);
     char *extension = len >= 4 ? &fileName[len - 4] : fileName;
     if (*extension != 0 && strcmp(extension, ".TGA") != 0) {
@@ -608,7 +608,7 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
             int highResLen = (int)strlen(fileName);
             strcpy(&fileName[highResLen - 4], MIPExtention);
             if (!FileExists(fileName))
-                fmemcpy(fileName, name, len + 1);
+                fmemcpy(fileName, name, (size_t)(len + 1));
             else
                 strcpy(&fileName[highResLen - 4], ".tga");
             ConvertToUpperCase(fileName);

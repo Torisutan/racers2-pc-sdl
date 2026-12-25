@@ -216,7 +216,7 @@ void cCarLockData::LockAll()
 // UnlockAll  (OG FUN_0040b350, 7B)
 void cCarLockData::UnlockAll()
 {
-    bits0 = -1;
+    bits0 = ~0u;
 }
 
 // The bit of a car that has to be unlocked, -1 for every other car. Name [inferred].

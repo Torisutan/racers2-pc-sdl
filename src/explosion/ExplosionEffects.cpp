@@ -1137,7 +1137,7 @@ int cExplosionSmokingDebris::Update()
                 else
                     fade = 256 - (((p->m_age - 15) * ((256 / 15) << 8)) >> 8);
                 cBGRA colour = m_colour;
-                ScaleColour(colour, (p->m_live * fade) >> 8);
+                ScaleColour(colour, (unsigned int)((p->m_live * fade) >> 8));
                 p->m_tint = colour;
             }
         }

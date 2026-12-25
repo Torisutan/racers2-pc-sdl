@@ -129,7 +129,7 @@ void cPauseMode::UpdatePauseMode()
     if (m_controller != 0)
         m_controller->UpdatePauseMode(delta);
 
-    cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem(cGameLoopTimeController::GetLoopTimeController().m_f4);
+    cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem((int)cGameLoopTimeController::GetLoopTimeController().m_f4);
 }
 
 void cPauseMode::SetTimeBlock(float dt)

@@ -299,7 +299,7 @@ void cSea::RenderGrid(cSeaGrid *g)
                         sHMapPoint *height = heights[j] + offset;
                         for (int column = halfColumns; column > 0; column--, height++) {
                             float depth = pos.y - f_228 * height->height;
-                            if (FloatBits(depth) & 0x80000000)
+                            if (HasSignBit(depth))
                                 packedColor.a = 0x40;
                             else if (depth > threshold2)
                                 packedColor.a = 0xff;
@@ -411,7 +411,7 @@ void cSea::CreateRequiredGrids()
 
     int columns = terrain->GetGridRows() >> 1;
     int rows = terrain->GetGridCols() >> 1;
-    int *cells = (int *)cMemorySystem::GetMemorySys()->GetMemory(rows * columns * 4, "Sea level testing");
+    int *cells = (int *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(rows * columns * 4), "Sea level testing");
     cOcclusionDeterminer *determiner = terrain->m_occlusion;
     float worldHighest = highest + terrain->GetPosition()->y;
     f_228 = terrain->m_scale.y;
@@ -450,7 +450,7 @@ void cSea::CreateRequiredGrids()
     gridCount += numTerrainGrids;
     gridCount += numBorderGrids;
     gridCount += numFadeGrids;
-    buffer = new cSeaGrid[gridCount];
+    buffer = new cSeaGrid[(size_t)gridCount];
 
     cSeaGrid *g = buffer;
     sSeaPoint size;

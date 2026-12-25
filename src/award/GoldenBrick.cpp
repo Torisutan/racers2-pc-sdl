@@ -87,7 +87,7 @@ void cGoldenBrick::InitialiseObject()
         m_nextParticle = 0;
         m_numParticles = 85;
         cMemorySystem *ms = cMemorySystem::GetMemorySys();
-        m_particles = (cParticle **)ms->GetMemoryHigh(m_numParticles * sizeof(cParticle *),
+        m_particles = (cParticle **)ms->GetMemoryHigh((size_t)m_numParticles * sizeof(cParticle *),
                                                       "Golden brick dust particles");
         for (int i = 0; i < m_numParticles; i++)
             m_particles[i] = 0;

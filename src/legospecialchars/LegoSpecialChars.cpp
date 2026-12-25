@@ -122,10 +122,10 @@ void cLegoSpecialCharManager::Initialise()
     int i;
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     m_iconData = static_cast<sSpecialCharIcon *>(memory->GetMemoryHigh(
-        NumInitSpecialCharIcons * sizeof(*m_iconData), "Special Char Icons"));
+        (size_t)NumInitSpecialCharIcons * sizeof(*m_iconData), "Special Char Icons"));
     memory = cMemorySystem::GetMemorySys();
     m_stringData = static_cast<sSpecialCharString *>(memory->GetMemoryHigh(
-        NumInitSpecialCharStrings * sizeof(*m_stringData), "Special Char Strings"));
+        (size_t)NumInitSpecialCharStrings * sizeof(*m_stringData), "Special Char Strings"));
 
     sSpecialCharIcon *icon = m_iconData;
     sSCIconDef *idef = InitSpecialCharIcons;

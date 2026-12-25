@@ -301,7 +301,7 @@ void cWeaponThunderBall::GenerateVertices(float radius, int mode)
                     vertices->SetNextVertex();
                     wave = (wave + 1) & 15;
                 }
-                wave += cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt() & 7;
+                wave += (int)(cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt() & 7);
             }
             m_i1b8++;
             if (m_i1b8 > 16)

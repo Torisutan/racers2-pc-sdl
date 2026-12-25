@@ -54,8 +54,8 @@ void Whole(const void *data, int size)
         return;
     std::vector<unsigned> &out = results[original];
     size_t at = out.size();
-    out.resize(at + (size + 3) / 4);
-    memcpy(&out[at], data, size);
+    out.resize(at + (size_t)((size + 3) / 4));
+    memcpy(&out[at], data, (size_t)size);
 }
 
 void Write(const void *data, int size)
@@ -78,7 +78,7 @@ unsigned Next()
     seed ^= seed << 5;
     return seed;
 }
-int Below(int n) { return (Next() >> 4) % n; }
+int Below(int n) { return (int)((Next() >> 4) % (unsigned int)n); }
 float Fraction()
 {
     if (kind == 1)
@@ -122,7 +122,7 @@ static void AddToSum(unsigned &sum)
 
 static bool RunCase(Test *test, int number, bool useOriginal)
 {
-    seed = 0x9e3779b9u * (number + 1) + kind * 0x1234567u;
+    seed = 0x9e3779b9u * ((unsigned int)(number + 1)) + (unsigned int)kind * 0x1234567u;
     seed += !seed;
     original = useOriginal;
     results[original].clear();

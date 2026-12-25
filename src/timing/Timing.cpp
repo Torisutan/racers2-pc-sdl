@@ -38,7 +38,7 @@
 cMDTimer::cMDTimer()
 {
     m_depth = 0;
-    m_frequency = PlatformTicksPerSecond();
+    m_frequency = (int64_t)PlatformTicksPerSecond();
     // 10000000 / the cycles of the loop. Only the detail a new game starts with comes from it (cGameManager::InitialiseGameData),
     // and that is highest from 46 on. A slow system needs a lower one.
     cpuRating = 46;
@@ -97,7 +97,7 @@ void cMDTimer::ResetTimers()
 // remainder converted to microseconds (remainder * 1000000 / frequency). Two out-pointers receive them.
 int cMDTimer::GetTimeInMicroSeconds(unsigned int *pSec, unsigned int *pUsec)
 {
-    int64_t ticks = ReadTSC() - m_resetTsc;
+    int64_t ticks = (int64_t)(ReadTSC() - m_resetTsc);
     int64_t secs = ticks / m_frequency;
     int64_t rem = ticks - secs * m_frequency;
     int64_t usec = (rem * 1000000) / m_frequency;
@@ -111,9 +111,9 @@ int cMDTimer::GetTimeInMicroSeconds(unsigned int *pSec, unsigned int *pUsec)
 // PC-specific (rdtsc); NOT the PS2 cMDTimer::GetTimeInMicroSeconds (EE-timer/frame-rate, different).
 int64_t cMDTimer::GetRelativeTimeInMicroSeconds()
 {
-    int64_t now = ReadTSC();
+    int64_t now = (int64_t)ReadTSC();
     int64_t us = ((now - (int64_t)m_lastTsc) * 1000000) / m_frequency;
-    m_lastTsc = now;
+    m_lastTsc = (uint64_t)now;
     return us;
 }
 

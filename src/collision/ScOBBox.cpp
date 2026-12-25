@@ -155,7 +155,7 @@ static inline void AddContact()
 // The sign bit of a float. [inferred]
 static inline int IsNegative(float f)
 {
-    return (unsigned int)FloatBits(f) >> 31;
+    return HasSignBit(f);
 }
 
 // scOBox::Intersect(scSphere&, int)  (OG 0x00505630, 0x481; PS2 0x0034e6a0) -- the contact of a sphere with the box.

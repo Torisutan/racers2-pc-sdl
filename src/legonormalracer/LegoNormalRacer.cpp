@@ -458,12 +458,12 @@ void cLegoNormalRacer::StopPlayerMoving(int stop)
     if (stop)
         c->m_motionLock |= 2;
     else
-        c->m_motionLock &= 0xfffffffd;
+        c->m_motionLock &= ~2;
     c = m_car;
     if (stop)
         c->m_motionLock |= 4;
     else
-        c->m_motionLock &= 0xfffffffb;
+        c->m_motionLock &= ~4;
 }
 
 // cAtomPhysics::PhysicsDeltaTime @0x005790d0 (NAME ATTESTED, MobilePhysics.h) and the pooled 4.0f

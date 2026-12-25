@@ -38,7 +38,7 @@ int InitialiseEngine()
         return 0;
     if (g_inputManager->Initialise() == 0)
         return 0;
-    g_controlInterface->Initialise(cAtomPhysics::PhysicsFPS, cApplication::GetApp()->GetInputPhysicsTicks());
+    g_controlInterface->Initialise((unsigned int)cAtomPhysics::PhysicsFPS, (unsigned int)cApplication::GetApp()->GetInputPhysicsTicks());
     return 1;
 }
 

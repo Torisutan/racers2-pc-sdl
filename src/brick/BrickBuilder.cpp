@@ -550,8 +550,8 @@ void cBrickManager::MoveSelectedBrick(int dx, int dy, int dz)
         delta.z = (float)dz * gridStepXZ;
         currentBrick->MoveThisBrick(delta);
         int i = currentBrickIndex;
-        unsigned newY = brickGrid[i].y + dy;
-        unsigned newZ = brickGrid[i].z + dz;
+        unsigned newY = (unsigned int)(brickGrid[i].y + dy);
+        unsigned newZ = (unsigned int)(brickGrid[i].z + dz);
         brickGrid[i].x = (unsigned char)(brickGrid[i].x + dx);
         brickGrid[currentBrickIndex].y = (unsigned char)newY;
         brickGrid[currentBrickIndex].z = (unsigned char)newZ;
@@ -964,7 +964,7 @@ void cBrickManager::FlagCoveredBricks(int a, int b, const sBCDGridVector &g, int
 // 2/3 = resting contact of increasing quality, 4 = best. A contact at or above the grid floor row always
 // commits `pos`; below it only when `store` is set. `ext` is the block's collision extent, rotated (x/z
 // swapped) for orientation flag 1 -- only .y survives, so that branch reads the single byte at +5.
-unsigned cBrickManager::FindBestGridPos(int col, int flags, sBCDGridVector &pos, int store)
+int cBrickManager::FindBestGridPos(int col, int flags, sBCDGridVector &pos, int store)
 {
     int score = 0;
     sBlockCollisionHeader *hdr = uniqueBlocks->m_collision->m_headers[col];

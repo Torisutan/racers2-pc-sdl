@@ -273,7 +273,7 @@ void cObjectList::RenderAllObjects(float subFrame)
 
                 // The first sky box fills the depth buffer where the renderer can do without clearing it.
                 int index = 0;
-                int numObjects = NumOfWorldObjects;
+                int numObjects = (int)NumOfWorldObjects;
                 if (gpRenderer->SkyBoxClearsZBuffer()) {
                     cObject *object = 0;
                     for (; index < numObjects; index++) {

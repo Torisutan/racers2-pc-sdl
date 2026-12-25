@@ -26,8 +26,8 @@ struct cObjectControl {
     // whatever way the compiler lays out bit fields.
     unsigned int GetWord() const
     {
-        return active | flag1 << 1 | sleepUpdate << 2 | sleepRender << 3 | editorSleepAll << 4 | layer << 5 | flags13_20 << 13 |
-               flag21 << 21 | flag22 << 22 | flag23 << 23 | flag24 << 24 | flag25 << 25 | flags26_27 << 26 |
+        return (unsigned int)(active | flag1 << 1 | sleepUpdate << 2 | sleepRender << 3 | editorSleepAll << 4 | layer << 5 | flags13_20 << 13 |
+               flag21 << 21 | flag22 << 22 | flag23 << 23 | flag24 << 24 | flag25 << 25 | flags26_27 << 26) |
                (unsigned int)flags28_31 << 28;
     }
     void SetWord(unsigned int word)

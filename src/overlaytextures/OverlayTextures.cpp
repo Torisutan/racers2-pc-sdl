@@ -48,7 +48,7 @@ void cOverlayTextureManager::LoadHUDTextures(int mode)
     // the PS2 PER-SYMBOL sizes, NOT a PC-attested layout; they are not assumed to be adjacent.
     static char EntireName[0x100];   // TODO: PC size unattested
     static char MapName[0x18];       // TODO: PC size unattested
-    unsigned h;
+    int h;
     if ((m_loaded & 1) == 0) {
         m_loaded |= 1;
 // ONE load; the returned handle is stored into all 14 records below (OG: a single call at
@@ -186,7 +186,7 @@ void cOverlayTextureManager::RemoveHUDTextures(int mode)
 {
     (void)mode;
     if (m_loaded & 1) {
-        m_loaded &= ~1;
+        m_loaded &= ~1u;
         gpRenderer->UnloadTexture(m_tex[0].m_handle, 1);
         for (int i = 39; i >= 30; i--)
             gpRenderer->UnloadTexture(m_tex[i].m_handle, 1);
@@ -232,7 +232,7 @@ void cOverlayTextureManager::LoadTextBoxTextures()
 void cOverlayTextureManager::RemoveTextBoxTextures()
 {
     if (m_loaded & 2) {
-        m_loaded &= ~2;
+        m_loaded &= ~2u;
         gpRenderer->UnloadTexture(m_tex[0x28].m_handle, 1);
         gpRenderer->UnloadTexture(m_tex[0x31].m_handle, 1);
     }
@@ -534,7 +534,7 @@ void cOverlayTextureManager::RemovePlayerFaceTextures(const sCharacterInfo *info
     } else {
         if ((m_loaded & 8) == 0)
             return;
-        m_loaded &= ~8;
+        m_loaded &= ~8u;
     }
 
     if (info) {
@@ -612,7 +612,7 @@ void cOverlayTextureManager::LoadMenuTextures(int mode)
 void cOverlayTextureManager::RemoveMenuTextures(int mode)
 {
     if (m_loaded & 0x10) {
-        m_loaded &= ~0x10;
+        m_loaded &= ~0x10u;
         if (mode == 0) {
             for (int i = 0xb2; i >= 0xab; i--)
                 gpRenderer->UnloadTexture(m_tex[i].m_handle, 1);
@@ -629,7 +629,7 @@ void cOverlayTextureManager::LoadMenuBoxTextures(int mode)
 {
     if ((m_loaded & 0x20) == 0) {
         m_loaded |= 0x20;
-        unsigned blue;
+        int blue;
         float perWidth = 1.0f / 128.0f, perHeight = 1.0f / 128.0f;
         blue = gpRenderer->LoadTexture("Game Data\\Frontend\\Frontend bits\\Menu Boxes\\Standard\\Menu Box Blue.tga", 0, -1, 1, 1);
         m_tex[0xb3].m_handle = blue;
@@ -651,7 +651,7 @@ void cOverlayTextureManager::LoadMenuBoxTextures(int mode)
         m_tex[0xbb].m_handle = blue;
         Fn434d90(62, 62, 65, 65, 0xbb, perWidth, perHeight);
         if (mode == 1) {
-            unsigned red = gpRenderer->LoadTexture("Game Data\\Frontend\\Frontend bits\\Menu Boxes\\Standard\\Menu Box Red.tga", 0, -1, 1, 1);
+            int red = gpRenderer->LoadTexture("Game Data\\Frontend\\Frontend bits\\Menu Boxes\\Standard\\Menu Box Red.tga", 0, -1, 1, 1);
             m_tex[0xbc].m_handle = red;
             Fn434d90(0, 0, 63, 63, 0xbc, perWidth, perHeight);
             m_tex[0xbd].m_handle = red;
@@ -755,7 +755,7 @@ void cOverlayTextureManager::RemoveMenuBoxTextures(int mode)
 {
     if ((m_loaded & 0x20) == 0)
         return;
-    m_loaded &= ~0x20;
+    m_loaded &= ~0x20u;
     if (mode == 1) {
         gpRenderer->UnloadTexture(m_tex[0xe8].m_handle, 1);
         gpRenderer->UnloadTexture(m_tex[0xe7].m_handle, 1);
@@ -826,7 +826,7 @@ void cOverlayTextureManager::LoadSecondaryBackGroundTextures()
 void cOverlayTextureManager::RemoveSecondaryBackGroundTextures()
 {
     if (m_loaded & 0x40) {
-        m_loaded &= ~0x40;
+        m_loaded &= ~0x40u;
         for (int i = 0xe9; i <= 0xf8; i++)
             gpRenderer->UnloadTexture(m_tex[i].m_handle, 1);
     }
@@ -884,7 +884,7 @@ void cOverlayTextureManager::LoadSecondaryCircularThingTextures()
 void cOverlayTextureManager::RemoveSecondaryCircularThingTextures()
 {
     if (m_loaded & 0x80) {
-        m_loaded &= ~0x80;
+        m_loaded &= ~0x80u;
         for (int i = 0x10b; i >= 0xf9; i--)
             gpRenderer->UnloadTexture(m_tex[i].m_handle, 1);
     }
@@ -909,7 +909,7 @@ void cOverlayTextureManager::LoadMouseCursorTextures()
 void cOverlayTextureManager::RemoveMouseCursorTextures()
 {
     if (m_loaded & 0x100) {
-        m_loaded &= ~0x100;
+        m_loaded &= ~0x100u;
         gpRenderer->UnloadTexture(m_tex[0x10d].m_handle, 1);
     }
 }
@@ -978,7 +978,7 @@ void cOverlayTextureManager::RemoveLoadingScreenTextures(int mode)
 {
     (void)mode;
     if (m_loaded & 0x200) {
-        m_loaded &= ~0x200;
+        m_loaded &= ~0x200u;
         for (int i = 0x117; i >= 0x10e; i--)
             gpRenderer->UnloadTexture(m_tex[i].m_handle, 1);
     }

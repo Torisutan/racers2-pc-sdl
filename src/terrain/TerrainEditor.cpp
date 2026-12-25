@@ -11,7 +11,7 @@ void cTerrain2::eInitEditorData()
 {
     if (cApplication::GetApp()->IsEditor()) {
         m_preOffsetHeights = static_cast<unsigned short *>(cMemorySystem::GetMemorySys()->GetMemoryHigh(
-            m_dimX * m_dimZ * sizeof(*m_preOffsetHeights), "Pre Offset Terrain Height Data"));
+            (size_t)(m_dimX * m_dimZ) * sizeof(*m_preOffsetHeights), "Pre Offset Terrain Height Data"));
         for (int x = 0; x < m_dimX; ++x) {
             for (int z = 0; z < m_dimZ; ++z) {
                 int rowStart = z * m_dimX;
@@ -35,9 +35,9 @@ void cTerrain2::eWriteDataToDisk(int mode)
     dataDir.GetFileName(name, "ModData.hmd");
     if (m_useTemporaryName)
         name.MakeNameTemporary();
-    int size = m_dimX * m_dimZ * sizeof(*m_heightOffsets);
+    int size = (int)((size_t)(m_dimX * m_dimZ) * sizeof(*m_heightOffsets));
     cFile file(name.name, kFileWrite, 0);
-    ConvertFileShorts(m_heightOffsets, size / 2);       // the other way round it is the same
+    ConvertFileShorts(m_heightOffsets, (size_t)(size / 2));       // the other way round it is the same
     file.Write(m_heightOffsets, size);
-    ConvertFileShorts(m_heightOffsets, size / 2);
+    ConvertFileShorts(m_heightOffsets, (size_t)(size / 2));
 }

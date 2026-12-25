@@ -16,8 +16,8 @@ cLapTimer::cLapTimer(sInitLapTimer *init)
 // 0x004c1650. Install the two separators and terminate the eight-character time.
 cTimerText::cTimerText(float time, unsigned char separator)
 {
-    m_text[5] = separator;
-    m_text[2] = separator;
+    m_text[5] = (char)separator;
+    m_text[2] = (char)separator;
     m_text[8] = 0;
     ConvertTimeToText(time);
 }
@@ -25,12 +25,12 @@ cTimerText::cTimerText(float time, unsigned char separator)
 // 0x004c1680. LR2.MAP names SetBlankTime__10cTimerTextFUc.
 void cTimerText::SetBlankTime(unsigned char c)
 {
-    m_text[1] = c;
-    m_text[0] = c;
-    m_text[4] = c;
-    m_text[3] = c;
-    m_text[7] = c;
-    m_text[6] = c;
+    m_text[1] = (char)c;
+    m_text[0] = (char)c;
+    m_text[4] = (char)c;
+    m_text[3] = (char)c;
+    m_text[7] = (char)c;
+    m_text[6] = (char)c;
 }
 
 // cLapTimer::~cLapTimer() (PC 0x004c1920). VC6 emits the slot-0 deleting destructor at 0x004c18c0.

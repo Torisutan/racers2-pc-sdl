@@ -87,8 +87,8 @@ int cTGABitmap::LoadFile(const char *name, int /*flags*/)
         if (header.bitsPerPixel != 8 && header.bitsPerPixel != 16 && header.bitsPerPixel != 24 && header.bitsPerPixel != 32)
             Fatal("'%s' has %d bits per pixel (which is bad)", name, header.bitsPerPixel);
     }
-    m_width = header.width;
-    m_height = header.height;
+    m_width = (short)header.width;
+    m_height = (short)header.height;
     bitsPerPixel = header.bitsPerPixel;
     SetNumColours(header.colourMapLength[0] | ((header.colourMapLength[1] & 1) << 8));
     static_assert(sizeof(idField) >= 255, "an ID field has at most 255 bytes");
@@ -112,7 +112,7 @@ int cTGABitmap::LoadFile(const char *name, int /*flags*/)
         m_unk10 = 2;
         SetNumColours(256);
         buf0 = cMemorySystem::GetMemorySys()->GetMemory(256 * sizeof(cBGRA), "Palette Data TGA::LoadFile");
-        buf4 = cMemorySystem::GetMemorySys()->GetMemory(GetRequiredMemory(), "BitMap Data TGA::LoadFile");
+        buf4 = cMemorySystem::GetMemorySys()->GetMemory((size_t)GetRequiredMemory(), "BitMap Data TGA::LoadFile");
         file.Read(buf0, m_numColours * (header.colourMapEntrySize >> 3), 1);
         size -= m_numColours * (header.colourMapEntrySize >> 3);
         switch (header.colourMapEntrySize) {
@@ -147,13 +147,13 @@ int cTGABitmap::LoadFile(const char *name, int /*flags*/)
         m_unk10 = 1;
         SetNumColours(0);
         buf0 = 0;
-        buf4 = cMemorySystem::GetMemorySys()->GetMemory(GetRequiredMemory(4), "BitMap Data TGA::LoadFile");
+        buf4 = cMemorySystem::GetMemorySys()->GetMemory((size_t)GetRequiredMemory(4), "BitMap Data TGA::LoadFile");
         if (header.bitsPerPixel == 32)
             SetAlphaChannel(1);
         int pixelBytes = size < GetRequiredMemory() ? size : GetRequiredMemory();
         file.Read(GetMipMapData(), pixelBytes, 1);
         if (header.bitsPerPixel == 16)      // the others are single bytes in a fixed order
-            ConvertFileShorts(GetMipMapData(), pixelBytes / 2);
+            ConvertFileShorts(GetMipMapData(), (size_t)(pixelBytes / 2));
     }
     return 1;
 }
@@ -205,8 +205,8 @@ int cTGABitmap::SaveFile(const char *name)
         header.originX = 0;
         header.colourMapStart[0] = header.colourMapStart[1] = 0;
         header.bitsPerPixel = bitsPerPixel;
-        header.width = m_width;
-        header.height = m_height;
+        header.width = (unsigned short)m_width;
+        header.height = (unsigned short)m_height;
         if (bitsPerPixel == 8) {
             header.colourMapType = 1;
             header.imageType = 1;
@@ -234,10 +234,10 @@ int cTGABitmap::SaveFile(const char *name)
         }
         int size = GetRequiredMemory();
         if (bitsPerPixel == 16)
-            ConvertFileShorts(GetBuffer(), size / 2);       // the other way round it is the same
+            ConvertFileShorts(GetBuffer(), (size_t)(size / 2));       // the other way round it is the same
         file.Write(GetBuffer(), size);
         if (bitsPerPixel == 16)
-            ConvertFileShorts(GetBuffer(), size / 2);
+            ConvertFileShorts(GetBuffer(), (size_t)(size / 2));
         return 1;
     }
     return 0;

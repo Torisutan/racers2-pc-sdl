@@ -606,7 +606,7 @@ int cSecondaryManager::UpdateObject(float dt)
         return 0;
 
     int active = 1;
-    m_controls->ReadSecondaryControllerData(-1);
+    m_controls->ReadSecondaryControllerData(~0u);
     m_mouse->Update(m_controls->m_ctrl3Raw);
     if (m_controls->AnyControllerActivity())
         gTheGameManager.m_demoMgr->ResetTimer();
@@ -779,7 +779,7 @@ void cSecondaryManager::UpdateMenu(sEdgeControlData *control, float dt)
     cSecondaryControls *controls = 0;
     if (control == 0) {
         if (g_pauseMode.m_active)
-            m_controls->ReadSecondaryControllerData(-1);
+            m_controls->ReadSecondaryControllerData(~0u);
         controls = m_controls;
     }
     if (controls != 0)
@@ -912,7 +912,7 @@ void cSecondaryManager::UpdateLoadSave(float dt)
             StartMenu(1);
         } else {
             if (g_pauseMode.m_active)
-                m_controls->ReadSecondaryControllerData(-1);
+                m_controls->ReadSecondaryControllerData(~0u);
             if (m_i23c != 0 || m_controls->AnyControllerActivity()) {
                 if (m_loadSaveResult != 0) {
                     if (m_state == 3) {
@@ -1459,7 +1459,7 @@ int cSecondaryManager::GetCamera3D(cCamera *&out)
             break;
     if (i >= 3)
         return -1;
-    m_camera3DIds[i] = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
+    m_camera3DIds[i] = (int)cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
     if (m_camera3DIds[i] == -1)
         m_camera3DIds[i] = 0;
     out = m_cameras3D[i];
@@ -1488,7 +1488,7 @@ int cSecondaryManager::GetMiniFig(cLegoMiniFig *&out)
 {
     if (m_miniFigId != -1)
         return -1;
-    m_miniFigId = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
+    m_miniFigId = (int)cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
     if (m_miniFigId == -1)
         m_miniFigId = 0;
     out = m_miniFig;
@@ -1514,7 +1514,7 @@ int cSecondaryManager::GetAmbientLight(cAmbientLight *&out)
 {
     if (m_ambientLightId != -1)
         return -1;
-    m_ambientLightId = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
+    m_ambientLightId = (int)cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
     if (m_ambientLightId == -1)
         m_ambientLightId = 0;
     out = m_ambientLight;
@@ -1539,7 +1539,7 @@ int cSecondaryManager::GetDirectionalLight(cDirectionalLight *&out)
             break;
     if (i >= 3)
         return -1;
-    m_dirLightIds[i] = cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
+    m_dirLightIds[i] = (int)cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandInt();
     if (m_dirLightIds[i] == -1)
         m_dirLightIds[i] = 0;
     out = m_dirLights[i];

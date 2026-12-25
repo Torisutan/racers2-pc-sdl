@@ -33,7 +33,7 @@ void cSkeleton::PreRenderFunc()
                 m_attachment->UpdateModel();
             }
         }
-        m_skelFlags &= ~0x2000;
+        m_skelFlags &= ~0x2000u;
     }
 }
 
@@ -222,14 +222,14 @@ int cSkeleton::UpdatePhysics()
 {
     if ((m_skelFlags & 0x400) == 0) {
         if (m_skelFlags & 0x40000) {
-            m_skelFlags &= ~0x40000;
+            m_skelFlags &= ~0x40000u;
             m_accumFC = Vector(0.0f, 0.0f, 0.0f);
         }
         if (m_skelFlags & 0x20000) {
             Vector force = GetForce();
             force += m_externalForce;
             SetForce(force);
-            m_skelFlags &= ~0x20000;
+            m_skelFlags &= ~0x20000u;
         }
         return StandardUpdatePhysics();
     }
@@ -304,16 +304,16 @@ void cSkeleton::InitialiseObject()
     if (!m_State.flag23) {
         cFile file(m_skeletonFile.name, kFileRead, 0);
         int size = file.Size();
-        unsigned char *data = (unsigned char *)cMemorySystem::GetMemorySys()->GetMemory(size, "skeleton buffer space");
+        unsigned char *data = (unsigned char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)size, "skeleton buffer space");
         file.Read(data, size, 1);
 
         sSkeletonFileHead header(data);
         m_animBufSize = header.numBones;
         m_headBone = header.headBone;
-        m_animBuf = new cBone[m_animBufSize];
+        m_animBuf = new cBone[(size_t)m_animBufSize];
         cBone *bone = m_animBuf;
-        cFileReader bones(data, size);
-        bones.Skip(header.boneOffset);
+        cFileReader bones(data, (size_t)size);
+        bones.Skip((size_t)header.boneOffset);
         int count = m_animBufSize;
         for (int i = 0; i < count; i++) {
             sInitBone init;
@@ -329,7 +329,7 @@ void cSkeleton::InitialiseObject()
     }
 
     cGeneralMobile::InitialiseObject();
-    m_skelFlags &= ~1;
+    m_skelFlags &= ~1u;
     m_rootPos = Vector(0.0f, 0.0f, 0.0f);
     m_rootMove = Vector(0.0f, 0.0f, 0.0f);
     RefreshSkeletonForNewFrame();

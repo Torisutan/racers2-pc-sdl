@@ -93,7 +93,7 @@ int cEffectFlameTrails::Update()
         for (int j = 0; j < tr->m_count; j++) {
             float &width = tr->m_points[j].m_width;
             width -= dt;
-            if (FloatBits(width) & 0x80000000)   // the sign bit: burnt out
+            if (HasSignBit(width))   // the sign bit: burnt out
                 width = 0.0f;
             alive |= FloatBits(width);
         }

@@ -12,7 +12,7 @@
 // (cNetworkManager::CreateSession 0x004b2185 / 0x004b2202, EnumerateSessions 0x004b1ef5), with the destination
 // spilled to a frame slot, which no C memset spelling reproduces. Owner-approved 17.12.2026 under the same rules as
 // fmemcpy/fmemset (pinned in tools/user_rulings.py).
-inline void fmemclear(void *dst, int n)
+inline void fmemclear(void *dst, size_t n)
 {
     memset(dst, 0, n);
 }

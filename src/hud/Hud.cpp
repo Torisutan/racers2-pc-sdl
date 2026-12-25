@@ -1038,7 +1038,7 @@ void cHUD::UpdateRecordLapDisplay(float dt)
         // whole block (75.0% skeleton with 16 instructions transposed).
         if (m_recordTimer < 0.0f) {
             cCheckPointObjectInfo *lapObj = ownerRacer->m_checkPointInfo;
-            unsigned int flags = lapObj->m_flags;
+            unsigned int flags = (unsigned int)lapObj->m_flags;
             if ((flags & 4) != 0 && (flags & 8) != 0) {
                 float lapTime = lapObj->m_timer->m_lastLap;
                 if (m_bestLap < 0.0f ||
@@ -1371,7 +1371,7 @@ void cHUD::UpdateWeaponIcon(float dt)
                     int choices = 7;
                     if (LastWeaponID != 0)
                         choices--;
-                    int next = ((int)((cRandomWrapper::GetRandomWrapper()->b1.Rand() >> 8) * choices) >> 24) + 1;
+                    int next = ((int)((cRandomWrapper::GetRandomWrapper()->b1.Rand() >> 8) * (unsigned int)choices) >> 24) + 1;
                     if (next >= LastWeaponID && LastWeaponID != 0)
                         next++;
                     LastWeaponID = next;

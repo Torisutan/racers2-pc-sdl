@@ -301,7 +301,7 @@ cLegoWorld::cLegoWorld(sFileName &name)
 // The room a record takes in m_recordBuffer, up to the start of the next one.
 static size_t RecordSpace(const sWorldRecordHead &head)
 {
-    size_t recordSize = offsetof(sWorldObjectRecord, m_init) + WorldRecordSize(head.className.d, head.dataSize);
+    size_t recordSize = offsetof(sWorldObjectRecord, m_init) + WorldRecordSize(head.className.d, (size_t)head.dataSize);
     return (recordSize + alignof(sWorldObjectRecord) - 1) / alignof(sWorldObjectRecord) * alignof(sWorldObjectRecord);
 }
 
@@ -311,7 +311,7 @@ static size_t RecordSpace(const sWorldRecordHead &head)
 void cLegoWorld::InitialiseObject()
 {
     if (!m_State.flag23) {
-        int listSize = cApplication::GetApp()->GetMaxcObjects() * sizeof(cObject *);
+        const size_t listSize = (size_t)cApplication::GetApp()->GetMaxcObjects() * sizeof(cObject *);
         m_objects = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(listSize, "cObject Pointer List");
         m_initOrder = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(listSize, "cObject Pointer sorted List");
     }
@@ -321,29 +321,29 @@ void cLegoWorld::InitialiseObject()
     int fileSize = file.Size();
     static char LoadingMessage[256];   // 0x0057865c
     sprintf(LoadingMessage, "Loading world %s", m_fileName.name);
-    char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory(fileSize, LoadingMessage);
+    char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)fileSize, LoadingMessage);
     file.Read(buffer, fileSize, 1);
 
     // First pass: how much memory the records take here. The file starts with two ints.
-    cFileReader records(buffer, fileSize);
+    cFileReader records(buffer, (size_t)fileSize);
     records.Skip(8);
     size_t bufferSize = 8;
     while (records.pos < records.size) {
         sWorldRecordHead head;
-        if (!head.Read(records) || records.Take(head.dataSize) == 0)
+        if (!head.Read(records) || records.Take((size_t)head.dataSize) == 0)
             Fatal("World file '%s' is damaged", m_fileName.name);
         bufferSize += RecordSpace(head);
     }
 
     // Second pass: read the wanted ones, packed, and remember where each one starts.
-    m_recordBuffer = (sWorldObjectRecord *)cMemorySystem::GetMemorySys()->GetMemoryHigh((int)bufferSize, LoadingMessage);
+    m_recordBuffer = (sWorldObjectRecord *)cMemorySystem::GetMemorySys()->GetMemoryHigh(bufferSize, LoadingMessage);
     char               *dest = (char *)m_recordBuffer;
     sWorldObjectRecord *layerRecord = 0;
     records.pos = 8;
     while (records.pos < records.size) {
         sWorldRecordHead head;
         head.Read(records);
-        const unsigned char *data = records.Take(head.dataSize);
+        const unsigned char *data = records.Take((size_t)head.dataSize);
         int control = cFileReader(data, sizeof(int)).Int();
         if (strcmp(head.className.d, "cAIQuad") == 0)
             continue;
@@ -354,7 +354,7 @@ void cLegoWorld::InitialiseObject()
         record->m_className = head.className;
         record->m_1c = head.version;
         record->m_dataSize = head.dataSize;
-        ReadWorldRecord(head.className.d, data, head.dataSize, &record->m_init);
+        ReadWorldRecord(head.className.d, data, (size_t)head.dataSize, &record->m_init);
         record->m_init.ctl &= ~(1 << 24);       // cObjectControl::flag24; the original marked the records to leave out with it
         m_records[m_numRecords] = record;
         if (strcmp(record->m_init.name.d, "ceLayerManager") == 0)

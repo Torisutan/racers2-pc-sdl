@@ -56,7 +56,7 @@ void cMagnaTrack::Update()
         if (m_timer < 0.0f) {
             m_timer = 0.0f;
             if (m_target != 0)
-                m_target->m_flags = m_target->m_flags & ~4;
+                m_target->m_flags = m_target->m_flags & ~4u;
         }
         // `t + t`, not `t * 2.0f`: the OG loads the timer FIRST (`fld [ecx]`) and doubles it on the
         // x87 stack. Writing the multiply makes MSVC load the constant 2.0f first instead.

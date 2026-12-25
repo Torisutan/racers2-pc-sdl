@@ -21,7 +21,7 @@ void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int 
     m_openFor = 0;
     m_revision++;
     cApplication::GetApp()->eMemUsedWillChange();
-    m_data = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size10 * vertices + 4, "Vertex buffer");
+    m_data = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(size10 * vertices + 4), "Vertex buffer");
     m_currentVertex = m_data;
     m_inUse = 1;
 }
@@ -58,7 +58,7 @@ template <class cSource> void cMemoryVertexBuffer::AddFrom(cSource &source, cons
         return;
     int uvCount = source.GetNumTextureCoords();
     if (source.GetFlags() == GetFlags() && uvCount == GetNumTextureCoords()) {
-        memcpy(GetVertexOffset(first), data, source.GetVertexSize() * count);
+        memcpy(GetVertexOffset(first), data, (size_t)(source.GetVertexSize() * count));
     } else {
         int flags = source.GetFlags() & GetFlags();
         if (uvCount > GetNumTextureCoords())
@@ -94,7 +94,7 @@ void cMemoryVertexBuffer::AddVertices(cVertexBuffer &source, int first)
 
 void cMemoryVertexBuffer::Copy(cSourceVertexBuffer &destination)
 {
-    memcpy(destination.m_data, m_data, GetNumVertices() * GetVertexSize());
+    memcpy(destination.m_data, m_data, (size_t)(GetNumVertices() * GetVertexSize()));
 }
 
 // ---- indices
@@ -102,7 +102,7 @@ void cMemoryVertexBuffer::Copy(cSourceVertexBuffer &destination)
 void cMemoryPrimitiveBuffer::Create(ePrimitiveType type, int count)
 {
     cApplication::GetApp()->eMemUsedWillChange();
-    Setup(type, count, (unsigned short *)cMemorySystem::GetMemorySys()->GetMemoryHigh(count * 2 + 4, "Index buffer"));
+    Setup(type, count, (unsigned short *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(count * 2 + 4), "Index buffer"));
     m_revision++;
     m_inUse = 1;
 }
@@ -178,7 +178,7 @@ void cBasicRenderer::Shutdown()
         m_primitiveBuffers[i].Delete();
     }
     for (int i = 0; i < MAX_VIEWPORTS; i++)
-        DeleteViewport(i);
+        DeleteViewport((unsigned int)i);
     FPURestoreState();
     delete g_screenSize;
     g_screenSize = 0;
@@ -353,8 +353,8 @@ unsigned int cBasicRenderer::CreateViewport(cRect area)
     for (int i = 0; i < MAX_VIEWPORTS; i++) {
         if (!m_viewports[i].inUse) {
             m_viewports[i].inUse = 1;
-            SetViewport(i, area);
-            return i;
+            SetViewport((unsigned int)i, area);
+            return (unsigned int)i;
         }
     }
     return (unsigned int)-1;

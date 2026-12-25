@@ -176,7 +176,7 @@ int cRaceManager::UpdateObject(float dt)
         }
 
         if (pending != 0) {
-            if (m_restartArg == 0 || !gTheGameManager.m_secondaryMgr->GetButtonPressed(-1))
+            if (m_restartArg == 0 || !gTheGameManager.m_secondaryMgr->GetButtonPressed(~0u))
                 break;
             cCredits *credits = gTheGameManager.m_credits;
             if (credits != 0 && credits->activeFlag != 0)
@@ -234,7 +234,7 @@ int cRaceManager::UpdateObject(float dt)
 
     case 3: {
         AdjustDynamicCatchup();
-        int buttonPressed = gTheGameManager.m_secondaryMgr->GetButtonPressed(-1);
+        int buttonPressed = gTheGameManager.m_secondaryMgr->GetButtonPressed(~0u);
         cCheckPointObjectInfo *checkPoint = gpRaceData->m_racers[0]->m_checkPointInfo;
         int finished = checkPoint->HasFinished();
         if (m_elapsedTime > 60.0f)

@@ -28,7 +28,7 @@ void cWorld::InitialiseObject()
         sWorldRecordHead header;
         const size_t bufferSize = 0x20000;
         if (!header.Read(reader) || (size_t)header.dataSize > bufferSize ||
-            WorldRecordSize(header.className.d, header.dataSize) > bufferSize)
+            WorldRecordSize(header.className.d, (size_t)header.dataSize) > bufferSize)
             Fatal("World file '%s' is damaged", m_fileName.name);
         // The original used the record where it was read, so it needed one buffer only.
         static unsigned char *data = (unsigned char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(
@@ -36,7 +36,7 @@ void cWorld::InitialiseObject()
         static sInitCObject *buffer = (sInitCObject *)cMemorySystem::GetMemorySys()->GetMemoryHigh(
             (int)bufferSize, "Load Temp Buffer this memory can be reclaimed with double ended memory system");
         file.Read(data, header.dataSize, 1);
-        ReadWorldRecord(header.className.d, data, header.dataSize, buffer);
+        ReadWorldRecord(header.className.d, data, (size_t)header.dataSize, buffer);
         unsigned char layer = buffer->GetLayer();
         if (layer != 0xff)
             g_classRegister.ObjectFactory(header.className, header.dataSize, buffer, 1);

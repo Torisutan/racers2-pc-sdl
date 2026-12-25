@@ -16,11 +16,10 @@ struct sEdgeControlData {
     // and so do the frames in cLegoCheatDetector::Update and cMenuManager::UpdateLeftRightMenuItems 0x00422b30.
     sEdgeControlData() { buttons = buttonEdge = analog = analogEdge = 0; }
     void Clear() { buttons = buttonEdge = analog = analogEdge = 0; }   // cLegoRacer::UpdateObject 0x00448fc0
-    int buttons;           // [0] current button mask (int, not unsigned: KeyboardPauseButtonPressed 0x0042b319 reads a
-                           //     byte of the next one with movsx)
-    int buttonEdge;        // [1] button rising-edge mask
-    int analog;            // [2] analog-direction flag mask
-    int analogEdge;        // [3] analog rising-edge mask
+    unsigned int buttons;      // [0] current button mask (signed in the original)
+    unsigned int buttonEdge;   // [1] button rising-edge mask
+    unsigned int analog;       // [2] analog-direction flag mask
+    unsigned int analogEdge;   // [3] analog rising-edge mask
 
     void MergeControlData(const sEdgeControlData &o);   // FUN_004b9370 (PS2 0x21f390)
     void CalculateEdgeValues(cControlData &raw);        // FUN_004b92b0 (PS2 0x21f260)

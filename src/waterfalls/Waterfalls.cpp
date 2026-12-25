@@ -427,7 +427,7 @@ int cSteamPoint::UpdateObject(float /*dt*/)
             cBGRA colour;
             if (age < m_fadeInEnd) {
                 colour = m_colour;
-                unsigned int scale = (m_fadeInRate * age) >> 16;
+                unsigned int scale = (unsigned int)((m_fadeInRate * age) >> 16);
                 colour.r = (unsigned char)((colour.r * scale) >> 8);
                 colour.g = (unsigned char)((colour.g * scale) >> 8);
                 colour.b = (unsigned char)((colour.b * scale) >> 8);
@@ -436,13 +436,13 @@ int cSteamPoint::UpdateObject(float /*dt*/)
                 colour = m_fadedColour;
             } else if (age < m_lifeEnd) {
                 colour = m_colour;
-                unsigned int scale = ((m_lifeEnd - age) * m_fadeOutRate) >> 16;
+                unsigned int scale = (unsigned int)(((m_lifeEnd - age) * m_fadeOutRate) >> 16);
                 colour.r = (unsigned char)((colour.r * scale) >> 8);
                 colour.g = (unsigned char)((colour.g * scale) >> 8);
                 colour.b = (unsigned char)((colour.b * scale) >> 8);
                 colour.a = (unsigned char)((colour.a * scale) >> 8);
             }
-            if ((FloatBits(size) & 0x80000000) == 0 && age < m_lifeEnd) {
+            if (!HasSignBit(size) && age < m_lifeEnd) {
                 if (moving == 1)
                     p->m_pos += p->m_vel;
                 p->m_tint = colour;
@@ -529,7 +529,7 @@ void cSteamPoint::InitialiseObject()
     cObject::InitialiseObject();                    // cObject::InitialiseObject 0x004a2f10
     m_texture = gpRenderer->LoadTexture("game data\\common\\effects\\common\\textures\\smoke1.tga", 0, -1, 1, 1);
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
-    cParticle **p = (cParticle **)ms->GetMemoryHigh(m_numParticles * sizeof(cParticle *),
+    cParticle **p = (cParticle **)ms->GetMemoryHigh((size_t)m_numParticles * sizeof(cParticle *),
                                                     "Steam point particles");
     m_particles = p;
     for (int i = 0; i < m_numParticles; i++, p++)
@@ -922,14 +922,14 @@ void cWaterFall::UpdateWaterSplashes()
             cBGRA colour = m_splashColour;
             int age = p->m_age;
             if (age < 0x8000) {
-                unsigned int s = (age * 0x1fe) >> 16;
+                unsigned int s = (unsigned int)((age * 0x1fe) >> 16);
                 colour.r = (unsigned char)((colour.r * s) >> 8);
                 colour.g = (unsigned char)((colour.g * s) >> 8);
                 colour.b = (unsigned char)((colour.b * s) >> 8);
                 colour.a = (unsigned char)((colour.a * s) >> 8);
             } else if (age < 0x18000) {
             } else if (age < 0x28000) {
-                unsigned int s = ((0x28000 - age) * 0xff) >> 16;
+                unsigned int s = (unsigned int)(((0x28000 - age) * 0xff) >> 16);
                 colour.r = (unsigned char)((colour.r * s) >> 8);
                 colour.g = (unsigned char)((colour.g * s) >> 8);
                 colour.b = (unsigned char)((colour.b * s) >> 8);

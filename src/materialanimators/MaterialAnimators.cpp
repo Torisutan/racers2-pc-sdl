@@ -243,7 +243,7 @@ int ShieldMaterialAnimator(cMaterial *material, int mode)
         Rotation.y += 0.05f;
         Rotation.z += 0.02f;
         RotationMatrix.RotAnglesToMatrix(Rotation);
-        Hue += HueStep;
+        Hue += (unsigned int)HueStep;
         cRGBA colour = gpRenderer->ConvertHSVToBGR((int)(Hue >> 16) % 360, 1023, 1023);
         sColour &light = material->props.m_lightColour;
         light.r = (float)colour.r * (1.0f / 255.0f);

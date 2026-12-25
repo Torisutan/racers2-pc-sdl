@@ -35,5 +35,5 @@
 void cObjectList::DoNetworkStoreRecall(unsigned int &val)
 {
     if (cApplication::GetApp()->IsEditor() == 0)
-        g_controlInterface->field18 = val;
+        g_controlInterface->field18 = (int)val;
 }

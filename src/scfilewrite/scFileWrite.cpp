@@ -13,7 +13,7 @@
 
 template <class T> static T *CopyArray(cBlockLayout &layout, const T *from, int count)
 {
-    T *to = layout.Take<T>(count);
+    T *to = layout.Take<T>((size_t)count);
     if (to != 0) {
         for (int i = 0; i < count; i++)
             new (&to[i]) T(from[i]);

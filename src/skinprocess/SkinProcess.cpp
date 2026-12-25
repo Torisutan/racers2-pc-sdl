@@ -19,7 +19,7 @@ cRenderSkin::cRenderSkin(cModel *m, cFile &file)
     vertexCount = ReadFileInt(file);
     int nbytes = ReadFileInt(file);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    verts = (sBlendVertex *)memory->GetMemoryHigh(nbytes, "blend vertices");
+    verts = (sBlendVertex *)memory->GetMemoryHigh((size_t)nbytes, "blend vertices");
     file.Read(verts, nbytes, 1);
     for (int i = 0; i < nbytes / (int)sizeof(sBlendVertex); i++) {
         for (sBlendInfluence &influence : verts[i].inf) {
@@ -33,17 +33,17 @@ cRenderSkin::cRenderSkin(cModel *m, cFile &file)
     }
 
     groupCount = ReadFileInt(file);
-    groups = new sSkinLookup[groupCount];
+    groups = new sSkinLookup[(size_t)groupCount];
     sSkinLookup *group = groups;
     for (int i = 0; i < groupCount; i++) {
         group->vertexCount = ReadFileInt(file);
         nbytes = ReadFileInt(file);
         memory = cMemorySystem::GetMemorySys();
-        group->lookup = (short *)memory->GetMemoryHigh(nbytes, "BlendVertex lookup array");
+        group->lookup = (short *)memory->GetMemoryHigh((size_t)nbytes, "BlendVertex lookup array");
         file.Read(group->lookup, nbytes, 1);
-        ConvertFileShorts(group->lookup, nbytes / 2);
+        ConvertFileShorts(group->lookup, (size_t)(nbytes / 2));
         memory = cMemorySystem::GetMemorySys();
-        group->positions = (Vector *)memory->GetMemoryHigh(group->vertexCount * sizeof(Vector), "Vector positions");
+        group->positions = (Vector *)memory->GetMemoryHigh((size_t)group->vertexCount * sizeof(Vector), "Vector positions");
         group++;
     }
 }

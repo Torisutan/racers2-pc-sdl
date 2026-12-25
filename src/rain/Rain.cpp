@@ -307,7 +307,7 @@ void cWorldRain::Initialise()
     drawTips = gpRenderer->m_detailLevel > 6;
 
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    dropPositions = (Vector *)memory->GetMemoryHigh(dropCount * sizeof(Vector), "Rain drops");
+    dropPositions = (Vector *)memory->GetMemoryHigh((size_t)dropCount * sizeof(Vector), "Rain drops");
     SetupRainDrops();
 
     cPrimitiveBuffer *primitives;

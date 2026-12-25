@@ -88,8 +88,8 @@ void cWaterSheet::InitialiseObject()
         }
     }
 
-    m_cells = new sRipplePair[m_numCells];
-    fmemset(m_cells, 0, m_numCells * sizeof(sRipplePair));
+    m_cells = new sRipplePair[(size_t)m_numCells];
+    fmemset(m_cells, 0, (size_t)m_numCells * sizeof(sRipplePair));
 
     m_init.m_materialProps.props.m_blendMode = m_init.m_materialProps.props.m_unknown44 < 0.01f ? 0 : 1;
     m_material = gpRenderer->LoadMaterial(&m_init.m_materialProps, 1);
@@ -509,7 +509,7 @@ void cWaterSheet::RenderDirectly(void *)
 {
     cActiveLights lights;
 
-    lights.mask = -1;
+    lights.mask = ~0u;
     lights.direction.x = 0.0f;
     lights.direction.y = 0.0f;
     lights.direction.z = 0.0f;

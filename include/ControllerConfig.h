@@ -32,7 +32,7 @@ struct sButtonString {
             const char *s = name;
             unsigned short *d = m_name;
             do {
-                *d++ = *s;
+                *d++ = (unsigned short)(*s);
             } while (*s++ != 0);
         } else
             m_name[0] = 0;

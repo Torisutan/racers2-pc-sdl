@@ -80,7 +80,7 @@ cSpline::cSpline(sInitSpline *init)
 {
     m_cachedSteps = -1;
     m_cachedSection = -1;
-    m_sections = new cSplSection[m_numSections];
+    m_sections = new cSplSection[(size_t)m_numSections];
     m_cubic = new cCubicSpline(3, m_tension);
     for (int i = 0; i < m_numSections; i++)
         m_sections[i] = init->sections[i];

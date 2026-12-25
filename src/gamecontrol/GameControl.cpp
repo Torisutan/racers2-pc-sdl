@@ -577,7 +577,7 @@ void cGameManager::CreateCamera(int index, const cRect &rect, int viewport, int 
 {
     sInitCObject object(0);
     sInitCamera init(object, rect, Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f), Vector(0.0f, 0.0f, 0.0f),
-                     index, 0, 0, 0, 1, 0.01f);
+                     (unsigned int)index, 0, 0, 0, 1, 0.01f);
     cCamera *camera = new cCamera(&init);
     m_cameras[index] = camera;
     camera->InitialiseObject();
@@ -607,14 +607,14 @@ void cGameManager::CreateCameras()
         break;
     case 1: {
         int w = g_screenSize->w;
-        int h = (unsigned int)g_screenSize->h >> 1;
+        int h = (int)((unsigned int)g_screenSize->h >> 1);
         CreateCamera(0, cRect(0, 0, w, h), 1, 1);
         CreateCamera(1, cRect(0, h, w, h), 2, 1);
         CreateCamera(2, FullScreenRect(), 0, 0);
         break;
     }
     case 2: {
-        int w = (unsigned int)g_screenSize->w >> 1;
+        int w = (int)((unsigned int)g_screenSize->w >> 1);
         int h = g_screenSize->h;
         CreateCamera(0, cRect(0, 0, w, h), 1, 1);
         CreateCamera(1, cRect(w, 0, w, h), 2, 1);
@@ -645,14 +645,14 @@ void cGameManager::ResetCameraViewports()
         return;
     case 1: {
         int w = g_screenSize->w;
-        int h = (unsigned int)g_screenSize->h >> 1;
+        int h = (int)((unsigned int)g_screenSize->h >> 1);
         m_cameras[0]->SetDimensions(cRect(0, 0, w, h));
         m_cameras[1]->SetDimensions(cRect(0, h, w, h));
         m_cameras[2]->SetDimensions(cRect(0, 0, g_screenSize->w, g_screenSize->h));
         break;
     }
     case 2: {
-        int w = (unsigned int)g_screenSize->w >> 1;
+        int w = (int)((unsigned int)g_screenSize->w >> 1);
         int h = g_screenSize->h;
         m_cameras[0]->SetDimensions(cRect(0, 0, w, h));
         m_cameras[1]->SetDimensions(cRect(w, 0, w, h));

@@ -14,7 +14,7 @@ static bool ReadText(const char *path, std::string &text)
     char part[512];
     int size;
     while ((size = PlatformReadFile(file, part, sizeof(part))) > 0)
-        text.append(part, size);
+        text.append(part, (size_t)size);
     PlatformCloseFile(file);
     return true;
 }

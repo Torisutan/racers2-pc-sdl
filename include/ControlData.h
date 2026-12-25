@@ -36,7 +36,7 @@ struct cControlData {
     }
     // Both [inferred], always inlined: sEdgeControlData::CalculateEdgeValues 0x004b92b0 (PS2 0x0021f260) and
     // cBonusGameManager::StatePressWhenReady 0x00497300 pack the two button bytes the same way.
-    unsigned GetButtons() const { return (m_buttons[0] << 8) | m_buttons[1]; }
+    unsigned GetButtons() const { return (unsigned)(m_buttons[0] << 8 | m_buttons[1]); }
     // [inferred] name: cLegoRacer::UpdateObject on PS2 (0x00289b34) shifts byte 1 down before it masks one bit.
     int GetDrivingButton(int bit) const { return (m_buttons[1] >> bit) & 1; }
     float GetAxis(int axis) const { return (float)m_axis[axis] * (1.0f / 127.0f); }

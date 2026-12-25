@@ -50,8 +50,8 @@ static void ReadMesh(cFileReader &file, cBlockLayout &layout, const sFileMesh &h
         file.failed = true;
         return;
     }
-    scTriangle *triangles = layout.Take<scTriangle>(header.numTriangles);
-    scVertex *vertices = layout.Take<scVertex>(header.numVertices);
+    scTriangle *triangles = layout.Take<scTriangle>((size_t)header.numTriangles);
+    scVertex *vertices = layout.Take<scVertex>((size_t)header.numVertices);
     for (int i = 0; i < header.numTriangles && !file.failed; i++) {
         uint32_t corner[3];
         for (int k = 0; k < 3; k++) {
@@ -146,7 +146,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
         terrainHeader.Read(file);
     }
 
-    scSphere *spheres = layout.Take<scSphere>(numSpheres);
+    scSphere *spheres = layout.Take<scSphere>((size_t)numSpheres);
     for (int i = 0; i < numSpheres && !file.failed; i++) {
         const Vector centre = ReadVector(file);
         const float size = file.Float();
@@ -158,7 +158,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
             sphere->radiusSquared = squared;
         }
     }
-    scOBox *boxes = layout.Take<scOBox>(numBoxes);
+    scOBox *boxes = layout.Take<scOBox>((size_t)numBoxes);
     for (int i = 0; i < numBoxes && !file.failed; i++) {
         Vector part[5];
         for (int k = 0; k < 5; k++)
@@ -177,7 +177,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
             file.failed = true;
             return 0;
         }
-        unsigned short *nodes = layout.Take<unsigned short>(treeHeader.numNodes);
+        unsigned short *nodes = layout.Take<unsigned short>((size_t)treeHeader.numNodes);
         for (int i = 0; i < treeHeader.numNodes && !file.failed; i++) {
             const uint16_t node = file.Word();
             if (nodes != 0)
@@ -210,7 +210,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
     if (numShells == 0)
         return shell;
 
-    scPhysics *physics = layout.Take<scPhysics>(numPhysics);
+    scPhysics *physics = layout.Take<scPhysics>((size_t)numPhysics);
     for (int i = 0; i < numPhysics && !file.failed; i++) {
         const Vector position = ReadVector(file);
         Matrix rotation;
@@ -222,7 +222,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
             entry->mat = rotation;
         }
     }
-    int *index = layout.Take<int>(numPhysics);
+    int *index = layout.Take<int>((size_t)numPhysics);
     for (int i = 0; i < numPhysics && !file.failed; i++) {
         const int child = file.Int();
         if (child < 0 || child >= numShells)
@@ -230,7 +230,7 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
         if (index != 0)
             index[i] = child;
     }
-    cCollisionShell **shells = layout.Take<cCollisionShell *>(numShells);
+    cCollisionShell **shells = layout.Take<cCollisionShell *>((size_t)numShells);
     file.Skip(4 * (size_t)numShells);
     for (int i = 0; i < numShells && !file.failed; i++) {
         cCollisionShell *child = ReadShell(file, layout);
@@ -249,13 +249,13 @@ static cCollisionShell *ReadShell(cFileReader &file, cBlockLayout &layout)
 cCollisionShell *cCollisionShell::Read(const void *chunk, int chunkSize, unsigned int &size)
 {
     size = 0;
-    cFileReader count(chunk, chunkSize);
+    cFileReader count(chunk, (size_t)chunkSize);
     cBlockLayout layout;
     ReadShell(count, layout);
     if (count.failed)
         return 0;
     cBlockLayout filled(cMemorySystem::GetMemorySys()->GetMemoryHigh(layout.used, "New Collision Data"));
-    cFileReader file(chunk, chunkSize);
+    cFileReader file(chunk, (size_t)chunkSize);
     size = (unsigned int)layout.used;
     return ReadShell(file, filled);
 }

@@ -666,11 +666,11 @@ void cNumberSelect::ConvertValueToText()
     int  v = m_value;
     int  c = v % 10;
     if (v < 10) {
-        m_buf[0] = (char)(c + '0');
+        m_buf[0] = (unsigned char)(c + '0');
         m_buf[1] = 0;
     } else {
-        m_buf[0] = (char)(v / 10 % 10 + '0');
-        m_buf[1] = (char)(c + '0');
+        m_buf[0] = (unsigned char)(v / 10 % 10 + '0');
+        m_buf[1] = (unsigned char)(c + '0');
         m_buf[2] = 0;
     }
 }
@@ -1440,7 +1440,7 @@ void cDial::Begin(int item, const sPoint &position, float value, int soundFlags,
     selection = item;
     m_value = value;
     m_step = step;
-    m_soundFlags = soundFlags;
+    m_soundFlags = (unsigned int)soundFlags;
     m_centre = position;
     // halfHeight, and halfWidth below, are known only from the bytes (owner OK 24.12.2026).
     float halfHeight = DialOverlaySizes[0].y * 0.5f;

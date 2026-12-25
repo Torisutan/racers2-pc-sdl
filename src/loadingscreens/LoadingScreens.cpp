@@ -209,7 +209,7 @@ static inline float RandomRange(float low, float high)
 static inline float BitAbs(float v)
 {
     unsigned int bits = FloatBits(v) & 0x7fffffff;
-    return BitsToFloat(bits);
+    return BitsToFloat((int32_t)bits);
 }
 
 // cLoadingScreensManager::UpdateBricks(float)  (OG 0x00433aa0, 0x1a9; PS2 0x0036def0) -- a brick that has reached its target

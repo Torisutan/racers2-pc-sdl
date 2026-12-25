@@ -62,8 +62,8 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     if (!SDL_Init(SDL_INIT_VIDEO))
         return 0;
 
-    int x = window.x ? window.x : SDL_WINDOWPOS_UNDEFINED;
-    int y = window.y ? window.y : SDL_WINDOWPOS_UNDEFINED;
+    int x = window.x ? window.x : (int)SDL_WINDOWPOS_UNDEFINED;
+    int y = window.y ? window.y : (int)SDL_WINDOWPOS_UNDEFINED;
     int width = window.width;
     int height = window.height;
     if (window.fullScreen) {

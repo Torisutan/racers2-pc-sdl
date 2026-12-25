@@ -52,7 +52,7 @@ void cScriptActor::Initialise()
     skel->InitialiseObject();
 
     skel->m_State.SetFlag22(1);
-    skel->m_flags &= ~2;
+    skel->m_flags &= ~2u;
     skel->m_State.SetSleepingUpdate(1);
 
     if (m_actorType != 0)

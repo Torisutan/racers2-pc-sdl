@@ -42,8 +42,8 @@ void scMesh::Reset()
 void scMesh::Allocate(int nVerts, int nTris)
 {
     Delete();
-    m_triangles = new scTriangle[nTris];
-    m_vertices = new scVertex[nVerts];
+    m_triangles = new scTriangle[(size_t)nTris];
+    m_vertices = new scVertex[(size_t)nVerts];
 }
 
 // [inferred] The PC inlines a binary32 sign-bit clear for the plane test.

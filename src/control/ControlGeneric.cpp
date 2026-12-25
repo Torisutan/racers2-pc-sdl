@@ -375,7 +375,7 @@ void cControlInterface::AddNewMapping(void *owner, int mode, const cControllerMa
 void cControlInterface::GetTime(cPhysicsTimeInfo &info)
 {
     gpTimer()->GetTimeInMicroSeconds(&info.m_sec, &info.m_usec);
-    info.m_ticks = info.m_sec * field8 + (unsigned)(info.m_usec * field8) / 1000000;
+    info.m_ticks = (int)(info.m_sec * field8 + (unsigned)(info.m_usec * field8) / 1000000);
     if (field64 == 1) {
         info.m_elapsed = m_pausedTime.m_elapsed;
         info.m_elapsedTicks = m_pausedTime.m_elapsedTicks;
@@ -396,7 +396,7 @@ void cControlInterface::GetRealTimePhysicsFrame(unsigned int &sec, unsigned int 
     GetTime(info);
     sec = info.m_elapsed.m_sec;
     usec = info.m_elapsed.m_usec;
-    ticks = info.m_elapsedTicks;
+    ticks = (unsigned int)info.m_elapsedTicks;
 }
 
 // cControlInterface::GetRealTimeInputFrame()  (OG 0x004b8570, 0x2b bytes; PS2 0x0021d8d0) -- the current input
@@ -406,7 +406,7 @@ int cControlInterface::GetRealTimeInputFrame()
 {
     unsigned int sec, usec, ticks;
     GetRealTimePhysicsFrame(sec, usec, ticks);
-    return ticks / fieldC + 1;
+    return (int)(ticks / fieldC + 1);
 }
 
 // cControlInterface::PollInputDevices(int)  (OG 0x004b85a0, 0x14e bytes; PS2 0x0021d940). Under the interface lock:
@@ -418,7 +418,7 @@ int cControlInterface::PollInputDevices(int force)
     unsigned int lock = LockControlInterface();
     if (lock == 0)
         return 0;
-    unsigned int frame = GetRealTimeInputFrame();
+    unsigned int frame = (unsigned int)GetRealTimeInputFrame();
     int newData;
     unsigned int first;
     unsigned int last;
@@ -429,13 +429,13 @@ int cControlInterface::PollInputDevices(int force)
         if (field4 == -1)
             first = 0;
         else
-            first = field4 + 1;
-        numFrames = frame - first + 1;
+            first = (unsigned int)(field4 + 1);
+        numFrames = (int)(frame - first + 1);
     } else {
         newData = 0;
         numFrames = 0;
     }
-    field4 = frame;
+    field4 = (int)frame;
     int i;
     if (newData | force) {
         m_device1 = g_inputManager->GetDevice(0, 1);
@@ -445,7 +445,7 @@ int cControlInterface::PollInputDevices(int force)
             cController *c = controllers[i];
             if (c->f178 == 0) {
                 c->sample.ClearData();
-                PollInputDevice(c, numFrames);
+                PollInputDevice(c, (unsigned int)numFrames);
             }
         }
     }
@@ -524,7 +524,7 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
     unsigned int axis;
     for (axis = 0; axis < 2; axis++) {
         moved[axis] = 0;
-        values[axis] = last.GetAxis(axis);
+        values[axis] = last.GetAxis((int)axis);
     }
     int immediate = controller->isNull || g_controlInterface->field64;
 
@@ -733,7 +733,7 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
             }
         }
         if (moved[axis] != 0)
-            controller->sample.SetAxis(axis, values[axis]);
+            controller->sample.SetAxis((int)axis, values[axis]);
     }
     if (controller->deviceId != 0) {
         int lastFrame = field4;
@@ -754,8 +754,8 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
     if (controller != 0) {
         if (controller->f178 != 0 && frame > (unsigned int)field1c &&
             gpNetworkManager->AreWeBroadcastingControlData() &&
-            !gpNetworkManager->IsFrameAvailable(controller, frame - field1c)) {
-            gpNetworkManager->StopForData(controller, frame - field1c);
+            !gpNetworkManager->IsFrameAvailable(controller, frame - (unsigned int)field1c)) {
+            gpNetworkManager->StopForData(controller, frame - (unsigned int)field1c);
         }
         if (field64 == 1 || controller->isNull == 1 || force == 1) {
             PollInputDevices(1);
@@ -776,7 +776,7 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
                 if (frame < (unsigned int)field1c)
                     out = neutral;
                 else
-                    out = *(const cControlData *)controller->GetData(frame - field1c);
+                    out = *(const cControlData *)controller->GetData(frame - (unsigned int)field1c);
             } else {
                 out = *(const cControlData *)controller->GetData(frame);
             }

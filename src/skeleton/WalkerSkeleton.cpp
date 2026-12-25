@@ -278,14 +278,14 @@ int cWalkerSkeleton::PreventCollisionImpulse(cCollisionInfo *info)
 int cWalkerSkeleton::UpdatePhysics()
 {
     if (m_skelFlags & 0x40000) {
-        m_skelFlags &= ~0x40000;
+        m_skelFlags &= ~0x40000u;
         m_accumFC.Set(0.0f, 0.0f, 0.0f);
     }
     if (m_skelFlags & 0x20000) {
         Vector force = GetForce();
         force += m_externalForce;
         SetForce(force);
-        m_skelFlags &= ~0x20000;
+        m_skelFlags &= ~0x20000u;
     }
     if ((_unk2a8 & 8) && m_vel.x * m_vel.x + m_vel.y * m_vel.y + m_vel.z * m_vel.z < 0.1f) {
         m_vel = Vector(0.0f, 0.0f, 0.0f);

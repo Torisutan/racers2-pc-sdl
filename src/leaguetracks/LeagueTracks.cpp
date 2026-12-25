@@ -101,8 +101,8 @@ void cLeagueTracks::HighlightString(int index, int isSelected)
         name->props.styleFlags |= 0x40;
         sub->props.styleFlags |= 0x40;
     } else {
-        name->props.styleFlags &= ~0x40u;
-        sub->props.styleFlags &= ~0x40u;
+        name->props.styleFlags &= ~0x40;
+        sub->props.styleFlags &= ~0x40;
     }
 }
 

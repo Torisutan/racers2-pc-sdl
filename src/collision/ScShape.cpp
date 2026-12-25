@@ -342,11 +342,11 @@ void scShape::Allocate(int spheres, int boxes, int tree, int terrain)
 {
     Delete();
     if (spheres > 0)
-        m_spheres = new scSphere[spheres];
+        m_spheres = new scSphere[(size_t)spheres];
     else
         m_spheres = 0;
     if (boxes > 0)
-        m_boxes = new scOBox[boxes];
+        m_boxes = new scOBox[(size_t)boxes];
     else
         m_boxes = 0;
     if (tree)

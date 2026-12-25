@@ -175,7 +175,7 @@ void cLaserEffect::ShutDownObject()
 void cLaserEffect::InitialiseObject()
 {
     if (!m_State.flag23) {
-        m_rings = new cQuadRing[m_numRings];
+        m_rings = new cQuadRing[(size_t)m_numRings];
         Vector beam = m_end;
         beam -= m_start;
         float twist = TWOPI * m_twist / (float)m_numRings;

@@ -249,9 +249,9 @@ int cFileCat::SeekCurrent(cFile *f, int offset)
 void cFileCat::SetFlags(unsigned int flags, int on)
 {
     if (on != 0)
-        field48 = field48 | flags;
+        field48 = (int)((unsigned int)field48 | flags);
     else
-        field48 = field48 & ~flags;
+        field48 = (int)((unsigned int)field48 & ~flags);
 }
 
 // cFileCat::OpenReleaseFile  (OG FUN_004a2a30, 0x004a2a30, 0x170 bytes)
@@ -376,7 +376,7 @@ void cFileCat::RegisterFileForReading(const char *name, cFile *f)
                 // Copy the file's bytes into a 2048-aligned, 0xC7-padded buffer and append to the archive.
                 int paddedSize = (size + 0x7ff) & ~0x7ff;
                 unsigned char *buffer = (unsigned char *)
-                    cMemorySystem::GetMemorySys()->GetMemoryHigh(paddedSize, "cFileCat: File transfer buffer");
+                    cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)paddedSize, "cFileCat: File transfer buffer");
                 for (int n = 0; n < paddedSize; n++)
                     buffer[n] = 0xc7;
 
@@ -443,7 +443,7 @@ void cFileCat::Initialise(int param)
             // Both files present -> load the existing catalog.
             cFile cat(catalogName, kFileRead, 0);
             int size = cat.Size();
-            field20 = (sFileCatEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "cFileCat: File entry list");
+            field20 = (sFileCatEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)size, "cFileCat: File entry list");
             cat.Read(field20, size, 1);
             field24 = size / 0x88;
             for (int i = 0; i < field24; i++)
@@ -468,7 +468,7 @@ void cFileCat::Initialise(int param)
         // Runtime mount: read the resident catalog and open the shared archive for reading.
         cFile cat(catalogName, kFileRead, 0);
         int size = cat.Size();
-        field20 = (sFileCatEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "cFileCat: File entry list");
+        field20 = (sFileCatEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)size, "cFileCat: File entry list");
         cat.Read(field20, size, 1);
         field24 = size / 0x88;
         for (int i = 0; i < field24; i++)

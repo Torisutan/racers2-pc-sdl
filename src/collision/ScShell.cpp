@@ -236,7 +236,7 @@ void cCollisionObject::SetupAsRay(const Vector &origin, const Vector &dir, float
 // cCollisionShell::RayIntersect(const Vector&, const Vector&, cCollisionInfo&)  (OG 0x004d8190, 0x1a bytes).
 unsigned cCollisionShell::RayIntersect(const Vector &a, const Vector &b, cCollisionInfo &ci)
 {
-    return m_shape.RayIntersect(a, b, ci);
+    return (unsigned int)m_shape.RayIntersect(a, b, ci);
 }
 
 // POOL SCALARS ARE WRITTEN AS FLOATING-POINT LITERALS HERE, NOT as externs to the banked copies.

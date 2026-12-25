@@ -278,7 +278,7 @@ void cObjectList::ReallocList(int count)
         if (count == 0)
             count = cApplication::GetApp()->GetMaxcObjects();
         int byteSize = count * (int)sizeof(cObject *);
-        cObject **newList = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(byteSize, "Main Object List");
+        cObject **newList = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)byteSize, "Main Object List");
         cObject **src = cObjectList::MainpObjectList;
         for (int i = 0; i < (int)cObjectList::NumOfWorldObjects; i++)
             newList[i] = src[i];
@@ -297,8 +297,8 @@ void cObjectList::ReallocList(int count)
             cMemorySystem *ms = cMemorySystem::GetMemorySys();
             ms->FreeMemory(cObjectList::MainpCollidableList);
         }
-        cObjectList::MainpPhysicalList  = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(byteSize, "Main physical List");
-        cObjectList::MainpCollidableList = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(byteSize, "Main collidable List");
+        cObjectList::MainpPhysicalList  = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)byteSize, "Main physical List");
+        cObjectList::MainpCollidableList = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)byteSize, "Main collidable List");
         cObjectList::PhysicalAndCollidablesValid = 0;
     }
 }
@@ -457,10 +457,10 @@ void cObjectList::ShutDownAllObjects()
         if (!obj->m_State.flag22)
             obj->ShutDownObject();
         if (prevCount != cObjectList::NumOfWorldObjects) {
-            int removed = prevCount - cObjectList::NumOfWorldObjects;
+            int removed = (int)(prevCount - cObjectList::NumOfWorldObjects);
             for (int k = 0; k <= removed; k++) {
-                if (i - k < cObjectList::NumOfWorldObjects && cObjectList::MainpObjectList[i - k] == obj) {
-                    i -= k;
+                if (i - (unsigned int)k < cObjectList::NumOfWorldObjects && cObjectList::MainpObjectList[i - (unsigned int)k] == obj) {
+                    i -= (unsigned int)k;
                     break;
                 }
             }
@@ -555,7 +555,7 @@ void cLayerMask::FlipLayer(unsigned char nn)
     int mask = 1 << (n % 32);
     unsigned int idx = (unsigned)n >> 5;
     unsigned int w = bits[idx];
-    bits[idx] = w ^ mask;
+    bits[idx] = w ^ (unsigned int)mask;
 }
 
 // cObjectList::GetcObject(const String24&, int, cLayerMask*)  (OG 0x004a3780, 0x6d bytes; the PS2 build expands it in
@@ -590,7 +590,7 @@ cObject::cObject(eObjType objType, sInitCObject *init, cAtomPhysics *physics)
 {
     if (init != 0) {
         m_objInit = init;
-        m_State.SetWord(init->ctl);
+        m_State.SetWord((unsigned int)init->ctl);
         m_State.AdjustStateForGame();
         init->ctl = (int)m_State.GetWord();
         m_objName = init->name;

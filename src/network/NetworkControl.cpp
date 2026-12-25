@@ -263,8 +263,8 @@ void cNetworkControl::LoadingComplete()
     msg[1] = 0;
     cRandomWrapper *rw = cRandomWrapper::GetRandomWrapper();
     int frame = m_frameCounter;
-    rw->m_netSeed[0] = frame;
-    rw->m_netSeed[1] = frame;
+    rw->m_netSeed[0] = (unsigned int)frame;
+    rw->m_netSeed[1] = (unsigned int)frame;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0x13, 0, *m_tracker.GetTracker());
     if (m_netMode == 1)
         m_serverState = 6;
@@ -605,11 +605,11 @@ void DeadPlayerCallbackPassthrough(int player, unsigned int time)
 void cNetworkControl::DeadPlayerCallback(int player, unsigned int time)
 {
     int idx = FindPlayer(player);
-    m_players[idx].m_deathTime = g_controlInterface->GetInputDelay() + time;
+    m_players[idx].m_deathTime = (unsigned int)g_controlInterface->GetInputDelay() + time;
 
     int msg[3];
     msg[0] = 0x19;
-    msg[2] = g_controlInterface->GetInputDelay() + time;
+    msg[2] = (int)((unsigned int)g_controlInterface->GetInputDelay() + time);
     msg[1] = player;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 0xc, 0x4b, 0, *m_tracker.GetTracker());
 }
@@ -692,15 +692,15 @@ int cNetworkControl::CheckDataIsPresent(float dt)
             int id = m_players[i].m_id;
             if (id != -1 && id != gpNetworkManager->GetLocalPlayerGameID()) {
                 if ((m_players[i].m_dataFlags & 1) == 0) {
-                    RequestName(id);
+                    RequestName((unsigned int)id);
                     ret = 0;
                 }
                 if ((m_players[i].m_dataFlags & 2) == 0) {
-                    RequestCar(id);
+                    RequestCar((unsigned int)id);
                     ret = 0;
                 }
                 if ((m_players[i].m_dataFlags & 4) == 0) {
-                    RequestMinifig(id);
+                    RequestMinifig((unsigned int)id);
                     ret = 0;
                 }
             }
@@ -737,7 +737,7 @@ void cNetworkControl::RequestName(unsigned int player)
     int msg[2];
     msg[0] = 0x29;
     msg[1] = 1;
-    gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, player, player);
+    gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, (int)player, player);
 }
 
 // cNetworkControl::RequestCar(unsigned int)  (PC 0x00494330)
@@ -746,7 +746,7 @@ void cNetworkControl::RequestCar(unsigned int player)
     int msg[2];
     msg[0] = 0x29;
     msg[1] = 2;
-    gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, player, player);
+    gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, (int)player, player);
 }
 
 // cNetworkControl::RequestMinifig(unsigned int)  (PC 0x00494370)
@@ -755,7 +755,7 @@ void cNetworkControl::RequestMinifig(unsigned int player)
     int msg[2];
     msg[0] = 0x29;
     msg[1] = 4;
-    gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, player, player);
+    gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, (int)player, player);
 }
 
 // [inferred] The message that starts a race (type 0x16): the settings, the grid order, the league tables, the input delay
@@ -808,7 +808,7 @@ void cNetworkControl::ServerStartingRace()
     }
 
     sStartRaceMessage msg;
-    int delay = g_controlInterface->fieldC * 1000 / g_controlInterface->field8 - 5;
+    int delay = (int)(g_controlInterface->fieldC * 1000 / g_controlInterface->field8 - 5);
     msg.m_type = 0x16;
     msg.m_inputDelay = FloatToInt(slowest / (float)delay) + 5;
     msg.m_gameMode = m_gameMode;

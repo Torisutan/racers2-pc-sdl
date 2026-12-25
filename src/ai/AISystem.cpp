@@ -864,7 +864,7 @@ void cAIObject::PerceiveEnvironment()
     m_numTargets = 0;
     cObjectList *list = cObjectList::GetpObjList();
     cObject **objs = list->MainpCollidableList;
-    for (int n = list->NumCollidableObjects; n > 0; n--, objs++) {
+    for (int n = (int)list->NumCollidableObjects; n > 0; n--, objs++) {
         cObject *obj = *objs;
         cAtomPhysics *phys = obj->m_physics;
         if (phys == 0 || (unsigned char)obj->m_State.flags13_20 == 1 || obj->m_renderObject == 0 || phys == myPhys)

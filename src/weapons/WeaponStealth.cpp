@@ -124,7 +124,7 @@ void cWeaponStealth::DeactivateWeapon()
         m_target->m_f70 = 0.0f;
         m_target->m_i80 = 1;
     }
-    m_target->m_flags &= ~0x80;
+    m_target->m_flags &= ~0x80u;
     m_fxA->StopSound();
     m_fxB->StopSound();
 }

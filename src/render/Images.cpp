@@ -60,7 +60,7 @@ static int ReadBitmapInfo(const char *name, sBitmapInfo *info)
             if (opened == 1) {
                 int number;
                 int size = file.Size();
-                char *text = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 1, "Temporary bitmap info");
+                char *text = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(size + 1), "Temporary bitmap info");
                 file.Read(text, size, 0);
                 text[size] = 0;
                 ConvertToUpperCase(text);
@@ -88,12 +88,12 @@ static unsigned char FindNearestColour(const cBGRA *palette, cBGRA colour)
     colour.a = (colour.a & 0x80) ? 0xff : 0;
     for (unsigned int i = 0; i < 256; i++, palette++) {
         if (colour.a == palette->a) {
-            unsigned int distance = (colour.r - palette->r) * (colour.r - palette->r) +
+            unsigned int distance = (unsigned int)((colour.r - palette->r) * (colour.r - palette->r) +
                                     (colour.g - palette->g) * (colour.g - palette->g) +
-                                    (colour.b - palette->b) * (colour.b - palette->b);
+                                    (colour.b - palette->b) * (colour.b - palette->b));
             if (best > distance) {
                 best = distance;
-                nearest = i;
+                nearest = (int)i;
             }
         }
     }
@@ -251,9 +251,9 @@ int cRenderer::CreateMipMaps(const char *name, const char *extension, cTGABitmap
         bitmap.buf0 = cMemorySystem::GetMemorySys()->GetMemory(256 * sizeof(cBGRA), "MipMap Palette");
         fmemcpy(bitmap.buf0, source.buf0, 256 * sizeof(cBGRA));
     }
-    bitmap.buf4 = cMemorySystem::GetMemorySys()->GetMemory(bitmap.GetRequiredMemory(), "MipMap Bitmap");
-    fmemclear(bitmap.GetData(), bitmap.GetRequiredMemory());
-    fmemcpy(bitmap.GetData(), source.GetMipMapData(), source.GetRequiredMemory());
+    bitmap.buf4 = cMemorySystem::GetMemorySys()->GetMemory((size_t)bitmap.GetRequiredMemory(), "MipMap Bitmap");
+    fmemclear(bitmap.GetData(), (size_t)bitmap.GetRequiredMemory());
+    fmemcpy(bitmap.GetData(), source.GetMipMapData(), (size_t)source.GetRequiredMemory());
 
     if (bitmap.m_bit0eb == 1 && bitmap.bitsPerPixel == 8) {
         // The brightest channel becomes the alpha.
@@ -291,7 +291,7 @@ int cRenderer::CreateNormalMap(const char *name, cTGABitmap &bitmap)
     normalMap.SetNumColours(0);
     normalMap.SetBitsPerPixel(32);
     normalMap.SetPalette(0);
-    normalMap.SetData(cMemorySystem::GetMemorySys()->GetMemoryHigh(width * height * 4, "Temporary normal map"));
+    normalMap.SetData(cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(width * height * 4), "Temporary normal map"));
     cBGRA *palette = (cBGRA *)bitmap.GetPalette();
     cBGRA *out = (cBGRA *)normalMap.GetData();
     for (int y = 0; y < height; y++) {

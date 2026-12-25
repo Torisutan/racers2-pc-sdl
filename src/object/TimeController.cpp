@@ -49,15 +49,15 @@ int cGameLoopTimeController::UpdateNewFrame(float &delta)
         steps = steps < fast ? steps + 1 : 0;
         return steps != 0;
     }
-    m_f0 = m_f4 / cAtomPhysics::PhysicsFPS;
-    m_f1 = m_f4 % cAtomPhysics::PhysicsFPS * 1000000 / cAtomPhysics::PhysicsFPS;
+    m_f0 = m_f4 / (unsigned int)cAtomPhysics::PhysicsFPS;
+    m_f1 = m_f4 % (unsigned int)cAtomPhysics::PhysicsFPS * 1000000 / (unsigned int)cAtomPhysics::PhysicsFPS;
     if (m_f0 < sec)
         newFrame = 1;
     if (m_f0 == sec && m_f1 < usec)
         newFrame = 1;
     if ((sec - m_f2) * 1000000 - m_f3 + usec <= 1000000 && newFrame)   // more than a second late: go on from now
         return 1;
-    delta = (float)(((m_f0 - sec) * 1000000 + (m_f1 - usec)) * cAtomPhysics::PhysicsFPS) / 1e6f;
+    delta = (float)(((m_f0 - sec) * 1000000 + (m_f1 - usec)) * (unsigned int)cAtomPhysics::PhysicsFPS) / 1e6f;
     if (delta < 0.0f || delta > 1.001f)
         delta = 0.0f;
     m_f2 = sec;

@@ -315,7 +315,7 @@ void cNPCTextManager::StartNPCText(int type, int strId, float dur, int arg5)
 // notifying the load helper.
 void cNPCTextManager::DestroyNPCs(int ctx)
 {
-    unsigned int mask = GetJibberMask(ctx);
+    unsigned int mask = (unsigned int)GetJibberMask(ctx);
     cSoundInterface *snd = cSoundInterface::GetSoundSystem(1);
     String24 tmp;
     for (int bit = 5; bit >= 0; bit--) {
@@ -339,7 +339,7 @@ void cNPCTextManager::DestroyNPCs(int ctx)
 void cNPCTextManager::LoadNPCs(int ctx)
 {
     gTheGameManager.m_overlayTextureMgr->LoadCharacterFaceTextures(ctx);
-    unsigned int mask = GetJibberMask(ctx);
+    unsigned int mask = (unsigned int)GetJibberMask(ctx);
     cSoundInterface *snd = cSoundInterface::GetSoundSystem(1);
     String24 nameBuf;
     sFileName pathBuf;

@@ -178,7 +178,7 @@ void cScrollingMenu::AddItem(sInitScrollingMenuItem& init, int col)
     item->textId = init.textId;
     item->id = init.id;
     item->f40 = f04;
-    item->enableMask = col;
+    item->enableMask = (unsigned int)col;
     for (int i = 0; i < 5; i++)
         item->colIds[i] = init.colIds[i];
 }
@@ -193,7 +193,7 @@ void cScrollingMenu::AddItem(sInitScrollingMenuItem& init, int col)
 void cScrollingMenu::BeginBuild()
 {
     cMemorySystem* sys = cMemorySystem::GetMemorySys();
-    m_itemPool = (sMenuItemInternal*)sys->GetMemoryHigh(m_param * sizeof(sMenuItemInternal), "Memory for cScrollingMenu");
+    m_itemPool = (sMenuItemInternal*)sys->GetMemoryHigh((size_t)m_param * sizeof(sMenuItemInternal), "Memory for cScrollingMenu");
     m_itemCursor = 0;
     m_f1e5c = 0;
     m_f1e84 = 0;
@@ -596,7 +596,7 @@ void cScrollingMenu::SetItemEnabled(int tier, int id, int enable, int col)
             if (enable)
                 item->enableMask |= 1 << col;
             else
-                item->enableMask &= ~(1 << col);
+                item->enableMask &= ~(1u << col);
         }
         item = item->next[col];
     }
@@ -698,7 +698,7 @@ void cScrollingTextString::ScrollBy(float* delta)
         p.x = 0.0f;
     if (p.x >= m_width)
         p.x = 0.0f;
-    m_textString->SetPosition(p, 0xffffffff);
+    m_textString->SetPosition(p, -1);
 }
 
 // cScrollingTextString::Update(float)  (OG 0x00463af0, 0x28 bytes)
@@ -746,7 +746,7 @@ void cScrollingTextString::SetText(int textId, int arg, float f)
     }
     sPoint p = m_textString->props.position;
     p.x = 0.0f;
-    m_textString->SetPosition(p, 0xffffffff);
+    m_textString->SetPosition(p, -1);
     m_textString->SetScale(m_scale);
 }
 

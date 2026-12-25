@@ -19,7 +19,7 @@
 scNodeBuffer::scNodeBuffer(int number)
 {
     capacity = number;
-    pool = new scNodePtr[capacity];
+    pool = new scNodePtr[(size_t)capacity];
     Reset();
 }
 

@@ -35,8 +35,8 @@
 // behind the ones already in the buffer.
 void cPrimitiveBuffer::AddIndicesFromFile(cFile &file, int count)
 {
-    file.Read(nextIndex, count * sizeof(unsigned short), 1);
-    ConvertFileShorts(nextIndex, count);
+    file.Read(nextIndex, (int)((size_t)count * sizeof(unsigned short)), 1);
+    ConvertFileShorts(nextIndex, (size_t)count);
     nextIndex += count;
 }
 
@@ -125,7 +125,7 @@ int cRenderer::InitialiseGeneric()
     terrainShadowList = list;
     list->capacity = 16;
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    list->data = (char *)memory->GetMemoryHigh(list->stride * list->capacity, "Elements in a cSimpleList");
+    list->data = (char *)memory->GetMemoryHigh((size_t)(list->stride * list->capacity), "Elements in a cSimpleList");
 
     m_shadowRefCount = 0;
     m_shadowGroup = 0;
@@ -354,7 +354,7 @@ void cRenderer::MakeSphere(cRenderGroup *&group, int material, int texture, int 
         }
         cPrimitiveBuffer *primitives = group->GetPrimitiveBuffer();
         if (primitives->Open(0, numIndices, 1) == 1) {
-            unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numIndices * sizeof(unsigned short), "Temp indices");
+            unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory((size_t)numIndices * sizeof(unsigned short), "Temp indices");
             unsigned short *index = indices;
             unsigned short upper = 0;
             unsigned short lower = (unsigned short)(columns + 1);
@@ -362,7 +362,7 @@ void cRenderer::MakeSphere(cRenderGroup *&group, int material, int texture, int 
                 AddIndexRow(index, upper, lower, rowVertices, 1);
                 upper = lower - 1;
                 lower = (unsigned short)(upper + columns + 1);
-                AddIndexRow(index, upper, lower, rowVertices, -1);
+                AddIndexRow(index, upper, lower, rowVertices, 0xffff);
                 upper = lower + 1;
                 lower = (unsigned short)(upper + columns + 1);
             }
@@ -423,15 +423,15 @@ void cRenderCache::Initialise(int a, int b, int c, int d)
     tableSize = a;                                     // +0x1c
     field14 = c;                                       // +0x14
     field10 = d;                                       // +0x10
-    pool = new cRenderLink[b];                     // +0x0c : b records of 16 bytes
+    pool = new cRenderLink[(size_t)b];                     // +0x0c : b records of 16 bytes
 
     // The memory system in a local of its own: the size is worked out after the call (tableSize is read again).
     cMemorySystem *ms1 = cMemorySystem::GetMemorySys();
-    orderTable = (cRenderLink **)ms1->GetMemoryHigh((tableSize + 1) * sizeof(*orderTable), "Render group cache order table");
+    orderTable = (cRenderLink **)ms1->GetMemoryHigh(((size_t)(tableSize + 1)) * sizeof(*orderTable), "Render group cache order table");
     cMemorySystem *ms2 = cMemorySystem::GetMemorySys();
-    lookupTable = (cRenderLink **)ms2->GetMemoryHigh((tableSize + 1) * sizeof(*lookupTable), "Render group cache lookup table");
-    fmemclear(orderTable, (tableSize + 1) * sizeof(*orderTable));
-    fmemclear(lookupTable, (tableSize + 1) * sizeof(*lookupTable));
+    lookupTable = (cRenderLink **)ms2->GetMemoryHigh(((size_t)(tableSize + 1)) * sizeof(*lookupTable), "Render group cache lookup table");
+    fmemclear(orderTable, ((size_t)(tableSize + 1)) * sizeof(*orderTable));
+    fmemclear(lookupTable, ((size_t)(tableSize + 1)) * sizeof(*lookupTable));
     count = 1;                                   // +0x20
     Clear();
 }
@@ -451,7 +451,7 @@ void cRenderCache::Shutdown()
 void cRenderCache::Clear()
 {
     if (count > 0) {
-        fmemclear(lookupTable, tableSize * sizeof(*lookupTable));
+        fmemclear(lookupTable, (size_t)tableSize * sizeof(*lookupTable));
         count = 0;
         groupCount = 0;
         *orderTable = 0;
@@ -750,7 +750,7 @@ int cRenderer::GetZOrder(const Vector *pos)
 // PC 0x004bdf30, PAL 0x002f6cd0. Near depths get most of the 0..8192 sort keys.
 int cRenderer::GetZOrder(float depth)
 {
-    if (FloatBits(depth) & 0x80000000)   // behind the camera: the sign bit
+    if (HasSignBit(depth))   // behind the camera: the sign bit
         return 0;
     float t = 8192.0f - depth;
     t = t * t;

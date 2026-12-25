@@ -210,14 +210,14 @@ void cLightningThread::Initialise(sInitLightning &initData, int material, int te
 
     cPrimitiveBuffer *buffer = renderGroup->f10;
     if (buffer->Open(0, 0, 1) == 1) {
-        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numIndices * 2, "Temp indices");
+        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(numIndices * 2), "Temp indices");
         unsigned short *p = indices;
         for (i = 0; i < triangleCount >> 2; i++) {
             short base = (short)(i * 4);
-            *p++ = base;
+            *p++ = (unsigned short)base;
             *p++ = (unsigned short)(base + 1);
             *p++ = (unsigned short)(base + 5);
-            *p++ = base;
+            *p++ = (unsigned short)base;
             *p++ = (unsigned short)(base + 5);
             *p++ = (unsigned short)(base + 4);
             *p++ = (unsigned short)(base + 3);
@@ -227,7 +227,7 @@ void cLightningThread::Initialise(sInitLightning &initData, int material, int te
             *p++ = (unsigned short)(base + 6);
             *p++ = (unsigned short)(base + 7);
         }
-        fmemcpy(buffer->nextIndex, indices, numIndices * 2);
+        fmemcpy(buffer->nextIndex, indices, (size_t)(numIndices * 2));
         buffer->nextIndex += numIndices;
         cMemorySystem::GetMemorySys()->FreeMemory(indices);
         buffer->Close(1, 1);

@@ -45,7 +45,7 @@ struct cBGRA {
     // that channel order is the PS2 body's and the PC inlined sites' (cStartLights::Update 0x0040edb0).
     cBGRA &operator*=(float f)
     {
-        unsigned v = FloatToInt(f * 255.0f);
+        unsigned v = (unsigned int)FloatToInt(f * 255.0f);
         if (v & 0x80000000)
             v = 0;
         else if (v > 0xff)
@@ -61,7 +61,7 @@ struct cBGRA {
 // [inferred] The cBGRA scaling in cRGBA's channel order; inlined in cLegoTyreMarks::AddSkidding 0x0044c3a1.
 inline cRGBA &cRGBA::operator*=(float f)
 {
-    unsigned v = FloatToInt(f * 255.0f);
+    unsigned v = (unsigned int)FloatToInt(f * 255.0f);
     if (v & 0x80000000)
         v = 0;
     else if (v > 0xff)

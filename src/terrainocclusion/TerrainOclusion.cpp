@@ -108,7 +108,7 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
     }
     m_gridColMask = terrain.GetGridCols() - 1;
     m_gridColShift = Power2Shift(terrain.GetGridCols());
-    m_levelShift = Power2Shift(terrain.GetGridRows()) - Power2Shift(m_width);
+    m_levelShift = (unsigned int)(Power2Shift(terrain.GetGridRows()) - Power2Shift(m_width));
 
     m_visibleGrids = 0;
     m_gridCells = 0;
@@ -122,9 +122,9 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
     }
     if (m_numGridCells > 0) {
         memory = cMemorySystem::GetMemorySys();
-        m_gridCells = (sOcclusionGridCell *)memory->GetMemoryHigh(m_numGridCells * sizeof(sOcclusionGridCell), "List of invisible terrain grids");
+        m_gridCells = (sOcclusionGridCell *)memory->GetMemoryHigh((size_t)m_numGridCells * sizeof(sOcclusionGridCell), "List of invisible terrain grids");
         memory = cMemorySystem::GetMemorySys();
-        m_visibleGrids = (sOcclusionLevelInfo **)memory->GetMemoryHigh(m_numGridCells * sizeof(sOcclusionLevelInfo *), "List of invisible terrain grids");
+        m_visibleGrids = (sOcclusionLevelInfo **)memory->GetMemoryHigh((size_t)m_numGridCells * sizeof(sOcclusionLevelInfo *), "List of invisible terrain grids");
         int cell;
         int z;
         for (z = 0, cell = 0; z < terrain.m_gridCols; z++) {
@@ -195,10 +195,10 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
     }
     m_visibilityBytes *= m_numCells;
     memory = cMemorySystem::GetMemorySys();
-    bufac = (sOcclusionLevelInfo *)memory->GetMemoryHigh(m_numCells * count * sizeof(sOcclusionLevelInfo), "Occlusion quad trees");
+    bufac = (sOcclusionLevelInfo *)memory->GetMemoryHigh((size_t)(m_numCells * count) * sizeof(sOcclusionLevelInfo), "Occlusion quad trees");
     memory = cMemorySystem::GetMemorySys();
-    m_visibilityData = (unsigned char *)memory->GetMemoryHigh(m_visibilityBytes, "Occlusion quad tree visibility data");
-    fmemset(m_visibilityData, 0, m_visibilityBytes);
+    m_visibilityData = (unsigned char *)memory->GetMemoryHigh((size_t)m_visibilityBytes, "Occlusion quad tree visibility data");
+    fmemset(m_visibilityData, 0, (size_t)m_visibilityBytes);
     unsigned char *states = m_visibilityData;
     sOcclusionLevelInfo *info = bufac;
     for (i = 0; i < m_numCells; i++) {
@@ -216,9 +216,9 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
 
     int width = m_width;
     int depth = m_depth;
-    m_rowShift = Power2Shift(width);
+    m_rowShift = (unsigned int)Power2Shift(width);
     for (i = 0; i < count; i++) {
-        grids[i] = (cOcclusionGridInfo *)cMemorySystem::GetMemorySys()->GetMemoryHigh(width * depth * sizeof(cOcclusionGridInfo), "Occlusion grid info");
+        grids[i] = (cOcclusionGridInfo *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(width * depth) * sizeof(cOcclusionGridInfo), "Occlusion grid info");
         width >>= 1;
         depth >>= 1;
     }
@@ -455,7 +455,7 @@ const int OcclusionFileVersion = 3;
 static void ConvertGrids(cOcclusionGridInfo *grids, int number)
 {
     static_assert(sizeof(cOcclusionGridInfo) == 0x20, "the file holds the structures as they are, all numbers of 4 bytes");
-    ConvertFileInts(grids, number * (sizeof(cOcclusionGridInfo) / 4));
+    ConvertFileInts(grids, (size_t)number * (sizeof(cOcclusionGridInfo) / 4));
 }
 
 // cOcclusionDeterminer::SaveInformation(char*)  (OG 0x004d5e50, 0xd6 bytes)
@@ -476,7 +476,7 @@ void cOcclusionDeterminer::SaveInformation(char *fileName)
     file.Write(m_visibilityData, m_visibilityBytes);
     for (int level = 0; level < count; level++) {
         ConvertGrids(grids[level], depth * width);      // the other way round it is the same
-        file.Write(grids[level], depth * width * sizeof(cOcclusionGridInfo));
+        file.Write(grids[level], (int)((size_t)(depth * width) * sizeof(cOcclusionGridInfo)));
         ConvertGrids(grids[level], depth * width);
         width >>= 1;
         depth >>= 1;
@@ -499,7 +499,7 @@ int cOcclusionDeterminer::LoadInformation(char *fileName)
         return 0;
     file.Read(m_visibilityData, m_visibilityBytes, 1);
     for (int level = 0; level < count; level++) {
-        if (file.Read(grids[level], depth * width * sizeof(cOcclusionGridInfo), 1))
+        if (file.Read(grids[level], (int)((size_t)(depth * width) * sizeof(cOcclusionGridInfo)), 1))
             ConvertGrids(grids[level], depth * width);
         width >>= 1;
         depth >>= 1;
@@ -760,7 +760,7 @@ void cOcclusionDeterminer::GetPolygons(cTerrain2 &terrain, int gx, int gz, int &
 // go on only while the cell stays in the exit cluster, and reset the height when it leaves it.
 int ExitGridCheck(int x, int z)
 {
-    int shift = gpOccluder->m_levelShift;
+    int shift = (int)gpOccluder->m_levelShift;
     cTerrain2 *terrain = gpOccluder->m_terrain;
     sGridInfo *grid = terrain->GetGridInfo(x << shift, z << shift);
     if (grid->GetKind() == 7) {

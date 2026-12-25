@@ -61,7 +61,7 @@ static void CorrectCase(char *path)
         if (!SDL_GetPathInfo(path, 0)) {
             sFolderSearch search = { name, SDL_strlen(name) };
             char folder[MAX_PATH_LENGTH];
-            size_t length = name - path;
+            size_t length = (size_t)(name - path);
             SDL_memcpy(folder, path, length);
             folder[length] = 0;
             SDL_EnumerateDirectory(length ? folder : ".", CompareName, &search);
@@ -116,7 +116,7 @@ int PlatformReadFile(cPlatformFile *file, void *data, int size)
 {
     if (file == 0 || data == 0 || size <= 0)
         return 0;
-    int read = (int)SDL_ReadIO((SDL_IOStream *)file, data, size);
+    int read = (int)SDL_ReadIO((SDL_IOStream *)file, data, (size_t)size);
     MARK_AS_SET(data, read);
     return read;
 }
@@ -125,7 +125,7 @@ int PlatformWriteFile(cPlatformFile *file, const void *data, int size)
 {
     if (file == 0 || data == 0 || size <= 0)
         return 0;
-    return (int)SDL_WriteIO((SDL_IOStream *)file, data, size);
+    return (int)SDL_WriteIO((SDL_IOStream *)file, data, (size_t)size);
 }
 
 int PlatformSeekFile(cPlatformFile *file, int offset, ePlatformSeek from)
@@ -168,7 +168,7 @@ int PlatformDocumentsFolder(char *path, int size)
     if (folder == 0 || size <= 0)
         return 0;
     MARK_STRING_AS_SET(folder);
-    if (!CopyPath(path, folder, size))
+    if (!CopyPath(path, folder, (size_t)size))
         return 0;
     size_t length = strlen(path);
     if (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))

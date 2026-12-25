@@ -1170,7 +1170,7 @@ TEST(Terrain_BuildCollisionTerrain)
     Hit(terrain.m_mesh.m_numTriangles);
     W(terrain.m_mesh.m_numVertices), W(terrain.m_mesh.m_numTriangles);
     Write(terrain.m_mesh.m_vertices, 0x5a * sizeof(scVertex));
-    Whole(terrain.m_mesh.m_triangles, terrain.m_mesh.m_numTriangles * sizeof(scTriangle));
+    Whole(terrain.m_mesh.m_triangles, (int)((size_t)terrain.m_mesh.m_numTriangles * sizeof(scTriangle)));
     for (int i = 0; i < terrain.m_mesh.m_numTriangles; i++) {
         const scTriangle &triangle = terrain.m_mesh.m_triangles[i];
         for (int k = 0; k < 3; k++)

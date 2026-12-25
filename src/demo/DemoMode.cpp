@@ -130,7 +130,7 @@ int cDemoManager::StateCountdown(float dt)
     static int commandLineDemo = CmdLine_HasArg("/demo");   // port: "/demo N" starts race N of the list without the wait
     if (commandLineDemo) {
         commandLineDemo = 0;
-        m_demoIndex = (unsigned)CmdLine_GetArgInt("/demo") % 5;
+        m_demoIndex = (int)((unsigned)CmdLine_GetArgInt("/demo") % 5);
         t = -1.0f;
     }
     if (t < 0.0f)

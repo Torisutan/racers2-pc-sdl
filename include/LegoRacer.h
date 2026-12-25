@@ -134,7 +134,7 @@ struct sInitLegoRacer : sInitCObject {
     // Inline in cGameManager::InitialiseObject 0x00407250 (PS2 0x002b5ef0); unk38 is left alone there.
     sInitLegoRacer(const sInitCObject &base, const sRacePlayerRecord &player)
         : sInitCObject(base), playerIndex(player.m_playerIndex), racerKind(player.m_racerKind),
-          control(player.m_control), ghostHandle(player.m_unk18), camera(0), playerFlag(player.m_playerFlag)
+          control(player.m_control), ghostHandle((unsigned int)player.m_unk18), camera(0), playerFlag(player.m_playerFlag)
     {
         upgrades[0] = player.m_upgrades[0];
         upgrades[1] = player.m_upgrades[1];

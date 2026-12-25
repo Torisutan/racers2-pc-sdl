@@ -104,7 +104,7 @@ void cAnimHandler::ActivateAnim(int idx)
 
     int size = file.Size();
     const int headSize = 0x20;
-    slot->data = cMemorySystem::GetMemorySys()->GetMemoryHigh(size - headSize, "ANM Body");
+    slot->data = cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(size - headSize), "ANM Body");
     cFileRecord<headSize> header(file);
     header.Skip(0x10);
     slot->numFrames = header.Short();
@@ -113,7 +113,7 @@ void cAnimHandler::ActivateAnim(int idx)
     slot->numBones = header.Int();
     slot->unknown140 = header.Float();
     if (file.Read(slot->data, size - headSize, 1))
-        ConvertFileInts(slot->data, (size - headSize) / 4);      // positions, movements and rotations, all floats
+        ConvertFileInts(slot->data, (size_t)((size - headSize) / 4));      // positions, movements and rotations, all floats
     slot->numFramesF = (float)slot->numFrames;
     slot->frameSize = slot->numBones * 16 + 0x18;
     slot->frameTime = 1.0f / slot->frameRate;

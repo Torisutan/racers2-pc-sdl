@@ -503,7 +503,7 @@ int cLegoUniqueBlocks::SetUniqueBlockMask(const sFileName &file, int *masks, int
 
     cFile list(file.name, kFileRead, 0);
     int   size = list.Size();
-    char *buf  = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(size + 0x40, "temp buffer for Unique Blocks mask");
+    char *buf  = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(size + 0x40), "temp buffer for Unique Blocks mask");
     list.Read(buf, size, 1);
     list.CloseFile();
 

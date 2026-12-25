@@ -648,7 +648,7 @@ void cWeaponPickupBandRenderer::Initialise()
     }
     cPrimitiveBuffer *primitives = m_band.m_renderGroup->GetPrimitiveBuffer();
     if (primitives->Open(0, 0, 1) == 1) {
-        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numVertices * sizeof(unsigned short), "Temp indices");
+        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory((size_t)numVertices * sizeof(unsigned short), "Temp indices");
         unsigned short *index = indices;
         for (int i = 0; i < numVertices; i++)
             *index++ = (unsigned short)i;

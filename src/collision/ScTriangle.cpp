@@ -177,7 +177,7 @@ static inline float TriangleFAbs(float value)
 // [inferred] The sign bit of a by-value copy (0x0050d7f3..0x0050d7fb).
 static inline int IsNegative(float value)
 {
-    return FloatBits(value) & 0x80000000;
+    return HasSignBit(value);
 }
 
 // scTriangle::FindMin(const Vector&) const  (PC 0x0050c390; LR2.MAP FindMin__10scTriangleCFRC6Vector, which the

@@ -130,7 +130,7 @@ struct cBrickManager : cObject {
     void RemoveBrickFromGrid(int id, int rot, const sBCDGridVector& gv);        // 0x00402a10
     void FlagCoveredBricks(int id, int rot, const sBCDGridVector& gv, int flag);// 0x00402350
     int  CheckBrickCollision(int col, int flags, const sBCDGridVector& pos);  // 0x00402b70
-    unsigned FindBestGridPos(int col, int flags, sBCDGridVector& pos, int store); // 0x00402d70 (PS2 0x2c04e0)
+    int FindBestGridPos(int col, int flags, sBCDGridVector& pos, int store); // 0x00402d70 (PS2 0x2c04e0)
     int  PlaceCurrentBrick();                                                   // 0x00402110 (PS2 0x2bf230)
     // 0x00402770 -- inverse of the above: convert a world position into the collision-grid
     // coordinate. Declared-only; its callers are 0x00401db0 (ApplyBrickPosition) and 0x00402220

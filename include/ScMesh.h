@@ -58,7 +58,7 @@ struct scList16 {
     {
         capacity = 500;
         cMemorySystem *ms = cMemorySystem::GetMemorySys();
-        nodes = (Node *)ms->GetMemoryHigh(capacity * sizeof(Node), "New list of UINT16s.");
+        nodes = (Node *)ms->GetMemoryHigh((size_t)capacity * sizeof(Node), "New list of UINT16s.");
         sentinel = nodes + 0xffff;
         unique = 1;
         count = 0;

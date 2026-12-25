@@ -58,7 +58,8 @@
 - [x] Whole numbers becoming `float` where digits can get lost (`-Wimplicit-int-float-conversion`, on for Clang)
 - [x] Whole numbers cut to a smaller type unseen (`-Wimplicit-int-conversion`, MSVC `/w34244`)
 - [x] What GCC finds beyond that, mostly numbers put into single bits (`-Wconversion`, on for GCC). The packed quaternion and the packed byte of the terrain grids are no bit fields any more, so their order does not depend on the compiler
-- [ ] Numbers with a sign becoming ones without and the reverse (580, `-Wsign-conversion`, MSVC `/w34365`)
+- [x] Numbers with a sign becoming ones without and the reverse (`-Wsign-conversion`, on for GCC and Clang). `char` has a sign everywhere now (`-fsigned-char`), as in the original; on ARM and PowerPC it has none by default
+- [ ] The same in the Windows sources (472, MSVC `/w34365`)
 - [ ] Skinning compared with the original number by number
 
 ## Sound and video (step 7)

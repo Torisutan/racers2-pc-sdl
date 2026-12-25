@@ -366,7 +366,7 @@ void cWorldSnow::Initialise()
     field14 = gpRenderer->LoadTexture("game data\\arctic\\textures\\snowflakes\\snowflake2.tga", 0, -1, 1, 1);
 
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    m_particles = (cParticle **)memory->GetMemoryHigh(fieldc * sizeof(cParticle *), "Snow particles");
+    m_particles = (cParticle **)memory->GetMemoryHigh((size_t)fieldc * sizeof(cParticle *), "Snow particles");
     int n;
     for (n = 0; n < fieldc; n++) {
         cParticle *p = gParticleManager.GetParticle();

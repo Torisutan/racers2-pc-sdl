@@ -805,7 +805,7 @@ float cMenuManager::FindMenuMaxStringWidth(float a, float b)
 void cMenuManager::SetControlsActive(int p2)
 {
     if (p2 != 0)
-        m_controlFlags &= ~1;
+        m_controlFlags &= ~1u;
     else
         m_controlFlags |= 1;
     HighlightItem(m_depth == 0 ? -1 : m_stack[m_depth - 1].item, 1);
@@ -829,7 +829,7 @@ void cMenuManager::SetWaitForKeyPress(int p2)
     if (p2 != 0)
         m_controlFlags |= 2;
     else
-        m_controlFlags &= ~2;
+        m_controlFlags &= ~2u;
     SetControlsActive(p2 == 0);
 }
 
@@ -1605,7 +1605,7 @@ int cMenuManager::SelectMenuItem()
                     }
                     cRandqUINT32 &rand = cRandomWrapper::GetRandomWrapper()->b1;
                     rand.m_state = rand.m_state * rand.m_mult + rand.m_inc;
-                    choice[i] = rand.m_state;
+                    choice[i] = (int)rand.m_state;
                     choice[i] >>= 8;
                     choice[i] &= 0xffffff;
                     choice[i] *= num;

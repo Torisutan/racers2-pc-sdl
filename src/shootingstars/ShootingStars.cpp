@@ -93,7 +93,7 @@ void cShootingStars::InitialiseObject()
 {
     cMaterialProps props;
     cObject::InitialiseObject();
-    buffer = new cShootingStar[init.numStars];
+    buffer = new cShootingStar[(size_t)init.numStars];
     props.props.m_colour0 = sColour(0, 0, 0, 0);
     props.props.m_colour10 = sColour(0, 0, 0, 0);
     props.props.m_colour20 = sColour(0, 0, 0, 0);
@@ -115,7 +115,7 @@ void cShootingStars::InitialiseObject()
     renderGroup->SetFlag6(1);
     cPrimitiveBuffer *primitives = renderGroup->GetPrimitiveBuffer();
     if (primitives->Open(0, numIndices, 1) == 1) {
-        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numIndices * 2, "Temp indices");
+        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory((size_t)(numIndices * 2), "Temp indices");
         unsigned short *p = indices;
         int base = 0;
         for (int i = 0; i < init.numStars; i++) {
@@ -167,7 +167,7 @@ int cShootingStars::UpdateObject(float /*dt*/)
         int i;
         cShootingStar *star;
         for (i = 0, star = buffer; i < init.numStars; i++, star++) {
-            if (~FloatBits(star->age) & 0x80000000) {   // the sign bit clear: on its way
+            if (!HasSignBit(star->age)) {   // the sign bit clear: on its way
                 Vector velocity = direction;
                 star->age += cAtomPhysics::PhysicsDeltaMS;
                 if (star->age < 250.0f) {

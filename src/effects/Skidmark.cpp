@@ -240,7 +240,7 @@ int cWheelTrack::GenerateStrip(sSkidQuad &quad, const Vector &a, const Vector &b
         m_points[0] = quad.m_pos[2];
         m_colour = quad.m_colour[2];
         m_texV = v;
-        m_quadIndex = owner->GetNewQuadIndex();
+        m_quadIndex = (int)owner->GetNewQuadIndex();
     } else {
         quad.m_index = m_quadIndex;
     }
@@ -263,7 +263,7 @@ void cWheelTrack::Close()
 // cEffectSkidmarks::GetRealNumQuads() const  (OG 0x0047a810, 0xd) -- quads written so far. LR2.MAP lists it as unused.
 int cEffectSkidmarks::GetRealNumQuads() const
 {
-    int n = writeIndex;
+    int n = (int)writeIndex;
     if (n > m_ringQuads)
         n = m_ringQuads;
     return n;
@@ -342,7 +342,7 @@ cEffectSkidmarks::cEffectSkidmarks(int trailType, int maxQuads, int growth)
     quadCount = 0;
     writeIndex = 0;
     m_ringQuads = maxQuads;
-    indexMask = maxQuads - 1;
+    indexMask = (unsigned int)(maxQuads - 1);
     m_tracks = 0;
     m_renderGroup = 0;
     if (!IsPower2(maxQuads))
@@ -377,7 +377,7 @@ void cWheelTrack::Open(float t, const Vector &a, const Vector &/*b*/, const cBGR
     m_dirB = Vector(0.0f, 0.0f, 0.0f);
     m_dirC = Vector(0.0f, 0.0f, 0.0f);
     m_inUse = 1;
-    m_quadIndex = owner->GetNewQuadIndex();
+    m_quadIndex = (int)owner->GetNewQuadIndex();
 }
 
 #include "PrimitiveBuffer.h"
@@ -393,7 +393,7 @@ void cEffectSkidmarks::Initialise()
 {
     if (IsInitialised())
         Fatal("Skidmark Effects already initialised.");
-    m_tracks = new cWheelTrack[quadCapacity];
+    m_tracks = new cWheelTrack[(size_t)quadCapacity];
     writeIndex = 0;
     quadCount = 0;
 

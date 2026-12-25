@@ -230,8 +230,8 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                             }
                             if (k == numEdges) {
                                 edges[numEdges].reversed[0] = 0;
-                                edges[numEdges].vertex[0] = faces[i].vertex[j];
-                                edges[numEdges].vertex[1] = faces[i].vertex[next];
+                                edges[numEdges].vertex[0] = (unsigned short)faces[i].vertex[j];
+                                edges[numEdges].vertex[1] = (unsigned short)faces[i].vertex[next];
                                 edges[numEdges].face[0] = (short)i;
                                 edges[numEdges].count = 1;
                                 numEdges++;
@@ -298,10 +298,10 @@ void cModel::ProduceShadowInfo(int flag, const char *name)
                     total++;
             }
 
-            m_shadowInfo->m_faces = cMemorySystem::GetMemorySys()->GetMemoryHigh(numNormals * sizeof(Vector),
+            m_shadowInfo->m_faces = cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)numNormals * sizeof(Vector),
                                                                                  "Shadow face info");
             Vector *normal = (Vector *)m_shadowInfo->m_faces;
-            m_shadowInfo->m_edges = cMemorySystem::GetMemorySys()->GetMemoryHigh(total * sizeof(sShadowEdge),
+            m_shadowInfo->m_edges = cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)total * sizeof(sShadowEdge),
                                                                                  "Shadow edge info");
             sShadowEdge *edge = (sShadowEdge *)m_shadowInfo->m_edges;
             m_shadowInfo->m_numEdges = total;
@@ -378,11 +378,11 @@ void cModel::BuildShadowVolume(cRenderObject &object) const
             int start;
             for (sShadowEdge *edge = (sShadowEdge *)m_shadowInfo->m_edges; edge < end; edge++) {
                 int lit = 0;
-                if (!(FloatBits(Facing[edge->face[0]]) & 0x80000000)) {
+                if (!HasSignBit(Facing[edge->face[0]])) {
                     lit = 1;
                     start = edge->reversed[0];
                 }
-                if (edge->count == 2 && !(FloatBits(Facing[edge->face[1]]) & 0x80000000)) {
+                if (edge->count == 2 && !HasSignBit(Facing[edge->face[1]])) {
                     if (lit == 0) {
                         start = edge->reversed[1];
                         lit = 1;
@@ -428,12 +428,12 @@ void cModel::ReadShadowInfo(cFile &f, unsigned tag, int size)
             m_shadowInfo = new sShadowInfo;
             m_shadowInfo->m_numFaces = ReadFileInt(f);
             cMemorySystem *ms = cMemorySystem::GetMemorySys();
-            m_shadowInfo->m_faces = ms->GetMemoryHigh(m_shadowInfo->m_numFaces * 0xc, "Shadow face info");
+            m_shadowInfo->m_faces = ms->GetMemoryHigh((size_t)(m_shadowInfo->m_numFaces * 0xc), "Shadow face info");
             f.Read(m_shadowInfo->m_faces, m_shadowInfo->m_numFaces * 0xc, 1);
-            ConvertFileInts(m_shadowInfo->m_faces, m_shadowInfo->m_numFaces * 3);
+            ConvertFileInts(m_shadowInfo->m_faces, (size_t)(m_shadowInfo->m_numFaces * 3));
             m_shadowInfo->m_numEdges = ReadFileInt(f);
             ms = cMemorySystem::GetMemorySys();
-            m_shadowInfo->m_edges = ms->GetMemoryHigh(m_shadowInfo->m_numEdges * sizeof(sShadowEdge), "Shadow edge info");
+            m_shadowInfo->m_edges = ms->GetMemoryHigh((size_t)m_shadowInfo->m_numEdges * sizeof(sShadowEdge), "Shadow edge info");
             f.Read(m_shadowInfo->m_edges, m_shadowInfo->m_numEdges * 0x24, 1);
             sShadowEdge *edge = (sShadowEdge *)m_shadowInfo->m_edges;
             for (int i = 0; i < m_shadowInfo->m_numEdges; i++, edge++) {
@@ -544,11 +544,11 @@ sShadowInfo &sShadowInfo::operator=(const sShadowInfo &o)
     }
     if (o.m_faces != 0) {
         cMemorySystem *m = cMemorySystem::GetMemorySys();
-        m_faces = m->GetMemoryHigh(m_numFaces * 0xc, "Shadow face info");
+        m_faces = m->GetMemoryHigh((size_t)(m_numFaces * 0xc), "Shadow face info");
         m = cMemorySystem::GetMemorySys();
-        m_edges = m->GetMemoryHigh(m_numEdges * 0x24, "Shadow edge info");
-        fmemcpy(m_edges, o.m_edges, m_numEdges * 0x24);
-        fmemcpy(m_faces, o.m_faces, m_numFaces * 0xc);
+        m_edges = m->GetMemoryHigh((size_t)(m_numEdges * 0x24), "Shadow edge info");
+        fmemcpy(m_edges, o.m_edges, (size_t)(m_numEdges * 0x24));
+        fmemcpy(m_faces, o.m_faces, (size_t)(m_numFaces * 0xc));
         m_allocMask = m_allocMask | (1 << m_refCount);
     }
     m_refCount = m_refCount + 1;

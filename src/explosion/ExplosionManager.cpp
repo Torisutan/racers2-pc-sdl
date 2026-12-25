@@ -96,7 +96,7 @@ void cExplosionManager::Initialise()
         activeCap += debrisCount;
         activeCap += screenFlashCount;
         activeCap += sparkCount;
-        active = new sActiveEntry[activeCap];
+        active = new sActiveEntry[(size_t)activeCap];
 
         m_fireballs.Create(fireballCount);
         m_hotFragments.Create(hotFragmentCount);

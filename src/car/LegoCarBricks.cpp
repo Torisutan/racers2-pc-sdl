@@ -123,7 +123,7 @@ void cCarBrickManager::InitialiseObject()
         static int BrickID;   // 0x0056d2e8
         m_brickCount = 0;
         cMemorySystem *memory = cMemorySystem::GetMemorySys();
-        m_bricks = (cLegoCarBrick **)memory->GetMemoryHigh(m_brickSource->m_lead * sizeof(cLegoCarBrick *),
+        m_bricks = (cLegoCarBrick **)memory->GetMemoryHigh((size_t)m_brickSource->m_lead * sizeof(cLegoCarBrick *),
                                                            "array of GM ptrs for carbricks");
         cLegoCarBrick **brickSlot = m_bricks;
         cLegoUniqueBlocks *blocks = gTheGameManager.m_uniqueBlocks;
@@ -445,7 +445,7 @@ void cCarBrickManager::DetatchBrickFromCar(int idx, float /*dt*/)
     m_car->PlayDetatchBrickSound();
 
     cLegoCarBrick *b = m_bricks[idx];
-    b->m_state = (b->m_state & ~1) | 4;
+    b->m_state = (b->m_state & ~1u) | 4;
     b->m_looseTime = 0.0f;
     cCollisionSystem::EnableCollisions(b->GetCollisionObject());
     cLegoRacer *racer = (cLegoRacer *)m_car->racer;   // [inferred, known only from the bytes (owner OK 24.12.2026)]
@@ -511,7 +511,7 @@ void cCarBrickManager::AttatchBrickToCar(int idx, float dt)
     // Physics group back to the racer's own -- DetatchBrickFromCar sets it to the racer's + 2.
     brick->SetPhysicsGroup(((cLegoRacer *)m_car->racer)->m_i60);
 
-    brick->m_state &= ~8;
+    brick->m_state &= ~8u;
 
     brick->m_State.SetFlag1(0);
     brick->m_State.SetSleepingRender(0);
@@ -565,7 +565,7 @@ int cLegoCarBrick::UpdateObject(float dt)
         int finished = (m_state >> 3) & 1; if (m_looseTime >= cDetachedBricksManager::m_SleepTime) finished = 1;
         if (finished) {
             m_state |= 8;
-            m_state &= ~0x10;
+            m_state &= ~0x10u;
             this->cObject::m_State.SetFlag1(1);
             this->cObject::m_State.SetSleepingRender(1);
             this->cObject::m_State.SetSleepingUpdate(1);

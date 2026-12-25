@@ -269,7 +269,7 @@ scPartitionerStatic::scPartitionerStatic(int cells, const Vector &centre, float 
     origin.z -= half;
     shift = FindPowerOfTwo(cells);
     this->pool = nodePool;
-    voxels = new scVoxel[this->width * this->width];
+    voxels = new scVoxel[(size_t)(this->width * this->width)];
 }
 
 const Vector *pRayPos;
@@ -294,7 +294,7 @@ unsigned scPartitionerStatic::RayIntersect(scPartitionerInfo * /*info*/, const V
     pLastStatic = Statics;
     pMaxStatics = Statics + 128;
     Rasterise(a.x, a.z, dir.x, dir.z, origin.x, origin.z, extent, extent, width, width, ProcessRayVoxel);
-    return Occluded;
+    return (unsigned int)Occluded;
 }
 
 // Where `object` is in Statics, or 0.  [inferred] name

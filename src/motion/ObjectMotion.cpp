@@ -38,7 +38,7 @@ void cObjectList::MoveAllObjects(float dt)
     if (m_field1 != 0)
         return;
 
-    gTheReplayChecker.DoMobileReplayCheck(cGameLoopTimeController::GetLoopTimeController().m_f4, 10);
+    gTheReplayChecker.DoMobileReplayCheck((int)cGameLoopTimeController::GetLoopTimeController().m_f4, 10);
     cAtomPhysics::UniqueFrameID++;
     float step = dt;
     cMobilePhysics::DeltaTime = step;
@@ -71,7 +71,7 @@ void cObjectList::MoveAllObjects(float dt)
         object->PreparePhysics();
     }
 
-    for (i = NumPhysicalObjects - 1; i >= 0; i--) {
+    for (i = (int)(NumPhysicalObjects - 1); i >= 0; i--) {
         cObject *object = MainpPhysicalList[i];
         if (object->GetSpecialType() == 1)
             break;
@@ -94,7 +94,7 @@ void cObjectList::MoveAllObjects(float dt)
             object->UpdatePhysics();
     }
 
-    gTheReplayChecker.DoMobileReplayCheck(cGameLoopTimeController::GetLoopTimeController().m_f4, 20);
+    gTheReplayChecker.DoMobileReplayCheck((int)cGameLoopTimeController::GetLoopTimeController().m_f4, 20);
 }
 
 

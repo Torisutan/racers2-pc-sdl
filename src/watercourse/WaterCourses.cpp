@@ -71,7 +71,7 @@ void cWaterCourse::InitialiseObject()
     cObject::InitialiseObject();
     m_frame = 0;
     tex4a8 = tex4ac = -1;
-    records = new cWaterCourseGrid[m_init.count];
+    records = new cWaterCourseGrid[(size_t)m_init.count];
 
     mat4a4 = gpRenderer->LoadMaterial(&m_init.m_material, 1);
     if (m_init.m_textureName.name[0] != 0)
@@ -102,7 +102,7 @@ void cWaterCourse::InitialiseObject()
         vertexBuffer->Close(1);
     }
     if (primitiveBuffer->Open(0, 0, 1) == 1) {
-        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory(numLineIndices * sizeof(unsigned short), "Temp indices");
+        unsigned short *indices = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemory((size_t)numLineIndices * sizeof(unsigned short), "Temp indices");
         unsigned short *index = indices;
         for (i = 0; i < numLines; i++) {
             *index++ = (unsigned short)i;
@@ -142,7 +142,7 @@ void cWaterCourse::InitialiseObject()
     for (i = 0; i < m_init.count; i++) {
         cWaterCourseGrid *grid = &records[i];
         cMemorySystem *memory = cMemorySystem::GetMemorySys();
-        grid->m_heights = (float *)memory->GetMemoryHigh(m_gridSize * sizeof(float), "Water course grid heights");
+        grid->m_heights = (float *)memory->GetMemoryHigh((size_t)m_gridSize * sizeof(float), "Water course grid heights");
         cVertexBuffer *gridBuffer = gpRenderer->CreateVertexBuffer(0xb, numVertices, 2, 1);
         grid->m_vertexBuffer = gridBuffer;
         grid->m_uv[0] = grid->m_uv[1] = uv;

@@ -45,7 +45,7 @@ struct cExplosionList {
     {
         if (idx >= capacity)
             return 0;
-        return ObjectAt<cExplosionRenderer>((char *)base + (size_t)stride * idx);
+        return ObjectAt<cExplosionRenderer>((char *)base + (size_t)stride * (size_t)idx);
     }
     inline cExplosionRenderer *GetElement();   // PS2 0x002f04e0 GetElement__14cExplosionListFv: claims the first free element
 };
@@ -57,7 +57,7 @@ template <class T> struct cExplosionPool : cExplosionList {
     // [inferred] name; expanded in cExplosionManager::Initialise 0x00473250.
     void Create(int count)
     {
-        base = new T[count];
+        base = new T[(size_t)count];
         stride = sizeof(T);
         capacity = count;
         activeCount = 0;

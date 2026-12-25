@@ -86,7 +86,7 @@ int cModelFileInfo::IsModelSame(const char *otherName)
         return CompareIgnoringCase(otherName, this->name) == 0;
     int nameLen = (int)strlen(otherName);
     int recLen = (int)strlen(this->name);
-    if (CompareIgnoringCase(otherName, this->name, nameLen) == 0) {
+    if (CompareIgnoringCase(otherName, this->name, (size_t)nameLen) == 0) {
         if (nameLen == recLen)
             return 1;
         if (this->name[recLen - 1] == '~' && nameLen == recLen - 1)
@@ -197,7 +197,7 @@ cModel *cModel::Read(const char *name, int a, int b, int c)
         }
         switch (tag) {
         case 0x30414853: {                            // 'SHA0'
-            m->ReadShadowInfo(file, 0x30414853, size);
+            m->ReadShadowInfo(file, 0x30414853, (int)size);
             break;
         }
         case 0x304e4b53: {                     // 'SKN0'
@@ -230,14 +230,14 @@ cModel *cModel::Read(const char *name, int a, int b, int c)
         }
         case 0x444c4f43:
           if (a == 1) {           // 'COLD' (collision, only when requested)
-            if (m->ReadCollisionData(file, 0x444c4f43, size) == 0)
+            if (m->ReadCollisionData(file, 0x444c4f43, (int)size) == 0)
                 colFail = 1;
           } else {
-            file.SeekCurrent(size);
+            file.SeekCurrent((int)size);
           }
           break;
         default:
-            file.SeekCurrent(size);
+            file.SeekCurrent((int)size);
             break;
         }
     }
@@ -262,7 +262,7 @@ void cModel::ResetCollData(void *shell, int size)
     if (m_collShell != 0)
         cCollisionSystem::FreeMemory(m_collShell);
     m_collShell = (cCollisionShell *)shell;
-    m_collSize = size;
+    m_collSize = (unsigned int)size;
 }
 
 // cModel::ReadCollisionData(cFile&, tag, size)  (OG 0x004a80c0, 0x71 bytes; PS2 cModel::ReadCollisionData 0x20ad90) —
@@ -276,7 +276,7 @@ int cModel::ReadCollisionData(cFile &f, unsigned tag, int size)
     if (size == 0)
         return 2;
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
-    void *chunk = ms->GetMemory(size, "Temporary collision data");
+    void *chunk = ms->GetMemory((size_t)size, "Temporary collision data");
     f.Read(chunk, size, 1);
     m_collShell = cCollisionShell::Read(chunk, size, m_collSize);
     ms->FreeMemory(chunk);
@@ -306,7 +306,7 @@ void cModelResources::Initialise(int numTextures, int numMaterials)
     m_numTextures = (short)numTextures;
     m_numMaterials = (short)numMaterials;
     cMemorySystem *m = cMemorySystem::GetMemorySys();
-    m_ids = (short *)m->GetMemoryHigh(((int)m_numMaterials + (int)m_numTextures) * 2, "Model resources");
+    m_ids = (short *)m->GetMemoryHigh((size_t)(((int)m_numMaterials + (int)m_numTextures) * 2), "Model resources");
 }
 
 // cModelResources::Shutdown() — OG 0x4a9750. Free the ID table (if allocated) then Reset the header.
@@ -393,11 +393,11 @@ cRenderGroup &cRenderGroup::CopyWithOffset(const cRenderGroup &o, const Vector &
     fmemcpy(this, &o, sizeof(cRenderGroup));
     if (fc != 0) {
         if (IsSameVector(Vector(0.0f, 0.0f, 0.0f), off)) {
-            fc = gpRenderer->CreateVertexBuffer(fc->GetFlags(), fc->GetNumVertices(), fc->GetNumTextureCoords(),
+            fc = gpRenderer->CreateVertexBuffer((unsigned int)fc->GetFlags(), fc->GetNumVertices(), fc->GetNumTextureCoords(),
                                                 fc->m_modifiable);
             fc->AddVertices(*o.fc, 0);
         } else {
-            fc = gpRenderer->CreateVertexBuffer(fc->GetFlags(), fc->GetNumVertices(), fc->GetNumTextureCoords(), 1);
+            fc = gpRenderer->CreateVertexBuffer((unsigned int)fc->GetFlags(), fc->GetNumVertices(), fc->GetNumTextureCoords(), 1);
             fc->AddVertices(*o.fc, 0);
             if (fc->Open(0, fc->GetNumVertices(), 0, 0) == 1) {
                 fc->SetVertex(0);
@@ -660,13 +660,13 @@ static void ConvertVertices(cSourceVertexBuffer &vertices)
         if (flags & 2)
             ConvertFileInts(vertex + vertices.offset04, 3);
         if (flags & 8)
-            ConvertFileInts(vertex + vertices.offset0c, vertices.count14 * 2);
+            ConvertFileInts(vertex + vertices.offset0c, (size_t)(vertices.count14 * 2));
     }
 }
 
 inline void cModel::AllocateRenderGroups(int level, int count)
 {
-    DetailLevel(level).groups = new cRenderGroup[count];
+    DetailLevel(level).groups = new cRenderGroup[(size_t)count];
 }
 
 void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
@@ -704,10 +704,10 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
     int numTextures = ReadFileInt(file);
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     sModelBitmapRecord *bitmaps = (sModelBitmapRecord *)memory->GetMemory(
-        numTextures * sizeof(sModelBitmapRecord), "Temporary model bitmaps");
+        (size_t)numTextures * sizeof(sModelBitmapRecord), "Temporary model bitmaps");
     memory = cMemorySystem::GetMemorySys();
-    int *textures = (int *)memory->GetMemory(numTextures * 4, "Temporary model bitmap indices");
-    file.Read(bitmaps, numTextures * sizeof(sModelBitmapRecord), 1);
+    int *textures = (int *)memory->GetMemory((size_t)(numTextures * 4), "Temporary model bitmap indices");
+    file.Read(bitmaps, (int)((size_t)numTextures * sizeof(sModelBitmapRecord)), 1);
     int i;
     for (i = 0; i < numTextures; i++) {
         ConvertFileInts(&bitmaps[i].mapType, 1);
@@ -768,9 +768,9 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                 bool hasPositions = ReadDetailLevel(file, DetailLevel(level));
                 numGroups = DetailLevel(level).groupCount;
                 if (hasPositions) {
-                    DetailLevel(level).groupData = new Vector[numGroups];
-                    file.Read(DetailLevel(level).groupData, numGroups * sizeof(Vector), 1);
-                    ConvertFileInts(DetailLevel(level).groupData, numGroups * 3);
+                    DetailLevel(level).groupData = new Vector[(size_t)numGroups];
+                    file.Read(DetailLevel(level).groupData, (int)((size_t)numGroups * sizeof(Vector)), 1);
+                    ConvertFileInts(DetailLevel(level).groupData, (size_t)(numGroups * 3));
                 }
             } else {
                 numGroups = ReadFileInt(file);
@@ -838,13 +838,13 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
                 } else {
                     int vertexSize = source.GetVertexSize();   // loaded before the call, 0x004a8ada
                     cMemorySystem *vertexMemory = cMemorySystem::GetMemorySys();
-                    source.m_data = (char *)vertexMemory->GetMemory(source.GetNumVertices() * vertexSize, "Temporary vertex buffer");
+                    source.m_data = (char *)vertexMemory->GetMemory((size_t)(source.GetNumVertices() * vertexSize), "Temporary vertex buffer");
                     source.m_ownsData = 0;
                     file.Read(source.m_data, source.GetNumVertices() * source.GetVertexSize(), 1);
                     ConvertVertices(source);
                     int flags = gpRenderer->GetAdditionalVertexFlags(blends.m_mapTypes);
                     group->SetVertexBuffer(gpRenderer->CreateVertexBuffer(
-                        source.GetFlags() | flags, source.GetNumVertices(), (char)blends.m_b7, changes));
+                        (unsigned int)(source.GetFlags() | flags), source.GetNumVertices(), (char)blends.m_b7, changes));
                     group->GetVertexBuffer()->AddVertices(source, 0);
                     vertexMemory = cMemorySystem::GetMemorySys();
                     vertexMemory->FreeMemory(source.m_data);
@@ -897,7 +897,7 @@ void cModel::ReadModel(const char *, cFile &file, int dynamic, int c)
 // null the vacated slot, and free the model. Returns 1 if freed, 0 if only the refcount dropped.
 int cModelTracker::DeleteModel(cModel *model)
 {
-    unsigned n = count;
+    unsigned n = (unsigned int)count;
     unsigned i = 0;
     for (; i < n; ++i) {
         if (entries[i].model == model) break;
@@ -906,7 +906,7 @@ int cModelTracker::DeleteModel(cModel *model)
         --entries[i].refcount;
         return 0;
     }
-    count = n - 1;
+    count = (int)(n - 1);
     for (; i < (unsigned)count; ++i)
         entries[i] = entries[i+1];
     cModelFileInfo *entry = &entries[i];

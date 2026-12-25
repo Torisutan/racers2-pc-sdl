@@ -54,7 +54,7 @@ int cFont::Load(int fontSlot, const char *name, const unsigned char *charOrder, 
         for (int i = 0; i < length; i++, index++) {
             order[charOrder[i]] = index;
             if (ignoreCase == 1) {
-                char c = charOrder[i];
+                char c = (char)charOrder[i];
                 int offset = -1000000;
                 if (c >= 'a' && c <= 'z')
                     offset = 'A' - 'a';
@@ -94,8 +94,8 @@ int cFont::Load(int fontSlot, const char *name, const unsigned char *charOrder, 
     int bytes = bitmap.GetBitsPerPixel() >> 3;
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
     unsigned char *page = (unsigned char *)memory->GetMemory(
-        m_textureSize * m_textureSize * bytes, "Temp Font Bitmap");
-    fmemset(page, 0, m_textureSize * m_textureSize * bytes);
+        (size_t)(m_textureSize * m_textureSize * bytes), "Temp Font Bitmap");
+    fmemset(page, 0, (size_t)(m_textureSize * m_textureSize * bytes));
     texturePage.SetPalette(bitmap.GetPalette());
     texturePage.SetType(bitmap.GetType());
     texturePage.SetBitsPerPixel(bitmap.GetBitsPerPixel());
@@ -137,7 +137,7 @@ int cFont::Load(int fontSlot, const char *name, const unsigned char *charOrder, 
                                            hasAlpha, 0))
                 return 0;
             gpRenderer->GetTexture(texture)->UploadBitmap(texturePage);
-            fmemset(page, 0, m_textureSize * m_textureSize * bytes);
+            fmemset(page, 0, (size_t)(m_textureSize * m_textureSize * bytes));
             texture = gpRenderer->LoadTexture("", 0, 0, 0, 1);
             y = 0;
             x = 0;
@@ -145,7 +145,7 @@ int cFont::Load(int fontSlot, const char *name, const unsigned char *charOrder, 
         }
         for (int row = 0; row < cellHeight - 2; row++)
             fmemcpy((unsigned char *)texturePage.GetData() + ((y + row + 1) * m_textureSize + x + 1) * bytes,
-                    source + ((bottom - row) * bitmap.GetWidth() + left) * bytes, (cellWidth - 2) * bytes);
+                    source + ((bottom - row) * bitmap.GetWidth() + left) * bytes, (size_t)((cellWidth - 2) * bytes));
         glyph->texture = texture;
         glyph->u = (float)(x + 1);
         glyph->v = (float)(y + 1);

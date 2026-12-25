@@ -199,7 +199,7 @@ cCompressedArchive::cCompressedArchive()
         cFile f(gCompressInfName, kFileRead, 0);
         blockCount = (unsigned int)f.Size() / 20;
         cMemorySystem *ms = cMemorySystem::GetMemorySys();
-        chunks = (sCompressedChunkInfo *)ms->GetMemoryHigh(f.Size(), "sCompressedChunkInfo array");
+        chunks = (sCompressedChunkInfo *)ms->GetMemoryHigh((size_t)f.Size(), "sCompressedChunkInfo array");
         f.Read(chunks, f.Size(), 1);
         static_assert(sizeof(sCompressedChunkInfo) == 20, "the table is used where it was read");
         ConvertFileInts(chunks, blockCount * 5);
@@ -268,17 +268,17 @@ int cFile::ReadDecompressed(void *buf, int size, int offset, int /*count*/)
 {
     int          blockIdx  = offset >> 17;                     // offset / 0x20000
     unsigned int within    = (unsigned int)offset & 0x1ffff;   // offset within the current block
-    int          remaining = 0x20000 - within;                 // bytes left in the current block
+    int          remaining = (int)(0x20000 - within);                 // bytes left in the current block
     char        *dst       = (char *)buf;
     unsigned int n;
 
     if (size > 0) {
         while (true) {
             gCompressedArchive.DecodeBlock(blockIdx);
-            n   = (size < remaining) ? size : remaining;
+            n   = (size < remaining) ? (unsigned int)size : (unsigned int)remaining;
             buf = gCompressedArchive.buffer + within;
             fmemcpy(dst, buf, n);
-            size -= n;
+            size -= (int)n;
             dst += n;
             if (size <= 0)
                 break;

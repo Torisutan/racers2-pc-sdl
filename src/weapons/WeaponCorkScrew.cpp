@@ -557,7 +557,7 @@ int cWeaponCorkScrew::UpdateObject(float dt)
     }
         [[fallthrough]];
     case 3: {
-        int buttons = m_target->GetControlData(0)->GetButtons();
+        int buttons = (int)m_target->GetControlData(0)->GetButtons();
         m_up.x += (m_groundUp.x - m_up.x) * dt * 10.0f;
         m_up.y += (m_groundUp.y - m_up.y) * dt * 10.0f;
         m_up.z += (m_groundUp.z - m_up.z) * dt * 10.0f;

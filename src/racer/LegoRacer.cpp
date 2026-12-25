@@ -126,7 +126,7 @@ void cLegoRacer::ChangeCurrentMobile(cGeneralMobile *from, cGeneralMobile *to)
 // (@0x554450) is 3, sleep/wake this racer's AI object via the AI supervisor@+0x88 on the mobile@+0x1e8.
 void cLegoRacer::SetIgnoreControllerInputs(int ignore)
 {
-    if (ignore) m_flags |= 1; else m_flags &= ~1;
+    if (ignore) m_flags |= 1; else m_flags &= ~1u;
     if (gTheGameManager.m_gameMode != 3) {
         cAISupervisor *ai = m_aiSupervisor;
         ai->SetAIObjectSleeping(m_mobile, ignore);
@@ -226,12 +226,12 @@ void cRacerGhostCar::ResetGhostCar(cLegoRacer *racer)
 void cRacerGhostCar::GhostLapChecker(int store)
 {
     if (m_mode == 1) {
-        m_lap = m_frameCount % 3;
+        m_lap = (int)(m_frameCount % 3);
         if (m_lap == 0)
             m_lap = 3;
         cRacerGhostCar *ghost = gpRaceData->m_racers[m_raceIndex]->m_ghostCar;
         if (m_writeIndex < 18000) {
-            m_numRecords = m_writeIndex;
+            m_numRecords = (int)m_writeIndex;
             m_records[m_writeIndex].pos = m_samplePos;
             m_records[m_writeIndex].dir = m_sampleDir;
             if (store == 1) {
@@ -264,7 +264,7 @@ int cLegoRacer::GetCinematicInterestRating()
     if (m_rageRequest != 0.0f) return 6;
     if (m_rating1a4 > 0.0f) return 5;
     if (m_cameraMode != 2)
-        return ((m_checkPointInfo->m_i3c - 1 != 0) ? 0xfffffffd : 0) + 7;
+        return m_checkPointInfo->m_i3c != 1 ? 4 : 7;
     return 3;
 }
 
@@ -507,7 +507,7 @@ cLegoRacer *cLegoRacer::CreateARacer(int idx)
     init->racerKind = rec->m_racerKind;
     init->playerIndex = rec->m_playerIndex;
     init->unk38 = rec->m_unk04;
-    init->ghostHandle = rec->m_unk18;
+    init->ghostHandle = (unsigned int)rec->m_unk18;
     init->playerFlag = rec->m_playerFlag;
     init->upgrades[0] = rec->m_upgrades[0];
     init->upgrades[1] = rec->m_upgrades[1];
@@ -786,7 +786,7 @@ int cLegoRacer::UpdateObject(float dt)
     if (m_rating19c > 0.0f) {
         m_rating19c -= dt;
         if (m_rating19c < 0.0f) {
-            m_flags &= ~2;
+            m_flags &= ~2u;
             m_rating19c = 0.0f;
         }
     }
@@ -806,7 +806,7 @@ int cLegoRacer::UpdateObject(float dt)
     if (m_racerControl == 1 && GetControlData(0)->GetDrivingButton(6))
         m_flags |= 0x100;
     else
-        m_flags &= ~0x100;
+        m_flags &= ~0x100u;
 
     if (m_CDMutedForFanfare > 0.0f && this == m_CDMuteLastRacer) {
         m_CDMutedForFanfare -= dt;
@@ -1310,7 +1310,7 @@ void cRacerGhostCar::OverlayGhostDataForFrame(cLegoRacer *racer)
         racer->m_f70 = 1.0f;
     } else {
         int step = (m_writeIndex >= (unsigned int)(m_numRecords - 1)) ? m_lap : 3;
-        if (m_frameCount % step == 0) {
+        if (m_frameCount % (unsigned int)step == 0) {
             m_samplePos = m_records[m_writeIndex].pos;
             m_sampleDir = m_records[m_writeIndex].dir;
             m_writeIndex++;
@@ -1319,7 +1319,7 @@ void cRacerGhostCar::OverlayGhostDataForFrame(cLegoRacer *racer)
             to = m_records[m_writeIndex].dir;
             Quaternion from;
             from = m_records[m_writeIndex - 1].dir;
-            float t = (float)(int)(m_frameCount % step) / (float)step;
+            float t = (float)(int)(m_frameCount % (unsigned int)step) / (float)step;
             m_samplePos.LinearInterpolation(m_records[m_writeIndex].pos, m_records[m_writeIndex - 1].pos, t);
             m_sampleDir.LinearInterpolatation(to, from, t);
             racer->m_f70 = 0.75f;

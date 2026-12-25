@@ -35,7 +35,7 @@ cLocalisationStringsManager::cLocalisationStringsManager()
     char c;
     do {
         c = *s;
-        *d = c;                           // widen char -> u16
+        *d = (unsigned short)c;                           // widen char -> u16
         ++d;
         ++s;
     } while (c != '\0');
@@ -100,7 +100,7 @@ void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const 
     name = fname;                       // 128-byte struct copy (rep movsd)
     this->count = numFiles;
     extArray = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(
-                   numFiles * 4, "Localisation - File extension array space");
+                   (size_t)(numFiles * 4), "Localisation - File extension array space");
 
     // Copy the `count` extension strings (4-byte-strided source and destination).
     const char *src = extSrc;
@@ -122,7 +122,7 @@ void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const 
     }
     // Split ms out so GetMemorySys() is called before maxStringSize (a field) is loaded/pushed.
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
-    stringsBuffer = (char *)ms->GetMemoryHigh(maxStringSize, "Localisation strings buffer");
+    stringsBuffer = (char *)ms->GetMemoryHigh((size_t)maxStringSize, "Localisation strings buffer");
 
     // Load file 0's table into the buffer, then allocate the order table from its record count.
     SetFileExtension(0);
@@ -131,7 +131,7 @@ void cLocalisationStringsManager::Initialise(const sDirectoryName &fname, const 
     f.Read(stringsBuffer, iStack + 4, 1);
     f.CloseFile();
     int m = cFileReader(stringsBuffer + iStack, 4).Int();
-    orderTable = (sLocOrderEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh(m * sizeof(sLocOrderEntry), "Localisation strings order lookup");
+    orderTable = (sLocOrderEntry *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)m * sizeof(sLocOrderEntry), "Localisation strings order lookup");
 }
 
 // LoadLocalisationFile(int idx, void* data, int stride)  (OG FUN_004b77b0, 0x004b77b0, 0x10f bytes;
@@ -143,7 +143,7 @@ void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int 
 {
     stride = strideArg;   // subsequent reads use the field (this->stride), as the OG does
     if (data) {
-        memcpy(stringsBuffer, data, maxStringSize);
+        memcpy(stringsBuffer, data, (size_t)maxStringSize);
     } else {
         SetFileExtension(idx);
         cFile f((char *)&name, kFileRead, 0);
@@ -153,9 +153,9 @@ void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int 
     }
 
     // The buffer holds the file as it is, from either source.
-    cFileReader head(stringsBuffer, maxStringSize);
+    cFileReader head(stringsBuffer, (size_t)maxStringSize);
     int n = head.Int();
-    head.Skip((n + 2) * 4);
+    head.Skip((size_t)((n + 2) * 4));
     stringCount = head.Int();
     char *p = stringsBuffer + head.pos; // records: `stride` bytes each, offset dword last
     loadedData = p;
@@ -169,7 +169,7 @@ void cLocalisationStringsManager::LoadLocalisationFile(int idx, void *data, int 
         p += 4;
     }
     stringsBase = ObjectAt<unsigned short>(p);
-    ConvertFileShorts(p, (stringsBuffer + maxStringSize - p) / 2);
+    ConvertFileShorts(p, (size_t)((stringsBuffer + maxStringSize - p) / 2));
     SetUpOrderLookupTable();
 }
 

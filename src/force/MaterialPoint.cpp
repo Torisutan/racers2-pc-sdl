@@ -178,9 +178,9 @@ inline void SetDiagonal(Matrix &matrix, float value)
     for (unsigned int row = 0; row < 3; row++)
         for (unsigned int column = 0; column < 3; column++)
             if (row == column)
-                matrix.Set(row, column, value);
+                matrix.Set((int)row, (int)column, value);
             else
-                matrix.Set(row, column, 0.0f);
+                matrix.Set((int)row, (int)column, 0.0f);
 }
 
 // PC 0x004ce300, PS2 0x00214210 -- how the point answers an impulse: the body's inverse inertia seen from the

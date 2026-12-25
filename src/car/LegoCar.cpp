@@ -92,8 +92,8 @@ int cLegoCar::UpdateObject(float dt)
     if (flags_214 & 1)
         flags_214 |= 8;
     else
-        flags_214 &= ~8;
-    flags_214 &= ~3;
+        flags_214 &= ~8u;
+    flags_214 &= ~3u;
 
     int changed = 0;
     if (f_224 >= 4.0f || racer->m_racerControl != 2 || !gTheGameManager.m_raceMgr)
@@ -183,7 +183,7 @@ int cLegoCar::UpdateObject(float dt)
                 power += rage * 2.0f;
                 flags_214 |= 4;
             } else {
-                flags_214 &= ~4;
+                flags_214 &= ~4u;
             }
             limit *= power;
             float change = power * driveScale * drive * limit;
@@ -249,7 +249,7 @@ int cLegoCar::UpdateObject(float dt)
         SetFeedback(speed);
         if ((racer->m_flags & 4) && m_groundedWheels != 0 && racer->m_surfaceFX.m_surfaceId != 100) {
             racer->m_magnaTrack.Reset();
-            racer->m_flags &= ~4;
+            racer->m_flags &= ~4u;
         }
     }
     return changed;
@@ -1078,7 +1078,7 @@ cCarShellManager::~cCarShellManager()
 void cCarShellManager::SetBricks(cLegoCarBrick **bricks, int count)
 {
     m_numObjects = count + 1;
-    m_objects = new cCollisionObject *[count + 1];
+    m_objects = new cCollisionObject *[(size_t)(count + 1)];
     // The trailing slot holds the car's own collision object, not a brick's.
     m_objects[count] = m_shellObj;
 
@@ -1533,9 +1533,9 @@ void cLegoCar::ManageTextureAnimation(int on, cRenderObject *obj)
 // because retail copies the volume through the FPU (0x004457a6), as it does with an inline's float parameter.
 static inline unsigned int StartTimedCollSFX(unsigned int lastFrame, int id, Vector *at, float volume)
 {
-    if (cAtomPhysics::UniqueFrameID - lastFrame > 3) {
+    if ((unsigned int)cAtomPhysics::UniqueFrameID - lastFrame > 3) {
         gTheGameManager.m_collisionSfxMgr->StartCollSFX(id, at, volume);
-        lastFrame = cAtomPhysics::UniqueFrameID;
+        lastFrame = (unsigned int)cAtomPhysics::UniqueFrameID;
     }
     return lastFrame;
 }
@@ -1568,7 +1568,7 @@ void cLegoCar::SetFeedback(float speed)
         if (f_2c4 > 0.0f) {
             driver->m_feedback.ApplyImpact(f_2c4);
             if (i_2cc != 0) {
-                i_290 = StartTimedCollSFX(i_290, i_2cc, &pos, f_2c8);
+                i_290 = (int)StartTimedCollSFX((unsigned int)i_290, i_2cc, &pos, f_2c8);
                 i_2cc = 0;
             }
         }
@@ -2157,7 +2157,7 @@ void cLegoCar::InitialiseObject()
     for (unsigned int i = 0; i < 4; i++) {
         cLegoWheel *wheel = wheels[i];
         Vector offset;
-        kindDescriptor->GetWheelOffset(i, offset);
+        kindDescriptor->GetWheelOffset((int)i, offset);
 
         Vector mount;
         switch (i) {

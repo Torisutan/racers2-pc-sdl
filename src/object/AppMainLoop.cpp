@@ -80,7 +80,7 @@ void AppMainLoop()
     }
 
     sTimeBarHandle *hSound = TimeBar_Start(String24("Update Sound Time"));
-    cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem(s_loopTimer.m_f4);
+    cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem((int)s_loopTimer.m_f4);
     TimeBar_Stop(hSound);
 
     g_pauseMode.UpdatePauseMode();

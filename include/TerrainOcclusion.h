@@ -67,9 +67,9 @@ struct sOcclusionLevelInfo {
     }
     void SetState(int x, int z, int state)
     {
-        unsigned int cell = x + (z << m_rowShift);
+        unsigned int cell = (unsigned int)(x + (z << m_rowShift));
         unsigned char *p = &states[cell >> 2];
-        int shift = (cell & 3) << 1;
+        int shift = (int)((cell & 3) << 1);
         *p = (unsigned char)((*p & ~(3 << shift)) | (state & 3) << shift);
     }
 };
@@ -130,7 +130,7 @@ struct cOcclusionDeterminer {
     // LR2.MAP GetGridInfo__20cOcclusionDeterminerFiii (multidef = in-class; PS2 copy 0x0030d360, PC inlines it).
     cOcclusionGridInfo *GetGridInfo(int level, int x, int z)
     {
-        return &grids[level][x + (z << (m_rowShift - level))];
+        return &grids[level][x + (z << (m_rowShift - (unsigned int)level))];
     }
     void SetupGridInformation(struct cTerrain2 &terrain);   // 0x004d3590 (PS2 0x0030cec0)
     // Point the determiner at the camera being made current. Named by the PS2 twin of cCamera::Use

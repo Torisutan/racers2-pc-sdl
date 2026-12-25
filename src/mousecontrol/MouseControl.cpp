@@ -152,7 +152,7 @@ void cMouseControl::Update(const cControlData &data)
         SetCursorPosition(pos);
 
         unsigned oldButtons = m_buttons;
-        m_buttons = (data.m_buttons[0] << 8) | data.m_buttons[1];
+        m_buttons = (unsigned int)((data.m_buttons[0] << 8) | data.m_buttons[1]);
         m_buttonsPressed = ~oldButtons & m_buttons;
     }
 }

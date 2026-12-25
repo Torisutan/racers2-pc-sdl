@@ -279,7 +279,7 @@ void cLegoCheatDetector::ActivateCheat(eLegoCheats cheat)
         case 13:
             if (cheat != 11 || CmdLine_HasArg("fol")) {   // 0x0053ecc8
                 if (activeCheats & (1 << cheat))
-                    activeCheats &= ~(1 << cheat);
+                    activeCheats &= ~(1u << cheat);
                 else
                     activeCheats |= 1 << cheat;
                 changed = 1;
