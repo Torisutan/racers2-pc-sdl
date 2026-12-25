@@ -251,15 +251,9 @@ set(LR2_SOURCES
     src/render/VertexBuffers.cpp
     src/render/AVIVideoFile.cpp
     src/render/TerrainRendering.cpp
-    src/sound/SoundWindow.cpp
-    src/sound/StreamingSFX.cpp
-    src/sound/CdMusic.cpp
-    src/sound/SoundOutput3D.cpp
-    src/sound/SoundOutputStereo.cpp
-    src/sound/SoundOutputBasic.cpp
+    src/sound/MixerMusic.cpp
+    src/sound/SoundOutputMixer.cpp
     src/sound/SoundEngineExternal.cpp
-    src/sound/StreamingMusic.cpp
-    src/sound/CommentaryStream.cpp
     src/network/NetworkMessages.cpp
     src/splines/SplineDefaults.cpp
     src/collision/ScInterfaceImplementation.cpp
@@ -293,7 +287,6 @@ set(LR2_SOURCES
     src/watercourse/WaterCourses.cpp
     src/spotlightlinker/SpotLightLinker.cpp
     src/viz/VisualizationObjectsInternal.cpp
-    src/sound/SoundHelpers.cpp
     src/collision/ScVisualisation.cpp
     src/collision/ScOBBox.cpp
     src/partitioner/scPartitionerList.cpp
@@ -310,15 +303,12 @@ set(LR2_SOURCES
     src/unknown/tu_00487860.cpp
 )
 
-# Without DirectX these files stay out; sounds and music go to the mixer, the network then has a version that does nothing, in the same place of the list.
+# Without DirectX these files stay out; the network then has a version that does nothing, in the same place of the list.
 if(NOT LR2_DIRECTX)
-    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/CdMusic\\.cpp$" "src/sound/MixerMusic.cpp")
-    list(TRANSFORM LR2_SOURCES REPLACE "^src/sound/SoundOutputStereo\\.cpp$" "src/sound/SoundOutputMixer.cpp")
     list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
     list(REMOVE_ITEM LR2_SOURCES
         src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
         src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp src/render/OverlayRenderer.cpp
         src/render/ScreenshotDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp
-        src/sound/StreamingSFX.cpp src/sound/SoundOutput3D.cpp src/sound/SoundOutputBasic.cpp src/sound/StreamingMusic.cpp src/sound/CommentaryStream.cpp
-        src/sound/SoundHelpers.cpp src/network/NetworkMessages.cpp)
+        src/network/NetworkMessages.cpp)
 endif()

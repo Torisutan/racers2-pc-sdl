@@ -21,8 +21,7 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture yet. Needed: a C++17 compiler, CMake, Ninja, SDL3
-and libvorbis.
+On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture yet. Needed: a C++17 compiler, CMake, Ninja and SDL3.
 
 ```
 cmake --preset linux-x64
@@ -53,10 +52,10 @@ Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERG
 
 Early. There are no releases yet.
 
-- Demo races run on 32-bit Windows, still with the original's DirectX 8 renderer, sound and input. Driving oneself, the builders and
+- Demo races run on 32-bit Windows, still with the original's DirectX 8 renderer. Driving oneself, the builders and
   saving have not been tested yet.
 - Movies are skipped (the original played them with DirectShow).
-- Window, main loop, time, threads, files, settings and the input (not yet on 32-bit Windows) are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
+- Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
 - 64-bit and Linux: the game logic is done. Input, sound and music work there as well. In progress: movies. After that an OpenGL 3.3 renderer and new network code. Other
   systems (macOS, aarch64, Wii, PSP) come last. Details: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -79,4 +78,4 @@ One branch for each feature, finished there, then a pull request into `main`: [C
   the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step
 - A race with a human driver: `racers2 /renderer none /demo 0 /drive /racers 6 /seed 5 /fast 10 /keys tools/racekeys.txt /statehash a.txt /steps 1000`
   presses the keys in the file at the given steps
-- The sound of a race: `/soundfile a.wav` added to such a line writes it into a file, the same on every system (not in the build with DirectX)
+- The sound of a race: `/soundfile a.wav` added to such a line writes it into a file, the same on every system

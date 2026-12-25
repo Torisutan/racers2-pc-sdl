@@ -66,15 +66,6 @@ struct cSoundInterface {
     virtual void ListenerPause(void *listener, int pause) = 0;               // slot 30 (+0x78)
     virtual void ListenerReverb(void *listener, int reverb) = 0;             // slot 31 (+0x7c)
     virtual void ListenerVol(void *listener, float left, float right) = 0;   // slot 32 (+0x80)
-    virtual void StreamingSFXInit(char *name, int a, int b) = 0;             // slot 33 (+0x84)
-    virtual void StreamingSFXVol(float vol) = 0;                             // slot 34 (+0x88)
-    virtual void StreamingSFXPlay(int a, int b) = 0;                         // slot 35 (+0x8c)
-    virtual void StreamingSFXStop(int a) = 0;                                // slot 36 (+0x90)
-    virtual void StreamingSFXShutDown() = 0;                                 // slot 37 (+0x94)
-    virtual void StreamingSFXMainLoop() {}                                   // slot 38 (+0x98)
-    virtual void MediaStreamInit(void *p) = 0;                               // slot 39 (+0x9c)
-    virtual void MediaStreamShutdown() = 0;                                  // slot 40 (+0xa0)
-    virtual void MediaStreamSample(unsigned char *buf, int a, int b) = 0;    // slot 41 (+0xa4)
 
     static cSoundInterface *GetSoundSystem(int quality);   // FUN_004af2f0 (PS2 0x002cdf70) — singleton getter
     static int GetReverbType();                            // 0x0043dcd0 (PS2 0x356fb0) — impl in cReverbArea.cpp

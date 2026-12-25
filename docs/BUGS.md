@@ -14,7 +14,7 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   whenever the lock was taken. All of it is under the lock now, which waits instead of giving up.
 
 - **Every sound begins with a tiny click and ends too early.** `ParseAiff` (0x00502d10) takes the 8 bytes in front of the samples for
-  samples and leaves out the last 8. Fixed where the port's own mixer plays the sounds, so not yet in 32-bit Windows.
+  samples and leaves out the last 8. The port's own reader (`src/sound/SoundFile.cpp`) does not.
 
 - **`/highqualitysound` and `/lowqualitysound` do nothing**: `GameMain` sets the quality, and `cGameManager::InitialiseGameData` replaces
   it with the setting of a new game ("stereo") before the first picture. They now count wherever the setting is applied

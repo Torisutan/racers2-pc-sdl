@@ -1,5 +1,5 @@
-// SoundOutputMixer.cpp -- the outputs "basic", "stereo" and "3D" on the port's own mixer, for builds without DirectSound. Port only.
-// Volumes and places are calculated as in SoundOutputBasic.cpp, SoundOutputStereo.cpp and SoundOutput3D.cpp.
+// SoundOutputMixer.cpp -- the outputs "basic", "stereo" and "3D" on the port's own mixer. Port only. Volumes and places are calculated as
+// the original does for DirectSound (basic 0x004f0720, stereo 0x004f0170, 3D 0x004ef910).
 #include "SoundEngine.h"
 #include "CmdLine.h"
 #include "DustPuffs.h"          // Fatal
@@ -97,7 +97,7 @@ cSoundOutputMixer::cSoundOutputMixer(cSoundInterface::SoundQuality quality) : m_
 {
     m_status = 0;
     m_mixer.SetMusic(&gMusicPlayer);
-    Initialise(0);
+    Initialise();
 }
 
 cSoundOutputMixer::~cSoundOutputMixer()
@@ -105,7 +105,7 @@ cSoundOutputMixer::~cSoundOutputMixer()
     Release();
 }
 
-void cSoundOutputMixer::Initialise(cSoundWindow /*window*/)
+void cSoundOutputMixer::Initialise()
 {
     cSoundOutputMixer::UpdateListener();
     m_status = GetSoundFile() != 0 || PlatformStartSound(FillOutput, this, cSoundMixer::FREQUENCY, cSoundMixer::CHANNELS);

@@ -13,7 +13,7 @@ static const double HALF_PI_LOW = 2242054355.0 / 4294967296.0 / 8589934592.0;   
 static const double HALF_PI = 1.57079632679489661923;
 static const double HALF_PI_REST = 6.12323399573676603587e-17;
 
-static double SinSeries(double r)        // |r| <= pi / 4
+static double LR2_SSE SinSeries(double r)        // |r| <= pi / 4
 {
     if (r == 0.0)
         return r;                            // keeps the sign
@@ -23,7 +23,7 @@ static double SinSeries(double r)        // |r| <= pi / 4
     return r + r * sum;
 }
 
-static double CosSeries(double r)
+static double LR2_SSE CosSeries(double r)
 {
     double r2 = r * r, sum = 0.0;
     for (int n = 20; n >= 2; n -= 2)
@@ -32,7 +32,7 @@ static double CosSeries(double r)
 }
 
 // x without its multiples of half pi; `quarter` says how many there were, 0 to 3.
-static double Reduce(double x, int &quarter)
+static double LR2_SSE Reduce(double x, int &quarter)
 {
     if (!(fabs(x) < 1099511627776.0))        // 2^40: no angle of the game. Not a number stays so.
         x = fmod(x, 4.0 * HALF_PI);
@@ -47,34 +47,34 @@ static double Reduce(double x, int &quarter)
     return x;
 }
 
-static double SinOfQuarter(double r, int quarter)
+static double LR2_SSE SinOfQuarter(double r, int quarter)
 {
     double value = quarter & 1 ? CosSeries(r) : SinSeries(r);
     return quarter & 2 ? -value : value;
 }
 
-double Sin(double x)
+double LR2_SSE Sin(double x)
 {
     int quarter;
     double r = Reduce(x, quarter);
     return SinOfQuarter(r, quarter);
 }
 
-double Cos(double x)
+double LR2_SSE Cos(double x)
 {
     int quarter;
     double r = Reduce(x, quarter);
     return SinOfQuarter(r, quarter + 1);
 }
 
-double Tan(double x)
+double LR2_SSE Tan(double x)
 {
     int quarter;
     double r = Reduce(x, quarter);
     return SinOfQuarter(r, quarter) / SinOfQuarter(r, quarter + 1);
 }
 
-static double AtanUpTo1(double x)        // 0 <= x <= 1
+static double LR2_SSE AtanUpTo1(double x)        // 0 <= x <= 1
 {
     static const double eighths[9] = {   // atan(i / 8)
         0.0, 0.12435499454676143503, 0.24497866312686415417, 0.35877067027057222040, 0.46364760900080611621,
@@ -90,7 +90,7 @@ static double AtanUpTo1(double x)        // 0 <= x <= 1
 }
 
 // The angle of a point with x and y >= 0.
-static double Angle(double y, double x)
+static double LR2_SSE Angle(double y, double x)
 {
     if (y == 0.0)
         return 0.0;
@@ -101,7 +101,7 @@ static double Angle(double y, double x)
     return HALF_PI - (AtanUpTo1(x / y) - HALF_PI_REST);
 }
 
-double Atan(double x)
+double LR2_SSE Atan(double x)
 {
     if (x != x || x == 0.0)
         return x;
@@ -109,7 +109,7 @@ double Atan(double x)
     return x < 0.0 ? -angle : angle;
 }
 
-double Atan2(double y, double x)
+double LR2_SSE Atan2(double y, double x)
 {
     if (x != x || y != y)
         return x + y;
@@ -119,7 +119,7 @@ double Atan2(double y, double x)
     return signbit(y) ? -angle : angle;
 }
 
-float Acos(float x)
+float LR2_SSE Acos(float x)
 {
     float sum = 1.0f + x, difference = 1.0f - x;
     float product = sum * difference;
@@ -131,7 +131,7 @@ static const double LOG10_2 = 0.301029995663981195214;
 static const double LOG10_E = 0.434294481903251827651;
 static const double LOG2_10 = 3.32192809488736234787;
 
-double Log10(double x)
+double LR2_SSE Log10(double x)
 {
     int exponent;
     double part = frexp(x, &exponent);              // 0.5 to 1, exact
@@ -146,7 +146,7 @@ double Log10(double x)
     return exponent * LOG10_2 + 2.0 * s * sum * LOG10_E;
 }
 
-double Exp10(double x)
+double LR2_SSE Exp10(double x)
 {
     const double twos = x * LOG2_10;
     const double whole = floor(twos + 0.5);
