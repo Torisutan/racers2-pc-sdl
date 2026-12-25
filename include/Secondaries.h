@@ -78,7 +78,7 @@ struct cSecondaryManager : cObject {
     // the same offsets minus the ABI delta. FIELD NAMES ARE REPO-LOCAL (the PS2 ELF carries no member
     // names) -- they describe the observed use. `_padNN` = a gap NO function of this TU touches.
     // +0x00..+0x57 = the cObject base (vptr 0x005304e0 @+0)
-    int  m_state;               // +0x58 manager state (0 idle,1 CD check,2 menu,3 load,4 save,5 memcard,6 charbld,7 carbld,9 race)
+    int  m_state;               // +0x58 manager state (0 idle,1 unused (was the CD check),2 menu,3 load,4 save,5 memcard,6 charbld,7 carbld,9 race)
     int  m_stateStarted;         // +0x5c =1 on entering load/save/memcard state
     int  m_pendingMenu;          // +0x60 Begin() clears it when it is -1
     int  m_frontEndLoaded;       // +0x64 !=0: front end up (StartTheRace -> FinishFrontEnd), 0: SetNewLanguage always reloads
@@ -119,8 +119,6 @@ struct cSecondaryManager : cObject {
     sScreenResStore m_screenReses[50];   // +0x264 FindAndStoreAvailableScreenReses table
     int  m_numScreenReses;       // +0x4bc its count (cap 50); cMenuManager::CreateMenu case 0x0a reads it
                                  //        as the slider's entry count (<= 1 skips the slider)
-    int  m_cdMessageShown;       // +0x4c0 set while DoCDCheck asks for the disc [inferred name]
-    struct cTextString *m_cdText[2];   // +0x4c4 the two lines it shows (0x0042add6, 0x0042adec) [inferred name]
     int  m_keyboardLayout;       // +0x4cc column of the key label table, set by FindKeyboardLayoutType [name inferred]
     void *m_languageBlock;       // +0x4d0 allocated localisation block
     int   m_languageStrings[9];  // +0x4d4 per-language string handles (end = 0x4f8 = GetObjectSize)
@@ -147,13 +145,7 @@ struct cSecondaryManager : cObject {
     void SetUpStuffAfterLoadingGameData();                     // 0x00429580 (PS2 0x002a5ba0)
     void LoadLanguageStrings();                                // 0x0042a550 (PS2 0x002a7220)
     void DestroyLanguageStrings();                             // 0x0042a660 (clear the +0x4d4 table, free +0x4d0)
-    void LoadStuffNeededForCDCheck();                          // 0x0042a6f0 (PS2 0x2a7430)
     void Begin();                                              // 0x004279b0 (PS2 0x2a1ef0)
-    int  DoCDCheck(int showMessage);                           // 0x0042ac90 (PS2 0x2a7a60)
-    // 0x0042af30 -- the oracle name is verbatim, not a joke of ours. PS2 stubs it at 8 bytes; the PC
-    // build carries the real check (GetDriveTypeA == DRIVE_CDROM -> RequestExitGame). Static: the body
-    // never touches `this` and ends in a bare `ret`.
-    static int CheckGameIsNotRunningStraightOffCDCosThatWouldBeVeryNaughtyAccordingToLego();
     void RestartMenu();                                         // 0x00427df0 (PS2 0x2a2520)
     void StartTheRace(int a);                                  // 0x0042a770 (PS2 0x2a74f0)
     void StartFrontEnd(int world);                             // 0x004297d0 (PS2 0x2a5f20) world -1 = the menus
@@ -161,7 +153,6 @@ struct cSecondaryManager : cObject {
     // `cSecMgrV` view was redundant with this spine, not additive.
     void SetRaceData();                                        // 0x00428650 [declared-only]
     void FinishFrontEnd(int a);                                // 0x0042a380 [declared-only]
-    void DestroyStuffNeededForCDCheck();                       // 0x0042a740 (PS2 0x2a74b0)
     void ReturnCamera3D(cCamera *&out, int slot);             // 0x00429130
     void ReturnDirectionalLight(cDirectionalLight *&out, int slot);  // 0x00429320
     void ReturnAmbientLight(cAmbientLight *&out, int flag);    // 0x00429280

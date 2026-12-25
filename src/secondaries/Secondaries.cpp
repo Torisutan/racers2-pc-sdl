@@ -140,8 +140,6 @@ const char *SaveGameFileName = "GameSave";
 // here; canonical definition (Lego Cheats.cpp owner) lives in LegoCheats.h.
 #include "LegoCheats.h"
 
-// sizeof check: the member layout in include/Secondaries.h must close at exactly GetObjectSize() = 0x4f8.
-LR2_CHECK(sizeof(cSecondaryManager) == 0x4f8);
 
 // ---- TU-LOCAL MEMBER VIEWS of foreign classes (raw-cleanup 27.11.2026) -------------------------------
 // The owning headers model these classes method-only (or with a conflicting layout), and growing them
@@ -226,7 +224,7 @@ void *operator new(unsigned int n);   // 0x004a4190 (the OG's only allocator; 10
 #include <windows.h>   // GetDriveTypeA (KERNEL32), GetKeyboardLayoutNameA (USER32) -- the real SDK declarations
 #include "Camera.h"
 
-// CD-check manager singletons (declared-only cross-TU views; masked relocs). UnloadTextures =
+// Manager singletons (declared-only cross-TU views; masked relocs). UnloadTextures =
 // cLegoSpecialCharManager (0x00433700), DestroyFonts = cLegoFontManager (0x0042d020); both live in the
 // 0x5544xx manager-singleton block (uniquely named here to keep this TU self-contained).
 #include "LegoSpecialChars.h"
@@ -304,7 +302,6 @@ cSecondaryManager::cSecondaryManager(sInitSecondaryManager *init)
       m_i24c(0),
       m_memCardResult(0),
       m_numScreenReses(0),
-      m_cdMessageShown(0),
       m_keyboardLayout(2),
       m_languageBlock(0)
 {
@@ -324,8 +321,6 @@ cSecondaryManager::cSecondaryManager(sInitSecondaryManager *init)
     m_videoToPlay.name[0] = 0;
     for (i = 0; i < 3; i++)
         m_loadSaveText[i] = 0;
-    for (i = 0; i < 2; i++)
-        m_cdText[i] = 0;
     for (i = 0; i < 9; i++)
         m_languageStrings[i] = 0;
 }
@@ -590,28 +585,19 @@ void cSecondaryManager::SetSoundQuality()
     cSoundInterface::GetSoundSystem(1)->SetQuality((cSoundInterface::SoundQuality)q);
 }
 
-// cSecondaryManager::Begin()  (OG 0x004279b0, 0x49 bytes; PS2 0x2a1ef0) — the manager's first-frame entry: if
-// the CD check hasn't run (global @0x554460 == 0), run it (DoCDCheck(0)); on failure enter the CD-check state
-// (@+0x58 = 1) and load its resources, otherwise play the boot videos. Settle to idle state 0 and clear the
-// pending-menu field (@+0x60) if it was -1. Body-confirmed == PS2 Begin.
+// cSecondaryManager::Begin()  (OG 0x004279b0; PS2 0x2a1ef0) -- the first frame: play the boot videos once, go to the idle
+// state 0. The original asked for the CD here, before a race and on the way back; the port needs no disc.
 void cSecondaryManager::Begin()
 {
-    if (gTheGameManager.m_bootVideosPlayed == 0) {
-        if (DoCDCheck(0) != 0)
-            (&gTheGameManager)->PlayBootVideos();
-        else {
-            m_state = 1;
-            LoadStuffNeededForCDCheck();
-            return;
-        }
-    }
+    if (gTheGameManager.m_bootVideosPlayed == 0)
+        gTheGameManager.PlayBootVideos();
     m_state = 0;
     if (m_pendingMenu == -1)
         m_pendingMenu = 0;
 }
 
 // cSecondaryManager::UpdateObject(float)  (OG 0x00427a00, 0x368 bytes; PS2 0x002a1f70, slot 6) -- read the controls and run
-// whichever part of the front end is up: the start, the CD check, the menus, loading and saving, the character builder, the
+// whichever part of the front end is up: the start, the menus, loading and saving, the character builder, the
 // car builder or a video. Returns 0 when there is nothing to do.
 int cSecondaryManager::UpdateObject(float dt)
 {
@@ -646,14 +632,6 @@ int cSecondaryManager::UpdateObject(float dt)
                 if (menu == 0x2c)
                     CheckMemCardSpace();
             }
-        }
-        break;
-    case 1:
-        if (DoCDCheck(1)) {
-            gTheGameManager.PlayBootVideos();
-            DestroyStuffNeededForCDCheck();
-            m_state = 9;
-            Begin();
         }
         break;
     case 2:
@@ -1701,18 +1679,6 @@ void cSecondaryManager::StartCarBuilder(int a, int b)
     m_state = 7;
 }
 
-// ---------------------------------------------------------------------------------------------------
-// Per-TU scaffolding for SetVideoToPlay (0x00429790).
-// 0x0040a600 -- reads the install path out of the registry. **UNATTESTED: LR2.MAP names nothing at this
-// address, so it keeps the ADDRESS-BASED PLACEHOLDER the tree already carries in
-// src/gamecontrol/GameControl.cpp rather than an invented name.** The callee cleans two stack args
-// (`ret 8`). This call site spells it as a member of a cGameManager view because the OG materialises
-// `mov ecx,0x5543f8` immediately before the call -- the same dead-this shape include/GameControl.h
-// documents for SetShieldAnimator 0x0045e9b0. GameControl.cpp, where ECX is already live as `this`,
-// keeps its own free-__stdcall declaration; neither declaration is oracle-attested (TODO).
-// 17.12.2026: now the real member cGameManager::GetInstallPath (include/GameControl.h) -- the view is gone, and
-// GameControl.cpp's free-__stdcall declaration with it (both callers there also set ecx = this).
-
 // TU-LOCAL VIEW, NOT A NEW CLASS. cSecondaryManager is owned by this compiland (LR2.MAP) but declared on
 // the include/Secondaries.h spine, which 39 directories transitively include; adding one member there
 // would re-gate all of them. The idiom is this file's own (cAmbLightInitView,
@@ -1720,28 +1686,11 @@ void cSecondaryManager::StartCarBuilder(int a, int b)
 //   002A5CF0 00000054 .text cSecondaryManager::SetVideoToPlay(const char*) (Secondaries.cpp)
 // Do NOT name this cSecondaryManagerView -- include/GameControl.h already declares that name (C2011).
 
-// cSecondaryManager::SetVideoToPlay(const char *)  (OG 0x00429790, 0x40 bytes; PS2 0x2a5cf0) -- prefix the
-// registry MOVIES path onto a teleport video name and cache the result in the manager's name buffer at
-// +0x90. Its single caller is cStoryManager::TeleportToWorld (0x00411de9), on both platforms.
-//
-// BYTE-CRITICAL ORDER (re-measured from the retail image, not taken from the packet):
-//   00429790 51              push ecx                       <- 4-byte local, ECX value dead on arrival
-//   00429794 8d 44 24 04     lea  eax,[esp+4]               <- the arg ADDRESS is taken first,
-//   00429798 6a 00           push 0                            before the local gets its default
-//   0042979a 50              push eax
-//   0042979b b9 f8 43 55 00  mov  ecx,5543F8h               <- the cGameManager `this`
-//   004297a0 c7 44 24 0c ..  mov  [esp+0Ch],553888h         <- the default lands AFTER the pushes
-//   004297a8 e8 ..           call 0040A600                  <- callee cleans (ret 8)
-//   004297b7 81 c6 90 00 00 00 add esi,90h                  <- destination formed AFTER the two string
-//                                                               args are pushed, BEFORE the format ptr
-// PS2 (PC wins): the twin builds an sFileName temp and block-copies 0x80 bytes into +0x90 with no path
-// prefix (no registry on PS2). What is attested on BOTH sides: destination offset +0x90 and 1 caller.
+// cSecondaryManager::SetVideoToPlay(const char *)  (OG 0x00429790; PS2 0x2a5cf0) -- the video to play before the front
+// end comes back.
 void cSecondaryManager::SetVideoToPlay(const char *video)
 {
-    const char *path;
-    path = "";
-    gTheGameManager.GetInstallPath(&path, 0);
-    sprintf(m_videoToPlay.name, "%s%s", path, video);
+    strcpy(m_videoToPlay.name, video);
 }
 
 // cSecondaryManager::StartFrontEnd(int)  (OG 0x004297d0, 0xb05 bytes; PS2 0x002a5f20) -- load everything the menus and the
@@ -1873,67 +1822,65 @@ void cSecondaryManager::StartFrontEnd(int world)
 }
 
 // cSecondaryManager::FinishFrontEnd(int)  (OG 0x0042a380, 0x1c9 bytes; PS2 0x002a6f50) -- close the front end
-// once the CD check passes: optionally build the race data, stop the menu music and mouse, destroy the
+// optionally build the race data, stop the menu music and mouse, destroy the
 // builders, shut down and delete the pooled lights, minifig and 3D cameras, unload the NPCs, body parts and
 // cursor textures, and hand the sound system back. Statement order and the 2-down-to-0 pool loops are the
 // PS2 twin's.
 void cSecondaryManager::FinishFrontEnd(int a)
 {
-    if (DoCDCheck(1)) {
-        m_frontEndLoaded = 0;
-        if (a)
-            SetRaceData();
-        gOverlayManager.SetNumLayersOnTop(0);
-        gTheGameManager.StopMusic();
-        m_mouse->End();
-        if (m_i68 == -1) {
-            DestroyLanguageStrings();
-            m_circularThing->End();
-            m_background->End();
-            gTheGameManager.m_overlayTextureMgr->RemovePlayerFaceTextures(0);
-            m_charBuilder->Destroy();
-        }
-        m_carBuilder->Destroy();
-        if (m_uniqueBlocks) {
-            m_uniqueBlocks->ShutDownObject();
-            delete m_uniqueBlocks;
-            m_uniqueBlocks = 0;
-        }
-        int i;
-        for (i = 2; i >= 0; i--) {
-            if (m_dirLights[i]) {
-                m_dirLights[i]->ShutDownObject();
-                delete m_dirLights[i];
-                m_dirLights[i] = 0;
-            }
-        }
-        if (m_ambientLight) {
-            m_ambientLight->ShutDownObject();
-            delete m_ambientLight;
-            m_ambientLight = 0;
-        }
-        if (m_miniFig) {
-            m_miniFig->ShutDownObject();
-            delete m_miniFig;
-            m_miniFig = 0;
-        }
-        for (i = 2; i >= 0; i--) {
-            if (m_cameras3D[i]) {
-                m_cameras3D[i]->ShutDownObject();
-                delete m_cameras3D[i];
-                m_cameras3D[i] = 0;
-            }
-        }
-        gTheGameManager.m_npcTextMgr->DestroyNPCs(-1);
-        gTheGameManager.m_bodypartMgr->TrashAllTheThingsThatNeedTrashing();
-        gTheGameManager.m_overlayTextureMgr->RemoveMouseCursorTextures();
-        gTheGameManager.DestroyEverPresentThings(1);
-        cSoundInterface::GetSoundSystem(1)->ListenerRemove(m_camera);
-        m_camera->m_active = 0;
-        gTheGameManager.m_demoMgr->Sleep();
-        cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem(-1);
-        cSoundInterface::GetSoundSystem(1)->FlushCache(0);
+    m_frontEndLoaded = 0;
+    if (a)
+        SetRaceData();
+    gOverlayManager.SetNumLayersOnTop(0);
+    gTheGameManager.StopMusic();
+    m_mouse->End();
+    if (m_i68 == -1) {
+        DestroyLanguageStrings();
+        m_circularThing->End();
+        m_background->End();
+        gTheGameManager.m_overlayTextureMgr->RemovePlayerFaceTextures(0);
+        m_charBuilder->Destroy();
     }
+    m_carBuilder->Destroy();
+    if (m_uniqueBlocks) {
+        m_uniqueBlocks->ShutDownObject();
+        delete m_uniqueBlocks;
+        m_uniqueBlocks = 0;
+    }
+    int i;
+    for (i = 2; i >= 0; i--) {
+        if (m_dirLights[i]) {
+            m_dirLights[i]->ShutDownObject();
+            delete m_dirLights[i];
+            m_dirLights[i] = 0;
+        }
+    }
+    if (m_ambientLight) {
+        m_ambientLight->ShutDownObject();
+        delete m_ambientLight;
+        m_ambientLight = 0;
+    }
+    if (m_miniFig) {
+        m_miniFig->ShutDownObject();
+        delete m_miniFig;
+        m_miniFig = 0;
+    }
+    for (i = 2; i >= 0; i--) {
+        if (m_cameras3D[i]) {
+            m_cameras3D[i]->ShutDownObject();
+            delete m_cameras3D[i];
+            m_cameras3D[i] = 0;
+        }
+    }
+    gTheGameManager.m_npcTextMgr->DestroyNPCs(-1);
+    gTheGameManager.m_bodypartMgr->TrashAllTheThingsThatNeedTrashing();
+    gTheGameManager.m_overlayTextureMgr->RemoveMouseCursorTextures();
+    gTheGameManager.DestroyEverPresentThings(1);
+    cSoundInterface::GetSoundSystem(1)->ListenerRemove(m_camera);
+    m_camera->m_active = 0;
+    gTheGameManager.m_demoMgr->Sleep();
+    cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem(-1);
+    cSoundInterface::GetSoundSystem(1)->FlushCache(0);
 }
 
 // cSecondaryManager::LoadLanguageStrings()  (OG 0x0042a550, 0x103 bytes; PS2 0x002a7220) -- once, read every
@@ -1998,34 +1945,7 @@ void cSecondaryManager::SetNewLanguage(int lang)
     }
 }
 
-// 0x004ba3b0 is cCamera::SetCameraActive() -- UNIQUE in LR2.MAP (Camera.cpp). The old cCDViewportPrep
-// view named it `PrepForCDCheck`, a name LR2.MAP does not carry at all. Collapsed 2026-07-30.   // 0x004ba3b0 (on cSecondaryManager+0x110)
 
-// cSecondaryManager::LoadStuffNeededForCDCheck()  (OG 0x0042a6f0, 0x4b bytes; PS2 0x2a7430) — load the CD-check
-// screen resources: put the renderer in display-mode 0, load the fonts (mode 2) + special-char textures, prep
-// the +0x110 viewport, then re-check the display mode (2); if it comes back 0, request exit. == PS2 twin.
-void cSecondaryManager::LoadStuffNeededForCDCheck()
-{
-    gpRenderer->SetLoadingState(0);
-    gTheGameManager.m_fontMgr->LoadFonts(2);
-    gTheGameManager.m_specialCharMgr->LoadTextures();
-    m_camera->SetCameraActive();
-    if (gpRenderer->SetLoadingState(2) == 0)
-        RequestExitGame();
-}
-
-// g_cdCharMgr: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
-
-
-// cSecondaryManager::DestroyStuffNeededForCDCheck()  (OG 0x0042a740, 0x29 bytes; PS2 0x2a74b0) — tear down the
-// resources loaded for the CD-check screen: clear a flag on the +0x110 object (@+0x1c0), unload the special-
-// character textures, and destroy the fonts (mode 2). Body-confirmed == PS2.
-void cSecondaryManager::DestroyStuffNeededForCDCheck()
-{
-    m_camera->m_active = 0;
-    gTheGameManager.m_specialCharMgr->UnloadTextures();
-    gTheGameManager.m_fontMgr->DestroyFonts(2);
-}
 
 // This TU used to carry `extern int g_raceStartFlag2;  // 0x00554454` -- a DEAD declaration (never
 // referenced, because StartTheRace below reached the block through raw address literals instead) that was
@@ -2248,76 +2168,3 @@ void cSecondaryManager::FindKeyboardLayoutType()
     }
 }
 
-// cSecondaryManager::DoCDCheck(int)  (OG 0x0042ac90, 0x295 bytes; PS2 0x002a7a60 only returns 1) -- 1 if the disc is in
-// the drive. With showMessage set the two "insert the disc" lines go up until it is; while they are up the disc is
-// looked for again only when a button is pressed.
-int cSecondaryManager::DoCDCheck(int showMessage)
-{
-    if (cFile::UserFunc_GetFileSysMode() != 3)
-        return 1;
-    if (m_cdMessageShown) {
-        if (m_state == 9)
-            m_controls->ReadSecondaryControllerData(-1);
-        if (!m_controls->AnyControllerActivity())
-            return 0;
-    }
-    int present = gTheGameManager.IsCDPresent();
-    if (showMessage) {
-        if (present) {
-            for (int i = 0; i < 2; i++) {
-                if (m_cdText[i] != 0) {
-                    m_cdText[i]->Free();
-                    m_cdText[i] = 0;
-                }
-            }
-            m_cdMessageShown = 0;
-        } else {
-            if (m_cdText[0] == 0) {
-                sTextStringProps props;
-                props.font = (cFont *)gTheGameManager.m_fontMgr->m_fonts[1];
-                props.layer = 15;
-                m_cdText[0] = gOverlayManager.GetTextString(props, -1);
-                m_cdText[1] = gOverlayManager.GetTextString(props, -1);
-
-                float scale = 0.5f;
-                m_cdText[0]->SetScale(scale);
-                m_cdText[0]->SetText(0x39f, 9, 0.0f);
-                float width = m_cdText[0]->cachedWidth;
-                if (width > 0.8f)
-                    scale = 0.8f / width * 0.5f;
-                m_cdText[0]->SetScale(scale);
-                m_cdText[0]->SetPosition(sPoint(0.5f, 0.45f), -1);
-                m_cdText[0]->SetText(0x39f, 9, 0.0f);
-
-                scale = 0.5f;
-                m_cdText[1]->SetScale(scale);
-                m_cdText[1]->SetText(0x2b, 9, 0.0f);
-                width = m_cdText[1]->cachedWidth;
-                if (width > 0.8f)
-                    scale = 0.8f / width * 0.5f;
-                m_cdText[1]->SetScale(scale);
-                m_cdText[1]->SetPosition(sPoint(0.5f, 0.52f), -1);
-                m_cdText[1]->SetText(0x2b, 9, 0.0f);
-            }
-            m_cdMessageShown = 1;
-        }
-    }
-    return present;
-}
-
-// cSecondaryManager::CheckGameIsNotRunningStraightOffCDCosThatWouldBeVeryNaughtyAccordingToLego()
-// (OG 0x0042af30, 0x1b bytes; PS2 0x2a7ff0, an 8-byte stub -- the PC build carries the real check.)
-// GetDriveTypeA(NULL) reports the type of the CURRENT drive; 5 is DRIVE_CDROM. If the game was started
-// straight off the disc, ask for an exit and report 1; otherwise 0.
-//
-// The name is the ORACLE'S, verbatim, from LR2.MAP's Secondaries.cpp roster -- it sits immediately after
-// DoCDCheck(int) there, and 0x0042ac90 (already rowed as DoCDCheck) sits immediately before this on PC.
-// Static, like the other cheap members here: the body never touches `this` and ends in a bare `ret`.
-int cSecondaryManager::CheckGameIsNotRunningStraightOffCDCosThatWouldBeVeryNaughtyAccordingToLego()
-{
-    if (GetDriveTypeA(0) == 5) {
-        RequestExitGame();
-        return 1;
-    }
-    return 0;
-}

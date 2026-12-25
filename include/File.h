@@ -137,6 +137,5 @@ struct cFileCat {
 };
 
 int FileExists(const char *name);   // 0x004a2300, asks the catalog
-int GetDriveKind(const char *path); // 0x004a4bc0 [inferred] 0 removable, 1 fixed, 2 network, 3 RAM disk, 4 CD, 5 none
 
 #endif // LR2_FILE_H

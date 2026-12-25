@@ -687,13 +687,6 @@ void cGameManager::ResetCameraViewports()
 // 0x00553888 -- a RUNTIME-FILLED .data name buffer, not an .rdata literal; src/brick/BrickBuilder.cpp
 // already names it. It is the path PREFIX the movie names are appended to.
 
-// 0x0040a600 -- reads the install path out of the registry (HKEY_LOCAL_MACHINE 0x80000002, subkey
-// @0x0053e474, KEY_ALL_ACCESS, and the second argument selects between two value-name strings
-// @0x0053e49c / @0x0053e4a8). **UNATTESTED: LR2.MAP names nothing at this address, so it keeps an
-// ADDRESS-BASED placeholder rather than an invented name.** __stdcall is not a guess -- the caller
-// pushes two arguments and never cleans them (callee-cleaned thiscall) (its only `add esp,4` belongs to GetSoundSystem).
-// (now cGameManager::GetInstallPath [inferred], defined at the end of this file)
-
 // 0x0049a390 -- ORACLE-ATTESTED. LR2.MAP 704-710 ("PS2 Play Movie.c") gives
 // `GetVideoPlayer__15cVideoInterfaceFv`, the local static object `VideoInterface$1644`, and the player
 // methods `PlayVideo__18cPS2VideoInterfaceFRC9sFileNamei`, `IsVideoPlaying`, `StopVideo`.
@@ -717,14 +710,12 @@ void cGameManager::ResetCameraViewports()
 // compile to one call target -- the CONSTRUCT is what is matched, not the reloc.
 void cGameManager::PlayBootVideos()
 {
-    const char *paths[4];
+    const char *paths[3];
 
     m_bootVideosPlayed = 1;
-    paths[1] = "Game Data\\Movies\\LEGO splash.mpg";
-    paths[2] = "Game Data\\Movies\\ATD splash.mpg";
-    paths[3] = "Game Data\\Movies\\LR2 splash.mpg";
-    paths[0] = "";
-    GetInstallPath(paths, 0);
+    paths[0] = "Game Data\\Movies\\LEGO splash.mpg";
+    paths[1] = "Game Data\\Movies\\ATD splash.mpg";
+    paths[2] = "Game Data\\Movies\\LR2 splash.mpg";
 
     cSoundInterface *snd = cSoundInterface::GetSoundSystem(1);
     if (snd->IsSuspended() == 0)
@@ -734,7 +725,7 @@ void cGameManager::PlayBootVideos()
     sFileName path;
     int i;
     for (i = 0; i < 3; i++) {
-        sprintf(path.name, "%s%s", paths[0], paths[i + 1]);
+        strcpy(path.name, paths[i]);
         player->PlayVideo(path, i != 0);
     }
 
@@ -745,7 +736,7 @@ void cGameManager::PlayBootVideos()
 
 
 // cGameManager::PlayMusic(eMusicType,int)  (OG 0x0040a290, 0x106 bytes; PS2 0x002bb630) -- unless "/nomusic":
-// stream "<install>game data\music\<name>" where the name is the race world's (types 1 and 4), "bonus"
+// stream "game data\music\<name>" where the name is the race world's (types 1 and 4), "bonus"
 // (type 3) or "menu"; start at track `track` when positive, then apply the music volume to both channels.
 void cGameManager::PlayMusic(int type, int track)
 {
@@ -753,9 +744,6 @@ void cGameManager::PlayMusic(int type, int track)
         return;
     cSoundInterface *snd = cSoundInterface::GetSoundSystem(1);
     sFileName file;
-    const char *path[1];
-    path[0] = "";
-    GetInstallPath(path, 0);
     const char *name;
     switch (type) {
     case 1:
@@ -775,7 +763,7 @@ void cGameManager::PlayMusic(int type, int track)
         name = "menu";
         break;
     }
-    sprintf(file.name, "%sgame data\\music\\%s", path[0], name);
+    sprintf(file.name, "game data\\music\\%s", name);
     snd->CdStopTrack();
     snd->CdSetStreamingMusic(file, 1);
     if (track > 0)
@@ -1106,7 +1094,7 @@ void cGameManager::CachePlayerExpressions(int expr)
 // 0x2b5cd8: index loop i < 3).
 cGameManager::cGameManager(sInitGameManager *init)
     : cObject(9, init, 0),
-      m_gameMode(0), m_stateStarted(0), m_pendingWorld(-1), m_notRunningOffCD(0), m_bootVideosPlayed(0),
+      m_gameMode(0), m_stateStarted(0), m_pendingWorld(-1), m_bootVideosPlayed(0),
       m_pauseDetector(0), m_pauseController(0), m_localisationMgr(0), m_secondaryMgr(0), m_raceMgr(0),
       m_battleMgr(0), m_foyerMgr(0), m_hudMgr(0), m_storyMgr(0), m_overlayTextureMgr(0), m_textBoxMgr(0),
       m_npcTextMgr(0), m_bodypartMgr(0), m_uniqueBlocks(0), m_effectsMgr(0), m_weaponsMgr(0), m_menuMgr(0),
@@ -1194,7 +1182,7 @@ void cGameManager::SetDefaultControllerMappings(sLegoControllerMappings *map, in
 #include <windows.h>
 #include <shlobj.h>     // SHGetFolderPathA
 #include <string.h>     // strcat -> inlined (/O2 /Oi) to the OG's scasb + rep-movs append
-#include "File.h"       // cFileCat, FileExists, GetDriveKind
+#include "File.h"       // cFileCat, FileExists
 
 // cGameManager::RegistryLanguage(int, int *)  (OG 0x0040a540, 0xb9 bytes; PC-only, name [inferred]) -- write or read
 // the "Language" value of the current user's key. 1 when a language number below 9 went through.
@@ -1221,52 +1209,6 @@ int cGameManager::RegistryLanguage(int write, int *language)
     }
     RegCloseKey(key);
     return result;
-}
-
-// cGameManager::GetInstallPath(const char **, int) [inferred]  (OG 0x0040a600, 0xcb bytes; PC-only) -- the CD or movie
-// path the installer left in the registry, with a closing backslash.
-int cGameManager::GetInstallPath(const char **path, int cdPath)
-{
-    static char installPath[MAX_PATH];   // 0x005542f4
-    const char *value = "CDpath";
-    if (cdPath == 0)
-        value = "moviespath";
-    HKEY key = 0;
-    DWORD disposition = 0;
-    RegCreateKeyExA(HKEY_LOCAL_MACHINE, "SOFTWARE\\LEGO media\\games\\LEGO Racers 2", 0, 0, 0, KEY_ALL_ACCESS, 0,
-                    &key, &disposition);
-    int result = 0;
-    if (disposition == REG_OPENED_EXISTING_KEY) {
-        DWORD size = 0x100;
-        if (RegQueryValueExA(key, value, 0, 0, (BYTE *)installPath, &size) == 0) {
-            int length = strlen(installPath);
-            if (length > 0 && installPath[length - 1] != '\\') {
-                installPath[length] = '\\';
-                installPath[length + 1] = 0;
-            }
-            *path = installPath;
-            result = 1;
-        }
-    }
-    RegCloseKey(key);
-    return result;
-}
-
-// cGameManager::IsCDPresent() [inferred]  (OG 0x0040a6d0, 0x90 bytes; PC-only, called by cSecondaryManager::DoCDCheck) -- 1 if the installed CD path is a CD
-// drive holding the Swedish export file. The catalog is off during the check.
-int cGameManager::IsCDPresent()
-{
-    int present = 0;
-    const char *path;
-    if (gTheGameManager.GetInstallPath(&path, 1)) {
-        sFileName file;
-        sprintf(file.name, "%slanguage\\export.Swe", path);
-        cFileCat::GetFileCat()->SetFlags(1, 1);
-        if (FileExists(file.name) && GetDriveKind(file.name) == 4)
-            present = 1;
-        cFileCat::GetFileCat()->SetFlags(1, 0);
-    }
-    return present;
 }
 
 // cGameManager::SetUpPhotoDirectory() [inferred]  (OG 0x0040a760, 0x67 bytes; PC-only)
@@ -1426,9 +1368,6 @@ void cGameManager::LoadWorld()
 // what it needs in its first frame.
 int cGameManager::UpdateObject(float dt)
 {
-    if (m_notRunningOffCD == 0)
-        return 0;
-
     switch (m_gameMode) {
     case 0:
         if (m_stateStarted == 0) {
@@ -1438,14 +1377,8 @@ int cGameManager::UpdateObject(float dt)
         }
         break;
     case 1: {
-        int ready = 1;
-        if (m_secondaryMgr->m_frontEndLoaded != 0) {
-            ready = m_secondaryMgr->DoCDCheck(1);
-            if (ready != 0)
-                m_secondaryMgr->FinishFrontEnd(1);
-        }
-        if (ready == 0)
-            break;
+        if (m_secondaryMgr->m_frontEndLoaded != 0)
+            m_secondaryMgr->FinishFrontEnd(1);
         m_secondaryMgr->SetRaceData();
         if (CmdLine_HasArg("/foyer")) {
             m_gameMode = 3;
@@ -1477,19 +1410,17 @@ int cGameManager::UpdateObject(float dt)
         break;
     }
     case 2:
-        if (m_secondaryMgr->DoCDCheck(1)) {
-            DestroyWorld();
-            if (m_pendingWorld >= 0 && m_pendingWorld < 5) {
-                gpRaceData->m_world = m_pendingWorld;
-                m_pendingWorld = -1;
-                m_gameMode = 1;
-                m_stateStarted = 0;
-            } else {
-                m_gameMode = 0;
-                m_stateStarted = 0;
-                gpRenderer->SetMirrored(0);
-                g_controlInterface->field68 = 0;
-            }
+        DestroyWorld();
+        if (m_pendingWorld >= 0 && m_pendingWorld < 5) {
+            gpRaceData->m_world = m_pendingWorld;
+            m_pendingWorld = -1;
+            m_gameMode = 1;
+            m_stateStarted = 0;
+        } else {
+            m_gameMode = 0;
+            m_stateStarted = 0;
+            gpRenderer->SetMirrored(0);
+            g_controlInterface->field68 = 0;
         }
         break;
     case 3:
@@ -1549,10 +1480,6 @@ int cGameManager::UpdateObject(float dt)
 void cGameManager::InitialiseObject()
 {
     if (!m_State.flag23) {
-        m_notRunningOffCD = !cSecondaryManager::CheckGameIsNotRunningStraightOffCDCosThatWouldBeVeryNaughtyAccordingToLego();
-        if (m_notRunningOffCD == 0)
-            return;
-
         SetUpPhotoDirectory();
         InitCollisionSystem();
         int i;

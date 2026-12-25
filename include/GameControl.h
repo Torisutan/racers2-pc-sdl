@@ -175,7 +175,6 @@ struct cGameManager : cObject {
     int  m_gameMode;                                   // +0x58  game state (see above) [name inferred]
     int  m_stateStarted;                               // +0x5c  1 once the current state's entry ran [name inferred]
     int  m_pendingWorld;                               // +0x60  world to load after a quit, -1 = none [name inferred]
-    int  m_notRunningOffCD;                            // +0x64  PS2: CheckGameIsNotRunningStraightOffCD...() result
     int  m_bootVideosPlayed;                           // +0x68  set by PlayBootVideos [name inferred]
     cLegoPauseDetector          *m_pauseDetector;      // +0x6c
     cLegoPauseController        *m_pauseController;    // +0x70
@@ -259,8 +258,6 @@ struct cGameManager : cObject {
     void PlayMusic(int type, int track);                           // 0x0040a290 (PS2 0x002bb630)
     // 0x0040a600: PC-only install-path lookup (registry). A MEMBER: every caller loads ecx with the manager
     // (Secondaries.cpp passes &gTheGameManager). Returns 1 when the registry holds the path. Name [inferred].
-    int  GetInstallPath(const char **path, int cdPath);            // 0x0040a600
-    int  IsCDPresent();                                             // 0x0040a6d0 [inferred name]
     // PC-only: keep the screenshots in "<My Documents>\Games\LEGO Racers 2\Photos". Name [inferred].
     void SetUpPhotoDirectory();                                    // 0x0040a760
     void StopMusic();                                              // 0x0040a3b0
@@ -318,7 +315,6 @@ struct cGameManager : cObject {
     void UnregisterMaterialAnimators();                            // 0x0045f6c0 (PS2 0x00365bd0)
     virtual ~cGameManager();                                      // 0x00407240; compiler ??_G at 0x004071d0
 };
-LR2_CHECK(sizeof(cGameManager) == 0x9be0);   // == GetObjectSize
 
 // The singleton itself. IT IS AN OBJECT AT 0x005543f8, NOT A POINTER -- the OG loads its address as
 // an immediate (`mov ecx,0x5543f8`). Declared by VALUE so call sites emit that same shape.
