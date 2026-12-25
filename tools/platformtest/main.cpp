@@ -2,12 +2,16 @@
 // started and leaves it there. Exit code 1: something failed.
 //
 // Windows: cmake --build --preset windows-x86 --target platformtest
-// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/platform/sdl/{File,Thread,Time}.cpp -lSDL3 -o platformtest
+// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
 #include <stdio.h>
 #include <string.h>
+#include <SDL3/SDL.h>
 #include "IniFile.h"
+#include "InputDevice.h"
+#include "InputManager.h"
 #include "PlatformFile.h"
+#include "PlatformInput.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "PortableMaths.h"
@@ -184,6 +188,76 @@ static void TestMaths()
     CHECK(sum == MATHS_SUM);
 }
 
+static void SendKey(SDL_Scancode key, bool down, bool repeat = false)
+{
+    SDL_Event event = {};
+    event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    event.key.scancode = key;
+    event.key.down = down;
+    event.key.repeat = repeat;
+    CHECK(SDL_PushEvent(&event));
+}
+
+static int CountKeys(cInputDevice *keyboard)
+{
+    int pressed = 0;
+    for (int i = 0; i < PLATFORM_KEYS; i++)
+        pressed += keyboard->IsButtonPressed(i);
+    return pressed;
+}
+
+// The keyboard as the game sees it. The keys are sent to SDL by the test; nothing is pressed on the real keyboard, and without a
+// window its keys do not arrive here.
+static void TestKeyboard()
+{
+    CHECK(g_inputManager->Initialise());
+    cInputDevice *keyboard = g_inputManager->GetDevice(0, 1);
+    CHECK(keyboard != 0 && keyboard->type == 1 && g_inputManager->GetDevice(1, 1) == 0);
+    if (keyboard == 0)
+        return;
+    g_inputManager->Poll();
+    CHECK(CountKeys(keyboard) == 0);
+
+    static const struct { SDL_Scancode key; int code; } keys[] = {      // some of the default controls
+        { SDL_SCANCODE_LEFT, 0xcb }, { SDL_SCANCODE_UP, 0xc8 }, { SDL_SCANCODE_SPACE, 0x39 }, { SDL_SCANCODE_1, 2 },
+        { SDL_SCANCODE_KP_8, 0x48 }, { SDL_SCANCODE_DELETE, 0xd3 }, { SDL_SCANCODE_NONUSHASH, 0x2b }
+    };
+    for (const auto &key : keys) {
+        SendKey(key.key, true);
+        g_inputManager->Poll();
+        CHECK(CountKeys(keyboard) == 1 && keyboard->IsButtonPressed(key.code) && keyboard->GetButtonValue(key.code) == 1.0f);
+        SendKey(key.key, true, true);
+        g_inputManager->Poll();
+        CHECK(CountKeys(keyboard) == 1);                // held down
+        SendKey(key.key, false);
+        g_inputManager->Poll();
+        CHECK(CountKeys(keyboard) == 0 && keyboard->GetButtonValue(key.code) == 0.0f);
+    }
+
+    // Pressed and let go between two reads: is seen once.
+    SendKey(SDL_SCANCODE_SPACE, true);
+    SendKey(SDL_SCANCODE_SPACE, false);
+    g_inputManager->Poll();
+    CHECK(CountKeys(keyboard) == 1 && keyboard->IsButtonPressed(0x39));
+    g_inputManager->Poll();
+    CHECK(CountKeys(keyboard) == 0);
+
+    // Two at once; a key the game has no number for; numbers that are not keys.
+    SendKey(SDL_SCANCODE_LEFT, true);
+    SendKey(SDL_SCANCODE_UP, true);
+    SendKey(SDL_SCANCODE_F20, true);
+    g_inputManager->Poll();
+    CHECK(CountKeys(keyboard) == 2);
+    CHECK(!keyboard->IsButtonPressed(-1) && !keyboard->IsButtonPressed(PLATFORM_KEYS));
+
+    // Started again: nothing is left from before, and after the end no key arrives.
+    g_inputManager->ShutDown();
+    CHECK(g_inputManager->Initialise());
+    g_inputManager->Poll();
+    CHECK(CountKeys(keyboard) == 0);
+    g_inputManager->ShutDown();
+}
+
 int main()
 {
     TestFiles();
@@ -191,6 +265,7 @@ int main()
     TestThreads();
     TestTime();
     TestMaths();
+    TestKeyboard();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");
     return failed;
 }

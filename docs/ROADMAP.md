@@ -6,8 +6,8 @@
 | 2. First run | done: demo races run |
 | 3. Tests against the original, state hash of whole races | done |
 | 4. Platform layer: window, main loop, time, threads, files, settings behind own headers, SDL3 as the first implementation | done |
-| 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | in progress (see below) |
-| 6. Input | |
+| 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | done (see below) |
+| 6. Input | in progress (see below) |
 | 7. Sound and video | |
 | 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | |
 | 9. Better picture: widescreen, high frame rates | |
@@ -61,6 +61,19 @@
 - [x] Numbers with a sign becoming ones without and the reverse (`-Wsign-conversion`, on for GCC and Clang). `char` has a sign everywhere now (`-fsigned-char`), as in the original; on ARM and PowerPC it has none by default
 - [x] The same in the Windows sources (MSVC `/w34365`, on). MSVC does not work out that a masked value fits, so those are written out as well
 - [x] Skinning compared with the original number by number (`Skin_*` in `retailtest`). The function the game uses was the same already; `ProcessBlendVertices`, its replacement, added in another order
+
+## Input (step 6)
+
+`include/PlatformInput.h` is for the keyboard, mouse and controllers of a system, `src/input/Input.cpp` makes the devices of the game
+from them. 32-bit Windows keeps DirectInput until everything below is there.
+
+- [x] Keyboard with SDL3, with the key numbers of the original, which are in saved games as well
+- [ ] Mouse: movement since the last read, wheel and buttons, with the scale of the original
+- [ ] Controllers: sticks, triggers and buttons, in an order that fits the default controls (button 0 accelerates and so on); plugging in
+  and out while the game runs
+- [ ] Force feedback of the original (jolt, rumble, sine, spring and so on) as rumble of the controller
+- [ ] A race that is driven by keys sent to SDL, with the same state hash on every system
+- [ ] SDL input on 32-bit Windows as well; DirectInput goes
 
 ## Sound and video (step 7)
 

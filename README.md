@@ -21,7 +21,8 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game builds, but has no picture, sound or input yet and has not run a race. Needed: a C++17 compiler, CMake, Ninja, SDL3
+On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture or sound yet, and of the input only
+the keyboard. Needed: a C++17 compiler, CMake, Ninja, SDL3
 and libvorbis.
 
 ```
@@ -56,9 +57,10 @@ Early. There are no releases yet.
 - Demo races run on 32-bit Windows, still with the original's DirectX 8 renderer, sound and input. Driving oneself, the builders and
   saving have not been tested yet.
 - Movies are skipped (the original played them with DirectShow).
-- Window, main loop, time, threads, files and settings are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
+- Window, main loop, time, threads, files, settings and the keyboard (not yet on 32-bit Windows) are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
-- In progress: 64-bit and Linux as the first milestone. After that sound, input, an OpenGL 3.3 renderer and new network code. Other systems (macOS, aarch64, Wii, PSP) come last.
+- 64-bit and Linux: the game logic is done. In progress: input. After that sound, an OpenGL 3.3 renderer and new network code. Other
+  systems (macOS, aarch64, Wii, PSP) come last. Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -69,7 +71,7 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 ## Tests
 
 - `tools/mathtest`: maths functions against the original source built with Visual C++ 6
-- `tools/platformtest`: files, threads, time and settings of the platform layer (`include/Platform*.h`), also on Linux
+- `tools/platformtest`: files, threads, time, settings and keyboard of the platform layer (`include/Platform*.h`), also on Linux
 - `tools/retailtest`: collision and physics against the code in the retail exe, or without it against `reference.txt`, checksums of the
   original's results: `retailtest -reference tools/retailtest/reference.txt`
 - Whole races: `tools/run.ps1` with `-Steps 300,1000 -GameArgs /windowed,/demo,0,/seed,5,/fast,10,/statehash,a.txt` runs a demo race in
