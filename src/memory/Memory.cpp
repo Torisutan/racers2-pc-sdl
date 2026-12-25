@@ -113,9 +113,11 @@ cMemorySystem *cMemorySystem::GetMemorySys()
     return pMemSys;
 }
 
-// For the sanitizers (LR2_SANITIZE in CMakeLists.txt) each request gets a block of its own from the system. Inside the one block
-// of the game they could not see it if something writes past its end or reads what was never set.
-#ifdef LR2_SEPARATE_BLOCKS
+// Port: outside Windows each request gets a block of its own from the system. There a program that replaces operator new replaces it for
+// every library it loads, and the graphics driver, which works in several threads, would take its memory from the one block of the game.
+// The sanitizers (LR2_SANITIZE in CMakeLists.txt) need it too: inside the one block they could not see it if something writes past its end
+// or reads what was never set.
+#if defined(LR2_SEPARATE_BLOCKS) || !defined(_WIN32)
 static const bool separateBlocks = true;
 #else
 static const bool separateBlocks = false;

@@ -68,10 +68,11 @@ static char *&PicturesLeft()
 
 static int sMoviePicture;       // the number of the picture that is shown next, if it is to be saved
 
-void StateHash_MoviePicture(int number)
+int StateHash_MoviePicture(int number)
 {
     static const int wanted = CmdLine_HasArg("/moviepicture") ? CmdLine_GetArgInt("/moviepicture") : 0;
     sMoviePicture = number == wanted ? number : 0;
+    return sMoviePicture != 0;
 }
 
 int StateHash_PictureDue(char name[32])

@@ -18,6 +18,7 @@ struct sPlatformWindow {
     int width, height;    // of the picture, in pixels
     int fullScreen;       // covers the screen
     int background;       // opens behind the other windows and does not take the focus
+    int openGL;           // OpenGL 3.3 draws in it, on this thread; the functions below are for this
 };
 int   PlatformOpenWindow(const sPlatformWindow &window);
 void  PlatformCloseWindow();
@@ -25,6 +26,10 @@ void *PlatformNativeWindow();                             // the HWND, for Direc
 void  PlatformWindowSize(int &width, int &height);        // of the picture, in pixels
 int   PlatformWindowInFront();                            // has the focus and is not minimised
 void  PlatformShowCursor(int show);
+
+void (*PlatformOpenGLFunction(const char *name))();       // 0 = there is none
+void  PlatformSetVSync(int on);                           // PlatformShowPicture waits for the screen
+void  PlatformShowPicture();                              // what OpenGL has drawn in the window
 
 enum ePlatformEvent {
     EVENT_NONE,           // no more for now

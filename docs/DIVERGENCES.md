@@ -30,6 +30,9 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Controllers | Numbers and directions as the device reports them; only those present at the start; directional buttons (POV) ignored | Buttons in a fixed order (`src/platform/sdl/Input.cpp`), directional buttons work like the left stick, triggers are buttons, new ones work while the game runs, the first tenth of a stick counts as its middle. Without a known layout: the numbers of the device, as in retail | no, other input only |
 | Force feedback | Forces with a direction, for wheels and joysticks | The two motors of a gamepad; no spring and friction, wheels get nothing yet | no |
 | F10 (photo) | Also when another program has the focus | Only with the focus | no |
+| Photos whose width is not a multiple of four | The rows are not filled up as a bitmap needs it, so they look slanted | Filled up | no |
+| Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
+| Picture with OpenGL | - | Not finished: films, otherwise empty. Films are sharper: with DirectX they are half a pixel off and each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
@@ -69,7 +72,7 @@ the terrain's grids (0x004c95b0).
 
 ## Added
 
-Command line: `/renderer NAME` (`directx8`, or `none`, which draws nothing and opens no window), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
+Command line: `/renderer NAME` (`directx8`, `opengl`, not finished, or `none`, which draws nothing and opens no window), `/checkopengl` (prints the errors OpenGL reports), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as

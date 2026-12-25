@@ -1,0 +1,59 @@
+// OpenGL.cpp -- gets the functions of OpenGL from the system and builds shaders (OpenGL.h). Port only.
+#include "OpenGL.h"
+#include "PlatformWindow.h"
+#include <stdio.h>
+
+sOpenGL gl;
+
+const char *sOpenGL::Load()
+{
+#define LR2_LOAD(type, name) \
+    name = reinterpret_cast<type>(PlatformOpenGLFunction("gl" #name)); \
+    if (name == 0) \
+        return "gl" #name;
+    LR2_OPENGL_FUNCTIONS(LR2_LOAD)
+#undef LR2_LOAD
+    return 0;
+}
+
+static GLuint BuildShader(const char *name, GLenum kind, const char *source)
+{
+    const char *parts[] = { "#version 330 core\n", source };
+    const GLuint shader = gl.CreateShader(kind);
+    gl.ShaderSource(shader, 2, parts, 0);
+    gl.CompileShader(shader);
+    GLint ok = 0;
+    gl.GetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (ok)
+        return shader;
+    char text[1000] = "";
+    gl.GetShaderInfoLog(shader, (GLsizei)sizeof(text), 0, text);
+    fprintf(stderr, "OpenGL: %s shader \"%s\": %s\n", kind == GL_VERTEX_SHADER ? "vertex" : "fragment", name, text);
+    gl.DeleteShader(shader);
+    return 0;
+}
+
+GLuint BuildOpenGLProgram(const char *name, const char *vertexShader, const char *fragmentShader)
+{
+    const GLuint vertex = BuildShader(name, GL_VERTEX_SHADER, vertexShader);
+    const GLuint fragment = BuildShader(name, GL_FRAGMENT_SHADER, fragmentShader);
+    GLuint program = 0;
+    if (vertex && fragment) {
+        program = gl.CreateProgram();
+        gl.AttachShader(program, vertex);
+        gl.AttachShader(program, fragment);
+        gl.LinkProgram(program);
+        GLint ok = 0;
+        gl.GetProgramiv(program, GL_LINK_STATUS, &ok);
+        if (!ok) {
+            char text[1000] = "";
+            gl.GetProgramInfoLog(program, (GLsizei)sizeof(text), 0, text);
+            fprintf(stderr, "OpenGL: program \"%s\": %s\n", name, text);
+            gl.DeleteProgram(program);
+            program = 0;
+        }
+    }
+    gl.DeleteShader(vertex);            // the program keeps them; 0 is allowed
+    gl.DeleteShader(fragment);
+    return program;
+}

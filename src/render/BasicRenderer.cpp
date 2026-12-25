@@ -164,7 +164,9 @@ int cBasicRenderer::Initialise()
 
     FPUSaveState();
     FPUSetLowPrecisionMode();
-    SetCurrentViewport(CreateViewport(cRect(0, 0, width, height)));
+    if (!OpenOutput())
+        return 0;
+    SetCurrentViewport(CreateViewport(cRect(0, 0, g_screenSize->w, g_screenSize->h)));
     LoadTexture("", 0, -1, 0, 1);       // the number 0 stands for "white"
     m_shadowBuffer = CreateVertexBuffer(1, MAX_SHADOW_VERTICES, 0, 1);
     return 1;

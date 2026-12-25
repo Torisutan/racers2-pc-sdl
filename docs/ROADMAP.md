@@ -130,7 +130,9 @@ A renderer of its own on top of `cBasicRenderer`, chosen with `/renderer opengl`
 it exists. The window and the context come from `PlatformWindow.h`, so the renderer knows nothing of SDL. Only what OpenGL ES 3 has too.
 Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and against pictures of the DirectX renderer (`/pictures`).
 
-- [ ] Window with an OpenGL context on Windows and Linux; clearing and showing the picture, `/pictures`, F10, and the movies
+- [x] Window with an OpenGL context on Windows and Linux; clearing and showing the picture, `/pictures`, F10, and the movies.
+  `OpenGLRenderer.cpp` takes what it cannot draw yet from `cNoRenderer`; at the end it is to be based on `cBasicRenderer` directly, then
+  the compiler names what is missing
 - [ ] Textures: all formats of the game, smaller pictures, cube textures, how they repeat, redirection
 - [ ] Flat pictures: text, menus, loading screen, map (`RenderOverlay`, `RenderPolygon`, lists of lines and triangles)
 - [ ] Models: vertices, indices, matrices, lights and materials, transparency, depth, fog
