@@ -25,6 +25,10 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   thruster, and waterfalls hand their particles back to a `cParticleManager` that is already gone. In retail the old contents are mostly
   still there, so it is rarely noticed. The port detaches the shells first, stops the flares and forgets the pool.
 
+- **Quitting in the middle of a race uses deleted memory.** `cObjectList::ShutDownAllObjects` (0x004a3710) goes by the order of the list, and
+  `cLegoUniqueBlocks` deletes its models before the cars that show them are shut down. The port takes the track and the world down first
+  (`cGameManager::LeaveWorld`).
+
 - **The game crashes when a sound file is missing**: `UpdateEffects` (0x004af980) and `GetSoundStatus` (0x004b0290) use the effect's
   buffer without asking whether there is one.
 
