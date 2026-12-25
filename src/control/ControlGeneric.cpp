@@ -1,0 +1,883 @@
+// Control Generic.cpp — cController / cControlInterface (PC reconstruction). Byte-match target.
+// PS2 oracle: Control Generic.cpp (LR2.MAP). Backend sp5/8966 /O2.
+// See include/ControlGeneric.h for the PC cluster map + how the TU was located.
+
+#include "ControlGeneric.h"
+#include "Timing.h"
+#include "MemorySystem.h"
+#include "File.h"
+#include "ControlData.h"
+#include "NetworkControl.h"
+#include "MathsConstants.h"
+#include "InputDevice.h"   // cInputDevice
+
+// cController(int deviceId)  (OG FUN_004b7b80, 0x004b7b80, 0x9c bytes; PS2 cController::cController(int))
+// Init state, seed 14 default mappings {3,0,1,0,6,0}, then (for a real device) alloc the 64KB
+// "Controller Data" capture buffer from the high heap.
+cController::cController(int dev)
+    : state(1), p4(0), p8(0), dataBuffer(0), mapCount(0), f168(0), mapMax(-1), deviceId(dev), isNull(dev == 0), f178(0)
+{
+    if (dev != 0)
+        dataBuffer = (cControlData *)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x10000, (char *)"Controller Data");
+}
+
+// GetMapping(unsigned int index)  (OG FUN_004b7e30, 0x004b7e30, 0xe bytes; PS2 cController::GetMapping)
+// Return the address of mapping slot `index`. OG lowers &mappings[index] (mappings@0x18, 24B stride)
+// to `this + (index*3+3)*8` == this + 0x18 + index*24.
+cControllerMapper *cController::GetMapping(unsigned int index)
+{
+    return &mappings[index];
+}
+
+// --- cross-TU globals used by GetRealDevice ---------------------------------------------------
+// Device-info singleton (pointer stored at 0x54a330); real device ids at +0x5c / +0x60.
+struct sControlDevInfo { char pad[0x5c]; int dev1; int dev2; };
+#include "ControlInterface.h"   // cControlInterface spine
+// Device resolver singleton (pointer stored at 0x549e80); virtual slot 4 (vtable+0x10) resolves.
+#include "InputManager.h"   // g_inputManager @0x00549e80 -- GetDevice (virtual slot 4)
+#include "GameControl.h"
+
+// GetRealDevice()  (OG FUN_004b7dd0, 0x004b7dd0, 0x5e bytes; PS2 cController::GetRealDevice 0x21cb10)
+// Resolve mapping[0]'s device kind to a concrete device handle. f168 overrides; kind 1/2 read the
+// device-info singleton, kind 3 delegates to the resolver's virtual, else 0.
+int cController::GetRealDevice()
+{
+    if (mapCount == 0) return 0;
+    cControllerMapper *m = GetMapping(0);
+    if (f168 != 0) return f168;
+    int kind = m->key;
+    switch (kind) {
+    case 1: return ((sControlDevInfo *)g_controlInterface)->dev1;
+    case 2: return ((sControlDevInfo *)g_controlInterface)->dev2;
+    case 3: return (int)g_inputManager->GetDevice(m->b, 3);
+    }
+    return 0;
+}
+
+// ~cController()  (OG FUN_004b7c20, 0x004b7c20, 0x23 bytes; PS2 cController::~cController)
+// Free the capture buffer (if any) via the memory system, then null it. Split GetMemorySys() so the
+// object is evaluated before the dataBuffer arg is reloaded (matches the OG's post-call field reload).
+cController::~cController()
+{
+    if (dataBuffer) {
+        cMemorySystem *ms = cMemorySystem::GetMemorySys();
+        ms->FreeMemory(dataBuffer);
+    }
+    dataBuffer = 0;
+}
+
+// cControlInterface::Shutdown()  (OG FUN_004b7d40, 0x004b7d40, 0x3d bytes; [inferred name])
+// ShutdownThread (slot 1), then destroy + free every controller from the top down and null its slot.
+// guard-on-(count-1) + counter-via-LEA reproduces `dec eax; js; lea p,[..+eax*4+0x2c]; lea n,[eax+1]`.
+void cControlInterface::Shutdown()
+{
+    ShutdownThread();
+    int i = count - 1;
+    for (; i >= 0; i--) {
+        delete controllers[i];   // ~cController + operator delete
+        controllers[i] = 0;
+    }
+}
+
+extern void *operator new(unsigned size);   // FUN_004a4190 ("Memory for New")
+
+// cControlInterface::GetController(owner, mode, createFlag, deviceId)  (OG FUN_004b7f60, 0x004b7f60,
+// 0xa3 bytes; PS2 0x21ccf0) - find the controller registered for (owner,mode); on miss, if createFlag
+// and there's room (<12), allocate + construct one, tag it, and append.
+cController *cControlInterface::GetController(void *owner, void *mode, int createFlag, int deviceId)
+{
+    int i = 0;
+    if (count > 0) {
+        cController **p = controllers;
+        do {
+            cController *c = *p;
+            if (c->p4 == owner && c->p8 == mode) {
+                return controllers[i];
+            }
+            ++i;
+            ++p;
+        } while (i < count);
+    }
+    if (createFlag == 0) {
+        return 0;
+    }
+    if (i >= 0xc) {
+        return controllers[0];
+    }
+    cController *nc = new cController(deviceId);
+    controllers[count] = nc;
+    controllers[count]->AssignObject(owner, mode, 0);
+    cController *ret = controllers[count];
+    ++count;
+    return ret;
+}
+
+// cControlInterface::Restart(int arg)  (OG FUN_004b7c70, 0x004b7c70, 0xd0 bytes; PS2 0x21c9a0)
+// Spin until the device layer is ready (LockControlInterface() != 0), reset the frame/timer accumulators, then re-arm
+// every controller (device 0/1 by pause state), and on a full restart (arg==0) invalidate the
+// last-used indices. Finish via UnlockControlInterface with the lock token.
+// PAL 0x21c9a0 and PC 0x4b7c70 re-read the controller array after ResetBuffer.
+// Do not retain a controller pointer across that call: it can invalidate the slot.
+int cControlInterface::Restart(int arg)
+{
+    unsigned int r;
+    while ((r = LockControlInterface()) == 0)
+        ;
+    field64 = 0;
+    m_startTime.m_ticks = 0;
+    m_startTime.m_sec = 0;
+    m_startTime.m_usec = 0;
+    field18 = 0;
+    for (int i = 0; i < count; ++i) {
+        if (arg == 1 || controllers[i]->isNull == 1) {
+            controllers[i]->deviceId = 0;
+        } else {
+            controllers[i]->deviceId = 1;
+        }
+        controllers[i]->ResetBuffer();
+        controllers[i]->state = 1;
+    }
+    if (arg == 0) {
+        field4 = -1;
+        for (int i = 0; i < count; ++i) {
+            controllers[i]->mapMax = -1;
+        }
+    }
+    UnlockControlInterface(r);
+    return 1;
+}
+
+// cController::ResetBuffer()  (PC 0x00479030, folded with the other empty functions). LR2.MAP has it without an address: on
+// PS2 Restart 0x0021c9a0 expands it to nothing but reads the controller again.
+void cController::ResetBuffer()
+{
+}
+
+// sEdgeControlData::MergeControlData(const sEdgeControlData&)  (OG FUN_004b9370, 0x004b9370, 0x32 bytes;
+// PS2 0x21f390) - OR the four control-state masks of `o` into this frame's masks.
+void sEdgeControlData::MergeControlData(const sEdgeControlData &o)
+{
+    buttons |= o.buttons;
+    buttonEdge |= o.buttonEdge;
+    analog |= o.analog;
+    analogEdge |= o.analogEdge;
+}
+
+// --- analog decode constants (float globals) ---
+// g_half52f408 (0x0052f408, dead-zone high edge) -- PoolConstants.h
+
+// sEdgeControlData::CalculateEdgeValues(raw)  (OG FUN_004b92b0, 0x004b92b0, 0xb8 bytes; PS2 0x21f260)
+// Decode a raw input frame into masks and compute the rising edges vs the previous frame. buttons =
+// big-endian 16-bit of raw[0..1]; analog X/Y are signed sticks scaled + dead-zoned into direction bits
+// (1=left,2=right,4=up,8=down). Edge masks are (~prev & current).
+// Statement order from the PS2 twin 0x21f260.
+void sEdgeControlData::CalculateEdgeValues(cControlData &rawFrame)
+{
+    unsigned oldButtons = buttons;
+    unsigned oldAnalog = analog;
+    buttons = rawFrame.GetButtons();
+    float x = rawFrame.GetAxis(0);
+    float y = rawFrame.GetAxis(1);
+    analog = 0;
+    if (x < -0.5f)
+        analog |= 1;
+    else if (x > 0.5f)
+        analog |= 2;
+    if (y < -0.5f)
+        analog |= 4;
+    else if (y > 0.5f)
+        analog |= 8;
+    buttonEdge = ~oldButtons & buttons;
+    analogEdge = ~oldAnalog & analog;
+}
+
+// cControlInterface::ReplayAllowed()  (OG FUN_004b9280, 0x004b9280, 0x21 bytes; PS2 0x21f210)
+// Replay is allowed only while every registered controller is still live (state != 0). Note the OG
+// scans all controllers with no early-out (a stuck 0 just latches the result).
+int cControlInterface::ReplayAllowed()
+{
+    int result = 1;
+    for (int i = 0; i < count; i++) {
+        if (controllers[i]->state == 0) {
+            result = 0;
+        }
+    }
+    return result;
+}
+
+// cControlInterface::Initialise(uint a, uint b)  (OG FUN_004b7c50, 0x004b7c50, 0x1c bytes; PS2 0x21c980)
+// Store the two config words, clear field1c, then start the input thread (virtual slot 0).
+void cControlInterface::Initialise(unsigned a, unsigned b)
+{
+    fieldC = b;
+    field8 = a;
+    field1c = 0;
+    InitialiseThread();
+}
+
+// GetData(index)  (OG FUN_004b7e40, 0x004b7e40, 0x59 bytes; [inferred] - inlined on PS2)
+// Return a pointer to the captured dword for `index` (14-bit wrap). Out of range (index past mapMax,
+// unsigned) yields the shared static null datum instead.
+char *cController::GetData(unsigned index)
+{
+    if (index > (unsigned)mapMax) {
+        static cControlData nullData;
+        return (char *)&nullData;
+    }
+    return (char *)&dataBuffer[index & 0x3fff];
+}
+
+// AssignObject(owner, mode, unused)  (OG 0x004b7d80, 0x11 bytes; LR2.MAP, unused on PS2)
+// Stash the requesting object + mode on the controller (p4/p8). The 3rd arg is consumed (ret 0xc) but
+// unused - GetController passes 0, the assign-controls path passes 1.
+void cController::AssignObject(void *owner, void *mode, int unused)
+{
+    p4 = owner;
+    p8 = mode;
+}
+
+// GetLastUsedData()  (OG FUN_004b7eb0, 0x004b7eb0, 0x5c bytes; [inferred] - inlined on PS2)
+// Return the most-recently-used captured datum: no buffer -> the inline sample; mapMax unset (-1) ->
+// this function's own static null datum; otherwise the datum at mapMax via GetData.
+char *cController::GetLastUsedData()
+{
+    if (dataBuffer == 0) {
+        return (char *)&sample;
+    }
+    static cControlData nullData;
+    if (mapMax == -1) {
+        return (char *)&nullData;
+    }
+    return GetData((unsigned)mapMax);
+}
+
+// cController::AddNewData(cControlData&, unsigned, unsigned)  (OG 0x004b7f20, 0x3e bytes; LR2.MAP
+// AddNewData__11cControllerFR12cControlDataUiUi, Control Generic.cpp -- renamed 16.12.2026 from the invented
+// SetDataRange). Store the sample into the captured-data buffer for every frame in [lo,hi] (wrapped to 14
+// bits). If the range ran past the 0x3fff wrap boundary, invalidate the controller (state=0).
+void cController::AddNewData(cControlData &data, unsigned lo, unsigned hi)
+{
+    for (; lo <= hi; ++lo) {
+        dataBuffer[lo & 0x3fff] = data;
+    }
+    if (hi >= 0x4000) {
+        state = 0;
+    }
+}
+
+// AddNewMapping(const cControllerMapper& m)  (OG FUN_004b7da0, 0x004b7da0, 0x25 bytes; PS2 0x21cac0)
+// Append a mapping to slot `mapCount` (6-dword copy), then bump the count. OG computes the dest as
+// this + (mapCount+1)*0x18 (== &mappings[mapCount]) and copies via an explicit 6-iteration dword loop.
+void cController::AddNewMapping(const cControllerMapper &m)
+{
+    mappings[mapCount] = m;   // 24B struct copy -> MSVC esi/edi rep-movsd; dst = &mappings[mapCount]
+    ++mapCount;
+}
+
+// cControlInterface::ReassignController(void*, void*, int, int)  (OG FUN_004b8010, 0x004b8010, 0x29
+// bytes; PS2 0x21ce00) -- reroute a racer's controller: fetch (or create) the controller for `a` and
+// hand it the new owner/mode ids.
+//
+// THE SEVEN PUSHES ARE TWO INTERLEAVED ARGUMENT LISTS, not one seven-argument call. VC6 pushes
+// AssignObject' three arguments FIRST (1, d, b), then GetController's four (1, 0, c, a), calls
+// GetController, and only then does `mov ecx,eax` and calls AssignObject -- which consumes the three
+// arguments that were already sitting on the stack. Both callees are byte-verified rows of this TU
+// (GetController 0x004b7f60, AssignObject 0x004b7d80), and `this` is never reloaded, so GetController is
+// invoked on the incoming `this`.
+void cControlInterface::ReassignController(void *a, void *b, int c, int d)
+{
+    GetController(a, (void *)c, 0, 1)->AssignObject(b, (void *)d, 1);
+}
+
+// cControlInterface::AssignControls(cObject*, int, int, int)  (OG 0x004b8040, 0x1d1 bytes; PS2 0x0021ce50) -- make the
+// controller for this owner and slot and, on request, give it default bindings: two axes and twelve buttons of the
+// joypad when that joypad is present, else fixed keys.
+void cControlInterface::AssignControls(void *owner, int mode, int deviceId, int useDefaults)
+{
+    GetController(owner, (void *)mode, 1, deviceId)->f168 = 0;
+    if (useDefaults != 0) {
+        cControllerMapper buttons[12];
+        cControllerMapper axes[2];
+        int i;
+        if (g_inputManager->GetDevice(mode, 3) != 0) {
+            for (i = 0; i < 2; i++) {
+                axes[i].type = 0;
+                axes[i].a = i & 1;
+                axes[i].key = 3;
+                axes[i].b = mode;
+                axes[i].c = 0;
+                axes[i].d = i & 1;
+            }
+            for (i = 0; i < 12; i++) {
+                buttons[i].type = 3;
+                buttons[i].a = i;
+                buttons[i].key = 3;
+                buttons[i].b = mode;
+                buttons[i].c = 6;
+                buttons[i].d = i;
+            }
+        } else {
+            // DirectInput key codes: Z X and ; ' . 1 2 3
+            unsigned char axisKeys[2] = { 0x2c, 0x2d };
+            unsigned char buttonKeys[12] = { 0x27, 0x28, 0x34, 2, 3, 4 };
+            for (i = 0; i < 2; i++) {
+                axes[i].type = (i & 1) ? 2 : 1;
+                axes[i].a = 0;
+                axes[i].key = 1;
+                axes[i].b = 0;
+                axes[i].c = 6;
+                axes[i].d = axisKeys[i];
+            }
+            for (i = 0; i < 12; i++) {
+                buttons[i].type = 3;
+                buttons[i].a = i;
+                buttons[i].key = 1;
+                buttons[i].b = 0;
+                buttons[i].c = 6;
+                buttons[i].d = buttonKeys[i];
+            }
+        }
+        for (i = 0; i < 2; i++)
+            AddNewMapping(owner, mode, axes[i]);
+        for (i = 0; i < 12; i++)
+            AddNewMapping(owner, mode, buttons[i]);
+    }
+}
+
+// cControlInterface::AddNewMapping(cObject*, int, const cControllerMapper&)  (OG 0x004b8220, 0x22 bytes;
+// PS2 0x0021d0c0). Find-or-(no create) the owner's controller, then append the mapping to it. The
+// mapping ref is pushed FIRST (outer-call argument), the same interleave as ReassignController.
+void cControlInterface::AddNewMapping(void *owner, int mode, const cControllerMapper &m)
+{
+    GetController(owner, (void *)mode, 0, 1)->AddNewMapping(m);
+}
+
+// ---------------------------------------------------------------------------------------------------
+// MOVED HERE FROM src/random/Random.cpp AT t1264 -- the three WALL-CLOCK TIMING methods of the
+// cControlInterface singleton @0x0054a330. LR2.MAP attests all three to Control Generic.cpp:
+//
+//   GetTime__17cControlInterfaceFR16cPhysicsTimeInfo          (func,global)  -> 0x004b8460
+//   GetRealTimePhysicsFrame__17cControlInterfaceFRUiRUiRUi    (func,global)  -> 0x004b8520
+//   GetRealTimeInputFrame__17cControlInterfaceFv              (func,global)  -> 0x004b8570
+//
+// and the ADDRESSES agree independently: all three sit inside this file's own rowed span
+// 0x004b7b80..0x004b9370, with cControlInterface::PollInputDevices 0x004b85a0 immediately after them.
+// include/ControlInterface.h has said so in prose since the 2026-07-30 alias collapse -- "its three
+// timing methods 0x4b8460/0x4b8520/0x4b8570 sit inside this class's cluster ... still DEFINED there,
+// against a local cRandSeedView, not here." The sixth tick in this run where the answer was already
+// written beside the field that contradicted it.
+//
+// RENAMED 2026-12-05 onto the attested cControlInterface methods (was a cast-reached `cRandSeedView` with
+// int* / three int* signatures); cPhysicsTimeInfo now lives in include/ControlInterface.h.
+
+// cControlInterface::GetTime(cPhysicsTimeInfo&)  (OG 0x004b8460, 0xb3 bytes; thiscall, RET 4; PS2 0x0021d5f0) --
+// read the clock singleton's raw sec/usec, compute the total tick count = usec*scale/1e6 + sec*scale
+// (scale = field8), then EITHER (field64 == 1) report the frozen snapshot field74/78/80, OR compute the
+// elapsed delta since the recorded start (m_startTime), normalising negative usec by borrowing whole
+// seconds (+1e6).
+void cControlInterface::GetTime(cPhysicsTimeInfo &info)
+{
+    gpTimer()->GetTimeInMicroSeconds(&info.m_sec, &info.m_usec);
+    info.m_ticks = info.m_sec * field8 + (unsigned)(info.m_usec * field8) / 1000000;
+    if (field64 == 1) {
+        info.m_elapsed = m_pausedTime.m_elapsed;
+        info.m_elapsedTicks = m_pausedTime.m_elapsedTicks;
+    } else {
+        info.m_elapsed = info;
+        info.m_elapsed -= m_startTime;
+        info.m_elapsedTicks = info.m_ticks;
+        info.m_elapsedTicks -= m_startTime.m_ticks;
+    }
+}
+
+// cControlInterface::GetRealTimePhysicsFrame(uint&,uint&,uint&)  (OG 0x004b8520, 0x4b bytes; thiscall, RET 0xc;
+// PS2 0x0021d720) -- read the clock into a fresh (zeroed) cPhysicsTimeInfo and hand back the elapsed
+// seconds, microseconds and ticks.
+void cControlInterface::GetRealTimePhysicsFrame(unsigned int &sec, unsigned int &usec, unsigned int &ticks)
+{
+    cPhysicsTimeInfo info;
+    GetTime(info);
+    sec = info.m_elapsed.m_sec;
+    usec = info.m_elapsed.m_usec;
+    ticks = info.m_elapsedTicks;
+}
+
+// cControlInterface::GetRealTimeInputFrame()  (OG 0x004b8570, 0x2b bytes; PS2 0x0021d8d0) -- the current input
+// frame: elapsed ticks / the input-frame divisor (fieldC) + 1 (unsigned divide). Random.cpp seeds its streams
+// with it.
+int cControlInterface::GetRealTimeInputFrame()
+{
+    unsigned int sec, usec, ticks;
+    GetRealTimePhysicsFrame(sec, usec, ticks);
+    return ticks / fieldC + 1;
+}
+
+// cControlInterface::PollInputDevices(int)  (OG 0x004b85a0, 0x14e bytes; PS2 0x0021d940). Under the interface lock:
+// when the real-time input frame has moved on (or nothing was captured yet) the frames since the last poll are new;
+// on new frames or `force` refresh the two devices, poll the input system and decode every live controller, then
+// append the new frames to each real controller's buffer. Returns whether there were new frames.
+int cControlInterface::PollInputDevices(int force)
+{
+    unsigned int lock = LockControlInterface();
+    if (lock == 0)
+        return 0;
+    unsigned int frame = GetRealTimeInputFrame();
+    int newData;
+    unsigned int first;
+    unsigned int last;
+    int numFrames;
+    if (frame > (unsigned int)field4 || field4 == -1) {
+        newData = 1;
+        last = frame;
+        if (field4 == -1)
+            first = 0;
+        else
+            first = field4 + 1;
+        numFrames = frame - first + 1;
+    } else {
+        newData = 0;
+        numFrames = 0;
+    }
+    field4 = frame;
+    int i;
+    if (newData | force) {
+        m_device1 = g_inputManager->GetDevice(0, 1);
+        m_device2 = g_inputManager->GetDevice(0, 2);
+        g_inputManager->Poll();
+        for (i = 0; i < count; i++) {
+            cController *c = controllers[i];
+            if (c->f178 == 0) {
+                c->sample.ClearData();
+                PollInputDevice(c, numFrames);
+            }
+        }
+    }
+    if (newData == 1) {
+        for (i = 0; i < count; i++) {
+            cController *c = controllers[i];
+            if (c->deviceId == 1 && c->isNull == 0 && c->f178 == 0)
+                c->AddNewData(c->sample, first, last);
+        }
+    }
+    UnlockControlInterface(lock);
+    return newData;
+}
+
+// cControlInterface::SetPaused(int)  (OG 0x004b8f40, 0xeb bytes; PS2 0x0021eeb0). Pausing snapshots the clock
+// into m_pausedTime (GetTime then reports that frozen elapsed time); un-pausing moves the recorded start
+// (m_startTime) forward by the paused span, borrowing/carrying microseconds like GetTime.
+void cControlInterface::SetPaused(int paused)
+{
+    if (field64 != paused) {
+        if (paused == 1) {
+            GetTime(m_pausedTime);
+        } else {
+            cPhysicsTimeInfo now;
+            GetTime(now);
+            now -= m_pausedTime;
+            m_startTime += now;
+            now.m_ticks -= m_pausedTime.m_ticks;
+            m_startTime.m_ticks += now.m_ticks;
+        }
+        field64 = paused;
+    }
+}
+// The absolute value by clearing the sign bit, as in Menu.cpp and MenuBox.cpp. [inferred]
+static inline float FloatAbs(float value)
+{
+    int magnitude = *(int *)&value & 0x7fffffff;
+    return *(float *)&magnitude;
+}
+// [inferred] The ramps below stop at a limit.
+static inline float FloatMin(float a, float b) { return a < b ? a : b; }
+static inline float FloatMax(float a, float b) { return a > b ? a : b; }
+
+// [inferred] Press or release a button (0..7 in byte 1, 8..15 in byte 0) by how far it is down: the same two pairs of byte
+// operations at every button case of PollInputDevice.
+static inline void SetButtonValue(cControlData &sample, int button, float value)
+{
+    if (button <= 7) {
+        if (value < 0.5f)
+            sample.m_buttons[1] &= ~(1 << button);
+        else
+            sample.m_buttons[1] |= 1 << button;
+    } else {
+        if (value < 0.5f)
+            sample.m_buttons[0] &= ~(1 << (button - 8));
+        else
+            sample.m_buttons[0] |= 1 << (button - 8);
+    }
+}
+
+// cControlInterface::PollInputDevice(cController *, unsigned int)  (OG 0x004b86f0, 0x80d bytes and three jump tables;
+// PS2 0x0021dc00) -- build the controller's frame from its mappings. A mapping names a device (key), what to read there
+// (c is the way of reading, d the axis or button) and the target: type 0 an axis, 1 and 2 one direction of an axis, 3 and 4
+// button number a. A digital input moves its axis by a step per frame up to the end, and with nothing pressed the axis goes
+// back the way field28 says. Returns 0 for a network player's controller.
+int cControlInterface::PollInputDevice(cController *controller, unsigned int frames)
+{
+    cControlData last = *(cControlData *)controller->GetLastUsedData();
+    float step = (int)frames * field20;
+    float returnStep = (int)frames * field24;
+    if (controller->f178 != 0)
+        return 0;
+
+    int moved[2];   // 1: a mapping drives this axis, 2: it was pressed
+    float values[2];
+    unsigned int axis;
+    for (axis = 0; axis < 2; axis++) {
+        moved[axis] = 0;
+        values[axis] = last.GetAxis(axis);
+    }
+    int immediate = controller->isNull || g_controlInterface->field64;
+
+    for (unsigned int i = 0; i < (unsigned int)controller->mapCount; i++) {
+        cControllerMapper *mapping = controller->GetMapping(i);
+        cInputDevice *device;
+        if (controller->f168 != 0) {
+            device = (cInputDevice *)controller->f168;
+        } else {
+            switch (mapping->key) {
+            case 3:
+                device = g_inputManager->GetDevice(mapping->b, 3);
+                break;
+            case 2:
+                device = m_device2;
+                break;
+            case 1:
+                device = m_device1;
+                break;
+            default:
+                continue;
+            }
+        }
+        if (device == 0)
+            continue;
+
+        switch (mapping->c) {
+        case 3: {
+            float value = device->GetAxisValue(mapping->d);
+            switch (mapping->type) {
+            case 3:
+            case 4:
+                SetButtonValue(controller->sample, mapping->a, value * 0.5f + 1.0f);
+                break;
+            case 0:
+                controller->sample.SetAxis(mapping->a, value);
+                break;
+            }
+            break;
+        }
+        case 4: {
+            float value = device->GetAxisValue(mapping->d);
+            if (value < 0.0f) {
+                switch (mapping->type) {
+                case 3:
+                case 4:
+                    SetButtonValue(controller->sample, mapping->a, value * -1.0f);
+                    break;
+                case 0:
+                    controller->sample.SetAxis(mapping->a, value);
+                    break;
+                }
+            }
+            break;
+        }
+        case 5: {
+            float value = device->GetAxisValue(mapping->d);
+            if (value >= 0.0f) {
+                switch (mapping->type) {
+                case 3:
+                case 4:
+                    SetButtonValue(controller->sample, mapping->a, value);
+                    break;
+                case 0:
+                    controller->sample.SetAxis(mapping->a, value);
+                    break;
+                }
+            }
+            break;
+        }
+        case 0: {
+            float value = device->GetAxisValue(mapping->d);
+            switch (mapping->type) {
+            case 4:
+                SetButtonValue(controller->sample, mapping->a, FloatAbs(value));
+                break;
+            case 3:
+                SetButtonValue(controller->sample, mapping->a, FloatAbs(value) >= 0.5f ? 1.0f : 0.0f);
+                break;
+            case 0:
+                moved[mapping->a] |= 1;
+                if (value >= 0.5f) {
+                    moved[mapping->a] |= 2;
+                    if (immediate)
+                        values[mapping->a] = 1.0f;
+                    else
+                        values[mapping->a] = FloatMin(step + values[mapping->a], 1.0f);
+                } else if (value <= -0.5f) {
+                    moved[mapping->a] |= 2;
+                    if (immediate)
+                        values[mapping->a] = -1.0f;
+                    else
+                        values[mapping->a] = FloatMax(values[mapping->a] - step, -1.0f);
+                }
+                break;
+            }
+            break;
+        }
+        case 1: {
+            float value = device->GetAxisValue(mapping->d);
+            switch (mapping->type) {
+            case 3:
+            case 4:
+                if (value <= -0.5f)
+                    SetButtonValue(controller->sample, mapping->a, -value);
+                break;
+            case 0:
+                moved[mapping->a] |= 1;
+                if (value <= -0.5f) {
+                    moved[mapping->a] |= 2;
+                    if (immediate)
+                        values[mapping->a] = -1.0f;
+                    else
+                        values[mapping->a] = FloatMax(values[mapping->a] - step, -1.0f);
+                }
+                break;
+            }
+            break;
+        }
+        case 2: {
+            float value = device->GetAxisValue(mapping->d);
+            switch (mapping->type) {
+            case 3:
+            case 4:
+                if (value >= 0.5f)
+                    SetButtonValue(controller->sample, mapping->a, value);
+                break;
+            case 0:
+                moved[mapping->a] |= 1;
+                if (value >= 0.5f) {
+                    moved[mapping->a] |= 2;
+                    if (immediate)
+                        values[mapping->a] = 1.0f;
+                    else
+                        values[mapping->a] = FloatMin(step + values[mapping->a], 1.0f);
+                }
+                break;
+            }
+            break;
+        }
+        case 6: {
+            float value = device->GetButtonValue(mapping->d);
+            switch (mapping->type) {
+            case 1:
+                moved[mapping->a] |= 1;
+                if (value >= 0.5f) {
+                    moved[mapping->a] |= 2;
+                    if (immediate)
+                        values[mapping->a] = -1.0f;
+                    else
+                        values[mapping->a] = FloatMax(values[mapping->a] - step, -1.0f);
+                }
+                break;
+            case 2:
+                moved[mapping->a] |= 1;
+                if (value >= 0.5f) {
+                    moved[mapping->a] |= 2;
+                    if (immediate)
+                        values[mapping->a] = 1.0f;
+                    else
+                        values[mapping->a] = FloatMin(step + values[mapping->a], 1.0f);
+                }
+                break;
+            case 3:
+            case 4:
+                SetButtonValue(controller->sample, mapping->a, value);
+                break;
+            }
+            break;
+        }
+        case 7: {
+            float value = device->GetButtonValue(mapping->d);
+            switch (mapping->type) {
+            case 1:
+                controller->sample.SetAxis(mapping->a, value * -1.0f);
+                break;
+            case 2:
+                controller->sample.SetAxis(mapping->a, value);
+                break;
+            case 3:
+            case 4:
+                SetButtonValue(controller->sample, mapping->a, value);
+                break;
+            }
+            break;
+        }
+        }
+    }
+
+    for (axis = 0; axis < 2; axis++) {
+        if (moved[axis] == 1) {
+            if (immediate) {
+                values[axis] = 0.0f;
+            } else {
+                switch (field28) {
+                case 2:
+                    values[axis] *= 0.5f;
+                    break;
+                case 1:
+                    if (values[axis] < 0.0f)
+                        values[axis] = FloatMin(returnStep + values[axis], 0.0f);
+                    else if (values[axis] > 0.0f)
+                        values[axis] = FloatMax(values[axis] - returnStep, 0.0f);
+                    break;
+                }
+            }
+        }
+        if (moved[axis] != 0)
+            controller->sample.SetAxis(axis, values[axis]);
+    }
+    if (controller->deviceId != 0) {
+        int lastFrame = field4;
+        controller->mapMax = lastFrame;
+    }
+    return 1;
+}
+
+// 0x004b8250, PAL 0x0021d140. The local replay path reads a captured cell
+// directly. It does not poll a new device sample once the file has been loaded.
+void cControlInterface::ReadController(void *obj, void *data, int mode, int force)
+{
+    static cControlData neutral;
+    unsigned int frame = (unsigned int)field18 / fieldC;
+    cController *controller = GetController(obj, (void *)mode, 0, 1);
+    cControlData &out = *(cControlData *)data;
+    out = neutral;
+    if (controller != 0) {
+        if (controller->f178 != 0 && frame > (unsigned int)field1c &&
+            gpNetworkManager->AreWeBroadcastingControlData() &&
+            !gpNetworkManager->IsFrameAvailable(controller, frame - field1c)) {
+            gpNetworkManager->StopForData(controller, frame - field1c);
+        }
+        if (field64 == 1 || controller->isNull == 1 || force == 1) {
+            PollInputDevices(1);
+            out = controller->sample;
+        } else {
+            if (controller->f178 == 0) {
+                while (frame > (unsigned int)field4 || field4 == -1) {
+                    if (controller->deviceId != 1)
+                        return;
+                    PollInputDevices(0);
+                }
+            }
+            if (controller->deviceId == 1) {
+                if (gpNetworkManager->AreWeBroadcastingControlData() && controller->f178 == 0) {
+                    cControlData sample = *(const cControlData *)controller->GetData(frame);
+                    gpNetworkManager->BroadcastControlData(controller, sample, frame);
+                }
+                if (frame < (unsigned int)field1c)
+                    out = neutral;
+                else
+                    out = *(const cControlData *)controller->GetData(frame - field1c);
+            } else {
+                out = *(const cControlData *)controller->GetData(frame);
+            }
+        }
+    }
+    if (field68 == 1) {
+        float steer = (float)out.m_axis[0] * (1.0f / 127.0f) * -1.0f;
+        if (steer < -1.0f)
+            steer = -1.0f;
+        if (steer > 1.0f)
+            steer = 1.0f;
+        out.m_axis[0] = (signed char)(int)(steer * 127.0f);
+    }
+}
+
+// cControlInterface::StartRetry()  (OG 0x004b9030, 0x0d bytes)
+void cControlInterface::StartRetry()
+{
+    GetTime(m_stopWatchStart);
+}
+
+// cControlInterface::GetRetryTime(unsigned int &, unsigned int &)  (OG 0x004b9040, 0x6c bytes) -- the time since
+// StartRetry, borrowing whole seconds like GetTime.
+void cControlInterface::GetRetryTime(unsigned int &sec, unsigned int &usec)
+{
+    gpTimer()->GetTimeInMicroSeconds(&m_stopWatchTime.m_sec, &m_stopWatchTime.m_usec);
+    m_stopWatchTime -= m_stopWatchStart;
+    sec = m_stopWatchTime.m_sec;
+    usec = m_stopWatchTime.m_usec;
+}
+
+// PC 0x004b90b0, LR2.MAP name. The PAL Control Generic.cpp cluster goes
+// from SetPaused straight to ReplayAllowed, and its race finish has no save call.
+void cControlInterface::SaveController(cObject *, const sFileName &name)
+{
+    struct {
+        unsigned int signature;
+        int version;
+        int controllerCount;
+        int frameCount;
+    } header;
+    int opened;
+    cFile file(name.name, kFileWrite, &opened);
+    if (opened != 0) {
+        header.signature = 0x12344321;
+        header.version = 1;
+        if (field4 == -1) {
+            header.controllerCount = 0;
+            header.frameCount = 0;
+        } else {
+            header.controllerCount = count;
+            header.frameCount = field4 + 1;
+        }
+        file.Write(&header, sizeof(header));
+        for (int i = 0; i < count; ++i) {
+            int recorded;
+            if (controllers[i]->state == 1 && controllers[i]->dataBuffer != 0) {
+                recorded = 1;
+                file.Write(&recorded, sizeof(recorded));
+                file.Write(controllers[i]->dataBuffer, 0x10000);
+            } else {
+                recorded = 0;
+                file.Write(&recorded, sizeof(recorded));
+            }
+        }
+    }
+}
+
+// PC 0x004b9190. PAL's race phase 0 goes directly from replay-checker setup
+// to the story/restart logic. Only the PC race manager reads ControlData.dat.
+void cControlInterface::LoadController(cObject *, const sFileName &name)
+{
+    struct {
+        unsigned int signature;
+        int version;
+        int controllerCount;
+        int frameCount;
+    } header;
+    int opened;
+    cFile file(name.name, kFileRead, &opened);
+    if (opened != 0) {
+        file.Read(&header, sizeof(header), 1);
+        if (header.signature == 0x12344321 && header.version == 1 &&
+            header.controllerCount == count) {
+            Restart(0);
+            for (int i = 0; i < count; ++i) {
+                int recorded;
+                file.Read(&recorded, sizeof(recorded), 1);
+                if (recorded == 1) {
+                    controllers[i]->deviceId = 0;
+                    file.Read(controllers[i]->dataBuffer, 0x10000, 1);
+                }
+            }
+        }
+        if (header.frameCount == 0) {
+            field4 = -1;
+            return;
+        }
+        field4 = header.frameCount - 1;
+    }
+}

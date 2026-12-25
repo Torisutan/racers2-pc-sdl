@@ -1,0 +1,96 @@
+#ifndef LR2_OBJECTCONTROLWORD_H
+#define LR2_OBJECTCONTROLWORD_H
+
+// cObjectControl -- the packed control word at the head of every spawn record (PS2 Object Control.cpp). Unified
+// 15.12.2026 from four TU-local copies (ObjectControl, LegoBrickUtils, LegoCar, ScriptActor). Split out so that
+// InitCObject.h can use it without the cObject spine. Parameter order: see the body in LegoBrickUtils.cpp.
+struct cObjectControl {
+    // Bit layout from the ctor (PC 0x00404150, PS2 0x002172b0), which stores every field in this order. Field names
+    // [inferred].
+    union {
+        unsigned int m_flags;              // +0x00  the packed word
+        struct {
+            unsigned int active : 1;
+            unsigned int flag1 : 1;
+            unsigned int sleepUpdate : 1;
+            unsigned int sleepRender : 1;
+            unsigned int editorSleepAll : 1;
+            unsigned int layer : 8;
+            unsigned int flags13_20 : 8;
+            unsigned int flag21 : 1;
+            unsigned int flag22 : 1;
+            unsigned int flag23 : 1;
+            unsigned int flag24 : 1;
+            unsigned int flag25 : 1;
+            unsigned int flags26_27 : 2;
+            unsigned int flags28_31 : 4;
+        };
+    };
+
+    // Body: ObjectControlInline.h. The PS2 callers give only the first one or two arguments; cObject::cObject 0x004a2e20
+    // gives none for its two words (PS2 0x00215d50 has the constructor expanded there twice, every field 0).
+    cObjectControl(int p1 = 0, int p2 = 0, int p3 = 0, int p4 = 0, unsigned char p5 = 0,
+                   int p6 = 0, unsigned char p7 = 0, int p8 = 0, int p9 = 0, int p10 = 0);   // 0x00404150
+
+    // [inferred] name: the update-bit twin of the MAP-attested cObjectControl::SetSleepingRender(int).
+    // Same "store only on change" test, seen inlined in cCinematicCamera and cLapTimerManager::GetLapTimer.
+    void SetSleepingUpdate(int sleep)
+    {
+        if (sleepUpdate != (unsigned int)sleep)
+            sleepUpdate = sleep;
+    }
+
+    // MAP-attested SetSleepingRender__14cObjectControlFi. Body from the copies inlined in
+    // cWeaponIcespikes::DeactivateWeapon (PC 0x00486030, PS2 0x00363410).
+    void SetSleepingRender(int sleep)
+    {
+        if (sleepRender != (unsigned int)sleep) {
+            sleepRender = sleep;
+            if (!sleepRender)
+                flag25 = 1;
+        }
+    }
+
+    // [inferred] name: the same setter for the wake request. cObjectList::MoveRenderObjectsToSubFrame 0x004aa7b0 tests
+    // the bit, then runs the setter, which tests it again (PS2 0x00218c30 shows both tests too).
+    void SetFlag25(int value)
+    {
+        if (flag25 != (unsigned int)value)
+            flag25 = value;
+    }
+
+    // [inferred] name: the same setter for bit 0. cObjectList::ReInitialiseAllObjects 0x004a35f0 reads the word once for
+    // its own tests and again here, as an inlined member call does.
+    void SetActive(int value)
+    {
+        if (active != (unsigned int)value)
+            active = value;
+    }
+
+    // [inferred] name: the same setter for bit 1, inlined after the two above in DeactivateWeapon.
+    void SetFlag1(int value)
+    {
+        if (flag1 != (unsigned int)value)
+            flag1 = value;
+    }
+
+    // [inferred] name and inline form: cPassiveForceObject::ForceObjectIsSleeping 0x004cd820 forms the address of
+    // the control word before reading it, as an inlined member call does; PS2 tests the same two bits.
+    int IsSleeping() const { return flag1 | editorSleepAll; }
+
+    // [inferred] name and inline form. The field is a byte: LR2.MAP's cObjectControl ctor takes two unsigned
+    // chars (FiiiiUciUciii), the layer and this one. Stored through this member, cLegoCarBrick::InitialiseObject
+    // 0x0043f920 is byte-identical; stored directly it is not.
+    void SetFlags13_20(unsigned char value) { flags13_20 = value; }
+
+    // [inferred] name and inline form: cGameManager::LoadFoyer 0x004096e8 and cSecondaryManager::InitialiseObject
+    // 0x004272f8 form the address of the control word before they set the bit.
+    void SetFlag22(int value) { flag22 = value; }
+
+    unsigned int GetEditorSleepAll();   // 0x004a3140 (PS2 0x002165c0)
+    void         SetEditorSleepAll(int sleep);   // LR2.MAP, unused; return type [inferred]
+    void         FlipEditorSleepAll();   // LR2.MAP, unused; return type [inferred]
+    void         AdjustStateForGame();  // 0x004a3150 (PS2 0x002165d0)
+};
+
+#endif // LR2_OBJECTCONTROLWORD_H
