@@ -35,13 +35,6 @@ extern "C" int NPCText_GetObjectSize()
 
 #include "InitSoundEffect.h"   // sInitSoundEffect (0x118 sound-registration descriptor) + sFileName (FileName.h)
 
-// An 8-byte colour/tag record returned by the tag-lookup table (two dwords).
-struct sColourPair {
-    unsigned int a;
-    unsigned int b;
-};
-
-
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem 0x004af2f0 (SfxAddSound/SfxRemoveSound/SfxGetSound)
 #include "TextBox.h"   // cTextBoxManager (renderer @+0x58) / cTextBox (text @+0x60)
 
@@ -282,8 +275,8 @@ void cNPCTextManager::StartNPCText(eNPCType type, eNPCTextType textType, float d
 void cNPCTextManager::StartNPCText(int type, const String24 &str, float dur, int arg5)
 {
     cHUDPositions *tags = &gTheGameManager.m_hudMgr->hudPositions;
-    sColourPair c0 = *(sColourPair *)tags->GetHUDPosition(10);
-    sColourPair c1 = *(sColourPair *)tags->GetHUDPosition(11);
+    sPoint c0 = *tags->GetHUDPosition(10);
+    sPoint c1 = *tags->GetHUDPosition(11);
     RemoveNPCText();
     unsigned short *wstr = 0;
     gTheGameManager.m_localisationMgr->GetString(str, wstr);
@@ -306,8 +299,8 @@ void cNPCTextManager::StartNPCText(int type, const String24 &str, float dur, int
 void cNPCTextManager::StartNPCText(int type, int strId, float dur, int arg5)
 {
     cHUDPositions *tags = &gTheGameManager.m_hudMgr->hudPositions;
-    sColourPair c0 = *(sColourPair *)tags->GetHUDPosition(10);
-    sColourPair c1 = *(sColourPair *)tags->GetHUDPosition(11);
+    sPoint c0 = *tags->GetHUDPosition(10);
+    sPoint c1 = *tags->GetHUDPosition(11);
     RemoveNPCText();
     unsigned short *wstr = 0;
     gTheGameManager.m_localisationMgr->GetString(strId, wstr);

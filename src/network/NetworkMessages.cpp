@@ -626,7 +626,7 @@ int cNetRingBuffer::Push(sNetworkMessage *msg)
         guard = 0;
         return 0;
     }
-    *(int *)position = length;
+    memcpy(position, &length, sizeof(length));
     position += 4;
     if (position + length > end) {
         if (!Reserve(end - position, &used)) {
@@ -672,7 +672,8 @@ int cNetRingBuffer::Pop(void **msg)
         bytesHeld = end - read;
         read = base;
     }
-    int length = *(int *)read;
+    int length;
+    memcpy(&length, read, sizeof(length));
     read += 4;
     bytesHeld += 4;
     if (read + length > end) {

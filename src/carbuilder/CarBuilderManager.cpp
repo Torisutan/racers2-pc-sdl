@@ -1097,7 +1097,7 @@ int cCarBuilderManager::Update(float dt, cSecondaryControls *controls)
     if (controls != 0) {
         for (int i = 0; i <= 2; i++) {
             if (controls->IsControllerActive(i))
-                edge.MergeControlData(*(sEdgeControlData *)controls->GetEdgeControlData(i));
+                edge.MergeControlData(*controls->GetEdgeControlData(i));
         }
     }
     cMouseControl *mouse = gTheGameManager.m_secondaryMgr->m_mouse;

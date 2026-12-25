@@ -163,9 +163,9 @@ int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &ec)
     switch (m_mode) {
     case 0: {
         for (i = 0; i < 8; i++) {
-            unsigned short *name = (unsigned short *)network->GetPlayerName(i);
+            sPlayerName *name = network->GetPlayerName(i);
             if (name != 0)
-                m_texts[line++]->SetText(name, 1, 0.0f);
+                m_texts[line++]->SetText(name->name, 1, 0.0f);
             else
                 m_texts[line++]->SetText((unsigned char *)"---", 1, 0.0f);
         }

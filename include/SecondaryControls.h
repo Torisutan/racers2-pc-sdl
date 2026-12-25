@@ -23,7 +23,7 @@ struct cSecondaryControls {
     void  ShutDown();                        // 0x00479030 [declared-only] empty, ICF-folded
     int   IsControllerActive(int n) const;   // FUN_0042b200 (PS2 0x32b4e0) -- int return: callers test eax
     void  SetControllerActive(int n);        // FUN_0042b1e0 (PS2 0x32b4c0)
-    void *GetEdgeControlData(int n);         // FUN_0042b2b0 (PS2 0x32b6d0)
+    struct sEdgeControlData *GetEdgeControlData(int n);         // FUN_0042b2b0 (PS2 0x32b6d0)
     int   AnyControllerActivity();           // FUN_0042b2c0 (PS2 0x32b6e0)
     unsigned int GetPauseButton(int deviceType) const;  // FUN_0042b370 (PS2 0x32b890)
     void  ReadSecondaryControllerData(unsigned int mask);  // FUN_0042b220 (PS2 0x32b5b0)

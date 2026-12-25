@@ -387,17 +387,9 @@ void cWeaponsManager::WeaponIsActive(cLegoWeapon* weapon, cLegoRacer* racer)
 // cWeaponsManager::DoesRacerHaveAWeapon(cLegoRacer*)  (OG 0x00490130, 0x36 bytes)
 cLegoWeapon* cWeaponsManager::DoesRacerHaveAWeapon(cLegoRacer* racer)
 {
-    int n = m_numActive;
-    int i = 0;
-    if (n > 0) {
-        cLegoRacer** p = &m_active[0].racer;
-        do {
-            cLegoWeapon* w = ((cLegoWeapon**)p)[-1];
-            if (w->state != 4 && *p == racer)
-                return w;
-            i++;
-            p += 2;
-        } while (i < n);
+    for (int i = 0; i < m_numActive; i++) {
+        if (m_active[i].weapon->state != 4 && m_active[i].racer == racer)
+            return m_active[i].weapon;
     }
     return 0;
 }

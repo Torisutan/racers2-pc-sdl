@@ -199,7 +199,7 @@ void cMenuBoxManager::Initialise()
             b->Initialise();
         }
     }
-    *(int *)m_boxes[1] = 10;
+    m_boxes[1]->overlayLayerForBankA = 10;
 }
 
 // cMenuBoxManager::ShutDown()  (OG 0x00419470, 0x47 bytes) — release the +0x1c handle through the global

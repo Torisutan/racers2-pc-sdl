@@ -31,10 +31,7 @@
 // the SAME function as `sTagTable::GetTag`; both invented names are collapsed into this one.
 // One table record, 8 bytes. The PS2 GetHUDPosition (0x336f30) reads it as two floats and scales BOTH by
 // the 0.925 safe-area factor -- a screen position. Names [inferred]. (Some PC consumers still cast it.)
-struct sHUDPosition {
-    float x;                                // +0x00
-    float y;                                // +0x04
-};
+typedef sPoint sHUDPosition;
 // The table is 73 records + one flag per record: PS2 GetHUDPosition tests the flag at +0x248 + type*4
 // (0x248 = 73*8), and cHUDManager's embedded storage (+0x64..+0x3d0 = 0x36c = 73*8 + 73*4) closes exactly.
 #define NUM_HUD_POSITIONS 73   // [inferred] name
@@ -280,7 +277,7 @@ struct cHUDManager : cObject {
     float         m_mapScaleX;             // +0x3ec MapSize.x / diag2
     float         m_mapScaleY;             // +0x3f0 MapSize.y / diag1
     // [inferred] name. Every lookup made by cHUD::SetUpHUD loads the manager first and then adds 0x64 to it (0x0042f6cc).
-    const sPoint &GetHUDPosition(int type) { return *(const sPoint *)hudPositions.GetHUDPosition(type); }
+    const sPoint &GetHUDPosition(int type) { return *hudPositions.GetHUDPosition(type); }
     // 0x0042d5f0 (PS2 CalcMapPosition__11cHUDManagerFR6VectorR6sPoint) -- world position -> map point.
     void CalcMapPosition(Vector &world, struct sPoint &out);
 

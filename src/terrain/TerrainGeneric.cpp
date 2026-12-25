@@ -1438,14 +1438,23 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
                     grid->kind = m_holeMipShift;
             }
         }
-        GetVertexPos(grid->originX, grid->originZ, low, grid->corners[0]);
-        GetVertexPos(grid->originX, grid->originZ, high, grid->corners[1]);
-        GetVertexPos(grid->originX + stepX, grid->originZ, low, grid->corners[2]);
-        GetVertexPos(grid->originX + stepX, grid->originZ, high, grid->corners[3]);
-        GetVertexPos(grid->originX, grid->originZ + stepZ, low, grid->corners[4]);
-        GetVertexPos(grid->originX, grid->originZ + stepZ, high, grid->corners[5]);
-        GetVertexPos(grid->originX + stepX, grid->originZ + stepZ, low, grid->corners[6]);
-        GetVertexPos(grid->originX + stepX, grid->originZ + stepZ, high, grid->corners[7]);
+        Vector corner;
+        GetVertexPos(grid->originX, grid->originZ, low, corner);
+        grid->corners[0] = corner;
+        GetVertexPos(grid->originX, grid->originZ, high, corner);
+        grid->corners[1] = corner;
+        GetVertexPos(grid->originX + stepX, grid->originZ, low, corner);
+        grid->corners[2] = corner;
+        GetVertexPos(grid->originX + stepX, grid->originZ, high, corner);
+        grid->corners[3] = corner;
+        GetVertexPos(grid->originX, grid->originZ + stepZ, low, corner);
+        grid->corners[4] = corner;
+        GetVertexPos(grid->originX, grid->originZ + stepZ, high, corner);
+        grid->corners[5] = corner;
+        GetVertexPos(grid->originX + stepX, grid->originZ + stepZ, low, corner);
+        grid->corners[6] = corner;
+        GetVertexPos(grid->originX + stepX, grid->originZ + stepZ, high, corner);
+        grid->corners[7] = corner;
         GetVertexPos(grid->originX + m_gridSpanX / 2, grid->originZ + m_gridSpanZ / 2, (high + low) / 2, grid->centre);
     }
 

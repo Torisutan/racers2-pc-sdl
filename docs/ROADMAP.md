@@ -36,12 +36,19 @@
   the other end
 - [x] Memory sizes of arrays of pointers: the lists of all objects and the steam particles had 4 bytes for each
 - [x] Floats read as integers go through `include/FloatBits.h`
-- [ ] Other accesses through a pointer of the wrong type (GCC lists them with `-Wstrict-aliasing=2`), unaligned reads, and numbers put
-  together from bytes in an order that depends on the computer: colours, smaller pictures of a texture, sounds
+- [x] Other accesses through a pointer of the wrong type, unaligned reads, and numbers put together from bytes in an order that depends
+  on the computer: colours (`cBGRA::Packed`), smaller pictures of a texture, AIFF and ADPCM sounds. GCC's `-Wstrict-aliasing=2` names
+  one place now, the file name in `sAnimSlot`, which is read as characters
+- [x] Unpacking `GAMEDATA.GTC` on 64-bit: the distance back was added as an unsigned number and pointed 4 GB ahead
 - [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
 - [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed memory
 - [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
 - [ ] Skinning compared with the original number by number
+
+## Sound and video (step 7)
+
+- `ParseWave` (`src/sound/SoundHelpers.cpp`) still uses the numbers of a WAVE file where they lie. The new sound code has to read them
+  with `cFileReader`, as `ParseAiff` and the music do.
 
 ## Multiplayer (step 10)
 

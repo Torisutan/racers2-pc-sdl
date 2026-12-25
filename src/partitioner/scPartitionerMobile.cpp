@@ -17,9 +17,9 @@
 // Exchange two pointers.  [inferred] name
 template <class T> inline void Swap(T *&a, T *&b)
 {
-    (int &)a ^= (int &)b;
-    (int &)b ^= (int &)a;
-    (int &)a ^= (int &)b;
+    T *old = a;
+    a = b;
+    b = old;
 }
 
 // The bodies that call the small accessors come first: retail calls those accessors, and VC6 inlines any body it

@@ -91,7 +91,7 @@ void cLeagueTracks::HighlightString(int index, int selected)
         dim.a = 0xc8;
         colour = dim;
     } else {
-        *(int *)&colour = -1;               // opaque white as one dword, matching the OG store
+        colour = cBGRA(0xffffffffu);   // opaque white
     }
 
     name->SetColour(colour);

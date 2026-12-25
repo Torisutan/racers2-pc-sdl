@@ -118,8 +118,7 @@ cNameEntry::cNameEntry()
 // cTextString::SetColour(const cBGRA&) 0x004b3df0.
 void cNameEntry::HighlightUnderString(int on)
 {
-    cBGRA col;
-    *(int *)&col = -1;
+    cBGRA col(0xffffffffu);
     if (on != 0) {
         // The OG genuinely computes the COMPLEMENT (`not edx; test dl,1`) rather than testing the bit
         // directly -- semantically identical to the twin's `(flags & 1) == 0 -> blue`, but the `not` only
@@ -175,8 +174,7 @@ void cNameEntry::DeleteNameChar()
 // indexed row * 0x28 + col * 4.
 void cNameEntry::HighlightActiveChars(int active)
 {
-    cBGRA col;
-    *(int *)&col = -1;
+    cBGRA col(0xffffffffu);
     if (active != 0) {
         if ((~gTheGameManager.m_menuMgr->m_activePlayers & 1) == 0)
             col = NiceRedColour;

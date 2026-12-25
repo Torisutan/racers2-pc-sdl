@@ -265,9 +265,8 @@ void cCarLockData::Merge(const cCarLockData &other)
 // is more optimal)"; that was wrong, and so was its "8v8" instruction count (the OG has 9).
 sPlayerName::sPlayerName()
 {
-    unsigned *p = (unsigned *)name;                 // pack two '-' wide chars per dword store (0x2d002d)
-    for (int i = 0; i < 4; i++)                     // 22h: the loop, not the unrolled stores -- VC6 unrolls
-        p[i] = 0x2d002d;                            // it but keeps the induction base the OG's `mov edx,eax` is
+    for (int i = 0; i < 8; i++)
+        name[i] = '-';
     name[8] = 0;
 }
 

@@ -120,12 +120,12 @@ void cBonusGameManager::FreeTextures()
 void cBonusGameManager::InitScoreHUDItems()
 {
     cHUDManager *hud = gTheGameManager.m_hudMgr;
-    m_scoreText->SetPosition(*(const sPoint *)hud->hudPositions.GetHUDPosition(0x45), -1);
+    m_scoreText->SetPosition(*hud->hudPositions.GetHUDPosition(0x45), -1);
     m_scoreText->SetFont(*gTheGameManager.m_fontMgr->m_fonts[3]);
     m_scoreText->SetLayer(4);
-    m_scoreTextScale = *(float *)hud->hudPositions.GetHUDPosition(0x46);
-    m_scoreOverlay->SetPosition(*(const sPoint *)hud->hudPositions.GetHUDPosition(0x43));
-    m_scoreOverlay->SetSize(*(const sPoint *)hud->hudPositions.GetHUDPosition(0x44));
+    m_scoreTextScale = hud->hudPositions.GetHUDPosition(0x46)->x;
+    m_scoreOverlay->SetPosition(*hud->hudPositions.GetHUDPosition(0x43));
+    m_scoreOverlay->SetSize(*hud->hudPositions.GetHUDPosition(0x44));
     m_scoreOverlay->SetTexturePage(texA);
 }
 
@@ -606,8 +606,8 @@ void cBonusGameManager::InitMapHUDItems()
 {
     cHUDPositions *items = &gTheGameManager.m_hudMgr->hudPositions;
 
-    m_mapOrigin = *(const sPoint *)items->GetHUDPosition(0x41);
-    m_mapSize = *(const sPoint *)items->GetHUDPosition(0x42);
+    m_mapOrigin = *items->GetHUDPosition(0x41);
+    m_mapSize = *items->GetHUDPosition(0x42);
 
     cTerrain2 *t = (cTerrain2 *)gpRaceData->m_terrain;
     m_mapMinX = t->GetPmin().x;
@@ -726,11 +726,11 @@ int cBonusGameManager::StateActive(float dt)
 void cBonusGameManager::DropPickup()
 {
     int n = m_numPickups;
-    cBonusPickup **pp = (cBonusPickup **)m_pickups;
+    cObject **pp = m_pickups;
     int i = 0;
 
     while (i < n) {
-        cBonusPickup *p = *pp;
+        cBonusPickup *p = (cBonusPickup *)*pp;
         if (p->state == 2) {
             objRef->StartSound();
 
@@ -792,9 +792,9 @@ void cBonusGameManager::DropAllPickups()
 {
     soundRefE8->StartSound();
 
-    cBonusPickup **pickup = (cBonusPickup **)m_pickups;
+    cObject **pickup = m_pickups;
     for (int i = 0; i < m_numPickups; i++, pickup++) {
-        cBonusPickup *p = *pickup;
+        cBonusPickup *p = (cBonusPickup *)*pickup;
         if (p->state == 2) {
             Vector pos = *racer->GetPosition();
             Vector up;
@@ -1060,8 +1060,8 @@ int cBonusGameManager::GetNumberOfRacers(int mode)
 void cBonusGameManager::InitCarriedHUDItems()
 {
     cHUDPositions *items = &gTheGameManager.m_hudMgr->hudPositions;
-    sPoint pos = *(const sPoint *)items->GetHUDPosition(0x47);
-    sPoint size = *(const sPoint *)items->GetHUDPosition(0x48);
+    sPoint pos = *items->GetHUDPosition(0x47);
+    sPoint size = *items->GetHUDPosition(0x48);
     int i;
 
     for (i = 0; i < 5; ++i) {

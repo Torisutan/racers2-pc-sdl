@@ -127,7 +127,7 @@ void cEffectSparkles::StartSparkle(Vector &pos)
         if (p != 0) {
             particles[count] = p;
             count = count + 1;
-            *(unsigned *)&p->m_tint = 0xfffae01e;   // b 0x1e, g 0xe0, r 0xfa, a 0xff (one dword store)
+            p->m_tint = cBGRA(0xfffae01eu);
             p->m_mode = (eTransparencyType)2;
             p->m_pos = pos;
             p->m_vel = Vector(0.0f, 0.01f, 0.0f);

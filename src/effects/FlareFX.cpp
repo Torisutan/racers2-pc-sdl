@@ -150,7 +150,7 @@ int cEffectFlares::StartFlare(sInitFlare &init)
     p->m_vel = Vector(0.0f, 0.0f, 0.0f);
 
     if (init.parent != 0) {
-        *(Vector *)&slot->px = init.pos;
+        slot->offset = init.pos;
         PositionFlareAtParent(slot);
     } else {
         p->m_pos = init.pos;
@@ -204,7 +204,7 @@ void cEffectFlares::Render()
 // documents for GetWorldAcceleration's `Vector w = *(const Vector *)(body + 0x108);`).
 void cEffectFlares::PositionFlareAtParent(sFlareContainer *c)
 {
-    Vector v = *(const Vector *)&c->px;
+    Vector v = c->offset;
     Matrix m;
 
     m = c->parent->m_renderObject->m_orientation;

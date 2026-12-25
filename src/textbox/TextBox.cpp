@@ -145,7 +145,7 @@ int cTextBox::CheckForDownPress()
     if (gTheGameManager.m_gameMode != 0) {
         for (int i = 0; i < gpRaceData->m_numRacers; i++) {
             if (gpRaceData->m_players[i].m_control == 1 &&
-                (((sEdgeControlData *)gpRaceData->m_racers[i]->GetEdgeControlData(0))->analog & 8) != 0)
+                (gpRaceData->m_racers[i]->GetEdgeControlData(0)->analog & 8) != 0)
                 return 1;
         }
     }
@@ -169,14 +169,14 @@ void cTextBox::End()
 // cTextBoxManager::StartTextBox(wstr, p1, p2, type, flags, a, b)  (OG 0x00438fd0, 0x57 bytes)
 // Claim the first idle box in the pool @+0x58 (active flag @+0x58 == 0), open it via cTextBox::Begin
 // with the caller's args, and hand back that box. Only one pooled box, so the scan runs at most once.
-cTextBox *cTextBoxManager::StartTextBox(unsigned short *wstr, const void *p1, const void *p2,
+cTextBox *cTextBoxManager::StartTextBox(unsigned short *wstr, const sPoint *position, const sPoint *size,
                                     int type, int flags, int a, int b)
 {
     cTextBox **pool = m_boxes;
     int i = 0;
     do {
         if ((*pool)->m_active == 0) {
-            m_boxes[i]->Begin(wstr, *(const sPoint *)p1, *(const sPoint *)p2, type, flags, a, b);
+            m_boxes[i]->Begin(wstr, *position, *size, type, flags, a, b);
             return m_boxes[i];
         }
         i++;

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "CommentaryStream.h"
+#include "FileData.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
@@ -375,22 +376,24 @@ int cStreamingMusic::DecodeBlock()
     int bytes = count / m_format.nChannels + m_blockHeaderSize;
 
     Read(m_ring->m_block, bytes);
+    // The block's header: the numbers have the low byte first and lie at odd places.
+    cFileReader start(m_ring->m_block, m_format.nChannels == 1 ? 7 : 14);
     if (m_format.nChannels == 1) {
-        predictor[0] = m_ring->m_block[0];
-        delta[0] = *(short *)&m_ring->m_block[1];
+        predictor[0] = start.Byte();
+        delta[0] = start.Short();
         delta[1] = 0;
-        m_ring->m_samples[1] = *(short *)&m_ring->m_block[3];
-        m_ring->m_samples[0] = *(short *)&m_ring->m_block[5];
+        m_ring->m_samples[1] = start.Short();
+        m_ring->m_samples[0] = start.Short();
         header = 7;
     } else {
-        predictor[0] = m_ring->m_block[0];
-        predictor[1] = m_ring->m_block[1];
-        delta[0] = *(short *)&m_ring->m_block[2];
-        delta[1] = *(short *)&m_ring->m_block[4];
-        m_ring->m_samples[2] = *(short *)&m_ring->m_block[6];
-        m_ring->m_samples[3] = *(short *)&m_ring->m_block[8];
-        m_ring->m_samples[0] = *(short *)&m_ring->m_block[10];
-        m_ring->m_samples[1] = *(short *)&m_ring->m_block[12];
+        predictor[0] = start.Byte();
+        predictor[1] = start.Byte();
+        delta[0] = start.Short();
+        delta[1] = start.Short();
+        m_ring->m_samples[2] = start.Short();
+        m_ring->m_samples[3] = start.Short();
+        m_ring->m_samples[0] = start.Short();
+        m_ring->m_samples[1] = start.Short();
         header = 14;
     }
     if (delta[0] & 0x8000)

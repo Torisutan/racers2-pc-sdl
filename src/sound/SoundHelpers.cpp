@@ -14,15 +14,19 @@
 
 // The first chunk of an AIFF file after its header; all numbers have the high byte first.
 struct sAiffCommonChunk {
-    short         channels;           // +0x00
+    unsigned char channels[2];        // +0x00
     unsigned char numFrames[4];       // +0x02
-    short         bitsPerSample;      // +0x06
+    unsigned char bitsPerSample[2];      // +0x06
     unsigned char exponent[2];        // +0x08  of the sample rate, an 80 bit float
-    unsigned short mantissa;          // +0x0a  its upper 16 bits
+    unsigned char mantissa[2];       // +0x0a  its upper 16 bits
 };
 
-int SwapLong(int value);
-int SwapShort(short value);
+// 0x00502f00 and 0x00502f20 (SwapLong, SwapShort in the decompilation). Numbers with the high byte first, from their bytes.
+static int ReadBigLong(const unsigned char *p)
+{
+    return (int)((unsigned int)p[0] << 24 | (unsigned int)p[1] << 16 | (unsigned int)p[2] << 8 | p[3]);
+}
+static int ReadBigShort(const unsigned char *p) { return p[0] << 8 | p[1]; }
 
 int ParseWave(const void *resource, WAVEFORMATEX **header, unsigned char **data, int *size, int *encoding);
 
@@ -47,7 +51,7 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
     unsigned char *p = file + 12;
     if (memcmp(file, "FORM", 4) != 0 || memcmp(file + 8, "AIFF", 4) != 0)
         return 0;
-    int remaining = SwapLong(((int *)file)[1]) - 4;
+    int remaining = ReadBigLong(file + 4) - 4;
     if (remaining < 0)
         return 0;
 
@@ -56,7 +60,7 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
         if (remaining < 0)
             break;
         unsigned char *chunk = p;
-        int chunkSize = SwapLong(((int *)p)[1]);
+        int chunkSize = ReadBigLong(p + 4);
         p += 8;
         unsigned char *chunkData = p;
         if (chunkSize < 0 || chunkSize > remaining)
@@ -73,9 +77,9 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
     if (common == 0 || samples == 0 || samplesSize <= 0)
         return 0;
 
-    int rate = (unsigned int)(SwapShort(common->mantissa) << common->exponent[1]) >> 14;
-    int bits = SwapShort(common->bitsPerSample);
-    int channels = SwapShort(common->channels);
+    int rate = (unsigned int)(ReadBigShort(common->mantissa) << common->exponent[1]) >> 14;
+    int bits = ReadBigShort(common->bitsPerSample);
+    int channels = ReadBigShort(common->channels);
     if (channels != 1 || (bits != 8 && bits != 16))
         return 0;
 
@@ -95,32 +99,6 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
     if (encoding != 0)
         *encoding = bits;
     return 1;
-}
-
-// 0x00502f00. The four bytes in the opposite order.
-int SwapLong(int value)
-{
-    int result;
-    unsigned char *from = (unsigned char *)&value;
-    unsigned char *to = (unsigned char *)&result;
-
-    to[0] = from[3];
-    to[1] = from[2];
-    to[2] = from[1];
-    to[3] = from[0];
-    return result;
-}
-
-// 0x00502f20
-int SwapShort(short value)
-{
-    int result = 0;
-    unsigned char *from = (unsigned char *)&value;
-    unsigned char *to = (unsigned char *)&result;
-
-    to[0] = from[1];
-    to[1] = from[0];
-    return result;
 }
 
 // 0x00502f40. AIFF samples of 8 bits are signed, those of 16 bits have the high byte first.

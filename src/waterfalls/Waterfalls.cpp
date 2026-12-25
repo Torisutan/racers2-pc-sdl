@@ -1,5 +1,6 @@
 // Waterfalls.cpp — cWaterFall / cSteamPoint object-registry factories. PS2 twin Waterfalls.cpp. Backend base.
 
+#include "Water.h"   // cWaterSheet, the type behind attachB
 #include "FloatBits.h"
 #include "Camera.h"   // gCurrentCamera @0x00679ef0 + cCamera::GetZOrder 0x004ba370
 #include "PortableMaths.h"
@@ -554,7 +555,6 @@ void cSteamPoint::InitialiseObject()
 // (src/water/Water.cpp) and declared canonically at include/Water.h:38. The class qualifier is what
 // discriminates it from cCamera::GetZOrder(const Vector*) at 0x004ba370 -- a different class, not a
 // conflict. Note the old comment also guessed the SEMANTICS wrong: it is a depth key, not "a count".
-#include "Water.h"   // cWaterSheet::GetZOrder() 0x004f81b0 -- the real type behind cWaterFall+0xd8
 
 // cWaterFall::Render()  (OG 0x004cfc00, 0xef = 81 insns, no padding -- the row's size was flagged
 // UNVERIFIED by the 28i sweep and is CONFIRMED here by byte accounting; vtable slot 12).

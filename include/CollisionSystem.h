@@ -260,7 +260,7 @@ struct scChilds {
 
     scChilds();    // 0x004fa5e0
     ~scChilds();   // 0x004fa600
-    void **AddCollisionObjects(struct cCollisionObject *parent, int &outCount);  // 0x004fa7f0 (PS2 0x003362e0)
+    struct cCollisionObject **AddCollisionObjects(struct cCollisionObject *parent, int &outCount);  // 0x004fa7f0 (PS2 0x003362e0)
     const scPhysics *GetPhysics(int id) const;   // 0x004fa8b0 (PS2 GetPhysics__8scChildsCFi 0x00336400)
     int ByteAlloc();                                                    // LR2.MAP, unused; return type [inferred]
     int HasATerrain();                                                  // LR2.MAP, unused; return type [inferred]

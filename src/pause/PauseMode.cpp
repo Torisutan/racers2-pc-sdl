@@ -63,7 +63,7 @@ int cLegoPauseDetector::UpdateObject(float dt)
         for (int i = 0; i < gpRaceData->m_numRacers; i++) {
             cLegoRacer *racer = gpRaceData->m_racers[i];
             if (racer && racer->m_raceResult == 1
-                && (((sEdgeControlData *)racer->GetEdgeControlData(0))->buttonEdge & 0x200)) {
+                && (racer->GetEdgeControlData(0)->buttonEdge & 0x200)) {
                 pressed = 1;
                 presser = racer;
                 break;

@@ -67,9 +67,7 @@ void cThePits::InitialiseObject()
 
 void *cRegisterThePits::MakeGameObj(int version, void *initData)
 {
-    unsigned int *flags = (unsigned int *)initData;
-    if ((*flags & 4) != 4)
-        *flags = *flags | 4;
+    ((sInitThePits *)initData)->ctl |= 4;
     return new cThePits((sInitThePits *)initData);
 }
 

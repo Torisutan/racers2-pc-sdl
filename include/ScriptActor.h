@@ -12,6 +12,7 @@ struct Vector;
 struct cMobilePhysics;   // added 40b for LinkToMobile's PS2-attested parameter type
 struct Quaternion;   // added 42c for SetOrientation's PS2-attested parameter type
 #include "String24.h"
+#include "Maths.h"
 struct cScriptActor {
     // --- layout (02.12.2026). Stride 0x94 = cEventList's actor array (new[] cookie, End/Start/UpdateActors
     // stepping). Offsets from the Script Actor.cpp bodies; names [inferred] from use. ---
@@ -44,8 +45,7 @@ struct cScriptActor {
     struct cSplineSkeleton *m_splineSkeleton;   // +0x7c  cSplineSkeleton (Initialise new; Shutdown frees)
     int   m_linked;                 // +0x80  LinkToMobile 1 / StartMotion,StopMotion 0
     const cMobilePhysics *m_linkMobile; // +0x84  LinkToMobile
-    float m_linkOffset[3];          // +0x88  LinkToMobile (a Vector by value; float[3] because Vector's
-                                    //        user ctor would give the class implicit ctor work)
+    Vector m_linkOffset;            // +0x88  LinkToMobile
     // impl-0047c090: the OG initialiser (PC 0x0047c090, PS2 cScriptActor::Initialise 0x2ea390, owner
     // compiland Script Actor.cpp). Builds the sInitSplineSkeleton blob on the stack, news the
     // cSplineSkeleton, asks cActorFactory for the model, re-caches the 8 face expressions.

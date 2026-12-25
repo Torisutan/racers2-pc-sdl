@@ -62,7 +62,7 @@ void cWeaponBloodhound::CheckForTargettingChange(int a)
         if (a == 0 && gpRaceData->m_numRacers <= 2)
             return;
     }
-    unsigned int flags = ((sEdgeControlData *)m_target->GetEdgeControlData(0))->buttonEdge;
+    unsigned int flags = m_target->GetEdgeControlData(0)->buttonEdge;
     if (dir != 0 || (flags & 0x80))
         a = -1;
     else if ((flags & 0x100) == 0)

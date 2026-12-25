@@ -179,27 +179,18 @@ static int CreateMipLevel(int level, cTGABitmap &bitmap)
     }
     case 32: {
         for (int y = 0; y < height; y++) {
-            unsigned int *in = (unsigned int *)bitmap.GetMipMapData(level - 1) + (y << 1) * sourceWidth;
-            unsigned int *out = (unsigned int *)bitmap.GetMipMapData(level) + y * width;
+            const cBGRA *in = (const cBGRA *)bitmap.GetMipMapData(level - 1) + (y << 1) * sourceWidth;
+            cBGRA *out = (cBGRA *)bitmap.GetMipMapData(level) + y * width;
             for (int x = 0; x < width; x++) {
-                unsigned int c0 = in[0];
-                unsigned int c1 = in[1];
-                unsigned int c2 = in[sourceWidth];
-                unsigned int c3 = in[sourceWidth + 1];
-                unsigned int b0 = c0 & 0xff, g0 = (c0 & 0xff00) >> 2, r0 = (c0 & 0xff0000) >> 2, a0 = (c0 & 0xff000000) >> 2;
-                unsigned int b1 = c1 & 0xff, g1 = (c1 & 0xff00) >> 2, r1 = (c1 & 0xff0000) >> 2, a1 = (c1 & 0xff000000) >> 2;
-                unsigned int b2 = c2 & 0xff, g2 = (c2 & 0xff00) >> 2, r2 = (c2 & 0xff0000) >> 2, a2 = (c2 & 0xff000000) >> 2;
-                unsigned int b3 = c3 & 0xff, g3 = (c3 & 0xff00) >> 2, r3 = (c3 & 0xff0000) >> 2, a3 = (c3 & 0xff000000) >> 2;
-                unsigned int colour = 0;
-                unsigned int a = a0 + a1 + a2 + a3;
-                colour = (colour & 0x00ffffff) | a;
-                unsigned int r = r0 + r1 + r2 + r3;
-                colour = (colour & 0xff00ffff) | r;
-                unsigned int g = g0 + g1 + g2 + g3;
-                colour = (colour & 0xffff00ff) | g;
-                unsigned int b = (b0 + b1 + b2 + b3) >> 2;
-                colour = (colour & 0xffffff00) | b;
-                *out++ = colour;
+                const cBGRA &c0 = in[0];
+                const cBGRA &c1 = in[1];
+                const cBGRA &c2 = in[sourceWidth];
+                const cBGRA &c3 = in[sourceWidth + 1];
+                out->b = (unsigned char)((c0.b + c1.b + c2.b + c3.b) >> 2);
+                out->g = (unsigned char)((c0.g + c1.g + c2.g + c3.g) >> 2);
+                out->r = (unsigned char)((c0.r + c1.r + c2.r + c3.r) >> 2);
+                out->a = (unsigned char)((c0.a + c1.a + c2.a + c3.a) >> 2);
+                out++;
                 in += 2;
             }
         }

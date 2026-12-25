@@ -1008,12 +1008,12 @@ void cGameManager::LoadTrack()
     // with -1. TODO(packet T5): the record stride is attested by this loop alone.
     int nSpawned = 0;
     for (int i = 0; i < gpRaceData->m_numRacers; i++) {
-        if (*(void **)&gpRaceData->m_racers[i] == 0) {
+        if (gpRaceData->m_racers[i] == 0) {
             if (gpRaceData->m_players[i].m_control == 1)
                 gpRaceData->m_players[i].m_viewport = nSpawned++;
             else
                 gpRaceData->m_players[i].m_viewport = -1;
-            *(void **)&gpRaceData->m_racers[i] = cLegoRacer::CreateARacer(i);
+            gpRaceData->m_racers[i] = cLegoRacer::CreateARacer(i);
         }
     }
 

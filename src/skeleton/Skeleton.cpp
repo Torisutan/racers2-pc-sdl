@@ -127,17 +127,6 @@ inline cRegisterSkeleton::cRegisterSkeleton()
 cRegisterSkeleton gRegisterSkeleton;   // 0x0067a3f8
 cClassRegistration *pRegisterSkeleton = &gRegisterSkeleton;   // 0x0054a620
 
-// The 16-byte head-look rotation stored at cSkeleton+0x1bc: a quaternion as {axis Vector, scalar w}.
-// TU-LOCAL and uniquely named -- the real `Quaternion` is still only forward-declared in the spine
-// (include/Maths.h), and defining it there would touch every TU that includes Maths.h. Evidence that it
-// IS a value type: the OG builds the axis in scratch stack slots and copies all FOUR dwords out through
-// one base register (`lea edi,[ecx+0x1bc]` then [edi], [edi+4], [edi+8], [edi+0xc]).
-struct sSkelHeadQuat {
-    Vector v;
-    float  w;
-    sSkelHeadQuat(const Vector &axis, float scalar) : v(axis), w(scalar) {}
-};
-
 // cSkeleton::HeadOverride(int)  (OG 0x004c26e0, 0x84 bytes; PS2 HeadOverride__9cSkeletonFi 0x00220240)
 // -- turn the head look-override on or off. Only acts while the head bone index (+0x198) is valid.
 // Enabling resets the look rotation to IDENTITY (axis 0,0,0 / w 1.0f) at +0x1bc, sets the override flag
@@ -148,8 +137,7 @@ void cSkeleton::HeadOverride(int on)
 {
     if (m_headBone >= 0) {
         if (on != 0) {
-            *(sSkelHeadQuat *)&m_headLook =
-                sSkelHeadQuat(Vector(0.0f, 0.0f, 0.0f), 1.0f);
+            m_headLook = Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f);
             m_headMode = 1;
             m_headBlend = 1.0f;
             return;
@@ -196,7 +184,7 @@ void cSkeleton::SetSkeletonDisplayOff(int on)
 // its +0x14 and set bit 13. Returns 0 when disabled, 1 otherwise.
 int cSkeleton::UpdateObject(float dt)
 {
-    if ((*(unsigned char *)&m_skelFlags & 1) == 0)
+    if ((m_skelFlags & 1) == 0)
         return 0;
     RefreshSkeletonForNewFrame();
     if (m_headMode == 1)

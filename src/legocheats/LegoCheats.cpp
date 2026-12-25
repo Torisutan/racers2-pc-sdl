@@ -328,7 +328,7 @@ void cLegoCheatDetector::Update(cSecondaryControls *ctrls)
 
     for (int i = 0; i <= 2; i++) {   // `cmp esi,2 / jle`, NOT `cmp esi,3 / jl` -- the OG wrote `<= 2`
         if (ctrls->IsControllerActive(i))
-            merged.MergeControlData(*(sEdgeControlData *)ctrls->GetEdgeControlData(i));
+            merged.MergeControlData(*ctrls->GetEdgeControlData(i));
     }
 
     unsigned int a = merged.analogEdge;

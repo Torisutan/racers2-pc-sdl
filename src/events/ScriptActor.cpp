@@ -159,7 +159,7 @@ void cScriptActor::StartScript()
 void cScriptActor::LinkToMobile(const cMobilePhysics *mob, const Vector &offset)
 {
     m_linkMobile = mob;
-    *(Vector *)m_linkOffset = offset;
+    m_linkOffset = offset;
     m_linked = 1;
     StopMotion();
 }
@@ -372,7 +372,7 @@ void cScriptActor::Update(float dt)
 
     if (m_linked != 0) {
         const Quaternion *orientation = m_linkMobile->GetQuaternion();
-        Vector position = *(const Vector *)m_linkOffset;
+        Vector position = m_linkOffset;
         Matrix rotation;
         rotation = *orientation;
         position *= rotation;

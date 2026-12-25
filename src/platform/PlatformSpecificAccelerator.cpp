@@ -21,7 +21,7 @@ cPlatformSpecificAccelerator *GetPlatformSpecificAccelerator()
 // A position in the space of a bone to that of the skeleton.
 static inline Vector ToSkeletonSpace(const Vector &p, const Matrix &rot, const Vector &trans)
 {
-    const float *m = (const float *)&rot;
+    const float *m = rot.m;
     return Vector(p.x * m[0] + p.y * m[1] + p.z * m[2] + trans.x,
                   p.x * m[3] + p.y * m[4] + p.z * m[5] + trans.y,
                   p.x * m[6] + p.y * m[7] + p.z * m[8] + trans.z);

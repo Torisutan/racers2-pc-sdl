@@ -17,7 +17,8 @@ struct cRGBA {
     // lies between the two. With the masks it is 72, without them 56.
     cRGBA(unsigned char red, unsigned char green, unsigned char blue, unsigned char alpha)
         : r(red & 0xff), g(green & 0xff), b(blue & 0xff), a(alpha & 0xff) {}
-    cRGBA(unsigned int packed) { *this = *(cRGBA *)&packed; }   // [inferred] as in cBGRA: 0x004ec2ee stores one dword
+    cRGBA(unsigned int packed)   // 0xAABBGGRR; [inferred] as in cBGRA: 0x004ec2ee stores one dword
+        : r((unsigned char)packed), g((unsigned char)(packed >> 8)), b((unsigned char)(packed >> 16)), a((unsigned char)(packed >> 24)) {}
     cRGBA(const cBGRA &c);   // inline in BGRA.h
     cRGBA &operator*=(float f);   // inline in BGRA.h
 };

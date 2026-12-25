@@ -1,6 +1,8 @@
 #ifndef LR2_FILENAME_H
 #define LR2_FILENAME_H
 
+#include <string.h>
+
 #include "String24.h"   // sFileName::GetSmallerName(String24&) out param (distinct 24-byte type)
 
 // File Support Generic.cpp — the two fixed-size name/path VALUE types (sFileName, sDirectoryName).
@@ -56,16 +58,7 @@ struct sDirectoryName {
     // inlined result flag.
     int operator==(const sDirectoryName &other) const
     {
-        const int *p = (const int *)path;
-        const int *q = (const int *)other.path;
-        const int *end = p + sizeof(path) / sizeof(int);
-        while (p < end) {
-            if (*p != *q)
-                return 0;
-            p++;
-            q++;
-        }
-        return 1;
+        return memcmp(path, other.path, sizeof(path)) == 0;
     }
 };
 

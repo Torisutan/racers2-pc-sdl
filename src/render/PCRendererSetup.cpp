@@ -113,7 +113,7 @@ void cPS2Renderer::FlushRenderStates()
         SetRenderState(0x8f, 0);
         SetRenderState(0x97, 0);
         SetRenderState(0x98, 0);
-        SetRenderState(D3DRS_AMBIENT, *(DWord *)&ambientBGRA);
+        SetRenderState(D3DRS_AMBIENT, ambientBGRA.Packed());
         if (presentParameters.MultiSampleType)
             SetRenderState(0xa1, 1);
         SetTexCoordTransformStages(1);

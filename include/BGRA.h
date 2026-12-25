@@ -24,6 +24,8 @@ struct cBGRA {
           a((unsigned char)((unsigned int)packed >> 24)) {}
     cBGRA(unsigned int packed)
         : b((unsigned char)packed), g((unsigned char)(packed >> 8)), r((unsigned char)(packed >> 16)), a((unsigned char)(packed >> 24)) {}
+    // The colour as Direct3D takes it: 0xAARRGGBB on every computer.
+    unsigned int Packed() const { return (unsigned int)a << 24 | (unsigned int)r << 16 | (unsigned int)g << 8 | b; }
     // [inferred] A grey from 0..1, all four channels alike: eight sites convert once and store a, b, g, r.
     cBGRA(float grey) { r = g = b = a = (unsigned char)FloatToInt(grey * 255.0f); }
     // From an r,g,b,a colour, channel by channel in the SOURCE's order: cLaserEffect's ctor (PC 0x00478110, PS2

@@ -238,19 +238,6 @@ const Vector *cLegoCarBrick::GetInitPosition() const
     return &m_placement->pos;
 }
 
-// The 16-byte table element GetInitOrientation hands out: a quaternion as {axis Vector, scalar w}. Modelled
-// TU-LOCALLY and uniquely named -- the real `Quaternion` is still only forward-declared in the spine
-// (include/Maths.h), and defining it there would touch every TU that includes Maths.h for the sake of one
-// function. The constructor alone makes VC6 emit the function-local static's guard byte and the `atexit`
-// registration of an empty stub (0x004401d0, a bare ret), so the element has no destructor.
-// 2026-12-11: retrying with the real Quaternion(const Vector&, float) folds the axis constants (og=66 vs
-// ours=40 insns, no 12-byte Vector temp), so this element type still stands in. TODO: find the dev form.
-struct sBrickQuat {
-    Vector v;
-    float  w;
-    sBrickQuat(const Vector &axis, float scalar) : v(axis), w(scalar) {}
-};
-
 // cLegoCarBrick::GetInitOrientation() const  (OG 0x00440070, 0x150 bytes; PS2 0x00294090) -- return the
 // brick's initial orientation: one of the four 90-degree rotations about Y, selected by the index at
 // (this->+0x190)->+0x10 and clamped to entry 0 when out of range. The table is a function-local static
@@ -262,11 +249,11 @@ struct sBrickQuat {
 // The constant is the five-digit 0.70711f: 0x3f350529 at 0x004400d1, 0x0044013b, 0x00440162 and 0x00440187.
 const void *cLegoCarBrick::GetInitOrientation() const
 {
-    static sBrickQuat orients[4] = {
-        sBrickQuat(Vector(0.0f, 0.0f, 0.0f), 1.0f),           // identity
-        sBrickQuat(Vector(0.0f, 0.70711f, 0.0f), 0.70711f),   // 90 deg about Y
-        sBrickQuat(Vector(0.0f, 1.0f, 0.0f), 0.0f),           // 180 deg
-        sBrickQuat(Vector(0.0f, 0.70711f, 0.0f), -0.70711f)   // 270 deg
+    static Quaternion orients[4] = {
+        Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f),           // identity
+        Quaternion(Vector(0.0f, 0.70711f, 0.0f), 0.70711f),   // 90 deg about Y
+        Quaternion(Vector(0.0f, 1.0f, 0.0f), 0.0f),           // 180 deg
+        Quaternion(Vector(0.0f, 0.70711f, 0.0f), -0.70711f)   // 270 deg
     };
 
     int i = m_placement->rotation;
@@ -590,11 +577,11 @@ int cLegoCarBrick::UpdateObject(float dt)
     if (m_state & 8)
         return 1;
 
-    static sBrickQuat BrickRots[4] = {
-        sBrickQuat(Vector(0.0f, 0.0f, 0.0f), 1.0f),
-        sBrickQuat(Vector(0.0f, 0.70711f, 0.0f), 0.70711f),
-        sBrickQuat(Vector(0.0f, 1.0f, 0.0f), 0.0f),
-        sBrickQuat(Vector(0.0f, 0.70711f, 0.0f), -0.70711f)
+    static Quaternion BrickRots[4] = {
+        Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f),
+        Quaternion(Vector(0.0f, 0.70711f, 0.0f), 0.70711f),
+        Quaternion(Vector(0.0f, 1.0f, 0.0f), 0.0f),
+        Quaternion(Vector(0.0f, 0.70711f, 0.0f), -0.70711f)
     };
 
     cLegoCar *car = m_manager->m_car;
@@ -641,7 +628,7 @@ int cLegoCarBrick::UpdateObject(float dt)
     position *= rotation;
     position += carPosition;
     if (m_placement->rotation != 0)
-        orientation *= (const Quaternion &)BrickRots[m_placement->rotation];
+        orientation *= BrickRots[m_placement->rotation];
 
     if (m_state & 1) {
         MobilePhysics()->SetPosition(position);

@@ -2199,7 +2199,7 @@ void cMenuManager::HighlightItem(int index, int selected)
         if (m_numMenuOptions > 1 && (m_controlFlags & 1) == 0)
             highlight = 1;
     } else {
-        *(int *)&colour = -1;          // opaque white as one dword, matching the OG store
+        colour = cBGRA(0xffffffffu);   // opaque white
         item->SetColour(colour);
     }
     if (highlight)
@@ -2256,7 +2256,7 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
     if (secondary != 0) {
         for (i = 0; i <= 2; i++) {
             if (secondary->IsControllerActive(i))
-                edge.MergeControlData(*(sEdgeControlData *)secondary->GetEdgeControlData(i));
+                edge.MergeControlData(*secondary->GetEdgeControlData(i));
         }
     }
     if (control != 0)
@@ -2638,7 +2638,7 @@ void cMenuManager::SetUpMenuTab(int selected, int menuType, int tab, const sPoin
 
             position.y += 0.03f;
             text = m_text[numTexts++];
-            text->SetText((unsigned short *)&best.holderName, 1, 0.0f);
+            text->SetText(best.holderName.name, 1, 0.0f);
             text->SetScale(MenuTabTextScale);
             text->SetPosition(position, -1);
             position.y += 0.03f;

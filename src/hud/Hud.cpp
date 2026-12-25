@@ -70,19 +70,19 @@ void cHUD::SetRecordText()
         m_texts[12]->SetLayer(4);
         m_texts[13]->SetLayer(4);
         cHUDManager *m = this->manager;
-        sPoint pos1 = *(sPoint *)m->hudPositions.GetHUDPosition(0x23);
+        sPoint pos1 = *m->hudPositions.GetHUDPosition(0x23);
         m = this->manager;
-        sPoint pos2 = *(sPoint *)m->hudPositions.GetHUDPosition(0x24);
+        sPoint pos2 = *m->hudPositions.GetHUDPosition(0x24);
         m_texts[12]->SetPosition(pos1, -1);
         m_texts[13]->SetPosition(pos2, -1);
         m = this->manager;
-        float scale = *(float *)m->hudPositions.GetHUDPosition(0x1e);
+        float scale = m->hudPositions.GetHUDPosition(0x1e)->x;
         m_texts[12]->SetScale(scale);
         m_texts[13]->SetScale(scale);
         sBestTime rec = *gpGameData->m_bestTimes.GetBestLapTime(RaceData()->m_world, RaceData()->m_track);
         cTimerText tt(rec.time, 0x3a);
         m_texts[13]->SetText((unsigned char *)&tt, 0xc, 0.0f);
-        m_texts[12]->SetText((unsigned short *)&rec, 8, 0.0f);
+        m_texts[12]->SetText(rec.holderName.name, 8, 0.0f);
         float thr = m_texts[12]->cachedWidth;
         float diff = pos2.x - pos1.x - 0.01f;
         if (thr > diff)
@@ -90,7 +90,7 @@ void cHUD::SetRecordText()
         m_texts[12]->SetScale(scale);
         m_texts[12]->SetText(-1, 0, 0.0f);
         if (rec.time >= 0.0f)
-            m_texts[12]->SetText((unsigned short *)&rec, 8, 0.0f);
+            m_texts[12]->SetText(rec.holderName.name, 8, 0.0f);
     }
 }
 
@@ -821,25 +821,25 @@ void cHUD::SetUpCarUpgrades()
         sPoint *q;
 
         m = this->manager;
-        p = *(sPoint *)m->hudPositions.GetHUDPosition(0);
+        p = *m->hudPositions.GetHUDPosition(0);
         m = this->manager;
-        q = (sPoint *)m->hudPositions.GetHUDPosition(0x29);
+        q = m->hudPositions.GetHUDPosition(0x29);
         p.x += q->x;
         p.y += q->y;
         m_texts[1]->SetPosition(p, -1);
 
         m = this->manager;
-        p = *(sPoint *)m->hudPositions.GetHUDPosition(2);
+        p = *m->hudPositions.GetHUDPosition(2);
         m = this->manager;
-        q = (sPoint *)m->hudPositions.GetHUDPosition(0x2a);
+        q = m->hudPositions.GetHUDPosition(0x2a);
         p.x += q->x;
         p.y += q->y;
         m_texts[2]->SetPosition(p, -1);
 
         m = this->manager;
-        p = *(sPoint *)m->hudPositions.GetHUDPosition(4);
+        p = *m->hudPositions.GetHUDPosition(4);
         m = this->manager;
-        q = (sPoint *)m->hudPositions.GetHUDPosition(0x2b);
+        q = m->hudPositions.GetHUDPosition(0x2b);
         p.x += q->x;
         p.y += q->y;
         m_texts[3]->SetPosition(p, -1);
@@ -946,7 +946,7 @@ void cHUD::UpdateBonusTimer()
     tt.ConvertTimeToText(t);
     m_texts[5]->SetText((unsigned char *)&tt, 4, 0.0f);
     cHUDManager *m = this->manager;
-    float scale = *(float *)m->hudPositions.GetHUDPosition(0x3e);
+    float scale = m->hudPositions.GetHUDPosition(0x3e)->x;
     m_texts[5]->SetScale(scale);
 }
 
@@ -1054,10 +1054,10 @@ void cHUD::UpdateRecordLapDisplay(float dt)
                     // register and `lea`s the +0x64 table offset (`mov eax,[esi+96]; lea ecx,[eax+100]`),
                     // where the inline chain emits `mov ecx,[esi+96]; add ecx,100`.
                     cHUDManager *m = this->manager;
-                    ts->SetScale(*(float *)m->hudPositions.GetHUDPosition(0x26));
+                    ts->SetScale(m->hudPositions.GetHUDPosition(0x26)->x);
                     ts->SetText(0x140, 0x49, 0.0f);
                     m = this->manager;
-                    ts->SetPosition(*(sPoint *)m->hudPositions.GetHUDPosition(0x25), -1);
+                    ts->SetPosition(*m->hudPositions.GetHUDPosition(0x25), -1);
                 }
             }
         } else {
@@ -1269,12 +1269,12 @@ void cHUD::UpdateTarget()
                 txt->SetFont(*font);
                 txt->SetLayer(4);
                 cHUDManager *manager = this->manager;
-                txt->SetScale(*(float *)manager->hudPositions.GetHUDPosition(0x30));
+                txt->SetScale(manager->hudPositions.GetHUDPosition(0x30)->x);
                 txt->SetText(0x347, 8, 0.0f);
                 txt->CatText((unsigned char *)buf, 0);
                 txt->CatText(id, 0);
                 cHUDManager *mgr2 = this->manager;
-                txt->SetPosition(*(sPoint *)mgr2->hudPositions.GetHUDPosition(0x2f), -1);
+                txt->SetPosition(*mgr2->hudPositions.GetHUDPosition(0x2f), -1);
             }
         }
     }
@@ -1481,7 +1481,7 @@ void cHUD::UpdateWeaponIcon(float dt)
     m_overlays[15]->SetAlpha((unsigned char)(oldAlpha * 255.0f));
 
     cHUDManager *hudManager = manager;
-    sPoint size = *(sPoint *)hudManager->hudPositions.GetHUDPosition(13);
+    sPoint size = *hudManager->hudPositions.GetHUDPosition(13);
     sPoint oldSize = size;
     size *= scale;
     oldSize *= oldScale;
@@ -1805,9 +1805,9 @@ void cHUD::UpdateRageGauge(float dt)
 
     float left = m_rage;
     cHUDManager *hudManager = manager;
-    sPoint position = *(sPoint *)hudManager->hudPositions.GetHUDPosition(6);
+    sPoint position = *hudManager->hudPositions.GetHUDPosition(6);
     hudManager = manager;
-    sPoint size = *(sPoint *)hudManager->hudPositions.GetHUDPosition(7);
+    sPoint size = *hudManager->hudPositions.GetHUDPosition(7);
     size.x *= 0.2f;
     m_overlays[8]->SetVisibility(0);
     for (int i = 0; i < 5; i++) {
@@ -1889,7 +1889,7 @@ void cHUD::UpdateStealWeaponIcons()
                         position.y -= StealIconHeight * scale;
                         overlay->SetPosition(position);
                         cHUDManager *hudManager = manager;
-                        sPoint size = *(sPoint *)hudManager->hudPositions.GetHUDPosition(13);
+                        sPoint size = *hudManager->hudPositions.GetHUDPosition(13);
                         size *= scale;
                         overlay->SetSize(size);
                         overlay->props.texture = gTheGameManager.m_overlayTextureMgr->m_tex[7 + weapon->m_kind];

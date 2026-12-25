@@ -44,7 +44,7 @@ struct cTextBoxManager : cObject {
     float GetDefaultTextBoxCharTime();                // 0x00439060  return 0.1f
     void  OverrideTextBoxCharTime(float t);           // 0x00439050  textbox[0]->charTime(+0x18dc) = t
     void  ShutDownObject();                           // 0x00438fa0  base shutdown + tear down the pool @+0x58
-    cTextBox *StartTextBox(unsigned short *wstr, const void *p1, const void *p2,
+    cTextBox *StartTextBox(unsigned short *wstr, const sPoint *position, const sPoint *size,
                        int type, int flags, int a, int b);  // 0x00438fd0  claim an idle pooled box + Begin() it
     void  EndAllTextBoxes();                          // 0x00439030  end the pooled text box's jibber if active
     void  SetTextSpeed(float f);                      // 0x00439040  forward to the pooled box @+0x58

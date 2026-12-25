@@ -992,12 +992,15 @@ void cSecondaryManager::UpdateLoadSave(float dt)
 void cSecondaryManager::CopyDataToSaveToBuffer()
 {
     // The checksums are those of the bytes in the file, so saved games of the original and of all systems fit each other.
-    sGameData  *game = (sGameData *)LoadSaveDataBuffer;
-    sStoryData *story = (sStoryData *)(LoadSaveDataBuffer + 0x1fef);
-    *game = *gpGameData;
-    *story = gTheGameManager.m_storyMgr->m_loaded;
+    static_assert(sizeof(sGameData) == 0x7fbc && sizeof(sStoryData) == 0x1e34, "the structures are those of the file");
+    sGameData *game = new sGameData(*gpGameData);
     game->ConvertFileNumbers();
+    memcpy(LoadSaveDataBuffer, (const void *)game, sizeof(*game));
+    delete game;
+    sStoryData *story = new sStoryData(gTheGameManager.m_storyMgr->m_loaded);
     story->ConvertFileNumbers();
+    memcpy(LoadSaveDataBuffer + 0x1fef, (const void *)story, sizeof(*story));
+    delete story;
     cFileWriter(LoadSaveDataBuffer + 0x1fee).Int(CalculateCheckSum(LoadSaveDataBuffer, 0x7fb8));               // buffer + 0x7fb8
     cFileWriter(LoadSaveDataBuffer + 0x277b).Int(CalculateCheckSum(LoadSaveDataBuffer + 0x1fef, 0x1e30));     // buffer + 0x9dec
 }
@@ -1035,17 +1038,19 @@ int cSecondaryManager::CopyLoadedDataFromBuffer()
     if (cFileReader(LoadSaveDataBuffer + 0x1fee, 4).Int() != sum1)             // buffer + 0x7fb8 -- GATE 2 (checksum 1)
         return 0;
 
-    sGameData *game = (sGameData *)LoadSaveDataBuffer;
-    game->ConvertFileNumbers();
-    *gpGameData = *game;
+    memcpy((void *)gpGameData, LoadSaveDataBuffer, sizeof(*gpGameData));
+    gpGameData->ConvertFileNumbers();
 
     int sum2 = CalculateCheckSum(LoadSaveDataBuffer + 0x1fef, 0x1e30);
     if (cFileReader(LoadSaveDataBuffer + 0x277b, 4).Int() != sum2)             // buffer + 0x9dec -- GATE 3 (checksum 2)
         return 0;
 
-    sStoryData *story = (sStoryData *)(LoadSaveDataBuffer + 0x1fef);
+    sStoryData *story = new sStoryData;
+    memcpy((void *)story, LoadSaveDataBuffer + 0x1fef, sizeof(*story));
     story->ConvertFileNumbers();
-    return gTheGameManager.m_storyMgr->SetLoadedStoryData(story);
+    int result = gTheGameManager.m_storyMgr->SetLoadedStoryData(story);
+    delete story;
+    return result;
 }
 
 // cSecondaryManager::CalculateCheckSum(const void*, int)  (OG 0x00428620; PS2 CalculateCheckSum__17cSecondaryManagerFPCvi
@@ -1432,7 +1437,7 @@ int cSecondaryManager::GetButtonPressed(unsigned int mask)
     m_controls->ReadSecondaryControllerData(0xffffffff);
     int i = 0;
     while (m_controls->IsControllerActive(i) == 0 ||
-           (((sEdgeControlData *)m_controls->GetEdgeControlData(i))->buttonEdge & mask) == 0) {
+           (m_controls->GetEdgeControlData(i)->buttonEdge & mask) == 0) {
         i = i + 1;
         if (i > 2)
             return 0;

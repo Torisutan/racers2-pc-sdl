@@ -1051,7 +1051,7 @@ void cModel::Render(cRenderObject &obj)
     if (NoMipping == 1 && m_radius > 25.0f) level = 0;
     if (level >= m_detailCount) level = m_detailCount - 1;
     cDetailLevel *detail = m_detailLevels + level;
-    int fade = (int &)obj.m_fadeAmount;
+    int fade = FloatBits(obj.m_fadeAmount);
     if (fade != 0) {
         if (m_fadeGroups != 0) detail = m_fadeGroups;
         cRenderGroup *group = detail->groups;

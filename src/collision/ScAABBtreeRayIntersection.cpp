@@ -77,7 +77,7 @@ void scAABBtree::Intersect(const Vector &origin, const Vector &direction, cColli
             return;
         else {
             const Vector *corner = m_corners;
-            const Vector &from = *(const Vector *)branch->m_pos;
+            const Vector from(branch->Pos(0), branch->Pos(1), branch->Pos(2));
             int children = m_nodes[branch->m_node];
             int scale = branch->m_scale * 2;
             float step = 1.0f / scale;
@@ -88,9 +88,11 @@ void scAABBtree::Intersect(const Vector &origin, const Vector &direction, cColli
             scBranch *top = StackSpace.Top();
             for (int bit = 1, n = m_numCorners; n > 0; corner++, bit <<= 1, n--) {
                 if (children & bit) {
-                    Vector &to = *(Vector *)top->m_pos;
-                    to = from;
+                    Vector to = from;
                     to.AddScaled(step, *corner);
+                    top->Pos(0) = to.x;
+                    top->Pos(1) = to.y;
+                    top->Pos(2) = to.z;
                     if (RayCubeIntersect(origin, direction, distance, to, halfSize)) {
                         top->m_scale = scale;
                         top->m_node = branch->m_node + *child;

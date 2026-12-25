@@ -46,7 +46,7 @@ inline sInitFlare::sInitFlare()
 struct sFlareContainer {
     cParticle   *particle;      // +0x00  (StartFlare stores GetParticle(); Shutdown hands it to FreeParticle)
     struct cObject *parent;     // +0x04  copied from sInitFlare::parent (+0x0c)
-    float        px, py, pz;    // +0x08..+0x13  parent-relative position (only written when parent != 0)
+    Vector       offset;        // +0x08..+0x13  parent-relative position (only written when parent != 0)
     cBGRA        colour;        // +0x14  full-brightness colour
 };
 

@@ -723,9 +723,7 @@ void cAIQuad::MakeModel()
 // narrow only the compare to `cmp cl,4`.
 void *cRegisterAISection::MakeGameObj(int version, void *initData)
 {
-    unsigned int *flags = (unsigned int *)initData;
-    if ((*flags & 4) != 4)
-        *flags = *flags | 4;
+    ((sInitAISection *)initData)->ctl |= 4;
     return new cAISection(*(sInitAISection *)initData);
 }
 

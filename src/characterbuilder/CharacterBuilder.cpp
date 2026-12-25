@@ -688,7 +688,7 @@ int cCharacterBuilderManager::Update(float dt, cSecondaryControls *controls)
     if (controls) {
         for (int i = 0; i <= 2; i++) {
             if (controls->IsControllerActive(i))
-                edge.MergeControlData(*(sEdgeControlData *)controls->GetEdgeControlData(i));
+                edge.MergeControlData(*controls->GetEdgeControlData(i));
         }
     }
 

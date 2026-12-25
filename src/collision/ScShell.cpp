@@ -113,7 +113,7 @@ cCollisionObject::cCollisionObject(cCollisionShell *shell, cAtomPhysics *atom)
 {
     m_atom = atom;
     if (m_shell != 0) {
-        m_children = (cCollisionObject **)m_shell->m_childs.AddCollisionObjects(this, m_numChildren);
+        m_children = m_shell->m_childs.AddCollisionObjects(this, m_numChildren);
         m_parent = 0;
         m_childIndex = 0;
         m_isRay = 0;
@@ -252,18 +252,6 @@ unsigned cCollisionShell::RayIntersect(const Vector &a, const Vector &b, cCollis
 //       case, so no addend has been checked. TODO(C184): re-check once the counts align.
 // Either way nothing is redefined here: src/data/PoolConstants.cpp keeps both definitions.
 
-// [inferred] A diagonal matrix with the same value in all three places; the same text stands in ScShell.cpp, ScPhysics.cpp and
-// MaterialPoint.cpp. Matrix::Set here: [inferred, known only from the bytes (owner OK 24.12.2026)].
-inline void SetDiagonal(Matrix &matrix, float value)
-{
-    for (unsigned int row = 0; row < 3; row++)
-        for (unsigned int column = 0; column < 3; column++)
-            if (row == column)
-                matrix.Set(row, column, value);
-            else
-                matrix.Set(row, column, 0.0f);
-}
-
 // cCollisionObject::GetOBox(scOBox&) const  (OG 0x004d8330, 0x12b bytes; PS2 0x00229ee0).
 // The shell's own axis-aligned box as an oriented box, taken out to the world: the centre is turned and moved, the three
 // axes are only turned. `bound` and `centre`: [inferred, known only from the bytes (owner OK 24.12.2026)].
@@ -279,7 +267,9 @@ void cCollisionObject::GetOBox(scOBox &box) const
         box.m_halfExtent = bound.max;
         box.m_halfExtent -= bound.min;
         box.m_halfExtent *= 0.5f;
-        SetDiagonal(*(Matrix *)box.m_axis, 1.0f);
+        box.m_axis[0] = Vector(1.0f, 0.0f, 0.0f);
+        box.m_axis[1] = Vector(0.0f, 1.0f, 0.0f);
+        box.m_axis[2] = Vector(0.0f, 0.0f, 1.0f);
         centre *= m_physics.mat;
         centre += m_physics.pos;
         box.m_axis[0] *= m_physics.mat;

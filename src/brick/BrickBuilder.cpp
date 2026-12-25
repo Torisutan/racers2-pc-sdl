@@ -544,11 +544,11 @@ void cBrickManager::MoveSelectedBrick(int dx, int dy, int dz)
 {
     int idx = currentBrickIndex;
     if (idx >= 0 && idx != fadingBrickIdx) {
-        float delta[3];
-        delta[0] = (float)dx * gridStepXZ;
-        delta[1] = (float)dy * gridStepY;
-        delta[2] = (float)dz * gridStepXZ;
-        currentBrick->MoveThisBrick(*(Vector *)delta);
+        Vector delta;
+        delta.x = (float)dx * gridStepXZ;
+        delta.y = (float)dy * gridStepY;
+        delta.z = (float)dz * gridStepXZ;
+        currentBrick->MoveThisBrick(delta);
         int i = currentBrickIndex;
         unsigned newY = brickGrid[i].y + dy;
         unsigned newZ = brickGrid[i].z + dz;

@@ -12,6 +12,8 @@
 
 // Refill the 32-bit command word from the stream (little-endian) and reset the bit counter.
 // Built as a Horner shl-8/add chain over bytes 3..0 to match the OG codegen.
+#include "FileData.h"
+
 #define REFILL()                          \
     do {                                  \
         cmd = (unsigned int)src[3];       \
@@ -32,10 +34,7 @@
 
 // The optional 16-byte header a flagged stream starts with: +0xc holds the length of the extra data that
 // follows it, and decoding starts after both. Unused by the GTC path (flag is always 0 there). Names [inferred].
-struct sCompressedHeader {
-    int unk0, unk4, unk8;
-    int extraSize;   // +0x0c
-};
+const int COMPRESSED_HEADER_SIZE = 16;
 
 extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int flag)
 {
@@ -45,7 +44,7 @@ extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int
     unsigned short  size;
 
     if (flag)
-        src += ((sCompressedHeader *)src)->extraSize + sizeof(sCompressedHeader);
+        src += cFileReader(src + 0x0c, 4).Int() + COMPRESSED_HEADER_SIZE;
 
     REFILL();
 
@@ -59,7 +58,7 @@ extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int
                 // ---- multi-byte backref ----
                 size = *src++;
                 size += *src++ << 8;
-                ref = dst + ((size >> 3) | 0xffffe000);     // -8192 + (size >> 3)
+                ref = dst + (size >> 3) - 0x2000;
                 size &= 7;
                 if (size == 0) {
                     size = *src++;
@@ -81,7 +80,7 @@ extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int
                     *dst++ = *ref++;
             } else {
                 // ---- single-byte backref (min length 2) ----
-                ref = dst + (*src++ | 0xffffff00);          // -256 + b
+                ref = dst + *src++ - 0x100;
                 *dst++ = *ref++;
                 *dst++ = *ref++;
                 CONSUME();

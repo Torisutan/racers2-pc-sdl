@@ -140,7 +140,7 @@ int cLegoNormalRacer::UpdateObject(float dt)
                 m_car->racer->TriggerShield(0.0f);
                 UpdateRage(0.2f);
             }
-            if (((sEdgeControlData *)GetEdgeControlData(0))->buttonEdge & 8) {
+            if (GetEdgeControlData(0)->buttonEdge & 8) {
                 gTheGameManager.m_weaponsMgr->ProcessMessage(LRMSG_PlayerFiresWeapon, this);
                 SetWeaponFiredTimer();
             }

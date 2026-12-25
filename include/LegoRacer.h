@@ -284,7 +284,7 @@ struct cLegoRacer : cObject {
     void BeginCutScene();                          // 0x44a4c0
     void EndCutScene();                            // 0x44a4e0
     cControlData *GetControlData(int edge);        // 0x44a4f0
-    cControlData *GetEdgeControlData(int edge);    // 0x44a520
+    struct sEdgeControlData *GetEdgeControlData(int edge);    // 0x44a520
     void SetIgnoreControllerInputs(int ignore);    // 0x44a550
     void SetRacerControl(int mode);                // 0x449640
     void ChangeCurrentMobile(cGeneralMobile *from, cGeneralMobile *to);  // 0x4496d0

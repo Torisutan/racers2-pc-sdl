@@ -59,7 +59,7 @@ int cSecondaryControls::AreControllersPresent(int count)
 }
 
 // cSecondaryControls::GetEdgeControlData(int)  (OG FUN_0042b2b0) -- &m_edge[n] (array of 0x10 @ this+0x04).
-void *cSecondaryControls::GetEdgeControlData(int n)
+sEdgeControlData *cSecondaryControls::GetEdgeControlData(int n)
 {
     return &m_edge[n];
 }

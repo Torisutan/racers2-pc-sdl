@@ -51,7 +51,7 @@ scChilds::~scChilds()
 // and push the parent's transform down via the scPhysics Update overload -- the group id (@+0x40) goes
 // through a LOCAL because that parameter is `const int&`. Body-confirmed 1:1 against the twin, which
 // names all three callees (operator new, cCollisionSystem::Add, cCollisionObject::Update).
-void **scChilds::AddCollisionObjects(cCollisionObject *parent, int &outCount)
+cCollisionObject **scChilds::AddCollisionObjects(cCollisionObject *parent, int &outCount)
 {
     if (m_numPhysics == 0) {
         outCount = 0;
@@ -68,5 +68,5 @@ void **scChilds::AddCollisionObjects(cCollisionObject *parent, int &outCount)
         int group = parent->m_partInfo.group;
         arr[i]->Update(parent->m_physics, m_physics[i], group);
     }
-    return (void **)arr;
+    return arr;
 }

@@ -481,9 +481,12 @@ static inline float NonCriticalRand(cRandomWrapper *random, float scale)
 }
 
 // [inferred] The particle's place in the cloud, before the cloud's rotation: the per-effect words +0x4c..+0x54.
-static inline Vector &CloudOffset(cParticle *p)
+static inline Vector CloudOffset(const cParticle *p) { return Vector(p->m_f4c, p->m_fade, p->m_f54); }
+static inline void SetCloudOffset(cParticle *p, const Vector &offset)
 {
-    return *(Vector *)&p->m_f4c;
+    p->m_f4c = offset.x;
+    p->m_fade = offset.y;
+    p->m_f54 = offset.z;
 }
 
 // cShockwaveParticles::Initialise(float,float)  (OG 0x0048ae20, 0x298; PS2 0x002e6ed0) -- a cloud of 250 particles on
@@ -507,7 +510,7 @@ void cShockwaveParticles::Initialise(float buildTime, float totalTime)
         offset.x = radius * (float)Sin(phi) * (float)Sin(theta);
         offset.y = radius * -(float)Cos(phi);
         offset.z = radius * (float)Sin(phi) * (float)Cos(theta);
-        CloudOffset(p) = offset;
+        SetCloudOffset(p, offset);
         p->SetTint(0xffff8000u);
         p->SetSize(0.25f, 0.25f);
         p->m_mode = (eTransparencyType)4;
@@ -561,8 +564,9 @@ int cShockwaveParticles::Update(float time, float totalTime)
         cParticle **slot = m_particles;
         for (int n = 0; n < m_numParticles; n++, slot++) {
             cParticle *p = *slot;
-            Vector &offset = CloudOffset(p);
+            Vector offset = CloudOffset(p);
             offset -= p->m_vel;
+            SetCloudOffset(p, offset);
             p->m_pos.x = offset.Dot(xAxis);
             p->m_pos.y = offset.y;
             p->m_pos.z = offset.Dot(zAxis);

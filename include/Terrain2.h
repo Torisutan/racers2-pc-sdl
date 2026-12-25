@@ -89,9 +89,7 @@ struct sMapGrid {
 struct sGridCorner {
     float x, y, z;
     float _unk0c;
-    // [inferred] CreateGridInfo hands each corner to GetVertexPos as its Vector & (0x004c98a9), yet `new sGridInfo[]` runs no
-    // constructor loop over the corners (0x004c95cf): they are no Vectors by type.
-    operator Vector &() { return *(Vector *)this; }
+    void operator=(const Vector &v) { x = v.x; y = v.y; z = v.z; }
 };
 struct sGridInfo {
     sGridInfo() {}

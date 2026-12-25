@@ -980,7 +980,7 @@ void cPS2Renderer::SetAmbientColour(const sColour &colour)
     ambientBGRA.g = FloatToInt(colour.g * 255.0f);
     ambientBGRA.b = FloatToInt(colour.b * 255.0f);
     ambientBGRA.a = FloatToInt(colour.a * 255.0f);
-    SetRenderState(D3DRS_AMBIENT, *(DWord *)&ambientBGRA);
+    SetRenderState(D3DRS_AMBIENT, ambientBGRA.Packed());
 }
 
 #include "Application.h" // cApplication::GetApp(): GetGraphicsSettings/GetAppName/IsEditor/RenderingOptions
@@ -1848,7 +1848,7 @@ void cPS2Renderer::RenderParticle(cParticle &particle)
     }
 
     float rhw = 1.0f / screen.z;
-    DWORD colour = *(DWORD *)&particle.m_tint;
+    DWORD colour = particle.m_tint.Packed();
     vertices[0].u = vertices[2].u = particle.m_tex.m_uv[0].u;
     vertices[0].v = vertices[1].v = particle.m_tex.m_uv[0].v;
     vertices[1].u = vertices[3].u = particle.m_tex.m_uv[1].u;
@@ -1935,9 +1935,10 @@ void cPS2Renderer::ApplyMaterial(cRenderGroup &group)
     material->GetDeviceMaterial(&currentMaterial);
     if (colorOverrideOn == 1) {
         currentMaterial.Power = 0.0f;
-        currentMaterial.Ambient = *(D3DCOLORVALUE *)&colorOverride;
-        currentMaterial.Diffuse = *(D3DCOLORVALUE *)&colorOverride;
-        currentMaterial.Emissive = *(D3DCOLORVALUE *)&colorOverride;
+        const D3DCOLORVALUE override = {colorOverride.r, colorOverride.g, colorOverride.b, colorOverride.a};
+        currentMaterial.Ambient = override;
+        currentMaterial.Diffuse = override;
+        currentMaterial.Emissive = override;
         SetRenderState(D3DRS_EMISSIVEMATERIALSOURCE, 0);
         SetRenderState(D3DRS_COLORVERTEX, 0);
     }

@@ -88,16 +88,14 @@ cControlData *cLegoRacer::GetControlData(int edge)
 }
 
 // cLegoRacer::GetEdgeControlData(int) — OG 0x44a520. Same selection, edge blocks @+0xb4 / +0xc8.
-// TODO: the pointee is the bank's sEdgeControlData (WeaponBloodhound reads its +4 buttonEdge); the
-// declared cControlData* return type is kept only so the mangled name callers link against is unchanged.
-cControlData *cLegoRacer::GetEdgeControlData(int edge)
+sEdgeControlData *cLegoRacer::GetEdgeControlData(int edge)
 {
     if (edge == 0) {
         int mode = m_racerControl;
         if (mode != 1 && mode != 3)
-            return (cControlData *)&m_aiEdge;
+            return &m_aiEdge;
     }
-    return (cControlData *)&m_playerEdge;
+    return &m_playerEdge;
 }
 
 // cLegoRacer::FreezePlayer(int) — OG 0x4496a0. Freeze (or unfreeze) the racer's physics via three of its own
