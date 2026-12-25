@@ -938,7 +938,7 @@ void cSecondaryManager::UpdateLoadSave(float dt)
         } else {
             CopyDataToSaveToBuffer();
             sDirectoryName path;
-            gTheGameManager.GetLR2DirectoryPath(path, 0);
+            cGameManager::GetLR2DirectoryPath(path, 0);
             strcat(path.path, "\\");
             strcat(path.path, SaveGameFileDirName);
             PlatformCreateFolder(path.path);
@@ -1592,7 +1592,7 @@ int cSecondaryManager::BeginLoadGame()
     int loaded = 0;
     cFileCat::GetFileCat()->SetFlags(1, 1);
     sDirectoryName path;
-    gTheGameManager.GetLR2DirectoryPath(path, 0);
+    cGameManager::GetLR2DirectoryPath(path, 0);
     strcat(path.path, "\\");
     strcat(path.path, SaveGameFileDirName);
     strcat(path.path, "\\");

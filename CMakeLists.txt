@@ -12,6 +12,14 @@ if(NOT MSVC)
     endif()
 endif()
 
+# For tools/sanitize.sh: the sanitizers to build with, for example address,undefined.
+set(LR2_SANITIZE "" CACHE STRING "Build with these sanitizers (GCC and Clang)")
+if(LR2_SANITIZE)
+    add_compile_options(-fsanitize=${LR2_SANITIZE} -fsanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${LR2_SANITIZE})
+    add_compile_definitions(LR2_SEPARATE_BLOCKS)
+endif()
+
 # The original's renderer, input, sound and network need DirectX 8 and a 32-bit Windows compiler. Without them the game runs, but
 # draws nothing, is silent and takes no input (docs/ROADMAP.md, steps 6 to 10).
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)

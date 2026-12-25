@@ -247,7 +247,8 @@ struct cGameManager : cObject {
     static int WriteSetting(const char *section, const char *name, int value);    // 0 = failed
     // "<My Documents>\Games\LEGO Racers 2" into dir, creating both levels when makeDirs. NAME + SIGNATURE
     // ORACLE-ATTESTED: LR2.MAP:10478 GetLR2DirectoryPath__12cGameManagerFR14sDirectoryNamei (Game Control.cpp).
-    void GetLR2DirectoryPath(sDirectoryName &dir, int makeDirs);   // 0x0040a7d0
+    // Static here: the application asks for it while the manager is still being constructed.
+    static void GetLR2DirectoryPath(sDirectoryName &dir, int makeDirs);   // 0x0040a7d0
     void DestroyFoyer();                                           // 0x00409880
     void DestroyInGameManagers();                                  // 0x004091e0
     void DestroyTrack();                                           // 0x00409e50

@@ -550,7 +550,7 @@ void cLegoRacer2Application::LoadConfigFile()
     cFileCat::GetFileCat()->SetFlags(1, 1);
 
     sDirectoryName dir;
-    gTheGameManager.GetLR2DirectoryPath(dir, 0);
+    cGameManager::GetLR2DirectoryPath(dir, 0);
     strcat(dir.path, "\\");
     strcat(dir.path, g_savedGamesDir);
     strcat(dir.path, "\\");
@@ -586,7 +586,7 @@ void cLegoRacer2Application::SaveConfigFile()
     cFileCat::GetFileCat()->SetFlags(1, 1);
 
     sDirectoryName dir;
-    gTheGameManager.GetLR2DirectoryPath(dir, 0);
+    cGameManager::GetLR2DirectoryPath(dir, 0);
     strcat(dir.path, "\\");
     strcat(dir.path, g_savedGamesDir);
     PlatformCreateFolder(dir.path);

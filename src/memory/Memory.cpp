@@ -112,6 +112,13 @@ cMemorySystem *cMemorySystem::GetMemorySys()
     return pMemSys;
 }
 
+// For the sanitizers (LR2_SANITIZE in CMakeLists.txt) each request gets a block of its own from the system. Inside the one block
+// of the game they could not see it if something writes past its end or reads what was never set.
+#ifdef LR2_SEPARATE_BLOCKS
+static const bool separateBlocks = true;
+#else
+static const bool separateBlocks = false;
+
 // ::operator new  (OG FUN_004a4190, 0x004a4190, 23 bytes)
 void *operator new(size_t size)
 {
@@ -128,6 +135,7 @@ void operator delete(void *ptr, size_t) noexcept
 {
     cMemorySystem::GetMemorySys()->FreeMemory(ptr);
 }
+#endif
 
 // cMemorySystem::FindBestBlockHigh  (OG FUN_004a44f0, 0x004a44f0, 25 bytes)
 // Walk the free list from *ppList via link1, return the first block whose size
@@ -302,7 +310,7 @@ void *cMemorySystem::InternalMalloc(unsigned size, unsigned low)
 // otherwise guard the free with Enter/ExitFunction around InternalFree.
 void cMemorySystem::FreeMemory(void *ptr)
 {
-    if (engineShutdown) {
+    if (engineShutdown || separateBlocks) {
         free(ptr);
         return;
     }
@@ -326,7 +334,7 @@ void cMemorySystem::SetEngineShutDown()
 // `name` is unused (kept for the ABI / RET 8).
 void *cMemorySystem::GetMemory(unsigned size, const char *name)
 {
-    if (engineShutdown)
+    if (engineShutdown || separateBlocks)
         return malloc(size);
     EnterFunction();
     unsigned aligned = (size + 15) & ~15u;
@@ -424,7 +432,7 @@ void cMemorySystem::InternalFree(void *ptr)
 // Mirror of GetMemory but allocates from the high heap: InternalMalloc(aligned, 1).
 void *cMemorySystem::GetMemoryHigh(unsigned size, const char *name)
 {
-    if (engineShutdown)
+    if (engineShutdown || separateBlocks)
         return malloc(size);
     EnterFunction();
     unsigned aligned = (size + 15) & ~15u;

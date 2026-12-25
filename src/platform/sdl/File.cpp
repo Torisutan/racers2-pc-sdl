@@ -1,13 +1,37 @@
 // File.cpp -- PlatformFile.h with SDL3. Port only.
 #include "PlatformFile.h"
 #include <SDL3/SDL.h>
+#include <string.h>
 #ifdef SDL_PLATFORM_WINDOWS
 #include <direct.h>
 #else
 #include <unistd.h>
 #endif
 
+// SDL is not built for Clang's memory sanitizer (tools/sanitize.sh), which takes what SDL has written for values never set.
+#if defined(__has_feature)
+#if __has_feature(memory_sanitizer)
+#include <sanitizer/msan_interface.h>
+#define MARK_AS_SET(data, size) __msan_unpoison(data, size)
+#define MARK_STRING_AS_SET(text) __msan_unpoison_string(text)
+#endif
+#endif
+#ifndef MARK_AS_SET
+#define MARK_AS_SET(data, size)
+#define MARK_STRING_AS_SET(text)
+#endif
+
 const int MAX_PATH_LENGTH = 1024;
+
+// 0 if it does not fit.
+static int CopyPath(char *result, const char *path, size_t size)
+{
+    size_t length = strlen(path);
+    if (length >= size)
+        return 0;
+    memcpy(result, path, length + 1);
+    return 1;
+}
 
 #ifndef SDL_PLATFORM_WINDOWS
 struct sFolderSearch {
@@ -58,7 +82,7 @@ static void CorrectCase(char *path)
 // The system's spelling of a path of the game. 0 if it is too long.
 static int GetSystemPath(const char *path, char *result)
 {
-    if (SDL_strlcpy(result, path, MAX_PATH_LENGTH) >= MAX_PATH_LENGTH)
+    if (!CopyPath(result, path, MAX_PATH_LENGTH))
         return 0;
 #ifndef SDL_PLATFORM_WINDOWS
     for (char *p = result; *p; p++)
@@ -92,7 +116,9 @@ int PlatformReadFile(cPlatformFile *file, void *data, int size)
 {
     if (file == 0 || data == 0 || size <= 0)
         return 0;
-    return (int)SDL_ReadIO((SDL_IOStream *)file, data, size);
+    int read = (int)SDL_ReadIO((SDL_IOStream *)file, data, size);
+    MARK_AS_SET(data, read);
+    return read;
 }
 
 int PlatformWriteFile(cPlatformFile *file, const void *data, int size)
@@ -139,9 +165,12 @@ int PlatformDocumentsFolder(char *path, int size)
     const char *folder = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
     if (folder == 0)
         folder = SDL_GetUserFolder(SDL_FOLDER_HOME);
-    if (folder == 0 || (int)SDL_strlcpy(path, folder, size) >= size)
+    if (folder == 0 || size <= 0)
         return 0;
-    size_t length = SDL_strlen(path);
+    MARK_STRING_AS_SET(folder);
+    if (!CopyPath(path, folder, size))
+        return 0;
+    size_t length = strlen(path);
     if (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))
         path[length - 1] = 0;
     return 1;

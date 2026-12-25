@@ -1177,7 +1177,7 @@ void cGameManager::SetDefaultControllerMappings(sLegoControllerMappings *map, in
 // settings.ini in the game's folder below the documents. Port only.
 static void GetSettingsPath(sDirectoryName &path, int makeDirs)
 {
-    gTheGameManager.GetLR2DirectoryPath(path, makeDirs);
+    cGameManager::GetLR2DirectoryPath(path, makeDirs);
     strcat(path.path, "\\settings.ini");
 }
 

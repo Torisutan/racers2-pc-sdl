@@ -24,10 +24,11 @@
 - [x] CMake presets `linux-x64` and `windows-x64` (the second one not tried yet), `racers2` and `retailtest` link on Linux
 - [x] `retailtest` on 64-bit Linux: 68 of 68 the same. The list of contacts (`scColl`) kept addresses and numbers in the same place and
   told them apart by their size; it now records which places are in use
-- [ ] The same with the address and undefined behaviour sanitizers
+- [x] The same with the sanitizers for addresses, undefined behaviour and unset values: `tools/sanitize.sh`
 - [ ] Models and the start records of a world read field by field instead of as whole structures; memory sizes of arrays of pointers;
   floats read as integers (`include/FloatBits.h`); unaligned reads
 - [ ] A demo race on Linux with `/renderer none`, state hash the same as on Windows; the same for `windows-x64`
+- [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed memory
 - [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
 - [ ] Skinning compared with the original number by number
 

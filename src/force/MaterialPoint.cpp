@@ -96,10 +96,10 @@ void cMaterialPoint::CacheAccelVec()
 // the sibling GetWorldVel this one is NOT const.
 void cMaterialPoint::GetWorldAcceleration(Vector &out)
 {
-    cMobilePhysics *body = (cMobilePhysics *)m_body;
-    if (f28 != 0 || body->m_owner->m_State.IsSleeping()) {
+    if (f28 != 0 || m_body->m_owner->m_State.IsSleeping()) {
         out = Vector(0.0f, 0.0f, 0.0f);
     } else {
+        cMobilePhysics *body = (cMobilePhysics *)m_body;    // only a body that moves is one
         out.SetScaled(body->m_accumFC, body->m_invMass);
         Vector rel = m_relPos;
         out += m_accel;
