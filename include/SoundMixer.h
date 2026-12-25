@@ -83,11 +83,14 @@ public:
 
 private:
     friend class cSoundVoice;
+    enum { LOUDER = 3 };                // of 65536 for each frame: half a second from silence to unchanged
     void ReleaseSamples(cSoundSamples *samples);
+    void TurnDown(const int32_t *frame);
 
     cPlatformLock *m_lock;
     cSoundVoice   *m_voices;
     cMusicPlayer  *m_music;
+    int32_t        m_total;             // 65536 = unchanged, less for a moment after all together were too loud
 };
 
 #endif // LR2_SOUNDMIXER_H
