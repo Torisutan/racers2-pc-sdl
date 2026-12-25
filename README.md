@@ -2,12 +2,13 @@
 
 A platform independent port of LEGO Racers 2 (PC, 2001) for modern compilers, with SDL in place of the Windows and DirectX 8 parts.
 
-Started from the source of racers2-pc-decomp at commit c6ce2127 (25.12.2026). That project keeps the code byte-identical with the
-original; this one is free to change it.
+It grew out of [racers2-pc-decomp](https://github.com/Torisutan/racers2-pc-decomp) (commit c6ce2127, 25.12.2026). That project keeps
+the code byte-identical with the original; this one is free to change it.
+
+You need your own copy of the game. This repository contains no game data and no executables.
 
 - `src/`, `include/`: the game's code
 - `cmake/Sources.cmake`: the source files in the order of the original link, which is the order global objects are constructed in
-- Game data is not included; you need your own copy of the game.
 
 ## Building
 
@@ -26,9 +27,19 @@ Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERG
 
 ## Status
 
+Early. There are no releases yet.
+
+- Demo races run on 32-bit Windows, still with the original's DirectX 8 renderer, sound and input. Driving oneself, the builders and
+  saving have not been tested yet.
 - Movies are skipped (the original played them with DirectShow).
 - Next: a thin platform layer (window, time, threads, files, settings) with SDL3 behind it, then 64-bit and Linux as the first
   milestone. After that sound, input, an OpenGL 3.3 renderer and new network code. Other systems (macOS, aarch64, Wii, PSP) come last.
+
+Details: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Contributing
+
+One branch for each feature, finished there, then a pull request into `main`: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Tests
 
