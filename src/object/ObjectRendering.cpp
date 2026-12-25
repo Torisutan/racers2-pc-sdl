@@ -212,9 +212,9 @@ int cCullingPlanes::IsSphereInside(const Vector *pos, float radius)
 {
     const float *nrm = &m_normal[0].x;
     const float *pnt = &m_point[0].x;
-    char *end = (char *)m_normalEnd;
+    const char *end = (const char *)m_normalEnd;
     float negR = -radius;
-    while ((char *)nrm < end) {
+    while ((const char *)nrm < end) {
         float d = (pos->x - pnt[0]) * nrm[0];
         d = d + (pos->y - pnt[1]) * nrm[1];
         d = d + (pos->z - pnt[2]) * nrm[2];

@@ -314,7 +314,7 @@ void cLegoMechRacer::SetOrientation(const Quaternion &q, int update)
     m_skeleton->SetOrientation(q);
     if (update) {
         Quaternion *dst = &m_orientation;
-        Quaternion *src = m_skeleton->GetQuaternion();
+        const Quaternion *src = m_skeleton->GetQuaternion();
         Quaternion *arg = &m_seatOrient;
         *dst = *src;
         *dst *= *arg;

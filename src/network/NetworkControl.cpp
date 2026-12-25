@@ -562,13 +562,13 @@ int cNetworkControl::StartServer()
 {
     gpNetworkManager->ServerIsReady(0);
     m_serverName = String24("xxx's Game");
-    m_serverName.d[0] = ((char *)gpGameData)[4];
-    m_serverName.d[1] = ((char *)gpGameData)[6];
-    m_serverName.d[2] = ((char *)gpGameData)[8];
+    m_serverName.d[0] = (char)gpGameData->m_names[0].name[0];
+    m_serverName.d[1] = (char)gpGameData->m_names[0].name[1];
+    m_serverName.d[2] = (char)gpGameData->m_names[0].name[2];
     int r = gpNetworkManager->CreateSession((unsigned char *)m_serverName.d);
     if (r != 0) {
         m_serverState = 1;
-        gpNetworkManager->SetPlayerInfo((unsigned char *)"TESTNAME");
+        gpNetworkManager->SetPlayerInfo((const unsigned char *)"TESTNAME");
         m_chat.ClearLines();
         m_chat.ClearEditLine();
         gpNetworkManager->SetDeadPlayerCallback(DeadPlayerCallbackPassthrough);

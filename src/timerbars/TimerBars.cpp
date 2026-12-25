@@ -80,7 +80,7 @@ sTimeBarHandle *TimeBar_Start(const String24 &name)
             }
         }
         if (handle->text != 0)
-            handle->text->SetText((unsigned char *)handle->name.d, 0, 0.0f);
+            handle->text->SetText((const unsigned char *)handle->name.d, 0, 0.0f);
         gpTimer()->GetTimeInMicroSeconds(&handle->startSeconds, &handle->startMicros);
         handle->running = 1;
         return handle;

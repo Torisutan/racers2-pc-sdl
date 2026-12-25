@@ -48,7 +48,7 @@ unsigned short* cSpecialCharManager::GetSpecialCharIconCode(int index)
 // Match `code` as a prefix of `text`. On full-code match, write the matched length and return 1;
 // on the first mismatched char return 0. Non-static member whose `this` is unused: the OG passes
 // `this` in ecx and cleans 3 stack args (ret 0xc) — modelling it static/__stdcall broke the callers.
-int cSpecialCharManager::CompareCodeWithString(unsigned short* code, unsigned short* text, int& len)
+int cSpecialCharManager::CompareCodeWithString(const unsigned short* code, const unsigned short* text, int& len)
 {
     int n = 0;
     while (1) {
@@ -73,7 +73,7 @@ int cSpecialCharManager::IsCharASpecialCharIcon(unsigned short* text, int& len)
 }
 
 // cSpecialCharManager::GetSpecialCharIconIndex(unsigned short*, int&)  (OG 0x004c50b0, 0x47 bytes)
-int cSpecialCharManager::GetSpecialCharIconIndex(unsigned short* text, int& len)
+int cSpecialCharManager::GetSpecialCharIconIndex(const unsigned short* text, int& len)
 {
     for (int i = 0; i < m_numIcons; i++) {
         unsigned short *code = m_icons[i]->code;
@@ -85,7 +85,7 @@ int cSpecialCharManager::GetSpecialCharIconIndex(unsigned short* text, int& len)
 
 // cSpecialCharManager::IsCharASpecialCharString(unsigned short*, int&, unsigned short*&)  (OG 0x004c5110, 0xb0 bytes)
 // On a matched string token, copy its replacement wide string out through `out` (advancing it).
-int cSpecialCharManager::IsCharASpecialCharString(unsigned short* text, int& len, unsigned short*& out)
+int cSpecialCharManager::IsCharASpecialCharString(const unsigned short* text, int& len, unsigned short*& out)
 {
     for (int i = 0; i < m_numStrings; i++) {
         if (CompareCodeWithString(m_strings[i]->code, text, len)) {
@@ -111,7 +111,7 @@ float cSpecialCharManager::GetSpecialCharIconWidth(int index, cFont* font)
 }
 
 // cSpecialCharManager::GetSpecialCharIconWidth (OG 0x004c5030, PAL 0x002e52e0).
-float cSpecialCharManager::GetSpecialCharIconWidth(unsigned short* text, int& len, cFont* font)
+float cSpecialCharManager::GetSpecialCharIconWidth(const unsigned short* text, int& len, cFont* font)
 {
     for (int i = 0; i < m_numIcons; ++i) {
         sSpecialCharIcon* icon = m_icons[i];

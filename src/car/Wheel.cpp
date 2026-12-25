@@ -229,7 +229,7 @@ void cWheel::GetWheelDirection(Quaternion &direction, int relative)
 
     steer *= 0.5f;
     float s = (float)Sin(steer);
-    Matrix *rotation = car->MobilePhysics()->GetRotationMat();
+    const Matrix *rotation = car->MobilePhysics()->GetRotationMat();
     Vector axis;
     rotation->GetColumn(1, axis);
     axis *= s;

@@ -304,10 +304,10 @@ void cObjectList::ReallocList(int count)
 }
 
 // cObjectList::AddObjectToList(const cObject*)  (OG FUN_004a3290, 0xb5 bytes; PS2 0x2167b0) -- insert `obj`
-// into the master list keeping it sorted by hierarchy order (+0x04). First honour any pending realloc (static
+// (not const here: the list hands it out for writing) into the master list keeping it sorted by hierarchy order (+0x04). First honour any pending realloc (static
 // buffer + gate) and grow the buffer if full (when the app allows it); then find the first slot whose object
 // out-ranks `obj`, shift the tail up one, drop `obj` in, and bump the count / invalidate the cache.
-void cObjectList::AddObjectToList(const cObject *obj)
+void cObjectList::AddObjectToList(cObject *obj)
 {
     if (cObjectList::StaticBuff != 0) {
         cMemorySystem::GetMemorySys();
@@ -333,7 +333,7 @@ void cObjectList::AddObjectToList(const cObject *obj)
         cObjectList::MainpObjectList[n] = cObjectList::MainpObjectList[n - 1];
         n--;
     }
-    cObjectList::MainpObjectList[i] = (cObject *)obj;
+    cObjectList::MainpObjectList[i] = obj;
     cObjectList::NumOfWorldObjects++;
     cObjectList::PhysicalAndCollidablesValid = 0;
 }

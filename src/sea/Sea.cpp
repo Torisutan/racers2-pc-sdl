@@ -191,7 +191,7 @@ void cSea::FlushVertexBatch()
         vertexBuffer->Close(1);
         renderGroup->SetNumVertices(vertexCount);
         renderGroup->SetNumPrimitives(indexCount - 3);
-        Matrix *rot = terrain->m_physics->GetRotationMat();
+        const Matrix *rot = terrain->m_physics->GetRotationMat();
         gpRenderer->SetWorldMatrix(rot, terrain->GetPosition());
         gpRenderer->ProcessAndRenderGeometry(*renderGroup);
         vertexBuffer->Open(0, 0, 1, 0);

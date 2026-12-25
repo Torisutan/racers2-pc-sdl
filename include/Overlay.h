@@ -143,12 +143,12 @@ struct cTextString {
     float cachedWidth;                   // +0x250  [CONFIRMED]
     // +0x254 == sizeof. Every member above is 4-byte aligned at its offset, so this struct tiles with
     // ZERO padding and needs no filler.
-    void  SetText(unsigned short *s, int flags, float f);  // 0x004b3980 (PS2 0x22e9a0, widechar)
-    void  SetText(unsigned char *s, int flags, float f);   // 0x004b3b70 (PS2 0x22ec50, ASCII wrapper)
+    void  SetText(const unsigned short *s, int flags, float f);  // 0x004b3980 (PS2 0x22e9a0, widechar)
+    void  SetText(const unsigned char *s, int flags, float f);   // 0x004b3b70 (PS2 0x22ec50, ASCII wrapper)
     void  SetText(int id, int flags, float f);             // 0x004b3b10 (PS2 0x22ebd0, id lookup)
     void ReInitialise(int slot, const sTextStringProps &props);   // 0x004b38c0 (LR2.MAP; Overlay.cpp)
-    void  CatText(unsigned short *s, int flags);           // 0x004b3bb0 (PS2 0x22ec80, widechar)
-    void  CatText(unsigned char *s, int flags);            // 0x004b3d00 (PS2 0x22ee50, ASCII wrapper)
+    void  CatText(const unsigned short *s, int flags);           // 0x004b3bb0 (PS2 0x22ec80, widechar)
+    void  CatText(const unsigned char *s, int flags);            // 0x004b3d00 (PS2 0x22ee50, ASCII wrapper)
     void  CatText(int id, int flags);                      // 0x004b3cc0 (PS2 0x22edf0, id lookup)
     void  SetVisibility(int v);                            // 0x004b3950
     void  SetPosition(const sPoint &pos, int align);       // 0x004b3d40

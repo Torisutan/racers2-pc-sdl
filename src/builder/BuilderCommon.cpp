@@ -1630,7 +1630,7 @@ void cScrollingMenu::SetTierIconPositions(int tier, sMenuItemInternal *item, flo
                 sprintf(number.d, "%d", item->colIds[column]);
                 text->SetScale(0.7f);
                 text->SetPosition(sPoint(x, y - 0.04f), -1);
-                text->SetText((unsigned char *)number.d, 9, 0.0f);
+                text->SetText((const unsigned char *)number.d, 9, 0.0f);
             }
         }
         // The next enabled item: to the right first, then from the first item to the left.

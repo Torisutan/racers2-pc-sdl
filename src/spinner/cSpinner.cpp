@@ -119,7 +119,7 @@ void cSpinner::InitialiseObject()
         if (m_objParent) {
             cAtomPhysics *physics = m_objParent->m_physics;
             if (physics) {
-                Vector *position = physics->GetPosition();
+                const Vector *position = physics->GetPosition();
                 m_slideOrigin = *position;
                 start = *position;
                 start.AddScaled(m_slidePos, ((sInitSpinner *)m_objInit)->slideDir);

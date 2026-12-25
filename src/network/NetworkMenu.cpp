@@ -167,7 +167,7 @@ int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &/*ec*/)
             if (name != 0)
                 m_texts[line++]->SetText(name->name, 1, 0.0f);
             else
-                m_texts[line++]->SetText((unsigned char *)"---", 1, 0.0f);
+                m_texts[line++]->SetText((const unsigned char *)"---", 1, 0.0f);
         }
         int world = network->m_raceSetting27f4;
         int track = network->m_raceSetting27f8;
@@ -208,7 +208,7 @@ int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &/*ec*/)
             position.x += m_texts[0]->GetStringWidth();
             if (m_texts[1]->text[0] != ChatCursorString[0] || !(oldPosition == position)) {
                 m_texts[line]->SetPosition(position, -1);
-                m_texts[line]->SetText((unsigned char *)ChatCursorString, 0x48, 0.0f);
+                m_texts[line]->SetText((const unsigned char *)ChatCursorString, 0x48, 0.0f);
             }
         } else {
             m_texts[line++]->SetText(-1, 0, 0.0f);

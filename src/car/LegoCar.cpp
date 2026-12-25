@@ -305,7 +305,7 @@ void cLegoCar::SendThatCarToTheFudgeFactory()
     }
     m_groundedWheels = grounded;
 
-    Matrix *rotation = GetRotationMat();
+    const Matrix *rotation = GetRotationMat();
     Vector forward;
     rotation->GetColumn(2, forward);
     Quaternion target(Vector(0.0f, 0.0f, 0.0f), 1.0f);
@@ -1702,7 +1702,7 @@ void cLegoCar::GetBackWheelPos(Vector &out)
 {
     out = *wheels[2]->MobilePhysics()->GetPosition();
 
-    Vector *q = wheels[3]->MobilePhysics()->GetPosition();
+    const Vector *q = wheels[3]->MobilePhysics()->GetPosition();
     out.x = q->x + out.x;
     out.y = q->y + out.y;
     out.z = q->z + out.z;
@@ -1760,7 +1760,7 @@ void cLegoCar::CalcWheeliePosOffset(Vector &out, Quaternion &q)
     off *= mo;
 
     GetBackWheelPos(pos);
-    Vector *p = MobilePhysics()->GetPosition();
+    const Vector *p = MobilePhysics()->GetPosition();
 
     // pos.z is never stored back: VC6 keeps it live on the x87 stack across all three groups below,
     // because the only consumer is the final accumulate. Written as ordinary statements -- the chaining

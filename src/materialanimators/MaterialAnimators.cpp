@@ -335,7 +335,7 @@ int TankTrackMaterialAnimator(cMaterial * /*material*/, int mode)
                 float lenSq = vel.GetLengthSquared();
                 float speed;
                 if (lenSq > 0.001f) {
-                    Matrix *m = phys->GetRotationMat();
+                    const Matrix *m = phys->GetRotationMat();
                     Vector fwd;
                     m->GetColumn(2, fwd);
                     float len = (float)sqrt(lenSq);
@@ -464,14 +464,14 @@ int PortalMaterialAnimator(cMaterial *material, int mode)
 // PC 0x0045f610, PS2 0x00365b10.
 void cGameManager::RegisterMaterialAnimators()
 {
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"CRYSTL", CrystalMaterialAnimator);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"CRYSTL1", CrystalMaterialAnimator1);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"CRYSTL2", CrystalMaterialAnimator2);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"SHIELD", ShieldMaterialAnimator);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"MSHIELD", MechShieldMaterialAnimator);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"SHAFTS", ShaftsMaterialAnimator);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"TRACKS", TankTrackMaterialAnimator);
-    gpRenderer->RegisterMaterialAnimator((unsigned char *)"PORTAL", PortalMaterialAnimator);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"CRYSTL", CrystalMaterialAnimator);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"CRYSTL1", CrystalMaterialAnimator1);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"CRYSTL2", CrystalMaterialAnimator2);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"SHIELD", ShieldMaterialAnimator);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"MSHIELD", MechShieldMaterialAnimator);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"SHAFTS", ShaftsMaterialAnimator);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"TRACKS", TankTrackMaterialAnimator);
+    gpRenderer->RegisterMaterialAnimator((const unsigned char *)"PORTAL", PortalMaterialAnimator);
 }
 
 // PC 0x0045f6c0, PS2 0x00365bd0.

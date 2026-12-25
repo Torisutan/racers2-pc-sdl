@@ -634,9 +634,9 @@ void cStartOfRace::InitialiseObject()
 void cStartLightsManager::Begin(int mode)
 {
     if (mode == 0) {
-        m_lightSlots[0] = gpRenderer->GetMaterial((unsigned char *)"LIGHT1");
-        m_lightSlots[1] = gpRenderer->GetMaterial((unsigned char *)"LIGHT2");
-        m_lightSlots[2] = gpRenderer->GetMaterial((unsigned char *)"LIGHT3");
+        m_lightSlots[0] = gpRenderer->GetMaterial((const unsigned char *)"LIGHT1");
+        m_lightSlots[1] = gpRenderer->GetMaterial((const unsigned char *)"LIGHT2");
+        m_lightSlots[2] = gpRenderer->GetMaterial((const unsigned char *)"LIGHT3");
         for (int i = 0; i < 3; ++i) {
             if (m_lightSlots[i]) {
                 m_lightSlots[i]->props.m_colour0 = sColour(0, 0, 0, 0);

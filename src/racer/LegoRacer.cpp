@@ -991,7 +991,7 @@ int cLegoRacer::ProcessNormalRacerCamera(cCamera *cam, int &mode, float distance
             }
             cam->SetPosition(eye);
             m_camPos = eye;
-            Vector *placed = cam->GetPosition();   // local known only from the bytes (owner OK 24.12.2026)
+            const Vector *placed = cam->GetPosition();   // local known only from the bytes (owner OK 24.12.2026)
             m_camPos = *placed;
             m_camAim = eye;
             m_camAim -= position;
@@ -1018,7 +1018,7 @@ int cLegoRacer::ProcessNormalRacerCamera(cCamera *cam, int &mode, float distance
     }
 
     Vector target = *m_mobile->GetPosition();
-    Matrix *rotation = m_mobile->GetRotationMat();
+    const Matrix *rotation = m_mobile->GetRotationMat();
     Vector forward;
     rotation->GetColumn(2, forward);
     Vector carUp;

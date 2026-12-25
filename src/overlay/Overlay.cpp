@@ -316,9 +316,9 @@ void cTextString::SetVisibility(int v)
 // wobble period into an angular rate (bit 5), then re-anchors the position for the OLD alignment bits.
 // `p` is a copy of the argument declared before `out`: MSVC then keeps p in EDI and gives the dead arg-1
 // home to the address-taken `out` (OG [esp+20h]); with out declared first the frame grows by a slot.
-void cTextString::SetText(unsigned short *s, int flags, float f)
+void cTextString::SetText(const unsigned short *s, int flags, float f)
 {
-    unsigned short *p = s;
+    const unsigned short *p = s;
     unsigned short *out = text;
     int done = 0;
     int oldStyle = props.styleFlags;
@@ -402,12 +402,12 @@ void cTextString::SetText(int id, int flags, float f)
 // Two further levers, each worth real instructions: the count test is written != 0 and MSVC folds it into
 // cmp eax,edx only once k is live in EDX there; and the SetText scale arg uses a typed float view -- a
 // char*+offset float lvalue costs fld/fstp, the typed lvalue costs a plain mov ecx,[edi+234h] as the OG has.
-void cTextString::CatText(unsigned short *text, int flags)
+void cTextString::CatText(const unsigned short *text, int flags)
 {
     unsigned short *p = this->text;
     static unsigned short TextBuffer[256];   // 0x00655020
     unsigned short *out = TextBuffer;
-    unsigned short *t = text;
+    const unsigned short *t = text;
     int k = 0;
     int i = 0;
     int limit = -1;
@@ -447,7 +447,7 @@ void cTextString::CatText(unsigned short *text, int flags)
 
 // cTextString::CatText(unsigned char*,int) — OG FUN_004b3d00; PS2 0x22ee50. Widen ASCII into the CatText
 // scratch, then append via the widechar CatText.
-void cTextString::CatText(unsigned char *s, int flags)
+void cTextString::CatText(const unsigned char *s, int flags)
 {
     static unsigned short CopiedText[256];   // 0x00654c20
     unsigned short *w = CopiedText;
@@ -473,7 +473,7 @@ void cTextString::CatText(int id, int flags)
 
 // cTextString::SetText(unsigned char*,int,float) — OG FUN_004b3b70; PS2 cTextString::SetText @0x22ec50. Widen
 // the ASCII string (including its terminator) into the shared scratch, then hand it to the widechar SetText.
-void cTextString::SetText(unsigned char *s, int flags, float f)
+void cTextString::SetText(const unsigned char *s, int flags, float f)
 {
     static unsigned short CopiedText[256];   // 0x00654e20
     unsigned short *w = CopiedText;

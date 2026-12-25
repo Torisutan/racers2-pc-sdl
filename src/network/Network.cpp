@@ -241,19 +241,20 @@ cNetPlayerRecord* cNetworkManager::GetLocalPlayerRecord()
     return 0;
 }
 
-// cNetworkManager::SetPlayerInfo(unsigned char*)  (OG 0x004b2730, 0x52 bytes, ret 4) --
+// cNetworkManager::SetPlayerInfo(const unsigned char*)  (OG 0x004b2730, 0x52 bytes, ret 4) --
 // the local player record (GetLocalPlayerRecord, 0 stack args) and the info pointer must both be
-// non-null; an info string longer than 0x1f chars is truncated in place (info[0x1f] = 0, the
+// non-null; of an info string longer than 0x1f chars only those are copied (the original cuts the caller's text, the
 // `mov byte ptr [edx+1Fh],al` after the first repne scas), then the string is strcpy'd into the
 // record's name at +0x08 (the second strlen + rep movs pair).
-void cNetworkManager::SetPlayerInfo(unsigned char* info)
+void cNetworkManager::SetPlayerInfo(const unsigned char* info)
 {
     cNetPlayerRecord* rec = this->GetLocalPlayerRecord();
     if (rec != 0 && info != 0) {
-        if (strlen((const char*)info) > 0x1f) {
-            info[0x1f] = 0;
-        }
-        strcpy(rec->playerName, (const char*)info);
+        size_t length = strlen((const char*)info);
+        if (length > 0x1f)
+            length = 0x1f;
+        memcpy(rec->playerName, info, length);
+        rec->playerName[length] = 0;
     }
 }
 

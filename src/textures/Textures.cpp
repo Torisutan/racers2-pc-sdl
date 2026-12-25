@@ -347,7 +347,7 @@ int cTexture::IsTextureTheSame(const char *name, unsigned int hash, int type)
 // emits `jge exit; jmp top` (a 2-insn tail). Invariant across 4 source shapes (do-while </!=, goto,
 // while(true)+if). pack/pack5 DO reach 100% here, but the TU backend is base (cMaterialProps::SetAnimName
 // proves it — pack emits the wrong strcpy form), so this is a base loop-rotation residual.
-cMaterial *cRenderer::GetMaterial(unsigned char *name)
+cMaterial *cRenderer::GetMaterial(const unsigned char *name)
 {
     int i = 0;
     cMaterial *rec = materials;
@@ -835,7 +835,7 @@ void cRenderer::UnloadMaterial(int mat)
 // cRenderer::RegisterMaterialAnimator(unsigned char*, int (*)(cMaterial*, int))  (OG 0x004c10d0, 0x80 bytes;
 // PS2 0x0020ff40) — append the callback and name to the animator table, then attach it to the
 // matching material when one is already loaded.
-void cRenderer::RegisterMaterialAnimator(unsigned char *name, cMaterialAnimator fn)
+void cRenderer::RegisterMaterialAnimator(const unsigned char *name, cMaterialAnimator fn)
 {
     animators[animatorCount].animator = fn;
     strcpy((char *)animators[animatorCount].name, (const char *)name);

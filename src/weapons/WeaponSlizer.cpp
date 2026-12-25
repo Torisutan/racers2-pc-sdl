@@ -258,7 +258,7 @@ void cWeaponSlizer::UseWeapon()
 // along the racer's facing (or straight back) and on top of the racer's own momentum.
 void cWeaponSlizer::Launch()
 {
-    Matrix *racerRot = m_target->m_mobile->GetRotationMat();
+    const Matrix *racerRot = m_target->m_mobile->GetRotationMat();
     racerRot->GetColumn(2, m_forward);
     racerRot->GetColumn(1, m_v1b0);
     m_vel = m_forward;

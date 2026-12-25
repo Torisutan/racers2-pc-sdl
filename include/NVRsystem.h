@@ -18,8 +18,8 @@ struct cNVRInterface {
 
     virtual ~cNVRInterface() {}                         // slot 0
     virtual void OnBootCheck(sResource *r) = 0;         // slot 1
-    virtual sResource *CreateResource(signed char *a, signed char *b, signed char *c,
-                                      int d, int e, signed char *f) = 0;   // slot 2
+    virtual sResource *CreateResource(const char *a, const char *b, const char *c,
+                                      int d, int e, const char *f) = 0;   // slot 2
     virtual void DestroyResource(sResource *r) = 0;     // slot 3
     virtual int  GetNVRStatusInfo(int a, int b, int c, int d) = 0;   // slot 4
     virtual void InterrorgateNVRDevice(int a, int b) = 0;            // slot 5
@@ -36,7 +36,7 @@ struct cNVRInterface {
 struct cPS2NVRInterface : cNVRInterface {
     cPS2NVRInterface();                                 // 0x004c1cd0
     void OnBootCheck(sResource *r);
-    sResource *CreateResource(signed char *a, signed char *b, signed char *c, int d, int e, signed char *f);   // 0x004c1d00
+    sResource *CreateResource(const char *a, const char *b, const char *c, int d, int e, const char *f);   // 0x004c1d00
     void DestroyResource(sResource *r);
     int  GetNVRStatusInfo(int a, int b, int c, int d);  // 0x004c1d10
     void InterrorgateNVRDevice(int a, int b);

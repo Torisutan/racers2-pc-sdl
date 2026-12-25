@@ -161,7 +161,7 @@ void cLeagueTracks::SetTrackStrings()
         // INVERTED: the OG's `cmp ebx,ecx / jl <process>` jumps TO the process arm, so the "-------"
         // arm is the FALL-THROUGH and must come first in the source (the 14r/15a branch-arm lever).
         if (i >= count) {
-            name->SetText((unsigned char *)"-------", 1, 0.0f);
+            name->SetText((const unsigned char *)"-------", 1, 0.0f);
             sub->SetText(-1, 0, 0.0f);
         } else {
             // The arms add one MORE than the per-world bases because the track index is decremented
@@ -183,7 +183,7 @@ void cLeagueTracks::SetTrackStrings()
             buf[3] = 0;
             buf[1] = (char)(laps / 10 % 10 + '0');
             buf[2] = (char)(laps % 10 + '0');
-            sub->SetText((unsigned char *)buf, 4, 0.0f);
+            sub->SetText((const unsigned char *)buf, 4, 0.0f);
         }
 
         name->SetScale(g_leagueRowScale);
@@ -220,7 +220,7 @@ void cLeagueTracks::Begin(int item, const sPoint &position, int wrap)
     if (m_sizeText != 0) {
         lapWidth = gTheGameManager.m_menuMgr->GetMaxTrackNameWidth(-1, m_sizeText);
         lapWidth *= g_leagueRowScale;
-        m_sizeText->SetText((unsigned char *)" 99", 4, 0.0f);
+        m_sizeText->SetText((const unsigned char *)" 99", 4, 0.0f);
         nameWidth = m_sizeText->cachedWidth;
         nameWidth *= g_leagueRowScale;
         m_sizeText->Free();

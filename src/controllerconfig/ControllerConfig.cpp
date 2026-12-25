@@ -812,7 +812,7 @@ float cControllerConfig::GetMaxOptionStringWidth()
     for (int i = 0; i < 15; i++) {
         text->SetText(OptionStrings[i], 12, 0.0f);
         if (i == 0)
-            text->CatText((unsigned char *)"1", 1);
+            text->CatText((const unsigned char *)"1", 1);
         float width = text->cachedWidth;
         if (width > maxWidth)
             maxWidth = width;
@@ -862,7 +862,7 @@ float cControllerConfig::GetMaxButtonStringWidth()
     for (i = 0; i < 4; i++) {
         text->SetText(PromptStrings[i], 12, 0.0f);
         if (i == 1)
-            text->CatText((unsigned char *)"1", 1);
+            text->CatText((const unsigned char *)"1", 1);
         float width = text->cachedWidth;
         if (width > m_promptWidth)
             m_promptWidth = width;

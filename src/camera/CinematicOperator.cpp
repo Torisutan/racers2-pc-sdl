@@ -99,7 +99,7 @@ void cCinematicOperator::InitShotNULL()
 void cCinematicOperator::InitShotPathObject()
 {
     if (m_shot.camera->HasTrackSpline()) {
-        Vector *v = m_shot.target->GetPosition();
+        const Vector *v = m_shot.target->GetPosition();
         pathPos = m_shot.camera->GetTrackPosition(*v);
         pathLen = m_shot.cameraSpline->GetLength();
         float scaled = pathLen * pathPos;
@@ -525,7 +525,7 @@ const float HeadingFollowRate = 2.0f;   // 0x00532554  [inferred]
 void cCinematicOperator::GetObjectBoundCameraPosition(Vector &out, float dt)
 {
     out = *m_shot.object->GetPosition();
-    Matrix *rot = m_shot.object->GetRotationMat();
+    const Matrix *rot = m_shot.object->GetRotationMat();
     Vector forward;
     rot->GetColumn(2, forward);
     if (forward.y < 0.8f)
@@ -586,7 +586,7 @@ void cCinematicOperator::DoFirstPersonView()
         k = 2.0f;
 
     Vector pos = *subj->GetPosition();                   // vcall, slot 5 (+0x14)
-    float *m = m_shot.object->GetRotationMat()->m;       // vcall, slot 6 (+0x18)
+    const float *m = m_shot.object->GetRotationMat()->m;       // vcall, slot 6 (+0x18)
 
     Vector col3(m[2], m[5], m[8]);   // basis +0x08/+0x14/+0x20
     Vector col2(m[1], m[4], m[7]);   // basis +0x04/+0x10/+0x1c

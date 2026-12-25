@@ -25,7 +25,7 @@ int FindFirstPixelInCharacter(int bitsPerPixel, unsigned char *pixels, int lineS
 // character per cell of `charWidth`, trim the cells and pack them into square texture pages. `charOrder` names the character
 // of each cell; without one it is A-Z a-z 0-9 and LastCharacters. Parameter and local names [inferred].
 // OPEN (journal font-load-bitmap-sites): same calls and control flow as retail; registers and stack slots still differ.
-int cFont::Load(int fontSlot, const char *name, unsigned char *charOrder, int charWidth, int ignoreCase)
+int cFont::Load(int fontSlot, const char *name, const unsigned char *charOrder, int charWidth, int ignoreCase)
 {
     // The characters after the letters and digits in a font without an order of its own.
     static unsigned char LastCharacters[] =
@@ -49,7 +49,7 @@ int cFont::Load(int fontSlot, const char *name, unsigned char *charOrder, int ch
         for (unsigned int j = 0; j < sizeof(LastCharacters) - 1; j++, index++)
             order[LastCharacters[j]] = index;
     } else {
-        int length = (int)strlen((char *)charOrder);
+        int length = (int)strlen((const char *)charOrder);
         unsigned char index = 0;
         for (int i = 0; i < length; i++, index++) {
             order[charOrder[i]] = index;

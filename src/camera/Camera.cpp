@@ -164,7 +164,7 @@ cCamera::cCamera(sInitCamera *init)
 // with two `faddp`s, so they are written in that order here.
 float cCamera::GetZOrder(const Vector *v)
 {
-    Vector *eye = GetPosition();
+    const Vector *eye = GetPosition();
     return (v->z - eye->z) * m_forward.z
          + (v->y - eye->y) * m_forward.y
          + (v->x - eye->x) * m_forward.x;
@@ -295,7 +295,7 @@ int cCamera::LookFromObjectCentre(cAtomPhysics *phys)
 // times the pole height, from the target's position; face the target's way.
 int cCamera::CameraOnPole(cAtomPhysics *phys)
 {
-    Matrix *rot = phys->GetRotationMat();
+    const Matrix *rot = phys->GetRotationMat();
     Vector forward(rot->m[2], rot->m[5], rot->m[8]);
     Vector up(rot->m[1], rot->m[4], rot->m[7]);
     float pole, height;
@@ -317,7 +317,7 @@ int cCamera::CameraOnPole(cAtomPhysics *phys)
 // along the target's forward axis and `above` straight up from it, then look at a point 0.8 above the target.
 int cCamera::CameraBackAbove(cAtomPhysics *phys)
 {
-    Matrix *rot = phys->GetRotationMat();
+    const Matrix *rot = phys->GetRotationMat();
     Vector forward(rot->m[2], rot->m[5], rot->m[8]);
     float back, above;
     GetBackAndAboveParams(back, above);
@@ -377,7 +377,7 @@ int cCamera::FlyCamera()
     float pitch = data.GetAxis(1) * (1.0f / 64.0f);
     int forwardHeld = data.GetDrivingButton(DRIVE_ACCELERATE);
     int backHeld = data.GetDrivingButton(DRIVE_BRAKE);
-    Matrix *rot = GetRotationMat();
+    const Matrix *rot = GetRotationMat();
     Vector forward;
     rot->GetColumn(2, forward);
     float speed = 0.0f;

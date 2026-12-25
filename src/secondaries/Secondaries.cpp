@@ -359,12 +359,12 @@ void cSecondaryManager::InitialiseObject()
     // first two strings: BASLUS-/20042 (live) vs BESLES-/50443 (dead).
     if (cApplication::GetApp()->IsNTSCBuild()) {
         if (pNVRResource == 0)
-            pNVRResource = cNVRInterface::GetNVRSystem()->CreateResource((signed char *)"BASLUS-",
-                (signed char *)"20042", (signed char *)"LEGO_RC2", 0x9df0, 0xc, (signed char *)"LEGO RACERS 2");
+            pNVRResource = cNVRInterface::GetNVRSystem()->CreateResource("BASLUS-",
+                "20042", "LEGO_RC2", 0x9df0, 0xc, "LEGO RACERS 2");
     } else {
         if (pNVRResource == 0)
-            pNVRResource = cNVRInterface::GetNVRSystem()->CreateResource((signed char *)"BESLES-",
-                (signed char *)"50443", (signed char *)"LEGO_RC2", 0x9df0, 0xc, (signed char *)"LEGO RACERS 2");
+            pNVRResource = cNVRInterface::GetNVRSystem()->CreateResource("BESLES-",
+                "50443", "LEGO_RC2", 0x9df0, 0xc, "LEGO RACERS 2");
     }
 
     // B6 -- new(0x48) at this+0x78, then cSecondaryControls::Initialise 0x0042af70 on the stored value.

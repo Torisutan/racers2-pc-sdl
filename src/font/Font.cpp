@@ -123,7 +123,7 @@ void cLegoFontManager::LoadFonts(int mode)
         if (m_fonts[i] == 0) {
             sLegoFontInit &row = LegoFontInitData[i];
             if (row.dupSource == -1) {
-                m_fonts[i] = new cFont(i, row.name, (unsigned char *)FontCharOrder[row.dataIndex], row.a, row.b);
+                m_fonts[i] = new cFont(i, row.name, (const unsigned char *)FontCharOrder[row.dataIndex], row.a, row.b);
                 m_fontDataIndex[i] = row.dataIndex;
             } else {
                 m_fonts[i] = new cFont(2, *m_fonts[row.dupSource]);

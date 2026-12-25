@@ -182,7 +182,7 @@ int cLegoWheel::UpdatePhysics()
 
     Vector normalForce(0.0f, 0.0f, 0.0f);
     cMobilePhysics *body = (cMobilePhysics *)m_objParent->m_physics;
-    Matrix *rotation = body->GetRotationMat();
+    const Matrix *rotation = body->GetRotationMat();
     Vector springAxis = m_suspensionAxis;
     springAxis *= *rotation;
     Vector carPosition = *car->MobilePhysics()->GetPosition();
@@ -463,7 +463,7 @@ void cLegoWheel::CollisionEffectCallBack(cCollisionInfo *info)
     cAtomPhysics *party = info->bodyA;
     a = info->hitPoint;
 
-    Vector *partyPos = party->GetPosition();
+    const Vector *partyPos = party->GetPosition();
     a.x = a.x + partyPos->x;
     a.y = a.y + partyPos->y;
     a.z = a.z + partyPos->z;

@@ -81,7 +81,7 @@ void cHUD::SetRecordText()
         m_texts[13]->SetScale(scale);
         sBestTime rec = *gpGameData->m_bestTimes.GetBestLapTime(RaceData()->m_world, RaceData()->m_track);
         cTimerText tt(rec.time, 0x3a);
-        m_texts[13]->SetText((unsigned char *)&tt, 0xc, 0.0f);
+        m_texts[13]->SetText((const unsigned char *)&tt, 0xc, 0.0f);
         m_texts[12]->SetText(rec.holderName.name, 8, 0.0f);
         float thr = m_texts[12]->cachedWidth;
         float diff = pos2.x - pos1.x - 0.01f;
@@ -772,7 +772,7 @@ void cHUD::UpdateGoldenBrick()
 
     String24 buf;
     sprintf(buf.d, "%d/%d", n, 0x23);
-    m_texts[16]->SetText((unsigned char *)buf.d, 0xc, 0.0f);
+    m_texts[16]->SetText((const unsigned char *)buf.d, 0xc, 0.0f);
 }
 
 // cHUD::SetUpCarUpgrades()  (OG 0x00430090, 0x22e bytes; PS2 SetUpCarUpgrades__4cHUDFv @0x0033a190,
@@ -812,7 +812,7 @@ void cHUD::SetUpCarUpgrades()
             default: slot = 1; type = 0; break;
             }
             sprintf(buf, "%d", awards.GetNumCarBonuses(type));
-            m_texts[slot]->SetText((unsigned char *)buf, 4, 0.0f);
+            m_texts[slot]->SetText((const unsigned char *)buf, 4, 0.0f);
             i++;
         } while (i < 3);
 
@@ -911,7 +911,7 @@ void cHUD::UpdateRaceTimes()
             break;
         }
         tt.ConvertTimeToText(v);
-        m_texts[slot]->SetText((unsigned char *)&tt, 0xc, 0.0f);
+        m_texts[slot]->SetText((const unsigned char *)&tt, 0xc, 0.0f);
         i++;
     } while (i < 3);
 }
@@ -944,7 +944,7 @@ void cHUD::UpdateBonusTimer()
     cTimerText tt(0.0f, 0x3a);   // ':' separator
     float t = ((sHudBonusTimerSrc *)gTheGameManager.m_bonusGameMgr)->m_time;
     tt.ConvertTimeToText(t);
-    m_texts[5]->SetText((unsigned char *)&tt, 4, 0.0f);
+    m_texts[5]->SetText((const unsigned char *)&tt, 4, 0.0f);
     cHUDManager *m = this->manager;
     float scale = m->hudPositions.GetHUDPosition(0x3e)->x;
     m_texts[5]->SetScale(scale);
@@ -1015,7 +1015,7 @@ int cHUD::UpdateLap()
     }
 
     *p = 0;
-    m_texts[10]->SetText((unsigned char *)lapText, 0xc, 0.0f);
+    m_texts[10]->SetText((const unsigned char *)lapText, 0xc, 0.0f);
     return lap;
 }
 
@@ -1271,7 +1271,7 @@ void cHUD::UpdateTarget()
                 cHUDManager *manager = this->manager;
                 txt->SetScale(manager->hudPositions.GetHUDPosition(0x30)->x);
                 txt->SetText(0x347, 8, 0.0f);
-                txt->CatText((unsigned char *)buf, 0);
+                txt->CatText((const unsigned char *)buf, 0);
                 txt->CatText(id, 0);
                 cHUDManager *mgr2 = this->manager;
                 txt->SetPosition(*mgr2->hudPositions.GetHUDPosition(0x2f), -1);
@@ -1532,7 +1532,7 @@ void cHUD::UpdateNetworkRaceResultsText()
 
         cTimerText time(info->m_timer->m_raceTime.GetSeconds(), ':');
         m_texts[i + 11]->SetFont(*font);
-        m_texts[i + 11]->SetText((unsigned char *)&time, 5, 0.0f);
+        m_texts[i + 11]->SetText((const unsigned char *)&time, 5, 0.0f);
         m_texts[i + 11]->SetPosition(timePos, -1);
         m_texts[i + 11]->SetLayer(4);
         timePos.y += 0.05f;
@@ -1957,7 +1957,7 @@ void cHUD::SetUpHUD()
                 cTimerText time(timer->m_raceTime.GetSeconds(), ':');
                 m_texts[5]->SetFont(*font);
                 m_texts[5]->SetScale(scale);
-                m_texts[5]->SetText((unsigned char *)&time, 0xd, 0.0f);
+                m_texts[5]->SetText((const unsigned char *)&time, 0xd, 0.0f);
                 m_texts[5]->SetPosition(manager->GetHUDPosition(0x35), -1);
                 m_texts[5]->SetLayer(4);
 
@@ -1975,7 +1975,7 @@ void cHUD::SetUpHUD()
                     time.ConvertTimeToText(lapTime);
                     text->SetFont(*font);
                     text->SetScale(scale);
-                    text->SetText((unsigned char *)&time, 0xd, 0.0f);
+                    text->SetText((const unsigned char *)&time, 0xd, 0.0f);
                     text->SetPosition(position, -1);
                     text->SetLayer(4);
                     position.y += lineHeight;

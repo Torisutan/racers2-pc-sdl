@@ -155,7 +155,7 @@ void cSandyBonusGame::PutThePassengerByTheStopSign()
     Matrix m;
     m = *marker->GetQuaternion();
     v *= m;
-    Vector *p = marker->GetPosition();
+    const Vector *p = marker->GetPosition();
     v.x = v.x + p->x;
     v.y = v.y + p->y;
     v.z = v.z + p->z;
@@ -369,7 +369,7 @@ void cSandyBonusGame::StateDroppingOff(float dt)
 void cSandyBonusGame::PutThePassengerInTheTaxi()
 {
     cWalkerSkeleton *passenger = (cWalkerSkeleton *)m_pickups[f1f8];
-    Quaternion *q = ((cLegoNormalRacer *)racer)->m_car->GetQuaternion();
+    const Quaternion *q = ((cLegoNormalRacer *)racer)->m_car->GetQuaternion();
 
     const Vector *seat = &gpRaceData->m_players[racer->m_playerSlot].m_seat;
     Vector v = *seat;
@@ -599,7 +599,7 @@ void cSandyBonusGame::StateDrivingSolo(float dt)
             int s = m_routeState[i];
             if (s == 0 || s == 1) {
                 Vector v = *racer->GetPosition();
-                Vector *p = ((cWalkerSkeleton *)m_pickups[i])->GetPosition();
+                const Vector *p = ((cWalkerSkeleton *)m_pickups[i])->GetPosition();
                 float dx = v.x - p->x;
                 float dy = v.y - p->y;
                 float dz = v.z - p->z;

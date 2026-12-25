@@ -745,7 +745,7 @@ void cNameEntry::Begin(int id, const sPoint &position, unsigned short *name, int
     p.x = nameLeft;
     p.y += UnderlineOffsetY;
     for (i = 0; i < 8; i++) {
-        m_nameStrings[i]->SetText((unsigned char *)"-", 1, 0.0f);
+        m_nameStrings[i]->SetText((const unsigned char *)"-", 1, 0.0f);
         m_nameStrings[i]->SetScale(UnderlineScale);
         m_nameStrings[i]->SetPosition(p, -1);
         p.x += NameCharGap;

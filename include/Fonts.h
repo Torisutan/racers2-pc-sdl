@@ -59,13 +59,13 @@ struct cFont {
 
     // Signatures are the oracle's: PS2 Load__5cFontFiPcPUcii and DuplicateFont__5cFontFiR5cFont.
     // Load returns 0 when a texture page cannot be created, else 1.
-    int  Load(int fontSlot, const char *name, unsigned char *charOrder, int charWidth, int ignoreCase);  // 0x004c3540
+    int  Load(int fontSlot, const char *name, const unsigned char *charOrder, int charWidth, int ignoreCase);  // 0x004c3540
     void DuplicateFont(int mode, cFont &src);                            // 0x004c3ed0
 
     // Inline constructors, so LR2.MAP has no symbol for them: cLegoFontManager::LoadFonts null-tests the new block
     // and calls Load / DuplicateFont on it, on both platforms; `new cFont` in cTimeBar::cTimeBar 0x004e7528 only
     // calls Load.
-    cFont(int fontSlot, const char *name, unsigned char *charOrder, int charWidth, int ignoreCase)
+    cFont(int fontSlot, const char *name, const unsigned char *charOrder, int charWidth, int ignoreCase)
     {
         Load(fontSlot, name, charOrder, charWidth, ignoreCase);
     }

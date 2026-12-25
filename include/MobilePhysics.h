@@ -131,9 +131,9 @@ struct cAtomPhysics {
     // Slots 5-7 are HEADER INLINES (18.12.2026): LR2.MAP tags GetPosition/GetQuaternion/GetRotationMat
     // __C12cAtomPhysicsFv as 8-byte bodies first emitted in Camera.cpp (PS2 0x208b10/0x208b20/0x208cf0,
     // `addiu v0,a0,N`); the PC COMDATs 0x00403940/50/60 (`lea eax,[ecx+N]; ret`) sit ahead of Lego Bricks.cpp.
-    virtual Vector     *GetPosition() const { return (Vector *)&pos; }          // slot  5  0x00403940
-    virtual Matrix     *GetRotationMat() const { return (Matrix *)&mat; }       // slot  6  0x00403950
-    virtual Quaternion *GetQuaternion() const { return (Quaternion *)&quat; }   // slot  7  0x00403960
+    virtual const Vector     *GetPosition() const { return &pos; }          // slot  5  0x00403940
+    virtual const Matrix     *GetRotationMat() const { return &mat; }       // slot  6  0x00403950
+    virtual const Quaternion *GetQuaternion() const { return &quat; }   // slot  7  0x00403960
     virtual void        SetPosition(const Vector &p);          // slot  8  0x004a63b0
     virtual void        SetOrientation(const Quaternion &q);   // slot  9  0x004a63f0
     virtual cAtomPhysics *GetpParentPhysics() { return 0; }      // slot 10
@@ -278,22 +278,22 @@ struct cMobilePhysics : cAtomPhysics {
     // 0x0042f2b0/0x0042f2f0 sit in Camera.cpp's range), and the cGeneralMobile ctor 0x004bce10 expands both
     // in place (`test [esi+0xa4]; lea ebp,[esi+0x10]` / `call 0x004a7040`). The parent branch delegates to
     // the GetAttached* helper with `this` unchanged (see the note in src/camera/Camera.cpp).
-    virtual Vector     *GetPosition() const                    // slot  5  0x0042f2b0
+    virtual const Vector     *GetPosition() const                    // slot  5  0x0042f2b0
     {
         if (m_parentPhysics == 0)
-            return (Vector *)&pos;
+            return &pos;
         return GetAttachedPos();
     }
-    virtual Matrix     *GetRotationMat() const             // slot  6  0x0042f2d0
+    virtual const Matrix     *GetRotationMat() const             // slot  6  0x0042f2d0
     {
         if (m_parentPhysics == 0)
-            return (Matrix *)&mat;
+            return &mat;
         return GetAttachedMat();
     }
-    virtual Quaternion *GetQuaternion() const                  // slot  7  0x0042f2f0
+    virtual const Quaternion *GetQuaternion() const                  // slot  7  0x0042f2f0
     {
         if (m_parentPhysics == 0)
-            return (Quaternion *)&quat;
+            return &quat;
         return GetAttachedQ();
     }
     virtual void        SetPosition(const Vector &p)       // slot  8  0x0042f310

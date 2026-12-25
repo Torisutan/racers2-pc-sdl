@@ -209,7 +209,7 @@ void cLocalisationStringsManager::SetUpOrderLookupTable()
 // format ".<ext>" into a scratch buffer and append it (strcat). strcpy/strcat inline; sprintf calls.
 void cLocalisationStringsManager::SetFileExtension(int extIdx)
 {
-    char *ext = (char *)((sFileName &)name).GetFileExtension();
+    char *ext = ((sFileName &)name).GetFileExtension();
     if (ext) {
         strcpy(ext, extArray + extIdx * 4);
     } else {

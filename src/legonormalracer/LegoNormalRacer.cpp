@@ -441,7 +441,7 @@ void cLegoNormalRacer::SetOrientation(const Quaternion &q, int update)
     m_car->SetOrientation(q);
     if (update) {
         Quaternion *dst = &m_orientation;
-        Quaternion *src = m_car->GetQuaternion();
+        const Quaternion *src = m_car->GetQuaternion();
         Quaternion *arg = &m_seatOrient;
         *dst = *src;
         *dst *= *arg;

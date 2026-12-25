@@ -53,7 +53,7 @@ public:
     void *GetWorldCamera(int i);                        // 0x004ab220
     void MoveRenderObjectsToSubFrame(float subFrame);   // 0x004aa7b0 (PS2 0x00218c30; Object Rendering.cpp)
     cObject *GetcObject(const struct String24 &name, int mode, struct cLayerMask *layer);   // 0x004a3780 (LR2.MAP, unused)
-    void AddObjectToList(const cObject *obj);           // FUN_004a3290 (PS2 0x2167b0)
+    void AddObjectToList(cObject *obj);           // FUN_004a3290 (PS2 0x2167b0)
     void InitialiseAllObjects();                        // 0x004a3580 (LR2.MAP, unused: the PS2 build expands it)
     void ReInitialiseAllObjects();                      // FUN_004a35f0 (PS2 0x216c20)
     void ReallocList(int count);                        // FUN_004a3170 (PS2 0x216630)

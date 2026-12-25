@@ -220,7 +220,7 @@ int cBergAIObject::UpdateObject(float dt)
 
     m_i1f8++;
     if (m_i1f8 & 1) {
-        Matrix *m = m_mobile->GetRotationMat();
+        const Matrix *m = m_mobile->GetRotationMat();
         Vector heading;
         float hx = m->m[2];
         heading.x = hx;
@@ -250,7 +250,7 @@ int cBergAIObject::UpdateObject(float dt)
             m_prevSectionNode = m_sectionNode;
             m_supervisor->FindWhereIAm(&m_section, &m_sectionNode, *m_mobile->GetPosition());
             floor = m_section->m_fA4;
-            Vector *pos = m_mobile->GetPosition();
+            const Vector *pos = m_mobile->GetPosition();
             if (floor - 100.0f > pos->y)
                 PinkMe();
         }
@@ -323,7 +323,7 @@ void cBergAIObject::DecideWhereToGo(float dt)
 
     Vector dir;
     if (m_state == 1) {
-        Matrix *m = m_mobile->GetRotationMat();
+        const Matrix *m = m_mobile->GetRotationMat();
         Vector heading;
         float hx = m->m[2];
         heading.x = hx;
@@ -340,7 +340,7 @@ void cBergAIObject::DecideWhereToGo(float dt)
         dir = m_steeringDirection;
     }
 
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector axis;
     float ax = m->m[2];
     axis.x = ax;
@@ -488,7 +488,7 @@ void cBergAIObject::Recovering()
             m_stuckTime = 0.0f;
         } else if (width * 4.0f > dist) {
             float t = (dist - width) / (width * 3.0f);
-            Matrix *m = m_mobile->GetRotationMat();
+            const Matrix *m = m_mobile->GetRotationMat();
             Vector heading;
             float hx = m->m[2];
             heading.x = hx;
@@ -591,7 +591,7 @@ int cBergAIObject::DoObstacleAvoid()
     target = *m_tracked->GetPosition();
     target -= *m_mobile->GetPosition();
 
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector heading;
     float hx = m->m[2];
     heading.x = hx;
@@ -638,7 +638,7 @@ int cBergAIObject::DoCheckpointInteraction()
 {
     int started = 0;
 
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector heading;
     float hx = m->m[2];
     heading.x = hx;

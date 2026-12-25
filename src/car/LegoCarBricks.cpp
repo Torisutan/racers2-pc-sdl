@@ -735,7 +735,7 @@ void cLegoCarBrick::CollisionEffectCallBack(cCollisionInfo *info)
     cAtomPhysics *other = info->bodyB;
 
     a = info->hitPoint;
-    Vector *pos = first->GetPosition();
+    const Vector *pos = first->GetPosition();
     a.x = a.x + pos->x;
     a.y = a.y + pos->y;
     a.z = a.z + pos->z;

@@ -281,7 +281,7 @@ struct cNetworkManager {
     virtual int GetMessageStatus(unsigned int msgId);                       // 19 0x004f37d0 (signed: PS2 0x3063c0 slt, PC UpdateTrackers jle; owner-approved 18.12.2026)
     virtual void FreeMessage(unsigned int msgId);                           // 20 0x004f37f0
     virtual int  Update();                                                  // 21 0x004b2410
-    virtual void SetPlayerInfo(unsigned char *info);                        // 22 0x004b2730
+    virtual void SetPlayerInfo(const unsigned char *info);                        // 22 0x004b2730
     virtual void GetStatistics(struct sNetworkStatistics &stats);           // 23 0x004b28e0
     virtual int  GetLocalPlayerGameID();                                    // 24 0x004b27d0
     virtual int  GetHostPlayerGameID();                                     // 25 0x004b27f0

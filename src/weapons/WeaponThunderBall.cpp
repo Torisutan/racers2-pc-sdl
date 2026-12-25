@@ -234,7 +234,7 @@ void cWeaponThunderBall::UseWeapon()
     m_fireSink->StartSound();
 
     // The owner racer's vehicle mobile; its cMobilePhysics base (+0x58) slot 5 = GetPosition.
-    Vector *aim = m_target->m_mobile->GetPosition();
+    const Vector *aim = m_target->m_mobile->GetPosition();
     m_centre = *aim;
     m_growth = 1.2f;
     m_brightness = 0.0f;

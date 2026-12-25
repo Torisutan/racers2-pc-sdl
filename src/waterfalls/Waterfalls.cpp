@@ -733,7 +733,7 @@ void cSteamPoint::AttachToObject(cMobilePhysics *physics, Vector &offset)
 void cSteamPoint::UpdatePosAndOri()
 {
     Vector &pos = m_init.m_pos;
-    Quaternion *q = m_attachPhysics->GetQuaternion();
+    const Quaternion *q = m_attachPhysics->GetQuaternion();
     Matrix rot;
     pos = m_init.m_attachOffset;
     rot = *q;

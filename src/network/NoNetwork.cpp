@@ -27,7 +27,7 @@ int  cNetworkManager::TransmitMessage(unsigned char * /*msg*/, int /*len*/, int 
 int  cNetworkManager::GetMessageStatus(unsigned int /*msgId*/) { return 0; }
 void cNetworkManager::FreeMessage(unsigned int /*msgId*/) {}
 int  cNetworkManager::Update() { return 0; }
-void cNetworkManager::SetPlayerInfo(unsigned char * /*info*/) {}
+void cNetworkManager::SetPlayerInfo(const unsigned char * /*info*/) {}
 void cNetworkManager::GetStatistics(sNetworkStatistics &stats) { stats = sNetworkStatistics(); }
 int  cNetworkManager::GetLocalPlayerGameID() { return 0; }
 int  cNetworkManager::GetHostPlayerGameID() { return 0; }

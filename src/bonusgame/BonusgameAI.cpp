@@ -160,7 +160,7 @@ int cBonusAIObject::UpdateObject(float dt)
 // leaves the forward quadrant, give up (state +0x260 = 7, retarget in 10 s). Accelerate unless within 4 units.
 void cBonusAIObject::Following(float dt)
 {
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector axes;
     float ax = m->m[2];
     axes.x = ax;
@@ -199,7 +199,7 @@ void cBonusAIObject::DecideWhereToGo(float dt)
     cAISection::sAINode *node = &m_section->m_nodes[m_sectionNode];
     Vector dir;
     if (m_cutSceneDone == 1) {
-        Matrix *m = m_mobile->GetRotationMat();
+        const Matrix *m = m_mobile->GetRotationMat();
         Vector heading;
         float hx = m->m[2];
         heading.x = hx;
@@ -212,7 +212,7 @@ void cBonusAIObject::DecideWhereToGo(float dt)
         dir = m_steeringDirection;
     }
 
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector axis;
     m->GetColumn(2, axis);
     axis.y = 0.0f;
@@ -357,8 +357,8 @@ void cBonusAIObject::ChaseStuff()
         Vector to;
         Vector v;
         Vector axes;
-        Vector *target = m_tracked->GetPosition();
-        Vector *own = m_mobile->GetPosition();
+        const Vector *target = m_tracked->GetPosition();
+        const Vector *own = m_mobile->GetPosition();
         v = *own;
         v -= *target;
         if (v.GetLengthSquared() <= m_perceptionRange) {

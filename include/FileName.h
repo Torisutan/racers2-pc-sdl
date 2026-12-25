@@ -32,6 +32,7 @@ struct sFileName {
     sFileName(const char *s);              // FUN_004a2320  zero, then copy s
 
     const char *GetFileExtension() const;  // FUN_004a23c0  ptr past the first '.', or 0 (scans 0x80)
+    char *GetFileExtension() { return const_cast<char *>(static_cast<const sFileName *>(this)->GetFileExtension()); }
     void GetSmallerName(String24 &out);    // FUN_004a2420  basename (<=17 chars) minus extension -> out
     void MakeNameTemporary();              // FUN_004a2380  append '~' to the name
     void MakeNamePermanent();              // LR2.MAP, unused; return type [inferred]

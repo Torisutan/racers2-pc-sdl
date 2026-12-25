@@ -49,14 +49,14 @@ public:
     void SetNewSpecialCharString(int index, sSpecialCharString* str); // 0x004c4f20
     unsigned short* GetSpecialCharIconCode(int index);            // 0x004c5100
 
-    int CompareCodeWithString(unsigned short* code, unsigned short* text, int& len); // 0x004c4f30 (this unused)
+    int CompareCodeWithString(const unsigned short* code, const unsigned short* text, int& len); // 0x004c4f30 (this unused)
 
     int IsCharASpecialCharIcon(unsigned short* text, int& len);   // 0x004c4f70
-    int GetSpecialCharIconIndex(unsigned short* text, int& len);  // 0x004c50b0
-    int IsCharASpecialCharString(unsigned short* text, int& len, unsigned short*& out); // 0x004c5110
+    int GetSpecialCharIconIndex(const unsigned short* text, int& len);  // 0x004c50b0
+    int IsCharASpecialCharString(const unsigned short* text, int& len, unsigned short*& out); // 0x004c5110
 
     float GetSpecialCharIconWidth(int index, cFont* font);        // 0x004c5090
-    float GetSpecialCharIconWidth(unsigned short* text, int& len, cFont* font); // 0x004c5030
+    float GetSpecialCharIconWidth(const unsigned short* text, int& len, cFont* font); // 0x004c5030
     void  SetSpecialCharOverlayInfo(int index, cTextString* ts, sOverlayProps& props, float& outW); // 0x004c4fc0
     int IsCharASpecialCharIcon(unsigned short *, int &, cTextString *, sOverlayProps &, float &);  // LR2.MAP, unused; return type [inferred]
 };

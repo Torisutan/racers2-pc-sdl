@@ -896,7 +896,7 @@ void cBonusGameManager::UpdateScoreHUDItems()
 {
     char text[16];
     sprintf(text, "%d/%d", f74, count);
-    m_scoreText->SetText((unsigned char *)text, 0, 0.0f);
+    m_scoreText->SetText((const unsigned char *)text, 0, 0.0f);
     m_scoreText->SetScale(m_scoreTextScale);
     m_scoreOverlay->SetVisibility(1);
 }

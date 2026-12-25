@@ -312,7 +312,7 @@ void cYesNo::Begin(int id, const sPoint &pos, int t3, int t4, int t5, int t6, in
         texts[0]->SetText(2, 0, 0.0f);
     else
         texts[0]->SetText(t5, 0, 0.0f);
-    texts[1]->SetText((unsigned char *)"/", 0, 0.0f);
+    texts[1]->SetText((const unsigned char *)"/", 0, 0.0f);
     if (t4 == -1)
         texts[2]->SetText(3, 0, 0.0f);
     else
@@ -704,7 +704,7 @@ int cNumberSelect::Update(int &result, const sEdgeControlData &ec)
         }
         if (m_value != oldValue) {
             ConvertValueToText();
-            m_text->SetText((unsigned char *)m_buf, 1, 0.0f);
+            m_text->SetText((const unsigned char *)m_buf, 1, 0.0f);
             result = 3;
         }
     }
@@ -750,7 +750,7 @@ void cStringSelect::SetText(int index)
     if (value >= 0) {
         String24 buf;
         sprintf(buf.d, "%d", value);
-        m_text->CatText((unsigned char *)buf.d, 1);
+        m_text->CatText((const unsigned char *)buf.d, 1);
     }
 }
 
@@ -837,7 +837,7 @@ void cSlider::SetMessageText()
     if (f68 != 0) {
         float out;
         int idx = FindNearestNotchValue(f54, out);
-        texts[2]->SetText((unsigned char *)f68[idx].d, 1, 0);
+        texts[2]->SetText((const unsigned char *)f68[idx].d, 1, 0);
         texts[2]->SetScale(SliderTextScale);
         sPoint p = m_position;
         p.y += SliderSize.y * 0.5f + SliderTextOffset;   // ORDER LOAD-BEARING: VC6 emits FLD <right> / FMUL <left>; the OG fld's SliderSize.y (0x0056120c) and fmuls g_half52f408 (0x0052f408)

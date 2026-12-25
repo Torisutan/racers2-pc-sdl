@@ -240,7 +240,7 @@ void cCarAIObject::Recovering()
             m_stuckTimer = 0.0f;
         } else if (width * 4.0f > dist) {
             float t = (dist - width) / (width * 3.0f);
-            Matrix *m = m_mobile->GetRotationMat();
+            const Matrix *m = m_mobile->GetRotationMat();
             Vector heading;
             m->GetColumn(2, heading);
             Vector curve;
@@ -921,7 +921,7 @@ void cCarAIObject::ResetObject()
     m_control.SetButton(1, 0);
     m_control.SetButton(2, 0);
     m_control.SetButton(4, 0);
-    Vector *pos = m_mobile->GetPosition();
+    const Vector *pos = m_mobile->GetPosition();
     m_spawnPos = *pos;
     m_pathOffsetStart = *pos;
     m_spawnOri = *m_mobile->GetQuaternion();
@@ -1139,7 +1139,7 @@ int cCarAIObject::DoObstacleAvoid()
     urgency = 1.0f - t;
     delta = *m_tracked->GetPosition();
     delta -= *m_mobile->GetPosition();
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector heading(m->m[2], m->m[5], m->m[8]);
     Vector curve;
     if (m_state == 1 && m_supervisor->m_i58 > 0 && m_section != 0)
@@ -1487,7 +1487,7 @@ int cCarAIObject::UpdateObject(float dt)
             m_prevSectionNode = m_sectionNode;
             m_supervisor->FindWhereIAm(&m_section, &m_sectionNode, *m_mobile->GetPosition());
             floor = m_section->m_fA4;
-            Vector *pos = m_mobile->GetPosition();
+            const Vector *pos = m_mobile->GetPosition();
             if (floor - 100.0f > pos->y)
                 PinkMe();
         }

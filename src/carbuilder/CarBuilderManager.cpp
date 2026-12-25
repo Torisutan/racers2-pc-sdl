@@ -812,7 +812,7 @@ void cCarBuilderManager::SetBricksLeftText()
 {
     char buf[16];
     snprintf(buf, sizeof(buf), "x%d", 0x14 - m_brickMgr->numActiveBricks);
-    m_texts[5]->SetText((unsigned char *)buf, 8, 0.0f);
+    m_texts[5]->SetText((const unsigned char *)buf, 8, 0.0f);
 }
 
 // cCarBuilderManager::cCarBuilderManager()  (OG 0x00467af0, 0x85 bytes; PS2 0x0026d220) — build the two

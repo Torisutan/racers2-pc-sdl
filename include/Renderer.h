@@ -292,10 +292,10 @@ struct cRenderer {
     void SetDefaultEnvironmentMap(const struct cModelResources &res, int flag);   // 0x004c1540 (PS2 SetDefaultEnvironmentMap__9cRendererFRC15cModelResourcesi)
 // Find-or-claim an animated-texture slot in the 32 x 0x194 table @+0x94.
 struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);  // 0x004c09a0 (PS2 0x0020f1f0)
-    void RegisterMaterialAnimator(unsigned char *name, cMaterialAnimator fn); // 0x004c10d0 (PS2 0x0020ff40)
+    void RegisterMaterialAnimator(const unsigned char *name, cMaterialAnimator fn); // 0x004c10d0 (PS2 0x0020ff40)
     void UnregisterMaterialAnimator(cMaterialAnimator fn);  // 0x004c1150 (PS2 0x00210070)
     cMaterial *GetMaterial(int index);                   // 0x004c06d0
-    cMaterial *GetMaterial(unsigned char *name);         // 0x004c06f0
+    cMaterial *GetMaterial(const unsigned char *name);         // 0x004c06f0
     sTextureBind *GetTextureBind(void *tex);             // 0x004c0b30 (linear search; DONE pack — loop-rotation crack)
     sTextureBind *GetTextureBind(int idx, int maptype);  // 0x004c0ae0 (LR2.MAP Textures.cpp; two-key overload)
     int   AddTexture(cBaseTexture *tex, unsigned short maptype);   // 0x004c0a60

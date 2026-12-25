@@ -2631,7 +2631,7 @@ void cMenuManager::SetUpMenuTab(int selected, int /*menuType*/, int tab, const s
             sBestTime best = *gpGameData->m_bestTimes.GetBestLapTime(gpRaceData->m_world, tab + 1);
             cTimerText time(best.time, ':');
             text = m_text[numTexts++];
-            text->SetText((unsigned char *)time.m_text, 5, 0.0f);
+            text->SetText((const unsigned char *)time.m_text, 5, 0.0f);
             text->SetScale(MenuTabTextScale);
             text->SetPosition(position, -1);
 
@@ -2662,7 +2662,7 @@ void cMenuManager::SetUpMenuTab(int selected, int /*menuType*/, int tab, const s
             cTimerText time(best.time, ':');
             cTextString *text = m_text[numTexts++];
             text->SetText(0xaf, 5, 0.0f);
-            text->CatText((unsigned char *)time.m_text, 1);
+            text->CatText((const unsigned char *)time.m_text, 1);
             text->SetScale(MenuTabTextScale);
             text->SetPosition(position, -1);
             position.y += 0.02f;
@@ -2732,7 +2732,7 @@ void cMenuManager::SetUpMenuTab(int selected, int /*menuType*/, int tab, const s
             text = m_text[numTexts++];
             text->SetText(id, 5, 0.0f);
             if (laps[0] != 0)
-                text->CatText((unsigned char *)laps, 1);
+                text->CatText((const unsigned char *)laps, 1);
             text->SetScale(MenuTabTextScale);
             text->SetPosition(position, -1);
             position.y += 0.02f;
@@ -3172,9 +3172,9 @@ void cMenuManager::CreateMenu(int type, int option)
         titleColour = 0;
         m_text[6]->SetText(m_saveLoadState == 1 || m_saveLoadState == 2 ? 0x83 : 0x19, 0, 0.0f);
         m_text[0]->SetText(0x31e, 0, 0.0f);
-        m_text[0]->CatText((unsigned char *)"1", 1);
+        m_text[0]->CatText((const unsigned char *)"1", 1);
         m_text[1]->SetText(0x31e, 0, 0.0f);
-        m_text[1]->CatText((unsigned char *)"2", 1);
+        m_text[1]->CatText((const unsigned char *)"2", 1);
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[GetParentMenuType() == 6 || GetParentMenuType() == 0x19 ? 8 : 7]->SetText(0xa8, 0, 0.0f);
         if (gTheGameManager.m_secondaryMgr->m_memoryCardSlot == 2)
@@ -3197,9 +3197,9 @@ void cMenuManager::CreateMenu(int type, int option)
         titleColour = 0;
         m_text[6]->SetText(0x7c, 0, 0.0f);
         m_text[0]->SetText(0xa9, 0, 0.0f);
-        m_text[0]->CatText((unsigned char *)"1", 1);
+        m_text[0]->CatText((const unsigned char *)"1", 1);
         m_text[1]->SetText(0xa9, 0, 0.0f);
-        m_text[1]->CatText((unsigned char *)"2", 1);
+        m_text[1]->CatText((const unsigned char *)"2", 1);
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         SetActivePlayers(3);
@@ -3400,11 +3400,11 @@ void cMenuManager::CreateMenu(int type, int option)
         m_menuPos = sPoint(0.5f, 0.5f);
         titleColour = 0;
         m_text[6]->SetText(0xf0, 0, 0.0f);
-        m_text[0]->SetText((unsigned char *)"SESSION1", 0, 0.0f);
-        m_text[1]->SetText((unsigned char *)"SESSION2", 0, 0.0f);
-        m_text[2]->SetText((unsigned char *)"SESSION3", 0, 0.0f);
-        m_text[3]->SetText((unsigned char *)"SESSION4", 0, 0.0f);
-        m_text[4]->SetText((unsigned char *)"SESSION5", 0, 0.0f);
+        m_text[0]->SetText((const unsigned char *)"SESSION1", 0, 0.0f);
+        m_text[1]->SetText((const unsigned char *)"SESSION2", 0, 0.0f);
+        m_text[2]->SetText((const unsigned char *)"SESSION3", 0, 0.0f);
+        m_text[3]->SetText((const unsigned char *)"SESSION4", 0, 0.0f);
+        m_text[4]->SetText((const unsigned char *)"SESSION5", 0, 0.0f);
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         SetUpNetworkSessionsMenu();
@@ -3447,9 +3447,9 @@ void cMenuManager::CreateMenu(int type, int option)
         m_menuPos = sPoint(0.5f, 0.5f);
         m_text[6]->SetText(0x11, 0, 0.0f);
         m_text[0]->SetText(0xa9, 0, 0.0f);
-        m_text[0]->CatText((unsigned char *)"1", 1);
+        m_text[0]->CatText((const unsigned char *)"1", 1);
         m_text[1]->SetText(0xa9, 0, 0.0f);
-        m_text[1]->CatText((unsigned char *)"2", 1);
+        m_text[1]->CatText((const unsigned char *)"2", 1);
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         SetActivePlayers(3);

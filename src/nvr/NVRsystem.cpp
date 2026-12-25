@@ -13,7 +13,7 @@ void cPS2NVRInterface::OnBootCheck(sResource * /*r*/)
 }
 
 // OG 0x004c1d00
-cNVRInterface::sResource *cPS2NVRInterface::CreateResource(signed char * /*a*/, signed char * /*b*/, signed char * /*c*/, int /*d*/, int /*e*/, signed char * /*f*/)
+cNVRInterface::sResource *cPS2NVRInterface::CreateResource(const char * /*a*/, const char * /*b*/, const char * /*c*/, int /*d*/, int /*e*/, const char * /*f*/)
 {
     return 0;
 }

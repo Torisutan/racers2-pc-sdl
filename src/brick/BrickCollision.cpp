@@ -98,7 +98,7 @@ void cBrickCollisionData::ReadBrickCollisionData()
             m_voxels[i] = p + sizeof(sBlockCollisionHeader);
 
             sFileName name = *(sFileName *)owner->GetName(i, type);
-            strcpy((char *)name.GetFileExtension(), "BCD");
+            strcpy(name.GetFileExtension(), "BCD");
             cFile file(name.name, kFileRead, 0);
             int size = file.Size();
             file.Read(m_headers[i], size, 1);

@@ -163,7 +163,7 @@ int cMechAIObject::UpdateObject(float dt)
 
     m_i1f8++;
     if (m_i1f8 & 1) {
-        Matrix *m = m_mobile->GetRotationMat();
+        const Matrix *m = m_mobile->GetRotationMat();
         Vector heading;
         float hx = m->m[2];
         heading.x = hx;
@@ -193,7 +193,7 @@ int cMechAIObject::UpdateObject(float dt)
             m_prevSectionNode = m_sectionNode;
             m_supervisor->FindWhereIAm(&m_section, &m_sectionNode, *m_mobile->GetPosition());
             floor = m_section->m_fA4;
-            Vector *pos = m_mobile->GetPosition();
+            const Vector *pos = m_mobile->GetPosition();
             if (floor - 100.0f > pos->y)
                 PinkMe();
         }
@@ -413,7 +413,7 @@ void cMechAIObject::Recovering()
             m_stuckTime = 0.0f;
         } else if (width * 4.0f > dist) {
             float t = (dist - width) / (width * 3.0f);
-            Matrix *m = m_mobile->GetRotationMat();
+            const Matrix *m = m_mobile->GetRotationMat();
             Vector heading;
             float hx = m->m[2];
             heading.x = hx;
@@ -556,7 +556,7 @@ int cMechAIObject::DoCheckpointInteraction()
 {
     int started = 0;
 
-    Matrix *m = m_mobile->GetRotationMat();
+    const Matrix *m = m_mobile->GetRotationMat();
     Vector heading;
     float hx = m->m[2];
     heading.x = hx;
