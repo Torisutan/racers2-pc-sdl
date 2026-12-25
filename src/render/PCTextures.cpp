@@ -70,11 +70,11 @@ void cPS2Renderer::CopyBitmap(int level, cBitmap &bitmap, sTextureFormat *format
     int blueShift = format->pixels.blueShift;
     int alphaShift = format->pixels.alphaShift;
     int bytesPerPixel = format->pixels.bytesPerPixel;
-    unsigned int height = bitmap.GetHeight(level);
-    unsigned int width = bitmap.GetWidth(level);
+    unsigned int height = (unsigned int)bitmap.GetHeight(level);
+    unsigned int width = (unsigned int)bitmap.GetWidth(level);
     void *source = bitmap.GetMipMapData(level);
     void *dest = rect.pBits;
-    int skip = rect.Pitch - width * bytesPerPixel;
+    int skip = (int)((unsigned int)rect.Pitch - width * (unsigned int)bytesPerPixel);
     switch (bitmap.m_unk10) {
     case 2: {
         unsigned int table[256];
@@ -375,14 +375,14 @@ void cPS2Renderer::ScaleBitmap(cBitmap &source, cBitmap &destination)
             int height = destination.GetHeight(level);
             posY = 0;
             for (int y = 0; y < height; y++) {
-                unsigned char *row = in + (posY >> 16) * source.GetWidth(level);
+                unsigned char *row = in + (posY >> 16) * (unsigned int)source.GetWidth(level);
                 unsigned int posX = 0;
                 int width = destination.GetWidth(level);
                 for (int x = 0; x < width; x++) {
                     *out++ = row[posX >> 16];
-                    posX += stepX;
+                    posX += (unsigned int)stepX;
                 }
-                posY += stepY;
+                posY += (unsigned int)stepY;
             }
         }
     } else {
@@ -394,14 +394,14 @@ void cPS2Renderer::ScaleBitmap(cBitmap &source, cBitmap &destination)
             int height = destination.GetHeight(level);
             posY = 0;
             for (int y = 0; y < height; y++) {
-                unsigned int *row = in + (posY >> 16) * source.GetWidth(level);
+                unsigned int *row = in + (posY >> 16) * (unsigned int)source.GetWidth(level);
                 unsigned int posX = 0;
                 int width = destination.GetWidth(level);
                 for (int x = 0; x < width; x++) {
                     *out++ = row[posX >> 16];
-                    posX += stepX;
+                    posX += (unsigned int)stepX;
                 }
-                posY += stepY;
+                posY += (unsigned int)stepY;
             }
         }
     }
@@ -435,10 +435,10 @@ int cPS2Renderer::CreateSystemTexture(cPS2Texture *texture, int useCompressed)
             videoFormat = format;
         texture->m_convertFormat = videoFormat != format;
         if (texture->m_bit3 == 1)
-            gTextureResult = pDevice->CreateCubeTexture(texture->m_width, texture->m_mipLevels, 0, format->format,
+            gTextureResult = pDevice->CreateCubeTexture((unsigned int)texture->m_width, texture->m_mipLevels, 0, format->format,
                                                         D3DPOOL_SYSTEMMEM, (IDirect3DCubeTexture8 **)&texture->m_d3dTextures[0]);
         else
-            gTextureResult = pDevice->CreateTexture(texture->m_width, texture->m_height, texture->m_mipLevels, 0,
+            gTextureResult = pDevice->CreateTexture((unsigned int)texture->m_width, (unsigned int)texture->m_height, texture->m_mipLevels, 0,
                                                     format->format, D3DPOOL_SYSTEMMEM, (IDirect3DTexture8 **)&texture->m_d3dTextures[0]);
         if (gTextureResult != D3D_OK)
             return 0;
@@ -468,11 +468,11 @@ int cPS2Renderer::CreateVideoTexture(cPS2Texture *texture)
         HRESULT result;
         if (texture->m_bit2 == 1) {
             if (texture->m_bit3 == 1)
-                result = pDevice->CreateCubeTexture(texture->m_width, texture->m_mipLevels, D3DUSAGE_RENDERTARGET,
+                result = pDevice->CreateCubeTexture((unsigned int)texture->m_width, texture->m_mipLevels, D3DUSAGE_RENDERTARGET,
                                                     GetDisplayFormat(), D3DPOOL_DEFAULT,
                                                     (IDirect3DCubeTexture8 **)&texture->m_d3dTextures[1]);
             else
-                result = pDevice->CreateTexture(texture->m_width, texture->m_height, texture->m_mipLevels,
+                result = pDevice->CreateTexture((unsigned int)texture->m_width, (unsigned int)texture->m_height, texture->m_mipLevels,
                                                 D3DUSAGE_RENDERTARGET, GetDisplayFormat(), D3DPOOL_DEFAULT,
                                                 (IDirect3DTexture8 **)&texture->m_d3dTextures[1]);
             if (result != D3D_OK)
@@ -484,10 +484,10 @@ int cPS2Renderer::CreateVideoTexture(cPS2Texture *texture)
             else
                 format = textureFormats[texture->m_format];
             if (texture->m_bit3 == 1)
-                result = pDevice->CreateCubeTexture(texture->m_width, texture->m_mipLevels, 0, format->format,
+                result = pDevice->CreateCubeTexture((unsigned int)texture->m_width, texture->m_mipLevels, 0, format->format,
                                                     D3DPOOL_DEFAULT, (IDirect3DCubeTexture8 **)&texture->m_d3dTextures[1]);
             else
-                result = pDevice->CreateTexture(texture->m_width, texture->m_height, texture->m_mipLevels, 0,
+                result = pDevice->CreateTexture((unsigned int)texture->m_width, (unsigned int)texture->m_height, texture->m_mipLevels, 0,
                                                 format->format, D3DPOOL_DEFAULT, (IDirect3DTexture8 **)&texture->m_d3dTextures[1]);
             if (result != D3D_OK)
                 return 0;
@@ -516,8 +516,8 @@ int cPS2Renderer::UploadMipLevels(cPS2Texture *texture, cTGABitmap &bitmap, int 
             }
         }
         if (i == levels) {
-            scaled.m_width = texture->m_width << first;
-            scaled.m_height = texture->m_height << first;
+            scaled.m_width = (short)(texture->m_width << first);
+            scaled.m_height = (short)(texture->m_height << first);
             int size;
             if (scaled.m_width < scaled.m_height)
                 size = scaled.m_width;
@@ -531,7 +531,7 @@ int cPS2Renderer::UploadMipLevels(cPS2Texture *texture, cTGABitmap &bitmap, int 
             if (levels > (unsigned char)count)
                 levels = (unsigned char)count;
             scaled.SetMipMaps(levels);
-            scaled.buf4 = cMemorySystem::GetMemorySys()->GetMemory(scaled.GetRequiredMemory(), "Temporary scaled bitmap");
+            scaled.buf4 = cMemorySystem::GetMemorySys()->GetMemory((size_t)scaled.GetRequiredMemory(), "Temporary scaled bitmap");
             ScaleBitmap(bitmap, scaled);
         }
     }
@@ -540,7 +540,7 @@ int cPS2Renderer::UploadMipLevels(cPS2Texture *texture, cTGABitmap &bitmap, int 
         for (i = 0; i < texture->m_mipLevels; i++) {
             IDirect3DSurface8 *surface;
             D3DLOCKED_RECT rect;
-            ((IDirect3DCubeTexture8 *)texture->m_d3dTextures[0])->GetCubeMapSurface(cubeFace, i, &surface);
+            ((IDirect3DCubeTexture8 *)texture->m_d3dTextures[0])->GetCubeMapSurface(cubeFace, (unsigned int)i, &surface);
             if (LockSurface(0, surface, &rect) == 1) {
                 CopyBitmap(first + i, scaled, textureFormats[texture->m_format], rect);
                 UnlockSurface(surface);
@@ -551,7 +551,7 @@ int cPS2Renderer::UploadMipLevels(cPS2Texture *texture, cTGABitmap &bitmap, int 
         for (i = 0; i < texture->m_mipLevels; i++) {
             IDirect3DSurface8 *surface;
             D3DLOCKED_RECT rect;
-            ((IDirect3DTexture8 *)texture->m_d3dTextures[0])->GetSurfaceLevel(i, &surface);
+            ((IDirect3DTexture8 *)texture->m_d3dTextures[0])->GetSurfaceLevel((unsigned int)i, &surface);
             if (LockSurface(0, surface, &rect) == 1) {
                 CopyBitmap(first + i, scaled, textureFormats[texture->m_format], rect);
                 UnlockSurface(surface);
@@ -579,18 +579,18 @@ void cPS2Texture::HalveSize()
     int i, j, y;
     if (m_bit3 == 1) {
         IDirect3DCubeTexture8 *oldCube = (IDirect3DCubeTexture8 *)m_d3dTextures[0];
-        gMDRenderer.CreateSystemTexture(this, m_convertFormat);
+        gMDRenderer.CreateSystemTexture(this, (int)m_convertFormat);
         if (oldCube != 0) {
             for (i = 0; i < 6; i++) {
                 D3DCUBEMAP_FACES cubeFace = GetCubeFace(i);
                 for (j = 0; j < m_mipLevels; j++) {
-                    oldCube->GetCubeMapSurface(cubeFace, j + 1, &surfaces[0]);
-                    ((IDirect3DCubeTexture8 *)m_d3dTextures[0])->GetCubeMapSurface(cubeFace, j, &surfaces[1]);
+                    oldCube->GetCubeMapSurface(cubeFace, (unsigned int)(j + 1), &surfaces[0]);
+                    ((IDirect3DCubeTexture8 *)m_d3dTextures[0])->GetCubeMapSurface(cubeFace, (unsigned int)j, &surfaces[1]);
                     if (gMDRenderer.LockSurface(0, surfaces[0], &rects[0]) == 1) {
                         if (gMDRenderer.LockSurface(0, surfaces[1], &rects[1]) == 1) {
                             for (y = (m_height >> j) - 1; y >= 0; y--)
                                 fmemcpy((char *)rects[1].pBits + rects[1].Pitch * y,
-                                        (char *)rects[0].pBits + rects[0].Pitch * y, rects[0].Pitch);
+                                        (char *)rects[0].pBits + rects[0].Pitch * y, (size_t)rects[0].Pitch);
                             gMDRenderer.UnlockSurface(surfaces[1]);
                         }
                         gMDRenderer.UnlockSurface(surfaces[0]);
@@ -603,16 +603,16 @@ void cPS2Texture::HalveSize()
         }
     } else {
         IDirect3DTexture8 *oldTexture = (IDirect3DTexture8 *)m_d3dTextures[0];
-        gMDRenderer.CreateSystemTexture(this, m_convertFormat);
+        gMDRenderer.CreateSystemTexture(this, (int)m_convertFormat);
         if (oldTexture != 0) {
             for (i = 0; i < m_mipLevels; i++) {
-                oldTexture->GetSurfaceLevel(i + 1, &surfaces[0]);
-                ((IDirect3DTexture8 *)m_d3dTextures[0])->GetSurfaceLevel(i, &surfaces[1]);
+                oldTexture->GetSurfaceLevel((unsigned int)(i + 1), &surfaces[0]);
+                ((IDirect3DTexture8 *)m_d3dTextures[0])->GetSurfaceLevel((unsigned int)i, &surfaces[1]);
                 if (gMDRenderer.LockSurface(0, surfaces[0], &rects[0]) == 1) {
                     if (gMDRenderer.LockSurface(0, surfaces[1], &rects[1]) == 1) {
                         for (y = (m_height >> i) - 1; y >= 0; y--)
                             fmemcpy((char *)rects[1].pBits + rects[1].Pitch * y,
-                                    (char *)rects[0].pBits + rects[0].Pitch * y, rects[0].Pitch);
+                                    (char *)rects[0].pBits + rects[0].Pitch * y, (size_t)rects[0].Pitch);
                         gMDRenderer.UnlockSurface(surfaces[1]);
                     }
                     gMDRenderer.UnlockSurface(surfaces[0]);
@@ -646,7 +646,7 @@ int cPS2Renderer::InitialiseTexture(cPS2Texture *texture, int width, int height,
     ClampTextureSize(&textureWidth, &textureHeight, cube);
     if (mipLevels == 0)
         mipLevels = 100;
-    mipLevels = min((unsigned)mipLevels, (unsigned)GetMipLevels(textureWidth, textureHeight));
+    mipLevels = (int)min((unsigned)mipLevels, (unsigned)GetMipLevels(textureWidth, textureHeight));
     if ((GetVideoRAMScheme() >= 7 || field_4d8 >= 8) && (unsigned)mipLevels > 4) {
         textureWidth >>= 1;
         textureHeight >>= 1;
@@ -657,11 +657,11 @@ int cPS2Renderer::InitialiseTexture(cPS2Texture *texture, int width, int height,
     texture->m_width = (short)textureWidth;
     texture->m_height = (short)textureHeight;
     texture->m_i8e = 0;
-    texture->m_bitsPerPixel = bitsPerPixel;
+    texture->m_bitsPerPixel = (unsigned short)bitsPerPixel;
     texture->SetMipLevels(mipLevels);
-    texture->m_bit2 = noSystemCopy;
-    texture->m_bit3 = cube;
-    texture->m_bit5 = halved;
+    texture->m_bit2 = (unsigned int)noSystemCopy;
+    texture->m_bit3 = (unsigned int)cube;
+    texture->m_bit5 = (unsigned int)halved;
     return 1;
 }
 
@@ -669,7 +669,7 @@ int cPS2Renderer::InitialiseTexture(cPS2Texture *texture, int width, int height,
 // when the device needs that.
 void cPS2Renderer::ClampTextureSize(int *width, int *height, int)
 {
-    int limit = pCurObject->caps.MaxTextureHeight < 0x400 ? pCurObject->caps.MaxTextureHeight : 0x400;
+    int limit = pCurObject->caps.MaxTextureHeight < 0x400 ? (int)pCurObject->caps.MaxTextureHeight : 0x400;
     *width = *width > 4 ? *width : 4;
     *height = *height > 4 ? *height : 4;
     *width = Power2(*width < limit ? *width : limit);
@@ -864,15 +864,15 @@ void cPS2Texture::UpdateVideoTexture()
         surface->GetDesc(&desc);
         surface->Release();
         if (m_bit3 == 1)
-            result = gMDRenderer.pDevice->CreateCubeTexture(m_width, m_mipLevels, 0, desc.Format, D3DPOOL_SYSTEMMEM,
+            result = gMDRenderer.pDevice->CreateCubeTexture((unsigned int)m_width, m_mipLevels, 0, desc.Format, D3DPOOL_SYSTEMMEM,
                                                             (IDirect3DCubeTexture8 **)&texture);
         else
-            result = gMDRenderer.pDevice->CreateTexture(m_width, m_height, m_mipLevels, 0, desc.Format,
+            result = gMDRenderer.pDevice->CreateTexture((unsigned int)m_width, (unsigned int)m_height, m_mipLevels, 0, desc.Format,
                                                         D3DPOOL_SYSTEMMEM, &texture);
         if (result == D3D_OK) {
             for (int i = 0; i < m_mipLevels; i++) {
-                ((IDirect3DTexture8 *)m_d3dTextures[0])->GetSurfaceLevel(i, &source);
-                texture->GetSurfaceLevel(i, &destination);
+                ((IDirect3DTexture8 *)m_d3dTextures[0])->GetSurfaceLevel((unsigned int)i, &source);
+                texture->GetSurfaceLevel((unsigned int)i, &destination);
                 D3DXLoadSurfaceFromSurface(destination, 0, 0, source, 0, 0, D3DX_FILTER_NONE, 0);
                 destination->Release();
                 source->Release();
@@ -991,7 +991,7 @@ int cPS2Texture::Lock(unsigned char *&pixels, cBGRA *, unsigned int &pitch)
         return 0;
     }
     pixels = (unsigned char *)rect.pBits;
-    pitch = rect.Pitch;
+    pitch = (unsigned int)rect.Pitch;
     surface->Release();
     return 1;
 }
@@ -1176,8 +1176,8 @@ void cPS2Renderer::CopyDefaultSkyBox()
                     for (int face = 0; face < 6; face++) {
                         source = &resourcePool[m_envMapTextures[face]];
                         for (level = 0; level < texture->m_mipLevels; level++) {
-                            ((IDirect3DTexture8 *)source->m_d3dTextures[0])->GetSurfaceLevel(firstLevel + level, &from);
-                            ((IDirect3DCubeTexture8 *)texture->m_d3dTextures[0])->GetCubeMapSurface(GetCubeFace(face), level, &to);
+                            ((IDirect3DTexture8 *)source->m_d3dTextures[0])->GetSurfaceLevel((unsigned int)(firstLevel + level), &from);
+                            ((IDirect3DCubeTexture8 *)texture->m_d3dTextures[0])->GetCubeMapSurface(GetCubeFace(face), (unsigned int)level, &to);
                             LockSurface(0, from, &rects[0]);
                             LockSurface(0, to, &rects[1]);
                             GetSurfaceDescription(&fromDesc, from);
@@ -1193,8 +1193,8 @@ void cPS2Renderer::CopyDefaultSkyBox()
                 } else {
                     source = &resourcePool[m_envMapFlag];
                     for (level = 0; level < texture->m_mipLevels; level++) {
-                        ((IDirect3DTexture8 *)source->m_d3dTextures[0])->GetSurfaceLevel(firstLevel + level, &from);
-                        ((IDirect3DTexture8 *)texture->m_d3dTextures[0])->GetSurfaceLevel(level, &to);
+                        ((IDirect3DTexture8 *)source->m_d3dTextures[0])->GetSurfaceLevel((unsigned int)(firstLevel + level), &from);
+                        ((IDirect3DTexture8 *)texture->m_d3dTextures[0])->GetSurfaceLevel((unsigned int)level, &to);
                         LockSurface(0, from, &rects[0]);
                         LockSurface(0, to, &rects[1]);
                         GetSurfaceDescription(&fromDesc, from);
@@ -1338,9 +1338,9 @@ int cPS2Renderer::DegradeVideoRAMScheme()
     case VIDEO_RAM_SCHEME_LOW_RESOLUTION:
         if (g_screenSize->fullScreen == 1) {
             int bitDepth = field_808;
-            int refreshRate = displayMode.RefreshRate;
-            int width = displayMode.Width - 1;
-            int height = displayMode.Height - 1;
+            int refreshRate = (int)displayMode.RefreshRate;
+            int width = (int)(displayMode.Width - 1);
+            int height = (int)(displayMode.Height - 1);
             if (width > 640 && height > 480) {
                 while (refreshRate != -1) {
                     if (FindDisplayMode(&width, &height, &bitDepth, &refreshRate) == 1) {
@@ -1348,8 +1348,8 @@ int cPS2Renderer::DegradeVideoRAMScheme()
                         presentParameters.BackBufferHeight = displayMode.Height;
                         presentParameters.BackBufferFormat = displayMode.Format;
                         ChooseDepthFormat();
-                        SetScreenMode(g_screenSize, displayMode.Width, displayMode.Height, field_808, g_screenSize->fullScreen);
-                        SetViewport(defaultViewport, cRect(0, 0, displayMode.Width, displayMode.Height));
+                        SetScreenMode(g_screenSize, (int)displayMode.Width, (int)displayMode.Height, field_808, g_screenSize->fullScreen);
+                        SetViewport(defaultViewport, cRect(0, 0, (int)displayMode.Width, (int)displayMode.Height));
                         return 1;
                     }
                     if (refreshRate == 0)

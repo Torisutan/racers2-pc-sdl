@@ -152,7 +152,7 @@ void cEffectScreenFades::Update(float dt)
             m_state = 0;
             m_overlay->SetVisibility(0);
         } else {
-            m_overlay->SetAlpha(255 - (unsigned char)(m_elapsed * m_rate * 255.0f));
+            m_overlay->SetAlpha((unsigned char)(255 - (unsigned char)(m_elapsed * m_rate * 255.0f)));
         }
         break;
 

@@ -112,13 +112,13 @@ void cPS2SoundInterface::MediaStreamInit(void *format)
     memset(&desc, 0, sizeof(desc));
     desc.dwSize = sizeof(desc);
     desc.dwFlags = DSBCAPS_GETCURRENTPOSITION2 | DSBCAPS_CTRLPOSITIONNOTIFY | DSBCAPS_CTRLVOLUME;
-    desc.dwBufferBytes = m_mediaBufferSize;
+    desc.dwBufferBytes = (unsigned int)m_mediaBufferSize;
     desc.lpwfxFormat = (WAVEFORMATEX *)format;
     if (gpSoundOutput->m_device->CreateSoundBuffer(&desc, &m_mediaBuffer, 0) == 0) {
         void *data = 0;
         DWORD size = 0;
         CheckSoundResult(m_mediaBuffer->Lock(0, 0, &data, &size, 0, 0, DSBLOCK_ENTIREBUFFER));
-        ClearBlock(data, size);
+        ClearBlock(data, (int)size);
         CheckSoundResult(m_mediaBuffer->Unlock(data, size, 0, 0));
         gpSoundOutput->m_device->Compact();
     }
@@ -143,10 +143,10 @@ void cPS2SoundInterface::MediaStreamSample(unsigned char *samples, int size, int
             DWORD size1;
             DWORD size2;
             gMediaFilling = false;
-            m_mediaBuffer->Lock(0, m_mediaPosition, &data1, &size1, &data2, &size2, DSBLOCK_ENTIREBUFFER);
-            CopyBlock(data1, m_mediaSamples, size1);
+            m_mediaBuffer->Lock(0, (unsigned int)m_mediaPosition, &data1, &size1, &data2, &size2, DSBLOCK_ENTIREBUFFER);
+            CopyBlock(data1, m_mediaSamples, (int)size1);
             if (size2 > 0)
-                CopyBlock(data2, m_mediaSamples + size1, size2);
+                CopyBlock(data2, m_mediaSamples + size1, (int)size2);
             m_mediaBuffer->Unlock(data1, size1, data2, size2);
             m_mediaBuffer->Play(0, 0, DSBPLAY_LOOPING);
             m_mediaPlaying = 1;

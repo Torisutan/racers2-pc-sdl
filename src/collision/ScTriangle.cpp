@@ -48,7 +48,7 @@ int scTriangle::RayIntersect(const Vector &origin, const Vector &direction, cCol
     info.normal = normal;
     info.hitPoint = hit;
     info.triangleFeature = 1;
-    info.triangleIndex = (this - pTrianglesArray) & 0x3fff;
+    info.triangleIndex = (unsigned int)(this - pTrianglesArray) & 0x3fff;
     info.normalCopy = normal;
     return 1;
 }
@@ -65,7 +65,7 @@ inline int AddSphereEdgeContact(const scTriangle *triangle, const scSphere &sphe
     if (!contact)
         return 0;
     contact->triangleFeature = 1;
-    contact->triangleIndex = (triangle - pTrianglesArray) & 0x3fff;
+    contact->triangleIndex = (unsigned int)(triangle - pTrianglesArray) & 0x3fff;
 
     scVertex interpolated;
     interpolated.Interpolate(*from, *to, fraction);
@@ -97,7 +97,7 @@ inline int AddSpherePlaneContact(const scTriangle *triangle, const Vector &norma
     contact->hitPoint = centre;
     contact->hitPoint.AddScaled(-distance, normal);
     contact->triangleFeature = 1;
-    contact->triangleIndex = (triangle - pTrianglesArray) & 0x3fff;
+    contact->triangleIndex = (unsigned int)(triangle - pTrianglesArray) & 0x3fff;
     return 1;
 }
 
@@ -113,7 +113,7 @@ inline int AddSpherePointContact(const scTriangle *triangle, const scSphere &sph
         return 0;
     contact->hitPoint = vertex->m_a;
     contact->triangleFeature = 1;
-    contact->triangleIndex = (triangle - pTrianglesArray) & 0x3fff;
+    contact->triangleIndex = (unsigned int)(triangle - pTrianglesArray) & 0x3fff;
     contact->normal = vertex->m_b;
     contact->normal *= -1.0f;
     contact->normalCopy = contact->normal;
@@ -220,7 +220,7 @@ int scTriangle::Intersect(const scOBox &box, scColl &coll) const
         float back = -depth;
         contact->hitPoint.AddScaled(back, axis);
         contact->triangleFeature = 1;
-        contact->triangleIndex = (this - pTrianglesArray) & 0x3fff;
+        contact->triangleIndex = (unsigned int)(this - pTrianglesArray) & 0x3fff;
         return 1;
     }
     case 1:
@@ -233,7 +233,7 @@ int scTriangle::Intersect(const scOBox &box, scColl &coll) const
         contact->hitPoint = vertex->m_a;
         contact->normal = axis;
         contact->triangleFeature = 1;
-        contact->triangleIndex = (this - pTrianglesArray) & 0x3fff;
+        contact->triangleIndex = (unsigned int)(this - pTrianglesArray) & 0x3fff;
         contact->normalCopy = contact->normal;
         contact->dist = box.FindCollisionDepth(contact->hitPoint, contact->normal);
         return 1;

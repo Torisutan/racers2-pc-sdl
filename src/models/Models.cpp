@@ -1041,7 +1041,7 @@ void cModel::Render(cRenderObject &obj)
 {
     Vector position;
     int clipped = SphereClipped(gCurrentCamera, &obj.m_position, m_radius);
-    obj.m_sphereClip = clipped & 1;
+    obj.m_sphereClip = (unsigned int)clipped & 1;
     int zOrder;
     if (obj.m_bbox != 0)
         zOrder = gpRenderer->GetZOrder(obj.GetCentreOffset());

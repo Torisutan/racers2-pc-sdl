@@ -520,7 +520,7 @@ int cFoyerManager::UpdateObject(float dt)
         break;
 
     case 7: {
-        int skip = gTheGameManager.m_secondaryMgr->m_controls->ReadButtons() & 0x202;
+        int skip = (int)(gTheGameManager.m_secondaryMgr->m_controls->ReadButtons() & 0x202);
         m_textTime -= dt;
         if (m_textTime < 0.0f || skip) {
             gTheGameManager.m_npcTextMgr->RemoveNPCText();

@@ -45,7 +45,7 @@ struct cObjectControl {
         flag24 = word >> 24 & 1;
         flag25 = word >> 25 & 1;
         flags26_27 = word >> 26 & 3;
-        flags28_31 = (unsigned char)(word >> 28) & 0xf;
+        flags28_31 = (unsigned char)(word >> 28) & 0xfu;
     }
 
     // The PS2 callers give only the first one or two arguments; cObject::cObject 0x004a2e20
@@ -58,7 +58,7 @@ struct cObjectControl {
     void SetSleepingUpdate(int sleep)
     {
         if (sleepUpdate != (unsigned int)sleep)
-            sleepUpdate = sleep & 1;
+            sleepUpdate = (unsigned int)sleep & 1;
     }
 
     // MAP-attested SetSleepingRender__14cObjectControlFi. Body from the copies inlined in
@@ -66,7 +66,7 @@ struct cObjectControl {
     void SetSleepingRender(int sleep)
     {
         if (sleepRender != (unsigned int)sleep) {
-            sleepRender = sleep & 1;
+            sleepRender = (unsigned int)sleep & 1;
             if (!sleepRender)
                 flag25 = 1;
         }
@@ -77,7 +77,7 @@ struct cObjectControl {
     void SetFlag25(int value)
     {
         if (flag25 != (unsigned int)value)
-            flag25 = value & 1;
+            flag25 = (unsigned int)value & 1;
     }
 
     // [inferred] name: the same setter for bit 0. cObjectList::ReInitialiseAllObjects 0x004a35f0 reads the word once for
@@ -85,19 +85,19 @@ struct cObjectControl {
     void SetActive(int value)
     {
         if (active != (unsigned int)value)
-            active = value & 1;
+            active = (unsigned int)value & 1;
     }
 
     // [inferred] name: the same setter for bit 1, inlined after the two above in DeactivateWeapon.
     void SetFlag1(int value)
     {
         if (flag1 != (unsigned int)value)
-            flag1 = value & 1;
+            flag1 = (unsigned int)value & 1;
     }
 
     // [inferred] name and inline form: cPassiveForceObject::ForceObjectIsSleeping 0x004cd820 forms the address of
     // the control word before reading it, as an inlined member call does; PS2 tests the same two bits.
-    int IsSleeping() const { return flag1 | editorSleepAll; }
+    int IsSleeping() const { return (int)(flag1 | editorSleepAll); }
 
     // [inferred] name and inline form. The field is a byte: LR2.MAP's cObjectControl ctor takes two unsigned
     // chars (FiiiiUciUciii), the layer and this one. Stored through this member, cLegoCarBrick::InitialiseObject
@@ -106,7 +106,7 @@ struct cObjectControl {
 
     // [inferred] name and inline form: cGameManager::LoadFoyer 0x004096e8 and cSecondaryManager::InitialiseObject
     // 0x004272f8 form the address of the control word before they set the bit.
-    void SetFlag22(int value) { flag22 = value & 1; }
+    void SetFlag22(int value) { flag22 = (unsigned int)value & 1; }
 
     unsigned int GetEditorSleepAll();   // 0x004a3140 (PS2 0x002165c0)
     void         SetEditorSleepAll(int sleep);   // LR2.MAP, unused; return type [inferred]
@@ -119,18 +119,18 @@ struct cObjectControl {
 inline cObjectControl::cObjectControl(int p1, int p2, int p3, int p4, unsigned char p5,
                                       int p6, unsigned char p7, int p8, int p9, int p10)
 {
-    active = p4 & 1;
-    flag1 = p1 & 1;
-    sleepUpdate = p3 & 1;
-    sleepRender = p2 & 1;
-    editorSleepAll = p6 & 1;
+    active = (unsigned int)p4 & 1;
+    flag1 = (unsigned int)p1 & 1;
+    sleepUpdate = (unsigned int)p3 & 1;
+    sleepRender = (unsigned int)p2 & 1;
+    editorSleepAll = (unsigned int)p6 & 1;
     layer = p5;
     flags13_20 = p7;
     flag21 = 0;
-    flag22 = p8 & 1;
-    flag23 = p9 & 1;
+    flag22 = (unsigned int)p8 & 1;
+    flag23 = (unsigned int)p9 & 1;
     flag24 = 0;
-    flag25 = p10 & 1;
+    flag25 = (unsigned int)p10 & 1;
     flags26_27 = 0;
     flags28_31 = 0;
 }

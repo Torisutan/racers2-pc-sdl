@@ -64,7 +64,7 @@ cCollisionObject **scChilds::AddCollisionObjects(cCollisionObject *parent, int &
         arr[i] = (cCollisionObject *)cCollisionSystem::Add(m_shells[m_index[i]], atom);
         cCollisionObject *obj = arr[i];
         obj->m_parent = parent;
-        obj->m_childIndex = i & 0x7fffffff;
+        obj->m_childIndex = (unsigned int)i & 0x7fffffff;
         int group = parent->m_partInfo.group;
         arr[i]->Update(parent->m_physics, m_physics[i], group);
     }

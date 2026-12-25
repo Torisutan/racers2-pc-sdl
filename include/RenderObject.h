@@ -37,7 +37,7 @@ struct cRenderObject {
     // sphere clip), no fade, the default fade band, no box, lights to be recalculated.
     cRenderObject(struct cObject *owner, const sFileName &name, const Vector *pos, const Quaternion *rot, int ownsModel)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(*rot), m_position(*pos),
-          m_forcedMaterial(-1), m_ownsModel(ownsModel & 1), m_shadowable(0), m_shadowRegistered(0), m_sphereClip(1),
+          m_forcedMaterial(-1), m_ownsModel((unsigned int)ownsModel & 1), m_shadowable(0), m_shadowRegistered(0), m_sphereClip(1),
           m_forcedOverride(0), m_flag5(0), m_fadeAmount(0.0f), m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)),
           m_fadeNear(DefaultFadeFront), m_fadeFar(DefaultFadeBack), m_bbox(0), m_activeLights(0xffffffff) {}
     // [inferred] The same for a render object whose place and model come later: cGoldenBrick::InitialiseObject 0x0043b550
@@ -45,7 +45,7 @@ struct cRenderObject {
     // the flags start with bit 3 (sphere clipped) set and bits 0-2, 4 and 5 clear.
     cRenderObject(struct cObject *owner, const char *name, int ownsModel = 0)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(Vector(0.0f, 0.0f, 0.0f), 1.0f),
-          m_position(0.0f, 0.0f, 0.0f), m_forcedMaterial(-1), m_ownsModel(ownsModel & 1), m_shadowable(0),
+          m_position(0.0f, 0.0f, 0.0f), m_forcedMaterial(-1), m_ownsModel((unsigned int)ownsModel & 1), m_shadowable(0),
           m_shadowRegistered(0), m_sphereClip(1), m_forcedOverride(0), m_flag5(0), m_fadeAmount(0.0f),
           m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)), m_fadeNear(DefaultFadeFront),
           m_fadeFar(DefaultFadeBack), m_bbox(0) {}

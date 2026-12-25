@@ -306,7 +306,7 @@ struct cPS2Renderer : cRenderer {
     virtual int DegradeVideoRAMScheme();   // slot  99  -> PC 0x004dc250
     virtual int UsesShadowVolumes();   // slot 100  -> PC 0x004aeb70
     virtual int GetTextureMemory();   // slot 101  -> PC 0x004aec60
-    virtual int UsingHardwareTransformation() { return (~field_7f0 >> 5) & 1; }   // slot 102  -> PC 0x004ac120
+    virtual int UsingHardwareTransformation() { return (int)((~field_7f0 >> 5) & 1); }   // slot 102  -> PC 0x004ac120
     virtual int  CreateLight() { return AllocateLight(); }
     virtual void DeleteLight(int light);
     virtual void SetLight(int light, const sLightSettings &settings);
@@ -357,7 +357,7 @@ struct cPS2Renderer : cRenderer {
     void CommitLight(int id, const Vector *pos, const Vector *dir, float range);  // 0x004bf7c0
 
     // DX8 data from Rendering.cpp; field roles remain inferred where noted.
-    int               textureAddressModes[16];    // +0x4fc [inferred] a D3DTEXTUREADDRESS for each addressing number
+    DWord             textureAddressModes[16];    // +0x4fc [inferred] a D3DTEXTUREADDRESS for each addressing number
     sPCTransforms     transforms;                  // +0x53c .. +0x78c  (see sPCTransforms above)
     // The current viewport in pixels, all written by 0x004ae480, which copies size to halfSize as one
     // two-float object. Names [inferred].
@@ -374,8 +374,8 @@ struct cPS2Renderer : cRenderer {
     int               field_7f4;                   // +0x7f4 [inferred] 1 = full-screen device (Initialise 0x004ac663 sets it); Shutdown re-shows the cursor
     D3DDISPLAYMODE    displayMode;                 // +0x7f8  [inferred] chosen by FindDisplayMode 0x004ada60
     int               field_808;                   // +0x808  its bits per pixel (0x004adb72); compared < 0x11 in Flush
-    DWord             field_80c;                   // +0x80c  != 0 -> depth-bias mode in Flush; slot 95 setter
-    DWord             field_810;                   // +0x810  slot 96 setter
+    int               field_80c;                   // +0x80c  != 0 -> depth-bias mode in Flush; slot 95 setter
+    int               field_810;                   // +0x810  slot 96 setter
     int               field_814;                   // +0x814  compared >= 0x1000000 (16 M) for hi-res
     char              _pad1b1[0x81c - 0x818];     // +0x818
     int               field_81c;                   // +0x81c  video RAM bytes (>= 0x9600000 = 150 MB)
@@ -395,8 +395,8 @@ struct cPS2Renderer : cRenderer {
     int               formatCount;                 // +0x2395c [inferred]
     sTextureFormat    formatTable[64];             // +0x23960 .. 0x24360 [inferred]
     sViewportRec      viewports[16];              // +0x24360  (stride 0x1c, ends 0x24520)
-    int               defaultViewport;            // +0x24520 [inferred] the whole screen, created by Initialise
-    int               curViewportIdx;             // +0x24524
+    unsigned int      defaultViewport;            // +0x24520 [inferred] the whole screen, created by Initialise
+    unsigned int      curViewportIdx;             // +0x24524
     D3DMATERIAL8      currentMaterial;             // +0x24528 [inferred]
     DWord             vertexBufferUsage;           // +0x2456c, D3DUSAGE_WRITEONLY selector [inferred]
     int               field_24570;                 // +0x24570  stencil/feature mode (== 1 gates slots 34/35/37)
@@ -415,7 +415,7 @@ struct cPS2Renderer : cRenderer {
     sPCBufferAllocation indexStorage[64];         // +0xc5d68 .. 0xc6268 [inferred], shared by indexBuffers
     int               counterC6268;                // +0xc6268  slot 41 inc/dec, slot 42 tests > 0 (unsigned)
     DWord             field_c626c;                 // +0xc626c  value written to D3DRS 8 in Flush
-    int               specularEnabled;             // +0xc6270 [inferred] BeginRendering sets it, 0x004dd0b0 applies it
+    DWord             specularEnabled;             // +0xc6270 [inferred] BeginRendering sets it, 0x004dd0b0 applies it
     int               colorOverrideOn;             // +0xc6274  slot 48 sets 1, slot 49 clears
     sColour           colorOverride;               // +0xc6278  slot 48: byte / 255 per channel
     int               blendOverrideOn;             // +0xc6288  slot 51 sets 1, slot 52 clears
@@ -461,8 +461,8 @@ struct cPS2Renderer : cRenderer {
     void BindTextureHandle(int stage, int texture)
     {
         if (samplerDirty[stage] != texture) {
-            samplerDirty[stage] = texture;
-            pDevice->SetTexture(stage, resourcePool[texture].m_d3dTextures[1]);
+            samplerDirty[stage] = (unsigned int)texture;
+            pDevice->SetTexture((unsigned int)stage, resourcePool[texture].m_d3dTextures[1]);
         }
     }
 
@@ -528,7 +528,7 @@ struct cPS2Renderer : cRenderer {
     // 0x004ad540 [inferred name, PC-only] D3DFORMAT -> bits per pixel. A non-virtual MEMBER: every PC caller
     // (GetScreenResolution 0x004ad5c0, Initialise 0x004ac130) loads ecx = this before the call; the body
     // never reads it.
-    unsigned int GetFormatBitDepth(unsigned int fmt);
+    int GetFormatBitDepth(unsigned int fmt);
     void FUN_004ec2c0(int mode);   // 0x004ec2c0 [inferred] PC-only, no PS2 twin: 1 = Initialise builds a resource, 0 = Shutdown releases it
 };
 // FUN_004adfe0 -- write-through render-state cache: skip the device call when the shadow already

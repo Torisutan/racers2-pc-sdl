@@ -71,7 +71,7 @@ if(MSVC)
         target_compile_options(racers2_settings INTERFACE /arch:SSE2)
     endif()
     target_compile_options(racers2_settings INTERFACE /MP /permissive- /Zc:wchar_t-
-        /fp:precise /W3 /w34100 /w34244 /w34456 /w34457 /w34458 /w34459 /Zi)
+        /fp:precise /W3 /w34100 /w34244 /w34365 /w34456 /w34457 /w34458 /w34459 /Zi)
     target_link_options(racers2 PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /MAP)
 else()
     # In the original a char has a sign; on ARM and PowerPC it has none by default.

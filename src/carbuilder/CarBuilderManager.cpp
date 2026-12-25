@@ -1136,7 +1136,7 @@ int cCarBuilderManager::Update(float dt, cSecondaryControls *controls)
             if (item.type == 3 && m_brickMgr->numActiveBricks == 0)
                 selectBrick = 1;
 
-            int accept = edge.buttonEdge & 1;
+            int accept = (int)(edge.buttonEdge & 1);
             int direction = 0;
             if (!accept) {
                 if (edge.analog & 1) {

@@ -18,7 +18,7 @@ int cPS2PrimitiveBuffer::CreateHardwareBuffer()
     if (m_d3dBuffer != 0)
         return 1;
     IDirect3DDevice8 *device = gMDRenderer.pDevice;
-    device->CreateIndexBuffer(numIndices * 2, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_d3dBuffer);
+    device->CreateIndexBuffer((unsigned int)(numIndices * 2), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_d3dBuffer);
     return 1;
 }
 
@@ -36,8 +36,8 @@ void cPS2PrimitiveBuffer::ReleaseHardwareBuffer()
 void cPS2PrimitiveBuffer::Upload()
 {
     BYTE *data;
-    if (m_d3dBuffer->Lock(0, GetNumIndices() * 2, &data, 0) == D3D_OK) {
-        fmemcpy(data, GetIndices(), GetNumIndices() * 2);
+    if (m_d3dBuffer->Lock(0, (unsigned int)(GetNumIndices() * 2), &data, 0) == D3D_OK) {
+        fmemcpy(data, GetIndices(), (size_t)(GetNumIndices() * 2));
         m_d3dBuffer->Unlock();
     }
 }
@@ -115,8 +115,8 @@ cPS2PrimitiveBuffer *cPS2Renderer::CreatePrimitiveBuffer(ePrimitiveType type, in
 // 0x004e9d80; PAL 0x227870 is a platform stub.
 void cPS2VertexBuffer::SetDirectAccess(int value)
 {
-    m_bit0 = value;
-    m_bit1 = value;
+    m_bit0 = (unsigned int)value;
+    m_bit1 = (unsigned int)value;
     if (gMDRenderer.resourcesReady == 0)
         m_bit1 = 0;
 }
@@ -124,7 +124,7 @@ void cPS2VertexBuffer::SetDirectAccess(int value)
 // 0x004e9fd0 [inferred PC-only name]. Translate source flags to a D3D8 FVF.
 unsigned cPS2Renderer::GetVertexFVF(unsigned flags, int uvCount)
 {
-    unsigned fvf = uvCount << 8;
+    unsigned fvf = (unsigned int)(uvCount << 8);
     if (flags & 1) fvf |= D3DFVF_XYZ;
     if (flags & 2) fvf |= D3DFVF_NORMAL;
     if (flags & 0x14) fvf |= D3DFVF_DIFFUSE;
@@ -212,10 +212,10 @@ char *sPCVertexStorage::Lock(int first, int count, int write, int discard)
     if (discard == 1 && write == 1)
         flags = D3DLOCK_DISCARD;
     BYTE *data;
-    if (buffer->Lock(vertexSize * first, vertexSize * count, &data, flags) == D3D_OK)
+    if (buffer->Lock((unsigned int)(vertexSize * first), (unsigned int)(vertexSize * count), &data, flags) == D3D_OK)
         return (char *)data;
-    flags &= ~D3DLOCK_DISCARD;
-    return buffer->Lock(vertexSize * first, vertexSize * count, &data, flags) == D3D_OK ? (char *)data : 0;
+    flags &= ~(DWORD)D3DLOCK_DISCARD;
+    return buffer->Lock((unsigned int)(vertexSize * first), (unsigned int)(vertexSize * count), &data, flags) == D3D_OK ? (char *)data : 0;
 }
 
 // 0x004ea2d0 [inferred PC-only storage name].
@@ -237,7 +237,7 @@ int sPCVertexStorage::CreateHardwareBuffer()
         usage = D3DUSAGE_WRITEONLY;
     if (buffer != 0)
         return 1;
-    return gMDRenderer.pDevice->CreateVertexBuffer(totalBytes, usage, fvf, D3DPOOL_DEFAULT, &buffer) == D3D_OK;
+    return gMDRenderer.pDevice->CreateVertexBuffer((unsigned int)totalBytes, usage, fvf, D3DPOOL_DEFAULT, &buffer) == D3D_OK;
 }
 
 // 0x004ea1e0 [inferred PC-only storage name]; return the pre-allocation cursor.
@@ -285,14 +285,14 @@ void cPS2VertexBuffer::Close(int write)
                 if (GetVertexSize() == storageStride) {
                     int bytes = GetVertexSize() * m_openCount;
                     char *source = GetVertexOffset(m_openFirst);
-                    fmemcpy(destination, source, bytes);
+                    fmemcpy(destination, source, (size_t)bytes);
                 } else {
                     char *from = GetVertexOffset(m_openFirst);
                     char *to = destination;
                     int fromStride = GetVertexSize();
                     int toStride = m_storage->vertexSize;
                     for (int i = 0; i < m_openCount; ++i) {
-                        fmemcpy(to, from, fromStride);
+                        fmemcpy(to, from, (size_t)fromStride);
                         from += fromStride;
                         to += toStride;
                     }
@@ -314,7 +314,7 @@ void cPS2VertexBuffer::AddVertices(cSourceVertexBuffer &source, int first)
             int bytes = source.GetVertexSize() * source.GetNumVertices();
             char *from = source.m_data;
             char *to = GetVertexOffset(first);
-            fmemcpy(to, from, bytes);
+            fmemcpy(to, from, (size_t)bytes);
         } else {
             int uvCount = source.GetNumTextureCoords();
             int flags = source.GetFlags() & GetFlags();
@@ -349,7 +349,7 @@ void cPS2VertexBuffer::AddVertices(cVertexBuffer &source, int first)
             int bytes = source.GetNumVertices() * source.GetVertexSize();
             char *from = source.GetVertexOffset(0);
             char *to = GetVertexOffset(first);
-            fmemcpy(to, from, bytes);
+            fmemcpy(to, from, (size_t)bytes);
         } else {
             int uvCount = source.GetNumTextureCoords();
             int flags = source.GetFlags() & GetFlags();
@@ -381,7 +381,7 @@ void sPCVertexStorage::Upload()
 {
     char *destination = Lock(0, usedVertices, 1, 0);
     if (destination != 0) {
-        fmemcpy(destination, localCopy, vertexSize * usedVertices);
+        fmemcpy(destination, localCopy, (size_t)(vertexSize * usedVertices));
         Unlock();
     }
 }
@@ -421,8 +421,8 @@ sPCVertexStorage *cPS2Renderer::AllocateVertexStorage(unsigned flags, int vertic
 // 0x004e9fa0; PS2 0x227430 is a platform stub.
 void cPS2PrimitiveBuffer::SetDirectAccess(int value)
 {
-    m_directAccess = value;
-    m_directAccessEnabled = value;
+    m_directAccess = (unsigned int)value;
+    m_directAccessEnabled = (unsigned int)value;
     if (gMDRenderer.resourcesReady == 0)
         m_directAccessEnabled = 0;
 }
@@ -458,7 +458,7 @@ void cPS2VertexBuffer::Copy(cSourceVertexBuffer &source)
     if (Open(0, GetNumVertices(), 0, 0) == 1) {
         char *destination = source.m_data;
         int bytes = GetNumVertices() * GetVertexSize();
-        fmemcpy(destination, GetVertexOffset(0), bytes);
+        fmemcpy(destination, GetVertexOffset(0), (size_t)bytes);
         Close(0);
     }
 }
@@ -471,7 +471,7 @@ int sPCVertexStorage::Allocate(unsigned flags, int vertices, int uvCount, int dy
     references = 0;
     fvf = gMDRenderer.GetVertexFVF(flags, uvCount);
     vertexSize = gMDRenderer.GetFVFVertexSize(fvf);
-    dynamic = dynamicUse;
+    dynamic = (unsigned int)dynamicUse;
     int minimum = g_screenSize->largeVertexStorage == 1 ? 0x40000 : 0x10000;
     int bytes = vertexSize * vertices;
     totalBytes = bytes > minimum ? bytes : minimum;
@@ -479,7 +479,7 @@ int sPCVertexStorage::Allocate(unsigned flags, int vertices, int uvCount, int dy
     usedVertices = 0;
     cApplication::GetApp()->eMemUsedWillChange();
     cMemorySystem *memory = cMemorySystem::GetMemorySys();
-    localCopy = (char *)memory->GetMemoryHigh(totalBytes, "Local copy of vertex buffer");
+    localCopy = (char *)memory->GetMemoryHigh((size_t)totalBytes, "Local copy of vertex buffer");
     return 1;
 }
 
@@ -490,7 +490,7 @@ int sPCBufferAllocation::Initialise(int bytes)
     freeBytes = bytes;
     totalBytes = bytes;
     cApplication::GetApp()->eMemUsedWillChange();
-    data = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(bytes, "D3D buffer allocation");
+    data = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)bytes, "D3D buffer allocation");
     next = data;
     return 1;
 }

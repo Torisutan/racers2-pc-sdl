@@ -142,10 +142,10 @@ static int CreateMipLevel(int level, cTGABitmap &bitmap)
                 unsigned short c1 = in[1];
                 unsigned short c2 = in[sourceWidth];
                 unsigned short c3 = in[sourceWidth + 1];
-                unsigned int b0 = c0 & 31, g0 = (c0 >> 5) & 31, r0 = (c0 >> 10) & 31, a0 = c0 >> 15;
-                unsigned int b1 = c1 & 31, g1 = (c1 >> 5) & 31, r1 = (c1 >> 10) & 31, a1 = c1 >> 15;
-                unsigned int b2 = c2 & 31, g2 = (c2 >> 5) & 31, r2 = (c2 >> 10) & 31, a2 = c2 >> 15;
-                unsigned int b3 = c3 & 31, g3 = (c3 >> 5) & 31, r3 = (c3 >> 10) & 31, a3 = c3 >> 15;
+                unsigned int b0 = c0 & 31u, g0 = (c0 >> 5) & 31u, r0 = (c0 >> 10) & 31u, a0 = (unsigned int)(c0 >> 15);
+                unsigned int b1 = c1 & 31u, g1 = (c1 >> 5) & 31u, r1 = (c1 >> 10) & 31u, a1 = (unsigned int)(c1 >> 15);
+                unsigned int b2 = c2 & 31u, g2 = (c2 >> 5) & 31u, r2 = (c2 >> 10) & 31u, a2 = (unsigned int)(c2 >> 15);
+                unsigned int b3 = c3 & 31u, g3 = (c3 >> 5) & 31u, r3 = (c3 >> 10) & 31u, a3 = (unsigned int)(c3 >> 15);
                 unsigned int r = (r0 + r1 + r2 + r3) >> 2;
                 unsigned int g = (g0 + g1 + g2 + g3) >> 2;
                 unsigned int b = (b0 + b1 + b2 + b3) >> 2;

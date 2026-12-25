@@ -188,7 +188,7 @@ void cRenderObject::RenderShadow()
 //  (3) The mask is `((a & 1) << 1) | (state & ~2)`, with the SHIFTED ARGUMENT as the left `or` operand.
 void cRenderObject::SetShadowable(int a, const char *b, int c)
 {
-    m_shadowable = a & 1;
+    m_shadowable = (unsigned int)a & 1;
     cModel *m = m_model;
     if (m != 0)
         m->SetShadowable(a, b, c);
@@ -280,7 +280,7 @@ void cRenderObject::Initialise()
     if (m_model != 0 || m_modelName.name[0] == 0)
         return;
 
-    cModel *model = cModel::Read(m_modelName.name, 1, m_ownsModel, 0);
+    cModel *model = cModel::Read(m_modelName.name, 1, (int)m_ownsModel, 0);
     m_model = model;
     if (model->m_shadowInfo != 0) {
         m_shadowable = 1;

@@ -975,7 +975,7 @@ int cBrickManager::FindBestGridPos(int col, int flags, sBCDGridVector &pos, int 
         ext.z = hdr->extent.x;
     } else
         ext = hdr->extent;
-    pos.y = dims.y + ext.y;
+    pos.y = (unsigned char)(dims.y + ext.y);
     sBCDGridVector work = pos;
     unsigned char baseRow = dims.y;
     work.y--;

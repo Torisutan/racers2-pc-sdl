@@ -237,7 +237,7 @@ void cPS2SoundInterface::StopFinishedEffects()
     for (int i = 0; i < 0x200; i++) {
         cPS2SoundEffect *effect = &m_effects[i];
         if (effect->m_inUse && effect->m_paused == 0 && (effect->m_stopped == 0 || effect->m_started == 0)) {
-            int restart = (effect->m_flags >> 10) & 1;
+            int restart = (int)((effect->m_flags >> 10) & 1);
             gpSoundOutput->Stop(effect->m_buffer);
             if (restart)
                 effect->m_started = 1;
@@ -253,16 +253,16 @@ void cPS2SoundInterface::UpdateActiveEffects()
     cPS2SoundEffect *effect = m_firstActive;
     while (effect) {
         IDirectSoundBuffer *buffer = effect->m_buffer;
-        int loop = (effect->m_flags >> 10) & 1;
+        int loop = (int)((effect->m_flags >> 10) & 1);
         if (effect->m_rewind) {
             if ((effect->m_flags & 0x400) == 0)
                 gpSoundOutput->Rewind(buffer);
             effect->m_rewind = 0;
         }
         if (effect->m_frequency)
-            gpSoundOutput->SetFrequency(buffer, FloatToInt(effect->m_frequency * effect->m_pitch));
+            gpSoundOutput->SetFrequency(buffer, FloatToInt((float)effect->m_frequency * effect->m_pitch));
         if (effect->m_started) {
-            gpSoundOutput->Play(buffer, loop);
+            gpSoundOutput->Play(buffer, (unsigned int)loop);
             effect->m_started = 0;
         }
         effect = effect->m_nextActive;
@@ -275,7 +275,7 @@ inline void cPS2SoundEffect::WaitOffTime()
     if (m_offTimeB - m_offTimeA == 0.0f)
         m_duration = m_offTimeA;
     else
-        m_duration = rand() % FloatToInt(m_offTimeB - m_offTimeA) + m_offTimeA + 1.0f;
+        m_duration = (float)(rand() % FloatToInt(m_offTimeB - m_offTimeA)) + m_offTimeA + 1.0f;
 }
 
 inline void cPS2SoundEffect::WaitOnTime()
@@ -283,7 +283,7 @@ inline void cPS2SoundEffect::WaitOnTime()
     if (m_onTimeB - m_onTimeA == 0.0f)
         m_duration = m_onTimeA;
     else
-        m_duration = rand() % FloatToInt(m_onTimeB - m_onTimeA) + m_onTimeA + 1.0f;
+        m_duration = (float)(rand() % FloatToInt(m_onTimeB - m_onTimeA)) + m_onTimeA + 1.0f;
 }
 
 // Moves every effect with on and off times through its cycle, then picks the ones to play: those within hearing, best
@@ -415,9 +415,9 @@ void cPS2SoundInterface::SfxAddSound(sInitSoundEffect *init, void *owner, unsign
         effect->m_volLeft = Clamp(init->m_volumeC8, 0.0f, 1.0f);
         effect->m_volRight = Clamp(init->m_volumeCC, 0.0f, 1.0f);
         effect->m_pitch = Clamp(init->m_pitchD0, 0.0f, 4.0f);
-        effect->m_flags = (init->m_flags114 ? 0x4000 : 0) | (init->m_flagsF0 ? 0x400 : 0) | (init->m_flagsF4 ? 0x210 : 0)
+        effect->m_flags = (unsigned int)((init->m_flags114 ? 0x4000 : 0) | (init->m_flagsF0 ? 0x400 : 0) | (init->m_flagsF4 ? 0x210 : 0)
             | (init->m_flagsDC ? 0x100 : 0) | (init->m_flagsD8 ? 0x80 : 0) | (init->m_flagsD4 ? 0x40 : 0)
-            | (init->m_flagsEC ? 0x10 : 0) | (init->m_priorityE0 & 0xf);
+            | (init->m_flagsEC ? 0x10 : 0) | (init->m_priorityE0 & 0xf));
         effect->m_offTimeA = init->m_valueFC;
         effect->m_offTimeB = init->m_value100;
         effect->m_onTimeA = init->m_value104;
@@ -484,7 +484,7 @@ int cPS2SoundInterface::GetSoundStatus(int which)
     if (m_effects[which].m_buffer->GetStatus(&status) != DS_OK)
         Fatal("Invalid Parameter");
     status &= 0xff;
-    return status & DSBSTATUS_PLAYING;
+    return (int)(status & DSBSTATUS_PLAYING);
 }
 
 // OG 0x004b02d0
@@ -629,7 +629,7 @@ void cPS2SoundEffect::SetObjectDistances(float /*a*/, float b)
 // OG 0x004b05d0
 void cPS2SoundEffect::SetPriority(unsigned int priority)
 {
-    m_flags = (m_flags & ~0xf) | priority;
+    m_flags = (m_flags & ~0xfu) | priority;
 }
 
 // OG 0x004b05f0
@@ -684,7 +684,7 @@ void cPS2SoundEffect::StartSound()
 // OG 0x004b0780
 void cPS2SoundEffect::StopSound()
 {
-    m_flags &= ~0x10;
+    m_flags &= ~0x10u;
 }
 
 // OG 0x004b0790
@@ -693,7 +693,7 @@ void cPS2SoundEffect::AllowReverb(int allow)
     if (allow)
         m_flags |= 0x100;
     else
-        m_flags &= ~0x100;
+        m_flags &= ~0x100u;
 }
 
 // ---- the loaded samples ----
@@ -752,7 +752,7 @@ cSoundSample *cPS2SoundInterface::LoadSample(sFileName *fileName)
             return 0;
         }
         sample->m_buffer = gpSoundOutput->CreateBuffer(sample->m_data, sample->m_dataSize);
-        sample->m_frequency = gpSoundOutput->GetSampleRate(sample->m_data, sample->m_dataSize);
+        sample->m_frequency = (int)gpSoundOutput->GetSampleRate(sample->m_data, sample->m_dataSize);
         sample->FreeData();
         sample->m_refCount = 0;
         sample->m_inUse = 1;
@@ -820,7 +820,7 @@ int cSoundSample::Load(sFileName fileName)
     if (!opened)
         return 0;
     int size = file.Size();
-    m_dataSize = size;
+    m_dataSize = (unsigned int)size;
     if (size <= 0)
         return 0;
 
@@ -829,7 +829,7 @@ int cSoundSample::Load(sFileName fileName)
     cMemorySystem::GetMemorySys()->engineShutdown = 0;
     if (m_data == 0)
         return 0;
-    if (!file.Read(m_data, m_dataSize, 1))
+    if (!file.Read(m_data, (int)m_dataSize, 1))
         return 0;
     file.CloseFile();
     return 1;

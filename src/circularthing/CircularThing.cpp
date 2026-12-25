@@ -485,13 +485,13 @@ void cCircularThing::Update(float dt)
             if (c[i] != 0)
                 c[i]->SetAlpha(fadeAlpha);
             if (d[i] != 0)
-                d[i]->SetAlpha(fadeAlpha >> 1);
+                d[i]->SetAlpha((unsigned char)(fadeAlpha >> 1));
         }
         if (m_prevIconCount > 0 && m_iconCount == 0) {
             if (a[6] != 0)
                 a[6]->SetAlpha(fadeAlpha);
             if (b[6] != 0)
-                b[6]->SetAlpha(fadeAlpha >> 1);
+                b[6]->SetAlpha((unsigned char)(fadeAlpha >> 1));
         }
     }
 
@@ -558,7 +558,7 @@ void cCircularThing::Update(float dt)
             a[i]->SetSize(size);
             unsigned char alpha;
             if (m_fading != 0)
-                alpha = 0xff - fadeAlpha;
+                alpha = (unsigned char)(0xff - fadeAlpha);
             else
                 alpha = 0xff;
             a[i]->SetAlpha(alpha);
@@ -568,14 +568,14 @@ void cCircularThing::Update(float dt)
             pos += offset;
             b[i]->SetPosition(pos);
             b[i]->SetSize(size);
-            b[i]->SetAlpha(alpha >> 1);
+            b[i]->SetAlpha((unsigned char)(alpha >> 1));
         }
     }
 
     if (m_fading != 0 && m_prevIconCount == 0) {
-        unsigned char alpha = 0xff - fadeAlpha;
+        unsigned char alpha = (unsigned char)(0xff - fadeAlpha);
         a[6]->SetAlpha(alpha);
-        b[6]->SetAlpha(alpha >> 1);
+        b[6]->SetAlpha((unsigned char)(alpha >> 1));
     } else {
         a[6]->SetAlpha(0xff);
         b[6]->SetAlpha(0x80);

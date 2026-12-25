@@ -36,12 +36,12 @@ struct cBitmap {
         m_unk10 = -1;
     }
     // [inferred] LoadFile 0x004f54a0 and CreateMipMaps 0x004da5e0 pass whole ints to them.
-    void SetNumColours(int count) { m_numColours = count & 0x1ff; }
+    void SetNumColours(int count) { m_numColours = (unsigned int)count & 0x1ff; }
     void ChangeTo4BitIfPossible();   // LR2.MAP ChangeTo4BitIfPossible__7cBitmapFv; unused, return type [inferred]
     void SetMipMaps(int count) { colorMapType = (char)count; }
-    void SetRecommendCompression(int on) { m_bit0e9 = on & 1; }
-    void SetAllowCompression(int on) { m_bit0ea = on & 1; }
-    void SetAlphaChannel(int on) { m_bit0eb = on & 1; }
+    void SetRecommendCompression(int on) { m_bit0e9 = (unsigned int)on & 1; }
+    void SetAllowCompression(int on) { m_bit0ea = (unsigned int)on & 1; }
+    void SetAlphaChannel(int on) { m_bit0eb = (unsigned int)on & 1; }
     void *GetData() const { return buf4; }   // [inferred]
     // [inferred, inlining evidence only; owner ruling 23.12.2026] cFont::Load 0x004c3540 needs a get and a set for every
     // member: only then does retail's call of the constructor (0x004c3d70) come out.

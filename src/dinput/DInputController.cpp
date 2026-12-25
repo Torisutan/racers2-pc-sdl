@@ -47,7 +47,7 @@ struct cGameController : cDirectInputDevice {
     cForceEffect         m_effects[32];  // +0x00bc..0x1d3b  the first seven are used
     cJoystickAxis        m_axes[32];     // +0x1d3c..0x20bb
     int                  m_numAxes;      // +0x20bc
-    int                  m_numActuators; // +0x20c0
+    unsigned int         m_numActuators; // +0x20c0
     DIJOYSTATE           joyState;       // +0x20c4..0x2113 (0x50, the c_dfDIJoystick layout Init() selects)
     int                  m_acquired;     // +0x2114
     int                  m_initialised;  // +0x2118
@@ -254,7 +254,7 @@ void cGameController::InitialiseAxes()
 {
     m_numAxes = 6;
     for (int i = 0; i < m_numAxes; i++)
-        m_axes[i].Initialise(&joyState, i * sizeof(LONG), diDevice);
+        m_axes[i].Initialise(&joyState, (size_t)i * sizeof(LONG), diDevice);
 }
 
 // OG 0x004edbf0
@@ -307,7 +307,7 @@ float cJoystickAxis::GetValue()
 {
     if (m_present == 0)
         return 0.0f;
-    return 2.0f * ((*m_value - m_min) / m_range) - 1.0f;
+    return 2.0f * (((float)(*m_value) - m_min) / m_range) - 1.0f;
 }
 
 // OG 0x004edec0
@@ -355,7 +355,7 @@ void cGameController::FitAxes()
 void cJoystickAxis::FitRange()
 {
     if (m_present != 0) {
-        float value = 2.0f * ((*m_value - m_min) / m_range) - 1.0f;
+        float value = 2.0f * (((float)(*m_value) - m_min) / m_range) - 1.0f;
         if (value > 0.5f) {
             m_max += m_range;
             m_range = m_max - m_min;

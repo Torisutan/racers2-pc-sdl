@@ -23,7 +23,7 @@ struct cForceEffect {
     IDirectInputDevice8A *m_device;    // +0x00
     IDirectInputEffect   *m_effect;    // +0x04  made by IDirectInputDevice8::CreateEffect
     int                   m_dirty;     // +0x08  set by the Apply functions, cleared by Stop
-    int                   m_numAxes;   // +0x0c  at most 2
+    unsigned int          m_numAxes;   // +0x0c  at most 2
     char                  m_pad10[0xd0];
     int                   m_fieldE0;   // +0xe0
 

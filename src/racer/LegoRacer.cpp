@@ -198,8 +198,8 @@ void cLegoRacer::ResetForcedMaterial() { m_forcedMaterial = -1; }
 cRacerGhostCar::cRacerGhostCar(unsigned handle)
 {
     m_state = 0;
-    m_mode = (handle >> 3) & 3;
-    m_raceIndex = handle & 3;
+    m_mode = (int)((handle >> 3) & 3);
+    m_raceIndex = (int)(handle & 3);
     m_frameCount = 0;
     m_writeIndex = 0;
     m_numRecords = 0;

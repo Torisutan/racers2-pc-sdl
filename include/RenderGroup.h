@@ -95,10 +95,10 @@ struct cRenderGroup {
     unsigned short GetNumVertices() const { return f2; }
     unsigned int GetMapTypes() const { return m_textureBlends.m_mapTypes; }
     sRenderGroupFlags GetFlags() const { return m_flags; }
-    void SetFlag1(int on) { m_flags.m_flag1 = on & 1; }   // cWaterCourse::InitialiseObject 0x00500580; PS2 masks, then sets
-    void SetFlag2(int on) { m_flags.m_flag2 = on & 1; }
-    void SetFlag5(int on) { m_flags.m_flag5 = on & 1; }
-    void SetFlag6(int on) { m_flags.m_flag6 = on & 1; }
+    void SetFlag1(int on) { m_flags.m_flag1 = (unsigned int)on & 1; }   // cWaterCourse::InitialiseObject 0x00500580; PS2 masks, then sets
+    void SetFlag2(int on) { m_flags.m_flag2 = (unsigned int)on & 1; }
+    void SetFlag5(int on) { m_flags.m_flag5 = (unsigned int)on & 1; }
+    void SetFlag6(int on) { m_flags.m_flag6 = (unsigned int)on & 1; }
 
     // NON-VIRTUAL, and deliberately so: this struct has no vtable, so `((cRenderGroup *)rg)->~cRenderGroup()`
     // compiles to a DIRECT thiscall to 0x4a7cc0. Eleven TUs used to reach it through a locally invented

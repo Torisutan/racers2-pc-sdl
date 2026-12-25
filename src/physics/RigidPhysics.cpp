@@ -241,7 +241,7 @@ void cMobilePhysics::InitMobilePhysics(cObject * /*owner*/)
             int immobile = 1;
             if (IsMobile(0) == 0)
                 immobile = 0;
-            m_immobile = immobile & 1;
+            m_immobile = (unsigned int)immobile & 1;
         }
         pos = m_initData->pos;
         quat = m_initData->quat;

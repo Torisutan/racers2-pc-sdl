@@ -39,7 +39,7 @@ void cPS2SoundInterface::CdPlayTrack(int track)
                 return;
             }
         }
-        play.dwCallback = MAKELONG(g_soundInit, 0);
+        play.dwCallback = (DWORD)MAKELONG(g_soundInit, 0);
         if (track == -1) {
             play.dwFrom = MCI_MAKE_TMSF(m_cdTrack, 0, 0, 0);
             play.dwTo = MCI_MAKE_TMSF(m_cdTrack + 1, 0, 0, 0);
@@ -178,7 +178,7 @@ void cPS2SoundInterface::CdGetVol(float &left, float &right)
             details.paDetails = &volume;
             if (mixerGetControlDetails((HMIXEROBJ)mixer, &details, MIXER_GETCONTROLDETAILSF_VALUE))
                 Fatal("Unable to get volume from mixer device");
-            right = left = volume * (1.0f / 65535.0f);
+            right = left = (float)volume * (1.0f / 65535.0f);
             if (left > 1.0f || left < 0.0f)
                 Fatal("FPU precision prob %f", left);
             if (mixerClose(mixer))

@@ -77,7 +77,7 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
     if (common == 0 || samples == 0 || samplesSize <= 0)
         return 0;
 
-    int rate = (unsigned int)(ReadBigShort(common->mantissa) << common->exponent[1]) >> 14;
+    int rate = (int)((unsigned int)(ReadBigShort(common->mantissa) << common->exponent[1]) >> 14);
     int bits = ReadBigShort(common->bitsPerSample);
     int channels = ReadBigShort(common->channels);
     if (channels != 1 || (bits != 8 && bits != 16))
@@ -85,8 +85,8 @@ int ParseAiff(const void *resource, WAVEFORMATEX **header, unsigned char **data,
 
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.nChannels = (WORD)channels;
-    format.nSamplesPerSec = rate;
-    format.nAvgBytesPerSec = bits * rate / 8;
+    format.nSamplesPerSec = (unsigned int)rate;
+    format.nAvgBytesPerSec = (unsigned int)(bits * rate / 8);
     format.nBlockAlign = (WORD)(bits / 8);
     format.wBitsPerSample = (WORD)bits;
     format.cbSize = 0;
@@ -110,14 +110,14 @@ void DSCopyWaveData(void *dest, const unsigned char *source, int size, int encod
     switch (encoding) {
     case 8:
         for (i = 0; i < size; i++)
-            out[i] = source[i] ^ 0x80;
+            out[i] = (unsigned char)(source[i] ^ 0x80);
         break;
     case 16:
         for (i = 0; i < size; i++)
             out[i] = source[i ^ 1];
         break;
     default:
-        memcpy(dest, source, size);
+        memcpy(dest, source, (size_t)size);
         break;
     }
 }
@@ -162,9 +162,9 @@ int ParseWave(const void *resource, WAVEFORMATEX **header, unsigned char **data,
         length = 0x20;
     const DWORD *end = (const DWORD *)((const BYTE *)p + length - 4);
     while (p < end) {
-        type = MAKELONG(((WORD *)p)[0], ((WORD *)p)[1]);
+        type = (DWORD)MAKELONG(((WORD *)p)[0], ((WORD *)p)[1]);
         p++;
-        length = MAKELONG(((WORD *)p)[0], ((WORD *)p)[1]);
+        length = (DWORD)MAKELONG(((WORD *)p)[0], ((WORD *)p)[1]);
         p++;
         switch (type) {
         case mmioFOURCC('f', 'm', 't', ' '):
@@ -179,13 +179,13 @@ int ParseWave(const void *resource, WAVEFORMATEX **header, unsigned char **data,
         case mmioFOURCC('d', 'a', 't', 'a'):
             if ((data && !*data) || (size && !*size)) {
                 if (data) *data = (unsigned char *)p;
-                if (size) *size = length;
+                if (size) *size = (int)length;
                 if (!header || *header)
                     return 1;
             }
             break;
         }
-        p = (const DWORD *)((const BYTE *)p + ((length + 1) & ~1));
+        p = (const DWORD *)((const BYTE *)p + ((length + 1) & ~1u));
     }
     return 0;
 }
@@ -262,11 +262,11 @@ float VolumeToPower(float volume)
 // 0x00503390
 void CopyBlock(void *dest, const void *source, int size)
 {
-    fmemcpy(dest, source, size);
+    fmemcpy(dest, source, (size_t)size);
 }
 
 // 0x005033c0
 void ClearBlock(void *dest, int size)
 {
-    fmemclear(dest, size);
+    fmemclear(dest, (size_t)size);
 }

@@ -49,7 +49,7 @@ struct sInitCamera {
     // The attested header-inline ctor (cGameManager::CreateCamera 0x00408a10 expands it).
     sInitCamera(const sInitCObject &init, cRect r, Quaternion q, Vector v, unsigned int p5, int p6, int p7,
                 unsigned char p8, int p9, float p10)
-        : object(init), rect(r), quat(q), pos(v), b0_2(p5 & 7), b3(p6 & 1 ? -1 : 0), b4(p7 & 1 ? -1 : 0), b5_6(p8 & 3), b7(p9 & 1), f64(p10) {}
+        : object(init), rect(r), quat(q), pos(v), b0_2(p5 & 7), b3(p6 & 1 ? -1 : 0), b4(p7 & 1 ? -1 : 0), b5_6((unsigned int)p8 & 3), b7((unsigned int)p9 & 1), f64(p10) {}
 };
 // The 0x0065307c pointee. It is WIDER than a screen size: +0x18 is the dither-enable setting that
 // Rendering.cpp passes to SetRenderState(0x1a == D3DRS_DITHERENABLE) on <=16-bit modes. The name is a

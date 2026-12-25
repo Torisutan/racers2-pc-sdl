@@ -208,7 +208,7 @@ static inline float RandomRange(float low, float high)
 // [inferred] fabs on the bits of the float, as the OG does it (`and reg,7fffffffh`).
 static inline float BitAbs(float v)
 {
-    unsigned int bits = FloatBits(v) & 0x7fffffff;
+    unsigned int bits = (unsigned int)(FloatBits(v)) & 0x7fffffff;
     return BitsToFloat((int32_t)bits);
 }
 

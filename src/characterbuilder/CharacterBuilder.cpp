@@ -706,7 +706,7 @@ int cCharacterBuilderManager::Update(float dt, cSecondaryControls *controls)
                 ApplyBodyPart(item);
             }
 
-            int accept = edge.buttonEdge & 1;
+            int accept = (int)(edge.buttonEdge & 1);
             int move = 0;
             if (!accept) {
                 if (edge.analog & 1) {

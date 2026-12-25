@@ -47,7 +47,7 @@ void cPS2Renderer::SaveScreenshot()
         }
 
         // The bitmap's rows go from the bottom up, three bytes a pixel.
-        BYTE *pixels = (BYTE *)malloc((bottom - top) * 3 * (right - left));
+        BYTE *pixels = (BYTE *)malloc((size_t)((bottom - top) * 3 * (right - left)));
         BYTE *out = pixels;
         for (int y = bottom - 1; y >= top; y--) {
             DWORD *in = (DWORD *)((BYTE *)locked.pBits + (y * locked.Pitch + left * 4));
@@ -62,7 +62,7 @@ void cPS2Renderer::SaveScreenshot()
         BITMAPFILEHEADER header;
         BITMAPINFOHEADER info;
         header.bfType = 0x4d42;   // "BM"
-        header.bfSize = (right - left) * 3 * (bottom - top) + sizeof(header) + sizeof(info);
+        header.bfSize = (size_t)((right - left) * 3 * (bottom - top)) + sizeof(header) + sizeof(info);
         header.bfReserved1 = 0;
         header.bfReserved2 = 0;
         header.bfOffBits = sizeof(header) + sizeof(info);
@@ -132,7 +132,7 @@ void SaveBackBuffer(const char *name)
             fwrite(&header, sizeof(header), 1, file);
             fwrite(&info, sizeof(info), 1, file);
             for (unsigned int y = 0; y < desc.Height; y++)
-                fwrite((char *)locked.pBits + y * locked.Pitch, desc.Width * 4, 1, file);
+                fwrite((char *)locked.pBits + y * (unsigned int)locked.Pitch, desc.Width * 4, 1, file);
             fclose(file);
         }
         copy->UnlockRect();

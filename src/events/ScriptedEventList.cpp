@@ -486,7 +486,7 @@ void cEventList::FlushPositionEvents()
 void cEventList::ProcessFastForward(float &dt)
 {
     cSecondaryControls *controls = gTheGameManager.GetSecondaryManager()->m_controls;   // [inferred, known only from the bytes (owner OK 24.12.2026)]
-    int held = controls->ReadButtons() & 1;
+    int held = (int)(controls->ReadButtons() & 1);
 
     switch (m_ffState) {
     case 0:

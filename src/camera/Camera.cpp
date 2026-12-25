@@ -149,7 +149,7 @@ cCamera::cCamera(sInitCamera *init)
     cMobilePhysics::SetOrientation(init->quat);
     cMobilePhysics::StoreOldPQ();
     m_active = 1;
-    m_projMode = init->b7;
+    m_projMode = (int)init->b7;
     m_altFov = init->f64;
     m_eyeOffset = Vector(0.0f, 0.0f, 0.0f);
     m_hostOffset = Vector(0.0f, 0.0f, 0.0f);

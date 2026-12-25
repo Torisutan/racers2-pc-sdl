@@ -59,7 +59,7 @@
 - [x] Whole numbers cut to a smaller type unseen (`-Wimplicit-int-conversion`, MSVC `/w34244`)
 - [x] What GCC finds beyond that, mostly numbers put into single bits (`-Wconversion`, on for GCC). The packed quaternion and the packed byte of the terrain grids are no bit fields any more, so their order does not depend on the compiler
 - [x] Numbers with a sign becoming ones without and the reverse (`-Wsign-conversion`, on for GCC and Clang). `char` has a sign everywhere now (`-fsigned-char`), as in the original; on ARM and PowerPC it has none by default
-- [ ] The same in the Windows sources (472, MSVC `/w34365`)
+- [x] The same in the Windows sources (MSVC `/w34365`, on). MSVC does not work out that a masked value fits, so those are written out as well
 - [ ] Skinning compared with the original number by number
 
 ## Sound and video (step 7)

@@ -92,8 +92,8 @@ long cNetworkManager::ProcessMessage(sNetworkMessage* msg)
         player->receivedCursor = 0;
         player->sentCursor = 0;
         for (unsigned int i = 0x40; i-- > 0;) {
-            player->sentFrames[i] = -1;
-            player->receivedFrames[i] = -1;
+            player->sentFrames[i] = ~0u;
+            player->receivedFrames[i] = ~0u;
         }
         int gameId = m_nextGameId++;
         player->gameId = gameId;
@@ -102,7 +102,7 @@ long cNetworkManager::ProcessMessage(sNetworkMessage* msg)
         else
             player->isHost = 0;
         if (info->dwPlayerFlags & DPNPLAYER_LOCAL)
-            localPlayerIndex = create->dpnidPlayer;
+            localPlayerIndex = (int)create->dpnidPlayer;
         else if (GetHostDpnid() == localPlayerIndex)
             AnnouncePlayerGameID(create->dpnidPlayer, player->gameId);
         cMemorySystem::GetMemorySys()->FreeMemory(info);
@@ -183,9 +183,9 @@ long cNetworkManager::ProcessMessage(sNetworkMessage* msg)
         int *data = (int *)((cNetPacket *)(receive + 1) + 1);
         if (player && m_messageHandler) {
             if (data[0] < 0)
-                ProcessInternalMessage(data, receive->dwReceiveDataSize - sizeof(cNetPacket), player->gameId);
+                ProcessInternalMessage(data, (int)(receive->dwReceiveDataSize - sizeof(cNetPacket)), player->gameId);
             else
-                m_messageHandler(data, receive->dwReceiveDataSize - sizeof(cNetPacket), player->gameId);
+                m_messageHandler(data, (int)(receive->dwReceiveDataSize - sizeof(cNetPacket)), player->gameId);
         }
         break;
     }
@@ -204,15 +204,15 @@ void cNetworkManager::ProcessInternalMessage(int* msg, int /*size*/, int sender)
         SendRequestedControlData(msg, sender);
         break;
     case -10:
-        SetPlayerGameID(msg[1], msg[2]);
+        SetPlayerGameID((unsigned int)msg[1], msg[2]);
         break;
     case -1:
-        SetPlayerGameID(msg[1], msg[2]);
+        SetPlayerGameID((unsigned int)msg[1], msg[2]);
         if (GetLocalPlayerGameID() != msg[2]) {
             int reply[3];
             reply[0] = -10;
             reply[2] = GetLocalPlayerGameID();
-            reply[1] = GetLocalDpnid();
+            reply[1] = (int)GetLocalDpnid();
             TransmitMessage((unsigned char *)reply, 0xc, 3, msg[2], *m_tracker.GetTracker());
         }
         break;
@@ -224,7 +224,7 @@ void cNetworkManager::AnnouncePlayerGameID(unsigned long dpnid, int gameId)
 {
     int msg[3];
     msg[0] = -1;
-    msg[1] = dpnid;
+    msg[1] = (int)dpnid;
     msg[2] = gameId;
     TransmitMessage((unsigned char *)msg, 0xc, 0xb, gameId, *m_tracker.GetTracker());
 }
@@ -265,15 +265,15 @@ int cNetworkManager::TransmitMessage(unsigned char *msg, int len, int type, int 
     if (type & 0x40)
         flags |= DPNSEND_NOLOOPBACK;
     DPN_BUFFER_DESC buffer;
-    buffer.dwBufferSize = packet->size;
+    buffer.dwBufferSize = (unsigned int)packet->size;
     buffer.pBufferData = (BYTE *)packet;
     tracker = packet->id;
-    HRESULT result = m_pPeer->SendTo(dpnid, &buffer, 1, m_sendTimeout, (void *)tracker, handle, flags);
+    HRESULT result = m_pPeer->SendTo(dpnid, &buffer, 1, (unsigned int)m_sendTimeout, (void *)tracker, handle, flags);
     if (result != DPN_OK && result != DPNSUCCESS_PENDING)
         return 3;
     if (handle == 0)
         return 2;
-    return msgTable.GetStatus((unsigned short)tracker);
+    return (int)msgTable.GetStatus((unsigned short)tracker);
 }
 
 // [inferred] name.  (PC 0x004047a0, folded with the other functions that return 0 and take one argument)
@@ -287,7 +287,7 @@ int cNetworkManager::IsSendQueueFull(unsigned long /*dpnid*/)
 // load of the argument proves the row's unsigned-int parameter (a short parameter would movzx).
 int cNetworkManager::GetMessageStatus(unsigned int msgId)
 {
-    return msgTable.GetStatus((unsigned short)msgId);
+    return (int)msgTable.GetStatus((unsigned short)msgId);
 }
 
 // cNetworkManager::FreeMessage(unsigned int)  (OG 0x004f37f0, 0x24 bytes, ret 4) --
@@ -306,16 +306,16 @@ void cNetPendingTable::Initialise(int numPackets, int maxSize, int typicalSize)
     typicalSize += sizeof(cNetPacket);
     smallSize = typicalSize >> 1;
     mediumSize = typicalSize;
-    largeSize = maxSize + sizeof(cNetPacket);
+    largeSize = (int)((size_t)maxSize + sizeof(cNetPacket));
     numSmall = count >> 2;
     numMedium = count >> 1;
     numLarge = count >> 2;
     int bytes = smallSize * numSmall;
     bytes += mediumSize * numMedium;
     bytes += largeSize * numLarge;
-    char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(bytes, "Network packets");
+    char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)bytes, "Network packets");
     memory = buffer;
-    slots = new cNetPacketSlot[count];
+    slots = new cNetPacketSlot[(size_t)count];
     cNetPacketSlot *slot = slots;
     int i;
     for (i = 0; i < numSmall; i++) {
@@ -359,7 +359,7 @@ void cNetPendingTable::Shutdown()
 // OPEN (97%): retail forms the copy address in ecx, ours in edx.
 cNetPacket *cNetPendingTable::CreatePacket(const void *data, int size)
 {
-    int total = size + sizeof(cNetPacket);
+    int total = (int)((size_t)size + sizeof(cNetPacket));
     while (guard == 1)
         ;
     guard = 1;
@@ -370,7 +370,7 @@ cNetPacket *cNetPendingTable::CreatePacket(const void *data, int size)
             lastId = 0x10;
         packet->id = lastId;
         packet->size = total;
-        fmemcpy(packet + 1, data, size);
+        fmemcpy(packet + 1, data, (size_t)size);
         packet->checksum = 0;
         unsigned short sum = 0;
         for (int i = 0; i < packet->size; i++)
@@ -438,7 +438,7 @@ void cNetMsgStatusTable::Initialise(int numItems)
     capacity = numItems;
     used = 0;
     limit = numItems / 4 * 3;
-    items = new cNetMsgStatus[numItems];
+    items = new cNetMsgStatus[(size_t)numItems];
 }
 
 // OG 0x004f3ba0
@@ -511,7 +511,7 @@ unsigned int cNetMsgStatusTable::GetStatus(unsigned short msgId)
     cNetMsgStatus *item = items;
     for (int i = 0; i < capacity; i++, item++) {
         if (item->id == msgId) {
-            status = item->status;
+            status = (unsigned int)item->status;
             break;
         }
     }
@@ -564,7 +564,7 @@ void cNetMsgStatusTable::Expire()
 // OG 0x004f3e70
 void cNetRingBuffer::Initialise(int bytes)
 {
-    base = read = write = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh(bytes, "Network receive buffer");
+    base = read = write = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)bytes, "Network receive buffer");
     end = base + bytes;
     size = bytes;
     bytesUsed = bytesHeld = count = 0;
@@ -607,12 +607,12 @@ int cNetRingBuffer::Push(sNetworkMessage *msg)
     int receivedSize = 0;
     void *received = 0;
     int used = bytesUsed;
-    int length = payloadSize + sizeof(sNetworkMessage);
+    int length = (int)((size_t)payloadSize + sizeof(sNetworkMessage));
     void *data = msg->data;
     char *position = write;
     if (msg->messageId == DPN_MSGID_RECEIVE) {
         received = ((DPNMSG_RECEIVE *)data)->pReceiveData;
-        receivedSize = ((DPNMSG_RECEIVE *)data)->dwReceiveDataSize;
+        receivedSize = (int)(((DPNMSG_RECEIVE *)data)->dwReceiveDataSize);
         length += receivedSize;
     }
     if (position + 4 > end) {
@@ -642,10 +642,10 @@ int cNetRingBuffer::Push(sNetworkMessage *msg)
     msg->data = position + sizeof(sNetworkMessage);
     fmemcpy(position, msg, sizeof(sNetworkMessage));
     position += sizeof(sNetworkMessage);
-    fmemcpy(position, data, payloadSize);
+    fmemcpy(position, data, (size_t)payloadSize);
     position += payloadSize;
     if (receivedSize > 0) {
-        fmemcpy(position, received, receivedSize);
+        fmemcpy(position, received, (size_t)receivedSize);
         position += receivedSize;
     }
     write = position;
@@ -737,7 +737,7 @@ void cNetworkManager::BroadcastControlData(cController * /*controller*/, cContro
         if (playerTable[i].isHost == 0) {
             unsigned int sent = player->GetNewestSentFrame();
             unsigned int received = player->GetNewestReceivedFrame();
-            unsigned int delay = g_controlInterface->GetInputDelay();
+            unsigned int delay = (unsigned int)g_controlInterface->GetInputDelay();
             if (newest > delay && received < newest - delay)
                 StopForData(player->controller, received + 1);
             while (sent < received) {
@@ -759,7 +759,7 @@ void cNetworkManager::RequestControlData(cController *controller, unsigned int f
 {
     int msg[2];
     msg[0] = -1000;
-    msg[1] = frame;
+    msg[1] = (int)frame;
     for (int i = 0; i < playerCount; i++) {
         if (playerTable[i].controller == controller) {
             unsigned int tracker;
@@ -805,9 +805,9 @@ void cNetworkManager::SendRequestedControlData(int *msg, int sender)
     sNetworkControlMessage reply;
     unsigned int tracker;
     if (GetLocalPlayerRecord()->GetNewestSentFrame() >= (unsigned int)msg[1]) {
-        reply.frame = msg[1];
+        reply.frame = (unsigned int)msg[1];
         cController *controller = GetLocalPlayerRecord()->controller;
-        reply.data = *(const cControlData *)controller->GetData(msg[1]);
+        reply.data = *(const cControlData *)controller->GetData((unsigned int)msg[1]);
         reply.gameId = GetLocalPlayerGameID();
         TransmitMessage((unsigned char *)&reply, sizeof(reply), 2, sender, tracker);
     }

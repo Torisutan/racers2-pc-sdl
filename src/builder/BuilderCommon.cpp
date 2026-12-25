@@ -479,7 +479,7 @@ void cScrollingMenu::DoTextCrossFade(float alpha)
         c.r = 0xff;
         c.a = (unsigned char)(alpha * 255.0f);
         m_text[m_curText == 0]->m_textString->SetColour(c);
-        c.a = 0xff - c.a;
+        c.a = (unsigned char)(0xff - c.a);
         m_text[m_curText]->m_textString->SetColour(c);
     }
 }
@@ -1188,7 +1188,7 @@ void cScrollingMenu::MoveDown(int step)
         return;
     }
     if (step == -1) {
-        unsigned mask = 1 << m_tiers[m_curTier].curCol;
+        unsigned mask = 1u << m_tiers[m_curTier].curCol;
         sMenuItemInternal *item = m_curItem;
         if ((item->enableMask & mask) == 0)
             return;

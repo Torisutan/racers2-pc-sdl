@@ -89,7 +89,7 @@ int cStreamingMusic::OpenWaveFile(const char *path, int loop, IDirectSound8 *dev
             if (chunkSize == sizeof(m_factSampleCount))
                 Read(&m_factSampleCount, chunkSize);
             else
-                Skip(chunkSize);
+                Skip((int)chunkSize);
             break;
         case mmioFOURCC('d', 'a', 't', 'a'):
             Read(&m_dataSize, sizeof(m_dataSize));
@@ -109,15 +109,15 @@ int cStreamingMusic::OpenWaveFile(const char *path, int loop, IDirectSound8 *dev
                     m_extraFormatSize = 0;
                 } else {
                     Read(&m_format, FORMAT_SIZE);
-                    m_extraFormatSize = chunkSize - FORMAT_SIZE;
+                    m_extraFormatSize = (int)(chunkSize - FORMAT_SIZE);
                 }
                 if (m_extraFormatSize > 0) {
-                    m_extraFormat = GlobalAlloc(GMEM_FIXED, m_extraFormatSize);
+                    m_extraFormat = GlobalAlloc(GMEM_FIXED, (SIZE_T)m_extraFormatSize);
                     if (m_extraFormat == 0) {
                         m_extraFormatSize = 0;
                         Skip(m_extraFormatSize);
                     } else {
-                        Read(m_extraFormat, m_extraFormatSize);
+                        Read(m_extraFormat, (unsigned int)m_extraFormatSize);
                     }
                 }
                 if (m_format.wBitsPerSample != 4 || m_format.nChannels < 1 || m_format.nChannels > 2)
@@ -130,7 +130,7 @@ int cStreamingMusic::OpenWaveFile(const char *path, int loop, IDirectSound8 *dev
                 m_format.wBitsPerSample = 0;
                 m_format.cbSize = 0;
             } else {
-                Skip(chunkSize);
+                Skip((int)chunkSize);
             }
             found |= 1;
             break;
@@ -141,8 +141,8 @@ int cStreamingMusic::OpenWaveFile(const char *path, int loop, IDirectSound8 *dev
 
     m_samplesPerBlockTwice = m_samplesPerBlock * 2;
     m_blockHeaderSize = m_format.nBlockAlign - m_samplesPerBlock;
-    int size = m_format.nBlockAlign + m_samplesPerBlockTwice * 2 + sizeof(sStreamingMusicRing);
-    m_ring = (sStreamingMusicRing *)GlobalAlloc(GMEM_FIXED, size);
+    int size = (int)((size_t)(m_format.nBlockAlign + m_samplesPerBlockTwice * 2) + sizeof(sStreamingMusicRing));
+    m_ring = (sStreamingMusicRing *)GlobalAlloc(GMEM_FIXED, (SIZE_T)size);
     if (m_ring == 0)
         return 0;
     ClearBlock(m_ring, size);
@@ -234,7 +234,7 @@ int cStreamingMusic::Rewind()
         m_ring->m_readPosition = 0;
         m_ring->m_samplesRead = 0;
         if (m_filePosition != m_dataOffset)
-            PlatformSeekFile(m_file, m_dataOffset, SEEK_FROM_START);
+            PlatformSeekFile(m_file, (int)m_dataOffset, SEEK_FROM_START);
         return 1;
     }
     return 0;
@@ -261,33 +261,33 @@ int cStreamingMusic::FillBuffer(int mode)
         if (m_buffer && (m_playing == 1 || mode == 1)) {
             int size = 0;
             if (mode == 1) {
-                size = m_bufferSize;
+                size = (int)m_bufferSize;
                 m_playCursor = 0;
                 m_pendingChunks = 0;
             } else if (mode == 0) {
                 if (m_buffer->GetCurrentPosition(&playCursor, 0) == DS_OK) {
                     if (playCursor > m_playCursor)
-                        size = playCursor - m_playCursor;
+                        size = (int)(playCursor - m_playCursor);
                     else
-                        size = m_bufferSize - m_playCursor + playCursor;
+                        size = (int)(m_bufferSize - m_playCursor + playCursor);
                 }
             } else if (mode == 2) {
                 int chunks = (m_pendingChunks + 1) % 8;
-                size = m_chunkSize * chunks;
+                size = (int)(m_chunkSize * (unsigned int)chunks);
                 for (int i = 0; i < chunks - 1; i++)
                     m_pendingChunks--;
             }
             if (size > 0) {
-                if (m_buffer->Lock(m_playCursor, size, &block1, &size1, &block2, &size2, 0) == DS_OK) {
+                if (m_buffer->Lock(m_playCursor, (unsigned int)size, &block1, &size1, &block2, &size2, 0) == DS_OK) {
                     if (block1)
-                        ReadSamples((short *)block1, size1 / 2);
+                        ReadSamples((short *)block1, (int)(size1 / 2));
                     if (block2)
-                        ReadSamples((short *)block2, size2 / 2);
+                        ReadSamples((short *)block2, (int)(size2 / 2));
                     m_buffer->Unlock(block1, size1, block2, size2);
                     if (mode == 0) {
                         m_playCursor = playCursor;
                     } else if (mode == 2) {
-                        m_playCursor += size;
+                        m_playCursor += (unsigned int)size;
                         if (m_playCursor >= m_bufferSize)
                             m_playCursor -= m_bufferSize;
                     }
@@ -327,7 +327,7 @@ void cStreamingMusic::CreatePlaybackBuffer(IDirectSound8 *device, int /*frequenc
     m_bufferFormat.wFormatTag = WAVE_FORMAT_PCM;
     m_bufferFormat.nChannels = m_format.nChannels;
     m_bufferFormat.nSamplesPerSec = m_format.nSamplesPerSec;
-    m_bufferFormat.nBlockAlign = m_format.nChannels * 2;
+    m_bufferFormat.nBlockAlign = (unsigned short)(m_format.nChannels * 2);
     m_bufferFormat.nAvgBytesPerSec = m_bufferFormat.nBlockAlign * m_format.nSamplesPerSec;
     m_bufferFormat.wBitsPerSample = 16;
     m_bufferFormat.cbSize = 0;
@@ -342,7 +342,7 @@ void cStreamingMusic::CreatePlaybackBuffer(IDirectSound8 *device, int /*frequenc
     m_device->CreateSoundBuffer(&desc, &m_buffer, 0);
     m_buffer->QueryInterface(IID_IDirectSoundNotify, (void **)&notify);
     for (int i = 0; i < 8; i++) {
-        positions[i].dwOffset = m_chunkSize * (i + 1) - 1;
+        positions[i].dwOffset = m_chunkSize * ((unsigned int)(i + 1)) - 1;
         positions[i].hEventNotify = m_workerEvent;
     }
     notify->SetNotificationPositions(8, positions);
@@ -375,7 +375,7 @@ int cStreamingMusic::DecodeBlock()
     int beforePrevious = previous * 2;
     int bytes = count / m_format.nChannels + m_blockHeaderSize;
 
-    Read(m_ring->m_block, bytes);
+    Read(m_ring->m_block, (unsigned int)bytes);
     // The block's header: the numbers have the low byte first and lie at odd places.
     cFileReader start(m_ring->m_block, m_format.nChannels == 1 ? 7 : 14);
     if (m_format.nChannels == 1) {
@@ -481,7 +481,7 @@ int cStreamingMusic::ReadSamples(short *dest, int count)
 // OG 0x004f2070
 int cStreamingMusic::Read(void *dest, unsigned int size)
 {
-    if (PlatformReadFile(m_file, dest, size) != (int)size)
+    if (PlatformReadFile(m_file, dest, (int)size) != (int)size)
         return 0;
     m_filePosition += size;
     return 1;
@@ -491,7 +491,7 @@ int cStreamingMusic::Read(void *dest, unsigned int size)
 void cStreamingMusic::Skip(int size)
 {
     PlatformSeekFile(m_file, size, SEEK_FROM_HERE);
-    m_filePosition += size;
+    m_filePosition += (unsigned int)size;
 }
 
 // Switches to another file with the same loop flag and device. (OG 0x004f1d10)

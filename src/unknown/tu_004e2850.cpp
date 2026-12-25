@@ -36,7 +36,7 @@ HRESULT CheckResult(HRESULT hr)
 
 // PC 0x004e6360. Cache hits for a reduced map set are reused by the original
 // requested mask; called by CreateRenderSetup after a successful fallback.
-void cRenderSetupCache::SetAlias(int original, int replacement)
+void cRenderSetupCache::SetAlias(unsigned int original, unsigned int replacement)
 {
     m_setupOf[original] = m_setupOf[replacement];
 }
@@ -64,17 +64,17 @@ int sRenderSetupStage::Apply(cTextureBlends &blends)
             }
             case STATE_COMMAND_TYPE4: {
                 int alpha = FloatToInt(gMDRenderer.GetMaterialAlpha() * 255.0f);
-                gMDRenderer.SetRenderState(node->cmd.GetState(), (alpha << 24) | 0xffffff);
+                gMDRenderer.SetRenderState(node->cmd.GetState(), ((unsigned int)alpha << 24) | 0xffffff);
                 break;
             }
             case STATE_COMMAND_TYPE5: {
                 int alpha = FloatToInt(gMDRenderer.GetCustomAlpha() * gMDRenderer.GetMaterialAlpha() * 255.0f);
-                gMDRenderer.SetRenderState(node->cmd.GetState(), (alpha << 24) | 0xffffff);
+                gMDRenderer.SetRenderState(node->cmd.GetState(), ((unsigned int)alpha << 24) | 0xffffff);
                 break;
             }
             case STATE_COMMAND_TYPE6: {
                 int alpha = FloatToInt((1.0f - gMDRenderer.GetCustomAlpha()) * gMDRenderer.GetMaterialAlpha() * 255.0f);
-                gMDRenderer.SetRenderState(node->cmd.GetState(), (alpha << 24) | 0xffffff);
+                gMDRenderer.SetRenderState(node->cmd.GetState(), ((unsigned int)alpha << 24) | 0xffffff);
                 break;
             }
             }
@@ -86,9 +86,9 @@ int sRenderSetupStage::Apply(cTextureBlends &blends)
             int coordinates = (signed char)blend->m_state.m_b6;
             coordinates = ((coordinates & ~0xf) << 12) | (coordinates & 0xf);
             gMDRenderer.BindTextureHandle(stage, gMDRenderer.stageTexPool[blend->m_state.m_texture + 1]);
-            gMDRenderer.SetTextureStageState(stage, D3DTSS_ADDRESSU, gMDRenderer.textureAddressModes[blend->m_state.m_b7 & 5]);
-            gMDRenderer.SetTextureStageState(stage, D3DTSS_ADDRESSV, gMDRenderer.textureAddressModes[blend->m_state.m_b7 & 0xa]);
-            gMDRenderer.SetTextureStageState(stage, D3DTSS_TEXCOORDINDEX, coordinates);
+            gMDRenderer.SetTextureStageState((unsigned int)stage, D3DTSS_ADDRESSU, gMDRenderer.textureAddressModes[blend->m_state.m_b7 & 5]);
+            gMDRenderer.SetTextureStageState((unsigned int)stage, D3DTSS_ADDRESSV, gMDRenderer.textureAddressModes[blend->m_state.m_b7 & 0xa]);
+            gMDRenderer.SetTextureStageState((unsigned int)stage, D3DTSS_TEXCOORDINDEX, (unsigned int)coordinates);
             gMDRenderer.ApplyTextureTransform(blend, stage);
         }
     }
@@ -108,7 +108,7 @@ void PassForceState12(sRenderSetupStage *stage)
 // FUN_004e24c0 -- cRenderSetupCache::Lookup(mapTypes): the cached setup for a map-type mask, or 0 when the
 // slot is -1. __thiscall, RET 4. (The old model had `this` and the argument swapped: CreateRenderSetup passes
 // ecx = renderer+0x25148 and pushes the render group's mask.)
-sRenderSetup *cRenderSetupCache::Lookup(int mapTypes)
+sRenderSetup *cRenderSetupCache::Lookup(unsigned int mapTypes)
 {
     signed char slot = m_setupOf[mapTypes];
     if (slot != -1)
@@ -125,7 +125,7 @@ void sRenderSetupStage::Push(sStateNode *node)
 
 // FUN_004e5e70 -- sRenderSetupStage::AddStageState(node, stage, state, value): fill `node` as a texture-stage
 // state command and prepend it (this = the stage, passed through untouched). RET 0x10.
-void sRenderSetupStage::AddStageState(sStateNode *node, int stage, int state, int value)
+void sRenderSetupStage::AddStageState(sStateNode *node, unsigned int stage, unsigned int state, unsigned int value)
 {
     node->cmd.state = state;
     node->cmd.stage = stage;
@@ -180,11 +180,11 @@ int cPS2Renderer::DrawCommitGeometry(sRenderSetup *setup, cRenderGroup *rg, int 
 
     IDirect3DVertexBuffer8 *vertexBuffer;
     IDirect3DIndexBuffer8 *indexBuffer;
-    GetDevice()->CreateVertexBuffer(3 * vertices->GetVertexSize(), D3DUSAGE_WRITEONLY, vertices->GetFVF(),
+    GetDevice()->CreateVertexBuffer((unsigned int)(3 * vertices->GetVertexSize()), D3DUSAGE_WRITEONLY, vertices->GetFVF(),
                                 D3DPOOL_DEFAULT, &vertexBuffer);
     GetDevice()->CreateIndexBuffer(3 * sizeof(unsigned short), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT,
                                &indexBuffer);
-    SetStreamSource(vertexBuffer, vertices->GetVertexSize(), vertices->GetFVF());
+    SetStreamSource(vertexBuffer, (unsigned int)vertices->GetVertexSize(), vertices->GetFVF());
     GetDevice()->SetIndices(indexBuffer, 0);
 
     // Textures that have no video copy yet get one for the test.
@@ -247,7 +247,7 @@ void cRenderSetupCache::AttachTable(sRenderSetup *s, int stage, sStateCmd *tbl, 
 // FUN_004e27c0 -- cRenderSetupCache::Alloc(mapTypes): claim the next setup, record its index for the mask,
 // pre-fill its 4 stages ({8 x -1} decl row, m_cmds=0, m_maxDecl=0, m_2c=1) and m_numStages=0, snapshot the
 // pool counters, bump the setup counter and return the setup.
-sRenderSetup *cRenderSetupCache::Alloc(int mapTypes)
+sRenderSetup *cRenderSetupCache::Alloc(unsigned int mapTypes)
 {
     m_setupOf[mapTypes] = (signed char)m_numSetups;
     int c = m_numSetups;
@@ -302,14 +302,14 @@ static inline void RemoveType(cTextureBlends &blends, int mapType)
             break;
         }
     }
-    blends.m_mapTypes &= ~(1 << mapType);
+    blends.m_mapTypes &= ~(1u << mapType);
 }
 
 static inline void KeepMapTypes(cTextureBlends &blends, unsigned int mapTypes)
 {
     for (short i = 0; i < blends.m_count; i++) {
         if ((mapTypes & (1 << blends.m_blends[i].m_mapType)) == 0)
-            blends.RemoveMapType(blends.m_blends[i].m_mapType);
+            blends.RemoveMapType((unsigned int)blends.m_blends[i].m_mapType);
     }
     blends.m_mapTypes &= mapTypes;
 }
@@ -338,8 +338,8 @@ void cPS2Renderer::CreateRenderSetup(cRenderGroup &group)
     if (cache.Lookup(mapTypes) != 0)
         return;
     if (m_detailLevel < 2) {
-        KeepMapTypes(group.m_textureBlends, group.m_textureBlends.m_mapTypes & ~0x200);
-        KeepMapTypes(group.m_textureBlends, group.m_textureBlends.m_mapTypes & ~2);
+        KeepMapTypes(group.m_textureBlends, group.m_textureBlends.m_mapTypes & ~0x200u);
+        KeepMapTypes(group.m_textureBlends, group.m_textureBlends.m_mapTypes & ~2u);
     }
     unsigned int previous;
     do {
@@ -1123,7 +1123,7 @@ unsigned int cRenderSetupCache::RemoveHighestPriorityMap(unsigned int mapTypes)
             selected = i;
         }
     }
-    return mapTypes & ~(1 << selected);
+    return mapTypes & ~(1u << selected);
 }
 
 // PC 0x004e4fd0 -- fallback multipass setups. [inferred name]

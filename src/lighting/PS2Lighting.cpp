@@ -60,7 +60,7 @@ void cPS2Renderer::CommitLight(int id, const Vector *pos, const Vector *dir, flo
     lights[id].light.Position = *(const D3DVECTOR *)pos;
     lights[id].light.Direction = *(const D3DVECTOR *)dir;
     IDirect3DDevice8 *dev = pDevice;
-    dev->SetLight(id, &lights[id].light);
+    dev->SetLight((unsigned int)id, &lights[id].light);
 }
 
 // PC-only renderer light-pool operations. PS2 cLight::CreateLight/DeleteLight use the distinct
@@ -107,7 +107,7 @@ static inline int SameVector(const Vector &a, const Vector &b)
 // [inferred, inlining evidence only] Expanded in SetupLights and RestoreLights, with EnableDevice called or expanded in it.
 static inline void SetActive(sPCLight *light, int on)
 {
-    light->flagBits.unknown2 = on;
+    light->flagBits.unknown2 = (unsigned short)on;
     light->EnableDevice(on);
 }
 
@@ -208,7 +208,7 @@ void cPS2Renderer::SetupLights(const Vector *position, float radius, int solidSh
         }
         if (furthest == -1)
             break;
-        active.mask &= ~(1 << candidates[furthest]);
+        active.mask &= ~(1u << candidates[furthest]);
         SetActive(&lights[candidates[furthest]], 0);
         numCandidates--;
         numLights--;
@@ -328,12 +328,12 @@ void cPS2Renderer::SetLight(int index, const sLightSettings &settings)
 void cPS2Renderer::DeleteLight(int light)
 {
     if (pDevice != 0)
-        ReleaseLight(light);
+        ReleaseLight((unsigned int)light);
 }
 
 void cPS2Renderer::SwitchLight(int index, int on)
 {
     sPCLight *light = LookupLight(index);
     light->EnableDevice(on);
-    light->flagBits.switchedOn = on;
+    light->flagBits.switchedOn = (unsigned short)on;
 }

@@ -85,7 +85,7 @@ constexpr size_t AddWidths(const char *&fields)
         fields++;
         bits += ReadCount(fields, 0);
     }
-    return bits == 32 ? 4 : bits == 16 ? 2 : 0;
+    return (size_t)(bits == 32 ? 4 : bits == 16 ? 2 : 0);
 }
 
 // Adds up the list up to its end or its closing bracket; `fields` stands there afterwards.
@@ -115,7 +115,7 @@ constexpr sRecordSizes AddFields(const char *&fields, sRecordSizes at)
             at.memory += bytes;
         } else if (kind != ' ') {
             const size_t count = (size_t)ReadCount(fields, 1);
-            const size_t bytes = kind == 'a' ? 0 : kind == 'b' ? 1 : kind == 's' ? 2 : 4;
+            const size_t bytes = (size_t)(kind == 'a' ? 0 : kind == 'b' ? 1 : kind == 's' ? 2 : 4);
             at.file += count * bytes;
             if (kind == 'a' || kind == 'p')
                 at.memory = AlignPointer(at.memory);

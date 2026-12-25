@@ -83,7 +83,7 @@ void cPS2Renderer::FlushRenderStates()
         if (field_808 > 0x10)
             SetRenderState(0x1a, 0);
         else
-            SetRenderState(0x1a, g_screenSize->ditherEnable);
+            SetRenderState(0x1a, (unsigned int)g_screenSize->ditherEnable);
         SetRenderState(0x16, GetCullMode());
         SetRenderState(0x28, 0);
         SetRenderState(0x1d, 0);
@@ -132,7 +132,7 @@ void cPS2Renderer::DetectNVidia()
     D3DADAPTER_IDENTIFIER8 identifier[3];
 
     field_c7ec4 = 0;
-    if (pD3D->GetAdapterIdentifier(deviceOrdinal, D3DENUM_NO_WHQL_LEVEL, &identifier[1]) == D3D_OK &&
+    if (pD3D->GetAdapterIdentifier((unsigned int)deviceOrdinal, D3DENUM_NO_WHQL_LEVEL, &identifier[1]) == D3D_OK &&
         identifier[1].VendorId == 0x10de) {
         switch (identifier[1].DeviceId) {
         case 0x0020:    // TNT
@@ -168,10 +168,10 @@ int cPS2Renderer::CreateDynamicBuffers()
 {
     pDevice->CreateVertexBuffer(2048 * sizeof(sParticleVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
                                 D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1, D3DPOOL_DEFAULT, &particleVB);
-    pDevice->CreateVertexBuffer(field_c7edc * sizeof(sTerrainVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
+    pDevice->CreateVertexBuffer((size_t)field_c7edc * sizeof(sTerrainVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
                                 D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DPOOL_DEFAULT, &terrainVB0);
     if (UsingHardwareTransformation() == 0)
-        pDevice->CreateVertexBuffer(field_c7edc * sizeof(sTerrainScreenVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
+        pDevice->CreateVertexBuffer((size_t)field_c7edc * sizeof(sTerrainScreenVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
                                     D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DPOOL_DEFAULT, &terrainVB1);
     return 1;
 }
@@ -198,10 +198,10 @@ int cPS2Renderer::EnumerateAdapters()
 {
     D3DCAPS8 caps;
     D3DADAPTER_IDENTIFIER8 identifier;
-    int adapters = pD3D->GetAdapterCount();
+    const UINT adapters = pD3D->GetAdapterCount();
 
     adapterCount = 0;
-    for (int i = 0; i < adapters; i++) {
+    for (UINT i = 0; i < adapters; i++) {
         fmemset(&caps, 0, sizeof(caps));
         fmemset(&identifier, 0, sizeof(identifier));
         g_hr = pD3D->GetDeviceCaps(i, D3DDEVTYPE_HAL, &caps);
@@ -245,7 +245,7 @@ int cPS2Renderer::EnumerateAdapters()
 // SetTextureStageState(); MSVC's inline budget inlines the leading run and leaves the tail as calls.
 void cPS2Renderer::ResetTextureStages()
 {
-    int stage;
+    unsigned int stage;
 
     if (pDevice == 0)
         return;
@@ -301,7 +301,7 @@ void cPS2Renderer::SetBackgroundColour(cRGBA colour)
 // taken (the PS2 build has 4 slots and returns 0).
 unsigned int cPS2Renderer::CreateViewport(cRect r)
 {
-    int i;
+    unsigned int i;
     for (i = 0; i < 16; i++) {
         if (viewports[i].header == 0)
             break;
@@ -322,10 +322,10 @@ void cPS2Renderer::SetViewport(unsigned int viewport, cRect r)
     sViewportRec *rec = &viewports[viewport];
     D3DVIEWPORT8 *vp = &rec->vp;
     memset(vp, 0, sizeof(D3DVIEWPORT8));
-    vp->X = r.x;
-    rec->vp.Y = r.y;
-    rec->vp.Width = r.w;
-    rec->vp.Height = r.h;
+    vp->X = (unsigned int)r.x;
+    rec->vp.Y = (unsigned int)r.y;
+    rec->vp.Width = (unsigned int)r.w;
+    rec->vp.Height = (unsigned int)r.h;
     rec->vp.MinZ = 0.0f;
     rec->vp.MaxZ = 1.0f;
 }
@@ -378,17 +378,17 @@ void cPS2Renderer::GetScreenResolution(int mode, int &width, int &height, int &d
 {
     D3DDISPLAYMODE dm;
     fmemclear(&dm, sizeof(dm));
-    pD3D->EnumAdapterModes(pCurObject->adapter, mode, &dm);
-    width = dm.Width;
-    height = dm.Height;
-    refresh = dm.RefreshRate;
+    pD3D->EnumAdapterModes(pCurObject->adapter, (unsigned int)mode, &dm);
+    width = (int)dm.Width;
+    height = (int)dm.Height;
+    refresh = (int)dm.RefreshRate;
     depth = GetFormatBitDepth(dm.Format);
 }
 
 // FUN_004ad540 -- D3DFORMAT -> bit-depth lookup (dense switch over 0x14..0x1e). A member (callers pass
 // ecx = this) whose body never reads `this`.
 //   D3DFMT_R8G8B8(0x14)=24; A8R8G8B8/X8R8G8B8(0x15/0x16)=32; the 16-bit formats(0x17-0x1b,0x1e)=16.
-unsigned int cPS2Renderer::GetFormatBitDepth(unsigned int fmt)
+int cPS2Renderer::GetFormatBitDepth(unsigned int fmt)
 {
     unsigned int r = 0;
     switch (fmt) {
@@ -405,7 +405,7 @@ unsigned int cPS2Renderer::GetFormatBitDepth(unsigned int fmt)
     case 0x1e:
         r = 0x10;
     }
-    return r;
+    return (int)r;
 }
 
 // --- tiny cRenderer vtable accessors (0x4ac030 cluster) ---
@@ -550,9 +550,9 @@ void sPixelFormat::Initialise(D3DFORMAT format)
         bitsPerPixel = 0;
         break;
     }
-    int red = redMask;
-    int green = greenMask;
-    int blue = blueMask;
+    DWord red = redMask;
+    DWord green = greenMask;
+    DWord blue = blueMask;
     redShift = greenShift = blueShift = alphaShift = 0;
     if (red != 0 && green != 0 && blue != 0) {
         while (!(red & 1)) {
@@ -568,7 +568,7 @@ void sPixelFormat::Initialise(D3DFORMAT format)
             blue >>= 1;
         }
     }
-    int alpha = alphaMask;
+    DWord alpha = alphaMask;
     if (alpha != 0) {
         while (!(alpha & 1)) {
             alphaShift++;
@@ -641,7 +641,7 @@ int cPS2Renderer::ChooseDepthFormat()
 // bit 3 of the argument is set AND the helper reports 1; otherwise 0. Does not use `this`.
 int cPS2Renderer::GetAdditionalVertexFlags(unsigned int mapTypes)
 {
-    DWord result = 0;
+    int result = 0;
     if ((mapTypes & 8) && IsDotProduct3Available() == 1)
         result = 0x10;
     return result;
@@ -669,14 +669,14 @@ int cPS2Renderer::GetTextureMemory()
 // render object's second flags word (pCurObject->caps.TextureCaps).
 int cPS2Renderer::AreCubeTexturesAvailable()
 {
-    return (pCurObject->caps.TextureCaps >> 11) & 1;
+    return (int)((pCurObject->caps.TextureCaps >> 11) & 1);
 }
 
 // cPS2Renderer::GetNumScreenResolutions  (0x004ad5a0, slot 91; PS2 name) -- ask Direct3D how
 // many display modes the current adapter supports (IDirect3D8::GetAdapterModeCount, slot 6).
 int cPS2Renderer::GetNumScreenResolutions()
 {
-    return pD3D->GetAdapterModeCount(pCurObject->adapter);
+    return (int)pD3D->GetAdapterModeCount(pCurObject->adapter);
 }
 
 // 0x004ab890; PS2 0x227410 is a stub returning 1.
@@ -689,7 +689,7 @@ int cPS2PrimitiveBuffer::Open(int first, int count, int)
     if (m_directAccessEnabled == 1) {
         m_savedIndexBase = indexBase;
         BYTE *data;
-        if (m_d3dBuffer->Lock(first, count * 2, &data, 0) != D3D_OK)
+        if (m_d3dBuffer->Lock((unsigned int)first, (unsigned int)(count * 2), &data, 0) != D3D_OK)
             return 0;
         indexBase = (unsigned short *)data - m_openFirst;
     }
@@ -711,8 +711,8 @@ void cPS2PrimitiveBuffer::Close(int write, int)
     }
     if (write == 1 && m_d3dBuffer != 0) {
         BYTE *data;
-        if (m_d3dBuffer->Lock(m_openFirst, m_openCount * 2, &data, 0) == D3D_OK) {
-            fmemcpy(data, indexBase + m_openFirst, m_openCount * 2);
+        if (m_d3dBuffer->Lock((unsigned int)m_openFirst, (unsigned int)(m_openCount * 2), &data, 0) == D3D_OK) {
+            fmemcpy(data, indexBase + m_openFirst, (size_t)(m_openCount * 2));
             m_d3dBuffer->Unlock();
         }
     }
@@ -805,7 +805,7 @@ int cPS2Renderer::Initialise()
     MEMORYSTATUS memory;
     fmemclear(&memory, sizeof(memory));
     GlobalMemoryStatus(&memory);
-    field_81c = memory.dwTotalPhys;
+    field_81c = (int)memory.dwTotalPhys;
 
     g_screenSize = new sScreenSettings;
 
@@ -869,15 +869,15 @@ int cPS2Renderer::Initialise()
     if (windowed == 1) {
         D3DDISPLAYMODE mode;
         pD3D->GetAdapterDisplayMode(0, &mode);
-        Width = mode.Width;
-        Height = mode.Height;
+        Width = (int)mode.Width;
+        Height = (int)mode.Height;
         BPP = GetFormatBitDepth(mode.Format);
-        Hz = mode.RefreshRate;
+        Hz = (int)mode.RefreshRate;
         FindDisplayMode(&Width, &Height, &BPP, &Hz);
         int areaWidth, areaHeight;
         PlatformWindowSize(areaWidth, areaHeight);
-        displayMode.Width = areaWidth;
-        displayMode.Height = areaHeight;
+        displayMode.Width = (unsigned int)areaWidth;
+        displayMode.Height = (unsigned int)areaHeight;
         if (cApplication::GetApp()->IsEditor() == 0)
             SetScreenMode(g_screenSize, areaWidth, areaHeight, BPP, 0);
         pCurObject->adapter = 0;
@@ -949,10 +949,10 @@ int cPS2Renderer::Initialise()
             if (g_hr != D3D_OK)
                 return 0;
         }
-        SetScreenMode(g_screenSize, displayMode.Width, displayMode.Height, BPP, windowed == 0);
+        SetScreenMode(g_screenSize, (int)displayMode.Width, (int)displayMode.Height, BPP, windowed == 0);
     }
 
-    field_814 = pDevice->GetAvailableTextureMem();
+    field_814 = (int)pDevice->GetAvailableTextureMem();
     fmemclear(&transforms.storedWorld, sizeof(transforms.storedWorld));
     transforms.storedWorld._11 = 1.0f;
     transforms.storedWorld._22 = 1.0f;
@@ -962,8 +962,8 @@ int cPS2Renderer::Initialise()
     if (InitialiseTextureFormats() == 0)
         return 0;
 
-    defaultViewport = CreateViewport(cRect(0, 0, displayMode.Width, displayMode.Height));
-    if (defaultViewport == -1)
+    defaultViewport = CreateViewport(cRect(0, 0, (int)displayMode.Width, (int)displayMode.Height));
+    if (defaultViewport == ~0u)
         return 0;
     SetCurrentViewport(defaultViewport);
     FlushRenderStates();
@@ -1069,7 +1069,7 @@ void cPS2Renderer::Shutdown()
             ib->Delete();
     }
     for (i = 0; i < 16; i++)
-        DeleteViewport(i);
+        DeleteViewport((unsigned int)i);
     if (pDevice != 0) {
         pDevice->Release();
         pDevice = 0;
@@ -1099,8 +1099,8 @@ int cPS2Renderer::SetScreenResolution(int width, int height, int bitDepth, int r
                 presentParameters.BackBufferHeight = displayMode.Height;
                 presentParameters.BackBufferFormat = displayMode.Format;
                 ChooseDepthFormat();
-                SetScreenMode(g_screenSize, displayMode.Width, displayMode.Height, field_808, g_screenSize->fullScreen);
-                SetViewport(defaultViewport, cRect(0, 0, displayMode.Width, displayMode.Height));
+                SetScreenMode(g_screenSize, (int)displayMode.Width, (int)displayMode.Height, field_808, g_screenSize->fullScreen);
+                SetViewport(defaultViewport, cRect(0, 0, (int)displayMode.Width, (int)displayMode.Height));
                 break;
             }
             if (refreshRate == 0)
@@ -1158,14 +1158,14 @@ int cPS2Renderer::FindDisplayMode(int *width, int *height, int *bitDepth, int *r
 {
     D3DDISPLAYMODE best;
     D3DDISPLAYMODE mode;
-    int count = pD3D->GetAdapterModeCount(pCurObject->adapter);
+    const UINT count = pD3D->GetAdapterModeCount(pCurObject->adapter);
     int smallest = 0x7fffffff;
-    for (int i = 0; i < count; i++) {
+    for (UINT i = 0; i < count; i++) {
         fmemclear(&mode, sizeof(mode));
         pD3D->EnumAdapterModes(pCurObject->adapter, i, &mode);
-        if (*bitDepth == (int)GetFormatBitDepth(mode.Format) && (int)mode.Width <= *width && (int)mode.Height <= *height &&
+        if (*bitDepth == GetFormatBitDepth(mode.Format) && (int)mode.Width <= *width && (int)mode.Height <= *height &&
             (*refreshRate == 0 || (int)mode.RefreshRate == *refreshRate)) {
-            int difference = (*width - mode.Width) + (*height - mode.Height);
+            int difference = (*width - (int)mode.Width) + (*height - (int)mode.Height);
             if (smallest > difference) {
                 smallest = difference;
                 best = mode;
@@ -1174,8 +1174,8 @@ int cPS2Renderer::FindDisplayMode(int *width, int *height, int *bitDepth, int *r
     }
     if (smallest == 0x7fffffff)
         return 0;
-    *width = best.Width;
-    *height = best.Height;
+    *width = (int)best.Width;
+    *height = (int)best.Height;
     field_808 = *bitDepth;
     displayMode = best;
     return 1;

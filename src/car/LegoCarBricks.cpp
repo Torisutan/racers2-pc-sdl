@@ -552,7 +552,7 @@ int cLegoCarBrick::UpdateObject(float dt)
 {
     if (m_state & 4) {
         m_looseTime += dt;
-        int hurry = (m_state >> 4) & 1; if (m_looseTime >= cDetachedBricksManager::m_FadeTime) hurry = 1;
+        int hurry = (int)((m_state >> 4) & 1); if (m_looseTime >= cDetachedBricksManager::m_FadeTime) hurry = 1;
         if (hurry) {
             if (m_looseTime < cDetachedBricksManager::m_FadeTime)
                 m_looseTime = cDetachedBricksManager::m_FadeTime;
@@ -562,7 +562,7 @@ int cLegoCarBrick::UpdateObject(float dt)
             SetFadeAmount(fade);
             this->cObject::m_State.SetFlag1(1);
         }
-        int finished = (m_state >> 3) & 1; if (m_looseTime >= cDetachedBricksManager::m_SleepTime) finished = 1;
+        int finished = (int)((m_state >> 3) & 1); if (m_looseTime >= cDetachedBricksManager::m_SleepTime) finished = 1;
         if (finished) {
             m_state |= 8;
             m_state &= ~0x10u;

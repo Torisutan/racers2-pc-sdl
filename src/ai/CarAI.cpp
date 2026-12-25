@@ -1432,7 +1432,7 @@ int cCarAIObject::UpdateObject(float dt)
         if ((unsigned char)m_mobile->m_State.flags13_20 == 3) {
             cLegoCar *car = (cLegoCar *)m_mobile;
             wheels = car->m_groundedWheels;
-            inCutScene = car->racer->m_flags & 4;
+            inCutScene = (int)(car->racer->m_flags & 4);
         }
         if (wheels == 4 && !inCutScene) {
             if (gTheGameManager.m_gameMode != 4) {

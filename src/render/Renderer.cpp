@@ -64,7 +64,7 @@ void cPrimitiveBuffer::SetRectangleStripIndices(int width, int height)
         }
         *p = p[-1];
         p++;
-        unsigned short low = bottom - 1;
+        unsigned short low = (unsigned short)(bottom - 1);
         unsigned short high = (unsigned short)(low + width);
         for (j = 0; j < width; j++) {
             *p++ = low--;
@@ -72,7 +72,7 @@ void cPrimitiveBuffer::SetRectangleStripIndices(int width, int height)
         }
         *p = p[-1];
         p++;
-        top = high + 1;
+        top = (unsigned short)(high + 1);
         bottom = (unsigned short)(top + width);
     }
 }
@@ -360,10 +360,10 @@ void cRenderer::MakeSphere(cRenderGroup *&group, int material, int texture, int 
             unsigned short lower = (unsigned short)(columns + 1);
             for (int i = 0; i < rings >> 1; i++) {
                 AddIndexRow(index, upper, lower, rowVertices, 1);
-                upper = lower - 1;
+                upper = (unsigned short)(lower - 1);
                 lower = (unsigned short)(upper + columns + 1);
                 AddIndexRow(index, upper, lower, rowVertices, 0xffff);
-                upper = lower + 1;
+                upper = (unsigned short)(lower + 1);
                 lower = (unsigned short)(upper + columns + 1);
             }
             primitives->AddIndices(indices, numIndices);

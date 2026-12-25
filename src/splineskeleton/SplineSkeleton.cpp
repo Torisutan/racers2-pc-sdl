@@ -63,7 +63,7 @@ void cSplineSkeleton::StartMotion()
         int on = 1;
         if (s->IsMobile(0) == 0)
             on = 0;
-        s->m_immobile = on & 1;
+        s->m_immobile = (unsigned int)on & 1;
     }
 }
 
@@ -93,7 +93,7 @@ void cSplineSkeleton::SetSplineAndSkeleton(cSpline *spline, cSkeleton *skel)
     int on = 1;
     if (s->IsMobile(0) == 0)
         on = 0;
-    s->m_immobile = on & 1;
+    s->m_immobile = (unsigned int)on & 1;
     float v = m_spline->m_length;
     m_splineLength = v;
 }

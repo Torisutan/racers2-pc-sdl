@@ -489,7 +489,7 @@ TEST(Tree_IntersectBounds)
 TEST(Tree_IntersectBounds1D)   // GetSubdivisionInfo never sets these three
 {
     scAABBtree &tree = MakeTree();
-    tree.m_axisFlags = 1 << Below(3), tree.m_numCorners = 2;
+    tree.m_axisFlags = (unsigned int)(1 << Below(3)), tree.m_numCorners = 2;
     numNodes = 0;
     MakeNode(2, Below(4));
     Vector low = V(4), high = low;
@@ -729,7 +729,7 @@ TEST(Mobile_TryToSleep)
     cMobilePhysics &p = MakeMobile(0);
     p.m_vel = V(0.4f), p.m_angVel = V(5);
     (p MEMBER(0x004a6a60, &cMobilePhysics::TryToSleep))();
-    Hit(p.m_flag1);
+    Hit((int)p.m_flag1);
     WriteMobile(p);
 }
 TEST(MoveEmbeddedMobiles)
@@ -811,7 +811,7 @@ static void MakeSurfaces()
         sPhysicalSurfaceProps &p = surfaces.props[i];
         p.m_f00 = Fraction() * 2, p.m_f04 = Fraction(), p.m_magnitude = Fraction();
         p.m_colour.r = (unsigned char)Below(256), p.m_colour.g = (unsigned char)Below(256), p.m_colour.b = (unsigned char)Below(256), p.m_colour.a = (unsigned char)Below(256);
-        p.m_surfaceId = Below(8) ? (short)Below(20) : 100, p.m_bit0 = Below(2) & 1, p.m_bit1 = Below(2) & 1;
+        p.m_surfaceId = Below(8) ? (short)Below(20) : 100, p.m_bit0 = (unsigned int)Below(2) & 1, p.m_bit1 = (unsigned int)Below(2) & 1;
     }
 }
 
@@ -1090,7 +1090,7 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
         for (int k = 0; k < 3; k++)
             map[i].normal[k] = (signed char)(Below(255) - 127);
         map[i].hollow = Below(16) == 0;
-        map[i].weight0 = Below(16) & 0xf, map[i].weight1 = Below(16) & 0xf, map[i].weight2 = Below(16) & 0xf, map[i].weight3 = Below(16) & 0xf;
+        map[i].weight0 = (unsigned int)Below(16) & 0xf, map[i].weight1 = (unsigned int)Below(16) & 0xf, map[i].weight2 = (unsigned int)Below(16) & 0xf, map[i].weight3 = (unsigned int)Below(16) & 0xf;
     }
     for (int g = 0; g < GRIDS * GRIDS; g++) {
         sGridInfo &grid = grids[g];

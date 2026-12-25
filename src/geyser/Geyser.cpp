@@ -109,7 +109,7 @@ int cGeyserObject::Update()
 
     cParticle **slot = m_particles;
     float dip = gRandom()->GetNonCriticalRandFloat(0.7f, 1.0f);
-    int chance = gRandom()->GetNonCriticalRandInt() & 0x7f;
+    int chance = (int)(gRandom()->GetNonCriticalRandInt() & 0x7f);
     Vector jet(0.0f, m_life * m_strength, 0.0f);
     int started = 0;
     if (slot[0] == 0)

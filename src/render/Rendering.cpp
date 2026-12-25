@@ -317,8 +317,8 @@ void cPS2Renderer::SetProjectionMatrix(float scale, float fovX, float fovY, floa
 // (D3DRS_FOGSTART=36 / D3DRS_FOGEND=37, DWord-encoded floats) through the write-through cache.
 void cPS2Renderer::SetFogRange(float start, float end)
 {
-    SetRenderState(D3DRS_FOGSTART, FloatBits(start));
-    SetRenderState(D3DRS_FOGEND, FloatBits(end));
+    SetRenderState(D3DRS_FOGSTART, (unsigned int)FloatBits(start));
+    SetRenderState(D3DRS_FOGEND, (unsigned int)FloatBits(end));
 }
 
 // cPS2Renderer::SetZBuffer  (0x004dc7f0; PS2 name) -- enable/disable the depth
@@ -478,7 +478,7 @@ void cPS2Renderer::SetStencilWriteOp(int which, int mode, int ref)
         break;
     case 2:
         SetRenderState(state, D3DSTENCILOP_REPLACE);
-        SetRenderState(D3DRS_STENCILREF, ref);
+        SetRenderState(D3DRS_STENCILREF, (unsigned int)ref);
         break;
     case 3:
         SetRenderState(state, D3DSTENCILOP_INCRSAT);
@@ -555,8 +555,8 @@ void cPS2Renderer::SetStencilTestOp(eStencilTestOp op)
         return;
     }
 
-    rsShadow[0x38] = v;
-    pDevice->SetRenderState((D3DRENDERSTATETYPE)0x38, v);
+    rsShadow[0x38] = (unsigned int)v;
+    pDevice->SetRenderState((D3DRENDERSTATETYPE)0x38, (unsigned int)v);
 }
 
 // cPS2Renderer::SetStencilWrites  (0x004dee90, slot 35; PS2 name) -- when field_24570==1,
@@ -636,7 +636,7 @@ int cPS2Renderer::SkyBoxClearsZBuffer()
 // of `color` (b0<<16 | b1<<8 | b2) -- an RGB<->BGR reorder into D3DCOLOR order.
 void cPS2Renderer::SetFogColour(cRGBA colour)
 {
-    SetRenderState(D3DRS_FOGCOLOR, (((colour.r << 8) | colour.g) << 8) | colour.b);
+    SetRenderState(D3DRS_FOGCOLOR, (unsigned int)((((colour.r << 8) | colour.g) << 8) | colour.b));
 }
 
 // [inferred, inlining evidence only] CalculateMatrices 0x004abf00 expands sPCTransforms::Multiply three times, so that is an
@@ -652,7 +652,7 @@ int cPS2Renderer::ProcessPoint(const Vector &in, Vector &out)
 {
     cPS2Renderer::CalculateMatrices();
     if (TransformProjectAndScale(in, out) > 0.0f) {
-        if (out.x >= 0.0f && out.y >= 0.0f && out.x < GetScreenWidth() && out.y < GetScreenHeight())
+        if (out.x >= 0.0f && out.y >= 0.0f && out.x < (float)GetScreenWidth() && out.y < (float)GetScreenHeight())
             return 1;
     }
     return 0;
@@ -1014,7 +1014,7 @@ void cPS2Renderer::FlushParticles()
     if (particleVertexCount != 0) {
         particleVB->Unlock();
         g_particleDrawResult = pDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0,
-            particleVertexCount, 0, particleVertexCount >> 1);
+            (unsigned int)particleVertexCount, 0, (unsigned int)(particleVertexCount >> 1));
         particleVertexCount = 0;
         particleVB->Lock(0, 0x10000, &particleData, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK);
     }
@@ -1034,7 +1034,7 @@ void cPS2Renderer::RenderLineList(Vector *points, int count)
     SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
     SetRenderState(D3DRS_LIGHTING, 0);
     SetZBufferBias(2);
-    g_particleDrawResult = pDevice->DrawPrimitiveUP(D3DPT_LINELIST, count / 2, points, sizeof(Vector));
+    g_particleDrawResult = pDevice->DrawPrimitiveUP(D3DPT_LINELIST, (unsigned int)(count / 2), points, sizeof(Vector));
     SetZBufferBias(0);
     SetRenderState(D3DRS_LIGHTING, 1);
 }
@@ -1076,7 +1076,7 @@ void cPS2Renderer::SetRenderPipeline(eRenderPipeline pipeline)
         break;
     case 3: {
         cPS2VertexBuffer *vb = field_c7eec;
-        SetStreamSource((IDirect3DVertexBuffer8 *)vb->GetHardwareBuffer(), vb->GetVertexSize(), vb->m_storage->fvf);
+        SetStreamSource((IDirect3DVertexBuffer8 *)vb->GetHardwareBuffer(), (unsigned int)vb->GetVertexSize(), vb->m_storage->fvf);
         GetDevice()->SetIndices((IDirect3DIndexBuffer8 *)field_c7ef0->GetHardwareBuffer(), 0);
         PrepareMovieTexture(-1);
         SetRenderState(D3DRS_SPECULARENABLE, 0);
@@ -1214,7 +1214,7 @@ inline void sRenderQuad::SetDepth(float z)
 // call (a, r, g, b). Written as one expression the order is the other way round.
 static inline DWord PackColour(int a, int r, int g, int b)
 {
-    return ((((a << 8) | r) << 8 | g) << 8) | b;
+    return (unsigned int)(((((a << 8) | r) << 8 | g) << 8) | b);
 }
 
 int cPS2Renderer::EraseBackSurface(unsigned int what)
@@ -1546,11 +1546,11 @@ void cPS2Renderer::RenderShadowVolume(int count)
 {
     if (field_24570 != 1)
         return;
-    g_particleDrawResult = pDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, count, 0, count >> 1);
+    g_particleDrawResult = pDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, (unsigned int)count, 0, (unsigned int)(count >> 1));
     SetRenderState(D3DRS_CULLMODE, field_80c != 0 ? D3DCULL_CCW : D3DCULL_CW);
     if (field_c7ec8 == 0)
         SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_DECR);
-    g_particleDrawResult = pDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, count, 0, count >> 1);
+    g_particleDrawResult = pDevice->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, 0, (unsigned int)count, 0, (unsigned int)(count >> 1));
     SetRenderState(D3DRS_CULLMODE, GetCullMode());
     if (field_c7ec8 == 0)
         SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_INCR);
@@ -1642,13 +1642,13 @@ inline void cPS2Renderer::SetBuffers(cPS2VertexBuffer *vertices, cPrimitiveBuffe
     vertices->GetStreamInfo(&stream);
     if (cachedStreamVB != stream.buffer) {
         cachedStreamVB = stream.buffer;
-        GetDevice()->SetStreamSource(0, stream.buffer, stream.stride);
+        GetDevice()->SetStreamSource(0, stream.buffer, (unsigned int)stream.stride);
         if (cachedVShader != stream.fvf) {
             cachedVShader = stream.fvf;
             GetDevice()->SetVertexShader(stream.fvf);
         }
     }
-    GetDevice()->SetIndices((IDirect3DIndexBuffer8 *)primitives->GetHardwareBuffer(), stream.firstVertex);
+    GetDevice()->SetIndices((IDirect3DIndexBuffer8 *)primitives->GetHardwareBuffer(), (unsigned int)stream.firstVertex);
 }
 
 // [inferred names, inlining evidence only; owner ruling 23.12.2026] The two parts of ProcessAndRenderGeometry that retail
@@ -2042,8 +2042,8 @@ void cPS2Renderer::SetRenderTarget(cTexture *texture)
         pDevice->SetRenderTarget(surface, depth);
         viewport.X = 0;
         viewport.Y = 0;
-        viewport.Width = texture->m_width;
-        viewport.Height = texture->m_height;
+        viewport.Width = (unsigned int)texture->m_width;
+        viewport.Height = (unsigned int)texture->m_height;
         viewport.MinZ = 0.0f;
         viewport.MaxZ = 1.0f;
         pDevice->SetViewport(&viewport);
@@ -2067,5 +2067,5 @@ void cPS2Renderer::RenderTriangleList(Vector *vertices, int count)
     SetRenderState(D3DRS_SPECULARENABLE, 0);
     SetRenderState(D3DRS_COLORVERTEX, 0);
     SetTransparency(0);
-    g_particleDrawResult = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, vertices, 2 * sizeof(Vector));
+    g_particleDrawResult = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (unsigned int)(count / 3), vertices, 2 * sizeof(Vector));
 }

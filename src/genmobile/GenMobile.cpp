@@ -44,7 +44,7 @@ void cGeneralMobileReplayChecker::DoMobileReplayCheck(int /*frame*/, int /*stage
 cGeneralMobile::cGeneralMobile(eObjType type, sInitGeneralMobile *init)
     : cObject(type, init, this), cMobilePhysics(this, &init->mobilePhysics)
 {
-    CreateRenderObject(init->modelFile, GetPosition(), GetQuaternion(), init->renderFlag);
+    CreateRenderObject(init->modelFile, GetPosition(), GetQuaternion(), (int)init->renderFlag);
 }
 
 // cGeneralMobile::~cGeneralMobile()  (OG 0x004bcea0, 0x30 bytes) — MI base dtor. Install cGeneralMobile's

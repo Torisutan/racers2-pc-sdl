@@ -380,7 +380,7 @@ void cSea::RenderGrid(cSeaGrid *g)
         }
         *idxWriteCursor = idxWriteCursor[-1];
         idxWriteCursor++;
-        unsigned short backLower = lower - 1;
+        unsigned short backLower = (unsigned short)(lower - 1);
         unsigned short backUpper = (unsigned short)(backLower + columns);
         for (i = 0; i < columns; i++) {
             *idxWriteCursor++ = backLower--;
@@ -388,7 +388,7 @@ void cSea::RenderGrid(cSeaGrid *g)
         }
         *idxWriteCursor = idxWriteCursor[-1];
         idxWriteCursor++;
-        upper = backUpper + 1;
+        upper = (unsigned short)(backUpper + 1);
         lower = (unsigned short)(upper + columns);
     }
     vertexCount += numVertices;

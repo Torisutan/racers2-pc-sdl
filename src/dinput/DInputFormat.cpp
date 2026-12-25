@@ -28,7 +28,7 @@ static DWORD EffectAxes[2] = { DIJOFS_X, DIJOFS_Y };   // 0x0054b0fc
 // ---- Button builder (OG FUN_004ecbe0, 0x004ecbe0, 400B; [inferred]) ----
 // The effect, its condition and the direction lie one behind the other in one static block. `coefficient` is the strength
 // on both sides of the centre, 0 to 1.
-DIEFFECT *BuildButtonFormat(int axes, float coefficient)
+DIEFFECT *BuildButtonFormat(unsigned int axes, float coefficient)
 {
     static BYTE memory[sizeof(DIEFFECT) + sizeof(DICONDITION) + 3 * sizeof(LONG)];
     static DIEFFECT *effect = (DIEFFECT *)memory;
@@ -67,7 +67,7 @@ DIEFFECT *BuildButtonFormat(int axes, float coefficient)
 // ---- POV builder (OG FUN_004eca50, 0x004eca50, 400B; [inferred]) ----
 // The effect, its condition and the direction lie one behind the other in one static block. `coefficient` is the strength
 // on both sides of the centre, 0 to 1.
-DIEFFECT *BuildPovFormat(int axes, float coefficient)
+DIEFFECT *BuildPovFormat(unsigned int axes, float coefficient)
 {
     static BYTE memory[sizeof(DIEFFECT) + sizeof(DICONDITION) + 3 * sizeof(LONG)];
     static DIEFFECT *effect = (DIEFFECT *)memory;
@@ -105,7 +105,7 @@ DIEFFECT *BuildPovFormat(int axes, float coefficient)
 
 // ---- Scaled builder (OG FUN_004ed030, 0x004ed030, 531B; [inferred]) ----
 // A periodic effect: `frequency` in Hz, held between 1 and 300, and `magnitude`, 0 to 1.
-DIEFFECT *BuildScaledFormat(int axes, float frequency, float magnitude)
+DIEFFECT *BuildScaledFormat(unsigned int axes, float frequency, float magnitude)
 {
     static BYTE memory[sizeof(DIEFFECT) + sizeof(DIPERIODIC) + 3 * sizeof(LONG)];
     static DIEFFECT *effect = (DIEFFECT *)memory;
@@ -141,14 +141,14 @@ DIEFFECT *BuildScaledFormat(int axes, float frequency, float magnitude)
     else if (frequency < 1.0f)
         frequency = 1.0f;
     float period = (1.0f / frequency) * 1000.0f;
-    periodic->dwPeriod = FloatToInt(period * 10000.0f);
-    periodic->dwMagnitude = FloatToInt(magnitude * 10000.0f);
+    periodic->dwPeriod = (unsigned int)FloatToInt(period * 10000.0f);
+    periodic->dwMagnitude = (unsigned int)FloatToInt(magnitude * 10000.0f);
     return effect;
 }
 
 // ---- Dual builder (OG FUN_004ed250, 0x004ed250, 717B; [inferred]) ----
 // The periodic effect above with an envelope; it lasts `seconds`, fades in over a fifth and out over a third of it.
-DIEFFECT *BuildDualFormat(int axes, float frequency, float magnitude, float seconds)
+DIEFFECT *BuildDualFormat(unsigned int axes, float frequency, float magnitude, float seconds)
 {
     static BYTE memory[sizeof(DIEFFECT) + sizeof(DIPERIODIC) + sizeof(DIENVELOPE) + 3 * sizeof(LONG)];
     static DIEFFECT *effect = (DIEFFECT *)memory;
@@ -191,18 +191,18 @@ DIEFFECT *BuildDualFormat(int axes, float frequency, float magnitude, float seco
     else if (frequency < 1.0f)
         frequency = 1.0f;
     float period = (1.0f / frequency) * 1000.0f;
-    periodic->dwPeriod = FloatToInt(period * 10000.0f);
-    periodic->dwMagnitude = FloatToInt(magnitude * 10000.0f);
+    periodic->dwPeriod = (unsigned int)FloatToInt(period * 10000.0f);
+    periodic->dwMagnitude = (unsigned int)FloatToInt(magnitude * 10000.0f);
     float duration = seconds * 1000000.0f;
-    effect->dwDuration = FloatToInt(duration);
-    envelope->dwAttackTime = FloatToInt(duration / 5.0f);
-    envelope->dwFadeTime = FloatToInt(duration / 3.0f);
+    effect->dwDuration = (unsigned int)FloatToInt(duration);
+    envelope->dwAttackTime = (unsigned int)FloatToInt(duration / 5.0f);
+    envelope->dwFadeTime = (unsigned int)FloatToInt(duration / 3.0f);
     return effect;
 }
 
 // ---- Axis builder (OG FUN_004ec820, 0x004ec820, 555B; [inferred]) ----
 // A constant force in the direction (x, y), each part between -0.99 and 0.99.
-DIEFFECT *BuildAxisFormat(int axes, float x, float y)
+DIEFFECT *BuildAxisFormat(unsigned int axes, float x, float y)
 {
     static BYTE memory[sizeof(DIEFFECT) + sizeof(DICONSTANTFORCE) + 3 * sizeof(LONG)];
     static DIEFFECT *effect = (DIEFFECT *)memory;
@@ -250,7 +250,7 @@ DIEFFECT *BuildAxisFormat(int axes, float x, float y)
 
 // ---- Rel builder (OG FUN_004ecd70, 0x004ecd70, 704B; [inferred]) ----
 // The constant force above as a push of a tenth of a second with an envelope.
-DIEFFECT *BuildRelFormat(int axes, float x, float y)
+DIEFFECT *BuildRelFormat(unsigned int axes, float x, float y)
 {
     static BYTE memory[sizeof(DIEFFECT) + sizeof(DICONSTANTFORCE) + sizeof(DIENVELOPE) + 3 * sizeof(LONG)];
     static DIEFFECT *effect = (DIEFFECT *)memory;
@@ -304,7 +304,7 @@ DIEFFECT *BuildRelFormat(int axes, float x, float y)
 }
 
 // Never written: retail returns 0 (folded into 0x00473140). [inferred]
-DIEFFECT *BuildCurveFormat(int /*axes*/, float /*frequency*/, float /*magnitude*/, float /*seconds*/)
+DIEFFECT *BuildCurveFormat(unsigned int /*axes*/, float /*frequency*/, float /*magnitude*/, float /*seconds*/)
 {
     return 0;
 }

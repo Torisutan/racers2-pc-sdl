@@ -43,7 +43,7 @@ cCommentaryStream::cCommentaryStream(const char *path, IDirectSound8 *device, in
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.cbSize = 0;
     format.nChannels = (WORD)channels;
-    format.nSamplesPerSec = frequency;
+    format.nSamplesPerSec = (unsigned int)frequency;
     format.wBitsPerSample = 16;
     format.nBlockAlign = (WORD)(channels * 2);
     format.nAvgBytesPerSec = format.nBlockAlign * format.nSamplesPerSec;
@@ -96,11 +96,11 @@ void cCommentaryStream::Update()
         DWORD dwBytes2;
         void *lpvPtr1;
         void *lpvPtr2;
-        if (m_buffer->Lock(gWritePosition, bytes, &lpvPtr1, &dwBytes1, &lpvPtr2, &dwBytes2, 0) == DS_OK) {
-            CopyBlock(lpvPtr1, m_samples, dwBytes1);
+        if (m_buffer->Lock(gWritePosition, (unsigned int)bytes, &lpvPtr1, &dwBytes1, &lpvPtr2, &dwBytes2, 0) == DS_OK) {
+            CopyBlock(lpvPtr1, m_samples, (int)dwBytes1);
             gWritePosition += dwBytes1;
             if (dwBytes2 != 0) {
-                CopyBlock(lpvPtr2, m_samples + dwBytes1, dwBytes2);
+                CopyBlock(lpvPtr2, m_samples + dwBytes1, (int)dwBytes2);
                 gWritePosition = dwBytes2;
             }
             m_buffer->Unlock(lpvPtr1, dwBytes1, lpvPtr2, dwBytes2);
@@ -117,10 +117,10 @@ void cCommentaryStream::Update()
         void *lpvPtr1;
         void *lpvPtr2;
         if (m_buffer->Lock(gWritePosition, sizeof(m_samples), &lpvPtr1, &dwBytes1, &lpvPtr2, &dwBytes2, 0) == DS_OK) {
-            CopyBlock(lpvPtr1, m_samples, dwBytes1);
+            CopyBlock(lpvPtr1, m_samples, (int)dwBytes1);
             gWritePosition += dwBytes1;
             if (dwBytes2 != 0) {
-                CopyBlock(lpvPtr2, m_samples + dwBytes1, dwBytes2);
+                CopyBlock(lpvPtr2, m_samples + dwBytes1, (int)dwBytes2);
                 gWritePosition = dwBytes2;
             }
             m_buffer->Unlock(lpvPtr1, dwBytes1, lpvPtr2, dwBytes2);
@@ -194,7 +194,7 @@ int StartAsyncRead(cPlatformFile *file, int /*offset*/, void *dest, DWORD size)
             read->m_active = 1;
             if (read->m_buffer == 0)      // always so: nothing sets it, see docs/BUGS.md
                 return -1;
-            read->m_bytesRead = PlatformReadFile(file, read->m_buffer, size);
+            read->m_bytesRead = (unsigned int)PlatformReadFile(file, read->m_buffer, (int)size);
             return i;
         }
     }
@@ -209,7 +209,7 @@ int WaitForAsyncRead(int index, DWORD *bytesRead)
         return 0;
     sAsyncRead *read = &gAsyncReads[index];
     if (read->m_dest != read->m_buffer)
-        CopyBlock(read->m_dest, read->m_buffer, read->m_bytesRead);
+        CopyBlock(read->m_dest, read->m_buffer, (int)read->m_bytesRead);
     *bytesRead = read->m_bytesRead;
     read->m_active = 0;
     return 1;
@@ -255,7 +255,7 @@ void cCommentaryStream::OpenDecoder()
     if (!WaitForAsyncRead(StartAsyncRead(m_file, m_filePosition, m_readBuffer, COMMENTARY_READ_SIZE), &bytes))
         return;
     m_filePosition += bytes;
-    ogg_sync_wrote(&m_syncState, bytes);
+    ogg_sync_wrote(&m_syncState, (long)bytes);
 
     if (ogg_sync_pageout(&m_syncState, &m_page) != 1) {
         if (bytes < COMMENTARY_READ_SIZE)
@@ -299,7 +299,7 @@ void cCommentaryStream::OpenDecoder()
         m_filePosition += bytes;
         if (bytes == 0 && i < 2)
             exit(1);
-        ogg_sync_wrote(&m_syncState, bytes);
+        ogg_sync_wrote(&m_syncState, (long)bytes);
     }
 
     m_convSize = 4096 / m_info.channels;
@@ -434,12 +434,12 @@ int cCommentaryStream::Decode(char *dest, int size)
             int index = 0;
             while (FindFinishedAsyncRead(&index) == 1) {
                 sAsyncRead *read = GetAsyncRead(index);
-                int bytes = read->m_bytesRead;
+                int bytes = (int)read->m_bytesRead;
                 if (bytes == 0) {
                     eos = 1;
                 } else {
                     m_readBuffer = ogg_sync_buffer(&m_syncState, COMMENTARY_READ_SIZE);
-                    CopyBlock(m_readBuffer, read->m_buffer, read->m_bytesRead);
+                    CopyBlock(m_readBuffer, read->m_buffer, (int)read->m_bytesRead);
                     ogg_sync_wrote(&m_syncState, bytes);
                 }
             }
@@ -467,7 +467,7 @@ void cCommentaryStream::CreatePlaybackBuffer(IDirectSound8 *device, int frequenc
     format.wFormatTag = WAVE_FORMAT_PCM;
     format.cbSize = 0;
     format.nChannels = (WORD)channels;
-    format.nSamplesPerSec = frequency;
+    format.nSamplesPerSec = (unsigned int)frequency;
     format.wBitsPerSample = 16;
     format.nBlockAlign = (WORD)(channels * 2);
     format.nAvgBytesPerSec = format.nBlockAlign * format.nSamplesPerSec;

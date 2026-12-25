@@ -195,7 +195,7 @@ void cSandyBonusGame::MakeThePassengerStandUpAgain()
     int stood = 1;
     if (node->IsMobile(0) == 0)
         stood = 0;
-    node->m_immobile = stood & 1;
+    node->m_immobile = (unsigned int)stood & 1;
     cCollisionSystem::EnableCollisions(passenger->m_collObj);
     cAnimMaster *anim = passenger->m_animMaster;
     anim->InitAnimIntoSlot("IDLE_LOOP", 0);

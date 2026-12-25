@@ -122,8 +122,8 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
     GetDevice()->SetIndices((IDirect3DIndexBuffer8 *)field_c7ee8->GetHardwareBuffer(), 0);
     PrepareMovieTexture(-1);
     for (i = 0; i < 8; i++) {
-        SetTextureStageState(i, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-        SetTextureStageState(i, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+        SetTextureStageState((unsigned int)i, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+        SetTextureStageState((unsigned int)i, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
     }
     const Vector *eye = gCurrentCamera->GetPosition();
     SetupLights(eye, 1000.0f, 0, activeLights);
@@ -139,7 +139,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
     s_terrainScale.Set(terrain->m_scale.x, terrain->m_scale.y, terrain->m_scale.z, 0.0f);
     int width = terrain->m_gridSpanX;
     int depth = terrain->m_gridSpanZ;
-    s_terrainUvScale.Set(1.0f / (width - 1), 1.0f / (depth - 1), 0.0f, 0.0f);
+    s_terrainUvScale.Set(1.0f / ((float)(width - 1)), 1.0f / ((float)(depth - 1)), 0.0f, 0.0f);
     s_terrainUvScale.x *= terrain->m_textureArea.x1 - terrain->m_textureArea.x0;
     s_terrainUvScale.y *= terrain->m_textureArea.y1 - terrain->m_textureArea.y0;
     s_normalScale.Set(1.0f / 127.0f, 1.0f / 127.0f, 1.0f / 127.0f, 0.0f);
@@ -231,7 +231,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                     sGridInfo **end = &batch[count];
                     if (field_c7ee8->Open(0, numIndices, 1) == 1) {
                         BindTextureHandle(0, stageTexPool[textures[batch[0]->terrainLayers[0]] + 1]);
-                        if (terrainVB0->Lock(0, batchVertices * sizeof(sTerrainVertex), &data, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK) == 0) {
+                        if (terrainVB0->Lock(0, (size_t)batchVertices * sizeof(sTerrainVertex), &data, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK) == 0) {
                             vertex = (sTerrainVertex *)data;
                             for (sGridInfo **g = batch; g < end; g++) {
                                 sGridInfo *info = *g;
@@ -246,12 +246,12 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                         if (primitives > 0) {
                             if (UsingHardwareTransformation() == 1) {
                                 SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
-                                GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, vertices, 0, primitives);
+                                GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                 SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
                                 for (int layer = 1; layer < numLayers; layer++) {
                                     int shift = layer * 4;
                                     BindTextureHandle(0, stageTexPool[textures[batch[0]->terrainLayers[layer]] + 1]);
-                                    if (terrainVB0->Lock(0, batchVertices * sizeof(sTerrainVertex), &data, D3DLOCK_NOSYSLOCK) == 0) {
+                                    if (terrainVB0->Lock(0, (size_t)batchVertices * sizeof(sTerrainVertex), &data, D3DLOCK_NOSYSLOCK) == 0) {
                                         vertex = (sTerrainVertex *)data;
                                         for (sGridInfo **g = batch; g < end; g++) {
                                             sMapGrid *mip = &(*g)->mip[(*g)->mipLevel];
@@ -261,19 +261,19 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                                 SetLayerColour(vertex, point, shift);
                                         }
                                         terrainVB0->Unlock();
-                                        GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, vertices, 0, primitives);
+                                        GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                     }
                                 }
                             } else {
-                                GetDevice()->ProcessVertices(0, 0, vertices, terrainVB1, 0);
+                                GetDevice()->ProcessVertices(0, 0, (unsigned int)vertices, terrainVB1, 0);
                                 SetStreamSource(terrainVB1, sizeof(sTerrainScreenVertex), 0x144);
                                 SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO);
-                                GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, vertices, 0, primitives);
+                                GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                 SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
                                 for (int layer = 1; layer < numLayers; layer++) {
                                     int shift = layer * 4;
                                     BindTextureHandle(0, stageTexPool[textures[batch[0]->terrainLayers[layer]] + 1]);
-                                    if (terrainVB1->Lock(0, batchVertices * sizeof(sTerrainScreenVertex), &data, D3DLOCK_NOSYSLOCK) == 0) {
+                                    if (terrainVB1->Lock(0, (size_t)batchVertices * sizeof(sTerrainScreenVertex), &data, D3DLOCK_NOSYSLOCK) == 0) {
                                         sTerrainScreenVertex *out = (sTerrainScreenVertex *)data;
                                         for (sGridInfo **g = batch; g < end; g++) {
                                             sMapGrid *mip = &(*g)->mip[(*g)->mipLevel];
@@ -283,7 +283,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                                 SetLayerAlpha(out, point, shift);
                                         }
                                         terrainVB1->Unlock();
-                                        GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, vertices, 0, primitives);
+                                        GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                     }
                                 }
                                 SetStreamSource(terrainVB0, sizeof(sTerrainVertex), 0x152);
@@ -295,7 +295,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                 SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
                                 BindTextureHandle(0, stageTexPool[0]);
                                 SetZBufferBias(2);
-                                GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, vertices, 0, primitives);
+                                GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                 SetZBufferBias(0);
                                 RemoveMaterialColourOverride();
                                 ApplyMaterial(field_c7ed8);

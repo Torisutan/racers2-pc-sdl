@@ -39,7 +39,7 @@ struct cBaseTexture {
     cBaseTexture() { m_inUse = 0; m_delayedLoad = 0; m_bits2 = 0; m_hash = 0; }
     // For the textures that change by themselves. Copy 0x004be2f0, called by InitialiseGeneric 0x004be0a0; expanded in the
     // renderer's constructor (0x004abc67).
-    cBaseTexture(int bits) { m_inUse = 0; m_delayedLoad = 0; m_bits2 = bits & 0xf; m_hash = 0; }
+    cBaseTexture(int bits) { m_inUse = 0; m_delayedLoad = 0; m_bits2 = (unsigned int)bits & 0xf; m_hash = 0; }
 
     static int ComputeHash(const char *name);          // 0x004bffb0  sum of name bytes & 0xff
 };
@@ -69,9 +69,9 @@ struct cTexture : cBaseTexture {
     int Load();                                       // PC 0x004bfd70
     void Update() {}                                  // PAL 0x00210b30
     virtual int UsesDefaultSkyBox() { return m_defaultSkyBox; }            // PC 0x004abe80
-    void SetTextureInUse(char inUse) { m_texInUse = inUse & 1; }               // [inferred]
-    void SetMipLevels(int levels) { m_mipLevels = levels & 0x7f; }                // [inferred]
-    void SetDefaultSkyBox(char isDefault) { m_defaultSkyBox = isDefault & 1; } // [inferred]
+    void SetTextureInUse(char inUse) { m_texInUse = (unsigned int)inUse & 1; }               // [inferred]
+    void SetMipLevels(int levels) { m_mipLevels = (unsigned int)levels & 0x7f; }                // [inferred]
+    void SetDefaultSkyBox(char isDefault) { m_defaultSkyBox = (unsigned int)isDefault & 1; } // [inferred]
     // Fill this texture record. LR2.MAP: Initialise(const char*,eMapType,int).
     void Initialise(const char *name, eMapType type, int inUse);           // 0x004bfce0
     void Remove();                                                         // 0x004c0050

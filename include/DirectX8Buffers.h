@@ -150,7 +150,7 @@ struct cPS2PrimitiveBuffer : cPrimitiveBuffer {
     // 0x004ab9c0; PS2 0x227420 stores this one-bit flag.
     virtual void SetModifiable(int value)
     {
-        m_modifiable = value;
+        m_modifiable = (unsigned int)value;
     }
     virtual void SetDirectAccess(int);
     virtual void Optimise() {}   // still pure in the original; nothing calls it

@@ -158,10 +158,10 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                                     if (!point->topFlag) {
                                         *index++ = near0;
                                         *index++ = far0;
-                                        *index++ = near0 + 1;
+                                        *index++ = (unsigned short)(near0 + 1);
                                         *index++ = far0;
-                                        *index++ = far0 + 1;
-                                        *index++ = near0 + 1;
+                                        *index++ = (unsigned short)(far0 + 1);
+                                        *index++ = (unsigned short)(near0 + 1);
                                     }
                                     near0++;
                                     far0++;

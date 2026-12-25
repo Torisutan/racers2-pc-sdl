@@ -1031,7 +1031,7 @@ void cTextString::Update(float dt)
         if (0 < specialCount) {
             for (k = 0; k < specialCount; k++) {
                 if (specialIdx[k] == charCursor)
-                    specialIdx[k] = specialIdx[k] - 1;
+                    specialIdx[k] = (unsigned char)(specialIdx[k] - 1);
             }
         }
         text[charCursor] = 0;

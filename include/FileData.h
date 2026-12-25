@@ -36,13 +36,13 @@ struct cFileReader {
     uint8_t Byte()
     {
         const unsigned char *p = Take(1);
-        return p ? p[0] : 0;
+        return (uint8_t)(p ? p[0] : 0);
     }
     int8_t   SignedByte() { return (int8_t)Byte(); }
     uint16_t Word()
     {
         const unsigned char *p = Take(2);
-        return p ? (uint16_t)(p[0] | p[1] << 8) : 0;
+        return (uint16_t)(p ? p[0] | p[1] << 8 : 0);
     }
     int16_t  Short() { return (int16_t)Word(); }
     uint32_t Unsigned()

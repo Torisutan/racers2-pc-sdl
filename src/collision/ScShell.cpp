@@ -159,7 +159,7 @@ void cCollisionObject::Update(const Vector &pos, const Matrix &mat, const int &g
     if (m_numChildren != 0) {
         int i = 0;
         while (i < m_numChildren) {
-            m_children[i]->Update(*dst, *m_shell->m_childs.GetPhysics(m_children[i]->m_childIndex), group);
+            m_children[i]->Update(*dst, *m_shell->m_childs.GetPhysics((int)m_children[i]->m_childIndex), group);
             i++;
         }
     }

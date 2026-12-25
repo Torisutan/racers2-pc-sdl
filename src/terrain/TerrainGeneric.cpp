@@ -141,8 +141,8 @@ cTerrain2::cTerrain2(sInitTerrain2 &init)
     dataDir = init.dataDir;
     m_shade = init.shade;
     m_shade.f00 = m_shade.f18 != 0.0f;
-    m_useTemporaryName = init.useTemporaryName;
-    m_useTemporaryHoles = init.useTemporaryHoles;
+    m_useTemporaryName = (int)init.useTemporaryName;
+    m_useTemporaryHoles = (int)init.useTemporaryHoles;
     for (int i = 0; i < 16; i++)
         m_surfaceIds[i] = init.surfaceIds[i];
 }
@@ -196,10 +196,10 @@ void InterpolateHMapPoints(sHMapPoint *out, sHMapPoint **points, int *weights, i
     out->normal[0] = (signed char)(n0 / total);
     out->normal[1] = (signed char)(n1 / total);
     out->normal[2] = (signed char)(n2 / total);
-    out->weight0 = w0 / total & 0xf;
-    out->weight1 = w1 / total & 0xf;
-    out->weight2 = w2 / total & 0xf;
-    out->weight3 = w3 / total & 0xf;
+    out->weight0 = (unsigned int)(w0 / total) & 0xf;
+    out->weight1 = (unsigned int)(w1 / total) & 0xf;
+    out->weight2 = (unsigned int)(w2 / total) & 0xf;
+    out->weight3 = (unsigned int)(w3 / total) & 0xf;
     out->topFlag = points[centre]->topFlag;
 }
 
@@ -1506,10 +1506,10 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
                         break;
                     unsigned char *weight = &weights[layer][z * m_dimX + x];
                     switch (i) {
-                    case 0: point->weight0 = *weight & 0xf; break;
-                    case 1: point->weight1 = *weight & 0xf; break;
-                    case 2: point->weight2 = *weight & 0xf; break;
-                    case 3: point->weight3 = *weight & 0xf; break;
+                    case 0: point->weight0 = (unsigned int)(*weight) & 0xf; break;
+                    case 1: point->weight1 = (unsigned int)(*weight) & 0xf; break;
+                    case 2: point->weight2 = (unsigned int)(*weight) & 0xf; break;
+                    case 3: point->weight3 = (unsigned int)(*weight) & 0xf; break;
                     }
                 }
                 point++;

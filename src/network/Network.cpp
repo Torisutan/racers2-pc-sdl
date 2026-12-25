@@ -271,7 +271,7 @@ void cNetworkManager::SetPlayerGameID(unsigned long dpnid, int gameId)
 // cNetworkManager::GetLocalDpnid() [inferred]  (OG 0x004b27e0, 4 bytes)
 unsigned long cNetworkManager::GetLocalDpnid()
 {
-    return localPlayerIndex;
+    return (unsigned int)localPlayerIndex;
 }
 
 // The DirectPlay application GUID {69E5D608-7FA4-11D2-90DC-00409503B8D0}, .rdata just before the vtable
@@ -314,7 +314,7 @@ int cNetworkManager::CreateSession(unsigned char *name)
     fmemclear(&desc, sizeof(desc));
     desc.dwSize = sizeof(desc);
     desc.guidApplication = g_guidApp;
-    desc.dwMaxPlayers = m_maxPlayers;
+    desc.dwMaxPlayers = (unsigned int)m_maxPlayers;
     MultiByteToWideChar(CP_ACP, 0, (char *)name, -1, session, 0x1ff);
     desc.pwszSessionName = session;
     if (m_pPeer->Host(&desc, &m_pDeviceAddress, 1, NULL, NULL, NULL, 0) != 0)
@@ -537,7 +537,7 @@ int cNetworkManager::EnumerateServiceProviders()
 // and copy each GUID (inlined fmemcpy, 0x004b1e58) + narrowed name into the device table. Network.md s1.
 int cNetworkManager::EnumerateDevices(int provider)
 {
-    DWORD size = m_maxDevices * sizeof(DPN_SERVICE_PROVIDER_INFO);
+    DWORD size = (size_t)m_maxDevices * sizeof(DPN_SERVICE_PROVIDER_INFO);
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
     DPN_SERVICE_PROVIDER_INFO *buf = (DPN_SERVICE_PROVIDER_INFO *)ms->GetMemory(size, "Temporary network devices");
     DWORD count;
@@ -545,7 +545,7 @@ int cNetworkManager::EnumerateDevices(int provider)
         cMemorySystem::GetMemorySys()->FreeMemory(buf);
         return 0;
     }
-    m_numDevices = count;
+    m_numDevices = (int)count;
     for (int i = 0; i < m_numDevices; i++) {
         fmemcpy(&m_devices[i].guid, &buf[i].guid, sizeof(GUID));
         WideCharToMultiByte(CP_ACP, 0, buf[i].pwszName, -1, m_devices[i].name, sizeof(m_devices[i].name) - 1, NULL, NULL);
@@ -618,8 +618,8 @@ int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
     count = (m_numSessions < count) ? m_numSessions : count;
     for (int i = 0; i < count; i++) {
         strcpy(out[i].name, m_sessions[i].name);
-        out[i].maxPlayers = m_sessions[i].appDesc.dwMaxPlayers;
-        out[i].currentPlayers = m_sessions[i].appDesc.dwCurrentPlayers;
+        out[i].maxPlayers = (int)m_sessions[i].appDesc.dwMaxPlayers;
+        out[i].currentPlayers = (int)m_sessions[i].appDesc.dwCurrentPlayers;
         out[i].reserved88 = 0;
     }
     m_sessionsLock = 0;
@@ -632,9 +632,9 @@ void cNetworkManager::GetStatistics(sNetworkStatistics &stats)
 {
     DWORD numMsgs = 0;
     DWORD numBytes = 0;
-    m_pPeer->GetSendQueueInfo(localPlayerIndex, &numMsgs, &numBytes, 0);
-    stats.sendQueueMessages = numMsgs;
-    stats.sendQueueBytes = numBytes;
+    m_pPeer->GetSendQueueInfo((unsigned int)localPlayerIndex, &numMsgs, &numBytes, 0);
+    stats.sendQueueMessages = (int)numMsgs;
+    stats.sendQueueBytes = (int)numBytes;
     stats.receiveQueueMessages = m_incoming.count;
     stats.receiveQueueBytes = m_incoming.bytesUsed - m_incoming.bytesHeld;
 }
@@ -672,13 +672,13 @@ int cNetworkManager::Initialise(sNetworkConfiguration &config, void (*handler)(v
     m_maxProviders = config.maxProviders;
     m_messageHandler = handler;
     ms = cMemorySystem::GetMemorySys();
-    playerTable = (cNetPlayerRecord *)ms->GetMemoryHigh(m_maxPlayers * sizeof(cNetPlayerRecord), "Network players");
+    playerTable = (cNetPlayerRecord *)ms->GetMemoryHigh((size_t)m_maxPlayers * sizeof(cNetPlayerRecord), "Network players");
     ms = cMemorySystem::GetMemorySys();
-    m_sessions = (cNetSessionRecord *)ms->GetMemoryHigh(m_maxSessions * sizeof(cNetSessionRecord), "Network sessions");
+    m_sessions = (cNetSessionRecord *)ms->GetMemoryHigh((size_t)m_maxSessions * sizeof(cNetSessionRecord), "Network sessions");
     ms = cMemorySystem::GetMemorySys();
-    m_devices = (cNetDeviceRecord *)ms->GetMemoryHigh(m_maxDevices * sizeof(cNetDeviceRecord), "Network devices");
+    m_devices = (cNetDeviceRecord *)ms->GetMemoryHigh((size_t)m_maxDevices * sizeof(cNetDeviceRecord), "Network devices");
     ms = cMemorySystem::GetMemorySys();
-    m_providers = (cNetProviderRecord *)ms->GetMemoryHigh(m_maxProviders * sizeof(cNetProviderRecord), "Network service providers");
+    m_providers = (cNetProviderRecord *)ms->GetMemoryHigh((size_t)m_maxProviders * sizeof(cNetProviderRecord), "Network service providers");
     pendingTable.Initialise(config.numPackets, config.maxPacketSize, config.typicalPacketSize);
     m_incoming.Initialise(config.incomingBytes);
     msgTable.Initialise(config.numMessageStatuses);

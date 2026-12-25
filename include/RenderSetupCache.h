@@ -20,16 +20,16 @@ enum eStateCommandType {
 // One DX8 state command as stored in the static tables (0x10 bytes). [names inferred]
 struct sStateCmd {
     int type;    // +0x00 0 = render state, 1 = texture-stage state
-    int state;   // +0x04 D3DRS_* / D3DTSS_*
-    int value;   // +0x08
-    int stage;   // +0x0c texture stage (type 1 only)
+    unsigned int state;   // +0x04 D3DRS_* / D3DTSS_*
+    unsigned int value;   // +0x08
+    unsigned int stage;   // +0x0c texture stage (type 1 only)
     // PC 0x4abea0 inlines the default constructor into sStateNode.
     sStateCmd() : type(7) {}
     // PC 0x4e4e60/80 return this in EAX. Their use in guarded local static
     // arrays, with compiler cleanup callbacks, establishes constructor roles.
-    sStateCmd(int s, int v) : type(0), state(s), value(v) {}
-    sStateCmd(int s, int v, int st) : type(1), state(s), value(v), stage(st) {}
-    sStateCmd(eStateCommandType t, int s) : type(t), state(s) {}
+    sStateCmd(unsigned int s, unsigned int v) : type(0), state(s), value(v) {}
+    sStateCmd(unsigned int s, unsigned int v, unsigned int st) : type(1), state(s), value(v), stage(st) {}
+    sStateCmd(eStateCommandType t, unsigned int s) : type(t), state(s) {}
     // PC 0x4e5eb0 inlines four ordered field copies (default assignment
     // instead emits a separate source-pointer move with this nontrivial type).
     sStateCmd &operator=(const sStateCmd &other) {
@@ -40,8 +40,8 @@ struct sStateCmd {
         return *this;
     }
     // [inferred] Inline reads: sRenderSetupStage::Apply 0x004e2160 loads the state before it works out the value.
-    int GetState() const { return state; }
-    int GetValue() const { return value; }
+    unsigned int GetState() const { return state; }
+    unsigned int GetValue() const { return value; }
     ~sStateCmd() {} // Local-static array callbacks (e.g. 0x4e4fc0) are empty.
 };
 
@@ -67,7 +67,7 @@ struct sRenderSetupStage {
     }
     int  Apply(cTextureBlends &blends);                                  // 0x004e2160 [inferred]
     void Push(sStateNode *node);                                         // 0x004e5ea0
-    void AddStageState(sStateNode *node, int stage, int state, int value); // 0x004e5e70
+    void AddStageState(sStateNode *node, unsigned int stage, unsigned int state, unsigned int value); // 0x004e5e70
     // PC 0x4e2850 has both inline copies and calls to 0x4e4ea0.
     void SetDecl(int val, int idx) {
         m_decl[idx] = val;
@@ -121,10 +121,10 @@ struct cRenderSetupCache {
     void Initialise(); // PC 0x004e1960 [inferred]
     int AreMapOperationsAvailable(int mapType); // PC 0x004e1dd0 [inferred]
     unsigned int RemoveHighestPriorityMap(unsigned int mapTypes); // PC 0x004e1c30 [inferred]
-    void SetAlias(int original, int replacement); // PC 0x004e6360 [inferred], reuse accepted setup slot
+    void SetAlias(unsigned int original, unsigned int replacement); // PC 0x004e6360 [inferred], reuse accepted setup slot
     int  ApplyStage(cTextureBlends &blends, int stage);                      // 0x004e1e20 [inferred]
-    sRenderSetup *Lookup(int mapTypes);                                       // 0x004e24c0
-    sRenderSetup *Alloc(int mapTypes);                                        // 0x004e27c0
+    sRenderSetup *Lookup(unsigned int mapTypes);                                       // 0x004e24c0
+    sRenderSetup *Alloc(unsigned int mapTypes);                                        // 0x004e27c0
     void AttachTable(sRenderSetup *s, int stage, sStateCmd *tbl, int n);      // 0x004e5eb0
     int  Submit(sRenderSetup *s, cRenderGroup *rg, int flag);                 // 0x004e5f30
     int  BuildRenderSetup(cRenderGroup *rg, int param_3);                     // 0x004e2850

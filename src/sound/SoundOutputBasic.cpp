@@ -45,7 +45,7 @@ void cSoundOutputBasic::Initialise(HWND window)
     format.nChannels = 1;
     format.nSamplesPerSec = 22100;
     format.wBitsPerSample = 16;
-    format.nBlockAlign = format.nChannels * format.wBitsPerSample / 8;
+    format.nBlockAlign = (unsigned short)(format.nChannels * format.wBitsPerSample / 8);
     format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
     format.cbSize = 0;
     if (m_primaryBuffer->SetFormat(&format) != DS_OK)
@@ -74,11 +74,11 @@ void cSoundOutputBasic::Release()
 IDirectSoundBuffer *cSoundOutputBasic::CreateBuffer(const void *wave, unsigned int /*flags*/)
 {
     void *block1 = 0;
-    int size1 = 0;
-    int written1 = 0;
+    DWORD size1 = 0;
+    DWORD written1 = 0;
     void *block2 = 0;
-    int size2 = 0;
-    int written2 = 0;
+    DWORD size2 = 0;
+    DWORD written2 = 0;
     WAVEFORMATEX *header = 0;
     unsigned char *data = 0;
     int size = 0;
@@ -94,27 +94,27 @@ IDirectSoundBuffer *cSoundOutputBasic::CreateBuffer(const void *wave, unsigned i
     memset(&desc, 0, sizeof(desc));
     desc.dwSize = sizeof(desc);
     desc.dwFlags = DSBCAPS_CTRLFREQUENCY | DSBCAPS_CTRLPAN | DSBCAPS_CTRLVOLUME;
-    desc.dwBufferBytes = size;
+    desc.dwBufferBytes = (unsigned int)size;
     desc.lpwfxFormat = header;
     if (m_device->CreateSoundBuffer(&desc, &buffer, 0) != DS_OK)
         return 0;
-    if (buffer->Lock(0, size, &block1, (DWORD *)&size1, &block2, (DWORD *)&size2, DSBLOCK_ENTIREBUFFER) != DS_OK) {
+    if (buffer->Lock(0, (unsigned int)size, &block1, &size1, &block2, &size2, DSBLOCK_ENTIREBUFFER) != DS_OK) {
         buffer->Release();
         return 0;
     }
-    if (size1 > size)
-        size1 = size;
-    if (block1 && size1 > 0) {
-        DSCopyWaveData(block1, data, size1, encoding);
-        size -= size1;
+    if ((int)size1 > size)
+        size1 = (DWORD)size;
+    if (block1 && (int)size1 > 0) {
+        DSCopyWaveData(block1, data, (int)size1, encoding);
+        size -= (int)size1;
         data += size1;
         written1 = size1;
     }
-    if (size2 > size)
-        size2 = size;
-    if (block2 && size2 > 0) {
-        DSCopyWaveData(block2, data, size2, encoding);
-        size -= size2;
+    if ((int)size2 > size)
+        size2 = (DWORD)size;
+    if (block2 && (int)size2 > 0) {
+        DSCopyWaveData(block2, data, (int)size2, encoding);
+        size -= (int)size2;
         data += size2;
         written2 = size2;
     }
@@ -200,7 +200,7 @@ int cSoundOutputBasic::IsPlaying(IDirectSoundBuffer *buffer)
         return 0;
     if (buffer->GetStatus(&status) != DS_OK)
         return 0;
-    return status & DSBSTATUS_PLAYING;
+    return (int)(status & DSBSTATUS_PLAYING);
 }
 
 // OG 0x004f0f50
@@ -215,7 +215,7 @@ int cSoundOutputBasic::SetFrequency(IDirectSoundBuffer *buffer, int frequency)
     else if (frequency > DSBFREQUENCY_MAX)
         frequency = DSBFREQUENCY_MAX;
     if (buffer->GetFrequency(&current) != DS_OK || current != frequency) {
-        if (buffer->SetFrequency(frequency) != DS_OK)
+        if (buffer->SetFrequency((unsigned int)frequency) != DS_OK)
             result = 0;
     }
     return result;
