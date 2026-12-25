@@ -7,6 +7,7 @@
 // Backend for this TU is not yet pinned by a strcpy/loop discriminator; the leaf wrappers here
 // are backend-insensitive (no loops / inlined CRT). See status.json.
 
+#include "TextCase.h"
 #include "FMemcpy.h"   // fmemcpy -- the block copy
 #include "File.h"
 #include "FileData.h"
@@ -112,7 +113,7 @@ int cFile::OpenFileForReading(const char *name)
     const char *fname = name;
 
     if (gGtcRedirectEnabled) {
-        if (cApplication::GetApp()->IsEditor() == 0 && stricmp("GameData.dat", name) == 0) {
+        if (cApplication::GetApp()->IsEditor() == 0 && CompareIgnoringCase("GameData.dat", name) == 0) {
             isArchive = 1;
             fname = "GameData.gtc";
             gGtcRedirectEnabled = 0;

@@ -1,6 +1,7 @@
 // Terrain drawing of the PC renderer (file name [inferred]). Its .obj is 0x004ea530..0x004ec3c1: opened by its start-up
 // code after AVIVideoFile.cpp, closed by the start-up code of DInputMouse.cpp at 0x004ec3d0. In between lie the terrain
 // functions of the renderer.
+#include "MinMax.h"
 #include "FloatBits.h"
 #include "Textures.h"
 #include "PS2Renderer.h"
@@ -188,7 +189,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                 if (level <= 0)
                     break;
             }
-            grid->mipLevel = __min((signed char)((char)bias + (char)level), grid->kind);
+            grid->mipLevel = Smaller((signed char)((char)bias + (char)level), grid->kind);
             numDrawn++;
         } else {
             grid->mipLevel = -1;

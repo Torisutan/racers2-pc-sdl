@@ -5,6 +5,7 @@
 // PC cluster (Ghidra): gpTimer FUN_004b2960, ctor FUN_004b29b0, StartTiming FUN_004b2b90,
 //   StopTiming FUN_004b2bc0, ReadTSC FUN_004b2c00 (rdtsc helper), GetTimeInMicroSeconds ...
 
+#include <stdint.h>
 #include "Timing.h"   // cMDTimer (this TU is its owner)
 #include "MathsConstants.h"
 #include "PlatformTime.h"
@@ -47,7 +48,7 @@ cMDTimer::cMDTimer()
 // cMDTimer::GetVFrame  (OG FUN_004b2b50, 0x004b2b50, 5 bytes) -- vtable slot 6.
 // `xor eax,eax / xor edx,edx / ret`: a 64-bit zero. VFrame is the PS2 video-frame counter (the oracle
 // lists GetVFrame at 8 bytes in Timing.cpp); the PC build stubs it out rather than dropping the slot.
-__int64 cMDTimer::GetVFrame()
+int64_t cMDTimer::GetVFrame()
 {
     return 0;
 }
@@ -70,7 +71,7 @@ int cMDTimer::GetCPURating()
 }
 
 // ReadTSC  (OG FUN_004b2c00, 0x004b2c00, 0x23 bytes)  [name inferred: PC-only rdtsc reader]
-unsigned __int64 ReadTSC()
+uint64_t ReadTSC()
 {
     return PlatformTicks();
 }
@@ -86,7 +87,7 @@ void cMDTimer::StartTiming()
 // Latch the current TSC into the baseline fields at this+0x60 and this+0x68.
 void cMDTimer::ResetTimers()
 {
-    unsigned __int64 t = ReadTSC();
+    uint64_t t = ReadTSC();
     m_lastTsc = t;
     m_resetTsc = m_lastTsc;
 }
@@ -96,10 +97,10 @@ void cMDTimer::ResetTimers()
 // remainder converted to microseconds (remainder * 1000000 / frequency). Two out-pointers receive them.
 int cMDTimer::GetTimeInMicroSeconds(unsigned int *pSec, unsigned int *pUsec)
 {
-    __int64 ticks = ReadTSC() - m_resetTsc;
-    __int64 secs = ticks / m_frequency;
-    __int64 rem = ticks - secs * m_frequency;
-    __int64 usec = (rem * 1000000) / m_frequency;
+    int64_t ticks = ReadTSC() - m_resetTsc;
+    int64_t secs = ticks / m_frequency;
+    int64_t rem = ticks - secs * m_frequency;
+    int64_t usec = (rem * 1000000) / m_frequency;
     *pSec = (unsigned int)secs;
     *pUsec = (unsigned int)usec;
     return (int)usec;
@@ -108,17 +109,17 @@ int cMDTimer::GetTimeInMicroSeconds(unsigned int *pSec, unsigned int *pUsec)
 // cMDTimer::GetRelativeTimeInMicroSeconds  (OG FUN_004b2cc0, 0x004b2cc0, 0x41 bytes)  [name inferred]
 // Microseconds since the last call: (rdtsc - baseline@+0x68) * 1e6 / frequency@+0x58, then re-baseline.
 // PC-specific (rdtsc); NOT the PS2 cMDTimer::GetTimeInMicroSeconds (EE-timer/frame-rate, different).
-__int64 cMDTimer::GetRelativeTimeInMicroSeconds()
+int64_t cMDTimer::GetRelativeTimeInMicroSeconds()
 {
-    __int64 now = ReadTSC();
-    __int64 us = ((now - (__int64)m_lastTsc) * 1000000) / m_frequency;
+    int64_t now = ReadTSC();
+    int64_t us = ((now - (int64_t)m_lastTsc) * 1000000) / m_frequency;
     m_lastTsc = now;
     return us;
 }
 
 // cMDTimer::StopTiming  (OG FUN_004b2bc0, 0x004b2bc0, 0x35 bytes)
 // Pop the nesting-timer stack and return the elapsed ticks, 64-bit.
-unsigned __int64 cMDTimer::StopTiming()
+uint64_t cMDTimer::StopTiming()
 {
     return ReadTSC() - m_stack[--m_depth];
 }

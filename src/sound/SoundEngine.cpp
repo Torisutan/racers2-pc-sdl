@@ -5,6 +5,7 @@
 // allocate the 0x2a624-byte sound object (FUN_004a4190), construct it (FUN_004af380 with FUN_0043dcd0's
 // arg), then register a one-shot atexit teardown (thunk 0x4af2e0). Backend base.
 
+#include "TextCase.h"
 #include "SoundInterface.h"   // cSoundInterface spine (this TU defines the static GetSoundSystem getter)
 #include "SoundEngine.h"      // the concrete sound system and its streaming music player
 #include "MemorySystem.h"
@@ -772,7 +773,7 @@ void cPS2SoundInterface::MakeSampleName(sFileName *result, const sFileName *file
     }
     if (extension)
         strcpy(extension, "aif");
-    _strlwr(result->name);
+    ConvertToLowerCase(result->name);
 }
 
 // OG 0x004b0a20

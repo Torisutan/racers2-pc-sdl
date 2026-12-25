@@ -323,7 +323,7 @@ int cTerrain2::GetSupportPoint(const Vector &pos, Vector &support, Vector &norma
 // (inlined on PS2). Used by the surface-property table search (FUN_004c4f70).
 // NEAR-MATCH FLOOR 68%/CF-100: whole-fn register-COLORING (OG key->ecx/count->esi/temp->di vs
 // ours key->esi/count->edi/temp->cx) — the documented search-loop coloring floor, invariant. No golden.
-extern "C" int __stdcall TerrainMatchKey(short *key, short *cand, int *outLen)
+extern "C" int TerrainMatchKey(short *key, short *cand, int *outLen)
 {
     int n = 0;
     while (true) {

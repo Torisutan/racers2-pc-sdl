@@ -98,7 +98,7 @@ int sRenderSetupStage::Apply(cTextureBlends &blends)
 // FUN_004e2490 -- force D3DTSS_MIPFILTER (0x12) to 1 (D3DTEXF_POINT) on every texture-stage command of a
 // stage's list. __fastcall(stage in ecx, used once then ecx reused for the hoisted const 1); RET 0.
 // [name kept: label-neutral placeholder; behaviour per the DX8 state numbers]
-void __fastcall PassForceState12(sRenderSetupStage *stage)
+void PassForceState12(sRenderSetupStage *stage)
 {
     for (sStateNode *n = stage->m_cmds; n != 0; n = n->next)
         if (n->cmd.type == 1 && n->cmd.state == 0x12)

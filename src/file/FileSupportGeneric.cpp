@@ -32,7 +32,7 @@
 // strcat inlined as an intrinsic (strlen dst + strlen src + rep movs), as the OG does.
 
 // Defined below; forward-declared for cFileCat::FileExists (OG FUN_004a2460).
-void __fastcall PathToUpper(char *p);
+void PathToUpper(char *p);
 
 // sDirectoryName::sDirectoryName  (OG FUN_004a2360, 0x004a2360, 0x12 bytes)
 // Zero the 128-byte path buffer and return `this`.
@@ -590,7 +590,7 @@ void cFile::OpenFile(const char *name, FileAccessType type, int *result)
 // RegisterFileForReading / OpenReleaseFile paths). PS2 exposes no external symbol
 // for it (inlined or file-static there), so the name is local/descriptive.
 // TODO: confirm name + whether it is really an sDirectoryName method.
-void __fastcall PathToUpper(char *p)
+void PathToUpper(char *p)
 {
     int i = 0;
     do {

@@ -1,5 +1,6 @@
 #ifndef LR2_PS2RENDERER_H
 #define LR2_PS2RENDERER_H
+#include "MinMax.h"
 #include "LayoutCheck.h"
 
 // cPS2Renderer: concrete PC DX8 renderer, derived vtable 0x00535554.
@@ -278,7 +279,7 @@ struct cPS2Renderer : cRenderer {
     virtual float GetCustomAlpha() { return field_c7a2c.f; }   // slot  74  -> PC 0x004ac060
     virtual void SetCustomAlpha(float alpha) { field_c7a2c.f = alpha; }   // slot  75  -> PC 0x004ac070
     virtual void GetPerformanceStats(sGraphicsPerformance &stats) { performance.Read(stats); } // slot 76, PC 0x004ac080
-    virtual int GetMaxTextureSize() { return __min(__min(pCurObject->caps.MaxTextureWidth, pCurObject->caps.MaxTextureHeight), 0x400); }   // slot  77  -> PC 0x004ac0a0
+    virtual int GetMaxTextureSize() { return (int)Smaller(Smaller(pCurObject->caps.MaxTextureWidth, pCurObject->caps.MaxTextureHeight), 0x400UL); }   // slot  77  -> PC 0x004ac0a0
     virtual void RenderLineList(Vector *, int);   // slot  78  -> PC 0x004e02d0
     virtual void RenderTriangleList(Vector *, int);   // slot  79  -> PC 0x004e03d0
     virtual void RenderPolygon(struct cPolygon &);   // slot  80  -> PC 0x004e0db0

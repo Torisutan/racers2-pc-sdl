@@ -1,5 +1,6 @@
 // Images.cpp -- work on images before a renderer gets them, the same for all renderers: mip maps and normal maps. The functions
 // stood in the DirectX renderer of the original (PCTextures.cpp and Rendering.cpp).
+#include "TextCase.h"
 #include "Renderer.h"
 #include "FMemcpy.h"
 #include "FMemclear.h"
@@ -62,7 +63,7 @@ static int ReadBitmapInfo(const char *name, sBitmapInfo *info)
                 char *text = (char *)cMemorySystem::GetMemorySys()->GetMemory(size + 1, "Temporary bitmap info");
                 file.Read(text, size, 0);
                 text[size] = 0;
-                strupr(text);
+                ConvertToUpperCase(text);
                 if (FindNumberAfter(text, "MIP MAPS", &number) == 1)
                     info->m_mipMaps = number;
                 if (FindNumberAfter(text, "RECOMMEND COMPRESSION", &number) == 1)
@@ -212,7 +213,7 @@ int cRenderer::CreateMipMaps(const char *name, const char *extension, cTGABitmap
     for (i = (int)strlen(fileName); i >= 0; i--) {
         if (fileName[i] == '.') {
             strcpy(&fileName[i], extension);
-            strupr(fileName);
+            ConvertToUpperCase(fileName);
             break;
         }
     }

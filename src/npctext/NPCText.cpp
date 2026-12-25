@@ -72,7 +72,7 @@ extern "C" int NPCText_GetObjectSize()
 // cNPCTextManager::GetNPCList(int type, int& count)  (OG FUN_004600a0, 0x004600a0, 0x90 bytes)
 // Return the NPC id list for a category and its entry count. `this` is unused (the body reads only
 // the stack args); jump-table switch over categories 0..4 with a default. Byte-match target.
-void *__stdcall cNPCTextManager::GetNPCList(int type, int &count)
+void *cNPCTextManager::GetNPCList(int type, int &count)
 {
     // PS2 twin shape: a result local filled per case, one return at the end.
     void *list;

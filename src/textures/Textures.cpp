@@ -2,6 +2,7 @@
 // PS2 oracle: Textures.cpp / class cTexture,cRenderer,cBaseTexture,cMultiFrameTexture (LR2.MAP).
 // Reconstructed leaf-up; see include/Textures.h for layout/anchors. Backend: base (SP6) unless noted.
 
+#include "TextCase.h"
 #include "FloatToInt.h"
 #include "Textures.h"
 #include "MobilePhysics.h"   // cAtomPhysics::PhysicsDeltaMS
@@ -269,7 +270,7 @@ int cMultiFrameTexture::Load()
         char *lineEnd = p;
         if (lineEnd > line && *line != ';') {
             *lineEnd = 0;
-            strupr(line);
+            ConvertToUpperCase(line);
             char *extension = strstr(line, ".TGA");
             if (extension != 0) {
                 extension[4] = 0;
@@ -580,7 +581,7 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
     int len = (int)strlen(name);
     int load = delayedFlag != 1;
     fmemcpy(fileName, name, len + 1);
-    strupr(fileName);
+    ConvertToUpperCase(fileName);
     char *extension = len >= 4 ? &fileName[len - 4] : fileName;
     if (*extension != 0 && strcmp(extension, ".TGA") != 0) {
         if (strcmp(extension, ".IFL") == 0)
@@ -610,7 +611,7 @@ int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
                 fmemcpy(fileName, name, len + 1);
             else
                 strcpy(&fileName[highResLen - 4], ".tga");
-            strupr(fileName);
+            ConvertToUpperCase(fileName);
         }
         return AddTexture(CreateTGATexture(fileName, mapType, c, d, e, load), e);
     }

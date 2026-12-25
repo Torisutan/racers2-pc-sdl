@@ -100,8 +100,6 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 // String24 default-name table = function-local static of case 0x0a (guard byte 0x00561248).
 // 0x00519f5e = atexit-registration thunk inside the CRT band (declared-only, caller-cleanup).
 // 0x00519f9f = 0x00519f70+0x2f, a 5-arg cdecl helper in the VENDORED blob (declared-only).
-extern "C" void __cdecl crt_atexit_519f5e(void *);
-extern "C" void __cdecl crt_519f9f(int a, int b, int c, void *src, void *dst);
 #include "Application.h"   // cApplication::GetApp()->IsNTSCBuild() (slot 31)
 // Widget Begin views (ledger ps2_name signatures; declared-only, cross-TU convention):
 struct sSliderV   { void Begin(int,const sPoint&,float,float,String24*,int,int,float); };   // 0x0041a340

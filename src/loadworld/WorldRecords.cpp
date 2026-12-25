@@ -1,6 +1,7 @@
 // WorldRecords.cpp -- the start records of a world file's objects, read number by number. The original used the loaded file as it
 // was; that needs its byte order and pointers of 4 bytes.
 
+#include "TextCase.h"
 #include "WorldRecords.h"
 #include "AISystem.h"
 #include "AwardDisplay.h"
@@ -240,7 +241,7 @@ static_assert(AllFit(), "a list of fields does not fill its structure");
 static const sRecordLayout *FindLayout(const char *className)
 {
     for (const sRecordLayout &layout : RecordLayouts)
-        if (_stricmp(layout.className, className) == 0)
+        if (CompareIgnoringCase(layout.className, className) == 0)
             return &layout;
     return 0;
 }

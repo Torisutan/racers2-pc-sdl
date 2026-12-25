@@ -56,7 +56,7 @@ int scTriangle::RayIntersect(const Vector &origin, const Vector &direction, cCol
 // PC 0x0050b4a0, PAL 0x0022a8e0 and its three contact builders. All three are inlines [inferred names]: the copies
 // of the plane and edge ones stand behind Intersect, their first caller, where VC6 puts an inline it did not
 // expand, and the point one is expanded at both of Intersect's corner exits (0x0050b6ad and 0x0050b793).
-inline int __cdecl AddSphereEdgeContact(const scTriangle *triangle, const scSphere &sphere,
+inline int AddSphereEdgeContact(const scTriangle *triangle, const scSphere &sphere,
                                  const scVertex *from, const scVertex *to,
                                  const Vector &edgeOffset, const scVertex *start,
                                  float fraction, scColl &coll) // 0x0050bc70 [inferred]
@@ -83,7 +83,7 @@ inline int __cdecl AddSphereEdgeContact(const scTriangle *triangle, const scSphe
 }
 
 // PC0x0050ba00; PAL fills this record in scTriangle::Intersect after AddPlaneCollision.
-inline int __cdecl AddSpherePlaneContact(const scTriangle *triangle, const Vector &normal,
+inline int AddSpherePlaneContact(const scTriangle *triangle, const Vector &normal,
                                   float radius, const Vector &centre, float distance, scColl &coll)
 {
     float depth = radius - distance;
@@ -101,7 +101,7 @@ inline int __cdecl AddSpherePlaneContact(const scTriangle *triangle, const Vecto
     return 1;
 }
 
-inline int __cdecl AddSpherePointContact(const scTriangle *triangle, const scSphere &sphere,
+inline int AddSpherePointContact(const scTriangle *triangle, const scSphere &sphere,
                                          const scVertex *vertex, Vector &offset, float length,
                                          scColl &coll)
 {

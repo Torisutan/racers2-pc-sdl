@@ -73,7 +73,7 @@ struct cAISupervisor;
 // (0x00453480/0x00455ca0/0x00459910) call ClearData with no base vptr stored first, and the Car dtor stores
 // only its own vptr, where the PS2 dtor stores all three. The category stays a plain int down the chain,
 // so the eObjType tag is built once in cObject's argument slot (same as the DONE `cObject(9, init, 0)` callers).
-struct __declspec(novtable) cAIObject : cObject {
+struct cAIObject : cObject {
     // The AI-family bases pass their object category and spawn descriptor through to cObject.
     // This inline constructor is used by cLegoAIObject's base chain; no separate PC body is present.
     cAIObject(int type, sInitCObject *init);

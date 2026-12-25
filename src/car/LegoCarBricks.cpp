@@ -1,5 +1,6 @@
 // Lego Car Bricks.cpp - cLegoCarBrick. PS2 twin Lego Car Bricks.cpp / cLegoCarBrick. Backend base.
 
+#include "TextCase.h"
 #include "LegoCarBricks.h"
 #include "PortableMaths.h"
 #include "ObjectControlWord.h"   // PS2 calls that constructor for DefaultBrick
@@ -153,7 +154,7 @@ void cCarBrickManager::InitialiseObject()
                     };
                     static int NumHoverChassis = sizeof(HoverChassis) / sizeof(HoverChassis[0]);   // 0x005423bc
                     strcpy(file, name + start + 1);
-                    _strlwr(file);
+                    ConvertToLowerCase(file);
                     int k;
                     for (k = 0; k < NumHoverChassis; k++) {
                         if (strcmp(file, HoverChassis[k]) == 0)

@@ -40,7 +40,7 @@ inline void CrossProduct(Vector &out, const Vector &a, const Vector &b)
     out.x = left - right;
 }
 
-struct __declspec(novtable) cLegoAIObject : cAIObject {
+struct cLegoAIObject : cAIObject {
     cLegoAIObject(int type, sInitCObject *init) : cAIObject(type, init) {}
     int        m_i1f8;              // +0x1f8
     Vector     m_spawnPos;          // +0x1fc  IAmStuckHelpMe: node position raised 2.0 in Y

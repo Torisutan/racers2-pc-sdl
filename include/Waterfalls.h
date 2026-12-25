@@ -32,6 +32,7 @@ struct sInitWaterFall : sInitCObject {
 };
 LR2_CHECK(sizeof(sInitWaterFall) == 0x7c);
 struct cParticle;
+struct cMobilePhysics;
 struct cWaterFall : cObject {
     // LAYOUT APPLIED 2026-10-17 from docs/evidence/_audit/layout-cwaterfall-cwheel-lay1-2026-10-17.md.
     // sizeof == 0x4dc CONFIRMED: cRegisterWaterFall::MakeGameObj `push 0x4dc` at PC 0x004cfe30 (NOTE the

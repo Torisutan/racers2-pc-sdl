@@ -366,7 +366,9 @@ struct cNetworkManager {
 
 // The handlers Initialise (0x004b1684 / 0x004b16ac), CloseClient and CloseServer give to DirectPlay: the PFNDPNMESSAGEHANDLER
 // type spelled without windows.h. Names [inferred].
+#ifdef LR2_DIRECTX   // called by DirectPlay
 long __stdcall NetworkPeerMessageHandler(void* userContext, unsigned long messageId, void* data);    // 0x004f2fd0
 long __stdcall NetworkLobbyMessageHandler(void* userContext, unsigned long messageId, void* data);   // 0x004f2ff0
+#endif
 
 #endif // LR2_NETWORKMANAGER_H

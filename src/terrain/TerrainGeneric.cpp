@@ -1,4 +1,5 @@
 
+#include "MinMax.h"
 #include "FloatBits.h"
 #include "FileData.h"
 #include "Object.h"   // cObject spine -- the real base methods (InitialiseObject 0x004a2f10 / ShutDownObject 0x004a2fe0)
@@ -1187,7 +1188,6 @@ void cTerrain2::ShutDownObject()
 }
 
 #include <math.h>
-#include <stdlib.h>   // __max
 
 // PS2 takes the length of the corner difference, clears its height and takes the length again.
 // cTerrain2::SetupMipDists()  (OG 0x004cb470, 0xbd; PS2 SetupMipDists__9cTerrain2Fv 0x30a660) --
@@ -1224,7 +1224,7 @@ void cTerrain2::SetupMipDists()
 // PS2 multiplies half the diagonal and 1.1 one after the other. The larger values come from __max, as in cWaterSheet::cWaterSheet.
 void cTerrain2::SetupDynamicMipDists()
 {
-    float projected = gpRenderer->GetProjectedSize(__max(m_scale.x, m_scale.z), 1.0f);
+    float projected = gpRenderer->GetProjectedSize(Larger(m_scale.x, m_scale.z), 1.0f);
     float fov;
     if (gpRenderer->m_detailLevel >= 8)
         fov = (float)(gpRenderer->m_detailLevel - 8) * 30.0f + 68.0f;
@@ -1232,7 +1232,7 @@ void cTerrain2::SetupDynamicMipDists()
         fov = 68.0f - (float)(8 - gpRenderer->m_detailLevel) * 8.0f;
     float dist = projected / (2.0f / fov);
     float radius = m_mipMaxDiag * 0.5f;
-    m_mipDists[0] = __max(radius * 1.1f, dist);
+    m_mipDists[0] = Larger(radius * 1.1f, dist);
     int i;
     for (i = 1; i < 4; i++)
         m_mipDists[i] = m_mipDists[i - 1] * 2.0f;

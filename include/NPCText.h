@@ -50,7 +50,7 @@ struct cNPCTextManager : cObject {
     virtual ~cNPCTextManager();                   // FUN_0045fa50 (PS2 0x277480; own vtable @0x532628)
     int  GetObjectSize();                         // 0x0045fa20 (PS2 0x00278270) -- returns 0x70
 
-    static void *__stdcall GetNPCList(int type, int &count);  // FUN_004600a0
+    static void *GetNPCList(int type, int &count);  // FUN_004600a0
     int  GetJibberMask(int type);   // FUN_00460130
     void InitialiseObject();        // FUN_0045fa60 (PS2 0x2774e0; virtual slot 4, modelled non-virtual)
     void SetTimerSpeed(float s);    // FUN_0045fad0 (PS2 0x277590)

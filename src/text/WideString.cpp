@@ -26,7 +26,7 @@
 
 // FUN_004a0670 -- __stdcall widechar strlen: length of a widechar string (excl. terminator).
 // NOT the oracle's mywcslen (that is 0x0045fe80, __cdecl, returns n+5). Identifier kept; see header.
-int __stdcall mywcslen(unsigned short *s)
+int mywcslen(unsigned short *s)
 {
     int n = 0;
     while (*s != 0) {
@@ -37,7 +37,7 @@ int __stdcall mywcslen(unsigned short *s)
 }
 
 // FUN_004a0590 -- wide strcpy: copy src (incl. terminator) into dst, return dst.  TODO PS2 name.
-unsigned short * __stdcall mywcscpy(unsigned short *dst, const unsigned short *src)
+unsigned short * mywcscpy(unsigned short *dst, const unsigned short *src)
 {
     unsigned short *ret = dst;
     while ((*dst++ = *src++) != 0)
@@ -46,7 +46,7 @@ unsigned short * __stdcall mywcscpy(unsigned short *dst, const unsigned short *s
 }
 
 // FUN_004a0620 -- wide strcmp: 0 if equal, else difference of the first differing widechar. TODO PS2 name.
-int __stdcall mywcscmp(unsigned short *a, unsigned short *b)
+int mywcscmp(unsigned short *a, unsigned short *b)
 {
     unsigned short ca = *a;
     unsigned short cb = *b;
@@ -66,7 +66,7 @@ int __stdcall mywcscmp(unsigned short *a, unsigned short *b)
 }
 
 // FUN_004a05d0 -- wide strncpy: copy at most n widechars, always NUL-terminating within n. TODO PS2 name.
-unsigned short * __stdcall mywcsncpy(unsigned short *dst, const unsigned short *src, int n)
+unsigned short * mywcsncpy(unsigned short *dst, const unsigned short *src, int n)
 {
     unsigned short *ret = dst;
     if (n != 0) {

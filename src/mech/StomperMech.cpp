@@ -1,5 +1,6 @@
 // Stomper Mech.cpp - cLegoStomperMech. PS2 twin Stomper Mech.cpp / cLegoStomperMech. Backend base.
 
+#include "TextCase.h"
 #include "SoundEffect.h"   // cSoundEffect -- the per-step emitter
 #include "StomperMech.h"
 #include "FloatToInt.h"
@@ -10,7 +11,7 @@
 #include "InitSoundEffect.h"
 #include "Models.h"           // cModel (m_boundingBox, m_shadowInfo)
 #include "ShadowInfo.h"
-#include <string.h>           // strcpy, strupr
+#include <string.h>           // strcpy
 
 #include <new>
 
@@ -43,7 +44,7 @@ void cLegoStomperMech::InitialiseObject()
 
         char name[256];
         strcpy(name, m_objName.d);
-        strupr(name);
+        ConvertToUpperCase(name);
 
         char *type = name;
         if (type[0] == 'B' && type[1] == 'L' && type[2] == 'U' && type[3] == 'E')

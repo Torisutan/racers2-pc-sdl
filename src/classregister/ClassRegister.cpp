@@ -7,11 +7,12 @@
 // and to every audit that joins on ps2_name. See docs/ai/kickoff-header-declared-unrowed.md, which lists
 // 199 more of these.
 
+#include "TextCase.h"
 #include "ClassRegistration.h"   // cClassRegistration (m_vt @+0, m_name @+4)
 #include "String24.h"            // String24 + its two ctors (0x004a2170 / 0x004a2130, both rowed)
 #include "LoadWorld.h"           // cClassRegister + g_classRegister @0x0067a1cc
 #include "MathsConstants.h"
-#include <string.h>              // _stricmp
+#include <string.h>
 
 #include <new>
 
@@ -25,7 +26,7 @@ void cClassRegister::Register(cClassRegistration *reg)
 {
     unsigned int i;
     for (i = 0; i < NumClasses; i++) {
-        if (_stricmp(reg->GetName(), pClassRegs[i]->GetName()) < 0)
+        if (CompareIgnoringCase(reg->GetName(), pClassRegs[i]->GetName()) < 0)
             break;
     }
     for (unsigned int j = NumClasses; j > i; j--)
@@ -41,7 +42,7 @@ cClassRegistration *cClassRegister::GetClassRegistration(const String24 &name)
     unsigned int high = NumClasses - 1;
     do {
         unsigned int middle = (low + high) / 2;
-        int order = _stricmp(name.d, pClassRegs[middle]->GetName());
+        int order = CompareIgnoringCase(name.d, pClassRegs[middle]->GetName());
         if (order < 0)
             high = middle - 1;
         else if (order != 0)

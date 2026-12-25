@@ -1,8 +1,8 @@
 // Water.cpp — cWaterSheet object-registry factory. PS2 twin Water.cpp. Backend base.
 
+#include "MinMax.h"
 #include "ActiveLights.h"   // cActiveLights (SetupLights 4th arg)
 #include "Water.h"
-#include <stdlib.h>   // __max
 #include "TextureBlends.h"   // cTextureBlends / cTextureBlend (promoted from a .cpp-local view 03.12.2026)
 #include "MathsConstants.h"
 #include "FMemset.h"         // fmemset -- the engine's fast fill
@@ -55,7 +55,7 @@ cWaterSheet::cWaterSheet(sInitWaterSheet &init) : cObject(9, &init, 0)
     m_uvPerUnit.u = init.m_uvScale.u / init.m_size[0];
     m_length = init.m_size[1];
     m_uvPerUnit.v = init.m_uvScale.v / init.m_size[1];
-    float half = __max(m_width, m_length) * 0.5f;
+    float half = Larger(m_width, m_length) * 0.5f;
     m_radius = (float)sqrt(half * half * 2.0f);
 
     for (int i = 0; i < 4; i++) {
@@ -372,9 +372,9 @@ void cWaterSheet::UpdateVertexBuffer()
         int uvOffset = m_vertexBuffer->GetTextureCoordsOffset();
         int vOffset = uvOffset + 4;
         cBGRA colour;
-        colour.r = FloatToInt(__min(1.0f, m_init.m_materialProps.props.m_colour10.r) * 255.0f);
-        colour.g = FloatToInt(__min(1.0f, m_init.m_materialProps.props.m_colour10.g) * 255.0f);
-        colour.b = FloatToInt(__min(1.0f, m_init.m_materialProps.props.m_colour10.b) * 255.0f);
+        colour.r = FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.r) * 255.0f);
+        colour.g = FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.g) * 255.0f);
+        colour.b = FloatToInt(Smaller(1.0f, m_init.m_materialProps.props.m_colour10.b) * 255.0f);
 
         Vector position;
         position.z = m_length * -0.5f;

@@ -19,6 +19,7 @@
 // Note GetMemorySys is a STATIC MEMBER, not a free function, and Alloc's real name/signature is
 // GetMemoryHigh(unsigned, char *). Collapsed 2026-07-30 (alias closure).
 
+#include "TextCase.h"
 #include "FloatBits.h"
 #include "FMemcpy.h"   // fmemcpy -- the OG copies with the jecxz-guarded rep movsd/movsb helper
 #include "RenderGroup.h"   // cRenderGroup spine (this TU is its PS2 home; def moved to the shared header)
@@ -82,10 +83,10 @@ void cModel::ReplaceTexture(int oldId, int newId)
 int cModelFileInfo::IsModelSame(const char *name)
 {
     if (cApplication::GetApp()->IsEditor() == 0)
-        return _stricmp(name, this->name) == 0;
+        return CompareIgnoringCase(name, this->name) == 0;
     int nameLen = (int)strlen(name);
     int recLen = (int)strlen(this->name);
-    if (_strnicmp(name, this->name, nameLen) == 0) {
+    if (CompareIgnoringCase(name, this->name, nameLen) == 0) {
         if (nameLen == recLen)
             return 1;
         if (this->name[recLen - 1] == '~' && nameLen == recLen - 1)

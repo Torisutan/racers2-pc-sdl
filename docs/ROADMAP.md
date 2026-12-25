@@ -48,7 +48,7 @@
   address check ran on demo 3 only. Menus, saving and driving by hand are not covered. What the original leaves unset is in `BUGS.md`
 - [x] Warnings raised in CMake: `/W3`; `-Wall -Wextra -Wformat=2 -Woverloaded-virtual`, Clang `-Wshorten-64-to-32`, GCC
   `-Wduplicated-branches`. No compiler has any left, with optimisation as well
-- [ ] `Compiler.h` no longer included by force
+- [x] No header included by force: `Compiler.h` is gone. What only Visual C++ has is replaced by standard C++, `TextCase.h` and `MinMax.h`
 - [ ] Casts to types with a higher alignment, mostly vertex data (67, `-Wcast-align=strict`): aarch64, PSP and Wii care
 - [ ] Classes with virtual functions but no virtual destructor (108, `-Wnon-virtual-dtor`)
 - [ ] Parameters nobody uses (260), then without `-Wno-unused-parameter`

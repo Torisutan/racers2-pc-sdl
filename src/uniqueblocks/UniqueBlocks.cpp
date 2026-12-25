@@ -1,6 +1,7 @@
 // Unique Blocks.cpp — cLegoUniqueBlocks indexed getters (PC reconstruction).
 // PS2 oracle: Unique Blocks.cpp. See include/UniqueBlocks.h for layout/anchors. Backend: base.
 
+#include "TextCase.h"
 #include "UniqueBlocks.h"
 #include "DebugHandling.h"   // Fatal
 #include "Models.h"   // cModelTracker::DeleteModel (0x4a7a70)
@@ -164,7 +165,7 @@ int cLegoUniqueBlocks::ParseUniqueBricksLine(char *&p, char *end, sUniqueBlockDa
         while (dirStart < dirEnd)
             DirName[k++] = *dirStart++;
         DirName[k] = 0;
-        strupr(DirName);
+        ConvertToUpperCase(DirName);
 
         out->dirIndex = -1;
         for (int i = 0; i < 6; i++) {

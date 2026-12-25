@@ -13,7 +13,7 @@
 // [0, count): ECX = base + i*elemSize; call elemCtor (__thiscall, element ptr in ecx). base/elemSize/count
 // are (arg1, arg2, arg3) -- the loop counts arg3. Several old declarations had elemSize/count NAMED in the
 // wrong order; the emitted push sequence is identical either way (all three are 4-byte args).
-extern void __stdcall ArrayConstruct(void *base, int elemSize, int count, void (*elemCtor)());
+extern void ArrayConstruct(void *base, int elemSize, int count, void (*elemCtor)());
 
 // 0x00409190 -- the trivial POD element constructor. __fastcall, body is `return this` (mov eax,ecx; ret,
 // 3 bytes). MSVC ICF-folds every trivial/POD default ctor to this single address, which is why one symbol
