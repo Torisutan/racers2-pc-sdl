@@ -1,6 +1,7 @@
 // main.cpp -- the start of the program and its main loop (PS2 twin: main.cpp). Its .obj is 0x004c2fc0..0x004c343f: opened by its
 // start-up code, closed by that of Fonts.cpp, and it holds main (0x004c3040, LR2.MAP main.cpp).
 // In the port the window, its messages and the entry point are behind PlatformWindow.h.
+#include <stdio.h>
 #include <string.h>
 #include "MathsConstants.h"
 #include "GameControl.h"
@@ -39,20 +40,30 @@ static int HandleEvents()
     }
 }
 
+// Port: the original ended without a word.
+static int ShowStartError()
+{
+    fprintf(stderr, "%s\n", GetStartError());
+    if (!CmdLine_HasArg("/background"))         // a test, nobody would close the message
+        PlatformShowError("LEGO Racers 2", GetStartError());
+    return 1;
+}
+
 // PS2 main.cpp's main. A second copy only brings the window of the first one to the front. F10 saves a photo of the
 // screen. (OG 0x004c3040)
 int GameMain(int argc, char **argv)
 {
     CmdLine_Set(argc, argv);
-    if (!PlatformIsOnlyCopy(APPLICATION_ID) && !CmdLine_HasArg("/multi")) {
-        PlatformShowOtherCopy(APPLICATION_ID, cApplication::GetApp()->GetAppName());
-        return 0;
+    // Port: a copy with "/multi" does not count as the first one either, else a test in the background keeps the player out.
+    if (!CmdLine_HasArg("/multi") && !PlatformIsOnlyCopy(APPLICATION_ID)) {
+        if (PlatformShowOtherCopy(APPLICATION_ID, cApplication::GetApp()->GetAppName()))
+            return 0;
+        SetStartError("The game is already running, but it has no window yet.\nIf none appears, end it in the task manager and start it again.");
+        return ShowStartError();
     }
     InstallCrashLog();
-    if (!SelectRenderer()) {
-        PlatformShowError("Error", "This version has no renderer of that name.");
-        return 0;
-    }
+    if (!SelectRenderer())
+        return ShowStartError();
     if (!PlatformInitialise())
         return 0;
     cMemorySystem::GetMemorySys();
@@ -61,8 +72,10 @@ int GameMain(int argc, char **argv)
     cApplication::GetApp()->PerformPreEngineInit();
     if (CmdLine_HasArg("/backlevel"))
         PlatformParentFolder();
-    if (InitialiseEngine() == 0)
-        return 0;
+    if (InitialiseEngine() == 0) {
+        PlatformCloseWindow();          // it may cover the screen
+        return ShowStartError();
+    }
     cApplication::GetApp()->PerformPostEngineInit();
     cSoundInterface::GetSoundSystem(1);
     int high = CmdLine_HasArg("/highqualitysound");

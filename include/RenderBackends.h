@@ -10,7 +10,14 @@ cRenderer *GetNoRenderer();         // draws nothing and opens no window (NoRend
 cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
 #endif
 
-// Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list. 0 = there is none of that name.
+// Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list that draws. 0 = there is none.
 int SelectRenderer();
+
+// Why the game cannot start, for a message to the player: the first reason given stays. Takes what printf takes.
+#ifdef __GNUC__
+[[gnu::format(printf, 1, 2)]]        // the compiler checks the arguments
+#endif
+void        SetStartError(const char *format, ...);
+const char *GetStartError();
 
 #endif // LR2_RENDERBACKENDS_H
