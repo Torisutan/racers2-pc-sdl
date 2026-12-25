@@ -98,7 +98,11 @@ Builds without DirectX use it first, 32-bit Windows follows at the end.
   read like the original does (`gametest /gamesounds`), except that it plays the 8 bytes in front of the samples as well and leaves out the last 8 (`ParseAiff`)
 - [x] The input thread and the main thread shared data without a lock, as in the original. All of it is behind `cControlLock` now
   (`include/ControlInterface.h`); a build with `-fsanitize=thread` finds nothing any more in demo races and a race with a human driver
-- [ ] Sounds in space, as DirectSound calculates them for the output "3D": distance, direction, Doppler effect
+- [x] Sounds in space, as DirectSound calculates them for the output "3D" (`/highqualitysound`): distance, direction, Doppler effect.
+  `src/sound/Sound3D.cpp` follows measurements of DirectSound on Windows 11, which are in `tools/soundtest`: at most 0.15 dB away
+- [ ] Memory from `new[]` that goes back with plain `delete`: harmless with the game's own memory system, an error with others. Found by
+  `-fsanitize=address` when a race ends normally (without `/statehash`), first in `cCarShellManager::DeleteBricks`. Such a run then
+  belongs to the regular checks
 - [ ] Music: the ADPCM files, decoded in a thread of its own, compared with the decoder of the original
 - [ ] `/soundfile FILE` writes the sound of a race into a file, for tests: the same on every system
 - [ ] The mixer on 32-bit Windows as well; DirectSound, the CD player and the commentary that is never started go

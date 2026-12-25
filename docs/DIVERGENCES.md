@@ -31,7 +31,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
-| Sound without DirectX | DirectSound | Own mixer, always 44100 Hz stereo; a new volume is reached within 6 ms instead of at once. The quality "3D" sounds like "stereo" so far, and there is no music yet | no |
+| Sound without DirectX | DirectSound | Own mixer, always 44100 Hz stereo; a new volume is reached within 6 ms instead of at once. The quality "3D" is calculated after measurements of DirectSound on Windows 11 (within 0.15 dB); sound cards of that time with 3D sound of their own may have sounded different. There is no music yet | no |
 | End of a CD track | Starts the track again | Left out: music comes from files, retail does not play it from the CD either | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
@@ -41,6 +41,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 |---|---|---|
 | Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
+| `/highqualitysound` and `/lowqualitysound` do nothing | `cSecondaryManager::SetSoundQuality` 0x00427970 | no |
 | Input thread and main thread use the same data without a lock | `cControlInterface` 0x004b7f60 and others | no |
 | Click at the start of every sound, its last 8 bytes missing (not yet in 32-bit Windows) | `ParseAiff` 0x00502d10 | no |
 | Crash when a sound file is missing | `cPS2SoundInterface::UpdateEffects` 0x004af980, `GetSoundStatus` 0x004b0290 | no |

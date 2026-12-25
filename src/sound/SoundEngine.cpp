@@ -590,6 +590,8 @@ void cPS2SoundEffect::Reset()
 #ifdef LR2_DIRECTX
     m_buffer3D = 0;
     m_unkc8 = 0;
+#else
+    m_placed = 0;
 #endif
     m_direction.Clear();
     m_position.Clear();

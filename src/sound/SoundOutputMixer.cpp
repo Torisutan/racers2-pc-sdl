@@ -1,5 +1,5 @@
-// SoundOutputMixer.cpp -- the outputs "basic" and "stereo" on the port's own mixer, for builds without DirectSound. Port only.
-// The volumes are calculated as in SoundOutputBasic.cpp and SoundOutputStereo.cpp.
+// SoundOutputMixer.cpp -- the outputs "basic", "stereo" and "3D" on the port's own mixer, for builds without DirectSound. Port only.
+// Volumes and places are calculated as in SoundOutputBasic.cpp, SoundOutputStereo.cpp and SoundOutput3D.cpp.
 #include "SoundEngine.h"
 #include "PlatformSound.h"
 #include "PlatformWindow.h"
@@ -59,11 +59,37 @@ cSoundBuffer *cSoundOutputMixer::DuplicateBuffer(cSoundBuffer *buffer)
 void cSoundOutputMixer::ReleaseEffect(cPS2SoundEffect *effect)
 {
     ReleaseBuffer(&effect->m_buffer);
+    effect->m_placed = 0;
 }
 
+static void GetVelocity(void *object, Vector *velocity)
+{
+    velocity->x = velocity->y = velocity->z = 0.0f;
+    if (cSoundInterface::ObjectHasPhysics(object))
+        cSoundInterface::ObjectGetVelocityVector(object, velocity);
+}
+
+// All new places take effect together, seen from the first listener.
 void cSoundOutputMixer::UpdateListener()
 {
     m_audible = PlatformWindowInFront() != 0;
+    cPS2SoundInterface *sound = (cPS2SoundInterface *)g_soundSystem;
+    if (m_quality != cSoundInterface::SOUND_QUALITY_3D || sound == 0 || !sound->HasListeners())
+        return;
+    void *object = sound->m_listeners[0].m_object;
+    if (!cSoundInterface::ObjectHasPhysics(object))
+        return;
+    sSoundListener3D listener;
+    Vector           right;
+    cSoundInterface::ObjectGetPositionVector(object, &listener.position);
+    GetVelocity(object, &listener.velocity);
+    cSoundInterface::ObjectGetOrientMat(object, &right, &listener.up, &listener.front);
+    for (cPS2SoundEffect &effect : sound->m_effects) {
+        if (effect.m_buffer && effect.m_placed) {
+            const sHeardSound heard = HearSound(effect.m_place, listener, effect.m_fullDistance, effect.m_farDistance);
+            effect.m_buffer->SetSpace(heard.volume, heard.pan, heard.pitch);
+        }
+    }
 }
 
 unsigned int cSoundOutputMixer::GetSampleRate(const void *file, unsigned int size)
@@ -117,10 +143,10 @@ static void SetBufferVolume(cSoundBuffer *buffer, float volume)
     buffer->SetVolume((int)((VolumeToPower(volume) * 4.0f - 4.0f) * 1000.0f));
 }
 
-// The share of `distance` on the way from full volume to silence.
-static float GetNearness(float distance, float range)
+// 0 from the distance `range` on, 1 where it is `width` less.
+static float GetNearness(float distance, float range, float width)
 {
-    float nearness = (range - distance) / range;
+    float nearness = (range - distance) / width;
     return nearness > 1.0f ? 1.0f : nearness < 0.0f ? 0.0f : nearness;
 }
 
@@ -129,6 +155,10 @@ void cSoundOutputMixer::UpdateEffect(cPS2SoundEffect *effect)
     cSoundBuffer *buffer = effect->m_buffer;
     if (buffer == 0)
         return;
+    if (m_quality == cSoundInterface::SOUND_QUALITY_3D) {
+        UpdateEffect3D(effect);
+        return;
+    }
     if (effect->m_silent == 1) {
         buffer->SetVolume(-8000);
         return;
@@ -162,5 +192,61 @@ void cSoundOutputMixer::UpdateEffect(cPS2SoundEffect *effect)
             pan /= distance;
         buffer->SetPan((int)(fabsf(pan) * pan * 10000.0f));
     }
-    SetBufferVolume(buffer, sound->m_masterVolRight * effect->m_fadeLevel * effect->m_volRight * GetNearness(distance, range));
+    SetBufferVolume(buffer, sound->m_masterVolRight * effect->m_fadeLevel * effect->m_volRight * GetNearness(distance, range, range));
+}
+
+void cSoundOutputMixer::UpdateEffect3D(cPS2SoundEffect *effect)
+{
+    cPS2SoundInterface *sound = (cPS2SoundInterface *)g_soundSystem;
+    if (!effect->m_placed) {
+        if (effect->m_owner == 0)
+            return;
+        effect->m_fullDistance = effect->m_minDistance;     // as DirectSound, which never hears of a later change
+        effect->m_farDistance = effect->m_maxDistance;
+        effect->m_place.position.x = effect->m_place.position.y = effect->m_place.position.z = 0.0f;
+        effect->m_place.velocity = effect->m_place.position;
+        effect->m_placed = 1;
+    }
+
+    cSoundListener &first = sound->m_listeners[0];
+    if (effect->m_flags & 0x80) {
+        sSoundVector position;
+        GetEffectPosition(effect, &position);
+        cSoundListener *listener = 0;
+        sound->GetNearestListener(&position, &listener);
+        if (listener) {
+            sSoundVector listenerPosition, way;
+            cSoundInterface::ObjectGetPositionVector(listener->m_object, &listenerPosition);
+            way = position;
+            way -= listenerPosition;
+            const float distance = way.GetLength();
+            if (listener->m_index == 0) {
+                effect->m_place.position = position;
+                effect->m_fadeLevel *= GetNearness(distance, effect->m_maxDistance + 50.0f, 50.0f);
+            } else {
+                // Everything is heard from the first listener: the sound moves by the distance between the two.
+                cSoundInterface::ObjectGetPositionVector(first.m_object, &listenerPosition);
+                position = way;
+                position += listenerPosition;
+                effect->m_place.position = position;
+                const float range = effect->m_minDistance + effect->m_maxDistance;
+                effect->m_fadeLevel *= GetNearness(distance, range, range);
+            }
+
+            if (effect->m_hasOwner == 0)
+                effect->m_place.velocity = effect->m_velocity;
+            else if (cSoundInterface::ObjectHasPhysics(effect->m_owner)) {
+                if (effect->m_flags & 0x40)
+                    GetVelocity(effect->m_owner, &effect->m_place.velocity);
+                else if (first.m_inUse)
+                    GetVelocity(first.m_object, &effect->m_place.velocity);
+            }
+        }
+    } else if (first.m_inUse) {
+        cSoundInterface::ObjectGetPositionVector(first.m_object, &effect->m_place.position);
+        GetVelocity(first.m_object, &effect->m_place.velocity);
+    }
+
+    const float volume = sound->m_masterVolRight * effect->m_fadeLevel * effect->m_volRight;
+    effect->m_buffer->SetVolume((int)((VolumeToPower(volume) * 10.0f - 10.0f) * 1000.0f));
 }

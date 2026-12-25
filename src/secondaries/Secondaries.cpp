@@ -581,6 +581,13 @@ void cSecondaryManager::SetSoundSettings()
 void cSecondaryManager::SetSoundQuality()
 {
     int q = gpGameData->m_soundQuality;
+    // Port: in retail these two only count until the first call of this function, before the first picture (docs/BUGS.md).
+    const int high = CmdLine_HasArg("/highqualitysound");
+    const int low = CmdLine_HasArg("/lowqualitysound");
+    if (high && !low)
+        q = cSoundInterface::SOUND_QUALITY_3D;
+    else if (low && !high)
+        q = cSoundInterface::SOUND_QUALITY_BASIC;
     if (CmdLine_HasArg("/nosfx"))
         q = 3;
     cSoundInterface::GetSoundSystem(1)->SetQuality((cSoundInterface::SoundQuality)q);

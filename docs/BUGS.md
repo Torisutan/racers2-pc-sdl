@@ -16,6 +16,10 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **Every sound begins with a tiny click and ends too early.** `ParseAiff` (0x00502d10) takes the 8 bytes in front of the samples for
   samples and leaves out the last 8. Fixed where the port's own mixer plays the sounds, so not yet in 32-bit Windows.
 
+- **`/highqualitysound` and `/lowqualitysound` do nothing**: `GameMain` sets the quality, and `cGameManager::InitialiseGameData` replaces
+  it with the setting of a new game ("stereo") before the first picture. They now count wherever the setting is applied
+  (`cSecondaryManager::SetSoundQuality` 0x00427970), as `/nosfx` does, so they also go before the choice in the menu.
+
 - **The game crashes when a sound file is missing**: `UpdateEffects` (0x004af980) and `GetSoundStatus` (0x004b0290) use the effect's
   buffer without asking whether there is one.
 

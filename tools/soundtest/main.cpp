@@ -7,6 +7,7 @@
 #include <thread>
 #include <vector>
 #include "PlatformThread.h"
+#include "Sound3D.h"
 #include "SoundMixer.h"
 
 static int failed;
@@ -128,6 +129,73 @@ static void TestPitch()
     CHECK(worst < 50.0);
 }
 
+static Vector MakeVector(double x, double y, double z)
+{
+    Vector v;
+    v.x = (float)x;
+    v.y = (float)y;
+    v.z = (float)z;
+    return v;
+}
+
+// Measured with DirectSound on Windows 11: a tone in a buffer with the settings of the game (cSoundOutput3D::CreateBuffer), its own
+// output recorded. The listener is at 0 and looks along z. Decibels against the same tone in an ordinary buffer.
+static void TestSpace()
+{
+    static const struct { double x, y, z, min, max, left, right; } places[] = {
+        { 0, 0, 0, 10, 150, -7.8, -7.8 }, { 0, 0, 10, 10, 150, -7.8, -7.8 }, { 0, 0, 13, 10, 150, -10.1, -10.1 }, { 0, 0, 20, 10, 150, -13.8, -13.8 },
+        { 0, 0, 80, 10, 150, -25.9, -25.9 }, { 0, 0, 150, 10, 150, -31.3, -31.3 }, { 0, 0, 400, 10, 150, -31.3, -31.3 },
+        { 0, 0, 100, 40, 20, -7.8, -7.8 }, { 0, 0, -5, 10, 150, -7.8, -7.8 }, { 0, 5, 0, 10, 150, -7.8, -7.8 },
+        { 1.29, 0, 4.83, 10, 150, -8.4, -7.3 }, { 2.5, 0, 4.33, 10, 150, -9.2, -6.8 }, { 4.33, 0, 2.5, 10, 150, -11.6, -5.8 },
+        { 4.98, 0, 0.436, 10, 150, -18.6, -5.0 }, { 5, 0, 0, 10, 150, -100, -4.9 }, { -5, 0, 0, 10, 150, -4.9, -100 }, { 3, 0, -3, 10, 150, -10.1, -6.3 },
+        { 30, 0, 30, 10, 150, -22.7, -18.9 }, { 40, 0, 0, 10, 150, -100, -16.9 }, { 3, 4, 3, 10, 150, -10.1, -6.3 }, { 3, 20, 3, 10, 150, -16.3, -12.5 },
+        { 0.1, 0, 0, 10, 150, -8.0, -7.6 }, { 0.5, 0, 0, 10, 150, -8.8, -7.0 }, { 1, 0, 0, 10, 150, -10.0, -6.3 }, { 1.5, 0, 0, 10, 150, -11.8, -5.8 },
+        { 2, 0, 0, 10, 150, -14.8, -5.3 }, { 3, 0, 0, 10, 150, -100, -4.9 }, { 1, 0, 1, 10, 150, -9.0, -6.9 }, { 0.5, 5, 0, 10, 150, -8.8, -7.0 },
+        { 2, 0, 0, 1, 150, -20.8, -11.3 }
+    };
+    sSoundListener3D listener;
+    listener.position = listener.velocity = MakeVector(0, 0, 0);
+    listener.front = MakeVector(0, 0, 1);
+    listener.up = MakeVector(0, 1, 0);
+    sSoundPlace sound;
+    sound.velocity = MakeVector(0, 0, 0);
+    for (const auto &c : places) {
+        sound.position = MakeVector(c.x, c.y, c.z);
+        const sHeardSound heard = HearSound(sound, listener, (float)c.min, (float)c.max);
+        const double left = heard.volume - (heard.pan > 0 ? heard.pan : 0), right = heard.volume + (heard.pan < 0 ? heard.pan : 0);
+        const bool good = (c.left < -99 ? left <= -9999 : fabs(left / 100 - c.left) < 0.151) && (c.right < -99 ? right <= -9999 : fabs(right / 100 - c.right) < 0.151);
+        if (!good)
+            printf("at %g %g %g: %.2f %.2f instead of %g %g dB\n", c.x, c.y, c.z, left / 100, right / 100, c.left, c.right);
+        CHECK(good && heard.pitch == 65536);
+    }
+
+    static const struct { double sound, listener, side, pitch; } speeds[] = {
+        { 30, 0, 0, 0.9411 }, { -100, 0, 0, 1.2634 }, { 100, 0, 0, 0.8274 }, { -300, 0, 0, 2.0 }, { 300, 0, 0, 0.6667 }, { -2000, 0, 0, 2.0 },
+        { 0, 30, 0, 1.0667 }, { 0, 100, 0, 1.2634 }, { 0, -100, 0, 0.8274 }, { 0, -600, 0, 0.6667 }, { 100, 100, 0, 1.0 }, { 0, 0, 100, 1.0 }
+    };
+    sound.position = MakeVector(0, 0, 5);
+    for (const auto &c : speeds) {
+        sound.velocity = MakeVector(c.side, 0, c.sound);
+        listener.velocity = MakeVector(0, 0, c.listener);
+        CHECK(fabs(HearSound(sound, listener, 10.0f, 150.0f).pitch / 65536.0 - c.pitch) < 0.0015);
+    }
+
+    // The same for a listener somewhere else who looks to the side: the sound is on the left.
+    listener.position = MakeVector(100, 7, -50);
+    listener.front = MakeVector(1, 0, 0);
+    sound.position = MakeVector(100, 7, -45);
+    CHECK(HearSound(sound, listener, 10.0f, 150.0f).pan < -9000 && HearSound(sound, listener, 10.0f, 150.0f).volume == -480);
+
+    // In the mixer
+    cSoundMixer  mixer;
+    cSoundVoice *voice = mixer.CreateVoice(Make(44100, 1, Values(10, 10000)));
+    voice->SetVolume(-2000);
+    voice->SetSpace(-602, 2000, 65536 * 2);
+    voice->Play(true);
+    const Values out = Mix(mixer, 1);
+    CHECK(abs(out[0] - 50) <= 1 && abs(out[1] - 500) <= 1 && voice->GetPosition() == 2);
+}
+
 static Values Read(const std::vector<unsigned char> &file, int &frequency, int &channels)
 {
     cSoundSamples *samples = ReadSoundFile(file.data(), file.size());
@@ -209,6 +277,7 @@ int main()
     TestPlaying();
     TestVolume();
     TestPitch();
+    TestSpace();
     TestFiles();
     TestThreads();
     puts(failed ? "sound: FAILED" : "sound: ok");
