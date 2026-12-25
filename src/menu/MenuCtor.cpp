@@ -31,6 +31,7 @@ cMenuManager::cMenuManager(sInitMenuManager *init)
       m_nextActivePlayers(0), m_cursor(-1.0f, -1.0f), m_highlight(-1), m_numMenuOptions(0),
       m_overlay(0)
 {
+    m_yesNoDirty = 0;   // the port: unset in retail
     int i;
     for (i = 0; i < 14; i++)
         m_text[i] = 0;

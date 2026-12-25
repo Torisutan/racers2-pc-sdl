@@ -373,7 +373,7 @@ void cMobilePhysics::GetOffsetFromParentVelWS(Vector &offset, Vector &velWS)
         return;
     }
     Vector r = offset;
-    cMobilePhysics *p = m_parentPhysics;
+    cMobilePhysics *p = (cMobilePhysics *)m_parentPhysics;
     r *= *p->GetRotationMat();
     // PS2 0x215800 shape: cross product stored z, x, y (x and y held, z stored straight away), then the
     // linear velocity added (inline Vector::operator+=). Matches the OG's late x/y stores.
@@ -496,7 +496,7 @@ void cMobilePhysics::LinkToParentPhysics(cAtomPhysics *parent, int flag)
         m_98 = m_physGroup;
         m_physGroup = parent->GetPhysicsGroup();
     }
-    m_parentPhysics = (cMobilePhysics *)parent;
+    m_parentPhysics = parent;
 }
 
 // cMobilePhysics::UnlinkFromParentPhysics(int)  (PC 0x004a6c30, 0x1ce; PAL UnlinkFromParentPhysics__14cMobilePhysicsFi
@@ -523,11 +523,11 @@ void cMobilePhysics::UnlinkFromParentPhysics(int keepPose)
         momentum.z = mass * velWS.z;
         m_angMomentum = Vector(0.0f, 0.0f, 0.0f);
         StoreCurrentInvI();
-        cMobilePhysics *parent = GetpParentPhysics();
+        cAtomPhysics *parent = GetpParentPhysics();
         if (parent->IsMobile(0) == 0)
             m_angVel = Vector(0.0f, 0.0f, 0.0f);
         else
-            m_angVel = parent->m_angVel;
+            m_angVel = ((cMobilePhysics *)parent)->m_angVel;
         Matrix inv;
         inv.Invert(m_matD8);
         m_angMomentum = m_angVel;

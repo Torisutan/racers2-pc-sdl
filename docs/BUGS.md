@@ -29,6 +29,11 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   port takes "none".
 - **Reads and writes just outside of texts and lists**: animated textures (`cMultiFrameTexture::Load`, end of the file), names of body
   parts shorter than "store", and the lap timers, which read their start values again after these were gone.
+- **Values nobody set**, found with Clang's memory sanitizer in the demo races. They now start at 0: the head mode of skeletons, the
+  walker's contact, the rage state of computer drivers, the "just asked" mark of the menu, the connection timeout and the
+  transparency of the sea's material (`cSea::InitialiseObject` 0x004fde10 leaves what is on the stack).
+- **After a crash the driver leans forwards or backwards by chance**: `cLegoNormalRacer::UpdateObject` (0x00447735) passes the
+  direction of the hit without setting it. The driver now always leans back.
 
 ## Open
 
@@ -37,3 +42,6 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   The game now writes `crash.txt` with the call stack.
 - **The player for race commentary cannot read its file**: nothing sets the buffer its reads go to (`gAsyncReads` 0x006e4810). Nothing
   starts it either (`cPS2SoundInterface::StreamingSFXInit` 0x004ee700), so it is not noticed.
+- **The steam of the thrusters is never seen**: `cThrusterMobile::InitialiseObject` (0x00451d80) does not set the last member of the steam's
+  descriptor, non-zero there means asleep. The place on the stack always holds the return address 0x0049b46e from
+  `cLegoWorld::InitialiseGameObjects`, so both jets sleep for good. The port sets it to 1 to look like retail; 0 would show the steam.

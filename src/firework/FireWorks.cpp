@@ -33,8 +33,7 @@
 // were already independently attested. **THE RENAME IS BYTE-NEUTRAL: the old names were a consistent
 // PERMUTATION, so every `(*p)->X()` call site kept its slot index, which is exactly why every one of
 // these functions byte-matched while carrying the wrong name.**
-struct cFireWork {
-    virtual ~cFireWork() {}
+struct cFireWork : cEffectRenderer {
     virtual void Initialise();      // vtable[0] 0x00474350  (PS2 Initialise__9cFireWorkFv, 0xd44)
     virtual int  Update();          // vtable[1] 0x00474e70  (PS2 Update__9cFireWorkFv, 0xe90)
     virtual void Render();          // vtable[2] 0x004758d0  (PS2 Render__9cFireWorkFv, 0x58)

@@ -648,7 +648,7 @@ int cWeaponSensor::PreventCollisionImpulse(cCollisionInfo *info)
     if (info->bodyA->m_owner == this) {
         cObject *other = info->bodyB->m_owner;
         if (other->m_physics->IsMobile(0) == 0 &&
-            ((cGeneralStatic *)other)->PreventCollisionImpulse(info) != 1) {
+            other->m_physics->PreventCollisionImpulse(info) != 1) {
             m_hit++;
             Vector p = info->hitPoint;
             Quaternion &q = quat;

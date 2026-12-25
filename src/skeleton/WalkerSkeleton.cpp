@@ -20,6 +20,7 @@ struct sSkelBase { void Ctor(sInitSkeleton *init); };   // 0x004c1ee0 shared bas
 cWalkerSkeleton::cWalkerSkeleton(sInitSkeleton &init)
     : cSkeleton(init), m_seed2e8(this)
 {
+    _unk300 = 0;   // the port: unset in retail
 }
 
 

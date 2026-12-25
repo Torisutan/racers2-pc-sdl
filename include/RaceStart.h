@@ -30,9 +30,10 @@ enum eStartLightsColour {
 // a 4-argument struct-copy helper, not this). The real address is 0x0040ed60, located via the callers
 // of cParticleManager::GetParticle (0x004bd4f0).
 struct cParticle;
+#include "EffectRenderer.h"
 struct cStartLightsManager;
 struct cCheckPoint;
-struct cStartLights {
+struct cStartLights : cEffectRenderer {
     virtual void Initialise();           // slot 0, PC 0x0040ed60
     virtual int Update();                  // slot 1 (+0x04), PC 0x0040edb0, PAL 0x002b32e0
     virtual void Render();               // slot 2 (+0x08)  0x0040ef50 -- frustum-cull then submit slot 0

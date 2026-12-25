@@ -190,7 +190,7 @@ int cObjectList::RespondToCollisions(cCollisionInfo *&contacts)
             // The dispatcher put the responsive mobile first. The spine models
             // cMobilePhysics and its cAtomPhysics prefix as separate types.
             cMobilePhysics *mobileA = (cMobilePhysics *)a;
-            cMobilePhysics *mobileB = (cMobilePhysics *)b;
+            cMobilePhysics *mobileB = b->IsMobile(0) ? (cMobilePhysics *)b : 0;
             const Vector &wA = mobileA->m_angVel;
             contact->impulse.CrossProduct(wA, contact->hitPoint);
             contact->impulse += mobileA->m_vel;
@@ -248,7 +248,7 @@ int cObjectList::RespondToCollisions(cCollisionInfo *&contacts)
                         }
                     } else {
                         cCollisionPhysics::MoveEmbeddedObject(mobileA, *contact);
-                        float restitution = mobileB->m_restitution;
+                        float restitution = b->m_restitution;
                         infoA.restitution *= restitution;
                         cCollisionPhysics::TrackCollisionImpulse(infoA, *contact);
                         a->CollisionCallBack(contact, infoA);

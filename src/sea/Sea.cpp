@@ -61,6 +61,7 @@ void cSea::InitialiseObject()
     props.props.m_colour20 = sColour(0.0f, 0.0f, 0.0f, 0.0f);
     props.props.m_lightColour = sColour(0.0f, 0.0f, 0.0f, 0.0f);
     props.props.m_unknown40 = 0.0f;
+    props.props.m_unknown44 = 0.0f;   // unset in retail (docs/BUGS.md); opaque like the water courses
     props.props.m_blendMode = 1;
     material = gpRenderer->LoadMaterial(&props, 1);
     tex1dc = tex1e0 = -1;
@@ -338,8 +339,8 @@ void cSea::RenderGrid(cSeaGrid *g)
     } else {
         int left = g->alpha[0] << 16;
         int right = g->alpha[1] << 16;
-        int leftStep = FloatToInt(mesh->step.v * ((g->alpha[2] - g->alpha[0]) << 16));
-        int rightStep = FloatToInt(mesh->step.v * ((g->alpha[3] - g->alpha[1]) << 16));
+        int leftStep = FloatToInt(mesh->step.v * ((g->alpha[2] - g->alpha[0]) * 65536));
+        int rightStep = FloatToInt(mesh->step.v * ((g->alpha[3] - g->alpha[1]) * 65536));
         for (int row = mesh->rows; row > 0; row--) {
             pos.x = g->pos.x;
             uv.u = start.u;

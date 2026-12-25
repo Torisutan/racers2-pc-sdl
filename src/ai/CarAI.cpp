@@ -91,6 +91,7 @@ cCarAIObject::cCarAIObject(sInitCObject &init)
 {
     ++RefCount;
     m_instanceIndex = RefCount;
+    m_i2bc = 0;   // the port: unset in retail
 }
 
 // cCarAIObject::IsTrackAIIsCrapAt()  (OG 0x00458680, 0x2b bytes; PS2 0x27fc30) -- static; true only when the

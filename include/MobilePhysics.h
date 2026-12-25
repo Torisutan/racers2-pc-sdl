@@ -136,7 +136,7 @@ struct cAtomPhysics {
     virtual Quaternion *GetQuaternion() const { return (Quaternion *)&quat; }   // slot  7  0x00403960
     virtual void        SetPosition(const Vector &p);          // slot  8  0x004a63b0
     virtual void        SetOrientation(const Quaternion &q);   // slot  9  0x004a63f0
-    virtual struct cMobilePhysics *GetpParentPhysics() { return 0; }      // slot 10
+    virtual cAtomPhysics *GetpParentPhysics() { return 0; }      // slot 10
     virtual int         UpdatePhysics() { return 0; }          // slot 11
     virtual int         PreparePhysics() { return 0; }         // slot 12
     virtual int         PreventCollisionImpulse(struct cCollisionInfo *info) { return 0; }   // slot 13
@@ -312,7 +312,7 @@ struct cMobilePhysics : cAtomPhysics {
             SetAttachedQ(q);
         }
     }
-    virtual cMobilePhysics *GetpParentPhysics() { return m_parentPhysics; }                   // slot 10  0x00496120
+    virtual cAtomPhysics *GetpParentPhysics() { return m_parentPhysics; }                   // slot 10  0x00496120
     // slots 11 UpdatePhysics / 12 PreparePhysics / 13 PreventCollisionImpulse / 14 StoreSpecialContact /
     // 15 CollisionCallBack: inherited from cAtomPhysics (PS2 0x0039aae0 = cAtomPhysics entries 0x209720/0x209630/
     // 0x209640/0x209650/0x209660). Slots 11/12 are ALSO declared on cObject (primary slots 8/9): that, not who
@@ -458,7 +458,7 @@ struct cMobilePhysics : cAtomPhysics {
     unsigned char          m_a0;           // +0xa0  ctor/Init 0; meaning TODO
     unsigned char          m_a1;           // +0xa1  ctor 0; meaning TODO
     unsigned short         m_a2;           // +0xa2  never touched by ctor/Init
-    cMobilePhysics        *m_parentPhysics;// +0xa4  attached-to parent (GetpParentPhysics); 0 = free body
+    cAtomPhysics          *m_parentPhysics;// +0xa4  attached-to parent, not always a mobile one (GetpParentPhysics); 0 = free body
     Vector                 m_linMomentum;  // +0xa8  raw linear vector UpdateVelAndw scales by m_invMass
     Vector                 m_angMomentum;  // +0xb4  raw angular vector UpdateVelAndw copies into m_angVel
     Vector                 m_vel;          // +0xc0  derived velocity (= m_invMass * m_linMomentum)

@@ -210,6 +210,7 @@ cSkeleton::cSkeleton(sInitSkeleton &init)
     : cGeneralMobileFadable(9, &init), m_animMaster(0), m_skeletonFile(init.skeletonFile)
 {
     m_skelFlags = 0;
+    m_headMode = 0;   // the port: unset in retail
     // OG order: m_animMaster store, `rep movsd` copy (ecx = 0x20), m_skelFlags store, then both vptrs --
     // two mem-initializers plus one body store; all three in the list (or all in the body) reorder them.
 }

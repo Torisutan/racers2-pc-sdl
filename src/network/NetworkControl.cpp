@@ -29,6 +29,7 @@ cNetworkControl::cNetworkControl(sInitNetworkControl *init)
       m_serverName("TEST SERVER"), m_timer(0), m_gameMode(-1), m_raceSetting27f4(-1), m_raceSetting27f8(-1),
       m_unk2a84(0)
 {
+    m_connectTimeout = 0.0f;   // the port: unset in retail
     m_initialised = 1;
 }
 

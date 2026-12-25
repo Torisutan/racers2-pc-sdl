@@ -133,7 +133,8 @@ int cLegoNormalRacer::UpdateObject(float dt)
         default: {
             float damage = m_car->f_230;
             if (damage != 0.0f) {
-                Vector hit;
+                // Retail passes a vector nobody set (docs/BUGS.md); with z = 0 the driver leans back.
+                Vector hit(0.0f, 0.0f, 0.0f);
                 m_miniFig->TellMiniFigAboutCarHit(&hit);
                 m_car->f_230 = 0.0f;
                 m_car->DamageCar(damage);

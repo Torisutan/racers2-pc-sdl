@@ -173,7 +173,7 @@ struct sInitSteamPoint : sInitCObject {
     float      m_opacity;        // +0x74
     String24   m_attachName;     // +0x78  cSteamPoint::m_attachName
     Vector     m_attachOffset;   // +0x90
-    int        m_enabled;        // +0x9c
+    int        m_sleeping;       // +0x9c  non-zero: neither updated nor drawn (InitialiseObject 0x004d02e0)
 
     // The copy a cSteamPoint keeps (0x004cfe60) and cThrusterMobile's (0x00451d80).
     sInitSteamPoint() : sInitCObject(cObjectControl(0, 0, 0, 0, 0, 0, 0, 0, 0, 0), String24("NoName"), String24("")) {}

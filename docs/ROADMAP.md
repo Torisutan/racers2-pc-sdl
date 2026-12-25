@@ -43,9 +43,9 @@
 - [x] The demo races on 64-bit Linux and as `windows-x64` with `/renderer none`: 1001 and 311 steps the same as on 32-bit Windows
 - [x] The same races built with Clang, which macOS uses. Fourteen places drew several random numbers in the arguments of one call; Clang
   works these out from the first, MSVC and GCC from the last. New code must not depend on it: one number, one statement
-- [ ] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed
-  memory. No access outside of memory is left. Open are values that nobody set (skeletons, network, `cCarAIObject::m_i2bc`, menu)
-  and objects used as a type they are not (`RigidPhysics.cpp`, cameras, `cWeaponSlizer`)
+- [x] The race under the sanitizers (`LR2_SANITIZE`) as well: only there are the objects real ones, the tests make theirs from zeroed
+  memory. The first 700 steps of all five demo races have no findings with GCC, and none about unset values with Clang; Clang's
+  address check ran on demo 3 only. Menus, saving and driving by hand are not covered. What the original leaves unset is in `BUGS.md`
 - [ ] Remaining warnings, `Compiler.h` no longer included by force, warnings raised in CMake for all compilers
 - [ ] Skinning compared with the original number by number
 

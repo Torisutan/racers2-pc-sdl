@@ -119,6 +119,8 @@ void cThrusterMobile::InitialiseObject()
         init.m_colour = m_steamColour;
         init.m_f70 = 0.5f;
         init.m_ori = Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f);
+        // Retail leaves the member unset and finds the return address 0x0049b46e there, so its jets always sleep (docs/BUGS.md).
+        init.m_sleeping = 1;
         m_thrusterA = new cSteamPoint(&init);
         m_thrusterA->InitialiseObject();
         m_thrusterB = new cSteamPoint(&init);

@@ -104,9 +104,9 @@ int cObjectList::GetNumWorldCameras()
     for (unsigned int i = 0; i < NumOfWorldObjects; i++) {
         if ((MainpObjectList[i]->m_objType >> 8) < 3)
             continue;
-        cCamera *camera = (cCamera *)MainpObjectList[i];
-        if ((camera->m_objType >> 8) != 3)
+        if ((MainpObjectList[i]->m_objType >> 8) != 3)
             break;
+        cCamera *camera = (cCamera *)MainpObjectList[i];
         if (!camera->m_State.active && camera->m_affectsWorld != 0)
             n++;
     }
@@ -252,9 +252,9 @@ void cObjectList::RenderAllObjects(float subFrame)
         for (i = 0; i < NumOfWorldObjects; i++) {
             if ((MainpObjectList[i]->m_objType >> 8) < 3)
                 continue;
-            cCamera *camera = (cCamera *)MainpObjectList[i];
-            if ((camera->m_objType >> 8) != 3)
+            if ((MainpObjectList[i]->m_objType >> 8) != 3)
                 break;
+            cCamera *camera = (cCamera *)MainpObjectList[i];
             if (camera->m_active == 0 || camera->m_State.active)
                 continue;
             if (firstCamera == 0xffffffffu)
@@ -354,9 +354,9 @@ void cObjectList::RenderAllObjects(float subFrame)
             }
         }
         for (i = firstCamera; i < NumOfWorldObjects; i++) {
-            cCamera *camera = (cCamera *)MainpObjectList[i];
-            if ((camera->m_objType >> 8) != 3)
+            if ((MainpObjectList[i]->m_objType >> 8) != 3)
                 break;
+            cCamera *camera = (cCamera *)MainpObjectList[i];
             if (camera->m_active != 0 && !camera->m_State.active) {
                 camera->Use();
                 if (camera->_unk1c8 != -1)
