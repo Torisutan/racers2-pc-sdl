@@ -1095,7 +1095,7 @@ void cLegoMiniFig::ModeInitStanding()
     unsigned int on = 1;
     if (node->IsMobile(0) == 0)
         on = 0;
-    node->m_immobile = on;
+    node->m_immobile = on & 1;
 
     skeleton->m_State.SetFlag1(1);
 

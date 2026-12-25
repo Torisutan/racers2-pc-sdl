@@ -41,15 +41,15 @@ void cBrickCollisionData::RotateGridCoords(const sBCDGridVector &dims, sBCDGridV
     case 1:
         out.x = in.z;
         out.y = in.y;
-        out.z = (dims.z - in.x) - 1;
+        out.z = (unsigned char)((dims.z - in.x) - 1);
         break;
     case 2:
-        out.x = (dims.x - in.x) - 1;
+        out.x = (unsigned char)((dims.x - in.x) - 1);
         out.y = in.y;
-        out.z = (dims.z - in.z) - 1;
+        out.z = (unsigned char)((dims.z - in.z) - 1);
         break;
     case 3:
-        out.x = (dims.x - in.z) - 1;
+        out.x = (unsigned char)((dims.x - in.z) - 1);
         out.y = in.y;
         out.z = in.x;
         break;

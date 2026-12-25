@@ -83,7 +83,7 @@ float Fraction()
 {
     if (kind == 1)
         return (float)Below(8) / 8.0f;
-    return (Next() >> 8) / 16777216.0f;
+    return (float)(Next() >> 8) / 16777216.0f;
 }
 float Size(float range)
 {

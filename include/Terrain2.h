@@ -101,10 +101,15 @@ struct sGridInfo {
     signed char terrainLayers[4]; // +0x118 indices into cTerrain2's surface map, -1 terminates
     signed char mipLevel;         // +0x11c mip level the renderer draws the grid at, -1 = not drawn (0x004ea589) [inferred]
     char pad11d;
-    // Signed: PS2 CreateGridInfo 0x003088dc stores -1 into bit 0 with a sign extension to char first, and only then the PC
-    // copy (0x004c9f42) comes out.
-    signed char sameLayers : 1;          // +0x11e bit 0: the grid before it in m_gridList has the same layers (CreateGridInfo) [inferred name]
-    signed char kind : 7;                // +0x11e bits 1-7: 7 = never occluded (InvisibleGridCheck 0x004d4ec0) [name inferred]
+    signed char m_layersAndKind;  // +0x11e bit 0: the layers are those of the grid before it in m_gridList (CreateGridInfo), bits 1-7: kind.
+                                  // Not bit fields, whose order differs between compilers. [names inferred]
+
+    int  HasSameLayers() const { return m_layersAndKind & 1 ? -1 : 0; }
+    void SetSameLayers(bool same) { m_layersAndKind = (signed char)((m_layersAndKind & ~1) | (same ? 1 : 0)); }
+    // From -64 to 63; 7 = never occluded (InvisibleGridCheck 0x004d4ec0)
+    signed char GetKind() const { return (signed char)((m_layersAndKind - (m_layersAndKind & 1)) / 2); }
+    void SetKind(int kind) { m_layersAndKind = (signed char)((kind & 0x7f) << 1 | (m_layersAndKind & 1)); }
+
     signed char numLayers;        // +0x11f used entries of terrainLayers (CreateGridInfo 0x004c9efb) [inferred name]
 };
 LR2_CHECK(sizeof(sGridInfo) == 0x120);

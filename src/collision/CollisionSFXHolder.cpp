@@ -30,7 +30,7 @@ void cCollisionSFXManager::InitialiseObject()
             char name[16] = "Colxx";
             char path[128];
             name[3] = (char)('0' + (i + 1) / 10);
-            name[4] = '0' + (i + 1) % 10;
+            name[4] = (char)('0' + (i + 1) % 10);
             sprintf(path, "Game Data\\Sounds\\impacts\\%s.vag", name);
             sFileName fileName(path);
             String24 effectName(name);

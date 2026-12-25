@@ -13,6 +13,7 @@
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
 #include <string.h>
 #include "MathsConstants.h"
+#include "TextCase.h"
 #include "MiniFigConstants.h"
 #include "RaceStartConstants.h"
 
@@ -334,10 +335,8 @@ cEventList *cEventList::GetEventList(const char *name)
 static inline int SameFileName(const sFileName &a, const sFileName &b)
 {
     for (int i = 0; i < 128; i++) {
-        char ca = a.name[i];
-        char cb = b.name[i];
-        if (ca >= 'a' && ca <= 'z') ca &= 0xdf;
-        if (cb >= 'a' && cb <= 'z') cb &= 0xdf;
+        char ca = UpperCase(a.name[i]);
+        char cb = UpperCase(b.name[i]);
         if (ca != cb)
             return 0;
         if (a.name[i] == 0)

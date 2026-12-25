@@ -302,11 +302,11 @@ int cRenderer::CreateNormalMap(const char *name, cTGABitmap &bitmap)
             if (bitmap.GetBitsPerPixel() == 8) {
                 unsigned char *pixels = (unsigned char *)bitmap.GetMipMapData();
                 int index = pixels[y * width + x];
-                here = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
+                here = (float)(palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
                 index = pixels[y * width + x + 1];
-                right = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
+                right = (float)(palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
                 index = pixels[(y + 1) % height * width + x];
-                below = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
+                below = (float)(palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f) * (1.0f / 255.0f);
             } else {   // 32, checked above
                 cBGRA *pixels = (cBGRA *)bitmap.GetMipMapData();
                 here = pixels[y * width + x].a * (1.0f / 255.0f);

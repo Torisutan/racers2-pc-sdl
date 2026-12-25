@@ -224,8 +224,8 @@ void cEffectFlameTrails::RenderDirectly(void *)
             }
 
             vb->Close(1);
-            primitive->f2 = trail->m_count * 3;
-            primitive->f0 = (trail->m_count - 1) * 4;
+            primitive->f2 = (unsigned short)(trail->m_count * 3);
+            primitive->f0 = (unsigned short)((trail->m_count - 1) * 4);
             gpRenderer->ProcessAndRenderGeometry(*primitive);
         }
     }

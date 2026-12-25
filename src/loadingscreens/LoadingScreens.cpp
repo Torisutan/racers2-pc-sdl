@@ -356,8 +356,8 @@ void cLoadingScreensManager::InitialiseOverlays()
         *slot = gOverlayManager.GetOverlay(props);
         cOverlay *overlay = *slot;
         overlay->SetTexture(textures->GetTexture(270 + i));
-        pos.x = (i & 1) * half.x;
-        pos.y = ((i >> 1) & 1) * half.y;
+        pos.x = (float)(i & 1) * half.x;
+        pos.y = (float)((i >> 1) & 1) * half.y;
         overlay->SetPosition(pos);
         overlay->SetSize(half);
         overlay->SetVisibility(1);

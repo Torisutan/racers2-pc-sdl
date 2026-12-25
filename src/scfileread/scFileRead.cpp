@@ -254,7 +254,7 @@ cCollisionShell *cCollisionShell::Read(const void *chunk, int chunkSize, unsigne
     ReadShell(count, layout);
     if (count.failed)
         return 0;
-    cBlockLayout filled(cMemorySystem::GetMemorySys()->GetMemoryHigh((unsigned int)layout.used, "New Collision Data"));
+    cBlockLayout filled(cMemorySystem::GetMemorySys()->GetMemoryHigh(layout.used, "New Collision Data"));
     cFileReader file(chunk, chunkSize);
     size = (unsigned int)layout.used;
     return ReadShell(file, filled);

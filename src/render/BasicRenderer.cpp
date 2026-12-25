@@ -503,7 +503,7 @@ int cBasicRenderer::ChooseTerrainDetail(cTerrain2 &terrain)
         while (level > 0 && distance < terrain.m_mipDists[level - 1])
             level--;
         level += bias;
-        grid.mipLevel = (signed char)(level < grid.kind ? level : grid.kind);
+        grid.mipLevel = (signed char)(level < grid.GetKind() ? level : grid.GetKind());
         numInSight++;
     }
     return numInSight;

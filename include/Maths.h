@@ -304,11 +304,18 @@ struct Quaternion : Vector {
 // ret 4` -- one dword written, `this` returned. The ghost recorder (Lego Racer.cpp) stores one per sample.
 // Field names [inferred]; no ctor (the ghost record array is plain data).
 struct cCompressedQuat {
-    int x : 10;   // bits 0-9, times 511
-    int y : 10;   // bits 10-19
-    int z : 10;   // bits 20-29
-    int w : 2;    // bits 30-31, set when w is negative
+    // Bits 0-9 x, 10-19 y, 20-29 z, each times 511 and with a sign; 30-31 are 1 when w is negative. Not bit fields, whose
+    // order differs between compilers.
+    unsigned int m_bits;
+
+    int GetX() const { return Part(0); }
+    int GetY() const { return Part(10); }
+    int GetZ() const { return Part(20); }
+    bool IsWNegative() const { return m_bits >> 30 != 0; }
     cCompressedQuat &operator=(const Quaternion &q);   // 0x004a5380
+
+private:
+    int Part(int shift) const { return ((int)(m_bits >> shift & 0x3ff) ^ 0x200) - 0x200; }
 };
 
 // Row-major 3x3. The size is PROVEN, not assumed: operator=(const Quaternion&) at PC 0x004a4d30

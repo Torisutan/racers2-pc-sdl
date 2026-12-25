@@ -149,7 +149,7 @@ void cRenderer::GetTerrainGeometry(cTerrain2 &terrain, Vector *result, const Vec
                             } while (mapX <= lastMapX);
                         }
 
-                        if (grid->kind != 7) {
+                        if (grid->GetKind() != 7) {
                             for (z = lowZ; z < highZ; z++) {
                                 unsigned short near0 = (unsigned short)(numVertices + (z - lowZ) * columns);
                                 unsigned short far0 = (unsigned short)(near0 + columns);

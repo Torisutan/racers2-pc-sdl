@@ -535,10 +535,10 @@ Matrix &Matrix::CreateSkewSymTransSquared(const Vector &v)
 // cCompressedQuat::operator=(const Quaternion&)  (OG 0x004a5380, 0xb1; PS2 0x002e4190)
 cCompressedQuat &cCompressedQuat::operator=(const Quaternion &q)
 {
-    x = FloatToInt(q.x * 511.0f);
-    y = FloatToInt(q.y * 511.0f);
-    z = FloatToInt(q.z * 511.0f);
-    w = q.w < 0.0f ? 1 : 0;
+    const unsigned int x = (unsigned int)FloatToInt(q.x * 511.0f) & 0x3ff;
+    const unsigned int y = (unsigned int)FloatToInt(q.y * 511.0f) & 0x3ff;
+    const unsigned int z = (unsigned int)FloatToInt(q.z * 511.0f) & 0x3ff;
+    m_bits = x | y << 10 | z << 20 | (q.w < 0.0f ? 1u << 30 : 0u);
     return *this;
 }
 
@@ -546,15 +546,15 @@ cCompressedQuat &cCompressedQuat::operator=(const Quaternion &q)
 // length.
 Quaternion &Quaternion::operator=(const cCompressedQuat &q)
 {
-    x = q.x * (1.0f / 511.0f);
-    y = q.y * (1.0f / 511.0f);
-    z = q.z * (1.0f / 511.0f);
+    x = (float)q.GetX() * (1.0f / 511.0f);
+    y = (float)q.GetY() * (1.0f / 511.0f);
+    z = (float)q.GetZ() * (1.0f / 511.0f);
     float ww = 1.0f - (x * x + y * y + z * z);
     if (ww <= 0.0f) {
         ww = 0.0f;
     } else {
         ww = (float)sqrt(ww);
-        if (q.w)
+        if (q.IsWNegative())
             ww = -ww;
     }
     w = ww;

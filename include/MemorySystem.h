@@ -1,6 +1,8 @@
 #ifndef LR2_MEMORYSYSTEM_H
 #define LR2_MEMORYSYSTEM_H
 
+#include <stddef.h>
+
 // Memory.cpp / cMemorySystem — engine heap allocator.
 // (Named MemorySystem.h, not memory.h, to avoid colliding with the CRT <memory.h>.)
 // PS2 oracle: class cMemorySystem in Memory.cpp (LR2.MAP); query with
@@ -54,8 +56,8 @@ public:
     // Leaf free-list helpers. `this` is unused by these (they operate on the
     // passed list head plus file-scope heap globals), but they are real member
     // functions on PS2, so they compile __thiscall here exactly as the OG does.
-    header *FindBestBlockHigh(header **ppList, unsigned want);
-    header *FindBestBlock(header **ppList, unsigned want);
+    header *FindBestBlockHigh(header **ppList, size_t want);
+    header *FindBestBlock(header **ppList, size_t want);
     void    InternalFixgpCurr();
     void    InternalBlockInit(unsigned char *blk, unsigned char *end, unsigned int n);
 
@@ -64,12 +66,12 @@ public:
     void    ExitFunction();    // FUN_004a3f60
 
     // Tier 2: allocator core (callees above).
-    void   *InternalMalloc(unsigned size, unsigned low);   // FUN_004a41d0
+    void   *InternalMalloc(size_t size, unsigned low);   // FUN_004a41d0
     void    InternalFree(void *ptr);                        // FUN_004a4350 (coalescing free)
     void    FreeMemory(void *ptr);                          // FUN_004a4150 (free-side wrapper)
     void    SetEngineShutDown();                            // FUN_004a4040 (sets field0c; from ShutdownEngineCore)
-    void   *GetMemory(unsigned size, const char *name);           // FUN_004a40d0 (low, InternalMalloc high=0)
-    void   *GetMemoryHigh(unsigned size, const char *name);       // FUN_004a4050 (high, InternalMalloc high=1)
+    void   *GetMemory(size_t size, const char *name);           // FUN_004a40d0 (low, InternalMalloc high=0)
+    void   *GetMemoryHigh(size_t size, const char *name);       // FUN_004a4050 (high, InternalMalloc high=1)
     void    ReadAllMemory();                                // 0x004a4530 (PS2 0x00200ca0) touches every byte
     unsigned FreeSpaceRemaining();                          // LR2.MAP, unused; return type [inferred]
     void    ShrinkBlock(void *ptr, unsigned size);          // LR2.MAP, unused; return type [inferred]

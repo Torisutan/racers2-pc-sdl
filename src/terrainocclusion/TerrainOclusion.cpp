@@ -117,7 +117,7 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
     cMemorySystem *memory;
     int i;
     for (i = 0; i < terrain.m_numGrids; i++) {
-        if (terrain.m_grids[i].kind != 7)
+        if (terrain.m_grids[i].GetKind() != 7)
             m_numGridCells++;
     }
     if (m_numGridCells > 0) {
@@ -129,7 +129,7 @@ cOcclusionDeterminer::cOcclusionDeterminer(char *fileName, cTerrain2 &terrain, i
         int z;
         for (z = 0, cell = 0; z < terrain.m_gridCols; z++) {
             for (int x = 0; x < terrain.m_gridRows; x++) {
-                if (terrain.GetGridInfo(x, z)->kind != 7) {
+                if (terrain.GetGridInfo(x, z)->GetKind() != 7) {
                     m_gridCells[cell].x = x >> m_levelShift;
                     m_gridCells[cell].z = z >> m_levelShift;
                     cell++;
@@ -540,7 +540,7 @@ void cOcclusionGridInfo::SetupCornersWithIncrement(Vector *out, float inc)
 int InvisibleGridCheck(int x, int z)
 {
     sGridInfo *grid = gpTerrain->GetGridInfo(x, z);
-    if (grid->kind != 7 && gNumInvisibleGrids < 32) {
+    if (grid->GetKind() != 7 && gNumInvisibleGrids < 32) {
         for (int i = 0; i < gNumInvisibleGrids; i++) {
             if (gInvisibleGrids[i].x == x && gInvisibleGrids[i].z == z)
                 return 1;
@@ -763,7 +763,7 @@ int ExitGridCheck(int x, int z)
     int shift = gpOccluder->m_levelShift;
     cTerrain2 *terrain = gpOccluder->m_terrain;
     sGridInfo *grid = terrain->GetGridInfo(x << shift, z << shift);
-    if (grid->kind == 7) {
+    if (grid->GetKind() == 7) {
         cOcclusionGridInfo *info = &gpOccluder->grids[0][(z << gpOccluder->m_rowShift) + x];
         float top = info->m_halfExtent.y + info->m_center.y;
         if (gMaxGridHeight < top)

@@ -436,9 +436,7 @@ void cEffectSkidmarks::Initialise()
         unsigned short *index = GetIndices(buffer);
         for (int quad = 0; quad < m_ringQuads; quad++) {
             for (int i = 0; i < 6; i++) {
-                *index = (unsigned short)(quad * 4);
-                *index += corners[i];
-                index++;
+                *index++ = (unsigned short)(quad * 4 + corners[i]);
             }
         }
         buffer->Close(1, 1);

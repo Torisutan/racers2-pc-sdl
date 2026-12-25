@@ -68,7 +68,7 @@ void cGoldenBrick::InitialiseObject()
             char name[] = "game data\\common\\models\\Pickups\\gbshard_01.MD2";
             for (int i = 0; i < 2; i++) {
                 name[40] = (char)((i + 1) / 10 + '0');
-                name[41] = (i + 1) % 10 + '0';
+                name[41] = (char)((i + 1) % 10 + '0');
                 m_models[i] = cModel::Read(name, 0, 0, 0);
             }
             m_shardOrient = Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f);

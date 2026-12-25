@@ -196,10 +196,10 @@ void InterpolateHMapPoints(sHMapPoint *out, sHMapPoint **points, int *weights, i
     out->normal[0] = (signed char)(n0 / total);
     out->normal[1] = (signed char)(n1 / total);
     out->normal[2] = (signed char)(n2 / total);
-    out->weight0 = (unsigned short)(w0 / total);
-    out->weight1 = (unsigned short)(w1 / total);
-    out->weight2 = (unsigned short)(w2 / total);
-    out->weight3 = (unsigned short)(w3 / total);
+    out->weight0 = w0 / total & 0xf;
+    out->weight1 = w1 / total & 0xf;
+    out->weight2 = w2 / total & 0xf;
+    out->weight3 = w3 / total & 0xf;
     out->topFlag = points[centre]->topFlag;
 }
 
@@ -668,12 +668,11 @@ void cTerrain2::CreateMipEdges()
             break;
         int width = grids[0].mip[level].width;
         int height = grids[0].mip[level].height;
-        int size = (width + height) * 2;
+        int stride = (width + height) * 2;
         int run = width + height;
-        int stride = size;
-        size *= m_numGrids * sizeof(unsigned short);
+        size_t bytes = (size_t)stride * (size_t)m_numGrids * sizeof(unsigned short);
         unsigned short *data = (unsigned short *)cMemorySystem::GetMemorySys()->GetMemoryHigh(
-            size, "Terrain Edge Mip Data");
+            bytes, "Terrain Edge Mip Data");
         int n = 0;
         for (int x = 0; x < m_gridRows; x++) {
             for (int z = 0; z < m_gridCols; z++, n++) {
@@ -841,12 +840,12 @@ static void PointsFromFile(sHMapPoint *points, int count)
         const unsigned int bits = file.Byte();
         point.hollow = bits & 1;
         point.flags = bits >> 1 & 0x3f;
-        point.topFlag = (unsigned char)(bits >> 7);
+        point.topFlag = bits >> 7 & 1;
         const unsigned int weights = file.Word();
         point.weight0 = weights & 0xf;
         point.weight1 = weights >> 4 & 0xf;
         point.weight2 = weights >> 8 & 0xf;
-        point.weight3 = (unsigned short)(weights >> 12);
+        point.weight3 = weights >> 12 & 0xf;
     }
 }
 
@@ -906,7 +905,7 @@ static void WriteGrid(cFileWriter &out, const sGridInfo &grid, int levels, sHMap
         out.Byte((unsigned char)grid.terrainLayers[i]);
     out.Byte((unsigned char)grid.mipLevel);
     out.Byte(0);
-    out.Byte((grid.sameLayers & 1) | (grid.kind & 0x7f) << 1);
+    out.Byte((unsigned char)grid.m_layersAndKind);
     out.Byte((unsigned char)grid.numLayers);
 }
 
@@ -945,9 +944,7 @@ static void ReadGrid(cFileReader &file, sGridInfo &grid, int levels, sHMapPoint 
     grid.mipLevel = file.SignedByte();
     grid.pad11d = 0;
     file.Skip(1);
-    const int bits = file.SignedByte();
-    grid.sameLayers = bits & 1 ? -1 : 0;
-    grid.kind = (signed char)(bits >> 1);
+    grid.m_layersAndKind = file.SignedByte();
     grid.numLayers = file.SignedByte();
 }
 
@@ -1301,7 +1298,7 @@ void cTerrain2::FillGridPixels(cTGABitmap &bitmap, int grid, int value)
 // [inferred helper] The caller reads the colour through the pointer GetPixelColor returns (0x004cbea3).
 static inline float GetOpaqueBrightness(const cBGRA &colour)
 {
-    float brightness = (colour.r + colour.g + colour.b) * (1.0f / 765.0f);
+    float brightness = (float)(colour.r + colour.g + colour.b) * (1.0f / 765.0f);
     float alpha = colour.a * (1.0f / 255.0f);
     return brightness * alpha;
 }
@@ -1370,7 +1367,7 @@ void cTerrain2::CreateLayerAlphaTempInf(unsigned char **weights)
             for (i = 0; i < m_numTextures; i++) {
                 int index = ((unsigned char *)bitmaps[i].GetBuffer())[m_dimX * z + x];
                 cBGRA *palette = (cBGRA *)bitmaps[i].buf0;
-                float alpha = (palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f);
+                float alpha = (float)(palette[index].r + palette[index].g + palette[index].b) * (1.0f / 3.0f);
                 alpha *= 1.0f / 255.0f;
                 alphas[i] = alpha;
                 float rest = 1.0f - alpha;
@@ -1417,7 +1414,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         for (z = 0; z < sizeZ; z += stepZ) {
             grids[i].originX = (short)x;
             grids[i].originZ = (short)z;
-            grids[i].kind = 7;
+            grids[i].SetKind(7);
             i++;
         }
     }
@@ -1435,7 +1432,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
                 if (point.height < low)
                     low = point.height;
                 if (x != grid->originX && z != grid->originZ && point.topFlag)
-                    grid->kind = (signed char)m_holeMipShift;
+                    grid->SetKind(m_holeMipShift);
             }
         }
         Vector corner;
@@ -1455,7 +1452,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         grid->corners[6] = corner;
         GetVertexPos(grid->originX + stepX, grid->originZ + stepZ, high, corner);
         grid->corners[7] = corner;
-        GetVertexPos(grid->originX + m_gridSpanX / 2, grid->originZ + m_gridSpanZ / 2, (high + low) / 2, grid->centre);
+        GetVertexPos(grid->originX + m_gridSpanX / 2, grid->originZ + m_gridSpanZ / 2, (unsigned short)((high + low) / 2), grid->centre);
     }
 
     grid = m_grids;
@@ -1509,10 +1506,10 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
                         break;
                     unsigned char *weight = &weights[layer][z * m_dimX + x];
                     switch (i) {
-                    case 0: point->weight0 = *weight; break;
-                    case 1: point->weight1 = *weight; break;
-                    case 2: point->weight2 = *weight; break;
-                    case 3: point->weight3 = *weight; break;
+                    case 0: point->weight0 = *weight & 0xf; break;
+                    case 1: point->weight1 = *weight & 0xf; break;
+                    case 2: point->weight2 = *weight & 0xf; break;
+                    case 3: point->weight3 = *weight & 0xf; break;
                     }
                 }
                 point++;
@@ -1553,7 +1550,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
         }
     }
     grid = m_gridList[0];
-    grid->sameLayers = 0;
+    grid->SetSameLayers(false);
     for (k = 0; k < 4; k++) {
         if (grid->terrainLayers[k] == -1)
             break;
@@ -1566,7 +1563,7 @@ void cTerrain2::CreateGridInfo(unsigned char **weights)
             if (previous->terrainLayers[k] != next->terrainLayers[k])
                 break;
         }
-        next->sameLayers = k == 4 ? -1 : 0;
+        next->SetSameLayers(k == 4);
         for (k = 0; k < 4; k++) {
             if (next->terrainLayers[k] == -1)
                 break;

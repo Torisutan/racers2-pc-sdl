@@ -87,7 +87,7 @@ cCollisionShell *cCollisionShell::Copy(const char *name, unsigned int &size) con
 {
     cBlockLayout layout;
     CopyShell(layout, *this);
-    cBlockLayout filled(cMemorySystem::GetMemorySys()->GetMemoryHigh((unsigned int)layout.used, name));
+    cBlockLayout filled(cMemorySystem::GetMemorySys()->GetMemoryHigh(layout.used, name));
     size = (unsigned int)layout.used;
     return CopyShell(filled, *this);
 }

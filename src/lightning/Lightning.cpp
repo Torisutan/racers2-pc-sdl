@@ -215,17 +215,17 @@ void cLightningThread::Initialise(sInitLightning &initData, int material, int te
         for (i = 0; i < triangleCount >> 2; i++) {
             short base = (short)(i * 4);
             *p++ = base;
-            *p++ = base + 1;
-            *p++ = base + 5;
+            *p++ = (unsigned short)(base + 1);
+            *p++ = (unsigned short)(base + 5);
             *p++ = base;
-            *p++ = base + 5;
-            *p++ = base + 4;
-            *p++ = base + 3;
-            *p++ = base + 2;
-            *p++ = base + 6;
-            *p++ = base + 3;
-            *p++ = base + 6;
-            *p++ = base + 7;
+            *p++ = (unsigned short)(base + 5);
+            *p++ = (unsigned short)(base + 4);
+            *p++ = (unsigned short)(base + 3);
+            *p++ = (unsigned short)(base + 2);
+            *p++ = (unsigned short)(base + 6);
+            *p++ = (unsigned short)(base + 3);
+            *p++ = (unsigned short)(base + 6);
+            *p++ = (unsigned short)(base + 7);
         }
         fmemcpy(buffer->nextIndex, indices, numIndices * 2);
         buffer->nextIndex += numIndices;

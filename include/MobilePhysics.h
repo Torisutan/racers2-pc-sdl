@@ -163,7 +163,7 @@ struct cAtomPhysics {
     {
         if (immobile && !IsMobile(0))
             immobile = 0;
-        m_immobile = immobile;
+        m_immobile = immobile & 1;
     }
     // [inferred] name. cWeaponCorkScrew::UseWeapon 0x00484750 loads the object through this accessor: read as a plain
     // member the load is scheduled ahead of the momentum store before it.

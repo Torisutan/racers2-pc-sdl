@@ -57,7 +57,7 @@ extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int
             if (cmd & 1) {
                 // ---- multi-byte backref ----
                 size = *src++;
-                size += *src++ << 8;
+                size = (unsigned short)(size + (*src++ << 8));
                 ref = dst + (size >> 3) - 0x2000;
                 size &= 7;
                 if (size == 0) {
@@ -69,7 +69,7 @@ extern "C" unsigned char *Decompress(unsigned char *src, unsigned char *dst, int
                         return dst;                         // end-of-stream sentinel
                     if (size == 0) {
                         size = *src++;
-                        size += *src++ << 8;
+                        size = (unsigned short)(size + (*src++ << 8));
                     } else {
                         size += 2;
                     }

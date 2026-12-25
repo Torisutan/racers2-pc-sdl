@@ -70,8 +70,7 @@ struct sOcclusionLevelInfo {
         unsigned int cell = x + (z << m_rowShift);
         unsigned char *p = &states[cell >> 2];
         int shift = (cell & 3) << 1;
-        *p &= ~(3 << shift);
-        *p |= (state & 3) << shift;
+        *p = (unsigned char)((*p & ~(3 << shift)) | (state & 3) << shift);
     }
 };
 

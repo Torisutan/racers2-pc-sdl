@@ -16,6 +16,7 @@
 // ⚠ include/File.h KEEPS ITS NAME: ten files include it, and a header need not match a compiland.
 
 #include "File.h"
+#include "TextCase.h"
 #include "FileData.h"
 #include "FileSupport.h"   // FileExists_Internal
 #include "DebugHandling.h"
@@ -318,12 +319,8 @@ struct sCatalogEntry {
 static inline int MatchesNoCase(const sDirectoryName &x, const sDirectoryName &y)
 {
     for (int i = 0; i < 128; i++) {
-        char a = x.path[i];
-        char b = y.path[i];
-        if (a >= 'a' && a <= 'z')
-            a &= 0xdf;
-        if (b >= 'a' && b <= 'z')
-            b &= 0xdf;
+        char a = UpperCase(x.path[i]);
+        char b = UpperCase(y.path[i]);
         if (a != b)
             return 0;
         if (x.path[i] == 0)

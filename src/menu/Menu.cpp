@@ -2724,8 +2724,8 @@ void cMenuManager::SetUpMenuTab(int selected, int /*menuType*/, int tab, const s
                 id += gpRaceData->m_track - 1;
                 if (gpRaceData->m_gameMode != 5) {
                     int numLaps = gpGameData->m_laps[gpRaceData->m_world][gpRaceData->m_track - 1];
-                    laps[0] = '0' + numLaps / 10 % 10;
-                    laps[1] = '0' + numLaps % 10;
+                    laps[0] = (char)('0' + numLaps / 10 % 10);
+                    laps[1] = (char)('0' + numLaps % 10);
                     laps[2] = 0;
                 }
             }

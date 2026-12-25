@@ -32,20 +32,20 @@ struct cObjectControl {
     }
     void SetWord(unsigned int word)
     {
-        active = word;
-        flag1 = word >> 1;
-        sleepUpdate = word >> 2;
-        sleepRender = word >> 3;
-        editorSleepAll = word >> 4;
-        layer = word >> 5;
-        flags13_20 = word >> 13;
-        flag21 = word >> 21;
-        flag22 = word >> 22;
-        flag23 = word >> 23;
-        flag24 = word >> 24;
-        flag25 = word >> 25;
-        flags26_27 = word >> 26;
-        flags28_31 = word >> 28;
+        active = word & 1;
+        flag1 = word >> 1 & 1;
+        sleepUpdate = word >> 2 & 1;
+        sleepRender = word >> 3 & 1;
+        editorSleepAll = word >> 4 & 1;
+        layer = word >> 5 & 0xff;
+        flags13_20 = word >> 13 & 0xff;
+        flag21 = word >> 21 & 1;
+        flag22 = word >> 22 & 1;
+        flag23 = word >> 23 & 1;
+        flag24 = word >> 24 & 1;
+        flag25 = word >> 25 & 1;
+        flags26_27 = word >> 26 & 3;
+        flags28_31 = (unsigned char)(word >> 28) & 0xf;
     }
 
     // The PS2 callers give only the first one or two arguments; cObject::cObject 0x004a2e20
@@ -58,7 +58,7 @@ struct cObjectControl {
     void SetSleepingUpdate(int sleep)
     {
         if (sleepUpdate != (unsigned int)sleep)
-            sleepUpdate = sleep;
+            sleepUpdate = sleep & 1;
     }
 
     // MAP-attested SetSleepingRender__14cObjectControlFi. Body from the copies inlined in
@@ -66,7 +66,7 @@ struct cObjectControl {
     void SetSleepingRender(int sleep)
     {
         if (sleepRender != (unsigned int)sleep) {
-            sleepRender = sleep;
+            sleepRender = sleep & 1;
             if (!sleepRender)
                 flag25 = 1;
         }
@@ -77,7 +77,7 @@ struct cObjectControl {
     void SetFlag25(int value)
     {
         if (flag25 != (unsigned int)value)
-            flag25 = value;
+            flag25 = value & 1;
     }
 
     // [inferred] name: the same setter for bit 0. cObjectList::ReInitialiseAllObjects 0x004a35f0 reads the word once for
@@ -85,14 +85,14 @@ struct cObjectControl {
     void SetActive(int value)
     {
         if (active != (unsigned int)value)
-            active = value;
+            active = value & 1;
     }
 
     // [inferred] name: the same setter for bit 1, inlined after the two above in DeactivateWeapon.
     void SetFlag1(int value)
     {
         if (flag1 != (unsigned int)value)
-            flag1 = value;
+            flag1 = value & 1;
     }
 
     // [inferred] name and inline form: cPassiveForceObject::ForceObjectIsSleeping 0x004cd820 forms the address of
@@ -106,7 +106,7 @@ struct cObjectControl {
 
     // [inferred] name and inline form: cGameManager::LoadFoyer 0x004096e8 and cSecondaryManager::InitialiseObject
     // 0x004272f8 form the address of the control word before they set the bit.
-    void SetFlag22(int value) { flag22 = value; }
+    void SetFlag22(int value) { flag22 = value & 1; }
 
     unsigned int GetEditorSleepAll();   // 0x004a3140 (PS2 0x002165c0)
     void         SetEditorSleepAll(int sleep);   // LR2.MAP, unused; return type [inferred]
@@ -119,18 +119,18 @@ struct cObjectControl {
 inline cObjectControl::cObjectControl(int p1, int p2, int p3, int p4, unsigned char p5,
                                       int p6, unsigned char p7, int p8, int p9, int p10)
 {
-    active = p4;
-    flag1 = p1;
-    sleepUpdate = p3;
-    sleepRender = p2;
-    editorSleepAll = p6;
+    active = p4 & 1;
+    flag1 = p1 & 1;
+    sleepUpdate = p3 & 1;
+    sleepRender = p2 & 1;
+    editorSleepAll = p6 & 1;
     layer = p5;
     flags13_20 = p7;
     flag21 = 0;
-    flag22 = p8;
-    flag23 = p9;
+    flag22 = p8 & 1;
+    flag23 = p9 & 1;
     flag24 = 0;
-    flag25 = p10;
+    flag25 = p10 & 1;
     flags26_27 = 0;
     flags28_31 = 0;
 }

@@ -669,7 +669,7 @@ void cNumberSelect::ConvertValueToText()
         m_buf[0] = (char)(c + '0');
         m_buf[1] = 0;
     } else {
-        m_buf[0] = (char)(v / 10 % 10) + '0';
+        m_buf[0] = (char)(v / 10 % 10 + '0');
         m_buf[1] = (char)(c + '0');
         m_buf[2] = 0;
     }

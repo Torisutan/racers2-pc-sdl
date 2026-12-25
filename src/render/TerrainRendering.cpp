@@ -189,7 +189,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                 if (level <= 0)
                     break;
             }
-            grid->mipLevel = Smaller((signed char)((char)bias + (char)level), grid->kind);
+            grid->mipLevel = Smaller((signed char)((char)bias + (char)level), grid->GetKind());
             numDrawn++;
         } else {
             grid->mipLevel = -1;
@@ -219,11 +219,11 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
             if (i < numGrids) {
                 grid = gridList[i];
                 if (grid->mipLevel < 0) {
-                    sameLayers &= grid->sameLayers;
+                    sameLayers &= grid->HasSameLayers();
                     continue;
                 }
                 if (sameLayers == -1)
-                    sameLayers = grid->sameLayers;
+                    sameLayers = grid->HasSameLayers();
             }
             if (i >= numGrids || sameLayers == 0 || count == 32 || batchVertices > maxVertices) {
                 if (count > 0) {
@@ -237,7 +237,7 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                 sGridInfo *info = *g;
                                 s_originX = (float)(info->originX - halfX);
                                 s_originZ = (float)(info->originZ - halfZ);
-                                AddTerrainGrid(vertex, &info->mip[info->mipLevel], info->mipLevel, indices, vertices, info->kind);
+                                AddTerrainGrid(vertex, &info->mip[info->mipLevel], info->mipLevel, indices, vertices, info->GetKind());
                             }
                             terrainVB0->Unlock();
                         }

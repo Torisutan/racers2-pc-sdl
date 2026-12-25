@@ -27,7 +27,7 @@ struct sInitGeneralMobile : sInitCObject {
                        int flag = 0)
         : sInitCObject(object), mobilePhysics(physics), modelFile(model)
     {
-        renderFlag = flag;
+        renderFlag = flag & 1;
         m_bit1 = 0;
         m_rest = 0;
     }

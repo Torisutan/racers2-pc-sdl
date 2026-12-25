@@ -811,7 +811,7 @@ static void MakeSurfaces()
         sPhysicalSurfaceProps &p = surfaces.props[i];
         p.m_f00 = Fraction() * 2, p.m_f04 = Fraction(), p.m_magnitude = Fraction();
         p.m_colour.r = (unsigned char)Below(256), p.m_colour.g = (unsigned char)Below(256), p.m_colour.b = (unsigned char)Below(256), p.m_colour.a = (unsigned char)Below(256);
-        p.m_surfaceId = Below(8) ? (short)Below(20) : 100, p.m_bit0 = (unsigned short)Below(2), p.m_bit1 = (unsigned short)Below(2);
+        p.m_surfaceId = Below(8) ? (short)Below(20) : 100, p.m_bit0 = Below(2) & 1, p.m_bit1 = Below(2) & 1;
     }
 }
 
@@ -1090,7 +1090,7 @@ static cTerrain2 &MakeTerrain()   // 33 x 33 points in 4 x 4 grids
         for (int k = 0; k < 3; k++)
             map[i].normal[k] = (signed char)(Below(255) - 127);
         map[i].hollow = Below(16) == 0;
-        map[i].weight0 = (unsigned short)Below(16), map[i].weight1 = (unsigned short)Below(16), map[i].weight2 = (unsigned short)Below(16), map[i].weight3 = (unsigned short)Below(16);
+        map[i].weight0 = Below(16) & 0xf, map[i].weight1 = Below(16) & 0xf, map[i].weight2 = Below(16) & 0xf, map[i].weight3 = Below(16) & 0xf;
     }
     for (int g = 0; g < GRIDS * GRIDS; g++) {
         sGridInfo &grid = grids[g];

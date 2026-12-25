@@ -495,12 +495,12 @@ static inline void SetButtonValue(cControlData &sample, int button, float value)
 {
     if (button <= 7) {
         if (value < 0.5f)
-            sample.m_buttons[1] &= ~(1 << button);
+            sample.m_buttons[1] = (unsigned char)(sample.m_buttons[1] & ~(1 << button));
         else
             sample.m_buttons[1] |= 1 << button;
     } else {
         if (value < 0.5f)
-            sample.m_buttons[0] &= ~(1 << (button - 8));
+            sample.m_buttons[0] = (unsigned char)(sample.m_buttons[0] & ~(1 << (button - 8)));
         else
             sample.m_buttons[0] |= 1 << (button - 8);
     }

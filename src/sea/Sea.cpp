@@ -340,8 +340,8 @@ void cSea::RenderGrid(cSeaGrid *g)
     } else {
         int left = g->alpha[0] << 16;
         int right = g->alpha[1] << 16;
-        int leftStep = FloatToInt(mesh->step.v * ((g->alpha[2] - g->alpha[0]) * 65536));
-        int rightStep = FloatToInt(mesh->step.v * ((g->alpha[3] - g->alpha[1]) * 65536));
+        int leftStep = FloatToInt(mesh->step.v * (float)((g->alpha[2] - g->alpha[0]) * 65536));
+        int rightStep = FloatToInt(mesh->step.v * (float)((g->alpha[3] - g->alpha[1]) * 65536));
         for (int row = mesh->rows; row > 0; row--) {
             pos.x = g->pos.x;
             uv.u = start.u;

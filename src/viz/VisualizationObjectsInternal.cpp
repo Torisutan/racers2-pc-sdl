@@ -99,9 +99,9 @@ int VizConeGeneric(Vector *v, int &numVerts, unsigned short *indices, int &numIn
         if (numIndices + 6 > 48)
             Fatal("Wrong Number Of Indices.");
         indices[numIndices++] = (unsigned short)i;
-        indices[numIndices++] = (i + 1) % 8;
+        indices[numIndices++] = (unsigned short)((i + 1) % 8);
         indices[numIndices++] = 8;
-        indices[numIndices++] = (i + 1) % 8;
+        indices[numIndices++] = (unsigned short)((i + 1) % 8);
         indices[numIndices++] = (unsigned short)i;
         indices[numIndices++] = 9;
     }
@@ -215,20 +215,20 @@ int VizCylinderGeneric(Vector *v, int &numVerts, unsigned short *indices, int &n
     for (i = 0; i < 16; i++) {
         if (numIndices + 6 > 0xc0)
             Fatal("Too Many Indices in VizCylinder.");
-        indices[numIndices++] = (i + 1) % 16;
+        indices[numIndices++] = (unsigned short)((i + 1) % 16);
         indices[numIndices++] = (unsigned short)i;
         indices[numIndices++] = (unsigned short)(i + 16);
         indices[numIndices++] = (unsigned short)(i + 16);
-        indices[numIndices++] = (i + 1) % 16 + 16;
-        indices[numIndices++] = (i + 1) % 16;
+        indices[numIndices++] = (unsigned short)((i + 1) % 16 + 16);
+        indices[numIndices++] = (unsigned short)((i + 1) % 16);
     }
     for (i = 0; i < 16; i++) {
         if (numIndices + 6 > 0xc0)
             Fatal("Too Many Indices in VizCylinder.");
         indices[numIndices++] = (unsigned short)i;
-        indices[numIndices++] = (i + 1) % 16;
+        indices[numIndices++] = (unsigned short)((i + 1) % 16);
         indices[numIndices++] = 32;
-        indices[numIndices++] = (i + 1) % 16 + 16;
+        indices[numIndices++] = (unsigned short)((i + 1) % 16 + 16);
         indices[numIndices++] = (unsigned short)(i + 16);
         indices[numIndices++] = 33;
     }

@@ -10,7 +10,7 @@
 // The malloc-failure format is ONE pooled entry shared by BOTH callers (the OG pushes 0x00549af8 at
 // 0x004a40b2 and again at 0x004a4132).. Our text had a SPACE
 // where the image has a COLON -- "Out of memory mallocing %d bytes" occurs 0 times in the whole
-// image, "Out of memory mallocing:%d bytes" exactly once at 0x00549af8.
+// image, "Out of memory mallocing:%zu bytes" exactly once at 0x00549af8.
 
 // CRT free (OG FUN_0051aca8, __cdecl) — used when the engine heap is shut down.
 #include <stdlib.h>
@@ -123,7 +123,7 @@ static const bool separateBlocks = false;
 // ::operator new  (OG FUN_004a4190, 0x004a4190, 23 bytes)
 void *operator new(size_t size)
 {
-    return cMemorySystem::GetMemorySys()->GetMemoryHigh((unsigned int)size, "Memory for New");
+    return cMemorySystem::GetMemorySys()->GetMemoryHigh(size, "Memory for New");
 }
 
 // ::operator delete  (OG FUN_004a41b0, 0x004a41b0, 18 bytes)
@@ -141,7 +141,7 @@ void operator delete(void *ptr, size_t) noexcept
 // cMemorySystem::FindBestBlockHigh  (OG FUN_004a44f0, 0x004a44f0, 25 bytes)
 // Walk the free list from *ppList via link1, return the first block whose size
 // is >= want (unsigned), or null if the list ends first.  `this` is unused.
-header *cMemorySystem::FindBestBlockHigh(header **ppList, unsigned want)
+header *cMemorySystem::FindBestBlockHigh(header **ppList, size_t want)
 {
     header *p = *ppList;
     do {
@@ -160,7 +160,7 @@ header *cMemorySystem::FindBestBlockHigh(header **ppList, unsigned want)
 // Byte-match under pack/8943 /O2 (17/17). NOTE: reference gpHeaders DIRECTLY in the wrap
 // branch (no explicit `wrap` local) — that lets the compiler hoist it into esi with `want` in
 // edx, matching the OG's register allocation. Forcing a `wrap` local reverses esi/edx.
-header *cMemorySystem::FindBestBlock(header **ppList, unsigned want)
+header *cMemorySystem::FindBestBlock(header **ppList, size_t want)
 {
     header *head = *ppList;
     header *p = head;
@@ -234,18 +234,19 @@ void cMemorySystem::ExitFunction()
 // bytes, plus a header, off the free list. low != 0 (GetMemory's path on PS2) searches upwards from gpCurr and hands
 // out the start of the block it finds; low == 0 searches down from gpHighHeaders and hands out the end. Fewer than two
 // spare units: the whole block leaves the list. Returns the memory behind the header, or 0.
-void *cMemorySystem::InternalMalloc(unsigned size, unsigned low)
+void *cMemorySystem::InternalMalloc(size_t size, unsigned low)
 {
-    unsigned n = (unsigned)((size + sizeof(header) - 1) / sizeof(header)) + 1;
+    const size_t wanted = (size + sizeof(header) - 1) / sizeof(header) + 1;
 
     header *block;
     if (low)
-        block = FindBestBlock(&gpCurr, n);
+        block = FindBestBlock(&gpCurr, wanted);
     else
-        block = FindBestBlockHigh(&gpHighHeaders, n);
+        block = FindBestBlockHigh(&gpHighHeaders, wanted);
     if (block == 0)
         return 0;
 
+    const unsigned n = (unsigned)wanted;   // not more than the size of the block
     unsigned total = block->size;
     unsigned rest = total - n;
     if (rest <= 1) {
@@ -333,17 +334,17 @@ void cMemorySystem::SetEngineShutDown()
 // Public low-heap allocate: CRT malloc if shut down; otherwise guard InternalMalloc(_,0)
 // with Enter/ExitFunction and, on failure, emit diagnostics (an extra line in the editor).
 // `name` is unused (kept for the ABI / RET 8).
-void *cMemorySystem::GetMemory(unsigned size, const char * /*name*/)
+void *cMemorySystem::GetMemory(size_t size, const char * /*name*/)
 {
     if (engineShutdown || separateBlocks)
         return malloc(size);
     EnterFunction();
-    unsigned aligned = (size + 15) & ~15u;
+    size_t aligned = (size + 15) & ~(size_t)15;
     void *p = InternalMalloc(aligned, 0);
     if (cApplication::GetApp()->IsEditor() && p == 0)
         Fatal("Out of memory");
     if (p == 0)
-        MyPrintf("Out of memory mallocing:%d bytes", aligned);
+        MyPrintf("Out of memory mallocing:%zu bytes", aligned);
     ExitFunction();
     return p;
 }
@@ -431,17 +432,17 @@ void cMemorySystem::InternalFree(void *ptr)
 
 // cMemorySystem::GetMemoryHigh  (OG FUN_004a4050, 0x004a4050, 126 bytes)
 // Mirror of GetMemory but allocates from the high heap: InternalMalloc(aligned, 1).
-void *cMemorySystem::GetMemoryHigh(unsigned size, const char * /*name*/)
+void *cMemorySystem::GetMemoryHigh(size_t size, const char * /*name*/)
 {
     if (engineShutdown || separateBlocks)
         return malloc(size);
     EnterFunction();
-    unsigned aligned = (size + 15) & ~15u;
+    size_t aligned = (size + 15) & ~(size_t)15;
     void *p = InternalMalloc(aligned, 1);
     if (cApplication::GetApp()->IsEditor() && p == 0)
         Fatal("Out of memory");
     if (p == 0)
-        MyPrintf("Out of memory mallocing:%d bytes", aligned);
+        MyPrintf("Out of memory mallocing:%zu bytes", aligned);
     ExitFunction();
     return p;
 }

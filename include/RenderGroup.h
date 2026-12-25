@@ -35,17 +35,17 @@ struct sRenderGroupFlags {
     }
     void SetWord(unsigned int word)
     {
-        m_flag0 = (unsigned short)word;
-        m_flag1 = (unsigned short)(word >> 1);
-        m_flag2 = (unsigned short)(word >> 2);
-        m_noZTest = (unsigned short)(word >> 3);
-        m_flag4 = (unsigned short)(word >> 4);
-        m_flag5 = (unsigned short)(word >> 5);
-        m_flag6 = (unsigned short)(word >> 6);
-        m_flag7 = (unsigned short)(word >> 7);
-        m_flag8 = (unsigned short)(word >> 8);
-        m_flag9 = (unsigned short)(word >> 9);
-        m_flags10_15 = (unsigned short)(word >> 10);
+        m_flag0 = word & 1;
+        m_flag1 = word >> 1 & 1;
+        m_flag2 = word >> 2 & 1;
+        m_noZTest = word >> 3 & 1;
+        m_flag4 = word >> 4 & 1;
+        m_flag5 = word >> 5 & 1;
+        m_flag6 = word >> 6 & 1;
+        m_flag7 = word >> 7 & 1;
+        m_flag8 = word >> 8 & 1;
+        m_flag9 = word >> 9 & 1;
+        m_flags10_15 = word >> 10 & 0x3f;
     }
     sRenderGroupFlags() { SetWord(0); }
 };
@@ -95,10 +95,10 @@ struct cRenderGroup {
     unsigned short GetNumVertices() const { return f2; }
     unsigned int GetMapTypes() const { return m_textureBlends.m_mapTypes; }
     sRenderGroupFlags GetFlags() const { return m_flags; }
-    void SetFlag1(int on) { m_flags.m_flag1 = (unsigned short)on; }   // cWaterCourse::InitialiseObject 0x00500580; PS2 masks, then sets
-    void SetFlag2(int on) { m_flags.m_flag2 = (unsigned short)on; }
-    void SetFlag5(int on) { m_flags.m_flag5 = (unsigned short)on; }
-    void SetFlag6(int on) { m_flags.m_flag6 = (unsigned short)on; }
+    void SetFlag1(int on) { m_flags.m_flag1 = on & 1; }   // cWaterCourse::InitialiseObject 0x00500580; PS2 masks, then sets
+    void SetFlag2(int on) { m_flags.m_flag2 = on & 1; }
+    void SetFlag5(int on) { m_flags.m_flag5 = on & 1; }
+    void SetFlag6(int on) { m_flags.m_flag6 = on & 1; }
 
     // NON-VIRTUAL, and deliberately so: this struct has no vtable, so `((cRenderGroup *)rg)->~cRenderGroup()`
     // compiles to a DIRECT thiscall to 0x4a7cc0. Eleven TUs used to reach it through a locally invented

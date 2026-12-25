@@ -303,7 +303,7 @@ void cWeaponCorkScrew::UpdateEngineEffect()
         v += pos;
         m_quads[i].v[3].pos = v;
 
-        z -= ((r & 0x1f) + 0x10) / 32.0f / 8.0f;
+        z -= (float)((r & 0x1f) + 0x10) / 32.0f / 8.0f;
         w -= 0.09f;
     }
 
