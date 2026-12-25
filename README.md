@@ -71,6 +71,7 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 ## Tests
 
 - `tools/mathtest`: maths functions against the original source built with Visual C++ 6
+- `tools/gametest`: parts of the game that the port has beyond the original
 - `tools/platformtest`: files, threads, time, settings, keyboard and controllers of the platform layer (`include/Platform*.h`), also on Linux
 - `tools/retailtest`: collision and physics against the code in the retail exe, or without it against `reference.txt`, checksums of the
   original's results: `retailtest -reference tools/retailtest/reference.txt`

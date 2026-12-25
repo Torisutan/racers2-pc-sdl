@@ -87,6 +87,10 @@ add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
 
+# Tests what the port has beyond the original.
+add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)
+target_link_libraries(gametest PRIVATE racers2_settings)
+
 # Compares functions with the results of the original in tools/retailtest/reference.txt, and in 32-bit Windows with the
 # original exe itself, whose code is called at its own address.
 add_executable(retailtest EXCLUDE_FROM_ALL tools/retailtest/main.cpp tools/retailtest/tests.cpp $<TARGET_OBJECTS:racers2_objects>)

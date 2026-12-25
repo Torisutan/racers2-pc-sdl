@@ -72,7 +72,8 @@ from them. 32-bit Windows keeps DirectInput until everything below is there.
   reads the mouse (see step 11)
 - [x] Controllers: sticks, directional buttons, triggers and buttons, in an order that fits the default controls and the fixed buttons of
   the menus. One that is plugged in again works at once
-- [ ] A controller that is first plugged in while the game runs also has to work in the menus; the menus only look at the start
+- [x] A controller that is first plugged in while the game runs also works in the menus (`tools/gametest`); the original only looks at the
+  start
 - [ ] Force feedback of the original (jolt, rumble, sine, spring and so on) as rumble of the controller
 - [ ] A race that is driven by keys sent to SDL, with the same state hash on every system
 - [ ] SDL input on 32-bit Windows as well; DirectInput goes
