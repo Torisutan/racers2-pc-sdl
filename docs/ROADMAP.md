@@ -197,8 +197,15 @@ Widescreen, tested with 1280 x 720 and 1680 x 720:
 
 High frame rates (the game calculates in fixed steps, the picture is to be drawn more often):
 
-- [ ] Find out what is already smoothed between two steps (`StoreSubFrameState`) and what jumps, and what limits the frame rate
-- [ ] Smooth what jumps; the state of races stays the same with every frame rate
+- [x] What is already smooth, measured with `/between 4` in nine races and games: everything with physics lies between its last two steps, so cars,
+  their parts, other things that move, cameras and shadows. With OpenGL the picture waits for the screen and is drawn at its rate; nothing else
+  limits it. In four of them the state is the same with 1, 2 and 5 pictures for each step, and nothing ran faster or slower. Only the random
+  numbers for decoration fall differently. What follows still jumps 30 times a second. Not measured: lightning, lasers, weapons, menus
+- [ ] Smooth particles: dust, smoke, debris, waterfalls. They all come from `cParticleManager`
+- [ ] Smooth what turns without physics: the bands around the weapon pickups; look for others among the weapons and in the bonus games
+- [ ] Smooth water and rain: the points and pictures of the sea, water surfaces, streams, rain
+- [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface
+- [ ] Smooth the moving parts of the display and the menus
 - [ ] A setting for the frame rate and for waiting for the screen
 
 ## Bug fixes and options (step 11)
