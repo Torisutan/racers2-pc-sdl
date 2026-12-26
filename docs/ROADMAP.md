@@ -217,8 +217,10 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   Drops and splashes of the waterfalls are particles and were done with these
 - [x] Drivers and other figures with a skeleton move evenly: `cSkeleton` keeps the bones of one step ago, and the skin is written for the picture.
   Measured in four games. The head is an object of its own and was even already, so it moved against the body before
-- [ ] Smooth pictures that move over a surface: waterfalls (`cWaterFall::UpdateModel`), animated materials (`MaterialAnimators.cpp`), tracks of cars
-  (`ManageTextureAnimation`); look at the flame trail and the skid marks, too
+- [x] Pictures that move over a surface: waterfalls (measured in four games) and the turning shine of shields, crystals and portals (measured by
+  calling them directly, as none of the games showed one). The tracks of cars are a row of whole pictures, there is nothing in between
+- [ ] The ends of the flame trail and of the skid marks are laid with each step, so they lie ahead of the car that is drawn, like the slizer's
+  trail did
 - [ ] Smooth the moving parts of the display and the menus, and the drops that run down the screen when it rains
 - [ ] A setting for the frame rate and for waiting for the screen
 

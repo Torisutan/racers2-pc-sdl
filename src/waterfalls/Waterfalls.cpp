@@ -7,6 +7,8 @@
 #include "PortableMaths.h"
 #include "Application.h"   // cApplication::GetApp() @0x0049a760 -- the canonical static getter
 #include "Waterfalls.h"
+#include "GameLoopTimeController.h"
+#include "SubFrame.h"
 #include "ReverbArea.h"   // cObject::GetcObject 0x004a37f0 (the one shared declaration)
 #include <string.h>
 #include "Object.h"        // cObject::ShutDownObject (0x4a2fe0) — the base teardown both objects tail into
@@ -192,6 +194,23 @@ void cWaterFall::FreeParticles()
     }
 }
 
+// port: where the picture of a waterfall is: `back` of a step behind the one of the last step. Not in cWaterFall, which keeps its size.
+struct sWaterFallPicture {
+    const cWaterFall *fall;
+    unsigned int      step;         // the step that has moved it last
+    float             back;
+};
+static sWaterFallPicture sPictures[32];     // a waterfall without a place here is drawn as in retail
+
+static sWaterFallPicture *FindPicture(const cWaterFall *fall)
+{
+    for (sWaterFallPicture &picture : sPictures) {
+        if (picture.fall == fall)
+            return &picture;
+    }
+    return 0;
+}
+
 // cWaterFall::ShutDownObject()  (OG 0x004ce5f0, 0x4d bytes; PS2 0x00325c70) — release the particle
 // effect, clear the three state slots @+0x4bc/+0x4c0/+0x4c4, unload both texture handles
 // (@+0x4a0/+0x4a4) through the renderer singleton, then chain to the cObject base teardown.
@@ -204,6 +223,8 @@ void cWaterFall::ShutDownObject()
     spawnCountA = 0;
     gpRenderer->UnloadTexture(textureHandleA, 1);
     gpRenderer->UnloadTexture(textureHandleB, 1);
+    if (sWaterFallPicture *picture = FindPicture(this))         // port
+        picture->fall = 0;
     cObject::ShutDownObject();
 }
 
@@ -962,7 +983,7 @@ void cWaterFall::UpdateWaterSplashes()
 // model's texture coordinates: pick the scroll direction/axis from edgeCount, accumulate the per-frame offsets
 // (wrapping every 8 units, and taking the wrap back out of this frame's step), then add the step to the first
 // UV set (and the second one when the buffer has two) of every vertex of the LOD-1 detail level.
-void cWaterFall::UpdateModel()
+cVertexBuffer *cWaterFall::GetTextureStep(float &du, float &dv, int &offset) const
 {
     cModel *model = attachA->m_renderObject->m_model;
     cDetailLevel *level = 0;
@@ -974,8 +995,6 @@ void cWaterFall::UpdateModel()
     }
     cVertexBuffer *vb = (level != 0 ? level->groups : 0)->fc;
 
-    float du, dv;
-    int offset;
     switch (m_init.edgeCount) {
     case 0:
         du = m_init.f_b0;
@@ -998,8 +1017,46 @@ void cWaterFall::UpdateModel()
         offset = vb->GetTextureCoordsOffset() + 4;
         break;
     default:   // the port: unset in retail
-        return;
+        return 0;
     }
+    return vb;
+}
+
+void cWaterFall::MoveModelsToSubFrame()
+{
+    const unsigned int step = cGameLoopTimeController::GetLoopTimeController().m_f4;
+    for (sWaterFallPicture &picture : sPictures) {
+        if (picture.fall == 0 || picture.fall->attachA == 0)
+            continue;
+        const float back = step == picture.step + 1 ? gSubFrame : 0.0f;      // one that has not moved with the last step stands still
+        if (back == picture.back)
+            continue;
+        float du, dv;
+        int offset;
+        cVertexBuffer *vb = picture.fall->GetTextureStep(du, dv, offset);
+        if (vb != 0) {
+            const float forward = picture.back - back;
+            ShiftTexture(*vb, offset, du * forward, dv * forward);
+            picture.back = back;
+        }
+    }
+}
+
+void cWaterFall::UpdateModel()
+{
+    float du, dv;
+    int offset;
+    cVertexBuffer *vb = GetTextureStep(du, dv, offset);
+    if (vb == 0)
+        return;
+
+    sWaterFallPicture *picture = FindPicture(this);         // port
+    if (picture == 0 && (picture = FindPicture(0)) != 0) {
+        picture->fall = this;
+        picture->back = 0.0f;
+    }
+    if (picture != 0)
+        picture->step = cGameLoopTimeController::GetLoopTimeController().m_f4;
 
     float wrap = 8.0f;
     accumB0 = accumB0 + du;
@@ -1018,6 +1075,12 @@ void cWaterFall::UpdateModel()
         dv -= wrap;
     }
 
+    ShiftTexture(*vb, offset, du, dv);
+}
+
+void cWaterFall::ShiftTexture(cVertexBuffer &buffer, int offset, float du, float dv)
+{
+    cVertexBuffer *vb = &buffer;
     if (vb->Open(0, 0, 1, 0) != 1)
         return;
     float *uv = ObjectAt<float>(vb->GetVertexOffset(0) + offset);

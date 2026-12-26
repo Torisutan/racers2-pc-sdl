@@ -1,5 +1,6 @@
 #include "Object.h"
 #include "SubFrame.h"
+#include "Waterfalls.h"
 #include "ObjectList.h"   // cObjectList spine; GetNumWorldCameras() @0x004ab1c0 / GetWorldCamera(int) @0x004ab220
 #include "MobilePhysics.h"
 #include "Camera.h"
@@ -250,6 +251,7 @@ void cObjectList::RenderAllObjects(float subFrame)
 
     sTimeBarHandle *renderBar = TimeBar_Start(String24("Rendering Time"));
     MoveRenderObjectsToSubFrame(subFrame);
+    cWaterFall::MoveModelsToSubFrame();         // port
     if (rendering == 1) {
         unsigned int i;
         unsigned int firstCamera = 0xffffffffu;

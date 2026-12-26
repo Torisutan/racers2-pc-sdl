@@ -12,6 +12,7 @@
 #include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "RaceStartConstants.h"
+#include "SubFrame.h"
 #include "MaterialAnimators.h"   // sShieldLink + ShieldLinks / NumShieldLinks / NumTankTrackLinks
 
 int NumShieldLinks;   // 0x00570c20
@@ -146,6 +147,16 @@ void cGameManager::RemoveFromTankTrackAnimator(cRenderObject *obj)
 #include "VertexBuffer.h"
 #include "TextureUV.h"
 
+// port: a rotation that goes on with each step, for the picture between two of them. `now` is the matrix of the last step.
+static Matrix GetSubFrameRotation(const Matrix &now, const Vector &angles, const Vector &perStep)
+{
+    if (gSubFrame == 0.0f)
+        return now;
+    Matrix rotation;
+    rotation.RotAnglesToMatrix(InSubFrame(angles, perStep));
+    return rotation;
+}
+
 // CrystalMaterialAnimator(cMaterial*,int)  (OG 0x0045e090, 0x1e5; PS2 0x003643d0)
 // PS2 shape: three guarded function-local statics (matrix, translation, rotation; PS2 also guards the
 // Intensity float, VC6 folds its zero into .bss), mode 0 hands the matrix/translation pair to the renderer
@@ -156,17 +167,17 @@ int CrystalMaterialAnimator(cMaterial *material, int mode)
     static Matrix RotationMatrix;                       // 0x00570418
     static Vector Translation(0.0f, 0.0f, 0.0f);        // 0x005703c0
     static Vector Rotation(0.0f, 0.0f, 0.0f);           // 0x00570a88
+    static const Vector RotationStep(0.0013f, 0.0025f, 0.004f);
     static float  Intensity = 0.0f;                     // 0x00570c18
 
     if (mode == 0) {
-        gpRenderer->SetMapTypeTransform((eMapType)1, RotationMatrix, Translation);
-        gpRenderer->SetMapTypeTransform((eMapType)9, RotationMatrix, Translation);
+        Matrix rotation = GetSubFrameRotation(RotationMatrix, Rotation, RotationStep);     // port
+        gpRenderer->SetMapTypeTransform((eMapType)1, rotation, Translation);
+        gpRenderer->SetMapTypeTransform((eMapType)9, rotation, Translation);
         return 1;
     }
     if (mode == 1) {
-        Rotation.x += 0.0013f;
-        Rotation.y += 0.0025f;
-        Rotation.z += 0.004f;
+        Rotation += RotationStep;
         RotationMatrix.RotAnglesToMatrix(Rotation);
         Intensity += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 8);
         float s = (float)Sin(Intensity);
@@ -193,17 +204,17 @@ int CrystalMaterialAnimator2(cMaterial *material, int mode)
     static Matrix RotationMatrix;                       // 0x00570388
     static Vector Translation(0.0f, 0.0f, 0.0f);        // 0x00570350
     static Vector Rotation(0.0f, 0.0f, 0.0f);           // 0x00570ac0
+    static const Vector RotationStep(0.0013f, 0.0025f, 0.004f);
     static float  Intensity = 0.0f;                     // 0x00570c1c
 
     if (mode == 0) {
-        gpRenderer->SetMapTypeTransform((eMapType)1, RotationMatrix, Translation);
-        gpRenderer->SetMapTypeTransform((eMapType)9, RotationMatrix, Translation);
+        Matrix rotation = GetSubFrameRotation(RotationMatrix, Rotation, RotationStep);     // port
+        gpRenderer->SetMapTypeTransform((eMapType)1, rotation, Translation);
+        gpRenderer->SetMapTypeTransform((eMapType)9, rotation, Translation);
         return 1;
     }
     if (mode == 1) {
-        Rotation.x += 0.0013f;
-        Rotation.y += 0.0025f;
-        Rotation.z += 0.004f;
+        Rotation += RotationStep;
         RotationMatrix.RotAnglesToMatrix(Rotation);
         Intensity += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 16);
         float s = (float)Sin(Intensity);
@@ -223,12 +234,14 @@ int ShieldMaterialAnimator(cMaterial *material, int mode)
     static Matrix RotationMatrix;                       // 0x00570ad0
     static Vector Translation(0.0f, 0.0f, 0.0f);        // 0x005703b0
     static Vector Rotation(0.0f, 0.0f, 0.0f);           // 0x005703d0
+    static const Vector RotationStep(0.03f, 0.05f, 0.02f);
     static unsigned int Hue = 0;                        // 0x00570c24  16.16 degrees
     static int HueStep = (360 << 16) / (cAtomPhysics::PhysicsFPS * 5);   // 0x005703ac
 
     if (mode == 0) {
         cRenderObject *obj = gpRenderer->currentObject;
-        gpRenderer->SetMapTypeTransform((eMapType)1, RotationMatrix, Translation);
+        Matrix rotation = GetSubFrameRotation(RotationMatrix, Rotation, RotationStep);     // port
+        gpRenderer->SetMapTypeTransform((eMapType)1, rotation, Translation);
         int n = NumShieldLinks;
         sShieldLink *link = ShieldLinks;
         for (int i = 0; i < n; i++, link++) {
@@ -239,9 +252,7 @@ int ShieldMaterialAnimator(cMaterial *material, int mode)
             }
         }
     } else if (mode == 1) {
-        Rotation.x += 0.03f;
-        Rotation.y += 0.05f;
-        Rotation.z += 0.02f;
+        Rotation += RotationStep;
         RotationMatrix.RotAnglesToMatrix(Rotation);
         Hue += (unsigned int)HueStep;
         cRGBA colour = gpRenderer->ConvertHSVToBGR((int)(Hue >> 16) % 360, 1023, 1023);
@@ -262,10 +273,12 @@ int MechShieldMaterialAnimator(cMaterial *material, int mode)
     static Matrix RotationMatrix;                       // 0x00570440
     static Vector Translation(0.0f, 0.0f, 0.0f);        // 0x005703e0
     static Vector Rotation(0.0f, 0.0f, 0.0f);           // 0x005703f8
+    static const Vector RotationStep(0.03f, 0.05f, 0.02f);
 
     if (mode == 0) {
         cRenderObject *obj = gpRenderer->currentObject;
-        gpRenderer->SetMapTypeTransform((eMapType)1, RotationMatrix, Translation);
+        Matrix rotation = GetSubFrameRotation(RotationMatrix, Rotation, RotationStep);     // port
+        gpRenderer->SetMapTypeTransform((eMapType)1, rotation, Translation);
         sShieldLink *link = ShieldLinks;
         for (int i = 0; i < NumShieldLinks; i++, link++) {
             if (link->obj == obj) {
@@ -275,9 +288,7 @@ int MechShieldMaterialAnimator(cMaterial *material, int mode)
             }
         }
     } else if (mode == 1) {
-        Rotation.x += 0.03f;
-        Rotation.y += 0.05f;
-        Rotation.z += 0.02f;
+        Rotation += RotationStep;
         RotationMatrix.RotAnglesToMatrix(Rotation);
     }
     return 1;
@@ -388,7 +399,28 @@ int PortalMaterialAnimator(cMaterial *material, int mode)
 
     cTextureUV pos, uv;
 
+    static const float IntensityStep = (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 8);
+    static const float XAngleStep = (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 10);
+    static const float YAngleStep = (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 14);
+
+    // port: from mode 1, so that mode 0 can do the same for a picture between two steps
+    const auto turnTo = [](float turn, float intensity, float xAngle, float yAngle) {
+        RotationMatrix.RotAnglesToMatrix(Vector(0.0f, 0.0f, turn));
+        RotationMatrix2.RotAnglesToMatrix(Vector(0.0f, 0.0f, -turn * 3.0f));
+        RotationMatrix2.GetColumn(0, Right);
+        RotationMatrix2.GetColumn(1, Up);
+        float s = (float)Sin(0.5f * intensity);
+        s *= 0.5f;
+        s += 0.5f;
+        Scale = s;
+        Scale = 0.1f + 0.8f * Scale;
+        XOffset = (1.0f - Scale) * (0.5f * (float)Sin(xAngle));
+        YOffset = (1.0f - Scale) * (0.5f * (float)Sin(yAngle));
+    };
+
     if (mode == 0) {
+        turnTo(InSubFrame(Rotation.z, 0.004f), InSubFrame(Intensity, IntensityStep), InSubFrame(XAngle, XAngleStep),
+               InSubFrame(YAngle, YAngleStep));
         cModel *model = gpRenderer->currentObject->m_model;
         int levels = model->m_detailCount;
         char name[7] = "PORTAL";
@@ -435,20 +467,10 @@ int PortalMaterialAnimator(cMaterial *material, int mode)
         gpRenderer->SetMapTypeTransform((eMapType)9, RotationMatrix, Translation);
     } else if (mode == 1) {
         Rotation.z += 0.004f;
-        RotationMatrix.RotAnglesToMatrix(Rotation);
-        RotationMatrix2.RotAnglesToMatrix(Vector(0.0f, 0.0f, -Rotation.z * 3.0f));
-        RotationMatrix2.GetColumn(0, Right);
-        RotationMatrix2.GetColumn(1, Up);
-        Intensity += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 8);
-        XAngle += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 10);
-        YAngle += (PI + PI) / (float)(cAtomPhysics::PhysicsFPS * 14);
-        float s = (float)Sin(0.5f * Intensity);
-        s *= 0.5f;
-        s += 0.5f;
-        Scale = s;
-        Scale = 0.1f + 0.8f * Scale;
-        XOffset = (1.0f - Scale) * (0.5f * (float)Sin(XAngle));
-        YOffset = (1.0f - Scale) * (0.5f * (float)Sin(YAngle));
+        Intensity += IntensityStep;
+        XAngle += XAngleStep;
+        YAngle += YAngleStep;
+        turnTo(Rotation.z, Intensity, XAngle, YAngle);
         material->props.m_unknown44 = 0.4f + 0.2f * (float)Sin(Intensity);
     } else if (mode == 2) {
         material->props.m_colour0 = sColour(0.0f, 0.0f, 0.0f, 0.0f);
