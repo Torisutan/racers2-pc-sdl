@@ -58,15 +58,6 @@ struct cNoRenderer : cBasicRenderer {
     void RenderParticle(cParticle &) override {}
     void RenderShadowVolume(int) override {}
     void RenderShadow() override {}
-    int  GetNumScreenResolutions() override { return 1; }
-    void GetScreenResolution(int, int &width, int &height, int &depth, int &refresh) override
-    {
-        width = g_screenSize->w;
-        height = g_screenSize->h;
-        depth = 32;
-        refresh = 60;
-    }
-    int  SetScreenResolution(int, int, int, int) override { return 1; }
 
 private:
     cTexture m_textures[MAX_TEXTURES];

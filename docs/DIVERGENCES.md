@@ -33,6 +33,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Photos whose width is not a multiple of four | The rows are not filled up as a bitmap needs it, so they look slanted | Filled up | no |
 | Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
 | Sky | Coarse with 2 GB of memory or more | Always sharp | no |
+| "Screen resolution" with OpenGL | The screen changes its mode; its 16 and 32-bit modes are offered | The screen keeps its mode and the picture is enlarged to it. Always 640 x 480, and 800 x 600, 1024 x 768, 1280 x 1024 and 1600 x 1200 if the screen is that large, all with 32 bits | no |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
 | Picture with OpenGL | - | Not finished: films, text, menus, loading screens, models, terrain, sky, particles and shadows. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
