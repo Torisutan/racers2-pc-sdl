@@ -74,6 +74,7 @@ struct cNetworkManager {
     int  ConnectToSession(int index);                           // of the last GetSessions
     void CloseClient();
     void CloseServer();
+    void Dismiss(int gameId);                                   // port: the host takes this player out of the game
     void ServerIsReady(int ready);                              // others can find the game and join
     int  IsServerReady() const { return m_serverIsReady; }
     int  GetConnectionStatus() const;                           // 0 none, 1 being made, 2 in a game

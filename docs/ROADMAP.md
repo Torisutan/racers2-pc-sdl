@@ -14,6 +14,7 @@
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options, speed | |
 | 12. Vulkan | |
+| 12a. The first release, with support for RecompLauncher and recomp.fyi. Only when the steps before it are done and tested (see below) | |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
 
 ## 64-bit and Linux (step 5)
@@ -253,6 +254,22 @@ The state of every race stays the same bit for bit. Nothing is changed before it
 - [ ] Loading a race
 - [ ] Memory: how much the game needs at most, and what for. The Wii has 88 MB in all, the first PSP 32 MB
 
+## The first release (step 12a)
+
+Wanted by the user, after a really solid base. For all systems covered by then, at present Windows x64 and x86, Linux x86-64 and Linux aarch64 (Raspberry Pi).
+The rules of the launcher are in https://github.com/elripalda/RecompLauncher (`docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md`), those of recomp.fyi at
+https://recomp.fyi/spec. Read both again before starting, as they may have changed.
+
+- [ ] A clear message if the game data are missing (see step 11), and an option that says where they are, such as `--game PATH`. Without it all stays as it is
+- [ ] Saves and settings in a folder of choice: an option or `RECOMPLAUNCHER_DATA`, and nothing outside it then. Without it all stays as it is
+- [ ] Packages, built by GitHub Actions for a tag such as `v1.0.0`: a zip for each Windows, an AppImage for each Linux that also runs unpacked, with system and processor in the
+  name. Never with game data; the licences of the libraries go with them
+- [ ] `recomplauncher.json` in the top folder and in every package: how to recognise the game data of the user, start, saves, settings, exit codes. Checked
+  against the schema of the launcher
+- [ ] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
+- [ ] Each package tried on its system from an empty folder, with the launcher and without it
+- [ ] The release as a draft with notes on what works and what does not. The user publishes it, and lists it on the site of the launcher if wanted
+
 ## Multiplayer (step 10)
 
 - DirectPlay is replaced by own network code behind a header of its own, like the rest of the platform layer.
@@ -306,7 +323,8 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [x] What else differs between computers and changes the race: the detail of the graphics (boulders come less often below 5, `cBoulderSpitter`; objects
     are left out at 1, `LoadWorld.cpp`). In a network race both are as at the highest detail, for everyone; the picture keeps the own setting. Copies
     with details from 1 to 10 (`/graphicsdetail`) had the same state on all five tracks and in battles; before, most differed from the first step on
-- [ ] The host starts without a player whose data does not come or is not allowed. Now it would wait for ever
+- [x] The host starts without a player whose data does not come or is not allowed, or who is never ready: after 10 seconds it ends that connection. Alone, it goes
+  back to the lobby. Who is sent away reads "lost connection", as retail has no other text for it
 - [ ] The menu. Not before a race works. Looked at on 2026-12-26 with a changed copy; all pages up to the lobby are there and work. Decided by the
   user: the pages of the original as they are, as close to retail as possible, no change to places or alignment
   - "2 Player" opens page 3 (Splitscreen / Network). On PC there is no check for two controllers to move (`AreControllersPresent` is always 1)

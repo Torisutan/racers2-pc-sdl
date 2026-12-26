@@ -890,7 +890,7 @@ struct cLobbyComputer {
     sPlayerName     name;
     int             number;
     static int      messages;       // that have come, at all computers
-    bool            hasStarted = false, hasClosedMenu = false;
+    bool            hasStarted = false, hasClosedMenu = false, hasBadCar = false;
     sRaceData       race;           // as it was then
     int             inputDelay = 0;
 
@@ -925,6 +925,8 @@ struct cLobbyComputer {
         }
         gpGameData->m_names[0] = name;
         gpRaceData->m_players[0].m_carData = MakeCar(number);
+        if (hasBadCar)
+            gpRaceData->m_players[0].m_carData.m_lead = 37;
         gpRaceData->m_players[0].m_character = sCharacterInfo(number, number + 1, number + 2, number + 3);
         gpRaceData->m_mode = 0;
         gpRaceData->m_storyActive = 1;
@@ -1029,6 +1031,95 @@ template <typename tDone> static bool UpdateLobby(const std::vector<cLobbyComput
         PlatformSleep(1);
     }
     return false;
+}
+
+// The host starts without somebody who holds up all others. `all` are not in a game; the first one hosts.
+static void TestLatePlayers(const std::string &game, const std::vector<cLobbyComputer *> &all)
+{
+    cLobbyComputer &host = *all[0], &second = *all[1], &third = *all[2], &fourth = *all[3];
+    host.Use();
+    host.control.m_netMode = 1;
+    bool isOpen = false;
+    for (int i = 0; i < 6000 && !isOpen; i++) {
+        isOpen = host.control.StartServer() != 0;
+        if (!isOpen)
+            PlatformSleep(10);
+    }
+    CHECK(isOpen);
+    for (cLobbyComputer *computer : { &second, &third, &fourth }) {
+        computer->Use();
+        computer->control.m_netMode = 2;
+        computer->control.StartClient();
+    }
+    CHECK(UpdateLobby(all, [&] { return host.control.m_serverState == 2 && second.Sees(game.c_str()) && third.Sees(game.c_str()) && fourth.Sees(game.c_str()); }));
+    // The car of the fourth is not allowed, and it stays so however often the others ask.
+    fourth.hasBadCar = true;
+    for (cLobbyComputer *computer : { &second, &third, &fourth })
+        computer->Join(game.c_str());
+    CHECK(UpdateLobby(all, [&] {
+        bool areThere = true;
+        for (cLobbyComputer *computer : { &host, &second, &third }) {
+            for (cLobbyComputer *other : { &host, &second, &third })
+                areThere = areThere && computer->Knows(*other);
+            const int idx = computer->control.FindPlayer(fourth.network.GetLocalPlayerGameID());
+            areThere = areThere && idx != -1 && computer->control.m_players[idx].m_dataFlags == (NET_PART_NAME | NET_PART_MINIFIG);
+        }
+        return areThere && fourth.Knows(host) && fourth.control.m_clientState == 4;
+    }));
+
+    const auto Prepare = [&] {
+        for (cLobbyComputer *computer : all) {
+            computer->Use();
+            computer->hasStarted = false;
+            computer->network.SetBroadcastingControlData(0);
+        }
+        host.control.m_serverState = 2;
+        for (cLobbyComputer *computer : { &second, &third, &fourth })
+            computer->control.m_clientState = 4;
+        host.Use();
+        host.control.ServerStartingPreRace();
+    };
+    // Far fewer steps than the host waits, however long each of them takes.
+    const auto StaysAt = [&](const std::vector<cLobbyComputer *> &there, int state) {
+        for (int i = 0; i < 50; i++) {
+            UpdateLobby(there, [] { return true; });
+            PlatformSleep(1);
+        }
+        return host.control.m_serverState == state;
+    };
+    const auto DoNotWaitLonger = [&] {
+        host.Use();
+        host.control.DismissLatePlayers(10000);
+    };
+
+    Prepare();
+    CHECK(UpdateLobby(all, [&] { return host.control.m_serverState == 3 && second.control.m_clientState == 5 && third.control.m_clientState == 5; }));
+    CHECK(StaysAt(all, 3) && host.control.m_numPlayers == 4);
+    DoNotWaitLonger();
+    CHECK(UpdateLobby({ &host, &second, &third }, [&] { return host.hasStarted && second.hasStarted && third.hasStarted; }));
+    CHECK(host.race.m_numRacers == 3 && second.race.m_numRacers == 3 && third.race.m_numRacers == 3);
+
+    // All data are there, but the third never says that it is ready.
+    Prepare();
+    CHECK(UpdateLobby({ &host, &second }, [&] { return host.control.m_serverState == 4 && host.control.CountReady() == 2; }));
+    CHECK(StaysAt({ &host, &second }, 4) && host.control.m_numPlayers == 3);
+    DoNotWaitLonger();
+    CHECK(UpdateLobby({ &host, &second }, [&] { return host.hasStarted && second.hasStarted; }));
+    CHECK(host.race.m_numRacers == 2 && second.race.m_numRacers == 2);
+
+    // Nobody is left: no race, but the lobby, where others can join.
+    Prepare();
+    CHECK(UpdateLobby({ &host }, [&] { return host.control.m_serverState == 4; }) && !host.network.IsServerReady());
+    DoNotWaitLonger();
+    CHECK(UpdateLobby({ &host }, [&] { return host.control.m_serverState == 2; }));
+    CHECK(StaysAt({ &host }, 2) && host.network.IsServerReady() && !host.hasStarted && host.control.m_numPlayers == 1);
+    for (cLobbyComputer *computer : all) {
+        computer->Use();
+        if (computer == &host)
+            computer->control.StopServer();
+        else
+            computer->control.StopClient();
+    }
 }
 
 // The race as every computer has it before it loads: the same but for who drives here.
@@ -1225,6 +1316,17 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     host.Use();
     host.control.StopServer();
     CHECK(UpdateLobby({ &late }, [&] { return late.control.m_clientState == 9; }));
+
+    char letters[4] = {};
+    for (int i = 0; i < 3; i++)
+        letters[i] = (char)host.name.name[i];
+    std::vector<std::unique_ptr<cLobbyComputer>> fresh;
+    std::vector<cLobbyComputer *> computers;
+    for (int i = 1; i <= 4; i++) {
+        fresh.emplace_back(new cLobbyComputer(i == 1 ? letters : "FOX", i));
+        computers.push_back(fresh.back().get());
+    }
+    TestLatePlayers(game, computers);
 
     gTheGameManager.m_menuMgr = oldMenus;
 }

@@ -140,6 +140,15 @@ void cNetSession::RemovePlayer(int number)
     }
 }
 
+// Update removes the player and tells the others.
+void cNetSession::Dismiss(int number)
+{
+    for (sPeer &peer : m_peers) {
+        if (m_state == NET_SESSION_HOSTING && peer.connection && number != 0 && peer.number == number)
+            peer.connection->End();
+    }
+}
+
 unsigned int cNetSession::GetSlowestRoundTrip() const
 {
     unsigned int slowest = 0;

@@ -22,6 +22,9 @@
 #include "RaceDataSum.h"
 
 static const unsigned int ASK_AGAIN = 1000;     // milliseconds
+static const unsigned int LONGEST_WAIT = 10000; // for the data of a player, and then for the news that a player has those of the others
+static const unsigned int LONGEST_STEP = 100;   // counts at most for one step, so that a pause of this computer is nobody's fault
+static bool               HadCompany;           // when the host prepared the race
 
 // The lap-count trace. Ours carried a
 // TRAILING NEWLINE the image does not have: "Server thinks there are %d laps\n" occurs 0 times,
@@ -308,6 +311,15 @@ void cNetworkControl::ProcessServer(float dt)
             m_players[i].m_timer += dt;
     }
 
+    static unsigned int updatedAt = PlatformMilliseconds();
+    const unsigned int now = PlatformMilliseconds(), passed = now - updatedAt;
+    updatedAt = now;
+    DismissLatePlayers(passed < LONGEST_STEP ? passed : LONGEST_STEP);
+    if ((m_serverState == 3 || m_serverState == 4) && HadCompany && m_numPlayers == 1) {       // port: all others have gone, so there is no race
+        m_serverState = 2;
+        gpNetworkManager->ServerIsReady(1);
+    }
+
     switch (m_serverState) {
     case 1: {
         int idx = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
@@ -344,6 +356,30 @@ void cNetworkControl::ProcessServer(float dt)
         }
         break;
     }
+    }
+}
+
+// Retail waits for ever for somebody whose data do not come or are not allowed, and for somebody who is never ready.
+void cNetworkControl::DismissLatePlayers(unsigned int milliseconds)
+{
+    static int          waitsIn = 0;        // m_serverState
+    static unsigned int waited = 0;
+    if (m_serverState != waitsIn) {
+        waitsIn = m_serverState;
+        waited = 0;
+    }
+    if (m_serverState != 3 && m_serverState != 4)
+        return;
+    waited += milliseconds;
+    if (waited < LONGEST_WAIT)
+        return;
+    waited = 0;
+    for (const sNetPlayer &player : m_players) {
+        const bool isReady = m_serverState == 3 ? player.m_dataFlags == 7 : player.m_finished != 0;
+        if (player.m_id == -1 || player.m_id == gpNetworkManager->GetLocalPlayerGameID() || isReady)
+            continue;
+        MyPrintf("Network: the race starts without player %d\n", player.m_id);
+        gpNetworkManager->Dismiss(player.m_id);
     }
 }
 
@@ -574,6 +610,7 @@ void cNetworkControl::ServerStartingPreRace()
         msg[0] = NET_MESSAGE_PREPARE_RACE;
         msg[1] = 0;
         gpNetworkManager->ServerIsReady(0);     // port: nobody can join any more
+        HadCompany = m_numPlayers > 1;
         gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
         for (int i = 0; i < 8; i++) {
             m_players[i].m_timerArmed = 1;
