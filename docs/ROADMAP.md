@@ -213,9 +213,10 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] Shapes that are built anew with each step move evenly: the spreading shell of the thunder ball (more than a unit per step), the flying
   pieces of the ice spikes, the slizer's trail (its end was up to 2.3 units ahead of the slizer). The waves on the thunder ball before the
   blast jump at random with each step; that is how they are meant to look, so they stay
-- [ ] Smooth water and rain: the points and pictures of the sea, water surfaces, streams, rain
-- [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface
-- [ ] Smooth the moving parts of the display and the menus
+- [x] Water and rain move evenly: height and picture of the sea, water sheets, waves and flow of the streams, rain drops. Measured in seven games.
+  Drops and splashes of the waterfalls are particles and were done with these
+- [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface (waterfalls)
+- [ ] Smooth the moving parts of the display and the menus, and the drops that run down the screen when it rains
 - [ ] A setting for the frame rate and for waiting for the screen
 
 ## Bug fixes and options (step 11)

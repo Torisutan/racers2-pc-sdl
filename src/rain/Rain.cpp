@@ -4,6 +4,7 @@
 #include "ObjectAt.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "Rain.h"
+#include "SubFrame.h"
 #include "Overlay.h"          // cOverlay::Free (0x4b2e00)
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem + SfxRemoveAllFromObj (slot 16, vtable +0x40)
 #include "MemorySystem.h"     // cMemorySystem::GetMemorySys / FreeMemory
@@ -73,13 +74,20 @@ void cWorldRain::RenderDirectly(void * /*pView*/)
         Vector tip = streak;
         tip *= 0.8f;
 
+        // port: the drops fall by `wind` with each step; between two of them they have not got that far
+        Vector back = wind;
+        back *= gSubFrame;
+
         cVertexBuffer *buffer = rainGroup->fc;
         buffer->SetDirectAccess(1);
         if (buffer->Open(0, 0, 1, 1) == 1) {
             char *vertex = buffer->GetVertexOffset(0) + buffer->GetVectorOffset();
             int stride = buffer->GetVertexSize();
-            Vector *drop = dropPositions;
-            for (int i = 0; i < dropCount; i++, drop++) {
+            const Vector *dropNow = dropPositions;
+            for (int i = 0; i < dropCount; i++, dropNow++) {
+                Vector place = *dropNow;
+                place -= back;
+                const Vector *drop = &place;
                 move.x = drop->x - eye.x;
                 move.z = drop->z - eye.z;
                 if (move.GetLengthSquared() >= 2.25f) {

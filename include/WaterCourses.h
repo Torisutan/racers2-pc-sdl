@@ -30,7 +30,7 @@ struct cWaterCourseGrid {
     float          m_radius;         // +0x34  1.2 x half the diagonal (CentreGeometry)
     int            f38;              // +0x38
     void CentreGeometry(Vector &offset);                              // 0x00501880 (PS2 0x00347220)
-    void UpdateUVCoords(int wave, int grid, int frame, float scale);  // 0x00500f30 (PS2 0x003465e0)
+    void UpdateUVCoords(int wave, int grid, int frame, float scale, const cTextureUV &scroll);  // 0x00500f30 (PS2 0x003465e0)
     cWaterCourseGrid();    // 0x00500d20
 };
 LR2_CHECK(sizeof(cWaterCourseGrid) == 0x3c);

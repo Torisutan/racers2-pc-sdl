@@ -126,6 +126,7 @@ struct cSea : cObject {
     void RenderDirectly(void *ctx);  // cObject currently declares slot 13 with an int argument
     // 0x004fe700 (PS2 RenderGrid__4cSeaFP8cSeaGrid 0x36AC20) -- emit one grid cell into the open batch.
     void RenderGrid(cSeaGrid *g);
+    void MoveToPhase(float phase);       // port: from UpdateObject
     void CreateRequiredGrids();   // 0x004fed90 (PS2 0x0036b670)
 };
 LR2_CHECK(sizeof(cSea) == 0x260);

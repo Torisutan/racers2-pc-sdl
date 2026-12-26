@@ -4,6 +4,7 @@
 #include "MinMax.h"
 #include "ActiveLights.h"   // cActiveLights (SetupLights 4th arg)
 #include "Water.h"
+#include "SubFrame.h"
 #include "TextureBlends.h"   // cTextureBlends / cTextureBlend (promoted from a .cpp-local view 03.12.2026)
 #include "MathsConstants.h"
 #include "FMemset.h"         // fmemset -- the engine's fast fill
@@ -68,6 +69,7 @@ cWaterSheet::cWaterSheet(sInitWaterSheet &init) : cObject(9, &init, 0)
     m_vertexBuffer = 0;
     m_renderGroup = 0;
     m_lod = -1;
+    m_totalHeight = 0.0f;       // port: read by GetSubFrameHeight before the first step
 }
 
 // cWaterSheet::InitialiseObject()  (OG 0x004f71f0, 0x3c8 bytes; PS2 0x002c7bf0, vtable slot 4) -- build one strip index
@@ -349,8 +351,15 @@ int cWaterSheet::UpdateObject(float /*dt*/)
 // cWaterSheet::UpdateVertexBuffer()  (OG 0x004f7d10, 0x333; PS2 UpdateVertexBuffer__11cWaterSheetFv 0x002c8d40) -- write the
 // grid for the current level of detail: position, normal from the height difference to the next column and row, the
 // material's colour with the reflection strength for that slope as alpha, and texture coordinates shifted by the normal.
+// port: the height of a cell between two steps: take back a part of what UpdateObject has added last.
+inline float cWaterSheet::GetSubFrameHeight(int cell, float back) const
+{
+    return m_cells[cell].h - (m_cells[cell].v - m_totalHeight) * back;
+}
+
 void cWaterSheet::UpdateVertexBuffer()
 {
+    const float back = gpRenderer->m_detailLevel > 2 ? gSubFrame : 0.0f;       // port: below that the water stands still
     int step = 1 << m_lod;
     float left = m_width * -0.5f;
     int rowStep = m_init.m_columns << m_lod;
@@ -384,13 +393,13 @@ void cWaterSheet::UpdateVertexBuffer()
             position.x = left;
             float u = 0.0f;
             int column = step;
-            float height = m_cells[row].h;
+            float height = GetSubFrameHeight(row, back);
             do {
                 position.y = height;
-                height = m_cells[row + column].h;
+                height = GetSubFrameHeight(row + column, back);
                 Vector normal;
                 normal.x = position.y - height;
-                normal.z = position.y - m_cells[nextRow + column].h;
+                normal.z = position.y - GetSubFrameHeight(nextRow + column, back);
                 float scale = 1.0f / sqrtf(1.0f + (normal.x * normal.x + normal.z * normal.z));
                 normal.x *= scale;
                 normal.y = scale;
@@ -461,6 +470,8 @@ void cWaterSheet::Render()
             int numVerts = m_lodCountB[m_lod];
             m_renderGroup->f2 = (unsigned short)numVerts;
             m_renderGroup->f10 = m_buffers[m_lod];
+            if (gSubFrame != 0.0f)
+                m_lod = -1;             // port: written for this picture only
         }
         if (m_init.m_materialProps.props.m_blendMode == 0) {
             RenderDirectly(0);
