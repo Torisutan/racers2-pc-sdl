@@ -49,6 +49,17 @@ int cGameLoopTimeController::UpdateNewFrame(float &delta)
         steps = steps < fast ? steps + 1 : 0;
         return steps != 0;
     }
+    static int between = CmdLine_HasArg("/between") ? CmdLine_GetArgInt("/between") : 0;   // port: pictures per step, evenly spread, whatever the time
+    if (between > 0) {
+        static int pictures = 0;
+        if (pictures == 0) {
+            pictures = between;
+            return 1;
+        }
+        pictures--;
+        delta = (float)pictures / (float)between;      // the last one shows the step itself
+        return 0;
+    }
     m_f0 = m_f4 / (unsigned int)cAtomPhysics::PhysicsFPS;
     m_f1 = m_f4 % (unsigned int)cAtomPhysics::PhysicsFPS * 1000000 / (unsigned int)cAtomPhysics::PhysicsFPS;
     if (m_f0 < sec)

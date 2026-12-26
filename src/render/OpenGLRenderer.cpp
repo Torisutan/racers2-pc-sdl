@@ -428,7 +428,7 @@ int cOpenGLRenderer::OpenOutput()
     m_checking = CmdLine_HasArg("/checkopengl");
     if (m_checking)
         fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
-    PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast"));       // not for tests, they need not take as long as the race
+    PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between"));     // not for tests, they need not take as long
     if (!g_screenSize->fullScreen || m_sizeIsOpen) {
         int width, height;
         PlatformWindowSize(width, height);
