@@ -105,10 +105,11 @@ struct cHUD : cObject {
     // 14 new-record banner, 15 target, 16 golden bricks; overlay 12.. speedo digits, 13 position icon,
     // 16 target, 18.. one map blip per session racer (HUD Map.cpp). Names [inferred].
     // Port: where the overlays of racer i are, the point on the map and the sign over the car. Those of racers beyond the 8th are at the end.
-    static const int OVERLAYS = 59 + MORE_RACERS * 2;
+    static const int PLACE_TENS = 59 + MORE_RACERS * 2;     // the first digit of a place from the 10th on
+    static const int OVERLAYS = PLACE_TENS + 1;
     static int GetMapPoint(int i) { return i < 8 ? 18 + i : 59 + (i - 8) * 2; }
     static int GetCarSign(int i) { return i < 8 ? 26 + i : 60 + (i - 8) * 2; }
-    static bool IsCarSign(int overlay) { return (overlay >= 26 && overlay <= 33) || (overlay >= 59 && overlay % 2 == 0); }
+    static bool IsCarSign(int overlay) { return (overlay >= 26 && overlay <= 33) || (overlay >= 59 && overlay < PLACE_TENS && overlay % 2 == 0); }
     cTextString *m_texts[17];                // +0x70
     cOverlay    *m_overlays[OVERLAYS];       // +0xb4
     struct cGreenHudArrowThing *m_arrow;     // +0x1a0 the green HUD arrow; ClearHUD hides it, StartHUD aims its fade camera
@@ -364,8 +365,8 @@ struct cGreenHudArrowThing : cGeneralMobileFadable {
 LR2_CHECK(sizeof(cGreenHudArrowThing) == 0x194);
 LR2_CHECK(offsetof(cHUD, manager) == 0x60);
 LR2_CHECK(offsetof(cHUD, m_texts) == 0x70);
-LR2_CHECK(offsetof(cHUD, m_arrow) == 0x1a0 + MORE_RACERS * 8);
-LR2_CHECK(sizeof(cHUD) == 0x208 + MORE_RACERS * 8);
+LR2_CHECK(offsetof(cHUD, m_arrow) == 0x1a0 + MORE_RACERS * 8 + 4);
+LR2_CHECK(sizeof(cHUD) == 0x208 + MORE_RACERS * 8 + 4);
 LR2_CHECK(offsetof(cHUDManager, hudPositions) == 0x64);
 
 // Compiler-emitted vtables: address claims only (reloc_target_check).

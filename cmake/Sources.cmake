@@ -41,6 +41,7 @@ set(LR2_SOURCES
     src/selectracer/SelectRacer.cpp
     src/font/Font.cpp
     src/hud/HudMap.cpp
+    src/hud/PlaceText.cpp
     src/hud/HudPositions.cpp
     src/hud/Hud.cpp
     src/legospecialchars/LegoSpecialChars.cpp

@@ -415,6 +415,7 @@ Steps, each small enough for one branch. The local network has to work properly 
     world drive them (in Xalax the drivers of the other worlds); the weapon chances of the 8 places are spread over all places. A battle stays at 8, its arena has no more places
     - World 0, track 2: about 1 car of 200 is pushed into the wall beside the grid after the start and does not get out for long; the rescue of the original
       can put it back facing the wrong way. Not seen in 192 drives with 8 cars
-  - [ ] The display, map and results with more than 8
+  - [x] The display, map and results with more than 8: places from 10 on have two of the original digits, "You came 14th" is made of the text for the 8th place in all
+    nine languages (`src/hud/PlaceText.cpp`). Looked at in 640x480 and 1280x720. Two players on one screen race alone, so nothing changes there
   - [ ] Over the network: start message, connections and results. Measure what a full game needs, also through the relay
   - [ ] Where the player chooses it: to be asked first, retail has no place for it

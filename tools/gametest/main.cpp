@@ -9,6 +9,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include "PlaceText.h"
 #include "CmdLine.h"
 #include "Bodyparts.h"
 #include "ControlGeneric.h"
@@ -1786,6 +1787,30 @@ static void TestGameMovies()
 }
 
 // Without arguments no game data is needed. "/gamesounds", "/gamemusic" and "/gamemovies", started in the folder of the game, test its files.
+// The texts for the places that the game has none for, out of its text for the 8th place in some of its languages
+static void TestPlaceTexts()
+{
+    const auto IsMade = [](const char16_t *eighth, int place, const char16_t *expected, size_t size = 64) {
+        unsigned short from[64] = {}, text[65];
+        for (size_t i = 0; eighth[i] != 0; i++)
+            from[i] = eighth[i];
+        std::fill(std::begin(text), std::end(text), (unsigned short)0x5555);
+        MakePlaceText(from, place, text, size);
+        size_t i = 0;
+        for (; expected[i] != 0; i++)
+            if (text[i] != expected[i])
+                return false;
+        return text[i] == 0 && text[size] == 0x5555;
+    };
+    CHECK(IsMade(u"You came 8th", 9, u"You came 9th") && IsMade(u"You came 8th", 16, u"You came 16th"));
+    CHECK(IsMade(u"8. Platz", 11, u"11. Platz") && IsMade(u"Du blev nr. 8", 10, u"Du blev nr. 10"));
+    CHECK(IsMade(u"Du kom p\u00e5 \u00e5ttonde plats", 9, u"Du kom p\u00e5 nionde plats"));
+    CHECK(IsMade(u"Du kom p\u00e5 \u00e5ttonde plats", 16, u"Du kom p\u00e5 sextonde plats"));
+    CHECK(IsMade(u"Du kom p\u00e5 \u00e5ttonde plats", 17, u"Du kom p\u00e5 17 plats"));
+    CHECK(IsMade(u"no number", 12, u"no number") && IsMade(u"", 12, u""));
+    CHECK(IsMade(u"You came 8th", 12, u"You came 1", 11) && IsMade(u"You came 8th", 12, u"", 1));
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
@@ -1805,6 +1830,7 @@ int main(int argc, char **argv)
         TestTextureImages();
         TestMovieButtons();
         TestNewControllers();
+        TestPlaceTexts();
     }
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);
