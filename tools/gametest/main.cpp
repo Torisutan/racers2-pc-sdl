@@ -17,6 +17,7 @@
 #include "TGAReader.h"
 #include "TextureImage.h"
 #include "Music.h"
+#include "NetMessages.h"
 #include "Overlay.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
@@ -226,6 +227,119 @@ static void TestMovieButtons()
 
 // The samples as one number. 32-bit Windows compared every sample with the readers of the original until these went with DirectSound (the
 // commit "The mixer on 32-bit Windows"); the numbers below come from the files that were the same then.
+typedef std::vector<unsigned char> Bytes;
+
+// The same bytes on every system, and back to the same message.
+static void CheckMessage(const void *message, int size, const Bytes &expected)
+{
+    unsigned char sent[NET_LONGEST_MESSAGE], come[NET_LONGEST_MESSAGE + 1];
+    const int length = WriteNetMessage(message, size, sent, (int)sizeof(sent));
+    CHECK(length == (int)expected.size() && memcmp(sent, expected.data(), expected.size()) == 0);
+    memset(come, 0xee, sizeof(come));
+    CHECK(ReadNetMessage(sent, length, come, size) == size && memcmp(come, message, (size_t)size) == 0 && come[size] == 0xee);
+    CHECK(ReadNetMessage(sent, length - 1, come, size) == 0 && ReadNetMessage(sent, length, come, size - 1) == 0);
+    CHECK(WriteNetMessage(message, size, sent, length - 1) == 0 && WriteNetMessage(message, size - 1, sent, (int)sizeof(sent)) == 0);
+}
+
+static void AddNumber(Bytes &bytes, unsigned int value, int size)
+{
+    for (int shift = 8 * (size - 1); shift >= 0; shift -= 8)
+        bytes.push_back((unsigned char)(value >> shift));
+}
+
+static void TestNetMessages()
+{
+    const int loaded[2] = { NET_MESSAGE_LOADED, -2 };
+    CheckMessage(loaded, sizeof(loaded), { 5, 0xff, 0xff, 0xff, 0xfe });
+    const int gone[3] = { NET_MESSAGE_PLAYER_GONE, 3, 0x01020304 };
+    CheckMessage(gone, sizeof(gone), { 10, 0, 0, 0, 3, 1, 2, 3, 4 });
+    sNetworkControlMessage controls;
+    controls.gameId = 7;
+    controls.frame = 0x00010203;
+    controls.data.m_buttons[0] = 0x81;
+    controls.data.m_buttons[1] = 2;
+    controls.data.m_axis[0] = -127;
+    controls.data.m_axis[1] = 5;
+    CheckMessage(&controls, sizeof(controls), { 130, 0, 0, 0, 7, 0x81, 2, 0x81, 5, 0, 1, 2, 3 });
+
+    const int small[] = { NET_MESSAGE_ALL_FINISHED, NET_MESSAGE_PREPARE_RACE, NET_MESSAGE_SYNC_PULSE, NET_MESSAGE_GAME_OVER, NET_MESSAGE_NEXT_RACE,
+                          NET_MESSAGE_SAME_RACE, NET_MESSAGE_SEND_AGAIN, NET_MESSAGE_REPEAT_CONTROLS };
+    const unsigned char smallSent[] = { 6, 7, 9, 11, 12, 13, 14, 131 };
+    for (int i = 0; i < 8; i++) {
+        const int message[2] = { small[i], 0x12345678 };
+        CheckMessage(message, sizeof(message), { smallSent[i], 0x12, 0x34, 0x56, 0x78 });
+    }
+    for (int i = 0; i < 2; i++) {
+        const int message[3] = { i ? NET_MESSAGE_OWN_GAME_ID : NET_MESSAGE_GAME_ID, 1, 2 };
+        CheckMessage(message, sizeof(message), { (unsigned char)(128 + i), 0, 0, 0, 1, 0, 0, 0, 2 });
+    }
+
+    sPacket_ChatMessage chat;
+    Bytes expected = { 1 };
+    chat.type = NET_MESSAGE_CHAT;
+    for (int i = 0; i < 0x18; i++)
+        AddNumber(expected, chat.text[i] = (unsigned short)(0x4100 + i), 2);
+    CheckMessage(&chat, sizeof(chat), expected);
+
+    sPacket_NameData name;
+    expected = { 4 };
+    name.type = NET_MESSAGE_NAME;
+    for (int i = 0; i < 10; i++)
+        AddNumber(expected, name.name.name[i] = (unsigned short)(0x2000 + i), 2);
+    name.direct = 1;
+    AddNumber(expected, 1, 4);
+    CheckMessage(&name, sizeof(name), expected);
+
+    sPacket_MinifigData minifig;
+    minifig.type = NET_MESSAGE_MINIFIG;
+    minifig.minifig = sCharacterInfo(1, -1, 0x102, 4);
+    minifig.direct = 0;
+    CheckMessage(&minifig, sizeof(minifig), { 3, 0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff, 0, 0, 1, 2, 0, 0, 0, 4, 0, 0, 0, 0 });
+
+    sPacket_CarData car;
+    expected = { 2 };
+    car.type = NET_MESSAGE_CAR;
+    AddNumber(expected, (unsigned int)(car.car.m_lead = 36), 4);
+    AddNumber(expected, (unsigned int)(car.car.m_f04 = 2), 4);
+    AddNumber(expected, (unsigned int)(car.car.m_f08 = 3), 4);
+    car.car.m_boundsMin = Vector(-1.0f, 0.5f, 2.0f);
+    car.car.m_boundsMax = Vector(1.0f, 1.0f, 1.0f);
+    for (unsigned int bits : { 0xbf800000u, 0x3f000000u, 0x40000000u, 0x3f800000u, 0x3f800000u, 0x3f800000u })
+        AddNumber(expected, bits, 4);
+    for (int i = 0; i < 36; i++) {
+        car.car.m_bricks[i].pos = Vector(1.0f, -2.0f, 0.0f);
+        for (unsigned int bits : { 0x3f800000u, 0xc0000000u, 0u })
+            AddNumber(expected, bits, 4);
+        AddNumber(expected, (unsigned int)(car.car.m_bricks[i].uniqueId = i * 1000), 4);
+        AddNumber(expected, (unsigned int)(car.car.m_bricks[i].rotation = i & 3), 4);
+    }
+    car.direct = 1;
+    AddNumber(expected, 1, 4);
+    CheckMessage(&car, sizeof(car), expected);
+
+    sPacket_RaceStarting start = {};
+    start.m_type = NET_MESSAGE_START_RACE;
+    start.m_gameMode = 2;
+    start.m_ids[7] = 0x01020304;
+    start.m_entryC[9] = 5;
+    start.m_inputDelay = 6;
+    start.m_time = 0xfffffffeu;
+    expected = { 8 };
+    for (int i = 1; i < 47; i++)
+        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : 0u, 4);
+    CheckMessage(&start, sizeof(start), expected);
+
+    // What no version of the game sends.
+    unsigned char bytes[16] = {};
+    const int unknown[2] = { 0x7f, 0 };
+    CHECK(WriteNetMessage(unknown, sizeof(unknown), bytes, sizeof(bytes)) == 0 && WriteNetMessage(unknown, 3, bytes, sizeof(bytes)) == 0);
+    for (int type : { 0, 15, 127, 132, 255 }) {
+        unsigned char come[16];
+        bytes[0] = (unsigned char)type;
+        CHECK(ReadNetMessage(bytes, 5, come, sizeof(come)) == 0 && ReadNetMessage(bytes, 0, come, sizeof(come)) == 0);
+    }
+}
+
 static void AddToSum(uint32_t &sum, int value) { sum = (sum ^ (uint16_t)value) * 16777619u; }
 
 // Every sound file of the game, read as the game reads it.
@@ -384,6 +498,7 @@ int main(int argc, char **argv)
     else if (argc > 1 && strcmp(argv[1], "/gamemovies") == 0)
         TestGameMovies();
     else {
+        TestNetMessages();
         TestOverlayCorners();
         TestTextureImages();
         TestMovieButtons();

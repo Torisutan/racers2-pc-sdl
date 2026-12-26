@@ -12,6 +12,7 @@
 #include "RaceStartConstants.h"
 #include "GameControl.h"          // gTheGameManager.m_networkControl (AddMyLine)
 #include "NetworkControl.h"
+#include "NetMessages.h"
 
 #include <string.h>
 
@@ -205,12 +206,6 @@ void cChatHandler::Update()
     }
 }
 
-// The chat line message (type 1) cChatHandler::AddMyLine broadcasts. Names [inferred].
-struct sNetChatMessage {
-    int            type;          // +0x00
-    unsigned short text[0x18];    // +0x04
-};
-
 // cChatHandler::AddMyLine()  (OG 0x00495150, 0x160 bytes; PS2 0x00305fd0) -- put the edit line into the chat log
 // behind the first three letters of the local player's name, and send the same line to the other players.
 void cChatHandler::AddMyLine()
@@ -219,8 +214,8 @@ void cChatHandler::AddMyLine()
     if (m_edit[0] != 0) {
         cNetworkControl *network = gTheGameManager.m_networkControl;
         unsigned int tracker;
-        sNetChatMessage msg;
-        msg.type = 1;
+        sPacket_ChatMessage msg;
+        msg.type = NET_MESSAGE_CHAT;
         sPlayerName *name = network->FindPlayerName(m_myPlayerId);
         ScrollEmUp();
         m_lines[m_curLine][0] = msg.text[0] = name->name[0];

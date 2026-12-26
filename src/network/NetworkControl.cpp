@@ -4,6 +4,7 @@
 #include "Timing.h"   // gpTimer
 #include "Random.h"   // cRandomWrapper::GetRandomWrapper() @0x004b99b0 -- the canonical static getter
 #include "NetworkControl.h"
+#include "NetMessages.h"
 #include "FMemset.h"   // fmemset -- the engine's fast fill
 #include "PlayerName.h"   // sPlayerName — the 20-byte payload BroadcastMyName sends
 #include "MathsConstants.h"
@@ -220,7 +221,7 @@ int cNetworkControl::CanEndRace()
 void cNetworkControl::BroadcastSyncPulse()
 {
     int msg[2];
-    msg[0] = 0x17;
+    msg[0] = NET_MESSAGE_SYNC_PULSE;
     msg[1] = 0;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0x4b, 0, *m_tracker.GetTracker());
 }
@@ -229,7 +230,7 @@ void cNetworkControl::BroadcastSyncPulse()
 void cNetworkControl::ThatsItManGameOverManGameOver()
 {
     int msg[2];
-    msg[0] = 0x1b;
+    msg[0] = NET_MESSAGE_GAME_OVER;
     msg[1] = 0;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
 }
@@ -238,7 +239,7 @@ void cNetworkControl::ThatsItManGameOverManGameOver()
 void cNetworkControl::LetsGoNextRaceDriverTypePeople()
 {
     int msg[2];
-    msg[0] = 0x1c;
+    msg[0] = NET_MESSAGE_NEXT_RACE;
     msg[1] = 1;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
 }
@@ -247,7 +248,7 @@ void cNetworkControl::LetsGoNextRaceDriverTypePeople()
 void cNetworkControl::IQuiteEnjoyedThatSoLetsDoItAgain()
 {
     int msg[2];
-    msg[0] = 0x1e;
+    msg[0] = NET_MESSAGE_SAME_RACE;
     msg[1] = 1;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
 }
@@ -259,7 +260,7 @@ void cNetworkControl::IQuiteEnjoyedThatSoLetsDoItAgain()
 void cNetworkControl::LoadingComplete()
 {
     int msg[2];
-    msg[0] = 0xc;
+    msg[0] = NET_MESSAGE_LOADED;
     msg[1] = 0;
     cRandomWrapper *rw = cRandomWrapper::GetRandomWrapper();
     int frame = m_frameCounter;
@@ -412,7 +413,7 @@ void cNetworkControl::ProcessClient(float dt)
             }
             if ((gpRaceData->m_gameMode == 3 && finished == m_numPlayers - 1) || finished == m_numPlayers) {
                 int msg[2];
-                msg[0] = 0xe;
+                msg[0] = NET_MESSAGE_ALL_FINISHED;
                 msg[1] = 0;
                 gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0x13, 0, *m_tracker.GetTracker());
                 m_clientState = 11;
@@ -543,7 +544,7 @@ void cNetworkControl::ServerStartingPreRace()
 {
     if (m_serverState == 2) {
         int msg[2];
-        msg[0] = 0x15;
+        msg[0] = NET_MESSAGE_PREPARE_RACE;
         msg[1] = 0;
         gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
         for (int i = 0; i < 8; i++) {
@@ -608,20 +609,11 @@ void cNetworkControl::DeadPlayerCallback(int player, unsigned int time)
     m_players[idx].m_deathTime = (unsigned int)g_controlInterface->GetInputDelay() + time;
 
     int msg[3];
-    msg[0] = 0x19;
+    msg[0] = NET_MESSAGE_PLAYER_GONE;
     msg[2] = (int)((unsigned int)g_controlInterface->GetInputDelay() + time);
     msg[1] = player;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 0xc, 0x4b, 0, *m_tracker.GetTracker());
 }
-
-// The broadcast message layout: a type tag, the payload, and a "was a specific destination given" flag.
-// Send() is called with &msg and a literal 0x1c, which is exactly 4 + sizeof(sPlayerName) + 4.
-struct sBroadcastNameMsg {
-    sBroadcastNameMsg(int t) : type(t) {}
-    int         type;
-    sPlayerName name;
-    int         direct;
-};
 
 // cNetworkControl::BroadcastMyName(int)  (OG 0x004940c0, 0xa6 bytes; PS2 0x00304a70, 268B) -- send this
 // station's player name to `dest` (-1 = broadcast to everyone). Find our own slot by scanning the 8 player
@@ -633,34 +625,20 @@ struct sBroadcastNameMsg {
 // vtable +0x60, cPacketTracker::GetTracker on this+0x2804, and Send at vtable +0x48).
 void cNetworkControl::BroadcastMyName(int dest)
 {
-    sBroadcastNameMsg msg(4);
+    sPacket_NameData msg;
+    msg.type = NET_MESSAGE_NAME;
     int i = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
     msg.name = m_players[i].m_name;
     msg.direct = (dest != -1);
     gpNetworkManager->TransmitMessage((unsigned char *)&msg, 0x1c, dest != -1 ? 3 : 0x4b, dest, *m_tracker.GetTracker());
 }
 
-// The car and minifig broadcasts follow BroadcastMyName's layout: type tag, payload, "direct" flag. Send()
-// gets literal sizes 0x2fc (4 + sizeof(sBrickCreationWrapper) 0x2f4 + 4) and 0x18 (4 + 0x10 + 4).
-struct sBroadcastCarMsg {
-    sBroadcastCarMsg(int t) : type(t) {}
-    int                   type;
-    sBrickCreationWrapper car;
-    int                   direct;
-};
-
-struct sBroadcastMinifigMsg {
-    sBroadcastMinifigMsg(int t) : type(t) {}
-    int            type;
-    sCharacterInfo minifig;   // its inline ctor zeroes it (both builds store four zeros first)
-    int            direct;
-};
-
 // cNetworkControl::BroadcastMyCar(int)  (OG 0x00494170, 0xae; PS2 0x00304b80) -- BroadcastMyName with the
 // player's car record (+0xe90) as the payload and message tag 2.
 void cNetworkControl::BroadcastMyCar(int dest)
 {
-    sBroadcastCarMsg msg(2);
+    sPacket_CarData msg;
+    msg.type = NET_MESSAGE_CAR;
     int i = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
     msg.direct = (dest != -1);
     msg.car = m_players[i].m_carData;
@@ -671,7 +649,8 @@ void cNetworkControl::BroadcastMyCar(int dest)
 // player's minifig (+0xe80) and tag 3.
 void cNetworkControl::BroadcastMyMinifig(int dest)
 {
-    sBroadcastMinifigMsg msg(3);
+    sPacket_MinifigData msg;
+    msg.type = NET_MESSAGE_MINIFIG;
     int i = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
     msg.direct = (dest != -1);
     msg.minifig = m_players[i].m_character;
@@ -735,8 +714,8 @@ void *cNetworkControl::ScalarDeletingDtor(char flags)
 void cNetworkControl::RequestName(unsigned int player)
 {
     int msg[2];
-    msg[0] = 0x29;
-    msg[1] = 1;
+    msg[0] = NET_MESSAGE_SEND_AGAIN;
+    msg[1] = NET_PART_NAME;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, (int)player, player);
 }
 
@@ -744,8 +723,8 @@ void cNetworkControl::RequestName(unsigned int player)
 void cNetworkControl::RequestCar(unsigned int player)
 {
     int msg[2];
-    msg[0] = 0x29;
-    msg[1] = 2;
+    msg[0] = NET_MESSAGE_SEND_AGAIN;
+    msg[1] = NET_PART_CAR;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, (int)player, player);
 }
 
@@ -753,29 +732,10 @@ void cNetworkControl::RequestCar(unsigned int player)
 void cNetworkControl::RequestMinifig(unsigned int player)
 {
     int msg[2];
-    msg[0] = 0x29;
-    msg[1] = 4;
+    msg[0] = NET_MESSAGE_SEND_AGAIN;
+    msg[1] = NET_PART_MINIFIG;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, sizeof(msg), 2, (int)player, player);
 }
-
-// [inferred] The message that starts a race (type 0x16): the settings, the grid order, the league tables, the input delay
-// in samples and the server's time.
-struct sStartRaceMessage {
-    int          m_type;          // +0x00
-    int          m_gameMode;      // +0x04
-    int          m_raceSetting27f4; // +0x08
-    int          m_raceSetting27f8; // +0x0c
-    int          m_laps;          // +0x10
-    int          m_numPlayers;    // +0x14
-    int          m_ids[8];        // +0x18
-    int          m_numEntries;    // +0x38
-    int          m_entryA[10];    // +0x3c
-    int          m_entryB[10];    // +0x64
-    int          m_entryC[10];    // +0x8c
-    int          m_inputDelay;    // +0xb4
-    unsigned int m_time;          // +0xb8
-};
-LR2_CHECK(sizeof(sStartRaceMessage) == 0xbc);
 
 // cNetworkControl::ServerStartingRace()  (OG 0x00494420, 0x242; PS2 0x00304e50) -- shuffle the players into a grid, work out
 // the input delay from the slowest connection and send the race to everybody.
@@ -807,9 +767,9 @@ void cNetworkControl::ServerStartingRace()
             slowest = m_players[player].m_timer;
     }
 
-    sStartRaceMessage msg;
+    sPacket_RaceStarting msg = {};     // the original sends what happens to be in the league tables without a league
     int delay = (int)(g_controlInterface->fieldC * 1000 / g_controlInterface->field8 - 5);
-    msg.m_type = 0x16;
+    msg.m_type = NET_MESSAGE_START_RACE;
     msg.m_inputDelay = FloatToInt(slowest / (float)delay) + 5;
     msg.m_gameMode = m_gameMode;
     msg.m_raceSetting27f8 = m_raceSetting27f8;

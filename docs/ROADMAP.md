@@ -85,7 +85,6 @@ from them. DirectInput is gone.
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
   after a pause and after switching to another window, `/highqualitysound`
 - Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
-- Whether the game data may be copied to the Raspberry Pi, for a whole race on aarch64 with its graphics chip
 - The server for games over the internet (step 10): which domain name may appear in the public repository
 - Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
@@ -173,7 +172,11 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   with the driver of NVIDIA pixel by pixel, with Mesa to 2 of 255. On the Raspberry Pi (V3D) only the start was tested: it takes ES 3 by
   itself and accepts the shaders. The 64-bit driver of Intel for Windows (31.0.101.2140) crashes with ES 3 while it draws a plain
   rectangle, the 32-bit one does not, and no checker finds a mistake of ours. The game only uses ES 3 there if it is forced to
-- [ ] A race on the Raspberry Pi with its graphics chip: pictures and speed (needs the game data there, see "Waiting for the user")
+- [x] A race on the Raspberry Pi 4 (aarch64) with its graphics chip, OpenGL ES 3.1: three races are the same as on Windows (1001, 311 and 1001
+  steps), the pictures look right. One picture for each step of demo 3 as fast as it can, without a screen: 102 per second at 640x480,
+  49 at 1280x720, 24 at 1920x1080
+- [ ] Faster at large sizes on weak graphics chips such as that of the Raspberry Pi 4: time grows with the number of pixels, so look at what
+  is calculated for each pixel first
 
 ## Better picture (step 9)
 
@@ -265,11 +268,12 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] Connections on top of the packets (`include/NetConnection.h`, described in `docs/NETWORK.md`, tested by `tools/nettest`): messages that must arrive and in order, messages that may get lost, large ones in pieces (the car
   alone has 764 bytes, a packet holds 1200), and noticing that the other side is gone. Independent of the game, with a test that loses,
   doubles and swaps packets, from a fixed seed
-- [ ] The messages of the game in a fixed byte order, described in `docs/NETWORK.md`. The game sends its structures as they are in memory; between a
+- [x] The messages of the game in a fixed byte order (`include/NetMessages.h`, described in `docs/NETWORK.md`). The game sends its structures as they are in memory; between a
   PC and a big-endian system (Wii) that fails. Tested against fixed bytes, so that every system proves it writes and reads the same
 - [ ] Joining compares the version of the protocol and the race data, with a message that says what differs
 - [ ] `cNetworkManager` with these connections in place of DirectPlay, on every system: opening, finding and joining a game, the player list
   with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code go
+- [ ] Checking what the messages of others say before it is used: numbers of parts, bricks, players, laps and tracks are indices into tables
 - [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry): names, cars, figures and chat of the
   others, lobby, start of the race, sync pulse, finish. To be designed from the senders and the states in `NetworkControl.cpp`; goes into
   docs/DIVERGENCES.md. Afterwards the state goes back to the lobby
@@ -281,7 +285,7 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [ ] The menu: "2 Player" opens page 3 (Splitscreen / Network), the check for two controllers moves to "Splitscreen", and "Network" is
   enabled once the network has started. Not before a race works
 - [ ] A race between two copies of the game on one computer, without a window in front: both state hashes have to be the same. Then
-  crossplay: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the last one needs the game data on the Raspberry Pi)
+  crossplay: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi)
 - [ ] A race while packets get lost and come late, and one in which a player disappears
 - [ ] The connections while a level loads: nobody calls `Update` then, and the others take the silence for a lost player. DirectPlay had a
   thread of its own; here the loading screen has to do it, as not every system has threads
