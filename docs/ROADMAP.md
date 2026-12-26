@@ -86,6 +86,7 @@ from them. DirectInput is gone.
   after a pause and after switching to another window, `/highqualitysound`
 - Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
 - Whether the game data may be copied to the Raspberry Pi, for a whole race on aarch64 with its graphics chip
+- The server for games over the internet (step 10): which domain name may appear in the public repository
 - Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
@@ -257,14 +258,14 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   - Steam or another service is only one more way for the same packets. A game opened through it must not shut out the other systems
     without saying so.
 
-Steps, each small enough for one branch:
+Steps, each small enough for one branch. The local network has to work properly before anything about the internet is started:
 
 - [x] Packets: `include/PlatformNetwork.h` with the sockets of the system (Winsock or POSIX), tested by `platformtest` between two sockets
   of the same computer. It also knows the broadcast address of every local network, for finding games
-- [ ] Connections on top of the packets: messages that must arrive and in order, messages that may get lost, large ones in pieces (the car
+- [x] Connections on top of the packets (`include/NetConnection.h`, described in `docs/NETWORK.md`, tested by `tools/nettest`): messages that must arrive and in order, messages that may get lost, large ones in pieces (the car
   alone has 764 bytes, a packet holds 1200), and noticing that the other side is gone. Independent of the game, with a test that loses,
   doubles and swaps packets, from a fixed seed
-- [ ] The protocol in `docs/NETWORK.md`, and messages in a fixed byte order. The game sends its structures as they are in memory; between a
+- [ ] The messages of the game in a fixed byte order, described in `docs/NETWORK.md`. The game sends its structures as they are in memory; between a
   PC and a big-endian system (Wii) that fails. Tested against fixed bytes, so that every system proves it writes and reads the same
 - [ ] Joining compares the version of the protocol and the race data, with a message that says what differs
 - [ ] `cNetworkManager` with these connections in place of DirectPlay, on every system: opening, finding and joining a game, the player list
@@ -282,6 +283,21 @@ Steps, each small enough for one branch:
 - [ ] A race between two copies of the game on one computer, without a window in front: both state hashes have to be the same. Then
   crossplay: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the last one needs the game data on the Raspberry Pi)
 - [ ] A race while packets get lost and come late, and one in which a player disappears
+- [ ] The connections while a level loads: nobody calls `Update` then, and the others take the silence for a lost player. DirectPlay had a
+  thread of its own; here the loading screen has to do it, as not every system has threads
 - [ ] Joining by address: a switch on the command line first, then the menu
+- [ ] IPv6 in `PlatformNetwork.h`, beside IPv4: many connections at home can only be reached that way, and there no router has to be tricked,
+  only its firewall. Until then nothing above the platform layer may look into an address, only compare and pass it on
+- [ ] Encryption of the connections (wanted by the user): key exchange with X25519, packets with ChaCha20-Poly1305, from a small library with
+  a free licence that runs on every system (first candidate: Monocypher), no encryption of our own making. Without certificates, so it
+  also works in a local network. To be settled: how a player knows that the key belongs to the host and not to somebody in between
 - [ ] Internet without setting up the router: compare the ways (small server that introduces the players, relay) and write down what each costs
+  - Valve's GameNetworkingSockets 1.6.1 was looked at on 2026-12-26 (BSD licence, maintained, works without Steam). Not as the base of all
+    systems: it needs protobuf and OpenSSL or libsodium, its own source says that no big-endian system is supported, and the code for
+    consoles is not public. Two systems can only play together if both speak its protocol, so using it on PCs alone would end crossplay.
+  - To be taken from it: the way through routers (ICE, with STUN and TURN servers as fallback). It too needs a small server of our own
+    that introduces the players, and a relay for those who cannot reach each other
+  - The server: a small program of this repository that anyone can run, at first on the user's Raspberry Pi under a domain of the user.
+    Address in `settings.ini`. The relay only passes on encrypted packets and cannot read them
+  - The server at home will only be reachable over IPv6. To be found out: how players without IPv6 get to it. A rented server is the last resort
 - [ ] Steam: see "Waiting for the user"
