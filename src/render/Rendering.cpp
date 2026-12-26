@@ -1527,9 +1527,11 @@ void cPS2Renderer::RenderShadow()
         SetRenderState(D3DRS_STENCILFUNC, D3DCMP_LESSEQUAL);
         SetRenderState(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
     }
+    SetRenderState(D3DRS_CULLMODE, D3DCULL_CCW);     // the rectangle is not mirrored; the original lost it, and with it the shadows
     SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
     SetStreamSource(0, sizeof(sScreenVertex), D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1);
     g_particleDrawResult = pDevice->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(sScreenVertex));
+    SetRenderState(D3DRS_CULLMODE, GetCullMode());
     SetZBuffer(1);
 }
 

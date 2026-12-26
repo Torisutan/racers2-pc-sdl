@@ -5,6 +5,7 @@
 #include "CmdLine.h"
 #include "FPUControl.h"
 #include "MemorySystem.h"
+#include "Particles.h"
 #include "PortableMaths.h"
 #include "RenderGroup.h"
 #include "Terrain2.h"
@@ -141,7 +142,7 @@ static const sMatrix4 sIdentity = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 
 cBasicRenderer::cBasicRenderer()
     : m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
       m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_surroundings(sIdentity), m_textureTransforms(), m_texturesMoved(0), m_strip(),
-      m_nearClip(0.0f), m_mirrored(0),
+      m_nearClip(0.0f), m_particleScale(0.0f), m_mirrored(0),
       m_viewports(), m_currentViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
       m_clearingSkyBoxes(0), m_customAlpha(1.0f), m_shadowBuffer(0)
 {
@@ -253,6 +254,7 @@ void cBasicRenderer::SetProjectionMatrix(float scale, float fovX, float fovY, fl
         m_projection.m[2][2] = 0.0001f;
         m_projection.m[3][3] = 1.0f;
     }
+    m_particleScale = m_projection.m[0][0] * (400.0f * ((float)g_screenSize->w / 640.0f));
     if (m_mirrored == 1)
         m_projection.m[0][0] *= -1.0f;
     m_matricesValid = 0;
@@ -479,6 +481,48 @@ void cBasicRenderer::SetupLights(const Vector *position, float radius, int solid
             break;
         active.mask &= ~(1u << furthest);
     }
+}
+
+// ---- particles
+
+void cBasicRenderer::RenderParticleSetup(cParticle &particle)
+{
+    SetupParticleRendering(particle.m_tex.m_handle, particle.m_mode, particle.m_f38, particle.m_size);
+    RenderParticle(particle);
+}
+
+int cBasicRenderer::GetParticleCorners(const cParticle &particle, sPoint (&corner)[4], float &depth) const
+{
+    const Vector &p = particle.m_pos;
+    const float (&m)[4][4] = m_worldToScreen.m;
+    depth = p.x * m[0][2] + p.y * m[1][2] + p.z * m[2][2] + m[3][2] + particle.m_depthBias;
+    if (depth < m_nearClip)
+        return 0;
+    const float w = 1.0f / (p.x * m[0][3] + p.y * m[1][3] + p.z * m[2][3] + m[3][3]);
+    const float x = (p.x * m[0][0] + p.y * m[1][0] + p.z * m[2][0] + m[3][0]) * w;
+    const float y = (p.x * m[0][1] + p.y * m[1][1] + p.z * m[2][1] + m[3][1]) * w;
+    depth *= w;
+
+    const cRect &area = m_viewports[m_currentViewport].area;
+    float width = particle.m_f38 * (w * m_particleScale), height = particle.m_f3c * (w * m_particleScale);
+    if (width < 0.002f)
+        return 0;
+    const float limit = particle.m_size * ((float)area.w * 0.5f);
+    if (width > limit) {
+        height *= limit / width;
+        width = limit;
+    }
+    // Before it is turned, as in the original: the corner of one that is turned can vanish a little early at the edge.
+    if (x + width <= (float)area.x || y + height <= (float)area.y || x - width >= (float)(area.x + area.w) || y - height >= (float)(area.y + area.h))
+        return 0;
+
+    const int angle = particle.m_f40;       // of 256
+    const float s = angle == 0 ? 0.0f : SineLut(angle), c = angle == 0 ? 1.0f : SineLut(angle + 0x40 > 0xff ? angle + 0x40 - 0x100 : angle + 0x40);
+    for (int i = 0; i < 4; i++) {
+        const float right = i & 1 ? width : -width, down = i & 2 ? height : -height;
+        corner[i] = sPoint(x + right * c - down * s, y + right * s + down * c);
+    }
+    return 1;
 }
 
 // ---- terrain

@@ -1,5 +1,5 @@
 // OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"). Port only. So far it shows the movies, overlays (text,
-// menus, loading screens), single polygons, models and the terrain (docs/ROADMAP.md, step 8).
+// menus, loading screens), single polygons, models, the terrain, particles and shadows (docs/ROADMAP.md, step 8).
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.
@@ -11,6 +11,7 @@
 #include "NoRenderer.h"
 #include "Overlay.h"
 #include "OpenGL.h"
+#include "Particles.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "RenderGroup.h"
@@ -49,6 +50,7 @@ void main()
 
 // Vertices that have their final colour. The matrix is that of row vectors, so its rows are the columns here.
 static const char sFlatVertexShader[] = R"(
+invariant gl_Position;          // the same depth as in the other shader: volumes of shadows begin on the models that throw them
 layout(location = 0) in vec4 position;
 layout(location = 1) in vec4 vertexColour;      // blue, green, red, alpha
 layout(location = 2) in vec2 vertexPlace;
@@ -79,6 +81,7 @@ void main()
 
 // Models, with the light of Direct3D: worked out for each vertex, in the space of the camera. The normals are not made one long again.
 static const char sModelVertexShader[] = R"(
+invariant gl_Position;
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
 layout(location = 2) in vec4 vertexColour;      // blue, green, red, alpha
@@ -246,7 +249,8 @@ struct cOpenGLRenderer : cNoRenderer {
     cOpenGLRenderer()
         : m_frame(0), m_frameColour(0), m_frameDepth(0), m_noVertices(0), m_movieProgram(0), m_movieTexture(0), m_movieWidth(0),
           m_movieHeight(0), m_moviePixels(0), m_background(0, 0, 0, 255), m_checking(0), m_copyFrame(0), m_white(0), m_samplers(),
-          m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_pixelShift(0.0f),
+          m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_particles(), m_numParticleVertices(0), m_volumeVertices(0),
+          m_volumePoints(0), m_volumeIndices(0), m_stencilOps(), m_stencilTest(GL_ALWAYS), m_stencilRef(0), m_overdrawMap(0), m_pixelShift(0.0f),
           m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_modelTransform(-1),
           m_modelToCamera(-1), m_modelTurnNormal(-1), m_modelMaterial(-1), m_modelLights(-1), m_modelNumLights(-1), m_modelLeastAlpha(-1),
           m_modelSecondFrom(-1), m_modelSecondTransform(-1), m_modelIsCube(-1), m_modelCombine(-1), m_modelMaterialAlpha(-1), m_modelLayer(-1), m_whiteCube(0),
@@ -283,6 +287,14 @@ struct cOpenGLRenderer : cNoRenderer {
     void SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier) override;
     void ProcessAndRenderGeometry(cRenderGroup &group) override;
     void RenderTerrain(cTerrain2 *terrain) override;
+    void SetupParticleRendering(int texture, eTransparencyType mode, float width, float size) override;
+    void RenderParticle(cParticle &particle) override;
+    void SetStencilBuffer(int enable) override;
+    void SetStencilWrites(int) override;
+    void SetStencilTestOp(eStencilTestOp op) override;
+    void SetStencilWriteOp(int when, int op, int value) override;
+    void RenderShadowVolume(int numVertices) override;
+    void RenderShadow() override;
     void SetMaterialColourOverride(cRGBA colour) override;
     void RemoveMaterialColourOverride() override { m_colourOverrideOn = 0; }
 
@@ -317,6 +329,10 @@ private:
     void SendLights();
     void ApplyMaterial(cMaterial &material, int vertexGlow, int vertexDiffuse);
     void SendMatrices();
+    void DrawParticles();
+    void PrepareShadows();
+    void SendStencil();
+    sMatrix4 FromPixels() const;
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void BindModel(cRenderGroup &group, int coordinates);
     void DrawModel(cRenderGroup &group);
@@ -336,6 +352,13 @@ private:
     GLuint m_flatProgram;
     GLint  m_flatTransform, m_flatLeastAlpha;
     GLuint m_flatVertices, m_flatBuffer;
+    sFlatVertex m_particles[512 * 6];                   // with the same texture and transparency
+    int    m_numParticleVertices;
+    GLuint m_volumeVertices, m_volumePoints, m_volumeIndices;
+    GLenum m_stencilOps[3];                             // if the stencil test fails, if the depth test fails, if both pass
+    GLenum m_stencilTest;
+    int    m_stencilRef;
+    int    m_overdrawMap;                               // "/overdraw": the stencil buffer counts everything that is drawn
     float  m_pixelShift;                                // "/halfpixel"
     int    m_transparencyOverride;                      // -1 = none
     eRenderPipeline m_pipeline;
@@ -429,6 +452,8 @@ int cOpenGLRenderer::OpenOutput()
         return 0;
     }
 
+    PrepareShadows();
+
     static const unsigned char white[4] = { 255, 255, 255, 255 };
     gl.GenTextures(1, &m_white);
     gl.BindTexture(GL_TEXTURE_2D, m_white);
@@ -468,6 +493,9 @@ void cOpenGLRenderer::Shutdown()
     gl.DeleteVertexArrays(1, &m_flatVertices);
     ForgetUnusedCopies(1);
     gl.DeleteBuffers(1, &m_lineBuffer);
+    gl.DeleteBuffers(1, &m_volumePoints);
+    gl.DeleteBuffers(1, &m_volumeIndices);
+    gl.DeleteVertexArrays(1, &m_volumeVertices);
     gl.DeleteBuffers(1, &m_terrainPoints);
     gl.DeleteBuffers(1, &m_terrainIndices);
     gl.DeleteVertexArrays(1, &m_terrainVertices);
@@ -481,6 +509,7 @@ void cOpenGLRenderer::Shutdown()
     gl.DeleteTextures(1, &m_frameColour);
     CheckErrors("end");
     m_modelProgram = m_modelVertices = m_lineBuffer = m_terrainVertices = m_terrainPoints = m_terrainIndices = 0;
+    m_volumeVertices = m_volumePoints = m_volumeIndices = 0;
     m_format = 0;
     m_flatProgram = m_flatVertices = m_flatBuffer = m_white = m_whiteCube = 0;
     m_movieProgram = m_noVertices = m_copyFrame = m_frame = m_frameDepth = m_frameColour = 0;
@@ -653,7 +682,9 @@ void cOpenGLRenderer::ResetStates()
     SetCulling(1);
     SetZBufferBias(0);
     m_lighting = 1;
-    gl.Disable(GL_STENCIL_TEST);
+    SetStencilBuffer(0);
+    SetStencilTestOp(STENCIL_TEST_ALWAYS);
+    SetStencilWrites(0);
     gl.Disable(GL_DITHER);
     gl.Enable(LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS);
     m_pipeline = RENDER_PIPELINE_0;
@@ -757,13 +788,58 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
         pipeline = (eRenderPipeline)(m_pipeline + 1);
     }
     switch (pipeline) {
+    case RENDER_PIPELINE_3:                 // the shadows' volumes, then RenderShadow
+        BindTexture(0, -1, 0);
+        gl.ColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        gl.DepthMask(GL_FALSE);
+        SetCulling(0);
+        m_leastAlpha = 0.0f;
+        if (!m_overdrawMap) {
+            SetStencilBuffer(1);
+            SetStencilTestOp(STENCIL_TEST_ALWAYS);
+            // Counts how many volumes begin in front of what is there and do not end in front of it.
+            const GLenum in = m_mirrored ? GL_BACK : GL_FRONT, out = m_mirrored ? GL_FRONT : GL_BACK;
+            gl.StencilOpSeparate(in, GL_KEEP, GL_KEEP, GL_INCR_WRAP);
+            gl.StencilOpSeparate(out, GL_KEEP, GL_KEEP, GL_DECR_WRAP);
+        }
+        break;
+    case RENDER_PIPELINE_4:
+        gl.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        SetCulling(1);
+        if (!m_overdrawMap) {
+            SetStencilBuffer(0);
+            SetStencilTestOp(STENCIL_TEST_ALWAYS);
+            SetStencilWrites(0);
+        }
+        break;
+    case RENDER_PIPELINE_11:                // shows the overdraw map: only where the count is 0, then 1 (12) and so on
+        m_overdrawMap = 1;
+        m_stencilRef = 0;
+        SetStencilBuffer(1);
+        SetStencilTestOp(STENCIL_TEST_EQUAL);
+        SetStencilWrites(0);
+        gl.CullFace(GL_BACK);
+        break;
+    case RENDER_PIPELINE_12:
+        m_stencilRef++;
+        SendStencil();
+        break;
+    case RENDER_PIPELINE_13:
+        SetCulling(1);
+        SetStencilTestOp(STENCIL_TEST_ALWAYS);
+        break;
     case RENDER_PIPELINE_BEGIN_PARTICLES:
     case RENDER_PIPELINE_BEGIN_POLYGONS:
         SetCulling(0);
         m_lighting = 0;
         SetNoWorldMatrix();
+        CalculateMatrices();
         break;
     case RENDER_PIPELINE_END_PARTICLES:
+        DrawParticles();
+        SetCulling(1);
+        m_lighting = 1;
+        break;
     case RENDER_PIPELINE_END_POLYGONS:
         SetCulling(1);
         m_lighting = 1;
@@ -829,13 +905,147 @@ void cOpenGLRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMa
     gl.DrawArrays(GL_TRIANGLE_STRIP, 0, count);
 }
 
-void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
+// From the pixels of the game's picture to clip space.
+sMatrix4 cOpenGLRenderer::FromPixels() const
 {
     const cRect &area = m_viewports[m_currentViewport].area;
     const float width = (float)area.w, height = (float)area.h;
+    return { { { 2.0f / width, 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f / height, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
+               { -1.0f - (float)area.x * 2.0f / width, 1.0f + (float)area.y * 2.0f / height, 0.0f, 1.0f } } };
+}
+
+// ---- particles
+
+void cOpenGLRenderer::SetupParticleRendering(int texture, eTransparencyType mode, float, float)
+{
+    DrawParticles();
+    SetTransparency(mode);
+    BindTexture(0, texture, 0);
+}
+
+void cOpenGLRenderer::RenderParticle(cParticle &particle)
+{
+    sPoint corner[4];
+    float depth;
+    if (!GetParticleCorners(particle, corner, depth))
+        return;
+    if (m_numParticleVertices == (int)(sizeof(m_particles) / sizeof(m_particles[0])))
+        DrawParticles();
+    // The first and the last corner twice: so all particles are one strip.
+    static const int order[6] = { 0, 0, 1, 2, 3, 3 };
+    const cTextureUV *const uv = particle.m_tex.m_uv;
+    for (int i : order)
+        m_particles[m_numParticleVertices++] = { corner[i].x, corner[i].y, depth, 1.0f, particle.m_tint,
+                                                 cTextureUV(uv[i & 1].u, uv[i >> 1].v) };
+}
+
+void cOpenGLRenderer::DrawParticles()
+{
+    if (m_numParticleVertices > 0)
+        DrawFlat(m_particles, m_numParticleVertices, FromPixels());
+    m_numParticleVertices = 0;
+}
+
+// ---- shadows
+
+void cOpenGLRenderer::PrepareShadows()
+{
+    static const unsigned short corners[6] = { 0, 1, 2, 1, 3, 2 };
+    static unsigned short indices[MAX_SHADOW_VERTICES / 4 * 6];
+    for (int i = 0; i < MAX_SHADOW_VERTICES / 4 * 6; i++)
+        indices[i] = (unsigned short)(i / 6 * 4 + corners[i % 6]);
+    gl.GenVertexArrays(1, &m_volumeVertices);
+    gl.BindVertexArray(m_volumeVertices);
+    gl.GenBuffers(1, &m_volumePoints);
+    gl.EnableVertexAttribArray(0);
+    gl.GenBuffers(1, &m_volumeIndices);
+    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_volumeIndices);
+    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
+}
+
+void cOpenGLRenderer::SetStencilBuffer(int enable)
+{
+    if (enable == 1)
+        gl.Enable(GL_STENCIL_TEST);
+    else
+        gl.Disable(GL_STENCIL_TEST);
+}
+
+void cOpenGLRenderer::SendStencil()
+{
+    gl.StencilFunc(m_stencilTest, m_stencilRef, 0xff);
+    gl.StencilOp(m_stencilOps[0], m_stencilOps[1], m_stencilOps[2]);
+}
+
+void cOpenGLRenderer::SetStencilWrites(int)
+{
+    for (GLenum &op : m_stencilOps)
+        op = GL_KEEP;
+    SendStencil();
+}
+
+void cOpenGLRenderer::SetStencilTestOp(eStencilTestOp op)
+{
+    static const GLenum tests[8] = { GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUAL, GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS };
+    m_stencilTest = tests[op];
+    SendStencil();
+}
+
+// `when`: 0 the stencil test fails, 1 the depth test fails, 2 both pass.
+void cOpenGLRenderer::SetStencilWriteOp(int when, int op, int value)
+{
+    static const GLenum ops[8] = { GL_KEEP, GL_ZERO, GL_REPLACE, GL_INCR, GL_DECR, GL_INVERT, GL_INCR_WRAP, GL_DECR_WRAP };
+    m_stencilOps[when] = ops[op];
+    if (op == STENCIL_WRITE_REPLACE)
+        m_stencilRef = value;
+    SendStencil();
+}
+
+// The volume that lies in the shadow of an object, as rectangles in the shadow buffer. Nothing of it is seen, see RENDER_PIPELINE_3.
+void cOpenGLRenderer::RenderShadowVolume(int numVertices)
+{
+    cVertexBuffer &vertices = *GetShadowBuffer();
+    CalculateMatrices();
+    gl.UseProgram(m_flatProgram);
+    gl.UniformMatrix4fv(m_flatTransform, 1, GL_FALSE, ToOpenGL(m_worldViewProjection).m[0]);
+    gl.Uniform1f(m_flatLeastAlpha, 0.0f);
+    gl.BindVertexArray(m_volumeVertices);
+    gl.BindBuffer(GL_ARRAY_BUFFER, m_volumePoints);
+    gl.BufferData(GL_ARRAY_BUFFER, numVertices * vertices.GetVertexSize(), vertices.GetVertexOffset(0), GL_STREAM_DRAW);
+    gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, vertices.GetVertexSize(), (const void *)(size_t)vertices.GetVectorOffset());
+    gl.DrawElements(GL_TRIANGLES, numVertices / 4 * 6, GL_UNSIGNED_SHORT, 0);
+}
+
+// Darkens what lies in at least one of the volumes.
+void cOpenGLRenderer::RenderShadow()
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
+    const float left = (float)area.x, top = (float)area.y, right = left + (float)area.w, bottom = top + (float)area.h;
+    const cBGRA colour(255, 255, 255, 48);
+    const cTextureUV uv(0.0f, 0.0f);
+    const sFlatVertex vertices[4] = { { left, top, 0.0f, 1.0f, colour, uv }, { right, top, 0.0f, 1.0f, colour, uv },
+                                      { left, bottom, 0.0f, 1.0f, colour, uv }, { right, bottom, 0.0f, 1.0f, colour, uv } };
+    gl.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    SetZBuffer(0);
+    if (!m_overdrawMap) {
+        m_stencilRef = 1;
+        SetStencilWrites(0);
+        SetStencilTestOp(STENCIL_TEST_LESSEQUAL);
+    }
+    gl.Enable(GL_BLEND);
+    gl.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
+    DrawFlat(vertices, 4, FromPixels());
+    SetZBuffer(1);
+}
+
+// ---- overlays and polygons
+
+void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
     sPoint corner[4];
     cTextureUV uv[4];
-    if (GetOverlayCorners(props, sPoint(0.0f, 0.0f), sPoint(width, height), corner, uv) == 0)
+    if (GetOverlayCorners(props, sPoint((float)area.x, (float)area.y), sPoint((float)area.w, (float)area.h), corner, uv) == 0)
         return;
     SetTransparency(props.i44 == 7 && props.colour.a == 255 ? 0 : props.i44);
     gl.DepthMask(GL_FALSE);
@@ -843,9 +1053,7 @@ void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends
     sFlatVertex vertices[4];
     for (int i = 0; i < 4; i++)
         vertices[i] = { corner[i].x, corner[i].y, 1.0f, 1.0f, props.colour, uv[i] };
-    const sMatrix4 fromPixels = { { { 2.0f / width, 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f / height, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
-                                    { -1.0f, 1.0f, 0.0f, 1.0f } } };
-    DrawFlat(vertices, 4, fromPixels);
+    DrawFlat(vertices, 4, FromPixels());
 }
 
 // A triangle or a rectangle in the world. The game has no polygons of the other kinds: with two textures (1, 3, 5, 7) or in screen space

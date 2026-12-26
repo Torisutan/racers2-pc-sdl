@@ -20,6 +20,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   it with the setting of a new game ("stereo") before the first picture. They now count wherever the setting is applied
   (`cSecondaryManager::SetSoundQuality` 0x00427970), as `/nosfx` does, so they also go before the choice in the menu.
 
+- **No sharp shadows on mirrored tracks.** At the highest detail `RenderShadow` (0x004e00d0) darkens the shadows with a rectangle over the
+  whole picture. It is not mirrored, but the side that is left out is the one for mirrored pictures, so the rectangle is never drawn.
+
 - **The end of a race uses deleted memory.** `cLegoCar::ShutDownObject` (0x004425a0) asks the wheels' collision objects for their shells after
   it has deleted them. `cThrusterMobile::ShutDownObject` (0x004520d0) leaves its flares on, which are then drawn at the place of the deleted
   thruster, and waterfalls hand their particles back to a `cParticleManager` that is already gone. In retail the old contents are mostly
