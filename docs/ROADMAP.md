@@ -139,13 +139,16 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] Flat pictures: text, menus, loading screen, map, single polygons such as flames (`RenderOverlay`, `RenderPolygon`); how textures
   repeat, redirection, white where there is no texture. With `/halfpixel` they are the same as with DirectX to 4 of 255, except for about
   15 pixels that are exactly at the limit of transparency. The game never draws lists of lines or triangles, nor polygons with two textures
-- [ ] Models: vertices, indices, matrices, lights and materials, transparency, depth, fog
+- [x] Models with their plain texture: vertices, indices, matrices, lights and materials, transparency, depth, wireframe, mirrored
+  pictures. In all five demo races they are the same as with DirectX to 2 of 255, except for 30 to 340 pixels per picture at edges and at
+  the limit of transparency. The game never turns fog on, so there is none here. The races are drawn about twice as fast as with DirectX
 - [ ] The kinds of texture on models (`eMapType`): several at once, environment, bumps, moving coordinates
 - [ ] Terrain with its levels of detail, and the sky. `SkyBoxClearsZBuffer` must then answer like the DirectX renderer: the picture is not
   erased where the sky covers it
 - [ ] Particles and the sun
 - [ ] Shadows with the stencil buffer, drawing into textures
-- [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone
+- [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone. Also where point lights and
+  spotlights shine, and the car builder
 - [ ] Default renderer of 64-bit Windows and Linux; full screen, changing the size, a lost context
 - [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests)
 

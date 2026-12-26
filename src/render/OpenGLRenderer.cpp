@@ -1,21 +1,26 @@
 // OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"). Port only. So far it shows the movies, overlays (text,
-// menus, loading screens) and single polygons (docs/ROADMAP.md, step 8).
+// menus, loading screens), single polygons and models with one texture (docs/ROADMAP.md, step 8).
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.
+#include "ActiveLights.h"
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "FloatToInt.h"
 #include "MovieFile.h"
 #include "NoRenderer.h"
 #include "Overlay.h"
 #include "OpenGL.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
+#include "RenderGroup.h"
 #include "RenderQuad.h"
 #include "Screenshot.h"
 #include "TGAReader.h"
 #include "Texture.h"
 #include "TextureImage.h"
+#include "Textures.h"    // cMaterial
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,6 +76,107 @@ void main()
 }
 )";
 
+// Models, with the light of Direct3D: worked out for each vertex, in the space of the camera. The normals are not made one long again.
+static const char sModelVertexShader[] = R"(
+layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 normal;
+layout(location = 2) in vec4 vertexColour;      // blue, green, red, alpha
+layout(location = 3) in vec2 vertexPlace;
+uniform mat4 transform;
+uniform mat4 toCamera;
+uniform mat3 turnNormal;
+uniform vec4 material[4];       // see sModelMaterial
+uniform vec4 lights[48];        // six for each light, see sShaderLight
+uniform int  numLights;         // -1 = without light: the vertices have their final colour
+out vec4 shade;
+out vec3 gloss;
+out highp vec2 place;
+void main()
+{
+    gl_Position = transform * vec4(position, 1.0);
+    place = vertexPlace;
+    gloss = vec3(0.0);
+    shade = vertexColour.bgra;
+    if (numLights < 0)
+        return;
+    vec3 seen = (toCamera * vec4(position, 1.0)).xyz;
+    vec3 facing = turnNormal * normal;
+    vec3 colour = material[0].rgb + material[0].a * vertexColour.bgr;
+    for (int i = 0; i < numLights; i++) {
+        vec4 source = lights[i * 6], direction = lights[i * 6 + 1], ambient = lights[i * 6 + 2];
+        vec4 diffuse = lights[i * 6 + 3], specular = lights[i * 6 + 4], cone = lights[i * 6 + 5];
+        vec3 toLight = -direction.xyz;
+        float strength = 1.0;
+        if (source.w != 0.0) {
+            toLight = source.xyz - seen;
+            float distance = length(toLight);
+            if (distance > direction.w)
+                continue;
+            toLight /= distance;
+            strength = 1.0 / (distance * diffuse.w);
+            if (source.w == 2.0) {
+                float middle = dot(-toLight, direction.xyz);
+                if (middle <= cone.y)
+                    continue;
+                if (middle <= cone.x)
+                    strength *= pow((middle - cone.y) / (cone.x - cone.y), cone.z);
+            }
+        }
+        colour += material[1].rgb * ambient.rgb * strength;
+        float towards = dot(facing, toLight);
+        if (towards > 0.0) {
+            colour += material[2].rgb * diffuse.rgb * (towards * strength);
+            float shine = dot(facing, normalize(toLight - normalize(seen)));
+            if (material[3].w != 0.0 && shine > 0.0)
+                gloss += material[3].rgb * specular.rgb * (pow(shine, material[3].w) * strength);
+        }
+    }
+    shade = clamp(vec4(colour, material[2].a), 0.0, 1.0);
+    gloss = clamp(gloss, 0.0, 1.0);
+}
+)";
+static const char sModelFragmentShader[] = R"(
+precision mediump float;
+uniform sampler2D picture;
+uniform float leastAlpha;       // what is more transparent is left out
+in vec4 shade;
+in vec3 gloss;
+in highp vec2 place;
+out vec4 colour;
+void main()
+{
+    colour = texture(picture, place) * shade;
+    if (colour.a < leastAlpha)
+        discard;
+    colour.rgb += gloss;
+}
+)";
+
+struct sVector4 {
+    float x, y, z, w;
+};
+
+struct sModelMaterial {
+    sVector4 glow;              // what shines without the lights; w = 1: and the colour of the vertices
+    sVector4 ambient, diffuse;  // diffuse.w: alpha
+    sVector4 specular;          // w: power, 0 = does not shine
+};
+
+struct sShaderLight {
+    sVector4 position;          // w: 0 directional, 1 point, 2 spot
+    sVector4 direction;         // w: range
+    sVector4 ambient;
+    sVector4 diffuse;           // w: how it gets weaker with the distance
+    sVector4 specular;
+    sVector4 cone;              // cosine of the inner and outer half angle, falloff
+};
+
+// A copy of vertices or indices in the memory of the graphics card.
+struct sCardBuffer {
+    GLuint   object;
+    unsigned revision;          // of what it holds
+};
+
 struct sFlatVertex {
     float      x, y, z, w;
     cBGRA      colour;
@@ -104,7 +210,10 @@ struct cOpenGLRenderer : cNoRenderer {
         : m_frame(0), m_frameColour(0), m_frameDepth(0), m_noVertices(0), m_movieProgram(0), m_movieTexture(0), m_movieWidth(0),
           m_movieHeight(0), m_moviePixels(0), m_background(0, 0, 0, 255), m_checking(0), m_copyFrame(0), m_white(0), m_samplers(),
           m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_pixelShift(0.0f),
-          m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f) {}
+          m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_modelTransform(-1),
+          m_modelToCamera(-1), m_modelTurnNormal(-1), m_modelMaterial(-1), m_modelLights(-1), m_modelNumLights(-1), m_modelLeastAlpha(-1),
+          m_modelVertices(0), m_lineBuffer(0), m_format(0), m_formatRevision(0), m_formatCoordinates(-1), m_vertexCopies(), m_indexCopies(),
+          m_shining(0), m_numShining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f) {}
 
     void Shutdown() override;
     int  SetLoadingState(int state) override;
@@ -124,8 +233,21 @@ struct cOpenGLRenderer : cNoRenderer {
     void RemoveTexture(int texture) override;
     int  ReadTexture(int texture, int side, int level, unsigned char *pixels) override;
 
+    void SetProjectionMatrix(float scale, float fovX, float fovY, float nearClip, float farClip, int perspective) override;
+    void SetViewMatrix(const Matrix *rotation, const Vector *position) override;
+    int  CreateLight() override;
+    void DeleteLight(int light) override;
+    void SetLight(int light, const sLightSettings &settings) override;
+    void SwitchLight(int light, int on) override;
+    void SetupLights(const Vector *position, float radius, int solidShadow, cActiveLights &active) override;
+    void FinaliseRenderGroup(cRenderGroup &group) override;
+    void ProcessAndRenderGeometry(cRenderGroup &group) override;
+    void SetMaterialColourOverride(cRGBA colour) override;
+    void RemoveMaterialColourOverride() override { m_colourOverrideOn = 0; }
+
     void SetCurrentViewport(unsigned int viewport) override;
     void SetZBuffer(int enable) override;
+    void SetZBufferBias(unsigned int bias) override;
     void SetZBufferWriteOnly() override;
     void SetTransparency(int mode) override;
     void SetTransparencyOverride(int mode) override { m_transparencyOverride = mode; }
@@ -145,7 +267,17 @@ private:
     void ApplyViewport();
     void ResetStates();
     void BindTexture(unsigned int unit, int texture, int addressing);
+    sMatrix4 ToOpenGL(const sMatrix4 &toClipSpace) const;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace);
+    int  PrepareModels();
+    void SetCulling(int enable);
+    void SwitchShining(int light, int on);
+    void SendLights();
+    void ApplyMaterial(cMaterial &material, int vertexGlow);
+    void BindModel(cRenderGroup &group, int coordinates);
+    void DrawModel(cRenderGroup &group);
+    void DrawModelLines(cRenderGroup &group);
+    void ForgetUnusedCopies(int all);
 
     GLuint m_frame, m_frameColour, m_frameDepth;        // the game's picture
     GLuint m_noVertices;                                // for shaders that make their vertices themselves
@@ -164,6 +296,19 @@ private:
     int    m_transparencyOverride;                      // -1 = none
     eRenderPipeline m_pipeline;
     float  m_leastAlpha;
+
+    GLuint m_modelProgram;
+    GLint  m_modelTransform, m_modelToCamera, m_modelTurnNormal, m_modelMaterial, m_modelLights, m_modelNumLights, m_modelLeastAlpha;
+    GLuint m_modelVertices, m_lineBuffer;
+    const cMemoryVertexBuffer *m_format;                // what m_modelVertices is set to
+    unsigned m_formatRevision;
+    int    m_formatCoordinates;
+    sCardBuffer m_vertexCopies[MAX_BUFFERS], m_indexCopies[MAX_BUFFERS];
+    unsigned m_shining;                                 // the lights that are on for what is drawn
+    int    m_numShining, m_lightsValid;                 // of what the shader has
+    int    m_lighting;
+    int    m_colourOverrideOn;
+    sColour m_colourOverride;
     cOpenGLTexture m_textures[MAX_TEXTURES];
 };
 
@@ -176,7 +321,7 @@ int cOpenGLRenderer::OpenOutput()
         return 0;
     }
     m_checking = CmdLine_HasArg("/checkopengl");
-    PlatformSetVSync(g_screenSize->vSync);
+    PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast"));       // not for tests, they need not take as long as the race
     if (!g_screenSize->fullScreen) {
         int width, height;
         PlatformWindowSize(width, height);
@@ -232,6 +377,11 @@ int cOpenGLRenderer::OpenOutput()
     for (GLuint i = 0; i < 3; i++)
         gl.EnableVertexAttribArray(i);
 
+    if (!PrepareModels()) {
+        SetStartError("The graphics driver does not accept the shaders of the game.");
+        return 0;
+    }
+
     static const unsigned char white[4] = { 255, 255, 255, 255 };
     gl.GenTextures(1, &m_white);
     gl.BindTexture(GL_TEXTURE_2D, m_white);
@@ -263,6 +413,10 @@ void cOpenGLRenderer::Shutdown()
     gl.DeleteSamplers(9, m_samplers);
     gl.DeleteBuffers(1, &m_flatBuffer);
     gl.DeleteVertexArrays(1, &m_flatVertices);
+    ForgetUnusedCopies(1);
+    gl.DeleteBuffers(1, &m_lineBuffer);
+    gl.DeleteVertexArrays(1, &m_modelVertices);
+    gl.DeleteProgram(m_modelProgram);
     gl.DeleteProgram(m_flatProgram);
     gl.DeleteProgram(m_movieProgram);
     gl.DeleteVertexArrays(1, &m_noVertices);
@@ -270,6 +424,8 @@ void cOpenGLRenderer::Shutdown()
     gl.DeleteRenderbuffers(1, &m_frameDepth);
     gl.DeleteTextures(1, &m_frameColour);
     CheckErrors("end");
+    m_modelProgram = m_modelVertices = m_lineBuffer = 0;
+    m_format = 0;
     m_flatProgram = m_flatVertices = m_flatBuffer = m_white = 0;
     m_movieProgram = m_noVertices = m_copyFrame = m_frame = m_frameDepth = m_frameColour = 0;
     cNoRenderer::Shutdown();
@@ -438,8 +594,9 @@ void cOpenGLRenderer::ShowMoviePicture(const sMoviePicture &picture)
 void cOpenGLRenderer::ResetStates()
 {
     gl.FrontFace(GL_CW);
-    gl.CullFace(GL_BACK);
-    gl.Enable(GL_CULL_FACE);
+    SetCulling(1);
+    SetZBufferBias(0);
+    m_lighting = 1;
     gl.Disable(GL_STENCIL_TEST);
     gl.Disable(GL_DITHER);
     m_pipeline = RENDER_PIPELINE_0;
@@ -475,6 +632,28 @@ void cOpenGLRenderer::SetZBufferWriteOnly()
 {
     gl.DepthMask(GL_TRUE);
     gl.DepthFunc(GL_ALWAYS);
+}
+
+// In a mirrored picture the front faces turn the other way.
+void cOpenGLRenderer::SetCulling(int enable)
+{
+    gl.CullFace(m_mirrored ? GL_FRONT : GL_BACK);
+    if (enable)
+        gl.Enable(GL_CULL_FACE);
+    else
+        gl.Disable(GL_CULL_FACE);
+}
+
+// Draws nearer to the camera than it is, for things that lie on others: `bias` of 65536 parts of the depth, which has 24 bits.
+void cOpenGLRenderer::SetZBufferBias(unsigned int bias)
+{
+    if (bias > 16)
+        bias = 16;
+    gl.PolygonOffset(0.0f, (float)bias * -256.0f);
+    if (bias)
+        gl.Enable(GL_POLYGON_OFFSET_FILL);
+    else
+        gl.Disable(GL_POLYGON_OFFSET_FILL);
 }
 
 // 0 = solid, but pixels that are more than half transparent are left out. The other modes as in cPS2Renderer::SetTransparency.
@@ -523,17 +702,21 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
     switch (pipeline) {
     case RENDER_PIPELINE_BEGIN_PARTICLES:
     case RENDER_PIPELINE_BEGIN_POLYGONS:
-        gl.Disable(GL_CULL_FACE);
+        SetCulling(0);
+        m_lighting = 0;
         SetNoWorldMatrix();
         break;
     case RENDER_PIPELINE_END_PARTICLES:
     case RENDER_PIPELINE_END_POLYGONS:
-        gl.Enable(GL_CULL_FACE);
+        SetCulling(1);
+        m_lighting = 1;
         break;
     case RENDER_PIPELINE_BEGIN_OVERLAYS:
         SetZBuffer(0);
+        gl.CullFace(GL_BACK);           // an overlay is not mirrored
         break;
     case RENDER_PIPELINE_END_OVERLAYS:
+        SetCulling(1);
         SetZBuffer(1);
         break;
     default:
@@ -558,18 +741,24 @@ void cOpenGLRenderer::BindTexture(unsigned int unit, int texture, int addressing
     gl.BindSampler(unit, m_samplers[down * 3 + right]);
 }
 
-// Draws a strip of triangles. In the clip space of Direct3D the nearest depth is 0, in that of OpenGL it is -1.
-void cOpenGLRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace)
+// In the clip space of Direct3D the nearest depth is 0, in that of OpenGL it is -1.
+sMatrix4 cOpenGLRenderer::ToOpenGL(const sMatrix4 &toClipSpace) const
 {
     const cRect &area = m_viewports[m_currentViewport].area;
     const float shiftX = m_pixelShift * 2.0f / (float)area.w, shiftY = m_pixelShift * -2.0f / (float)area.h;
     sMatrix4 matrix = toClipSpace;
-    for (int i = 0; i < 4; i++) {
-        float (&row)[4] = matrix.m[i];
+    for (float (&row)[4] : matrix.m) {
         row[0] += row[3] * shiftX;
         row[1] += row[3] * shiftY;
         row[2] = row[2] * 2.0f - row[3];
     }
+    return matrix;
+}
+
+// Draws a strip of triangles.
+void cOpenGLRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace)
+{
+    const sMatrix4 matrix = ToOpenGL(toClipSpace);
     gl.UseProgram(m_flatProgram);
     gl.UniformMatrix4fv(m_flatTransform, 1, GL_FALSE, matrix.m[0]);
     gl.Uniform1f(m_flatLeastAlpha, m_leastAlpha);
@@ -628,6 +817,363 @@ void cOpenGLRenderer::RenderPolygon(cPolygon &polygon)
     BindTexture(0, texture, 0);
     CalculateMatrices();
     DrawFlat(vertices, count, m_worldViewProjection);
+}
+
+// ---- models
+
+int cOpenGLRenderer::PrepareModels()
+{
+    static_assert(sizeof(sModelMaterial) == 4 * 4 * sizeof(float) && sizeof(sShaderLight) == 6 * 4 * sizeof(float), "as in the shader");
+    m_modelProgram = BuildOpenGLProgram("model", sModelVertexShader, sModelFragmentShader);
+    if (m_modelProgram == 0)
+        return 0;
+    gl.UseProgram(m_modelProgram);
+    gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "picture"), 0);
+    m_modelTransform = gl.GetUniformLocation(m_modelProgram, "transform");
+    m_modelToCamera = gl.GetUniformLocation(m_modelProgram, "toCamera");
+    m_modelTurnNormal = gl.GetUniformLocation(m_modelProgram, "turnNormal");
+    m_modelMaterial = gl.GetUniformLocation(m_modelProgram, "material");
+    m_modelLights = gl.GetUniformLocation(m_modelProgram, "lights");
+    m_modelNumLights = gl.GetUniformLocation(m_modelProgram, "numLights");
+    m_modelLeastAlpha = gl.GetUniformLocation(m_modelProgram, "leastAlpha");
+    gl.GenVertexArrays(1, &m_modelVertices);
+    gl.GenBuffers(1, &m_lineBuffer);
+    m_format = 0;
+    m_lightsValid = 0;
+    return 1;
+}
+
+void cOpenGLRenderer::SetProjectionMatrix(float scale, float fovX, float fovY, float nearClip, float farClip, int perspective)
+{
+    cNoRenderer::SetProjectionMatrix(scale, fovX, fovY, nearClip, farClip, perspective);
+    SetCulling(1);          // the picture may be mirrored now
+}
+
+void cOpenGLRenderer::SetViewMatrix(const Matrix *rotation, const Vector *position)
+{
+    cNoRenderer::SetViewMatrix(rotation, position);
+    m_lightsValid = 0;
+}
+
+// A light also shines right after it was switched on, until the next SetupLights chooses.
+void cOpenGLRenderer::SwitchShining(int light, int on)
+{
+    if (light < 0)
+        return;
+    if (on)
+        m_shining |= 1u << light;
+    else
+        m_shining &= ~(1u << light);
+    m_lightsValid = 0;
+}
+
+int cOpenGLRenderer::CreateLight()
+{
+    const int light = cNoRenderer::CreateLight();
+    SwitchShining(light, 1);
+    return light;
+}
+
+void cOpenGLRenderer::DeleteLight(int light)
+{
+    cNoRenderer::DeleteLight(light);
+    SwitchShining(light, 0);
+}
+
+void cOpenGLRenderer::SetLight(int light, const sLightSettings &settings)
+{
+    cNoRenderer::SetLight(light, settings);
+    m_lightsValid = 0;
+}
+
+void cOpenGLRenderer::SwitchLight(int light, int on)
+{
+    cNoRenderer::SwitchLight(light, on);
+    SwitchShining(light, on);
+}
+
+void cOpenGLRenderer::SetupLights(const Vector *position, float radius, int solidShadow, cActiveLights &active)
+{
+    cNoRenderer::SetupLights(position, radius, solidShadow, active);
+    if (m_shining != active.mask) {
+        m_shining = active.mask;
+        m_lightsValid = 0;
+    }
+}
+
+static sVector4 ToVector4(const sColour &colour, float w)
+{
+    return { colour.r, colour.g, colour.b, w };
+}
+
+// The lights as the shader wants them, in the space of the camera.
+void cOpenGLRenderer::SendLights()
+{
+    if (m_lightsValid)
+        return;
+    sShaderLight lights[8];
+    const float (&v)[4][4] = m_view.m;
+    m_numShining = 0;
+    for (int i = 0; i < MAX_LIGHTS && m_numShining < 8; i++) {
+        if (!(m_shining >> i & 1))
+            continue;
+        const sLightSettings &from = m_lights[i].settings;
+        sShaderLight &light = lights[m_numShining++];
+        const Vector &p = from.position;
+        Vector d = from.direction;
+        light.ambient = ToVector4(from.ambient, 0.0f);
+        light.diffuse = ToVector4(from.diffuse, from.attenuation);
+        light.specular = ToVector4(from.specular, 0.0f);
+        light.position = { 0.0f, 0.0f, 0.0f, 0.0f };
+        light.direction = { 0.0f, 0.0f, 0.0f, from.range };
+        light.cone = { 0.0f, 0.0f, 0.0f, 0.0f };
+        if (from.type != LIGHT_DIRECTIONAL)
+            light.position = { p.x * v[0][0] + p.y * v[1][0] + p.z * v[2][0] + v[3][0], p.x * v[0][1] + p.y * v[1][1] + p.z * v[2][1] + v[3][1],
+                               p.x * v[0][2] + p.y * v[1][2] + p.z * v[2][2] + v[3][2], from.type == LIGHT_SPOT ? 2.0f : 1.0f };
+        if (from.type != LIGHT_POINT) {
+            d.Normalise();
+            light.direction = { d.x * v[0][0] + d.y * v[1][0] + d.z * v[2][0], d.x * v[0][1] + d.y * v[1][1] + d.z * v[2][1],
+                                d.x * v[0][2] + d.y * v[1][2] + d.z * v[2][2], from.range };
+        }
+        if (from.type == LIGHT_SPOT)
+            light.cone = { cosf(from.cone.theta * 0.5f), cosf(from.cone.phi * 0.5f), from.cone.falloff, 0.0f };
+    }
+    if (m_numShining > 0)
+        gl.Uniform4fv(m_modelLights, m_numShining * 6, &lights[0].position.x);
+    m_lightsValid = 1;
+}
+
+void cOpenGLRenderer::SetMaterialColourOverride(cRGBA colour)
+{
+    const float part = 1.0f / 255.0f;
+    m_colourOverrideOn = 1;
+    m_colourOverride = sColour((float)colour.r * part, (float)colour.g * part, (float)colour.b * part, (float)colour.a * part);
+}
+
+void cOpenGLRenderer::FinaliseRenderGroup(cRenderGroup &group)
+{
+    if (group.fc->GetFlags() & 4)
+        group.m_flags.m_flag9 = 1;
+}
+
+// `vertexGlow`: the colours of the vertices are light of their own.
+void cOpenGLRenderer::ApplyMaterial(cMaterial &material, int vertexGlow)
+{
+    const cMatPropBlock &props = material.props;
+    sColour ambient = props.m_colour0, diffuse = props.m_colour10, glow = props.m_lightColour;
+    float alpha = 1.0f - material.GetTransparency(), power = props.m_unknown40;
+    if (m_colourOverrideOn) {
+        ambient = diffuse = glow = m_colourOverride;
+        alpha = m_colourOverride.a;
+        power = 0.0f;
+        vertexGlow = 0;
+    }
+    if (vertexGlow)
+        glow = sColour(0.0f, 0.0f, 0.0f, 0.0f);
+    glow.r += ambient.r * m_ambientLight.r;
+    glow.g += ambient.g * m_ambientLight.g;
+    glow.b += ambient.b * m_ambientLight.b;
+    const sModelMaterial values = { ToVector4(glow, vertexGlow ? 1.0f : 0.0f), ToVector4(ambient, 0.0f), ToVector4(diffuse, alpha),
+                                    ToVector4(props.m_colour20, power) };
+    gl.Uniform4fv(m_modelMaterial, 4, &values.glow.x);
+    SetTransparency(props.m_blendMode);
+    gl.Uniform1f(m_modelLeastAlpha, m_leastAlpha);
+}
+
+// The vertices and indices of a group, sent to the graphics card if they have changed.
+void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
+{
+    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
+    cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
+    sCardBuffer &vertexCopy = m_vertexCopies[&vertices - m_vertexBuffers], &indexCopy = m_indexCopies[&indices - m_primitiveBuffers];
+
+    gl.BindVertexArray(m_modelVertices);
+    if (vertexCopy.object == 0)
+        gl.GenBuffers(1, &vertexCopy.object);
+    gl.BindBuffer(GL_ARRAY_BUFFER, vertexCopy.object);
+    if (vertexCopy.revision != vertices.m_revision) {
+        gl.BufferData(GL_ARRAY_BUFFER, vertices.GetNumVertices() * vertices.GetVertexSize(), vertices.GetVertexOffset(0),
+                      vertices.m_modifiable ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+        vertexCopy.revision = vertices.m_revision;
+    }
+    if (m_format != &vertices || m_formatRevision != vertices.m_revision || m_formatCoordinates != coordinates) {
+        const int flags = vertices.GetFlags(), size = vertices.GetVertexSize();
+        const auto Attribute = [size](GLuint index, bool there, GLint count, GLenum type, GLboolean normalised, int offset) {
+            if (there) {
+                gl.VertexAttribPointer(index, count, type, normalised, size, (const void *)(size_t)offset);
+                gl.EnableVertexAttribArray(index);
+            } else {
+                gl.DisableVertexAttribArray(index);
+            }
+        };
+        const bool hasPlace = (flags & 8) && coordinates < vertices.GetNumTextureCoords();
+        Attribute(0, true, 3, GL_FLOAT, GL_FALSE, vertices.GetVectorOffset());
+        Attribute(1, (flags & 2) != 0, 3, GL_FLOAT, GL_FALSE, (flags & 2) ? vertices.GetNormalOffset() : 0);
+        Attribute(2, (flags & 0x14) != 0, 4, GL_UNSIGNED_BYTE, GL_TRUE, (flags & 0x14) ? vertices.GetColourOffset() : 0);
+        Attribute(3, hasPlace, 2, GL_FLOAT, GL_FALSE,
+                  hasPlace ? vertices.GetTextureCoordsOffset() + coordinates * (int)sizeof(cTextureUV) : 0);
+        m_format = &vertices;
+        m_formatRevision = vertices.m_revision;
+        m_formatCoordinates = coordinates;
+    }
+    // What stands for the parts that vertices do not have.
+    gl.VertexAttrib4f(1, 0.0f, 0.0f, 0.0f, 0.0f);
+    gl.VertexAttrib4f(2, 1.0f, 1.0f, 1.0f, 1.0f);
+    gl.VertexAttrib4f(3, 0.0f, 0.0f, 0.0f, 0.0f);
+
+    if (indexCopy.object == 0)
+        gl.GenBuffers(1, &indexCopy.object);
+    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexCopy.object);
+    if (indexCopy.revision != indices.m_revision) {
+        gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, indices.GetNumIndices() * (int)sizeof(unsigned short), indices.GetIndices(), GL_STATIC_DRAW);
+        indexCopy.revision = indices.m_revision;
+    }
+}
+
+void cOpenGLRenderer::DrawModel(cRenderGroup &group)
+{
+    static const GLenum types[6] = { GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN, GL_LINES, GL_LINE_STRIP, GL_POINTS };
+    const ePrimitiveType type = group.GetPrimitiveBuffer()->GetType();
+    gl.DrawElements(types[type], group.GetNumIndices(type), GL_UNSIGNED_SHORT, 0);
+}
+
+// Is the triangle seen from behind? `matrix` takes its corners to clip space.
+static int IsFromBehind(const sMatrix4 &matrix, const Vector *const (&corners)[3])
+{
+    float x[3], y[3], w[3];
+    for (int i = 0; i < 3; i++) {
+        const Vector &v = *corners[i];
+        const float (&m)[4][4] = matrix.m;
+        x[i] = v.x * m[0][0] + v.y * m[1][0] + v.z * m[2][0] + m[3][0];
+        y[i] = v.x * m[0][1] + v.y * m[1][1] + v.z * m[2][1] + m[3][1];
+        w[i] = v.x * m[0][3] + v.y * m[1][3] + v.z * m[2][3] + m[3][3];
+    }
+    return x[0] * (y[1] * w[2] - y[2] * w[1]) + x[1] * (y[2] * w[0] - y[0] * w[2]) + x[2] * (y[0] * w[1] - y[1] * w[0]) >= 0.0f;
+}
+
+// The edges of the triangles; OpenGL ES has no other way to draw them. Lines have no front, so the triangles that are seen from behind are
+// left out here.
+void cOpenGLRenderer::DrawModelLines(cRenderGroup &group)
+{
+    const cPrimitiveBuffer &primitives = *group.GetPrimitiveBuffer();
+    const ePrimitiveType type = primitives.GetType();
+    const unsigned short *indices = primitives.GetIndices();
+    const int triangles = group.GetNumPrimitives(), both = group.GetFlags().m_flag5;
+    cVertexBuffer &vertices = *group.GetVertexBuffer();
+    if (type > 2) {
+        DrawModel(group);
+        return;
+    }
+    const size_t bytes = (size_t)triangles * 6 * sizeof(unsigned short);
+    unsigned short *lines = (unsigned short *)malloc(bytes);
+    if (lines == 0)
+        return;
+    int count = 0;
+    for (int i = 0; i < triangles; i++) {
+        const unsigned short a = indices[type == 0 ? i * 3 : type == 1 ? i : 0];
+        const unsigned short b = indices[type == 0 ? i * 3 + 1 : i + 1], c = indices[type == 0 ? i * 3 + 2 : i + 2];
+        if (a == b || b == c || c == a)         // only there to join two parts of a strip
+            continue;
+        const Vector *const corners[3] = { vertices.GetVector(a), vertices.GetVector(b), vertices.GetVector(c) };
+        const int turned = (type == 1 && i % 2 == 1) != (m_mirrored != 0);      // every other triangle of a strip, all in a mirrored picture
+        if (!both && IsFromBehind(m_worldViewProjection, corners) != turned)
+            continue;
+        const unsigned short edges[6] = { a, b, b, c, c, a };
+        for (unsigned short edge : edges)
+            lines[count++] = edge;
+    }
+    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_lineBuffer);
+    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(unsigned short)), lines, GL_STREAM_DRAW);
+    gl.DrawElements(GL_LINES, count, GL_UNSIGNED_SHORT, 0);
+    free(lines);
+}
+
+// So far with the plain texture only, whatever else the group has. The states change in the order of the DirectX renderer: a solid material
+// writes the depth even if the group's flag 4 is set.
+void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
+{
+    const sRenderGroupFlags flags = group.GetFlags();
+    cMaterial &material = *GetMaterial((short)group.f4);
+    if (flags.m_flag5)
+        SetCulling(0);
+    if (flags.m_noZTest)
+        gl.DepthFunc(GL_ALWAYS);
+    if (flags.m_flag4)
+        gl.DepthMask(GL_FALSE);
+    if (flags.m_flag0)
+        SetZBufferBias(2);
+
+    const cTextureBlend *blend = group.m_textureBlends.GetBlend(0);
+    gl.UseProgram(m_modelProgram);
+    material.Animate(0);
+    ApplyMaterial(material, flags.m_flag9);
+    SendLights();
+    gl.Uniform1i(m_modelNumLights, m_lighting && !flags.m_flag6 ? m_numShining : -1);
+
+    CalculateMatrices();
+    const float (&m)[4][4] = m_worldView.m;
+    // How normals turn: the cofactors of the matrix by its determinant.
+    float turn[3][3], size = 0.0f;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            const int i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
+            turn[i][j] = m[i1][j1] * m[i2][j2] - m[i1][j2] * m[i2][j1];
+        }
+    for (int j = 0; j < 3; j++)
+        size += m[0][j] * turn[0][j];
+    if (size != 0.0f)
+        for (float (&row)[3] : turn)
+            for (float &value : row)
+                value /= size;
+    gl.UniformMatrix4fv(m_modelTransform, 1, GL_FALSE, ToOpenGL(m_worldViewProjection).m[0]);
+    gl.UniformMatrix4fv(m_modelToCamera, 1, GL_FALSE, m[0]);
+    gl.UniformMatrix3fv(m_modelTurnNormal, 1, GL_FALSE, turn[0]);
+
+    BindTexture(0, blend ? blend->m_state.m_texture : -1, blend ? blend->m_state.m_b7 : 0);
+    BindModel(group, blend ? blend->m_state.m_b6 & 0xf : 0);
+    if (!flags.m_flag2)
+        DrawModel(group);
+    if (flags.m_flag1) {
+        const sColour &light = material.props.m_lightColour;
+        cRGBA colour;
+        colour.r = (unsigned char)FloatToInt(light.r * 255.0f);
+        colour.g = (unsigned char)FloatToInt(light.g * 255.0f);
+        colour.b = (unsigned char)FloatToInt(light.b * 255.0f);
+        colour.a = (unsigned char)FloatToInt((1.0f - material.GetTransparency()) * 255.0f);
+        SetMaterialColourOverride(colour);
+        material.Animate(0);
+        ApplyMaterial(material, 0);
+        BindTexture(0, -1, 0);
+        DrawModelLines(group);
+        RemoveMaterialColourOverride();
+        RemoveTransparencyOverride();
+    }
+
+    if (flags.m_flag5)
+        SetCulling(1);
+    if (flags.m_noZTest)
+        gl.DepthFunc(GL_LEQUAL);
+    if (flags.m_flag4)
+        gl.DepthMask(GL_TRUE);
+    if (flags.m_flag0)
+        SetZBufferBias(0);
+}
+
+// Copies of vertices and indices the game has given back, or all.
+void cOpenGLRenderer::ForgetUnusedCopies(int all)
+{
+    const auto Forget = [](sCardBuffer &copy) {
+        if (copy.object)
+            gl.DeleteBuffers(1, &copy.object);
+        copy = sCardBuffer();
+    };
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        if (all || !m_vertexBuffers[i].m_inUse)
+            Forget(m_vertexCopies[i]);
+        if (all || !m_primitiveBuffers[i].m_inUse)
+            Forget(m_indexCopies[i]);
+    }
+    m_format = 0;
 }
 
 // ---- textures
@@ -746,6 +1292,7 @@ int cOpenGLRenderer::SetLoadingState(int state)
 {
     if (state == 2)
         CopyDefaultSkyBox();
+    ForgetUnusedCopies(0);
     return 1;
 }
 
