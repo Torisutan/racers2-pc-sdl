@@ -262,6 +262,8 @@ int cLegoUniqueBlocks::UpdateObject(float)
 
 
 #include "File.h"           // cFile -- ctor 0x004a21b0 / Size 0x004a22c0 / Read 0x004a2290 / CloseFile 0x004a22b0
+#include "GameControl.h"    // gTheGameManager: the network
+#include "NetworkControl.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys / GetMemoryHigh / FreeMemory
 
 #include <new>
@@ -327,5 +329,7 @@ void cLegoUniqueBlocks::InitialiseObject()
         m_collision = 0;
     }
 
+    if (gTheGameManager.m_networkControl != 0)      // port: before the numbers of the blocks are used as places
+        gTheGameManager.m_networkControl->ReplaceUnknownCars(*this);
     InitialiseUniqueModelBlocks(m_modelMode);
 }

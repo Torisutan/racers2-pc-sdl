@@ -3,8 +3,11 @@
 #include "GameControl.h"
 #include "Bodyparts.h"
 #include "DebugHandling.h"
+#include "MenuCtor.h"
 #include "NetMessages.h"
 #include "NetworkControl.h"
+#include "UniqueBlocks.h"
+#include "WheelData.h"
 #include <string.h>
 
 template <typename tPacket> static tPacket GetPacket(const void *message)
@@ -23,6 +26,35 @@ void MessageHandlerPassthrough(void *message, int size, int sender)
 // Only whole messages of players in the game arrive here (cNetworkManager). What does not fit the state is left out.
 void cNetworkControl::MessageHandler(void *message, int, int sender)
 {
+    const bool isFromHost = sender == gpNetworkManager->GetHostPlayerGameID();
+    switch (GetPacket<int>(message)) {      // these also come from ourselves
+    case NET_MESSAGE_PREPARE_RACE:
+        if (isFromHost)
+            PrepareRace();
+        return;
+    case NET_MESSAGE_PING_RESPONSE: {
+        const int idx = FindPlayer(sender);
+        if (m_netMode == 1 && idx != -1)
+            m_players[idx].m_timerArmed = 0;
+        return;
+    }
+    case NET_MESSAGE_LOADED: {              // first the data of the players, later the level
+        const int idx = FindPlayer(sender);
+        if (m_netMode == 1 && m_serverState >= 3 && m_serverState <= 6 && idx != -1)
+            m_players[idx].m_finished = 1;
+        return;
+    }
+    case NET_MESSAGE_START_RACE:
+        if (isFromHost && ((m_netMode == 1 && m_serverState == 4) || (m_netMode == 2 && m_clientState == 6))) {
+            sPacket_RaceStarting packet = GetPacket<sPacket_RaceStarting>(message);
+            if (ReceiveStart(&packet))
+                StartTheRace();
+            else
+                LeaveLobby();
+        }
+        return;
+    }
+
     const bool inLobby = (m_netMode == 1 && m_serverState >= 1 && m_serverState <= 4) || (m_netMode == 2 && m_clientState >= 2 && m_clientState <= 6);
     if (!inLobby || sender == gpNetworkManager->GetLocalPlayerGameID() || AddPlayer(sender) == -1)
         return;
@@ -52,7 +84,7 @@ void cNetworkControl::MessageHandler(void *message, int, int sender)
         SendAgain(GetPacket<int>((const char *)message + sizeof(int)), sender);
         break;
     case NET_MESSAGE_RACE_INFO:
-        if (m_netMode == 2 && sender == gpNetworkManager->GetHostPlayerGameID()) {
+        if (m_netMode == 2 && isFromHost) {
             sPacket_RaceStarting packet = GetPacket<sPacket_RaceStarting>(message);
             ReceiveRaceInformation(&packet);
         }
@@ -140,11 +172,11 @@ void cNetworkControl::SendRaceInfo(int player)
     gpNetworkManager->TransmitMessage((unsigned char *)&msg, sizeof(msg), 3, player, *m_tracker.GetTracker());
 }
 
-void cNetworkControl::ReceiveRaceInformation(sPacket_RaceStarting *packet)
+bool cNetworkControl::ReceiveRaceInformation(sPacket_RaceStarting *packet)
 {
     if (!IsNetRaceUsable(*packet)) {
         MyPrintf("Network: the race of the host is not allowed\n");
-        return;
+        return false;
     }
     m_gameMode = packet->m_gameMode;
     m_raceSetting27f4 = packet->m_raceSetting27f4;
@@ -155,5 +187,132 @@ void cNetworkControl::ReceiveRaceInformation(sPacket_RaceStarting *packet)
         m_entryA[i] = packet->m_entryA[i];
         m_entryB[i] = packet->m_entryB[i];
         m_entryC[i] = packet->m_entryC[i];
+    }
+    return true;
+}
+
+// The host has the race prepared: all make sure that they have the data of the others.
+void cNetworkControl::PrepareRace()
+{
+    if (m_netMode == 1) {
+        const int idx = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
+        if (idx != -1) {
+            m_players[idx].m_timerArmed = 0;
+            m_players[idx].m_timer = 0.0f;
+        }
+        if (m_serverState == 2) {
+            m_serverState = 3;
+            m_timer = 0.0f;
+        }
+    } else if (m_netMode == 2) {
+        SendPingResponse();
+        if (m_clientState == 2) {
+            m_chat.ClearLines();
+            m_chat.ClearEditLine();
+        }
+        if ((m_clientState == 2 || m_clientState == 3) && AddPlayer(gpNetworkManager->GetLocalPlayerGameID()) != -1)
+            HandOverMyData();
+        if (m_clientState == 4) {
+            m_clientState = 5;
+            m_timer = 0.0f;
+        }
+    }
+}
+
+// The host measures how long this takes to come.
+void cNetworkControl::SendPingResponse()
+{
+    const int msg[2] = { NET_MESSAGE_PING_RESPONSE, 0 };
+    gpNetworkManager->TransmitMessage((const unsigned char *)msg, sizeof(msg), 0x13, 0, *m_tracker.GetTracker());
+}
+
+// Every computer takes the players in the order of the message, because the race is calculated in this order.
+bool cNetworkControl::ReceiveStart(sPacket_RaceStarting *packet)
+{
+    bool isAllowed = IsNetStartUsable(*packet), amIThere = false;
+    for (int i = 0; isAllowed && i < packet->m_numPlayers; i++) {
+        const int idx = packet->m_ids[i] < 0 ? -1 : FindPlayer(packet->m_ids[i]);
+        isAllowed = idx != -1 && m_players[idx].m_dataFlags == (NET_PART_NAME | NET_PART_CAR | NET_PART_MINIFIG);
+        amIThere = amIThere || packet->m_ids[i] == gpNetworkManager->GetLocalPlayerGameID();
+    }
+    if (!isAllowed || !amIThere) {
+        MyPrintf("Network: the start of the host is not allowed\n");
+        return false;
+    }
+    if (!ReceiveRaceInformation(packet))
+        return false;
+    gpRaceData->m_numRacers = packet->m_numPlayers;
+    for (int i = 0; i < packet->m_numPlayers; i++)
+        gpRaceData->m_players[i].m_unk04 = packet->m_ids[i];
+    gpRaceData->m_catchUp = packet->m_catchUp;
+    m_frameCounter = (int)packet->m_time;       // LoadingComplete begins the random numbers with it
+    g_controlInterface->SetInputDelay(packet->m_inputDelay);
+    return true;
+}
+
+// Fills in what cSecondaryManager::SetRaceData leaves alone in a network race, and closes the lobby.
+void cNetworkControl::StartTheRace()
+{
+    m_forceEndRace = 0;
+    gpRaceData->m_mode = 2;
+    gpRaceData->m_storyActive = 0;
+    gpRaceData->m_gameMode = m_gameMode;
+    gpRaceData->m_world = m_raceSetting27f4;
+    gpRaceData->m_track = m_raceSetting27f8;
+    gpRaceData->m_numLaps = m_laps;
+    if (m_gameMode == 2) {
+        gpRaceData->m_leagueRace = 0;
+        gpRaceData->m_hostWins = 0;
+        gpRaceData->m_numLeagueRaces = m_numEntries;
+        for (int i = 0; i < m_numEntries; i++) {
+            gpRaceData->m_leagueKind[i] = m_entryA[i];
+            gpRaceData->m_leagueTrack[i] = m_entryB[i];
+            gpRaceData->m_leagueLaps[i] = m_entryC[i];
+        }
+        gpRaceData->m_world = m_entryA[0];
+        gpRaceData->m_track = m_entryB[0];
+        gpRaceData->m_numLaps = m_entryC[0];
+    }
+    for (int i = 0; i < gpRaceData->m_numRacers; i++) {
+        sRacePlayerRecord &racer = gpRaceData->m_players[i];
+        const sNetPlayer &player = m_players[FindPlayer(racer.m_unk04)];
+        racer.m_control = racer.m_unk04 == gpNetworkManager->GetLocalPlayerGameID() ? 1 : 3;
+        racer.m_racerKind = 1;
+        racer.m_unk18 = 0;
+        racer.m_carData = player.m_carData;
+        racer.m_character = player.m_character;
+    }
+    if (m_netMode == 1)
+        m_serverState = 5;
+    else
+        m_clientState = 7;
+    gTheGameManager.m_menuMgr->FinishMenu(1);
+    gTheGameManager.m_menuMgr->m_pendingAction = 1;
+}
+
+// As when the host has gone.
+void cNetworkControl::LeaveLobby()
+{
+    if (m_netMode == 1)
+        StopServer();
+    else
+        StopClient();
+    gTheGameManager.m_menuMgr->PopMenu(1, 1);
+    gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10c, sPoint(0.5f, 0.5f), 0.8f);
+    m_connectTimeout = 5.0f;
+}
+
+// All computers have the same cars and the same list, so all replace the same ones.
+void cNetworkControl::ReplaceUnknownCars(const cLegoUniqueBlocks &blocks)
+{
+    if (!(m_netMode == 1 && m_serverState == 5) && !(m_netMode == 2 && m_clientState == 7))
+        return;
+    for (int i = 0; i < gpRaceData->m_numRacers; i++) {
+        sRacePlayerRecord &racer = gpRaceData->m_players[i];
+        if (HasNetCarKnownBlocks(racer.m_carData, blocks.m_blocks, blocks.m_numBlocks))
+            continue;
+        MyPrintf("Network: the car of player %d has blocks that do not exist\n", racer.m_unk04);
+        racer.m_carData = *gTheGameManager.m_secondaryMgr->m_carCreationData[0];
+        racer.m_wheelData = &WheelData[racer.m_carData.m_f04 < 3 ? 0 : racer.m_carData.m_f08];
     }
 }

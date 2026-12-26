@@ -94,12 +94,13 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 5 | 0x0c | 5 | level loaded (to the host) |
 | 6 | 0x0e | 5 | all have finished (to the host) |
 | 7 | 0x15 | 5 | prepare the race |
-| 8 | 0x16 | 185 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time |
+| 8 | 0x16 | 189 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up |
 | 9 | 0x17 | 5 | sync pulse |
 | 10 | 0x19 | 9 | player gone: who, from which step on |
 | 11, 12, 13 | 0x1b, 0x1c, 0x1e | 5 | end, next race, the same race again |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
-| 15 | 0x100 | 185 | the race the host has chosen, form as in 8, without players, delay and time |
+| 15 | 0x100 | 189 | the race the host has chosen, form as in 8, without players, delay, time and catch-up |
+| 16 | 0x101 | 5 | answer to 7 (to the host) |
 | 130 | −100 | 13 | inputs: player, 2 bytes buttons, 2 bytes axes, step |
 | 131 | −1000 | 5 | repeat the inputs of a step |
 
@@ -120,3 +121,19 @@ without a league whatever happened to be in the league's tables. Here those are 
 - What does not belong to the state of the game is left out.
 
 Different from the senders of retail: a chat line has to arrive (retail lets it get lost), and message 15 is new.
+
+## The start
+
+1. The host lets nobody in any more and sends 7. Everyone answers at once with 16; the host measures how long that takes. Who has only just come
+   sends its name, car and figure now.
+2. Everyone asks for the data of the others that is missing, then says 5, "ready".
+3. When all are ready, the host mixes the places on the grid and sends 8. The delay of the inputs is the slowest answer in samples of 61 ms,
+   plus 5, at most 20.
+4. Everyone checks the start: the race, 1 to 8 different players who are all known and complete, oneself among them. Who finds it wrong leaves the game.
+   The racers get the order of the message on every computer, and the random numbers begin with the time in it.
+5. The level loads, and everyone says 5 again. A car with a block that is not on the list, or whose last brick is not the only chassis, becomes the first
+   car of the game on every computer, because all have the same list and the same cars.
+
+The cheats that change the race (Martian, mirror, super speed) are switched off. The options of the host count, at present the catch-up.
+
+Different from the sender of retail: message 16 and the catch-up in 8 are new, and the delay is really calculated (docs/BUGS.md).

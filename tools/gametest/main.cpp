@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <initializer_list>
 #include <string.h>
+#include <string>
 #include <vector>
 #include "Bodyparts.h"
 #include "ControlGeneric.h"
@@ -20,7 +21,9 @@
 #include "TGAReader.h"
 #include "TextureImage.h"
 #include "Music.h"
+#include "MenuCtor.h"
 #include "NetMessages.h"
+#include "UniqueBlocks.h"
 #include "NetworkControl.h"
 #include "NetworkManager.h"
 #include "Overlay.h"
@@ -325,20 +328,24 @@ static void TestNetMessages()
     start.m_entryC[9] = 5;
     start.m_inputDelay = 6;
     start.m_time = 0xfffffffeu;
+    start.m_catchUp = 7;
     expected = { 8 };
-    for (int i = 1; i < 47; i++)
-        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : 0u, 4);
+    for (int i = 1; i < 48; i++)
+        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : i == 47 ? 7u : 0u, 4);
     CheckMessage(&start, sizeof(start), expected);
 
     start.m_type = NET_MESSAGE_RACE_INFO;
     expected[0] = 15;
     CheckMessage(&start, sizeof(start), expected);
 
+    const int answer[2] = { NET_MESSAGE_PING_RESPONSE, 0x01020304 };
+    CheckMessage(answer, sizeof(answer), { 16, 1, 2, 3, 4 });
+
     // What no version of the game sends.
     unsigned char bytes[16] = {};
     const int unknown[2] = { 0x7f, 0 };
     CHECK(WriteNetMessage(unknown, sizeof(unknown), bytes, sizeof(bytes)) == 0 && WriteNetMessage(unknown, 3, bytes, sizeof(bytes)) == 0);
-    for (int type : { 0, 16, 127, 132, 255 }) {
+    for (int type : { 0, 17, 127, 132, 255 }) {
         unsigned char come[16];
         bytes[0] = (unsigned char)type;
         CHECK(ReadNetMessage(bytes, 5, come, sizeof(come)) == 0 && ReadNetMessage(bytes, 0, come, sizeof(come)) == 0);
@@ -677,6 +684,33 @@ static void TestNetValues()
     CHECK(!Race(0, 0, 0, 1, 0, 0) && !Race(0, 0, 6, 1, 0, 0) && !Race(0, 0, 1, 0, 0, 0) && !Race(0, 0, 1, 100, 0, 0));
     CHECK(!Race(2, 1, 1, 3, 10, 0) && !Race(2, 1, 1, 3, 11, 5) && !Race(2, 1, 1, 3, 0, 5));
 
+    const auto Start = [](void (*change)(sPacket_RaceStarting &)) {
+        sPacket_RaceStarting start = {};
+        start.m_raceSetting27f8 = start.m_laps = start.m_catchUp = 1;
+        start.m_numPlayers = 8;
+        start.m_inputDelay = NET_LONGEST_INPUT_DELAY;
+        for (int i = 0; i < 8; i++)
+            start.m_ids[i] = 7 - i;
+        change(start);
+        return IsNetStartUsable(start);
+    };
+    CHECK(Start([](sPacket_RaceStarting &) {}) && Start([](sPacket_RaceStarting &start) { start.m_inputDelay = start.m_catchUp = 0; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 9; }) && !Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 0; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_inputDelay++; }) && !Start([](sPacket_RaceStarting &start) { start.m_inputDelay = -1; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; }) && Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; start.m_numPlayers = 7; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_catchUp = 2; }) && !Start([](sPacket_RaceStarting &start) { start.m_laps = 0; }));
+
+    const std::unique_ptr<sUniqueBlockData[]> blocks(new sUniqueBlockData[40]);
+    const auto Known = [&](int count, int chassis, int other) {
+        const sBrickCreationWrapper car = MakeCar(3);
+        for (size_t i = 0; i < 40; i++)
+            blocks[i].type = 1;
+        for (int i = 0; i < car.m_lead; i++)
+            blocks[(size_t)car.m_bricks[i].uniqueId].type = i == car.m_lead - 1 ? chassis : other;
+        return HasNetCarKnownBlocks(car, blocks.get(), count);
+    };
+    CHECK(Known(34, 0, 5) && !Known(34, 1, 5) && !Known(34, 0, 0) && !Known(33, 0, 5));      // the last brick has block 33
+
     unsigned short text[6] = { 'A', '~', 0x20ac, 0xff, 10, 'B' };
     CleanNetText(text, 6);
     unsigned short shortText[5] = { 'A', 0, '~', 'B', 'C' };
@@ -697,6 +731,9 @@ struct cLobbyComputer {
     sPlayerName     name;
     int             number;
     static int      messages;       // that have come, at all computers
+    bool            hasStarted = false, hasClosedMenu = false;
+    sRaceData       race;           // as it was then
+    int             inputDelay = 0;
 
     cLobbyComputer(const char *letters, int seed)
         : control(MakeInit()), name(letters), number(seed)
@@ -720,9 +757,19 @@ struct cLobbyComputer {
     {
         gpNetworkManager = &network;
         gTheGameManager.m_networkControl = &control;
+        if (gTheGameManager.m_menuMgr != 0) {       // in the lobby
+            gTheGameManager.m_menuMgr->m_depth = 1;
+            gTheGameManager.m_menuMgr->m_stack[0].type = 0x17;
+            gTheGameManager.m_menuMgr->m_stack[0].isRoot = 1;
+            gTheGameManager.m_menuMgr->m_pendingAction = 0;
+        }
         gpGameData->m_names[0] = name;
         gpRaceData->m_players[0].m_carData = MakeCar(number);
         gpRaceData->m_players[0].m_character = sCharacterInfo(number, number + 1, number + 2, number + 3);
+        gpRaceData->m_mode = 0;
+        gpRaceData->m_storyActive = 1;
+        gpRaceData->m_catchUp = 0;
+        gpGameData->m_iA4 = number == 1;        // only the host has this option on
         gpRaceData->m_gameMode = 2;
         gpRaceData->m_world = 1;
         gpRaceData->m_track = 2;
@@ -736,7 +783,14 @@ struct cLobbyComputer {
     void Update()
     {
         Use();
+        g_controlInterface->SetInputDelay(0);
         network.Update();
+        if (!hasStarted && (control.m_serverState == 5 || control.m_clientState == 7)) {
+            hasStarted = true;
+            hasClosedMenu = gTheGameManager.m_menuMgr->m_depth == 0 && gTheGameManager.m_menuMgr->m_pendingAction == 1;
+            race = *gpRaceData;
+            inputDelay = g_controlInterface->GetInputDelay();
+        }
         control.m_tracker.UpdateTrackers();
         if (control.m_netMode == 1)
             control.ProcessServer(0.25f);
@@ -815,6 +869,132 @@ template <typename tDone> static bool UpdateLobby(const std::vector<cLobbyComput
         PlatformSleep(1);
     }
     return false;
+}
+
+// The race as every computer has it before it loads: the same but for who drives here.
+static void TestStart(const std::string &game, const std::vector<cLobbyComputer *> &all)
+{
+    cLobbyComputer &host = *all[0], &late = *all[3];
+    g_controlInterface->fieldC = 2;
+    g_controlInterface->field8 = 30;
+    sInitMenuManager menuInit(sInitCObject(cObjectControl(1), String24("Menu test"), String24("")));
+    const std::unique_ptr<cMenuManager> menus(new cMenuManager(&menuInit));
+    cTextString texts[14];
+    for (int i = 0; i < 14; i++)
+        menus->m_text[i] = &texts[i];
+    cMenuManager *const oldMenus = gTheGameManager.m_menuMgr;
+    gTheGameManager.m_menuMgr = menus.get();
+
+    // The last one has only just come and has not sent anything yet.
+    late.Join(game.c_str());
+    CHECK(UpdateLobby(all, [&] { return host.control.m_numPlayers == 4 && late.control.m_clientState == 3; }));
+    host.Use();
+    host.control.ServerStartingPreRace();
+    CHECK(UpdateLobby(all, [&] { return all[0]->hasStarted && all[1]->hasStarted && all[2]->hasStarted && all[3]->hasStarted; }));
+
+    float slowest = 0.0f;
+    for (const sNetPlayer &player : host.control.m_players) {
+        if (player.m_id == -1)
+            continue;
+        CHECK(player.m_timerArmed == 0);
+        if (player.m_timer > slowest)
+            slowest = player.m_timer;
+    }
+    const float expected = slowest * 1000.0f / 61.0f + 5.0f;
+    CHECK(slowest >= 0.25f && (host.inputDelay == NET_LONGEST_INPUT_DELAY ? expected > (float)host.inputDelay - 1.0f : fabsf((float)host.inputDelay - expected) <= 1.0f));
+    CHECK(host.control.m_players[host.control.FindPlayer(host.network.GetLocalPlayerGameID())].m_timer == 0.0f);
+    CHECK(host.control.m_frameCounter != 0);
+
+    for (cLobbyComputer *computer : all) {
+        const sRaceData &race = computer->race;
+        CHECK(computer->hasClosedMenu && computer->inputDelay == host.inputDelay && computer->control.m_frameCounter == host.control.m_frameCounter);
+        CHECK(race.m_mode == 2 && race.m_storyActive == 0 && race.m_gameMode == 2 && race.m_catchUp == 1 && race.m_numRacers == 4);
+        CHECK(race.m_world == 0 && race.m_track == 1 && race.m_numLaps == 2 && race.m_numLeagueRaces == 3 && race.m_leagueRace == 0);
+        CHECK(race.m_leagueKind[2] == 2 && race.m_leagueTrack[2] == 3 && race.m_leagueLaps[2] == 4);
+        int found = 0;
+        for (int i = 0; i < 4; i++) {
+            const sRacePlayerRecord &racer = race.m_players[i];
+            CHECK(racer.m_unk04 == host.race.m_players[i].m_unk04 && racer.m_racerKind == 1 && racer.m_unk18 == 0);
+            for (const cLobbyComputer *driver : all) {
+                if (driver->network.GetLocalPlayerGameID() != racer.m_unk04)
+                    continue;
+                found++;
+                const sBrickCreationWrapper car = driver == computer ? MakeCar(driver->number) : MakeSentCar(driver->number);
+                CHECK(racer.m_control == (driver == computer ? 1 : 3) && memcmp(&racer.m_carData, &car, sizeof(car)) == 0);
+                CHECK(racer.m_character.head == driver->number && racer.m_character.legs == driver->number + 3);
+            }
+        }
+        CHECK(found == 4);
+    }
+
+    // Loaded: the random numbers of all begin the same. Then the host counts who is ready.
+    for (cLobbyComputer *computer : all) {
+        computer->Use();
+        computer->control.LoadingComplete();
+        CHECK(cRandomWrapper::GetRandomWrapper()->m_netSeed[0] == (unsigned int)host.control.m_frameCounter);
+        CHECK(computer == &host ? host.control.m_serverState == 6 : computer->control.m_clientState == 8);
+    }
+    CHECK(UpdateLobby(all, [&] {
+        int loaded = 0;
+        for (const sNetPlayer &player : host.control.m_players)
+            loaded += player.m_finished;
+        return loaded == 4;
+    }));
+
+    // A start that does not fit the players, or not from the host.
+    cNetworkControl &control = late.control;
+    late.Use();
+    sPacket_RaceStarting start = {};
+    start.m_type = NET_MESSAGE_START_RACE;
+    start.m_raceSetting27f8 = start.m_laps = 1;
+    start.m_numPlayers = 4;
+    for (int i = 0; i < 4; i++)
+        start.m_ids[i] = host.race.m_players[i].m_unk04;
+    const auto Allowed = [&](int place, int id, int players) {
+        sPacket_RaceStarting changed = start;
+        changed.m_ids[place] = id;
+        changed.m_numPlayers = players;
+        return control.ReceiveStart(&changed);
+    };
+    int own = 0;
+    while (start.m_ids[own] != late.network.GetLocalPlayerGameID())
+        own++;
+    CHECK(Allowed(0, start.m_ids[0], 4) && !Allowed(0, 99, 4) && !Allowed(0, -1, 4) && !Allowed(0, start.m_ids[1], 4));
+    CHECK(!Allowed(own, start.m_ids[3], 3));        // all but us
+    sNetPlayer &record = control.m_players[control.FindPlayer(start.m_ids[own == 0 ? 1 : 0])];
+    record.m_dataFlags = 5;
+    CHECK(!Allowed(0, start.m_ids[0], 4));
+    record.m_dataFlags = 7;
+    control.m_clientState = 6;
+    all[1]->Send(start);
+    for (int i = 0; i < 30; i++) {
+        UpdateLobby(all, [] { return true; });
+        PlatformSleep(1);
+    }
+    CHECK(control.m_clientState == 6);
+
+    // A very slow answer does not make the delay endless.
+    host.Use();
+    host.control.m_players[host.control.FindPlayer(late.network.GetLocalPlayerGameID())].m_timer = 10.0f;
+    host.control.m_serverState = 4;
+    host.control.m_timer = 0.0f;
+    host.hasStarted = false;
+    host.control.ServerStartingRace();
+    CHECK(UpdateLobby(all, [&] { return host.hasStarted; }) && host.inputDelay == NET_LONGEST_INPUT_DELAY);
+
+    // Nobody new finds the game any more.
+    const std::unique_ptr<cLobbyComputer> stranger(new cLobbyComputer("EEL", 5));
+    stranger->Use();
+    stranger->control.m_netMode = 2;
+    stranger->control.StartClient();
+    const std::vector<cLobbyComputer *> both = { &host, stranger.get() };
+    for (int i = 0; i < 300; i++) {
+        UpdateLobby(both, [] { return true; });
+        PlatformSleep(1);
+    }
+    CHECK(!stranger->Sees(game.c_str()));
+
+    gTheGameManager.m_menuMgr = oldMenus;
 }
 
 static void TestLobby()
@@ -961,6 +1141,11 @@ static void TestLobby()
         return host->Knows(*fourth) && third->Knows(*fourth) && fourth->Knows(*host) && fourth->Knows(*third) && fourth->Knows(*fourth);
     }));
     CHECK(host->control.m_players[1].m_id == fourth->network.GetLocalPlayerGameID() && host->Knows(*third) && host->Knows(*host));
+
+    second->Use();
+    second->control.StartClient();
+    CHECK(UpdateLobby(all, [&] { return second->Sees(game); }));
+    TestStart(game, { host.get(), third.get(), fourth.get(), second.get() });
 
     gpNetworkManager = oldManager;
     gTheGameManager.m_networkControl = oldControl;

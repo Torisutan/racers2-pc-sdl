@@ -90,6 +90,10 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
     of the 128 places are taken is never set at the start either.
   - `BroadcastMyName` (0x004940c0) and `BroadcastMyCar` (0x00494170) also send what happens to be in the memory behind the name and in the unused
     bricks. It is 0 now.
+  - `ServerStartingRace` (0x00494420) divides the slowest answer in seconds by the length of an input sample in milliseconds, so the delay of the
+    inputs is always 5 samples (a third of a second), however slow the connection. Nothing answers in retail either, so the time would grow for ever.
+  - The list of found games is shown before their number is set for the first time (0x00493990), so up to five names are read from unset memory.
+    That the race has to end (`m_forceEndRace`) is never set to 0.
   - A letter above 255 typed into the chat, for example the euro sign, reads behind the font's table of 256 letters. It becomes a "?" now.
 
 ## Open

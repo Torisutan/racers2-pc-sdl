@@ -1090,6 +1090,10 @@ void cSecondaryManager::SetRaceData()
         gTheGameManager.m_foyerMgr->m_pending = 1;
     }
 
+    // Port: every computer calculates the race of all, so what changes it has to be the same everywhere.
+    if (gpRaceData->m_mode == 2)
+        m_cheatDetector->activeCheats &= ~(1u << eCheatBeMartian | 1u << eCheatMirrorMode | 1u << eCheatSuperSpeed);
+
     int numHumans;
     if (gpRaceData->m_mode == 1) {
         gpRaceData->m_numRacers = 2;
@@ -1123,7 +1127,7 @@ void cSecondaryManager::SetRaceData()
             if (gpRaceData->m_mode != 2)
                 gpRaceData->m_numRacers = GetNumberOfRacersForANormalRace();
             numHumans = 1;
-            if (CmdLine_HasArg("/racers"))
+            if (gpRaceData->m_mode != 2 && CmdLine_HasArg("/racers"))
                 gpRaceData->m_numRacers = CmdLine_GetArgInt("/racers");
             break;
         }

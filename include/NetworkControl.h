@@ -181,12 +181,17 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void ReceiveCarData(int player, struct sPacket_CarData *packet);
     void ReceiveMinifigData(int player, struct sPacket_MinifigData *packet);
     void ReceiveName(int player, struct sPacket_NameData *packet);
-    void ReceiveRaceInformation(struct sPacket_RaceStarting *packet);
+    bool ReceiveRaceInformation(struct sPacket_RaceStarting *packet);
+    void PrepareRace();                             // port
+    void HandOverMyData();                          // port, a piece of ProcessClient
+    bool ReceiveStart(struct sPacket_RaceStarting *packet);     // port
+    void LeaveLobby();                              // port
+    void ReplaceUnknownCars(const class cLegoUniqueBlocks &blocks);     // port: the list of blocks of the race is there
     void RequestCarData(int);                                           // LR2.MAP, unused; return type [inferred]
     void RequestMinifigData(int);                                       // LR2.MAP, unused; return type [inferred]
-    void SendPingResponse();                                            // LR2.MAP, unused; return type [inferred]
+    void SendPingResponse();
     void SendRaceInfo(int player);
-    void StartTheRace();                                                // LR2.MAP, unused; return type [inferred]
+    void StartTheRace();
 };
 void MessageHandlerPassthrough(void *message, int size, int sender);    // LR2.MAP; for cNetworkManager::Initialise
 LR2_CHECK(sizeof(cNetworkControl) == 0x2b0c);

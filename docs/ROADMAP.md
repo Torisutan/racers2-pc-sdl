@@ -292,16 +292,28 @@ Steps, each small enough for one branch. The local network has to work properly 
   `NetworkControl.cpp`, with the names of `LR2.MAP`; described in docs/NETWORK.md. In four steps:
   - [x] The lobby (`src/network/NetworkReceiver.cpp`): names, cars, figures and chat of the others, the race chosen by the host. All values from
     outside are checked first. `cNetworkControl` starts and ends the network. Tested by `tools/gametest` with four computers in one program
-  - [ ] The start: `NET_MESSAGE_PREPARE_RACE`, its answer (`SendPingResponse`, from which the host calculates the delay of the inputs), loaded,
-    `NET_MESSAGE_START_RACE` (check the players in it too), `StartTheRace()` with the players as racers, the host's time as the start of the random
-    numbers. When the list of blocks is loaded: the numbers of all cars' blocks against its real length, and the last brick has to be a chassis
+  - [x] The start: preparing, the answer from which the host calculates the delay of the inputs, loaded, and the start with the players as racers,
+    the same order, random numbers and catch-up everywhere. When the list of blocks is loaded, a car with blocks that do not exist is replaced.
+    Tested by `tools/gametest` with four computers, up to the message that the level is loaded; no level has been loaded this way yet
   - [ ] The race: sync pulse, holding the race until it comes, the input delay, finish, and a player who has gone (`NET_MESSAGE_PLAYER_GONE`).
     `NetworkRacerFinished` uses `FindPlayer` without looking for -1. To be checked: whether the steps begin again at 0 in a second race, then
-    `cNetFrames` has to be emptied at its start
-  - [ ] Afterwards: end, next race of a league, the same race again, back to the lobby
+    `cNetFrames` has to be emptied at its start. While the host waits for the level of the others (state 6) it does not notice that one has gone
+  - [ ] Afterwards: end, next race of a league, the same race again, back to the lobby. `StartTheRace` puts the cars of the others into `gpRaceData`,
+    so the own car and figure have to go back to the first place. Open the game for new players again. The host's league goes on with its next
+    race. The results (`cHUD::UpdateNetworkRaceResultsText`) seem to have too few texts for 7 and 8 players: check it
+  - [ ] What else differs between computers and changes the race: the detail (boulders come less often below 5, `cBoulderSpitter`; objects
+    are left out up to 1, `LoadWorld.cpp`). The host's value for the race, without changing the picture
 - [ ] The host starts without a player whose data does not come or is not allowed. Now it would wait for ever
-- [ ] The menu: "2 Player" opens page 3 (Splitscreen / Network), the check for two controllers moves to "Splitscreen", and "Network" is
-  enabled once the network has started. Not before a race works
+- [ ] The menu. Not before a race works. Looked at on 2026-12-26 with a changed copy; all pages up to the lobby are there and work. Decided by the
+  user: the pages of the original as they are, as close to retail as possible, no change to places or alignment
+  - "2 Player" opens page 3 (Splitscreen / Network). On PC there is no check for two controllers to move (`AreControllersPresent` is always 1)
+  - "Internet" comes back on page 3 between the two (text 0x76 is there, nothing uses it). Without a function at first: grey, in the way
+    "Network" is while there is no network
+  - The panel with the race in the lobby (page 17) goes beyond the right edge at 4:3 and fits at 16:9. It stays so
+  - To be repaired, without a change to the look: a league (page 1a) starts a race on this computer instead of opening the lobby; Escape does
+    nothing in the lobby although the help line says so; if a player in the middle leaves, a later one is missing in the list
+  - Later, to be asked first because retail has nothing for it: a place for joining by address, leaving a running race (there is no pause),
+    "Waiting for Players" for the guests (text 0x10f is there), a check that "Start game" is not used alone
 - [ ] Computer drivers in a network race, up to 8 cars together with the players. Retail starts one with the players only and uses them just to
   take over the car of somebody who has gone. Every computer calculates them itself, so nothing of them is sent in each step; the start of the race
   has to say how many there are, their cars and figures, and the difficulty and catch-up of the host. To be checked: nothing they do may depend
