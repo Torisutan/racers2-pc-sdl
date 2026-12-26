@@ -457,6 +457,24 @@ static void LeaveSoon(void *data)
     computer.network.CloseClient();
 }
 
+// Whether they are good cannot be seen, but a buffer that is only filled in part can.
+static void TestRandomBytes()
+{
+    const int SIZE = 1000;
+    unsigned char bytes[SIZE + 1] = {}, seen[SIZE] = {};
+    for (int round = 0; round < 8; round++) {
+        PlatformRandomBytes(bytes, SIZE);
+        for (int i = 0; i < SIZE; i++)
+            seen[i] |= bytes[i];
+    }
+    int empty = 0;
+    for (unsigned char byte : seen)
+        empty += byte == 0;
+    CHECK(empty == 0 && bytes[SIZE] == 0);
+    PlatformRandomBytes(bytes, 0);
+    CHECK(PlatformRandomNumber() != PlatformRandomNumber() || PlatformRandomNumber() != PlatformRandomNumber());
+}
+
 static void TestNetworkManager()
 {
     cNetworkManager off;
@@ -1777,7 +1795,8 @@ int main(int argc, char **argv)
         TestGameMovies();
     else {
         TestNetMessages();
-        TestNetworkManager();
+        TestRandomBytes();
+    TestNetworkManager();
         TestLeavingARace();
         TestNetValues();
         TestLobby();

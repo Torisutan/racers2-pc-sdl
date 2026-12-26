@@ -1,14 +1,15 @@
 // Network.cpp -- include/PlatformNetwork.h with the sockets of the system: Winsock, or those of POSIX.
 #include "PlatformNetwork.h"
 #include <SDL3/SDL_stdinc.h>
+#include <stdlib.h>
 #include <string.h>
-#include <random>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <winsock2.h>
+#include <bcrypt.h>
 #include <mswsock.h>
 #include <ws2tcpip.h>
 typedef SOCKET    tSocket;
@@ -25,6 +26,11 @@ static bool StartNetwork()
 static void EndNetwork() { WSACleanup(); }
 static void Close(tSocket handle) { closesocket(handle); }
 static int  Poll(tPoll *polls, int count, int milliseconds) { return WSAPoll(polls, (ULONG)count, milliseconds); }
+
+static bool GetRandomBytes(unsigned char *bytes, int size)
+{
+    return BCryptGenRandom(0, bytes, (ULONG)size, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
+}
 
 static bool SetNoWaiting(tSocket handle)
 {
@@ -110,6 +116,7 @@ static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int siz
 #include <netdb.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <sys/random.h>
 #include <sys/socket.h>
 #include <unistd.h>
 typedef int       tSocket;
@@ -121,6 +128,16 @@ static bool StartNetwork() { return true; }
 static void EndNetwork() {}
 static void Close(tSocket handle) { close(handle); }
 static int  Poll(tPoll *polls, int count, int milliseconds) { return poll(polls, (nfds_t)count, milliseconds); }
+
+static bool GetRandomBytes(unsigned char *bytes, int size)
+{
+    const int MOST = 256;       // that getentropy gives at once
+    for (; size > MOST; bytes += MOST, size -= MOST) {
+        if (getentropy(bytes, (size_t)MOST) != 0)
+            return false;
+    }
+    return getentropy(bytes, (size_t)size) == 0;
+}
 
 static bool SetNoWaiting(tSocket handle)
 {
@@ -467,10 +484,17 @@ sPlatformAddress PlatformThisComputer(unsigned short port)
     return FromIPv4(INADDR_LOOPBACK, port);
 }
 
+void PlatformRandomBytes(void *bytes, int size)
+{
+    if (size > 0 && !GetRandomBytes((unsigned char *)bytes, size))
+        abort();
+}
+
 unsigned int PlatformRandomNumber()
 {
-    static std::random_device device;
-    return device();
+    unsigned int number;
+    PlatformRandomBytes(&number, sizeof(number));
+    return number;
 }
 
 static int AddAddress(sPlatformAddress *addresses, int count, int size, const sPlatformAddress &address)

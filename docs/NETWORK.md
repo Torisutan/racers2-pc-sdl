@@ -11,21 +11,49 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 | Byte | Content |
 |---|---|
 | 0, 1 | `L`, `R` |
-| 2 | version of the protocol, at present 3 |
-| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused |
+| 2 | version of the protocol, at present 4 |
+| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer |
 | 4–7 | number of the connection, or of the search |
 
 The one who joins chooses the number at random. It tells an old connection from a new one of the same player, and packets of strangers from
 those of the connection. Packets with an unknown kind or another number are ignored. The
 header and the packets of the kinds 2 and 4 stay the same in all versions, so that an old and a new one can tell each other that they do not fit.
 
-## Data (kind 0)
+## How a connection begins (kinds 5 and 6)
+
+Nobody on the way can read or change what is said in a connection. The two agree on keys with `Noise_NK_25519_ChaChaPoly_BLAKE2b`
+(https://noiseprotocol.org/noise.html), in `include/NetCipher.h`. The host makes a new pair of keys for each game and its offer has the public one. Both add
+a random key of their own for each connection.
+
+| Kind | Sent by | Behind the header |
+|---|---|---|
+| 5 open | the one who joins, every 250 ms until the answer comes | the first message of the handshake without content, 48 bytes. Its prologue is the 8 bytes of the header of this packet |
+| 6 answer | the host, to each open packet, always the same bytes | the second message without content, 48 bytes |
+
+- An answer that does not fit is ignored: the right one may still come. The host ignores an open packet made with another key.
+- After its answer the host sends nothing until a sealed packet has come, because anybody can write a wrong sender on an open packet.
+- What this does not say: whether the key in the offer is really that of the host. Somebody who can change packets on the way could
+  put in their own. See docs/ROADMAP.md.
+
+## Sealed packets (kinds 0 and 1)
 
 | Byte | Content |
 |---|---|
-| 8, 9 | the sure part that is expected next: all before it have come |
-| 10–13 | bit n (0 = the lowest) is set if the part `expected + 1 + n` has come already |
-| from 14 | any number of parts, also none |
+| 8–15 | counter: 0 for the first sealed packet of this side, one more for each. It is the nonce |
+| from 16 | the content, encrypted with ChaCha20 |
+| last 16 | the tag (Poly1305) over bytes 0 to 15 and the content |
+
+A packet with a wrong tag is ignored, and so is one whose counter has come already or is 256 or more behind the highest. Neither counts as a sign of life.
+
+## Data (kind 0)
+
+The content. From here on bytes count from its start.
+
+| Byte | Content |
+|---|---|
+| 0, 1 | the sure part that is expected next: all before it have come |
+| 2–5 | bit n (0 = the lowest) is set if the part `expected + 1 + n` has come already |
+| from 6 | any number of parts, also none |
 
 A part:
 
@@ -47,9 +75,9 @@ A part:
 
 ## End (kind 1)
 
-Only the header, sent three times without confirmation. If all three get lost, the other side notices the silence.
+Without content, the same packet sent three times without confirmation. If all three get lost, the other side notices the silence.
 
-`tools/nettest` has packets byte by byte; every system has to write and read exactly these.
+`tools/nettest` has the contents byte by byte and seals and opens them with a side made by hand; every system has to write and read exactly these.
 
 ## A game (`include/NetSession.h`)
 
@@ -64,16 +92,17 @@ Every player has one connection, to the host. The host passes on what the player
 - **Where answers come from**: a computer can have several IPv6 addresses. Whoever gets a packet over IPv6 answers from the address it came to, not from one that the
   system chooses, because a firewall at the other side may let in only that one.
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
-  players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
+  players, 1 byte most players, 32 bytes name with zeros behind it, 32 bytes public key of the host. A game that has not answered for 4 seconds is taken off the list.
   A host that takes nobody at the moment does not answer.
-- **Another version**: search, offer and refused keep their form in every version; at most something is added behind an offer. So games of another version are in the
+- **Another version**: search, refused and an offer up to its name keep their form in every version; what comes behind the name may change. So games of another version are in the
   list too, and who wants to join one hears why that does not work.
 - **The version** goes up when a packet or a message changes, and also when the port calculates a race in another way than before.
 - **The sum of the race data** (`src/network/RaceDataSum.cpp`) is made of the names and contents of all files of the game with the endings WRL, TDF, MD2, BCD, CCD, BSA,
   BSB and TXT, except those in the folders HUD, TEXT and FRONTEND. Languages, textures and sounds are not in it. It is the same on every system.
-- **Joining** needs no packet of its own: a packet with an unknown number opens a connection if its first message is a join.
+- **Joining**: an open packet with an unknown number begins a connection, whose first message has to be a join. If the host has another connection to the same
+  address, that one ends when the new one has joined, not before: otherwise a forged open packet could throw somebody out.
 - **Refused** (kind 4) with the number of the connection, 1 byte why: 1 full, 2 nobody can join at the moment, 3 another version of the
-  protocol, 4 other race data.
+  protocol, 4 other race data. This packet is not sealed, so it only counts while joining.
 
 The messages inside a connection between a player and the host:
 

@@ -4,6 +4,12 @@
 // One connection to another player on top of packets that can get lost, arrive twice or in another order. Port only; retail had
 // DirectPlay for this. The format of the packets is in docs/NETWORK.md. It knows neither sockets nor a clock, needs no thread and
 // allocates nothing.
+//
+// Nobody on the way can read or change what is sent. The guest opens the connection and has to know the public key of the host; see NetCipher.h.
+
+#include <bitset>
+#include <optional>
+#include "NetCipher.h"
 
 const int NET_PACKET_SIZE = 1200;       // as PLATFORM_PACKET_SIZE
 const int NET_PART_SIZE = 512;          // longer messages are sent in pieces
@@ -12,11 +18,15 @@ const int NET_WINDOW = 32;              // parts that may be on their way at the
 const int NET_QUEUE = 64;               // parts that may wait for being sent or confirmed
 
 const int NET_PACKET_HEADER = 8;        // the same for all packets of the port, see WriteNetHeader
-const unsigned char NET_PROTOCOL = 3;   // goes up with every change that others would not understand
+const unsigned char NET_PROTOCOL = 4;   // goes up with every change that others would not understand
 enum eNetPacketKind {
     NET_PACKET_DATA = 0, NET_PACKET_END = 1,                                // of a connection
-    NET_PACKET_SEARCH = 2, NET_PACKET_OFFER = 3, NET_PACKET_REFUSED = 4     // without one, see NetSession.h
+    NET_PACKET_SEARCH = 2, NET_PACKET_OFFER = 3, NET_PACKET_REFUSED = 4,    // without one, see NetSession.h
+    NET_PACKET_OPEN = 5, NET_PACKET_ANSWER = 6                              // how a connection begins: from the guest, from the host
 };
+const int NET_SEALED_HEADER = NET_PACKET_HEADER + 8;                        // of a data or end packet, with its counter
+const int NET_OPEN_SIZE = NET_PACKET_HEADER + NET_HANDSHAKE_SIZE;           // of an open or answer packet
+const int NET_END_SIZE = NET_SEALED_HEADER + NET_TAG_SIZE;
 
 struct sNetHeader {
     unsigned char protocol;
@@ -28,6 +38,8 @@ void           WriteNet16(unsigned char *to, unsigned int value);
 void           WriteNet32(unsigned char *to, unsigned int value);
 unsigned short ReadNet16(const unsigned char *from);
 unsigned int   ReadNet32(const unsigned char *from);
+void           WriteNet64(unsigned char *to, uint64_t value);
+uint64_t       ReadNet64(const unsigned char *from);
 void WriteNetHeader(unsigned char *packet, const sNetHeader &header);
 int  ReadNetHeader(const unsigned char *packet, int size, sNetHeader &header);       // 0 = not a packet of this game
 
@@ -43,6 +55,11 @@ enum eNetState {
     NET_BROKEN          // the other side does not keep to the protocol
 };
 
+struct sNetKeys {
+    unsigned char host[NET_KEY_SIZE];       // of the host: the guest has the public key, the host itself the secret one
+    unsigned char fresh[NET_KEY_SIZE];      // random, secret and used for this connection only
+};
+
 struct cNetConnection;
 struct cNetConnectionUser {
     virtual void SendPacket(cNetConnection &connection, const unsigned char *packet, int size) = 0;
@@ -54,7 +71,7 @@ protected:
 
 // `now` is a clock in milliseconds that may start again at 0. Each round: TakePacket for every packet that has come, then Update.
 struct cNetConnection {
-    cNetConnection(cNetConnectionUser &user, unsigned int number, unsigned int silenceLimit, unsigned int now);
+    cNetConnection(cNetConnectionUser &user, unsigned int number, bool isGuest, const sNetKeys &keys, unsigned int silenceLimit, unsigned int now);
 
     // Only puts it into the queue. 0 = too long, no room at the moment, or the connection has ended.
     int  Send(const void *message, int size, eNetDelivery delivery);
@@ -65,7 +82,10 @@ struct cNetConnection {
 
     eNetState    GetState() const { return m_state; }
     unsigned int GetNumber() const { return m_number; }
-    int          HasAnswered() const { return m_hasAnswered; }
+    bool         HasKeys() const { return m_hasKeys; }               // the greetings fit; for the host that says nothing about who the guest is
+    int          HasAnswered() const { return m_hasAnswered; }       // something came that only the other side can have sealed
+    // The packet that says that it has ended, NET_END_SIZE bytes, always the same one. 0 = no keys, so there is none.
+    int          GetEndPacket(unsigned char *packet);
     int          IsAllConfirmed() const { return m_oldest == m_next; }
     unsigned int GetRoundTrip() const { return m_roundTrip; }        // milliseconds, smoothed; 0 = not measured yet
 
@@ -86,6 +106,10 @@ private:
         bool          present;
     };
 
+    void TakeOpening(const unsigned char *packet);
+    void TakeAnswer(const unsigned char *packet);
+    int  OpenPacket(unsigned char *content, const unsigned char *packet, int size);
+    void SealPacket(unsigned char *packet, int size, unsigned char kind);
     void TakeConfirmation(unsigned short expected, unsigned int bits, unsigned int now);
     void TakeSurePart(unsigned short sequence, unsigned char flags, const unsigned char *data, int size);
     void TakeLossyPart(unsigned short sequence, const unsigned char *data, int size);
@@ -93,11 +117,22 @@ private:
     void MeasureRoundTrip(unsigned int time);
     bool IsDue(const sOutgoing &part, unsigned int now) const;
     int  StartPacket(unsigned char *packet) const;
-    void FinishPacket(const unsigned char *packet, int size, unsigned int now);
+    void FinishPacket(unsigned char *packet, int size, unsigned int now);
 
     cNetConnectionUser &m_user;
     unsigned int   m_number;
     unsigned int   m_silenceLimit;
+    const bool     m_isGuest;
+    bool           m_hasKeys;
+    bool           m_hasGreeted;
+    bool           m_hasEndPacket;
+    std::optional<cNetHandshake> m_handshake;   // until there are keys
+    unsigned char  m_greeting[NET_OPEN_SIZE];   // our open or answer packet; it is repeated as it is
+    unsigned char  m_endPacket[NET_END_SIZE];
+    cNetCipher     m_sending, m_receiving;
+    uint64_t       m_nextCounter;               // of the packets that we send
+    uint64_t       m_newestCounter;             // of those that have come
+    std::bitset<256> m_seenCounters;            // bit n: the packet n before the newest has come
     eNetState      m_state;
     int            m_hasAnswered;
     unsigned int   m_heardAt;
