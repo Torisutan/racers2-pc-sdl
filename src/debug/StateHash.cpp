@@ -55,17 +55,31 @@ int StateHash_GetSeed(unsigned int &seed)
     return given;
 }
 
-// The numbers of the steps for which a picture is still to be saved.
-static char *&PicturesLeft()
-{
-    static char list[200];
-    static char *next = 0;
-    if (next == 0) {
-        next = list;
-        if (CmdLine_HasArg("/pictures"))
-            CmdLine_GetArgValue("/pictures", list, sizeof(list));
+// Numbers from the command line, "300,600".
+struct sNumberList {
+    char  text[200];
+    char *next;
+
+    sNumberList(const char *option) : next(text)
+    {
+        text[0] = 0;
+        if (CmdLine_HasArg(option))
+            CmdLine_GetArgValue(option, text, sizeof(text));
     }
-    return next;
+    unsigned long First() const { return strtoul(next, 0, 10); }
+    void Remove()
+    {
+        strtoul(next, &next, 10);
+        if (*next)
+            next++;   // the comma
+    }
+};
+
+// The numbers of the steps for which a picture is still to be saved.
+static sNumberList &PicturesLeft()
+{
+    static sNumberList list("/pictures");
+    return list;
 }
 
 static int sMoviePicture;       // the number of the picture that is shown next, if it is to be saved
@@ -117,12 +131,20 @@ int StateHash_PictureDue(char name[32])
         sMoviePicture = 0;
         return 1;
     }
-    char *&next = PicturesLeft();
-    if (*next == 0 || !sRacing || sStep < strtoul(next, 0, 10))
+    // "/shown 5,80": the 5th and the 80th picture since the start, also of menus and loading screens.
+    static sNumberList wanted("/shown");
+    static unsigned long shown = 0;
+    shown++;
+    if (*wanted.next && shown >= wanted.First()) {
+        snprintf(name, 32, "shown_%lu.bmp", wanted.First());
+        wanted.Remove();
+        return 1;
+    }
+    sNumberList &pictures = PicturesLeft();
+    if (*pictures.next == 0 || !sRacing || sStep < pictures.First())
         return 0;
-    snprintf(name, 32, "picture_%lu.bmp", strtoul(next, &next, 10));
-    if (*next)
-        next++;   // the comma
+    snprintf(name, 32, "picture_%lu.bmp", pictures.First());
+    pictures.Remove();
     WriteTextureSums();
     return 1;
 }
@@ -144,8 +166,8 @@ void StateHash_Step(unsigned int step)
         steps = CmdLine_HasArg("/steps") ? CmdLine_GetArgInt("/steps") : 0;
     }
     // On a busy computer many steps may pass before the next picture is drawn. If none is drawn at all, it ends with code 3.
-    if (state == 3 && (*PicturesLeft() == 0 || (int)step >= steps + 600))
-        _Exit(*PicturesLeft() ? 3 : 0);
+    if (state == 3 && (*PicturesLeft().next == 0 || (int)step >= steps + 600))
+        _Exit(*PicturesLeft().next ? 3 : 0);
     if (state != 1)
         return;
 
@@ -177,7 +199,7 @@ void StateHash_Step(unsigned int step)
     fflush(file);
     if (steps && sRacing && (int)step >= steps) {
         fclose(file);
-        if (*PicturesLeft() == 0)
+        if (*PicturesLeft().next == 0)
             _Exit(0);
         state = 3;
     }

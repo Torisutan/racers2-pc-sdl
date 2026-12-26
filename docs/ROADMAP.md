@@ -136,10 +136,13 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] Textures: all formats of the game, smaller pictures, cube textures, the sky box of the level in chrome. `ReadTextureImage`
   (`include/TextureImage.h`) turns every image into 32 bits for all later renderers. In all five demo races each texture is the same as
   with DirectX (`/texturesums`)
-- [ ] Flat pictures: text, menus, loading screen, map; how textures repeat, redirection, white where there is no texture (`RenderOverlay`, `RenderPolygon`, lists of lines and triangles)
+- [x] Flat pictures: text, menus, loading screen, map, single polygons such as flames (`RenderOverlay`, `RenderPolygon`); how textures
+  repeat, redirection, white where there is no texture. With `/halfpixel` they are the same as with DirectX to 4 of 255, except for about
+  15 pixels that are exactly at the limit of transparency. The game never draws lists of lines or triangles, nor polygons with two textures
 - [ ] Models: vertices, indices, matrices, lights and materials, transparency, depth, fog
 - [ ] The kinds of texture on models (`eMapType`): several at once, environment, bumps, moving coordinates
-- [ ] Terrain with its levels of detail, and the sky
+- [ ] Terrain with its levels of detail, and the sky. `SkyBoxClearsZBuffer` must then answer like the DirectX renderer: the picture is not
+  erased where the sky covers it
 - [ ] Particles and the sun
 - [ ] Shadows with the stencil buffer, drawing into textures
 - [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone

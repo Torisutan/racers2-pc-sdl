@@ -34,7 +34,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
 | Sky | Coarse with 2 GB of memory or more | Always sharp | no |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
-| Picture with OpenGL | - | Not finished: films, otherwise empty. Films are sharper: with DirectX they are half a pixel off and each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
+| Picture with OpenGL | - | Not finished: films, text, menus and loading screens. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
@@ -74,11 +74,11 @@ the terrain's grids (0x004c95b0).
 
 ## Added
 
-Command line: `/renderer NAME` (`directx8`, `opengl`, not finished, or `none`, which draws nothing and opens no window), `/checkopengl` (prints the errors OpenGL reports), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
+Command line: `/renderer NAME` (`directx8`, `opengl`, not finished, or `none`, which draws nothing and opens no window), `/checkopengl` (prints the errors OpenGL reports), `/halfpixel` (OpenGL draws half a pixel off like DirectX, to compare pictures), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
-`picture_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
+`picture_N.bmp`), `/shown 5,80` (saves the 5th and 80th picture since the start, also of menus, as `shown_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
 a human driver instead of the demo), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
 then read once for each step and not by the clock), `/soundfile FILE` (writes the sound of the races into a WAVE file instead
 of playing it, one step of sound for each step of the race, whatever the clock says).

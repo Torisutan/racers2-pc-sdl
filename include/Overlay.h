@@ -300,6 +300,9 @@ LR2_CHECK(offsetof(cOverlayManager, textBank) == 0x711c &&
                                 offsetof(cOverlayManager, textFree) == 0x248fc &&
                                 offsetof(cOverlayManager, specialMgr) == 0x2494c);
 
+// Port: where an overlay is drawn, for every renderer (OverlayRenderer.cpp).
+int GetOverlayCorners(const sOverlayProps &props, const sPoint &origin, const sPoint &size, sPoint corner[4], cTextureUV uv[4]);
+
 // The singleton (LR2.MAP `gOverlayManager`, .bss, Overlay.cpp, 0x24950 B). Declared HERE, its compiland's
 // header (Rule 9); BuilderCommon.h / DemoMode.h / MenuItems.h carried copies until 16.12.2026.
 extern cOverlayManager gOverlayManager;   // 0x00655228
