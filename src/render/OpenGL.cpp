@@ -2,6 +2,7 @@
 #include "OpenGL.h"
 #include "PlatformWindow.h"
 #include <stdio.h>
+#include <string.h>
 
 sOpenGL gl;
 
@@ -13,12 +14,14 @@ const char *sOpenGL::Load()
         return "gl" #name;
     LR2_OPENGL_FUNCTIONS(LR2_LOAD)
 #undef LR2_LOAD
+    const char *version = reinterpret_cast<const char *>(gl.GetString(GL_VERSION));
+    isES = version != 0 && strncmp(version, "OpenGL ES", 9) == 0;
     return 0;
 }
 
 static GLuint BuildShader(const char *name, GLenum kind, const char *source)
 {
-    const char *parts[] = { "#version 330 core\n", source };
+    const char *parts[] = { gl.isES ? "#version 300 es\n" : "#version 330 core\n", source };
     const GLuint shader = gl.CreateShader(kind);
     gl.ShaderSource(shader, 2, parts, 0);
     gl.CompileShader(shader);

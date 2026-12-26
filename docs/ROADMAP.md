@@ -85,6 +85,7 @@ from them. DirectInput is gone.
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
   after a pause and after switching to another window, `/highqualitysound`
 - Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
+- Whether the game data may be copied to the Raspberry Pi, for a whole race on aarch64 with its graphics chip
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
 ## Sound and video (step 7)
@@ -166,10 +167,15 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] Default renderer of 64-bit Windows and Linux. Full screen is that of SDL, which makes room for other programs. The window may have any
   size, the picture is fitted into it. A lost context needs no code: unlike a device of DirectX 8 it survives full screen, minimising and
   a new mode of the screen; only after a crash of the graphics driver the game has to be started again
-- [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests), without `LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS`
+- [x] OpenGL ES 3 where there is no OpenGL 3.3, such as on the Raspberry Pi; "/opengles" forces it. A demo race looks the same with both:
+  with the driver of NVIDIA pixel by pixel, with Mesa to 2 of 255. On the Raspberry Pi (V3D) only the start was tested: it takes ES 3 by
+  itself and accepts the shaders. The 64-bit driver of Intel for Windows (31.0.101.2140) crashes with ES 3 while it draws a plain
+  rectangle, the 32-bit one does not, and no checker finds a mistake of ours. The game only uses ES 3 there if it is forced to
+- [ ] A race on the Raspberry Pi with its graphics chip: pictures and speed (needs the game data there, see "Waiting for the user")
 
 ## Bug fixes and options (step 11)
 
+- [ ] Without the game data in its folder the game crashes; it should say what is missing
 - [ ] Real force feedback for wheels (spring, friction, direction of a push) through the haptic part of SDL, as the original does with
   DirectInput
 - [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never

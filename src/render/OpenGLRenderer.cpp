@@ -418,6 +418,8 @@ int cOpenGLRenderer::OpenOutput()
         return 0;
     }
     m_checking = CmdLine_HasArg("/checkopengl");
+    if (m_checking)
+        fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
     PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast"));       // not for tests, they need not take as long as the race
     if (!g_screenSize->fullScreen) {
         int width, height;
@@ -707,7 +709,8 @@ void cOpenGLRenderer::ResetStates()
     SetStencilTestOp(STENCIL_TEST_ALWAYS);
     SetStencilWrites(0);
     gl.Disable(GL_DITHER);
-    gl.Enable(LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    if (!gl.isES)
+        gl.Enable(LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS);
     m_pipeline = RENDER_PIPELINE_0;
     SetZBuffer(1);
     SetTransparency(0);

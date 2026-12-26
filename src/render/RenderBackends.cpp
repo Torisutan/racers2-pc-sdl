@@ -56,8 +56,9 @@ int OpenRendererWindow(int width, int height, int fullScreen, int openGL)
     window.fullScreen = fullScreen;
     window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
     window.openGL = openGL;
+    window.onlyOpenGLES = openGL && CmdLine_HasArg("/opengles");
     if (!PlatformOpenWindow(window)) {
-        SetStartError(openGL ? "No window with OpenGL 3.3 could be opened." : "The window could not be opened.");
+        SetStartError(openGL ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened." : "The window could not be opened.");
         return 0;
     }
     if (fullScreen)

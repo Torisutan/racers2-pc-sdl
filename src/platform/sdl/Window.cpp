@@ -55,35 +55,14 @@ int PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] cons
     return 0;
 }
 
-int PlatformOpenWindow(const sPlatformWindow &window)
+// Makes the window, still hidden, and what OpenGL needs; `es` = OpenGL ES 3. 0 = failed, and nothing is left of it.
+static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, int height, bool ownFullScreen, bool es)
 {
-#ifdef SDL_PLATFORM_WINDOWS
-    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.openGL ? CS_OWNDC : 0)), 0);
-#endif
-    SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
-    if (window.background) {
-        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
-        SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
-    }
-    if (!SDL_Init(SDL_INIT_VIDEO))
-        return 0;
-
-    int x = window.x ? window.x : (int)SDL_WINDOWPOS_UNDEFINED;
-    int y = window.y ? window.y : (int)SDL_WINDOWPOS_UNDEFINED;
-    int width = window.width;
-    int height = window.height;
-    const bool ownFullScreen = window.fullScreen && !window.openGL;      // DirectX 8 changes the mode of the screen itself
-    if (ownFullScreen) {
-        SDL_Rect screen;
-        if (!SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &screen))
-            return 0;
-        x = screen.x, y = screen.y, width = screen.w, height = screen.h;
-    }
     if (window.openGL) {                // the renderer has its own buffer for depth and stencil
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);     // macOS has it only like this
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, es ? 0 : 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, es ? 0 : SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);     // macOS has it only like this
         SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
         SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     }
@@ -114,6 +93,37 @@ int PlatformOpenWindow(const sPlatformWindow &window)
             return 0;
         }
     }
+    return 1;
+}
+
+int PlatformOpenWindow(const sPlatformWindow &window)
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.openGL ? CS_OWNDC : 0)), 0);
+#endif
+    SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
+    if (window.background) {
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+        SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
+    }
+    if (!SDL_Init(SDL_INIT_VIDEO))
+        return 0;
+
+    int x = window.x ? window.x : (int)SDL_WINDOWPOS_UNDEFINED;
+    int y = window.y ? window.y : (int)SDL_WINDOWPOS_UNDEFINED;
+    int width = window.width;
+    int height = window.height;
+    const bool ownFullScreen = window.fullScreen && !window.openGL;      // DirectX 8 changes the mode of the screen itself
+    if (ownFullScreen) {
+        SDL_Rect screen;
+        if (!SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &screen))
+            return 0;
+        x = screen.x, y = screen.y, width = screen.w, height = screen.h;
+    }
+    // Some systems choose the kind of window by the kind of OpenGL, so a second try begins with the window.
+    if ((window.onlyOpenGLES || !MakeWindow(window, x, y, width, height, ownFullScreen, false)) &&
+        (!window.openGL || !MakeWindow(window, x, y, width, height, ownFullScreen, true)))
+        return 0;
 
 #ifdef SDL_PLATFORM_WINDOWS
     HWND hwnd = (HWND)PlatformNativeWindow();
