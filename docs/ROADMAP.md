@@ -91,6 +91,7 @@ from them. DirectInput is gone.
     (proposed, friends enter it once) or get a new one for each game?
   - Players with IPv4 only: may Cloudflare pass on their requests to the server at home, and may the game ask a public STUN server for its own address?
   - Which domain name may appear in the public repository
+  - How many cars at most in a race (step 10)? Proposed: 16, eight more in the two rows of the starting places
   - May the server run on the Raspberry Pi all the time? The router then has to let UDP port 2310 through to it over IPv6. And somebody with another
     internet connection (IPv6) has to join a game once
 - Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
@@ -396,7 +397,19 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [ ] The server on the Raspberry Pi, tried from a connection outside. Needs the domain and somebody outside, so partly waits for the user
   - [ ] Players with IPv4 only: the server through a provider with IPv4, and the own address from a STUN server. Waits for the user
 - [ ] Steam: see "Waiting for the user"
-- [ ] More than 8 cars, players and computer drivers together. Only after everything else of multiplayer works; races with up to 8 stay as they are.
-  8 is built into `sRaceData` (racers and their records), `cGameManager` (controllers, records), `cNetworkControl::m_players`, the start message,
-  `RacePositions`, `cBattleManager`, the AI's targets and profiles, and some weapons. First find out: how many starting places the tracks have, what
-  the display and the map can show, and what a car costs on the Raspberry Pi. The checked class sizes and the start message change with it
+- More than 8 cars, players and computer drivers together. Only after everything else of multiplayer works; races with up to 8 stay as they are
+  - [x] What stands in the way:
+    - Starting places: every one of the 20 race tracks has exactly 8 (`Track N Pos 1` to `8` in the level data), in two rows, about 6 to 9 units from one pair to the next.
+      Each battle arena has 8 as well, spread over the arena. More have to be calculated: on a track further back in the same two rows, on the ground there
+    - Speed is no obstacle: on the Raspberry Pi 4 one step takes 0.36 ms with 2 cars and 1.0 ms with 8, so 0.1 to 0.15 ms for each car, of 33 ms that there are.
+      With a picture of 640x480 for each step it is 16 to 17 ms, whether 2 or 8 cars. What the cars themselves cost there when all are in view is not measured
+    - Lists of 8: the race data (cars, players), controllers and records of the game manager, laps and places (`cCheckPointSupervisor`), lap timers, battle, network
+      players, start message and connections, points on the map, names in the results, the weapons that ask for each car, clothes of the computer drivers
+    - Made for 8: the chances of the weapons by place, the number of weapons in store (80 at most), the words for the places 1 to 8 and 8 names of computer drivers.
+      The list of the AI has room for 32
+  - [ ] One constant instead of the 8 in all of these lists, with the value 8. Every race stays the same bit for bit
+  - [ ] A larger value: starting places behind the 8 of the track, checked on all 20 tracks (on the road, on the ground, not in a wall), names and weapon chances
+    for the others. From the command line only, for races against the computer first
+  - [ ] The display, map and results with more than 8
+  - [ ] Over the network: start message, connections and results. Measure what a full game needs, also through the relay
+  - [ ] Where the player chooses it: to be asked first, retail has no place for it

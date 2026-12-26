@@ -235,6 +235,7 @@ cSecondaryManager::~cSecondaryManager()
 
 
 #include "InitSoundEffect.h"
+#include <algorithm>
 #include <stdio.h>
 #include "StoryControl.h"
 
@@ -1128,7 +1129,7 @@ void cSecondaryManager::SetRaceData()
                 gpRaceData->m_numRacers = GetNumberOfRacersForANormalRace();
             numHumans = 1;
             if (gpRaceData->m_mode != 2 && CmdLine_HasArg("/racers"))
-                gpRaceData->m_numRacers = CmdLine_GetArgInt("/racers");
+                gpRaceData->m_numRacers = std::clamp(CmdLine_GetArgInt("/racers"), 1, (int)(sizeof(gpRaceData->m_racers) / sizeof(gpRaceData->m_racers[0])));
             break;
         }
     }
