@@ -361,7 +361,7 @@ struct cComputer final : cNetSessionUser {
     cNetSession &session;
 
     cComputer(cNetwork &network_, unsigned int dataSum = 77)
-        : network(network_), address{ 0x0a000001u + (unsigned int)network_.computers.size(), 2300 }, isDead(false),
+        : network(network_), address{ { 0, 0, 0xffff, 0x0a000001u + (unsigned int)network_.computers.size() }, 0, 2300 }, isDead(false),
           memory(new cNetSession(*this, dataSum)), session(*memory)
     {
         network.computers.push_back(this);
@@ -672,7 +672,7 @@ static void TestSessionFormat()
     refused[2] = NET_PROTOCOL + 1;
     refused[3] = 4;
     refused[8] = 200;
-    other.session.TakePacket({ 1, 2 }, refused.data(), 9, network.Now());
+    other.session.TakePacket({ { 0, 0, 0xffff, 1 }, 0, 2 }, refused.data(), 9, network.Now());
     CHECK(other.session.GetState() == NET_SESSION_JOINING);
     other.session.TakePacket(host.address, refused.data(), 9, network.Now());
     CHECK(other.IsOver(NET_END_OTHER_VERSION));

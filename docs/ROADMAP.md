@@ -352,8 +352,11 @@ Steps, each small enough for one branch. The local network has to work properly 
   Raspberry Pi. A computer a hundred times slower would still be too quiet for the 10 seconds
 - [x] Joining by address: `/address NAME`, with or without a port. The search then asks only there, so the list in the menu shows the game of that computer, and `/join`
   takes no other. Tried with a host in another network, which the usual search does not reach. A place for it in the menu is in the list to be asked first
-- [ ] IPv6 in `PlatformNetwork.h`, beside IPv4: many connections at home can only be reached that way, and there no router has to be tricked,
-  only its firewall. Until then nothing above the platform layer may look into an address, only compare and pass it on
+- [x] IPv6 in `PlatformNetwork.h`, beside IPv4: many connections at home can only be reached that way, and there no router has to be tricked,
+  only its firewall. A host listens on both, `/address` takes both. Races over IPv6 alone: Windows, Arch Linux and Raspberry Pi in turn as host. The search
+  in the local network stays with IPv4, which every such network has. Nothing above the platform layer looks into an address, it only compares and passes on
+- [ ] A host with several addresses answers from the one that was asked. The system may choose another one, for IPv6 often a temporary one, and the firewall of
+  the guest does not let that answer in. The address that a packet came to has to be kept with its sender (`IPV6_PKTINFO`, `WSARecvMsg`)
 - [ ] Encryption of the connections (wanted by the user): key exchange with X25519, packets with ChaCha20-Poly1305, from a small library with
   a free licence that runs on every system (first candidate: Monocypher), no encryption of our own making. Without certificates, so it
   also works in a local network. To be settled: how a player knows that the key belongs to the host and not to somebody in between

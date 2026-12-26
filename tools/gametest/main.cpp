@@ -505,6 +505,10 @@ static void TestNetworkManager()
             return UpdateUntil({ &host, &seeker }, [&] { return FindGame(seeker, name) != -1; });
         };
         CHECK(isFoundAt("127.0.0.1") && isFoundAt("localhost") && isFoundAt(""));
+        cPlatformSocket *const own = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
+        if (own != nullptr && PlatformSendPacket(own, { { 0, 0, 0, 1 }, 0, PlatformSocketPort(own) }, "", 0))     // this computer has IPv6
+            CHECK(isFoundAt("::1") && isFoundAt("[::1]"));
+        PlatformCloseSocket(own);
         int ports = 0;
         for (int port = 2302; port < 2306; port++) {
             char address[24];

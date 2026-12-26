@@ -1,7 +1,7 @@
 # The network protocol of the port
 
 Retail used DirectPlay, and its network game was never finished (docs/BUGS.md), so there is nothing to be compatible with. This is the port's
-own protocol, the same on every system: UDP over IPv4, at most 1200 bytes per packet, no structure as it is in memory. Whoever changes it
+own protocol, the same on every system: UDP over IPv4 or IPv6, at most 1200 bytes per packet, no structure as it is in memory. Whoever changes it
 raises `NET_PROTOCOL` in `include/NetConnection.h`.
 
 All numbers are unsigned with the highest byte first. Byte positions count from the start of the packet.
@@ -57,8 +57,9 @@ Every player has one connection, to the host. The host passes on what the player
 
 - **Search** (kind 2): only the header with a random number, once a second to everyone in the local networks and to the
   own computer, ports 2302 to 2305. A host takes the first of these that is free.
-- **At an address**: with `/address NAME` or `/address NAME:PORT` the search goes only to this computer, without a port to 2302 to 2305. NAME is a name or an
-  IPv4 address. It does not have to be in the local network, but its firewall or router has to let the packets through. The name is looked up once, when
+- **At an address**: with `/address NAME` or `/address NAME:PORT` the search goes only to this computer, without a port to 2302 to 2305. NAME is a name, an
+  IPv4 address or an IPv6 address; the last one with a port in brackets, `[2001:db8::1]:2302`, and one that begins with fe80 with the network of this
+  computer, `fe80::1%eth0` (on Windows its number, `%10`). If a name has several addresses, all are asked and the first answer counts. The computer does not have to be in the local network, but its firewall or router has to let the packets through. The name is looked up once, when
   the search begins.
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
   players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
