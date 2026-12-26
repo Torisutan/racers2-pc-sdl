@@ -88,6 +88,28 @@ struct sMatrix4 {
     float m[4][4];
 };
 
+// A model can have several textures of different kinds (eMapType). This is one time it is drawn for them.
+enum eTextureCombine {           // `plain`, `second`: colours of the textures; `light`: of the material and the lights
+    COMBINE_PLAIN,               // plain * light
+    COMBINE_PLAIN_ALPHA,         // the same, but as transparent as the texture alone
+    COMBINE_ONLY_PLAIN,          // plain
+    COMBINE_SECOND,              // second * light
+    COMBINE_GLOSS,               // plain * light * second.alpha + second, as transparent as `plain`
+    COMBINE_REFLECTION           // from plain * light (light.alpha = 0) to second (1), as transparent as the material
+};
+enum eTextureBlendMode {         // how it goes with what is there
+    TEXTURE_BLEND_MATERIAL,      // as the material says
+    TEXTURE_BLEND_ADD,
+    TEXTURE_BLEND_DARKEN,        // what is there * (1 - colour)
+    TEXTURE_BLEND_MULTIPLY       // what is there * colour
+};
+struct sTexturePass {
+    int               plain;     // kind of the texture with coordinates in the vertices, -1 = none
+    int               second;    // kind of the texture that the surroundings are seen in, -1 = none
+    eTextureCombine   combine;
+    eTextureBlendMode blend;
+};
+
 struct cBasicRenderer : cRenderer {
     enum { MAX_BUFFERS = 5000, MAX_TEXTURES = 800, MAX_VIEWPORTS = 16, MAX_LIGHTS = 32, MAX_SHADOW_VERTICES = 12000 };
 
@@ -133,6 +155,8 @@ struct cBasicRenderer : cRenderer {
     void      RemoveTexture(int /*texture*/) override {}
     void      SetupTextureRedirection(int from, int to) override { m_redirection[from] = to; }
     void      SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier) override;
+    void      CreateRenderSetup(cRenderGroup &group) override;
+    void      SetMapTypeTransform(eMapType type, Matrix &rotation, Vector &position) override;
     int       GetMaxTextureSize() override { return 1024; }
     cAVIVideoFile *CreateAVIVideoFile(char * /*name*/, int /*load*/) override { return 0; }
 
@@ -158,12 +182,22 @@ protected:
     // GetTerrainGeometry takes the same detail for the shadows. Returns how many parts are in sight.
     int ChooseTerrainDetail(cTerrain2 &terrain);
 
+    // How often a model with these kinds of texture (bits) is drawn, at most twice, and how.
+    int GetTexturePasses(unsigned int mapTypes, sTexturePass (&passes)[2]) const;
+    // Called before each model, then its material may move the textures (SetMapTypeTransform).
+    void ForgetTextureTransforms() { m_texturesMoved = 0; }
+    // Turns the direction something is seen in (1, 9: the surroundings) into the place in the texture.
+    void GetTextureTransform(int mapType, int isCube, sMatrix4 &matrix) const;
+
     struct sLight { int inUse, on; sLightSettings settings; };
     struct sViewport { int inUse; cRect area; };
 
     sMatrix4  m_world, m_view, m_projection, m_screen;                       // m_screen: clip space to pixels
     sMatrix4  m_worldView, m_worldViewProjection, m_worldToScreen;           // CalculateMatrices
     int       m_matricesValid;
+    sMatrix4  m_surroundings;                                                // directions seen by the camera to those of a cube texture
+    sMatrix4  m_textureTransforms[10];                                       // for each kind of texture, SetMapTypeTransform
+    int       m_texturesMoved;
     float     m_nearClip;
     int       m_mirrored;
     sViewport m_viewports[MAX_VIEWPORTS];

@@ -1,5 +1,5 @@
 // OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"). Port only. So far it shows the movies, overlays (text,
-// menus, loading screens), single polygons and models with one texture (docs/ROADMAP.md, step 8).
+// menus, loading screens), single polygons and models (docs/ROADMAP.md, step 8).
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.
@@ -88,19 +88,32 @@ uniform mat3 turnNormal;
 uniform vec4 material[4];       // see sModelMaterial
 uniform vec4 lights[48];        // six for each light, see sShaderLight
 uniform int  numLights;         // -1 = without light: the vertices have their final colour
+uniform int  secondFrom;        // the second texture shows: 0 nothing (there is none), 1 where the normal points, 2 what is mirrored
+uniform mat4 secondTransform;
 out vec4 shade;
 out vec3 gloss;
 out highp vec2 place;
+out highp vec3 secondPlace;
 void main()
 {
     gl_Position = transform * vec4(position, 1.0);
     place = vertexPlace;
+    secondPlace = vec3(0.0);
+    if (secondFrom != 0) {
+        vec3 direction = turnNormal * normal;
+        if (secondFrom == 2) {
+            vec3 toEye = -normalize((toCamera * vec4(position, 1.0)).xyz);
+            direction = 2.0 * dot(toEye, direction) * direction - toEye;
+        }
+        secondPlace = (secondTransform * vec4(direction, 1.0)).xyz;
+    }
     gloss = vec3(0.0);
     shade = vertexColour.bgra;
     if (numLights < 0)
         return;
     vec3 seen = (toCamera * vec4(position, 1.0)).xyz;
     vec3 facing = turnNormal * normal;
+    vec4 surface = mix(material[2], vertexColour.bgra, material[1].w);
     vec3 colour = material[0].rgb + material[0].a * vertexColour.bgr;
     for (int i = 0; i < numLights; i++) {
         vec4 source = lights[i * 6], direction = lights[i * 6 + 1], ambient = lights[i * 6 + 2];
@@ -125,27 +138,46 @@ void main()
         colour += material[1].rgb * ambient.rgb * strength;
         float towards = dot(facing, toLight);
         if (towards > 0.0) {
-            colour += material[2].rgb * diffuse.rgb * (towards * strength);
+            colour += surface.rgb * diffuse.rgb * (towards * strength);
             float shine = dot(facing, normalize(toLight - normalize(seen)));
             if (material[3].w != 0.0 && shine > 0.0)
                 gloss += material[3].rgb * specular.rgb * (pow(shine, material[3].w) * strength);
         }
     }
-    shade = clamp(vec4(colour, material[2].a), 0.0, 1.0);
+    shade = clamp(vec4(colour, surface.a), 0.0, 1.0);
     gloss = clamp(gloss, 0.0, 1.0);
 }
 )";
 static const char sModelFragmentShader[] = R"(
 precision mediump float;
 uniform sampler2D picture;
+uniform sampler2D second;
+uniform samplerCube secondCube;
+uniform bool  isCube;           // the second texture
+uniform int   combine;          // eTextureCombine
+uniform float materialAlpha;
 uniform float leastAlpha;       // what is more transparent is left out
 in vec4 shade;
 in vec3 gloss;
 in highp vec2 place;
+in highp vec3 secondPlace;
 out vec4 colour;
 void main()
 {
-    colour = texture(picture, place) * shade;
+    vec4 plain = texture(picture, place);
+    vec4 around = isCube ? texture(secondCube, secondPlace) : texture(second, secondPlace.xy);
+    if (combine == 0)
+        colour = plain * shade;
+    else if (combine == 1)
+        colour = vec4(plain.rgb * shade.rgb, plain.a);
+    else if (combine == 2)
+        colour = plain;
+    else if (combine == 3)
+        colour = around * shade;
+    else if (combine == 4)
+        colour = vec4(clamp(around.rgb + around.a * plain.rgb * shade.rgb, 0.0, 1.0), plain.a);
+    else
+        colour = vec4(mix(plain.rgb * shade.rgb, around.rgb, shade.a), materialAlpha);
     if (colour.a < leastAlpha)
         discard;
     colour.rgb += gloss;
@@ -158,7 +190,8 @@ struct sVector4 {
 
 struct sModelMaterial {
     sVector4 glow;              // what shines without the lights; w = 1: and the colour of the vertices
-    sVector4 ambient, diffuse;  // diffuse.w: alpha
+    sVector4 ambient;           // w = 1: the colour of the vertices takes the place of `diffuse`
+    sVector4 diffuse;           // w: alpha
     sVector4 specular;          // w: power, 0 = does not shine
 };
 
@@ -212,6 +245,7 @@ struct cOpenGLRenderer : cNoRenderer {
           m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_pixelShift(0.0f),
           m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_modelTransform(-1),
           m_modelToCamera(-1), m_modelTurnNormal(-1), m_modelMaterial(-1), m_modelLights(-1), m_modelNumLights(-1), m_modelLeastAlpha(-1),
+          m_modelSecondFrom(-1), m_modelSecondTransform(-1), m_modelIsCube(-1), m_modelCombine(-1), m_modelMaterialAlpha(-1), m_whiteCube(0),
           m_modelVertices(0), m_lineBuffer(0), m_format(0), m_formatRevision(0), m_formatCoordinates(-1), m_vertexCopies(), m_indexCopies(),
           m_shining(0), m_numShining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f) {}
 
@@ -241,6 +275,7 @@ struct cOpenGLRenderer : cNoRenderer {
     void SwitchLight(int light, int on) override;
     void SetupLights(const Vector *position, float radius, int solidShadow, cActiveLights &active) override;
     void FinaliseRenderGroup(cRenderGroup &group) override;
+    void SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier) override;
     void ProcessAndRenderGeometry(cRenderGroup &group) override;
     void SetMaterialColourOverride(cRGBA colour) override;
     void RemoveMaterialColourOverride() override { m_colourOverrideOn = 0; }
@@ -273,7 +308,8 @@ private:
     void SetCulling(int enable);
     void SwitchShining(int light, int on);
     void SendLights();
-    void ApplyMaterial(cMaterial &material, int vertexGlow);
+    void ApplyMaterial(cMaterial &material, int vertexGlow, int vertexDiffuse);
+    void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void BindModel(cRenderGroup &group, int coordinates);
     void DrawModel(cRenderGroup &group);
     void DrawModelLines(cRenderGroup &group);
@@ -299,6 +335,8 @@ private:
 
     GLuint m_modelProgram;
     GLint  m_modelTransform, m_modelToCamera, m_modelTurnNormal, m_modelMaterial, m_modelLights, m_modelNumLights, m_modelLeastAlpha;
+    GLint  m_modelSecondFrom, m_modelSecondTransform, m_modelIsCube, m_modelCombine, m_modelMaterialAlpha;
+    GLuint m_whiteCube;
     GLuint m_modelVertices, m_lineBuffer;
     const cMemoryVertexBuffer *m_format;                // what m_modelVertices is set to
     unsigned m_formatRevision;
@@ -387,6 +425,11 @@ int cOpenGLRenderer::OpenOutput()
     gl.BindTexture(GL_TEXTURE_2D, m_white);
     gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    gl.GenTextures(1, &m_whiteCube);
+    gl.BindTexture(GL_TEXTURE_CUBE_MAP, m_whiteCube);
+    for (GLenum side = 0; side < 6; side++)
+        gl.TexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + side, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+    gl.TexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 0);
     static const GLint edges[3] = { GL_CLAMP_TO_EDGE, GL_REPEAT, GL_MIRRORED_REPEAT };
     gl.GenSamplers(9, m_samplers);
     for (int i = 0; i < 9; i++) {
@@ -410,6 +453,7 @@ void cOpenGLRenderer::Shutdown()
         texture.Delete();
     gl.DeleteFramebuffers(1, &m_copyFrame);
     gl.DeleteTextures(1, &m_white);
+    gl.DeleteTextures(1, &m_whiteCube);
     gl.DeleteSamplers(9, m_samplers);
     gl.DeleteBuffers(1, &m_flatBuffer);
     gl.DeleteVertexArrays(1, &m_flatVertices);
@@ -426,7 +470,7 @@ void cOpenGLRenderer::Shutdown()
     CheckErrors("end");
     m_modelProgram = m_modelVertices = m_lineBuffer = 0;
     m_format = 0;
-    m_flatProgram = m_flatVertices = m_flatBuffer = m_white = 0;
+    m_flatProgram = m_flatVertices = m_flatBuffer = m_white = m_whiteCube = 0;
     m_movieProgram = m_noVertices = m_copyFrame = m_frame = m_frameDepth = m_frameColour = 0;
     cNoRenderer::Shutdown();
 }
@@ -599,6 +643,7 @@ void cOpenGLRenderer::ResetStates()
     m_lighting = 1;
     gl.Disable(GL_STENCIL_TEST);
     gl.Disable(GL_DITHER);
+    gl.Enable(LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS);
     m_pipeline = RENDER_PIPELINE_0;
     SetZBuffer(1);
     SetTransparency(0);
@@ -728,16 +773,20 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
 // `addressing` is cTextureBlend's m_b7: the texture repeats to the right (1) and down (2), or mirrored (4, 8); otherwise its edge goes on.
 void cOpenGLRenderer::BindTexture(unsigned int unit, int texture, int addressing)
 {
+    const int sides = unit == 2 ? 6 : 1;        // the shaders have cubes only there
     GLuint object = 0;
     if (texture >= 0) {
         const cOpenGLTexture &shown = m_textures[m_redirection[texture]];
-        if (shown.m_sides == 1)
+        if (shown.m_sides == sides)
             object = shown.m_object;
     }
     const int right = (addressing & 5) == 1 ? 1 : (addressing & 5) == 4 ? 2 : 0;
     const int down = (addressing & 10) == 2 ? 1 : (addressing & 10) == 8 ? 2 : 0;
     gl.ActiveTexture(GL_TEXTURE0 + unit);
-    gl.BindTexture(GL_TEXTURE_2D, object ? object : m_white);
+    if (sides == 6)
+        gl.BindTexture(GL_TEXTURE_CUBE_MAP, object ? object : m_whiteCube);
+    else
+        gl.BindTexture(GL_TEXTURE_2D, object ? object : m_white);
     gl.BindSampler(unit, m_samplers[down * 3 + right]);
 }
 
@@ -829,6 +878,13 @@ int cOpenGLRenderer::PrepareModels()
         return 0;
     gl.UseProgram(m_modelProgram);
     gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "picture"), 0);
+    gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "second"), 1);
+    gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "secondCube"), 2);
+    m_modelSecondFrom = gl.GetUniformLocation(m_modelProgram, "secondFrom");
+    m_modelSecondTransform = gl.GetUniformLocation(m_modelProgram, "secondTransform");
+    m_modelIsCube = gl.GetUniformLocation(m_modelProgram, "isCube");
+    m_modelCombine = gl.GetUniformLocation(m_modelProgram, "combine");
+    m_modelMaterialAlpha = gl.GetUniformLocation(m_modelProgram, "materialAlpha");
     m_modelTransform = gl.GetUniformLocation(m_modelProgram, "transform");
     m_modelToCamera = gl.GetUniformLocation(m_modelProgram, "toCamera");
     m_modelTurnNormal = gl.GetUniformLocation(m_modelProgram, "turnNormal");
@@ -954,10 +1010,20 @@ void cOpenGLRenderer::FinaliseRenderGroup(cRenderGroup &group)
 {
     if (group.fc->GetFlags() & 4)
         group.m_flags.m_flag9 = 1;
+    CreateRenderSetup(group);
 }
 
-// `vertexGlow`: the colours of the vertices are light of their own.
-void cOpenGLRenderer::ApplyMaterial(cMaterial &material, int vertexGlow)
+// As in the DirectX renderer: only a cube texture can show where the normals point.
+void cOpenGLRenderer::SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier)
+{
+    const int texture = blend->m_state.m_texture;
+    if (texture < 0 || m_textures[texture].m_sides != 6)
+        modifier = TEXTURE_MODIFIER_NONE;
+    cNoRenderer::SetTextureCoordModifier(blend, modifier);
+}
+
+// `vertexGlow`: the colours of the vertices are light of their own. `vertexDiffuse`: they are the colour of the material.
+void cOpenGLRenderer::ApplyMaterial(cMaterial &material, int vertexGlow, int vertexDiffuse)
 {
     const cMatPropBlock &props = material.props;
     sColour ambient = props.m_colour0, diffuse = props.m_colour10, glow = props.m_lightColour;
@@ -973,11 +1039,11 @@ void cOpenGLRenderer::ApplyMaterial(cMaterial &material, int vertexGlow)
     glow.r += ambient.r * m_ambientLight.r;
     glow.g += ambient.g * m_ambientLight.g;
     glow.b += ambient.b * m_ambientLight.b;
-    const sModelMaterial values = { ToVector4(glow, vertexGlow ? 1.0f : 0.0f), ToVector4(ambient, 0.0f), ToVector4(diffuse, alpha),
+    const sModelMaterial values = { ToVector4(glow, vertexGlow ? 1.0f : 0.0f), ToVector4(ambient, vertexDiffuse ? 1.0f : 0.0f), ToVector4(diffuse, alpha),
                                     ToVector4(props.m_colour20, power) };
     gl.Uniform4fv(m_modelMaterial, 4, &values.glow.x);
     SetTransparency(props.m_blendMode);
-    gl.Uniform1f(m_modelLeastAlpha, m_leastAlpha);
+    gl.Uniform1f(m_modelMaterialAlpha, alpha);
 }
 
 // The vertices and indices of a group, sent to the graphics card if they have changed.
@@ -1088,8 +1154,38 @@ void cOpenGLRenderer::DrawModelLines(cRenderGroup &group)
     free(lines);
 }
 
-// So far with the plain texture only, whatever else the group has. The states change in the order of the DirectX renderer: a solid material
-// writes the depth even if the group's flag 4 is set.
+// Sets up the textures and draws the model once.
+void cOpenGLRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
+{
+    const cTextureBlend *const plain = pass.plain >= 0 ? group.m_textureBlends.GetBlend(pass.plain) : 0;
+    const cTextureBlend *const second = pass.second >= 0 ? group.m_textureBlends.GetBlend(pass.second) : 0;
+    int from = 0, cube = 0;
+    BindTexture(0, plain ? plain->m_state.m_texture : -1, plain ? plain->m_state.m_b7 : 0);
+    BindModel(group, plain ? plain->m_state.m_b6 & 0xf : 0);
+    if (second) {
+        const int texture = second->m_state.m_texture;
+        sMatrix4 matrix;
+        cube = texture >= 0 && m_textures[texture].m_sides == 6;
+        from = second->m_state.m_b6 >> 4 == 1 ? 1 : 2;
+        GetTextureTransform(pass.second, cube, matrix);
+        gl.UniformMatrix4fv(m_modelSecondTransform, 1, GL_FALSE, matrix.m[0]);
+        BindTexture(cube ? 2 : 1, texture, second->m_state.m_b7);
+    }
+    gl.Uniform1i(m_modelSecondFrom, from);
+    gl.Uniform1i(m_modelIsCube, cube);
+    gl.Uniform1i(m_modelCombine, pass.combine);
+    if (pass.blend != TEXTURE_BLEND_MATERIAL) {
+        gl.Enable(GL_BLEND);
+        if (pass.blend == TEXTURE_BLEND_ADD)
+            gl.BlendFunc(GL_ONE, GL_ONE);
+        else
+            gl.BlendFunc(GL_ZERO, pass.blend == TEXTURE_BLEND_DARKEN ? GL_ONE_MINUS_SRC_COLOR : GL_SRC_COLOR);
+    }
+    gl.Uniform1f(m_modelLeastAlpha, pass.blend == TEXTURE_BLEND_MATERIAL && pass.combine != COMBINE_REFLECTION ? m_leastAlpha : 0.0f);
+    DrawModel(group);
+}
+
+// The states change in the order of the DirectX renderer: a solid material writes the depth even if the group's flag 4 is set.
 void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
 {
     const sRenderGroupFlags flags = group.GetFlags();
@@ -1103,10 +1199,13 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
     if (flags.m_flag0)
         SetZBufferBias(2);
 
-    const cTextureBlend *blend = group.m_textureBlends.GetBlend(0);
+    sTexturePass passes[2];
+    const int count = GetTexturePasses(group.GetMapTypes(), passes);
+    const int hasColours = (group.GetVertexBuffer()->GetFlags() & 0x14) != 0;
     gl.UseProgram(m_modelProgram);
+    ForgetTextureTransforms();
     material.Animate(0);
-    ApplyMaterial(material, flags.m_flag9);
+    ApplyMaterial(material, flags.m_flag9, passes[0].combine == COMBINE_REFLECTION && hasColours);
     SendLights();
     gl.Uniform1i(m_modelNumLights, m_lighting && !flags.m_flag6 ? m_numShining : -1);
 
@@ -1129,10 +1228,9 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
     gl.UniformMatrix4fv(m_modelToCamera, 1, GL_FALSE, m[0]);
     gl.UniformMatrix3fv(m_modelTurnNormal, 1, GL_FALSE, turn[0]);
 
-    BindTexture(0, blend ? blend->m_state.m_texture : -1, blend ? blend->m_state.m_b7 : 0);
-    BindModel(group, blend ? blend->m_state.m_b6 & 0xf : 0);
     if (!flags.m_flag2)
-        DrawModel(group);
+        for (int i = 0; i < count; i++)
+            DrawPass(group, passes[i]);
     if (flags.m_flag1) {
         const sColour &light = material.props.m_lightColour;
         cRGBA colour;
@@ -1142,8 +1240,13 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
         colour.a = (unsigned char)FloatToInt((1.0f - material.GetTransparency()) * 255.0f);
         SetMaterialColourOverride(colour);
         material.Animate(0);
-        ApplyMaterial(material, 0);
+        ApplyMaterial(material, 0, 0);
         BindTexture(0, -1, 0);
+        BindModel(group, 0);
+        gl.Uniform1i(m_modelSecondFrom, 0);
+        gl.Uniform1i(m_modelIsCube, 0);
+        gl.Uniform1i(m_modelCombine, COMBINE_PLAIN);
+        gl.Uniform1f(m_modelLeastAlpha, m_leastAlpha);
         DrawModelLines(group);
         RemoveMaterialColourOverride();
         RemoveTransparencyOverride();

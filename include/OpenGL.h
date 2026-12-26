@@ -6,6 +6,9 @@
 #define GL_GLES_PROTOTYPES 0
 #include <GLES3/gl3.h>
 
+// The one thing OpenGL 3.3 must be told that OpenGL ES 3 always does: to mix the sides of a cube texture along its edges.
+#define LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS 0x884f
+
 // The type of each function in gl3.h, and its name without "gl".
 #define LR2_OPENGL_FUNCTIONS(F) \
     F(PFNGLACTIVETEXTUREPROC, ActiveTexture) \

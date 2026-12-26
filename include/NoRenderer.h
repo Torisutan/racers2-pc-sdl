@@ -29,7 +29,6 @@ struct cNoRenderer : cBasicRenderer {
     int  UsesShadowVolumes() override { return m_detailLevel > 9 && field_4d4 > 8; }
     int  UseHighResolutionTextures() override { return field_4d8 < 4; }
     int  GetTextureMemory() override { return 256; }
-    void CreateRenderSetup(cRenderGroup &) override {}
     void CreateBumpMapDirections(cRenderGroup &) override {}
     void SetStencilBuffer(int) override {}
     void SetStencilWrites(int) override {}
@@ -60,7 +59,6 @@ struct cNoRenderer : cBasicRenderer {
     void RenderParticleSetup(cParticle &) override {}
     void RenderShadowVolume(int) override {}
     void RenderShadow() override {}
-    void SetMapTypeTransform(eMapType, Matrix &, Vector &) override {}
     int  GetNumScreenResolutions() override { return 1; }
     void GetScreenResolution(int, int &width, int &height, int &depth, int &refresh) override
     {
