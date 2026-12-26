@@ -345,8 +345,8 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] A race while packets get lost and come late, and one in which a player disappears: seven races on Linux with 3 to 25 % of the packets lost, 40 ms delay that
   changes by 30 ms, packets doubled and in another order, all with the same state. Found with it: messages that must arrive were lost when the
   connection was full, repeated inputs were sometimes empty, and the lobby asked for missing data far too often when the game runs fast
-- [ ] While the game waits for the inputs of the others (`cNetworkManager::StopForData`), its window cannot be closed and a signal does not end it. It lasts until
-  they come or the player counts as lost, 10 seconds at most for each
+- [x] While the game waits for the inputs of the others (`cNetworkManager::StopForData`), its window can be closed and a signal ends it: in less than 0.1 seconds
+  instead of up to 10, with one of the others frozen (Linux, with and without a picture). The others hear of it and go on
 - [ ] The connections while a level loads: nobody calls `Update` then, and the others take the silence for a lost player. DirectPlay had a
   thread of its own; here the loading screen has to do it, as not every system has threads
 - [ ] Joining by address: a switch on the command line first, then the menu

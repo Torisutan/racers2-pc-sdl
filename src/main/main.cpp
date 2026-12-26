@@ -14,6 +14,7 @@
 #include "CrashLog.h"
 #include "RenderBackends.h"
 #include "Screenshot.h"
+#include "PS2Network.h"
 #include "ObjectControl.h"
 #include "PlatformFile.h"
 #include "PlatformWindow.h"
@@ -29,6 +30,7 @@ static int HandleEvents()
         case EVENT_NONE:
             return gExitRequested == 0;
         case EVENT_QUIT:
+            gExitRequested = 1;         // it may come while the network holds the game in the middle of a step
             return 0;
         case EVENT_CHARACTER:
             cApplication::GetApp()->CharacterTyped(character);
@@ -85,6 +87,7 @@ int GameMain(int argc, char **argv)
     else if (low && !high)
         cSoundInterface::GetSoundSystem(1)->SetQuality(cSoundInterface::SOUND_QUALITY_BASIC);
 
+    gpNetworkManager->SetHeldCallback(HandleEvents);
     while (HandleEvents())
         AppMainLoop();
     gTheGameManager.LeaveWorld();
