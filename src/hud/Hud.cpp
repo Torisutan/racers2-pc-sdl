@@ -1905,10 +1905,37 @@ void cHUD::UpdateStealWeaponIcons()
     }
 }
 
+// Port: what holds each part of the display on a screen wider than 4:3. The right part starts at 0.65 of the screen, the left one ends
+// at 0.26 (game data\HUD\Positions).
+void cHUD::SetScreenHolds()
+{
+    for (int i = 0; i < 59; i++) {
+        eScreenHold hold = SCREEN_HOLD_RIGHT;           // speed, place, map
+        if (i <= 9 || i == 14 || i == 15)
+            hold = SCREEN_HOLD_LEFT;                    // upgrades, rage, golden bricks, weapon
+        else if (i == 16 || (i >= 26 && i <= 33))
+            hold = SCREEN_HOLD_OWN_MIDDLE;              // the signs over other racers
+        else if (i >= 35 && i <= 40)
+            hold = SCREEN_HOLD_LEFT;                    // bonus game: score, collected things
+        if (m_overlays[i] != 0)
+            m_overlays[i]->SetScreenHold(hold);
+    }
+    for (int i = 0; i < 17; i++) {
+        eScreenHold hold = SCREEN_HOLD_RIGHT;           // speed, times, laps, place
+        if (m_mode == 4 || i == 14)
+            hold = SCREEN_HOLD_MIDDLE;                  // results, new record
+        else if ((i >= 1 && i <= 3) || i == 15 || i == 16 || (i == 6 && manager->m_mapMode == 1))
+            hold = SCREEN_HOLD_LEFT;                    // upgrades, place of the target, golden bricks, score of the bonus game
+        if (m_texts[i] != 0)
+            m_texts[i]->SetScreenHold(hold);
+    }
+}
+
 // cHUD::SetUpHUD()  (OG 0x0042f620, 0xa66; PS2 0x003394e0) -- lay out every widget for the current mode: mode 1 is
 // the race display, mode 4 the results shown to a racer who has finished.
 void cHUD::SetUpHUD()
 {
+    SetScreenHolds();
     switch (m_mode) {
     case 4:
         if (manager->m_mapMode == 0 && gTheGameManager.m_gameMode == 4 && gTheGameManager.m_raceMgr->m_restartArg == 0) {

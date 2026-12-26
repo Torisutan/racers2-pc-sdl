@@ -71,6 +71,9 @@ struct sScreenSize {
     int nVidia;             // +0x2c  "NVidia"
     int vSync;              // +0x30  "VSync"
     int tripleBuffer;       // +0x34  "TripleBuffer"
+
+    // Port: how many times wider than 4:3 the screen is, 1 for narrower ones.
+    float Widening() const { return w * 3 > h * 4 ? (float)(w * 3) / (float)(h * 4) : 1.0f; }
 };
 extern sScreenSize *g_screenSize;                          // 0x0065307c (screen dimensions)
 // Header inline, name [inferred]: expanded three times in PC 0x004ac130 (Rendering.cpp) with one load of the pointer, where

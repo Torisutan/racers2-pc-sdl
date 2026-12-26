@@ -100,6 +100,17 @@ struct cTextureRect {
 
 typedef cTextureRect sOverlayTexture;
 
+// Port: all places and sizes are parts of a 4:3 screen. On a wider one a thing is stretched with the screen, or keeps its shape and
+// its distance from what holds it. OWN_MIDDLE is for single overlays, their middle stays where it is.
+enum eScreenHold {
+    SCREEN_HOLD_NONE,
+    SCREEN_HOLD_LEFT,
+    SCREEN_HOLD_MIDDLE,
+    SCREEN_HOLD_RIGHT,
+    SCREEN_HOLD_OWN_MIDDLE
+};
+const int ScreenHoldShift = 4;      // it is kept in the state words, above the bits of the original
+
 // cTextString — on-screen text widget (Overlay.cpp). Slot-0 virtual recomputes the cached string width.
 // Every address is the PC callee; the PS2 twin is noted where it differs meaningfully.
 struct cTextString {
@@ -132,7 +143,7 @@ struct cTextString {
     virtual void  Update(float dt);                  // slot 1  0x004b43d0 (PS2 0x22F870) -- see the note below
     virtual void  Render(cTextureBlends &blends);    // slot 2  0x004b3fd0 (PS2 0x22F210) [void inferred]
     unsigned short text[0x100];          // +0x004  the inline widechar string, 0x200 B [CONFIRMED]
-    int   stateFlags;                    // +0x204  bit1 = visible [CONFIRMED]
+    int   stateFlags;                    // +0x204  bit1 = visible [CONFIRMED], from bit 4 on the eScreenHold of the port
     // +0x208..+0x23b is the widget's own copy of its creation properties (ReInitialise assigns it whole).
     sTextStringProps props;              // +0x208
     unsigned char specialIdx[8];         // +0x23c  byte array CONFIRMED; LENGTH 8 INFERRED (the gap
@@ -151,6 +162,7 @@ struct cTextString {
     void  CatText(const unsigned char *s, int flags);            // 0x004b3d00 (PS2 0x22ee50, ASCII wrapper)
     void  CatText(int id, int flags);                      // 0x004b3cc0 (PS2 0x22edf0, id lookup)
     void  SetVisibility(int v);                            // 0x004b3950
+    void  SetScreenHold(eScreenHold hold) { stateFlags = (stateFlags & 3) | hold << ScreenHoldShift; }   // port
     void  SetPosition(const sPoint &pos, int align);       // 0x004b3d40
     void  MovePosition(const sPoint &d);                   // 0x004b3dc0
     void  SetColour(const cBGRA &c);                       // 0x004b3df0
@@ -211,13 +223,14 @@ struct sOverlayProps {
 // cOverlay — sibling sprite widget (Overlay.cpp). Every name/address below is LR2.MAP-attested + PS2-ordered.
 // A state word, then the overlay's own copy of its properties (ReInitialise 0x004b2de0 assigns the whole block).
 struct cOverlay {
-    int state;                       // +0x00  0 free, 3 active (ReInitialise); bit1 = visible (SetVisibility)
+    int state;                       // +0x00  0 free, 3 active (ReInitialise); bit1 = visible (SetVisibility), from bit 4 on the eScreenHold of the port
     sOverlayProps props;             // +0x04
 
     cOverlay() : state(0) {}
     void ReInitialise(const sOverlayProps &props);         // 0x004b2de0 (LR2.MAP, unused) copy props in + mark active
     void Free();                                            // 0x004b2e00
     void SetVisibility(int v);                              // 0x004b2e20
+    void SetScreenHold(eScreenHold hold) { state = (state & 3) | hold << ScreenHoldShift; }   // port
     void SetPosition(const sPoint &p);                      // 0x004b2e40
     void MovePosition(const sPoint &d);                     // 0x004b2f00
     void SetSize(const sPoint &s);                          // 0x004b2f30

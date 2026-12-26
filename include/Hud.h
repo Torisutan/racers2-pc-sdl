@@ -162,6 +162,7 @@ struct cHUD : cObject {
     // 31 GetHUDPosition lookups, 19 each of cTextString SetPosition/SetLayer/SetFont/SetScale, then
     // primes every sub-display (UpdateMap/UpdateLap/UpdateRaceTimes/UpdateBonusTimer/SetRecordText/
     // UpdateRacePosition/UpdateSpeedo/UpdateRageGauge/UpdateGoldenBrick) and calls SetUpCarUpgrades.
+    void  SetScreenHolds();                       // port
     void  SetUpHUD();
     void  UpdateMap();                      // 0x0042d6e0 (PS2 UpdateMap__4cHUDFv) -- owner is HUD Map.cpp
     void  SetRecordText();                  // 0x00430d20 (PS2 SetRecordText__4cHUDFv) -- best-lap name/time display

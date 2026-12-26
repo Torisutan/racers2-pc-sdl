@@ -180,7 +180,10 @@ With a picture of 4:3 everything stays as in the original. The state of a race m
 Widescreen, tested with 1280 x 720 and 1680 x 720:
 
 - [x] Races show more at both sides, instead of less at the top and the bottom. The state of a race of 710 steps is the same as with 640 x 480
-- [ ] The display of the race (speed, map, places, arrow) keeps its shape and stays at the edges of the picture
+- [x] The display of the race (speed, map, places, weapon, results) keeps its shape and stays at the edges of the picture. Everything is
+  still laid out for 4:3; an overlay or text with an `eScreenHold` is moved when it is drawn, for every renderer. The menus can use the same.
+  Pictures with 4:3 are the same byte for byte
+- [ ] Look at the parts of the display that no test shows: signs over other racers, golden bricks and upgrades, battles, bonus games
 - [ ] Menus and builders keep their shape: in the middle, with the background up to the edges. The cameras of the builders have to fit, today
   figures and cars are cut off at the top and the bottom
 - [ ] Loading screens, fades, rain, snow and the flares of the sun fill the picture and keep their shape
