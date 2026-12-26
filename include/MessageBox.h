@@ -71,6 +71,8 @@ struct cMessageBox {
     // as ShutDown (PAL 0x00336490). To destroy the box, the PC then calls
     // the empty destructor body at 0x00479030 and operator delete at 0x004a41b0.
     void Begin(int text, const sPoint &centre, float maxWidth);   // 0x00423a30 (PS2 0x003364e0) [declared-only]
+    void BeginText(const char16_t *text, const sPoint &centre, float maxWidth);     // port: a text that the game does not have
+    void Show(const unsigned short *string, const sPoint &centre, float maxWidth);  // port: for both
     void ShutDown();
     void End();      // 0x00423a00 -- PS2 cMessageBox::End (PAL 0x336900); identical body, ICF-folded with ShutDown
     // 0x00423d00 (PS2 SetClipWindow__11cMessageBoxFRC6sPointRC6sPoint 0x00336950, 0x6c) -- push the

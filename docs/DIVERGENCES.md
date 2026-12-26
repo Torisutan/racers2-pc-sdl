@@ -60,6 +60,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 
 - The game over the network: retail cannot reach it. What the port does in another way is said in each section of `docs/NETWORK.md`. Besides: the look-back key of a car
   that has finished does not turn the disc weapon around in a network race, because only the own computer knows that key.
+  Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.
 
 ## Fixed bugs of the original
