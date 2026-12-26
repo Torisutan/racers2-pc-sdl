@@ -86,7 +86,11 @@ from them. DirectInput is gone.
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
   after a pause and after switching to another window, `/highqualitysound`
 - Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
-- The server for games over the internet (step 10): which domain name may appear in the public repository
+- Games over the internet (step 10), the proposal is in docs/INTERNET.md:
+  - A code that the host gives to friends, which finds the game and proves that it is the right one: yes or no? If yes, does a computer keep its code
+    (proposed, friends enter it once) or get a new one for each game?
+  - Players with IPv4 only: may Cloudflare pass on their requests to the server at home, and may the game ask a public STUN server for its own address?
+  - Which domain name may appear in the public repository
 - Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
@@ -368,17 +372,22 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [x] The connections with it, `NET_PROTOCOL` 4: the offer names the public key of the host, a new one for each game. The first packet of the guest and the first of
     the host are the handshake, then each packet is sealed and has a counter, the end of a connection too. See docs/NETWORK.md
     - Found with it: a single packet with a forged sender ended the connection of the player with that address. Now the old connection stays until the new one has joined
-  - [ ] How a player knows that the key belongs to the host and not to somebody in between: with `/address` the key could be part of the address
-    that the host gives to its friends. To be settled with the user, because it shows
-- [ ] Internet without setting up the router: compare the ways (small server that introduces the players, relay) and write down what each costs
+  - [ ] How a player knows that the key belongs to the host and not to somebody in between: a code that the host gives to its friends, see docs/INTERNET.md.
+    Waits for the user
+- [x] Internet without setting up the router: the ways compared, with costs and a proposal, in docs/INTERNET.md
   - Valve's GameNetworkingSockets 1.6.1 was looked at on 2026-12-26 (BSD licence, maintained, works without Steam). Not as the base of all
     systems: it needs protobuf and OpenSSL or libsodium, its own source says that no big-endian system is supported, and the code for
     consoles is not public. Two systems can only play together if both speak its protocol, so using it on PCs alone would end crossplay.
   - To be taken from it: the way through routers (ICE, with STUN and TURN servers as fallback). It too needs a small server of our own
     that introduces the players, and a relay for those who cannot reach each other
-  - The server: a small program of this repository that anyone can run, at first on the user's Raspberry Pi under a domain of the user.
-    Address in `settings.ini`. The relay only passes on encrypted packets and cannot read them
-  - The server at home will only be reachable over IPv6. To be found out: how players without IPv6 get to it. A rented server is the last resort
+- The internet after that proposal:
+  - [ ] The packets between players and the server (`docs/NETWORK.md`), and the server as a program without game data: a host signs in, a guest asks,
+    both hear each other's address
+  - [ ] The game with it: host and guest send to each other until one gets through. Tested on one computer with two networks behind routers of our own
+    (Linux network namespaces), for IPv6 with a firewall and for IPv4 with NAT, also with a router that uses another port for each destination
+  - [ ] The relay in the server, for those who do not get through
+  - [ ] The server on the Raspberry Pi, tried from a connection outside. Needs the domain and somebody outside, so partly waits for the user
+  - [ ] Players with IPv4 only: the server through a provider with IPv4, and the own address from a STUN server. Waits for the user
 - [ ] Steam: see "Waiting for the user"
 - [ ] More than 8 cars, players and computer drivers together. Only after everything else of multiplayer works; races with up to 8 stay as they are.
   8 is built into `sRaceData` (racers and their records), `cGameManager` (controllers, records), `cNetworkControl::m_players`, the start message,
