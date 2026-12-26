@@ -226,7 +226,7 @@ void cOverlayManager::RenderOverlay(int onTop)
         first = 16 - numLayersOnTop;
         last = 15;
     }
-    int camType = gCurrentCamera->_unk1c8;
+    int camType = gCurrentCamera->m_viewer;
     if (camType == -1)
         return;
     cTextureBlends blends;

@@ -602,7 +602,7 @@ void cGameManager::CreateCamera(int index, const cRect &rect, int viewport, int 
     m_cameras[index] = camera;
     camera->InitialiseObject();
     camera->m_active = 0;
-    camera->_unk1c8 = viewport;
+    camera->m_viewer = viewport;
     if (withSound != 0) {
         cSoundInterface::GetSoundSystem(1)->ListenerAdd(&camera->m_objName, camera);
         camera->_unk34c = 1;

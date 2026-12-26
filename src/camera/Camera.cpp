@@ -76,14 +76,23 @@ void cCamera::SetCameraActive()
 {
     m_active = 1;
     int height = m_viewRect.h;
-    int width = m_viewRect.w;
-    if (height >= width && _unk318 != 0) {
+    // On a screen wider than 4:3 the angles are those of a 4:3 screen, and the view then gets wider at both sides.
+    // The original kept the angle across and cut off the top and the bottom. The cameras of the menus still do, as what
+    // they show has to fit the flat pictures around it.
+    float width = (float)m_viewRect.w, widening = 1.0f;
+    if (m_viewer != -1 && g_screenSize->w * 3 > g_screenSize->h * 4) {
+        widening = (float)(g_screenSize->w * 3) / (float)(g_screenSize->h * 4);
+        width /= widening;
+    }
+    if ((float)height >= width && _unk318 != 0) {
         m_proj1d4 = PI * m_fov * (1.0f / 180.0f);
-        m_proj1d0 = (float)Atan((float)width / (float)height * (float)Tan(m_proj1d4 * 0.5f)) * 2.0f;
+        m_proj1d0 = (float)Atan(width / (float)height * (float)Tan(m_proj1d4 * 0.5f)) * 2.0f;
     } else {
         m_proj1d0 = PI * m_fov * (1.0f / 180.0f);
-        m_proj1d4 = (float)Atan((float)height / (float)width * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
+        m_proj1d4 = (float)Atan((float)height / width * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
     }
+    if (widening > 1.0f)
+        m_proj1d0 = (float)Atan(widening * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
     float halfAngleX = m_proj1d0 * 0.5f;
     float halfAngleY = m_proj1d4 * 0.5f;
     gpRenderer->SetCurrentViewport(m_viewport);
@@ -139,7 +148,7 @@ void cCamera::GetBackAndAboveParams(float &back, float &above) { back = -7.0f; a
 // says and give it the default view.
 cCamera::cCamera(sInitCamera *init)
     : cObject(3, &init->object, this), cMobilePhysics(this, &CamPhysInit), m_target(0), m_eyePos(init->pos),
-      m_eyeQuat(init->quat), m_viewRect(-1, -1, -1, -1), _unk1c8(0), m_affectsWorld(1), _unk318(1), _unk34c(0)
+      m_eyeQuat(init->quat), m_viewRect(-1, -1, -1, -1), m_viewer(0), m_affectsWorld(1), _unk318(1), _unk34c(0)
 {
     m_fov = 90.0f;
     m_viewDist = 0.1f;

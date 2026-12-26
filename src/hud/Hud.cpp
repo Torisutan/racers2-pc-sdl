@@ -655,7 +655,7 @@ void cHUD::StartHUD(cLegoRacer *racer)
     }
     ownerRacer = racer;
     m_camera = racer->m_camera;
-    SetOverlayCameraType(m_camera->_unk1c8);
+    SetOverlayCameraType(m_camera->m_viewer);
     if (m_arrow)
         m_arrow->ShowInCameraOnly(m_camera);
     m_shownSpeed = 0.0f;

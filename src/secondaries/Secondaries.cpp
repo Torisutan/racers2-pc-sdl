@@ -1759,7 +1759,7 @@ void cSecondaryManager::StartFrontEnd(int world)
         m_cameras3D[i] = new cCamera(&cameraInit);
         m_cameras3D[i]->InitialiseObject();
         m_cameras3D[i]->m_State.SetFlag22(1);
-        m_cameras3D[i]->_unk1c8 = -1;
+        m_cameras3D[i]->m_viewer = -1;
         m_cameras3D[i]->m_active = 0;
         m_cameras3D[i]->_unk318 = 0;
         m_cameras3D[i]->_unk1ac = 128.0f;
