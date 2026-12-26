@@ -288,7 +288,7 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] `cNetworkManager` with this session in place of DirectPlay, on every system: sockets, the list of games, the player list
   with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code are gone. `tools/gametest` has three of them play with real
   packets on one computer
-- [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry), designed from the senders and the states in
+- [x] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry), designed from the senders and the states in
   `NetworkControl.cpp`, with the names of `LR2.MAP`; described in docs/NETWORK.md. In four steps:
   - [x] The lobby (`src/network/NetworkReceiver.cpp`): names, cars, figures and chat of the others, the race chosen by the host. All values from
     outside are checked first. `cNetworkControl` starts and ends the network. Tested by `tools/gametest` with four computers in one program
@@ -301,8 +301,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [x] Afterwards: the end, the next race of a league, the same race again, back to the lobby, where new players can join. Copies that drive by themselves
     (`/autodrive`, `/after`, docs/NETWORK.md) went through all of it: two, three and eight players, a league, battles to the last car, a player who joins later,
     a player and a host who leave. The state is the same up to the last finish. The results now have room for 7 and 8 players
-  - [ ] What else differs between computers and changes the race: the detail (boulders come less often below 5, `cBoulderSpitter`; objects
-    are left out up to 1, `LoadWorld.cpp`). The host's value for the race, without changing the picture
+  - [x] What else differs between computers and changes the race: the detail of the graphics (boulders come less often below 5, `cBoulderSpitter`; objects
+    are left out at 1, `LoadWorld.cpp`). In a network race both are as at the highest detail, for everyone; the picture keeps the own setting. Copies
+    with details from 1 to 10 (`/graphicsdetail`) had the same state on all five tracks and in battles; before, most differed from the first step on
 - [ ] The host starts without a player whose data does not come or is not allowed. Now it would wait for ever
 - [ ] The menu. Not before a race works. Looked at on 2026-12-26 with a changed copy; all pages up to the lobby are there and work. Decided by the
   user: the pages of the original as they are, as close to retail as possible, no change to places or alignment

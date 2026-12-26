@@ -135,6 +135,9 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
 5. The level loads, and everyone says 5 again. A car with a block that is not on the list, or whose last brick is not the only chassis, becomes the first
    car of the game on every computer, because all have the same list and the same cars.
 
+The detail of the graphics changes the race too: fewer boulders below 5, objects missing at 1. A network race has all of them, whatever is set; only the
+picture follows the setting.
+
 The cheats that change the race (Martian, mirror, super speed) are switched off. The options of the host count, at present the catch-up.
 
 Different from the sender of retail: message 16 and the catch-up in 8 are new, and the delay is really calculated (docs/BUGS.md).

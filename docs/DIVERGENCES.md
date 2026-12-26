@@ -60,6 +60,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 
 - The game over the network: retail cannot reach it. What the port does in another way is said in each section of `docs/NETWORK.md`. Besides: the look-back key of a car
   that has finished does not turn the disc weapon around in a network race, because only the own computer knows that key.
+  Boulders and objects of the track are there as at the highest detail, also when a player has set less.
 
 ## Fixed bugs of the original
 
@@ -94,7 +95,7 @@ the terrain's grids (0x004c95b0).
 ## Added
 
 Command line: `/renderer NAME` (`directx8`, `opengl`, or `none`, which draws nothing and opens no window), `/opengles` (OpenGL ES 3 even if there is OpenGL 3.3), `/checkopengl` (prints the version of OpenGL and the errors it reports), `/halfpixel` (OpenGL draws half a pixel off like DirectX, to compare pictures), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
-on every track, for the race and the decoration; changes the race on purpose), `/between N` (N pictures for each physics step, evenly spread between it and the one before, without waiting), `/framerate N` (at most N pictures per second, instead of `FrameRate` in `settings.ini`), `/fast N` (N physics steps for each picture without waiting
+on every track, for the race and the decoration; changes the race on purpose), `/graphicsdetail N` (the detail of the graphics, 1 to 10, without changing what is saved), `/between N` (N pictures for each physics step, evenly spread between it and the one before, without waiting), `/framerate N` (at most N pictures per second, instead of `FrameRate` in `settings.ini`), `/fast N` (N physics steps for each picture without waiting
 for the clock, and with OpenGL not for the screen either, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
 `picture_N.bmp`), `/shown 5,80` (saves the 5th and 80th picture since the start, also of menus, as `shown_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive N` (with `/demo N`: a game with

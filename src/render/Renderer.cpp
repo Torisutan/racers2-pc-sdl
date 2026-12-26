@@ -14,6 +14,8 @@
 //   * a cSimpleList header,
 // then calls its virtual Initialise entry point.
 
+#include "CmdLine.h"
+#include "RaceData.h"
 #include "ObjectAt.h"
 #include "FloatBits.h"
 #include "MemorySystem.h"
@@ -97,7 +99,7 @@ inline void cRenderer::InitialiseTextures()
 
 int cRenderer::InitialiseGeneric()
 {
-    m_detailLevel = 8;
+    m_detailLevel = CmdLine_HasArg("/graphicsdetail") ? CmdLine_GetArgInt("/graphicsdetail") : 8;     // port: the option
     field_4d4 = 8;
     field_4d8 = 3;
     InitialiseTextures();
@@ -757,10 +759,15 @@ int cRenderer::GetZOrder(float depth)
     return FloatToInt(8192.0f - t * t * (1.0f / (8192.0f * 8192.0f * 8192.0f)));
 }
 
+// In a network race it is the highest for everyone, because all computers have to calculate the same race.
+int cRenderer::GetRaceDetailLevel() const { return gpRaceData->m_mode == 2 ? 10 : m_detailLevel; }
+
 // PC 0x004bec30, PAL 0x002f7f00. The two low detail levels use the smallest mips everywhere, the
 // highest ones the full textures.
 void cRenderer::SetOptions(int detailLevel, int option4d4, int option4d8)
 {
+    if (CmdLine_HasArg("/graphicsdetail"))      // port: for tests
+        detailLevel = CmdLine_GetArgInt("/graphicsdetail");
     m_detailLevel = detailLevel;
     field_4d4 = option4d4;
     field_4d8 = option4d8;

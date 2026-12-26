@@ -47,7 +47,7 @@ void cBoulderSpitter::InitialiseObject()
 {
     if (!m_State.flag23) {
         m_model = cModel::Read("game data\\common\\effects\\explosions\\models\\rock2.md2", 1, 0, 0);
-        int n = gpRenderer->m_detailLevel;
+        int n = gpRenderer->GetRaceDetailLevel();
         if (n < 5)
             m_init.m_spawnInterval = m_init.m_spawnInterval * (5.0f / (float)n);
     }
