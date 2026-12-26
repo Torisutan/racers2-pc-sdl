@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <vector>
+#include "NetCipher.h"
 #include "NetConnection.h"
 #include "NetSession.h"
 #include "PlatformNetwork.h"
@@ -784,8 +785,127 @@ static void TestSessionNonsense()
     }
 }
 
+static Bytes FromHex(const char *text)
+{
+    Bytes bytes;
+    for (; text[0] != 0; text += 2) {
+        unsigned int byte = 0;
+        CHECK(sscanf(text, "%2x", &byte) == 1);
+        bytes.push_back((unsigned char)byte);
+    }
+    return bytes;
+}
+
+// The values that the Haskell library "cacophony" published for this handshake; others were compared with them as well.
+static void TestCipherValues()
+{
+    const Bytes prologue = FromHex("4a6f686e2047616c74");
+    const Bytes hostKey = FromHex("4a3acbfdb163dec651dfa3194dece676d437029c62a408b4c5ea9114246e4893");
+    const Bytes hostPublicKey = FromHex("31e0303fd6418d2f8c0e78b91f22e8caed0fbe48656dcf4767e4834f701b8f62");
+    const Bytes guestNewKey = FromHex("893e28b9dc6ca8d611ab664754b8ceb7bac5117349a4439a6b0569da977c464a");
+    const Bytes hostNewKey = FromHex("bbdb4cdbd309f1a1f2e1456967fe288cadd6f712d65dc7b7793d5e63da6b375b");
+    static const struct { const char *content, *sealed; } VALUES[] = {
+        { "4c756477696720766f6e204d69736573",
+          "ca35def5ae56cec33dc2036731ab14896bc4c75dbb07a61f879f8e3afa4c7944f3041e39b0c8ba56008f2d1183fea6ac83564ead0267b0842ec4c521ed1e1407" },
+        { "4d757272617920526f746862617264",
+          "95ebc60d2b1fa672c1f46a8aa265ef51bfe38e7ccb39ec5be34069f1448088432281dcc1835131f305dca14525e15e27d1f32294aa835e40fc18be480c1db9" },
+        { "462e20412e20486179656b", "357e24e9f28ba22080666f7efacc01b2a0a4e358e742aeeff2aaf5" },
+        { "4361726c204d656e676572", "8b23b34ff3169de06a39551e969ca7876cc5122a4acff74bf2ec29" },
+        { "4a65616e2d426170746973746520536179", "5c104779b6f36e59fca73ed94b0ae092eae1d76dd109caf5060aaaedba385d7076" },
+        { "457567656e2042f6686d20766f6e2042617765726b", "34ae0518d0cd3aa641ed372ea94935ceecd87f8c4b422ce21a33d3f6f5493891e3e915d83f" },
+    };
+    unsigned char key[NET_KEY_SIZE], buffer[128];
+    NetPublicKey(key, hostKey.data());
+    CHECK(memcmp(key, hostPublicKey.data(), NET_KEY_SIZE) == 0);
+
+    cNetHandshake guest(true, prologue.data(), (int)prologue.size(), hostPublicKey.data(), guestNewKey.data());
+    cNetHandshake host(false, prologue.data(), (int)prologue.size(), hostKey.data(), hostNewKey.data());
+    cNetCipher sending[2], receiving[2];        // of the guest, of the host
+    int messages = 0;
+    for (const auto &value : VALUES) {
+        const Bytes content = FromHex(value.content), sealed = FromHex(value.sealed);
+        const int size = (int)content.size(), from = messages % 2;
+        if (messages < 2) {
+            cNetHandshake &writer = from == 0 ? guest : host, &reader = from == 0 ? host : guest;
+            CHECK(!reader.Write(buffer, content.data(), size) && !writer.Read(buffer, sealed.data(), (int)sealed.size()) && !writer.IsDone());
+            CHECK(writer.Write(buffer, content.data(), size) && (int)sealed.size() == size + NET_HANDSHAKE_SIZE);
+            CHECK(memcmp(buffer, sealed.data(), sealed.size()) == 0);
+            CHECK(reader.Read(buffer, sealed.data(), (int)sealed.size()) && memcmp(buffer, content.data(), content.size()) == 0);
+        } else {
+            const uint64_t counter = (uint64_t)(messages / 2 - 1);
+            sending[from].Seal(buffer, content.data(), size, 0, 0, counter);
+            CHECK((int)sealed.size() == size + NET_TAG_SIZE && memcmp(buffer, sealed.data(), sealed.size()) == 0);
+            CHECK(receiving[1 - from].Open(buffer, sealed.data(), (int)sealed.size(), 0, 0, counter) && memcmp(buffer, content.data(), content.size()) == 0);
+        }
+        if (++messages != 2)
+            continue;
+        CHECK(guest.IsDone() && host.IsDone());
+        CHECK(memcmp(guest.GetHash(), host.GetHash(), NET_HASH_SIZE) == 0 && memcmp(guest.GetHash(),
+            FromHex("f87aa4eb6416e5b0d2b6e6f0b7bc41f3c5986a5d32d55c08d67cbd412f3ec2fa04d8e358ab95b3bbfab054a140a98eccf4284bb6309b600981d451ecac484932").data(), NET_HASH_SIZE) == 0);
+        guest.GetCiphers(sending[0], receiving[0]);
+        host.GetCiphers(sending[1], receiving[1]);
+    }
+}
+
+// Whatever is changed on the way is noticed.
+static void TestCipherChanges()
+{
+    unsigned char hostKey[NET_KEY_SIZE], publicKey[NET_KEY_SIZE], guestNewKey[NET_KEY_SIZE], hostNewKey[NET_KEY_SIZE];
+    for (int i = 0; i < NET_KEY_SIZE; i++) {
+        hostKey[i] = (unsigned char)(i + 1);
+        guestNewKey[i] = (unsigned char)(i * 3 + 7);
+        hostNewKey[i] = (unsigned char)(200 - i);
+    }
+    NetPublicKey(publicKey, hostKey);
+    const unsigned char prologue[1] = { 3 }, content[5] = { 1, 2, 3, 4, 5 }, open[2] = { 8, 9 };
+    unsigned char first[5 + NET_HANDSHAKE_SIZE], second[5 + NET_HANDSHAKE_SIZE], sealed[5 + NET_TAG_SIZE], taken[5 + NET_HANDSHAKE_SIZE];
+
+    cNetHandshake guest(true, prologue, 1, publicKey, guestNewKey), host(false, prologue, 1, hostKey, hostNewKey);
+    CHECK(guest.Write(first, content, 5) && host.Read(taken, first, sizeof(first)) && host.Write(second, content, 5));
+    CHECK(guest.Read(taken, second, sizeof(second)) && memcmp(taken, content, 5) == 0);
+    for (int i = 0; i < (int)sizeof(first); i++) {
+        first[i] ^= 0x10;
+        second[i] ^= 0x10;
+        cNetHandshake otherHost(false, prologue, 1, hostKey, hostNewKey), otherGuest(true, prologue, 1, publicKey, guestNewKey);
+        CHECK(!otherHost.Read(taken, first, sizeof(first)) && !otherHost.Write(taken, content, 5));
+        CHECK(otherGuest.Write(taken, content, 5) && !otherGuest.Read(taken, second, sizeof(second)) && !otherGuest.IsDone());
+        first[i] ^= 0x10;
+        second[i] ^= 0x10;
+    }
+    for (int size = 0; size < (int)sizeof(first); size++) {
+        cNetHandshake shortened(false, prologue, 1, hostKey, hostNewKey);
+        CHECK(!shortened.Read(taken, first, size));
+    }
+    // Another host, another prologue, and a public key with which every secret is 0.
+    const unsigned char otherPrologue[1] = { 4 }, zeros[NET_KEY_SIZE] = {};
+    cNetHandshake stranger(false, prologue, 1, hostNewKey, hostKey), otherVersion(false, otherPrologue, 1, hostKey, hostNewKey);
+    CHECK(!stranger.Read(taken, first, sizeof(first)) && !otherVersion.Read(taken, first, sizeof(first)));
+    cNetHandshake fooled(true, prologue, 1, zeros, guestNewKey), again(false, prologue, 1, hostKey, hostNewKey);
+    CHECK(!fooled.Write(taken, content, 5));
+    memset(first, 0, NET_KEY_SIZE);
+    CHECK(!again.Read(taken, first, sizeof(first)));
+
+    cNetCipher toHost, toGuest, fromGuest, fromHost;
+    guest.GetCiphers(toHost, fromHost);
+    host.GetCiphers(toGuest, fromGuest);
+    const uint64_t counter = 0x123456789abcull;
+    toHost.Seal(sealed, content, 5, open, 2, counter);
+    CHECK(fromGuest.Open(taken, sealed, sizeof(sealed), open, 2, counter) && memcmp(taken, content, 5) == 0);
+    CHECK(!fromGuest.Open(taken, sealed, sizeof(sealed), open, 2, counter + 1) && !fromGuest.Open(taken, sealed, sizeof(sealed), open, 1, counter));
+    CHECK(!fromHost.Open(taken, sealed, sizeof(sealed), open, 2, counter) && !fromGuest.Open(taken, sealed, NET_TAG_SIZE - 1, open, 2, counter));
+    for (int i = 0; i < (int)sizeof(sealed); i++) {
+        sealed[i] ^= 1;
+        CHECK(!fromGuest.Open(taken, sealed, sizeof(sealed), open, 2, counter));
+        sealed[i] ^= 1;
+    }
+    toGuest.Seal(sealed, content, 0, open, 2, 0);
+    CHECK(fromHost.Open(taken, sealed, NET_TAG_SIZE, open, 2, 0));
+}
+
 int main()
 {
+    TestCipherValues();
+    TestCipherChanges();
     TestSessionFormat();
     TestSession();
     TestSessionStrays();
