@@ -45,7 +45,11 @@ HardwareTransformAndLighting = 1
 NVidia = 0
 VSync = 1
 TripleBuffer = 0
+FrameRate = 0
 ```
+
+`VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
+speed of the game depends on neither.
 
 Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 

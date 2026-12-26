@@ -25,6 +25,15 @@ void PlatformSleep(unsigned int milliseconds)
 }
 
 // Not SDL_AddTimer: that one does not wait for a running call when it is removed, and all its timers share a thread.
+void PlatformSleepUntil(unsigned long long ticks)
+{
+    const unsigned long long frequency = PlatformTicksPerSecond();
+    for (unsigned long long now = PlatformTicks(); now < ticks; now = PlatformTicks()) {
+        const unsigned long long rest = ticks - now;
+        SDL_DelayPrecise(rest / frequency * SDL_NS_PER_SECOND + rest % frequency * SDL_NS_PER_SECOND / frequency + 1);
+    }
+}
+
 struct cPlatformTimer {
     void         (*callback)();
     unsigned int   milliseconds;

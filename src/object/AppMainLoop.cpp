@@ -19,6 +19,9 @@
 #include "Particles.h"
 #include "SubFrame.h"
 #include "Overlay.h"
+#include "CmdLine.h"
+#include "GameControl.h"
+#include "PlatformTime.h"
 
 float gSubFrame;    // port
 #include "StateHash.h"
@@ -48,6 +51,30 @@ float gSubFrame;    // port
 
 static int g_frameStarted = 1;   // 0x005499c0
 
+// port: at most as many pictures per second as "FrameRate" in settings.ini or "/framerate" says; 0 = no limit. It waits before the
+// controls are read for the picture, not after.
+static void WaitForNextPicture()
+{
+    static int isRead, frameRate;
+    if (!isRead) {
+        isRead = 1;
+        if (CmdLine_HasArg("/framerate"))
+            frameRate = CmdLine_GetArgInt("/framerate");
+        else if (!cGameManager::ReadSetting("Rendering", "FrameRate", &frameRate))
+            frameRate = 0;
+        if (CmdLine_HasArg("/fast") || CmdLine_HasArg("/between"))      // these do not go by the clock
+            frameRate = 0;
+    }
+    if (frameRate <= 0)
+        return;
+    static unsigned long long next;
+    PlatformSleepUntil(next);
+    next += PlatformTicksPerSecond() / (unsigned int)frameRate;
+    const unsigned long long now = PlatformTicks();
+    if (next < now)                 // too slow, or the first one: the lost time is not made up for
+        next = now;
+}
+
 // AppMainLoop()  (OG FUN_004a3aa0) -- profile the whole frame, run the fixed-timestep move/update
 // loop, then sound + pause + render, and clear the frame-start flag.
 void AppMainLoop()
@@ -55,6 +82,7 @@ void AppMainLoop()
     sTimeBarHandle *hTotal = TimeBar_Start(String24("Total Time"));
     if (cApplication::GetApp()->DoNotProcessAppMainLoop())
         return;
+    WaitForNextPicture();       // port
 
     cObjectList *list = cObjectList::GetpObjList();
     float delta = cAtomPhysics::PhysicsDeltaTime;
