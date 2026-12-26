@@ -1,6 +1,6 @@
 # Games over the internet
 
-A plan of 2026-12-26. Of it there is the server that introduces the players (`tools/server`, packets in docs/NETWORK.md), and the game can use it from the
+A plan of 2026-12-26. Of it there is the server that introduces the players and relays (`tools/server`, packets in docs/NETWORK.md), and the game can use it from the
 command line: the host with `/server NAME /codefile FILE`, which writes the code of the game into the file, the guest with `/server NAME /code CODE`. The local network and `/address` work already, see docs/NETWORK.md.
 
 The goal: a player opens a game, friends join it, and nobody sets up a router. On every system, encrypted, without running costs if possible.
@@ -22,7 +22,8 @@ at the same time, both routers take it as an answer ("hole punching"). They only
 
 These are the standards, not what each router does. That has to be tried with real connections. So far tried with two Linux computers as routers (network namespaces, nftables):
 through two firewalls with IPv6 and through two routers with NAT and IPv4 the guest is in the race after less than 2 seconds. If one of the two routers uses another port for each destination
-and the other one lets in only what comes from the port it knows, they do not find each other, as expected. That is what the relay is for.
+and the other one lets in only what comes from the port it knows, they do not find each other, as expected. Then the relay takes over, and the guest is in the race
+after less than 6 seconds, also in a race of eight with seven relayed guests.
 
 ## The ways compared
 
@@ -31,7 +32,7 @@ and the other one lets in only what comes from the port it knows, they do not fi
 | The host opens a port in the router (works now, `/address`) | everybody who has the same kind of address as the host; not to a host with a shared IPv4 address | none | none |
 | The game asks the router to open the port (UPnP, PCP) | the same, if the router allows it. Many have it switched off | none | a library and its upkeep for each system, for something that hole punching mostly makes unnecessary |
 | **A server that introduces the players** | everybody with IPv6 among each other; with IPv4 all but those behind the routers named above | none on a Raspberry Pi | a small program and a few packets in the game |
-| A relay beside it, which passes on all packets | with IPv6 everybody | none on a Raspberry Pi, but it uses the upload at home | little, once there is the server |
+| A relay beside it, which passes on all packets | with IPv6 everybody | none on a Raspberry Pi, but it uses the upload at home: 18 kilobytes per second for each relayed guest in a race of eight | little, once there is the server |
 | A rented server with IPv4 and IPv6 for both | everybody | about 8 US dollars a month before tax (smallest one at Hetzner, November 2026) | the same program |
 | Steam | everybody who has Steam, no consoles | none | see docs/ROADMAP.md; ends crossplay if it is the only way |
 

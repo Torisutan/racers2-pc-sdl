@@ -17,7 +17,7 @@
 
 static int failed;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failed = 1; } } while (0)
-static_assert(NET_PACKET_SIZE == PLATFORM_PACKET_SIZE, "the connection fills the packets of the platform layer");
+static_assert(NET_PACKET_SIZE + NET_PACKET_HEADER == PLATFORM_PACKET_SIZE, "a relayed packet of the connection fills one of the platform layer");
 
 typedef std::vector<unsigned char> Bytes;
 
@@ -1112,7 +1112,7 @@ struct cServer final : cNetServerUser {
         static const unsigned char secret[NET_KEY_SIZE] = { 1, 2, 3 };
         return secret;
     }
-    cServer() : now(0xffffff00u), server(new cNetServer(*this, Secret(), now)) {}
+    explicit cServer(unsigned int relaySpeed = 1000) : now(0xffffff00u), server(new cNetServer(*this, Secret(), relaySpeed, now)) {}
     void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override { sent.push_back({ to, Bytes(packet, packet + size) }); }
     void Wait(unsigned int milliseconds)
     {
@@ -1300,7 +1300,7 @@ static void TestServer()
             Bytes packet = cHand::Header(kind, guestNumber) + Bytes(130);
             packet.resize(size);
             server.now += 100;
-            const bool isQuestion = size >= 8 && kind == 11 && size == 66;
+            const bool isQuestion = (kind == 11 || kind == 16) && size == 66;
             CHECK(server.Give(away, packet).size() == (isQuestion ? 1u : 0u));
         }
     }
@@ -1387,10 +1387,11 @@ struct cInternet final : cNetServerUser {
     std::vector<cHome *> homes;
     std::unique_ptr<cNetServer> server;
     bool hasServer;
+    const unsigned int relaySpeed;
     const sPlatformAddress places[2];       // of the server
 
-    cInternet(unsigned int seed, const sNetworkQuality &quality_)
-        : dice(seed), quality(quality_), time(0xffff0000u), hasServer(true),
+    cInternet(unsigned int seed, const sNetworkQuality &quality_, unsigned int relaySpeed_ = 1000)
+        : dice(seed), quality(quality_), time(0xffff0000u), hasServer(true), relaySpeed(relaySpeed_),
           places{ { { 0, 0, 0xffff, 0x01010101 }, 0, 2310 }, { { 0x20010db8, 0, 0, 1 }, 0, 2310 } }
     {
         StartServer();
@@ -1399,7 +1400,7 @@ struct cInternet final : cNetServerUser {
     {
         unsigned char secret[NET_KEY_SIZE];
         dice.Fill(secret, NET_KEY_SIZE);
-        server.reset(new cNetServer(*this, secret, time));
+        server.reset(new cNetServer(*this, secret, relaySpeed, time));
     }
     void Fly(const sPlatformAddress &from, const sPlatformAddress &to, const unsigned char *packet, int size)
     {
@@ -1426,13 +1427,19 @@ struct cInternet final : cNetServerUser {
                 to.port = home->address.port;
                 if (!(to == home->address) || !home->LetsIn(packet.from, packet.to.port))
                     continue;
-                if (!home->introduction.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time))
+                sPlatformAddress from = packet.from;
+                int size = (int)packet.packet.size();
+                if (const unsigned char *const inner = home->introduction.TakeRelayed(from, packet.packet.data(), size))
+                    home->session.TakePacket(from, inner, size, time);
+                else if (!home->introduction.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time))
                     home->session.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time);
             }
         }
         server->Update(time);
         for (cHome *home : homes) {
             home->session.Update(time);
+            if (home->session.GetGameCount() > 0)
+                home->introduction.SetReached();
             home->introduction.Update(time);
         }
     }
@@ -1455,6 +1462,10 @@ cHome::cHome(cInternet &internet_, const sPlatformAddress &address_, eRouter rou
 void cHome::GetRandomBytes(unsigned char *bytes, int size) { internet.dice.Fill(bytes, size); }
 void cHome::SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size)
 {
+    if (cNetIntroduction::IsRelayed(to)) {
+        introduction.SendRelayed(to, packet, size);
+        return;
+    }
     size_t i = 0;
     while (i < ways.size() && !(ways[i].to == to))
         i++;
@@ -1478,46 +1489,57 @@ static const sPlatformAddress HOME4 = { { 0, 0, 0xffff, 0x02020202 }, 0, 2302 },
 static const sPlatformAddress HOME6 = { { 0x20010db8, 2, 0, 2 }, 0, 2302 }, AWAY6 = { { 0x20010db8, 3, 0, 3 }, 0, 51000 };
 
 // Finds each other through the server and plays. Milliseconds until the guest is in the game, or -1.
-static int Introduce(unsigned int seed, const sNetworkQuality &quality, bool isIPv4, eRouter hostRouter, eRouter guestRouter, int most)
+static int Introduce(unsigned int seed, const sNetworkQuality &quality, bool isHostIPv4, bool isGuestIPv4, eRouter hostRouter, eRouter guestRouter, int most, bool *isRelayed = 0,
+                     unsigned int relaySpeed = 1000)
 {
-    cInternet internet(seed, quality);
-    const std::unique_ptr<cHome> host(new cHome(internet, isIPv4 ? HOME4 : HOME6, hostRouter)), guest(new cHome(internet, isIPv4 ? AWAY4 : AWAY6, guestRouter));
+    cInternet internet(seed, quality, relaySpeed);
+    const std::unique_ptr<cHome> host(new cHome(internet, isHostIPv4 ? HOME4 : HOME6, hostRouter)), guest(new cHome(internet, isGuestIPv4 ? AWAY4 : AWAY6, guestRouter));
     host->session.Host("Far away", 8);
-    host->introduction.StartHosting(internet.places, 2, host->session.GetSecretKey(), internet.time);
+    host->introduction.StartHosting(internet.places + (isHostIPv4 ? 0 : 1), 1, host->session.GetSecretKey(), internet.time);
     CHECK(internet.StepUntil(20000, [&] { return host->introduction.GetState() == NET_INTRODUCTION_DONE; }) >= 0);
     guest->session.StartSearch(internet.time);
-    guest->introduction.StartAsking(internet.places, 2, CodeOf(*host).data(), internet.time);
+    guest->introduction.StartAsking(internet.places + (isGuestIPv4 ? 0 : 1), 1, CodeOf(*host).data(), internet.time);
     const int found = internet.StepUntil(most, [&] { return guest->session.GetGameCount() > 0; });
     if (found < 0)
         return -1;
     const sNetGame game = guest->session.GetGame(0);
     CHECK(memcmp(game.key, guest->introduction.GetHostKey(), NET_KEY_SIZE) == 0);
+    if (isRelayed)
+        *isRelayed = cNetIntroduction::IsRelayed(game.address);
     guest->session.Join(game, internet.time);
+    guest->introduction.Stop();         // as the game does; what is relayed goes on
     const int joined = internet.StepUntil(10000, [&] { return guest->session.GetState() == NET_SESSION_JOINED; });
-    internet.StepUntil(30000, [] { return false; });        // the server is not needed any more, and nobody is lost
+    internet.StepUntil(90000, [] { return false; });        // longer than the server remembers a relay that nobody uses, and nobody is lost
     CHECK(joined < 0 || (guest->session.GetState() == NET_SESSION_JOINED && host->session.GetPlayerCount() == 2));
     return joined < 0 ? -1 : found + joined;
 }
 
 static void TestIntroduction()
 {
-    // Each kind of router with each other. Those that only let in known ports do not get along with those that use another port each time.
+    // Each kind of router with each other. Those that only let in known ports do not get along with those that use another port each time, and need the relay.
     const eRouter routers[] = { ROUTER_OPEN, ROUTER_ADDRESS, ROUTER_PORT, ROUTER_OTHER_PORTS };
     for (bool isIPv4 : { true, false }) {
         printf(isIPv4 ? "introduced over IPv4:" : "introduced over IPv6:");
         for (eRouter host : routers) {
             for (eRouter guest : routers) {
-                const int time = Introduce(81, { 0, 0, 20, 60 }, isIPv4, host, guest, 30000);
+                bool isRelayed = false;
+                const int time = Introduce(81, { 0, 0, 20, 60 }, isIPv4, isIPv4, host, guest, 30000, &isRelayed);
                 const bool isHopeless = (host == ROUTER_OTHER_PORTS && guest >= ROUTER_PORT) || (guest == ROUTER_OTHER_PORTS && host >= ROUTER_PORT);
-                CHECK(isHopeless ? time < 0 : time >= 0 && time < 4000);
+                CHECK(isHopeless == isRelayed && time >= 0 && time < (isHopeless ? 7000 : 4000));
                 printf(" %d", time);
             }
         }
         printf("\n");
     }
+    for (bool isIPv4 : { true, false }) {
+        bool isRelayed = false;
+        const int time = Introduce(84, { 0, 0, 20, 60 }, isIPv4, !isIPv4, ROUTER_OTHER_PORTS, ROUTER_PORT, 30000, &isRelayed);
+        CHECK(isRelayed && time >= 0 && time < 3000);
+        CHECK(Introduce(84, { 0, 0, 20, 60 }, isIPv4, !isIPv4, ROUTER_OPEN, ROUTER_OPEN, 30000, 0, 0) < 0);        // a server without relays
+    }
     int longest = 0;
     for (unsigned int seed = 1; seed <= 100; seed++) {
-        const int time = Introduce(seed, { 20, 10, 10, 200 }, seed % 2 == 0, ROUTER_PORT, ROUTER_PORT, 60000);
+        const int time = Introduce(seed, { 20, 10, 10, 200 }, seed % 2 == 0, seed % 2 == 0, ROUTER_PORT, seed % 4 < 2 ? ROUTER_PORT : ROUTER_OTHER_PORTS, 60000);
         CHECK(time >= 0);
         longest = time > longest ? time : longest;
     }
@@ -1530,7 +1552,7 @@ static void TestIntroduction()
     const Bytes code = CodeOf(*host);
     CHECK(State(*guest) == NET_INTRODUCTION_NONE);
 
-    // The guest asks before the host is there, and one who has only IPv6 cannot get to it.
+    // The guest asks before the host is there, and one who has only IPv6 gets to it only through the server.
     guest->introduction.StartAsking(internet.places, 2, code.data(), internet.time);
     guest->session.StartSearch(internet.time);
     newGuest->introduction.StartAsking(internet.places + 1, 1, code.data(), internet.time);
@@ -1540,6 +1562,9 @@ static void TestIntroduction()
     CHECK(internet.StepUntil(6000, [&] { return guest->session.GetGameCount() == 1; }) >= 0);
     CHECK(internet.StepUntil(6000, [&] { return State(*newGuest) == NET_INTRODUCTION_OTHER_NETWORK; }) >= 0);
     CHECK(State(*guest) == NET_INTRODUCTION_DONE && newGuest->session.GetGameCount() == 0);
+    sPlatformAddress relayed[cNetIntroduction::MOST_ADDRESSES];
+    CHECK(internet.StepUntil(1000, [&] { return newGuest->introduction.GetAddresses(relayed) == 1; }) >= 0 && cNetIntroduction::IsRelayed(relayed[0]));
+    CHECK(guest->introduction.GetAddresses(relayed) == 1 && !cNetIntroduction::IsRelayed(relayed[0]) && internet.server->GetRelayCount() == 1);
 
     // The server starts again and knows nobody; soon it does. Then it is gone for good, and both notice.
     internet.StartServer();
@@ -1619,14 +1644,117 @@ static void TestIntroduction()
     for (int i = 0; i < 20000; i++) {
         cHome &home = i % 2 ? *host : *guest;
         const Bytes &its = i % 2 ? hostNumber : number;
-        Bytes packet = cHand::Header(7 + dice.Below(9), its) + Bytes((size_t)dice.Below(80));
+        Bytes packet = cHand::Header(7 + dice.Below(12), its) + Bytes((size_t)dice.Below(80));
         for (size_t j = 8; j < packet.size(); j++)
             packet[j] = (unsigned char)dice.Next();
         home.introduction.TakePacket(dice.Below(8) ? internet.places[0] : HOME4, packet.data(), (int)packet.size(), internet.time);
+        sPlatformAddress from = internet.places[0];
+        int size = (int)packet.size();
+        sPlatformAddress wrong = HOME4;
+        CHECK(home.introduction.TakeRelayed(wrong, packet.data(), size) == 0 && wrong == HOME4);
+        const unsigned char *const inner = home.introduction.TakeRelayed(from, packet.data(), size);
+        CHECK(inner == 0 ? size == (int)packet.size() : inner == packet.data() + 8 && size == (int)packet.size() - 8);
         home.introduction.Update(internet.time += 10);
         CHECK(internet.flying.size() < 100);
         internet.flying.clear();
     }
+}
+
+// The relay by itself: who may use it, how much, and how long.
+static void TestRelay()
+{
+    const sPlatformAddress home = { { 0x20010db8, 1, 2, 3 }, 0, 2302 }, moved = { { 0x20010db8, 1, 2, 3 }, 0, 999 }, away = { { 0, 0, 0xffff, 0xc0000207 }, 0, 40000 };
+    const sPlatformAddress stranger = { { 0x20010db8, 7, 2, 3 }, 0, 2302 };
+    const Bytes hostNumber = { 9, 8, 7, 6 }, guestNumber = { 1, 2, 3, 4 };
+    cDice dice(75);
+    cServer server;
+    const cHostKey key(dice), other(dice);
+    CHECK(SignIn(server, key, home, hostNumber, dice) == 0);
+    const auto AskRelay = [&](cServer &at, const sPlatformAddress &from, const cHostKey &host) {
+        Bytes ask = AskPacket(host.Code(), guestNumber, GetCookie(at, host.Code(), from, guestNumber));
+        ask[3] = 16;
+        const Bytes answer = at.Ask(from, ask);
+        CHECK(answer.size() == 13 && Bytes(answer.begin(), answer.begin() + 8) == cHand::Header(17, guestNumber));
+        return Bytes(answer.begin() + 8, answer.end());
+    };
+    // Only with a cookie, only to a host that is there, and the same one for who asks again.
+    Bytes withoutCookie = AskPacket(key.Code(), guestNumber, Bytes(16));
+    withoutCookie[3] = 16;
+    CHECK(server.Ask(away, withoutCookie)[3] == 12 && server.server->GetRelayCount() == 0);
+    CHECK(AskRelay(server, away, other) == Bytes({ 1, 0, 0, 0, 0 }));
+    const Bytes relay = AskRelay(server, away, key), number(relay.begin() + 1, relay.end());
+    CHECK(relay[0] == 0 && AskRelay(server, away, key) == relay && server.server->GetRelayCount() == 1);
+
+    // What one of the two sends goes to the other one as it is; what somebody else sends goes nowhere.
+    const Bytes content = cHand::Header(0, { 4, 3, 2, 1 }) + Bytes({ 1, 2, 3 }), packet = cHand::Header(18, number) + content;
+    const auto Arrives = [&](const sPlatformAddress &from, const Bytes &what, const sPlatformAddress &to) {
+        const std::vector<cServer::sSent> sent = server.Give(from, what);
+        CHECK(sent.size() <= 1);
+        return sent.size() == 1 && sent[0].to == to && sent[0].packet == what;
+    };
+    const auto IsLost = [&](const sPlatformAddress &from, const Bytes &what) { return server.Give(from, what).empty(); };
+    CHECK(Arrives(away, packet, home) && Arrives(home, packet, away));
+    CHECK(IsLost(stranger, packet) && IsLost(moved, packet) && IsLost(away, cHand::Header(18, guestNumber) + content));
+    CHECK(IsLost(away, cHand::Header(18, number)) && IsLost(away, cHand::Header(18, number) + Bytes(20)));
+    const Bytes largest = packet + Bytes((size_t)PLATFORM_PACKET_SIZE - packet.size());
+    CHECK(Arrives(away, largest, home) && IsLost(away, largest + Bytes(1)));
+
+    // The router of the host gives it another port: the relay goes along.
+    CHECK(SignIn(server, key, moved, hostNumber, dice) == 0);
+    CHECK(Arrives(away, packet, moved) && Arrives(moved, packet, away) && IsLost(home, packet));
+
+    // It stays as long as the guest sends something, not the host.
+    for (int i = 0; i < 6; i++) {
+        server.Wait(20000);
+        CHECK(Arrives(away, packet, moved));
+    }
+    server.Wait(20000);
+    CHECK(Arrives(moved, packet, away));
+    server.Wait(11000);
+    CHECK(server.server->GetRelayCount() == 0 && IsLost(away, packet) && IsLost(moved, packet));
+
+    // 100 kilobytes per second for each guest, and no more than 100 at once.
+    CHECK(SignIn(server, key, home, hostNumber, dice) == 0);
+    const auto Flood = [&](cServer &at, const sPlatformAddress &from, const Bytes &with) {
+        int bytes = 0;
+        for (int i = 0; i < 1000; i++)
+            bytes += at.Give(from, with).empty() ? 0 : (int)with.size();
+        return bytes;
+    };
+    const auto Filled = [&](const Bytes &its) { return cHand::Header(18, Bytes(its.begin() + 1, its.end())) + content + Bytes(981); };       // 1000 bytes
+    const Bytes again = AskRelay(server, away, key);
+    CHECK(again[0] == 0 && again != relay);
+    CHECK(Flood(server, away, Filled(again)) == 100000);
+    server.now += 100;
+    CHECK(Flood(server, home, Filled(again)) == 10000);
+    server.now += 5000;
+    CHECK(Flood(server, away, Filled(again)) == 100000);
+
+    // All together have a limit as well; and one house has only so many.
+    cServer small(150);
+    CHECK(SignIn(small, key, home, hostNumber, dice) == 0);
+    small.now += 1000;
+    const auto Neighbour = [](unsigned int house, unsigned int computer) { return sPlatformAddress{ { 0x20010db8, house, computer, 1 }, 0, 2302 }; };
+    const Bytes first = AskRelay(small, Neighbour(60, 1), key), second = AskRelay(small, Neighbour(61, 1), key);
+    CHECK(Flood(small, Neighbour(60, 1), Filled(first)) + Flood(small, Neighbour(61, 1), Filled(second)) == 150000);
+    for (unsigned int i = 2; i <= 17; i++) {
+        small.now += 1000;
+        CHECK(AskRelay(small, Neighbour(60, i), key)[0] == (i <= 16 ? 0 : 3));
+    }
+    CHECK(AskRelay(small, Neighbour(62, 1), key)[0] == 0 && small.server->GetRelayCount() == 18);
+
+    // No room at all, and a server that does without.
+    small.now += 1000;
+    CHECK(SignIn(small, key, home, hostNumber, dice) == 0);
+    std::vector<Bytes> numbers;
+    for (unsigned int i = 0; i < (unsigned int)cNetServer::MOST_RELAYS + 1 - 18; i++) {
+        const Bytes one = AskRelay(small, Neighbour(100 + i, 1), key);
+        CHECK(one[0] == (i < (unsigned int)cNetServer::MOST_RELAYS - 18 ? 0 : 3));
+        CHECK(one[0] != 0 || std::find(numbers.begin(), numbers.end(), one) == numbers.end());
+        numbers.push_back(one);
+    }
+    cServer without(0);
+    CHECK(SignIn(without, key, home, hostNumber, dice) == 0 && AskRelay(without, away, key)[0] == 3);
 }
 
 // More hosts than there is room for.
@@ -1776,6 +1904,7 @@ int main()
     TestServer();
     TestFullServer();
     TestCodeText();
+    TestRelay();
     TestIntroduction();
     TestLimits();
     TestEnd();

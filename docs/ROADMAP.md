@@ -91,6 +91,8 @@ from them. DirectInput is gone.
     (proposed, friends enter it once) or get a new one for each game?
   - Players with IPv4 only: may Cloudflare pass on their requests to the server at home, and may the game ask a public STUN server for its own address?
   - Which domain name may appear in the public repository
+  - May the server run on the Raspberry Pi all the time? The router then has to let UDP port 2310 through to it over IPv6. And somebody with another
+    internet connection (IPv6) has to join a game once
 - Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
@@ -388,7 +390,9 @@ Steps, each small enough for one branch. The local network has to work properly 
     the server on the Raspberry Pi, a host on Windows and a guest on Arch Linux. From the command line only, see docs/INTERNET.md
     - Found with it: a computer with several IPv4 addresses did not always answer from the one that was asked, as with IPv6 before. And joining a game closed the socket of the search,
       for which the routers were open
-  - [ ] The relay in the server, for those who do not get through
+  - [x] The relay in the server, for those who do not get through: the same port, the server cannot read what it passes on, and it has limits for one guest and
+    for all together. Tested with the two routers that do not get along, with two and with eight players
+    - If the server stops during a race, the relayed guests are lost; the others do not notice
   - [ ] The server on the Raspberry Pi, tried from a connection outside. Needs the domain and somebody outside, so partly waits for the user
   - [ ] Players with IPv4 only: the server through a provider with IPv4, and the own address from a STUN server. Waits for the user
 - [ ] Steam: see "Waiting for the user"
