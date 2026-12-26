@@ -112,6 +112,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 
 ## Open
 
+- **The force feedback vibrates ten times slower than asked for** (0x004ed030, 0x004ed250): the length of one vibration is taken times 10000 instead of
+  1000 on the way from milliseconds to microseconds. The special attack asks for 100 Hz and gets 10 Hz, the shaking of the camera 80 Hz and gets 8 Hz.
+  Kept, as the wheel is meant to feel as it did. In the same place the upper limit of a push to the side looks at the wrong axis (0x004ec820)
 - **The clock of the pause, the cheats and the loading screen jumps back by 72 minutes** once 35 min 47 s have passed since the timer
   was last reset: `GetCurrentTimeInSeconds` (0x00434150) counts microseconds in 32 bits with a sign. If that moment falls into a pause
   or a loading screen, the menu gets a negative time step or the loading picture stands still. Found by reading, not seen in the game.

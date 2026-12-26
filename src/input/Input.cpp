@@ -67,21 +67,49 @@ private:
     unsigned int start;
 };
 
-// As cGameController of the original. Its force feedback becomes the two motors of a gamepad: pushes, jolts and
-// the shaking of the camera go to the strong one, the vibration of the special attack (100 Hz) to the light one. Spring and friction
+// One force of a wheel. The game asks for it from the main thread, the input thread hands it to the device, which may take a while.
+struct cForceRequest {
+    cForceRequest() : request(NOTHING), x(0.0f), y(0.0f), frequency(0.0f), seconds(0.0f) {}
+    void Start(float newX, float newY, float newFrequency, float newSeconds)
+    {
+        x = newX;
+        y = newY;
+        frequency = newFrequency;
+        seconds = newSeconds;
+        request = START;                // last: the input thread takes the numbers after it
+    }
+    void Stop() { request = STOP; }
+    void Send(int index, ePlatformForce kind)
+    {
+        const int wanted = request.exchange(NOTHING);
+        if (wanted == NOTHING)
+            return;
+        const sPlatformForce force = { wanted == START, x, y, frequency, seconds };
+        PlatformSetForce(index, kind, force);
+    }
+
+private:
+    enum { NOTHING, START, STOP };
+    std::atomic<int>   request;
+    std::atomic<float> x, y, frequency, seconds;
+};
+
+// As cGameController of the original. In a gamepad its force feedback becomes the two motors: pushes, jolts and
+// the shaking of the camera go to the strong one, the vibration of the special attack to the light one. Spring and friction
 // only make sense in a wheel.
 struct cControllerDevice : cInputDevice {
     std::atomic<int>          connected;
     std::atomic<int>          axisCount;
     std::atomic<unsigned int> buttons;
     std::atomic<float>        axes[PLATFORM_CONTROLLER_AXES];
-    std::atomic<int>          canRumble, feedbackOn;
+    std::atomic<int>          canRumble, hasForces, feedbackOn;
+    cForceRequest             forces[PLATFORM_FORCES];
     std::atomic<float>        push, vibration;
     cTimedEffect              jolt, shake;
     bool                      rumbling;     // only for the input thread
 
     cControllerDevice()
-        : connected(0), axisCount(0), buttons(0), axes(), canRumble(0), feedbackOn(0), push(0.0f), vibration(0.0f), rumbling(false)
+        : connected(0), axisCount(0), buttons(0), axes(), canRumble(0), hasForces(0), feedbackOn(0), push(0.0f), vibration(0.0f), rumbling(false)
     {
         type = CONTROLLER;
     }
@@ -94,10 +122,14 @@ struct cControllerDevice : cInputDevice {
         axisCount = state.axisCount;
         buttons = state.buttons;
         canRumble = state.canRumble;
+        hasForces = state.hasForces;
         connected = state.connected;
         if (!connected)
             RemoveAllForces();
-        Rumble(index);
+        for (int i = 0; i < PLATFORM_FORCES; i++)
+            forces[i].Send(index, (ePlatformForce)i);
+        if (!hasForces)
+            Rumble(index);
         return 1;
     }
     void Rumble(int index)
@@ -116,43 +148,81 @@ struct cControllerDevice : cInputDevice {
     int GetAxesNum() const override { return axisCount; }
     int IsDeviceConnected() const override { return connected; }
 
-    int IsAForceFeedbackDevice() const override { return canRumble; }
+    int IsAForceFeedbackDevice() const override { return canRumble || hasForces; }
     void SwitchForceFeedBack(int on) override
     {
         feedbackOn = on != 0;
         if (on == 0)
             RemoveAllForces();
     }
-    void ApplyConstantForce(unsigned int /*dir*/, float strength) override
+    void ApplyConstantForce(unsigned int dir, float strength) override
+    {
+        if (!feedbackOn || dir > 1)
+            return;
+        push = strength < 0.0f ? -strength : strength;
+        forces[FORCE_PUSH].Start(dir == 0 ? strength : 0.0f, dir == 0 ? 0.0f : strength, 0.0f, 0.0f);
+    }
+    void ApplySpring(float strength) override
     {
         if (feedbackOn)
-            push = strength < 0.0f ? -strength : strength;
+            forces[FORCE_SPRING].Start(strength, 0.0f, 0.0f, 0.0f);
+    }
+    void ApplyFriction(float strength) override
+    {
+        if (feedbackOn)
+            forces[FORCE_FRICTION].Start(strength, 0.0f, 0.0f, 0.0f);
     }
     void ApplyJolt(float strength) override
     {
-        if (feedbackOn)
-            jolt.Start(strength, 0.1f);
+        if (!feedbackOn)
+            return;
+        jolt.Start(strength, 0.1f);
+        forces[FORCE_JOLT].Start(strength, strength, 0.0f, 0.1f);
     }
-    void ApplySinePeriodic(float /*frequency*/, float strength) override
+    void ApplySinePeriodic(float frequency, float strength) override
     {
-        if (feedbackOn)
-            vibration = strength;
+        if (!feedbackOn)
+            return;
+        vibration = strength;
+        forces[FORCE_VIBRATION].Start(strength, 0.0f, frequency, 0.0f);
     }
-    void ApplyRumble(float /*frequency*/, float strength, float seconds) override
+    void ApplyRumble(float frequency, float strength, float seconds) override
     {
-        if (feedbackOn)
-            shake.Start(strength, seconds);
+        if (!feedbackOn)
+            return;
+        shake.Start(strength, seconds);
+        forces[FORCE_SHAKE].Start(strength, 0.0f, frequency, seconds);
     }
-    void RemoveConstantForce() override { push = 0.0f; }
-    void RemoveSinePeriodic() override { vibration = 0.0f; }
-    void RemoveJolt() override { jolt.Stop(); }
-    void RemoveRumble() override { shake.Stop(); }
+    void RemoveConstantForce() override
+    {
+        push = 0.0f;
+        forces[FORCE_PUSH].Stop();
+    }
+    void RemoveSpring() override { forces[FORCE_SPRING].Stop(); }
+    void RemoveFriction() override { forces[FORCE_FRICTION].Stop(); }
+    void RemoveSinePeriodic() override
+    {
+        vibration = 0.0f;
+        forces[FORCE_VIBRATION].Stop();
+    }
+    void RemoveJolt() override
+    {
+        jolt.Stop();
+        forces[FORCE_JOLT].Stop();
+    }
+    void RemoveRumble() override
+    {
+        shake.Stop();
+        forces[FORCE_SHAKE].Stop();
+    }
     void RemoveAllForces() override
     {
         push = 0.0f;
         vibration = 0.0f;
         jolt.Stop();
         shake.Stop();
+        for (cForceRequest &force : forces)
+            force.Stop();
     }
 };
 

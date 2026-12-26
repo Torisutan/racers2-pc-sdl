@@ -199,6 +199,7 @@ set(LR2_SOURCES
     src/network/NetSession.cpp
     src/network/NetCipher.cpp
     src/platform/sdl/File.cpp
+    src/platform/sdl/Force.cpp
     src/platform/sdl/Input.cpp
     src/platform/sdl/Sound.cpp
     src/platform/sdl/Thread.cpp
