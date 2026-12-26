@@ -12,7 +12,7 @@
 | 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | done but for a race on the Raspberry Pi (see below) |
 | 9. Better picture: widescreen, high frame rates | done (see below) |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
-| 11. More bug fixes and options | |
+| 11. More bug fixes and options, speed | |
 | 12. Vulkan | |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
 
@@ -241,6 +241,18 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
   called). Needs a mouse device for `cInputManager`
 
+## Speed (step 11)
+
+The state of every race stays the same bit for bit. Nothing is changed before it is measured.
+
+- [ ] Measure where the time goes: game logic, drawing, sound and loading, each on its own, on a PC and on the Raspberry Pi 4. A switch of the
+  game that writes the times down, and the figures in the documentation, so that later changes can be compared
+- [ ] Game logic: what takes the longest according to the measurement. The Wii and the PSP are far slower than a Raspberry Pi 4
+- [ ] Drawing: fewer changes of state and fewer calls for each picture, in the OpenGL renderer first. For the number of pixels see "Faster at large
+  sizes" under step 8
+- [ ] Loading a race
+- [ ] Memory: how much the game needs at most, and what for. The Wii has 88 MB in all, the first PSP 32 MB
+
 ## Multiplayer (step 10)
 
 - DirectPlay is replaced by own network code behind a header of its own, like the rest of the platform layer.
@@ -271,7 +283,9 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] The messages of the game in a fixed byte order (`include/NetMessages.h`, described in `docs/NETWORK.md`). The game sends its structures as they are in memory; between a
   PC and a big-endian system (Wii) that fails. Tested against fixed bytes, so that every system proves it writes and reads the same
 - [ ] Joining compares the version of the protocol and the race data, with a message that says what differs
-- [ ] `cNetworkManager` with these connections in place of DirectPlay, on every system: opening, finding and joining a game, the player list
+- [x] A game over the network (`include/NetSession.h`): opening, finding, joining, leaving, who is in it, messages between the players.
+  Tested by `tools/nettest` with calculated computers, up to eight players in a bad network
+- [ ] `cNetworkManager` with this session in place of DirectPlay, on every system: sockets, the list of games, the player list
   with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code go
 - [ ] Checking what the messages of others say before it is used: numbers of parts, bricks, players, laps and tracks are indices into tables
 - [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry): names, cars, figures and chat of the
@@ -284,6 +298,10 @@ Steps, each small enough for one branch. The local network has to work properly 
   structures (`sBroadcastNameMsg`, `sBroadcastCarMsg`, `sBroadcastMinifigMsg`, `sStartRaceMessage`) are the same packets and take these names
 - [ ] The menu: "2 Player" opens page 3 (Splitscreen / Network), the check for two controllers moves to "Splitscreen", and "Network" is
   enabled once the network has started. Not before a race works
+- [ ] Computer drivers in a network race, up to 8 cars together with the players. Retail starts one with the players only and uses them just to
+  take over the car of somebody who has gone. Every computer calculates them itself, so nothing of them is sent in each step; the start of the race
+  has to say how many there are, their cars and figures, and the difficulty and catch-up of the host. To be checked: nothing they do may depend
+  on who the player at this computer is (`m_racerControl` 1 against 3). After a race between players works
 - [ ] A race between two copies of the game on one computer, without a window in front: both state hashes have to be the same. Then
   crossplay: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi)
 - [ ] A race while packets get lost and come late, and one in which a player disappears
@@ -305,3 +323,7 @@ Steps, each small enough for one branch. The local network has to work properly 
     Address in `settings.ini`. The relay only passes on encrypted packets and cannot read them
   - The server at home will only be reachable over IPv6. To be found out: how players without IPv6 get to it. A rented server is the last resort
 - [ ] Steam: see "Waiting for the user"
+- [ ] More than 8 cars, players and computer drivers together. Only after everything else of multiplayer works; races with up to 8 stay as they are.
+  8 is built into `sRaceData` (racers and their records), `cGameManager` (controllers, records), `cNetworkControl::m_players`, the start message,
+  `RacePositions`, `cBattleManager`, the AI's targets and profiles, and some weapons. First find out: how many starting places the tracks have, what
+  the display and the map can show, and what a car costs on the Raspberry Pi. The checked class sizes and the start message change with it

@@ -13,13 +13,21 @@ const int NET_QUEUE = 64;               // parts that may wait for being sent or
 
 const int NET_PACKET_HEADER = 8;        // the same for all packets of the port, see WriteNetHeader
 const unsigned char NET_PROTOCOL = 1;   // goes up with every change that others would not understand
-enum eNetPacketKind { NET_PACKET_DATA = 0, NET_PACKET_END = 1 };
+enum eNetPacketKind {
+    NET_PACKET_DATA = 0, NET_PACKET_END = 1,                                // of a connection
+    NET_PACKET_SEARCH = 2, NET_PACKET_OFFER = 3, NET_PACKET_REFUSED = 4     // without one, see NetSession.h
+};
 
 struct sNetHeader {
     unsigned char protocol;
     unsigned char kind;             // eNetPacketKind
     unsigned int  connection;       // chosen at random by the one who joins; tells an old connection from a new one
 };
+// All numbers are sent with the highest byte first.
+void           WriteNet16(unsigned char *to, unsigned int value);
+void           WriteNet32(unsigned char *to, unsigned int value);
+unsigned short ReadNet16(const unsigned char *from);
+unsigned int   ReadNet32(const unsigned char *from);
 void WriteNetHeader(unsigned char *packet, const sNetHeader &header);
 int  ReadNetHeader(const unsigned char *packet, int size, sNetHeader &header);       // 0 = not a packet of this game
 
@@ -68,6 +76,7 @@ private:
         bool          confirmed;
         int           timesSent;
         unsigned int  sentAt;
+        bool          holdsUp;          // others behind it have come
     };
     struct sIncoming {
         unsigned char data[NET_PART_SIZE];

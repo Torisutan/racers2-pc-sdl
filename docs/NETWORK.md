@@ -12,11 +12,12 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 |---|---|
 | 0, 1 | `L`, `R` |
 | 2 | version of the protocol, at present 1 |
-| 3 | kind: 0 data, 1 the connection ends |
-| 4–7 | number of the connection |
+| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused |
+| 4–7 | number of the connection, or of the search |
 
 The one who joins chooses the number at random. It tells an old connection from a new one of the same player, and packets of strangers from
-those of the connection. Packets with another version, an unknown kind or another number are ignored.
+those of the connection. Packets with an unknown kind or another number are ignored. The
+header and the packets of the kinds 2 and 4 stay the same in all versions, so that an old and a new one can tell each other that they do not fit.
 
 ## Data (kind 0)
 
@@ -35,8 +36,9 @@ A part:
 | 3, 4 | number of bytes that follow, at most 512 |
 
 - **Sure** messages arrive once and in order. They are cut into pieces of 512 bytes, at most 2048 bytes in all. At most 32 parts are on
-  their way. A part without confirmation is sent again after the smoothed round trip plus four times its variation (50 to 1000 ms), then
-  each time after twice as long, at most one second. A number stays the same when a part is repeated.
+  their way. A part without confirmation is sent again after the smoothed round trip plus
+  its variation if any behind it have come, else plus four times its variation, from the second time on after twice as long. These
+  times are never less than 50 ms or more than one second. A number stays the same when a part is repeated.
 - Messages that **may get lost** consist of one part, arrive once at most and possibly late. That is right for the inputs: each names the
   step it belongs to, so a late one is still of use, and nothing waits for a lost one.
 - If a packet contains a part that is not allowed, all of it is ignored. Pieces in the wrong order or a message that is too long end
@@ -48,6 +50,33 @@ A part:
 Only the header, sent three times without confirmation. If all three get lost, the other side notices the silence.
 
 `tools/nettest` has packets byte by byte; every system has to write and read exactly these.
+
+## A game (`include/NetSession.h`)
+
+Every player has one connection, to the host. The host passes on what the players send each other, so only the host has to be reachable.
+
+- **Search** (kind 2): only the header with a random number, once a second to everyone in the local networks, port 2302.
+- **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
+  players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
+  A host that takes nobody at the moment does not answer.
+- **Joining** needs no packet of its own: a packet with an unknown number opens a connection if its first message is a join.
+- **Refused** (kind 4) with the number of the connection, 1 byte why: 1 full, 2 nobody can join at the moment, 3 another version of the
+  protocol, 4 other race data.
+
+The messages inside a connection between a player and the host:
+
+| First byte | Then | Sent by | Content |
+|---|---|---|---|
+| 1 | 4 bytes | player | join, always the first one: sum of the race data |
+| 2 | 2 bytes | host | welcome, and the player's own number |
+| 3, 4 | 2 bytes | host | this player is in the game; 4 = it is the host |
+| 5 | 2 bytes | host | this player is gone |
+| 6 | 2 bytes, message | both | to the host: for whom, 0 = all others; from the host: from whom. Then a message of the game |
+
+A sure message that no longer fits into the queue of a player ends that connection, because the player would know less than the others.
+The queue has room for 64 parts, so sure messages are for what happens now and then, not for something in every step. Measured with eight
+players and delays of 5 to 150 ms: two or three sure messages a second from each are fine even if 25 % of the packets get lost. With 20 a
+second, players dropped out in half of the games at 2 % and in all at 10 %. The game sends its inputs as messages that may get lost.
 
 ## The messages of the game
 
