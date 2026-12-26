@@ -11,7 +11,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 | Byte | Content |
 |---|---|
 | 0, 1 | `L`, `R` |
-| 2 | version of the protocol, at present 2 |
+| 2 | version of the protocol, at present 3 |
 | 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused |
 | 4–7 | number of the connection, or of the search |
 

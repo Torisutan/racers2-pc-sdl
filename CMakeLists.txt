@@ -33,6 +33,16 @@ if(LR2_DIRECTX)
     include(cmake/DirectX8.cmake)
 endif()
 
+# The encryption of the network game. As C++, so that every target uses the one compiler; the code is made for both.
+add_library(monocypher STATIC third_party/monocypher/monocypher.c)
+set_source_files_properties(third_party/monocypher/monocypher.c PROPERTIES LANGUAGE CXX)
+target_include_directories(monocypher SYSTEM PUBLIC third_party/monocypher)
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+    # With /O2 the compiler (19.52) makes a wrong program: in crypto_eddsa_trim_scalar it reads a byte before the loop that copies it, and the rest
+    # of that copy overwrites the changed byte. Half of all keys are wrong then. /O1 leaves such loops as they are.
+    target_compile_options(monocypher PRIVATE /O1)
+endif()
+
 include(cmake/Sources.cmake)
 file(GLOB LR2_HEADERS CONFIGURE_DEPENDS include/*.h)
 # The objects are shared by the game and tools/retailtest.
@@ -49,7 +59,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${LR2_SOURCES} ${LR2_HEADERS
 
 target_include_directories(racers2_settings INTERFACE include)
 target_include_directories(racers2_settings SYSTEM INTERFACE third_party/khronos third_party/pl_mpeg third_party/minimp3)
-target_link_libraries(racers2_settings INTERFACE SDL3::SDL3)
+target_link_libraries(racers2_settings INTERFACE SDL3::SDL3 monocypher)
 if(LR2_DIRECTX)
     target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX)
     target_link_libraries(racers2_settings INTERFACE LR2::DirectX8)
@@ -94,8 +104,9 @@ target_include_directories(soundtest PRIVATE include)
 target_link_libraries(soundtest PRIVATE SDL3::SDL3)
 
 # Tests include/NetConnection.h with a calculated network, without the game and without a real network.
-add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetConnection.cpp src/network/NetSession.cpp)
+add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetSession.cpp)
 target_include_directories(nettest PRIVATE include)
+target_link_libraries(nettest PRIVATE monocypher)
 
 # Tests what the port has beyond the original.
 add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)
