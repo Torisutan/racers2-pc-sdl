@@ -76,7 +76,7 @@ the terrain's grids (0x004c95b0).
 
 ## Added
 
-Command line: `/renderer NAME` (`directx8`, `opengl`, or `none`, which draws nothing and opens no window), `/checkopengl` (prints the errors OpenGL reports), `/halfpixel` (OpenGL draws half a pixel off like DirectX, to compare pictures), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
+Command line: `/renderer NAME` (`directx8`, `opengl`, or `none`, which draws nothing and opens no window), `/opengles` (OpenGL ES 3 even if there is OpenGL 3.3), `/checkopengl` (prints the version of OpenGL and the errors it reports), `/halfpixel` (OpenGL draws half a pixel off like DirectX, to compare pictures), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, and with OpenGL not for the screen either, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as

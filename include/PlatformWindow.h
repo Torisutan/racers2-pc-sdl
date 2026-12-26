@@ -18,7 +18,8 @@ struct sPlatformWindow {
     int width, height;    // of the picture, in pixels
     int fullScreen;       // covers the screen
     int background;       // opens behind the other windows and does not take the focus
-    int openGL;           // OpenGL 3.3 draws in it, on this thread; the functions below are for this
+    int openGL;           // OpenGL 3.3 draws in it, on this thread, or OpenGL ES 3 where there is no 3.3; the functions below are for this
+    int onlyOpenGLES;     // not OpenGL 3.3, for tests
 };
 int   PlatformOpenWindow(const sPlatformWindow &window);
 void  PlatformCloseWindow();

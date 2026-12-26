@@ -6,7 +6,8 @@
 #define GL_GLES_PROTOTYPES 0
 #include <GLES3/gl3.h>
 
-// The one thing OpenGL 3.3 must be told that OpenGL ES 3 always does: to mix the sides of a cube texture along its edges.
+// The one thing OpenGL 3.3 must be told that OpenGL ES 3 always does (and has no name for): to mix the sides of a cube texture along its
+// edges. Not with gl.isES.
 #define LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS 0x884f
 
 // The type of each function in gl3.h, and its name without "gl".
@@ -63,6 +64,7 @@
     F(PFNGLGETPROGRAMIVPROC, GetProgramiv) \
     F(PFNGLGETSHADERINFOLOGPROC, GetShaderInfoLog) \
     F(PFNGLGETSHADERIVPROC, GetShaderiv) \
+    F(PFNGLGETSTRINGPROC, GetString) \
     F(PFNGLGETUNIFORMLOCATIONPROC, GetUniformLocation) \
     F(PFNGLLINKPROGRAMPROC, LinkProgram) \
     F(PFNGLPOLYGONOFFSETPROC, PolygonOffset) \
@@ -92,6 +94,7 @@ struct sOpenGL {
 #define LR2_DECLARE(type, name) type name;
     LR2_OPENGL_FUNCTIONS(LR2_DECLARE)
 #undef LR2_DECLARE
+    int isES;                   // OpenGL ES 3 instead of OpenGL 3.3
 
     const char *Load();         // with a window that has OpenGL. 0 = all are there, else the name of one that is missing
 };
