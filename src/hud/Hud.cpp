@@ -7,6 +7,9 @@
 // NOTE: the PC DX8 HUD implementation diverges heavily from the PS2 one (see memory camera-hud-scout) — only
 // the destructor pair is reconstructed here so far.
 
+#include "PlaceText.h"
+#include "Localisation.h"
+#include <iterator>
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "PortableMaths.h"
 #include "RenderObject.h"
@@ -108,6 +111,9 @@ cHUD::cHUD(sInitHUD *init)
 }
 
 const char *BonusMapTexture = "Game Data\\HUD\\Bonus Games\\map.tga";   // 0x0053fc4c
+
+// Port: from one digit of the place to the next, in widths of a digit
+static const float PlaceDigitDistance = 0.7f;
 
 // cHUD::InitialiseObject()  (OG 0x0042e070, 0x10c1 bytes; PS2 0x00337aa0) -- make everything one player's display can
 // show, all of it hidden: the checkpoint arrow, the texts, the overlays with their places and textures, the parts of
@@ -230,6 +236,14 @@ void cHUD::InitialiseObject()
         m_overlays[13] = gOverlayManager.GetOverlay(props);
         m_overlays[13]->SetVisibility(0);
         m_overlays[13]->SetLayer(1);
+        if (gpRaceData->m_numRacers >= 10) {        // port: beside it, nearer than its width because of the empty edges of the digits
+            const float distance = (props.corner[1].x - props.corner[0].x) * PlaceDigitDistance;
+            props.corner[0].x -= distance;
+            props.corner[1].x -= distance;
+            m_overlays[PLACE_TENS] = gOverlayManager.GetOverlay(props);
+            m_overlays[PLACE_TENS]->SetVisibility(0);
+            m_overlays[PLACE_TENS]->SetLayer(1);
+        }
 
         props.corner[0] = manager->GetHUDPosition(0xc);
         props.corner[1] = props.corner[0];
@@ -352,8 +366,12 @@ void cHUD::UpdateRacePosition()
         }
         else
             place = trackedEntity->m_i3c;
-        m_overlays[13]->props.texture = gTheGameManager.m_overlayTextureMgr->m_tex[30 + place];   // +0x25c = record 30
+        m_overlays[13]->props.texture = gTheGameManager.m_overlayTextureMgr->m_tex[30 + place % 10];   // +0x25c = record 30, the digit 0
         m_overlays[13]->SetVisibility(1);
+        if (m_overlays[PLACE_TENS] != 0) {
+            m_overlays[PLACE_TENS]->props.texture = gTheGameManager.m_overlayTextureMgr->m_tex[30 + place / 10];
+            m_overlays[PLACE_TENS]->SetVisibility(place >= 10);
+        }
         int id = this->GetSTNDTHTextID(place);
         m_texts[11]->SetText(id, 8, 0.0f);
     }
@@ -1284,7 +1302,7 @@ void cHUD::UpdateTarget()
             // inside this test (the obvious reading) makes that branch a 6-byte near jump to the tail and
             // costs one instruction of the frame's worth of layout.
             int place = target->m_checkPointInfo->m_i3c;   // the racer's race position (1..8)
-            if (place >= 1 && place <= 8) {
+            if (place >= 1 && place <= MOST_RACERS) {
                 sprintf(buf, ": %d", place);
                 int id = GetSTNDTHTextID(place);
                 cTextString *txt = m_texts[15];
@@ -1995,7 +2013,14 @@ void cHUD::SetUpHUD()
             }
             if (placeText != -1) {
                 m_texts[1]->SetFont(*font);
-                m_texts[1]->SetText(placeText, 1, 0.0f);
+                if (place <= 8) {
+                    m_texts[1]->SetText(placeText, 1, 0.0f);
+                } else {        // port: the texts of the game end there
+                    unsigned short *eighth, text[64];
+                    gOverlayManager.locMgr->GetString(8 + 0x2b, eighth);
+                    MakePlaceText(eighth, place, text, std::size(text));
+                    m_texts[1]->SetText(text, 1, 0.0f);
+                }
                 m_texts[1]->SetPosition(manager->GetHUDPosition(0x33), -1);
                 m_texts[1]->SetLayer(4);
             }
