@@ -10,6 +10,7 @@
 #include "FloatBits.h"
 #include "LegoRacer.h"
 #include "FMemcpy.h"   // fmemcpy (GhostLapChecker copies the whole record buffer)
+#include "CollisionSystem.h"
 #include "GameControl.h"    // g_controlInterface @0x0054a330 + cGameManager::UnassignController
 #include "ControlGeneric.h"  // cController::GetRealDevice (0x004b7dd0)
 #include "WeaponsManager.h"   // cWeaponsManager::DoesRacerHaveAWeapon (0x490130) + g_weaponsManager @0x5544a4
@@ -568,6 +569,66 @@ cLegoRacer *cLegoRacer::CreateARacer(int idx)
 #include "NetworkControl.h"
 #include "UniqueBlocks.h"    // cLegoUniqueBlocks::FindSeatPosition
 
+// Port: a track has 8 starting places, in two rows. More racers stand behind them, in the direction from the first to the last of their row.
+static const int PLACES_OF_TRACK = 8;
+
+// The height of the ground at a point, looked for from a little above it. The cars are no ground, after a restart they stand anywhere.
+static bool FindGround(const Vector &point, float &height)
+{
+    Vector from = point, to = point;
+    from.y += 3.0f;
+    to.y -= 10.0f;
+    for (int i = 0; i < 16; i++) {
+        cCollisionInfo info;
+        info.bodyA = 0;
+        if (!pCollisionSystem->RayIntersect(from, to, info))
+            return false;
+        height = info.hitPoint.y;
+        if (info.bodyA == 0 || !info.bodyA->IsMobile(0))
+            return true;
+        from.y = height - 0.01f;
+    }
+    return false;
+}
+
+static void GetPlaceBehind(int number, Vector &position, Quaternion &orientation)
+{
+    const float distance = 5.0f;        // between two rows, the shortest one of the original tracks (world 2, track 4)
+    const int side = (number - 1) % 2;
+    const cDirectionalObj *ends[2];
+    for (int i = 0; i < 2; i++) {
+        char name[24];
+        snprintf(name, sizeof(name), "Track %d Pos %d", gpRaceData->m_track, (i == 0 ? 1 : PLACES_OF_TRACK - 1) + side);
+        ends[i] = (cDirectionalObj *)cObject::GetcObject(String24(name), 1, 0);
+    }
+    position = ends[1]->m_position;
+    orientation = ends[1]->m_orientation;
+    Vector back = position;
+    back -= ends[0]->m_position;
+    back.y = 0.0f;
+    back.Normalise();
+
+    float ground = position.y;
+    FindGround(position, ground);
+    const float above = position.y - ground;
+    for (int row = (number - 1 - PLACES_OF_TRACK) / 2; row >= 0; row--) {
+        position.AddScaled(distance, back);
+        // Below the middle and both ends of the car: on a slope the highest one counts.
+        float highest = 0.0f;
+        bool isFound = false;
+        for (int i = -1; i <= 1; i++) {
+            Vector point = position;
+            point.AddScaled(2.0f * (float)i, back);
+            if (FindGround(point, ground) && (!isFound || ground > highest)) {
+                highest = ground;
+                isFound = true;
+            }
+        }
+        if (isFound)
+            position.y = highest + above;
+    }
+}
+
 // cLegoRacer::InitialiseObject()  (OG 0x00448980, 0x5b7 bytes; PS2 0x00288e80) -- the first time only: find the AI
 // supervisor of the game mode, claim the controller and register the AI object. Every time: reset the racer's state and
 // put it on its start position.
@@ -673,12 +734,19 @@ void cLegoRacer::InitialiseObject()
         if (CmdLine_HasArg("/startpos"))
             CmdLine_GetArgValue("/startpos", name, 23);
 
-        cDirectionalObj *start = (cDirectionalObj *)cObject::GetcObject(String24(name), 1, 0);
-        Vector position = start->m_position;
+        Vector position;
+        Quaternion orientation;
+        if (gTheGameManager.m_gameMode == 4 && record->m_racerNumber > PLACES_OF_TRACK && !CmdLine_HasArg("/startpos")) {
+            GetPlaceBehind(record->m_racerNumber, position, orientation);
+        } else {
+            cDirectionalObj *start = (cDirectionalObj *)cObject::GetcObject(String24(name), 1, 0);
+            position = start->m_position;
+            orientation = start->m_orientation;
+        }
         if (m_i64 == 2)
             position.y += 10.0f;
         SetPosition(position, 1);
-        SetOrientation(start->m_orientation, 1);
+        SetOrientation(orientation, 1);
         if (gameMode == 4) {
             m_checkPointInfo = gTheGameManager.m_raceMgr->m_checkPoints->RegisterObject(GetMobile(), 1);
         }

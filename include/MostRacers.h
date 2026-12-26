@@ -4,7 +4,7 @@
 #ifndef LR2_MOSTRACERS_H
 #define LR2_MOSTRACERS_H
 
-const int MOST_RACERS = 8;
+const int MOST_RACERS = 16;
 const int MORE_RACERS = MOST_RACERS - 8;    // than in the original, for the checks of sizes and for lists that go on behind the original ones
 static_assert(MORE_RACERS >= 0, "the demo races have 8 cars");
 

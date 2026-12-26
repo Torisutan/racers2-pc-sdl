@@ -64,6 +64,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   The computer can drive cars in a network race if the host asks for it (`/cars`, `/racers`); retail has the players only.
   Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.
+- `/racers N` takes up to 16 cars in a single race against the computer, retail has 8 at most. Without the option everything is as in retail. The 9th and further
+  cars have calculated starting places, other people of the world as drivers and the weapon chances of the 8 places spread over all. Still 8 at most in a battle and over the network.
 
 ## Fixed bugs of the original
 

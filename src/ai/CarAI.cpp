@@ -1,6 +1,7 @@
 // Car AI.cpp - cCarAIObject. PS2 twin Car AI.cpp / cCarAIObject. Backend base.
 
 #include "CarAI.h"
+#include <iterator>
 #include "PortableMaths.h"
 #include "AISystem.h"   // cAISupervisor::FindWhereIAm (cross-TU call target)
 #include "Maths.h"      // Vector, Quaternion::CreateLineOfSightOri
@@ -911,11 +912,13 @@ void cCarAIObject::ResetObject()
         p->c = 0;
     }
     m_numTargets = 0;
-    m_f240 = GetProfileValue(AIProfiles[m_instanceIndex - 1].m_f240) * gpRaceData->m_difficulty;
-    m_targetDist = GetProfileValue(AIProfiles[m_instanceIndex - 1].m_targetDist);
-    m_f248 = GetProfileValue(AIProfiles[m_instanceIndex - 1].m_f248);
-    m_skill = GetProfileValue(AIProfiles[m_instanceIndex - 1].m_skill) * gpRaceData->m_difficulty;
-    m_f250 = GetProfileValue(AIProfiles[m_instanceIndex - 1].m_f250);
+    // Port: more than 8 drivers have the same characters again.
+    const sAIProfile &profile = AIProfiles[(m_instanceIndex - 1) % (int)std::size(AIProfiles)];
+    m_f240 = GetProfileValue(profile.m_f240) * gpRaceData->m_difficulty;
+    m_targetDist = GetProfileValue(profile.m_targetDist);
+    m_f248 = GetProfileValue(profile.m_f248);
+    m_skill = GetProfileValue(profile.m_skill) * gpRaceData->m_difficulty;
+    m_f250 = GetProfileValue(profile.m_f250);
     m_control.SetAxis(0, 0.0f);
     m_control.SetAxis(1, 0.0f);
     m_control.SetButton(1, 0);

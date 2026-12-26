@@ -1369,7 +1369,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
         CmdLine_Set(1, arguments);
         return count;
     };
-    CHECK(Computers("6", 0) == 2 && Computers("8", 2) == 4 && Computers("99", 0) == MOST_RACERS - 4 && Computers("3", 0) == 0 && Computers("0", 0) == 0);
+    CHECK(Computers("6", 0) == 2 && Computers("8", 2) == 4 && Computers("99", 0) == 4 && Computers("3", 0) == 0 && Computers("0", 0) == 0);
     CHECK(Computers("8", 3) == 0 && host.control.CountComputers(4) == 0);
     late.Use();
     late.control.m_clientState = 6;
