@@ -79,6 +79,10 @@ struct cSkeleton : cGeneralMobileFadable {
     virtual void PreRenderFunc();       // 0x004c1e70  slot 11: skin the attached model
     int  UpdateObject(float dt);        // 0x004c1da0 (PS2 0x21f640, vtable slot 6)
     void RefreshSkeletonForNewFrame();  // 0x004c22c0 [declared-only]
+    // port: the bones follow the picture between two steps. Behind the bones, m_animBuf has them as they were one step ago.
+    void StoreOldBones();
+    float GetBoneSubFrame() const;
+    void GetSubFrameBone(int index, Matrix &rotation, Vector &position) const;
     void CalculateHeadPoint(float dt);  // 0x004c2790 (PS2 0x00220330)
     // 0x004c2b60 -- ORACLE-NAMED: PS2 cLegoMiniFig::PositionFigHead 0x0028f170 calls
     // GetHeadPosAndOrient__9cSkeletonFR6VectorR10Quaternion. ADDED 27.11.2026, non-virtual: no layout change.
@@ -105,7 +109,7 @@ struct cSkeleton : cGeneralMobileFadable {
     Quaternion     m_headLastLook;  // +0x1d4  [inferred] the rotation CalculateHeadPoint gave the head
     struct cAnimMaster *m_animMaster;   // +0x1e4  owned anim master (ctor 0; ShutDownObject deletes it;
                                         //         its own m_owner points back here)
-    char           _unk1e8[0x1ec - 0x1e8];  // +0x1e8
+    unsigned int   m_bonesStep;     // +0x1e8  port: the step in which UpdateObject has moved the bones last; unused in retail
     Vector         m_rootPos;       // +0x1ec  cAnimMaster::ApplyFrameToSkeleton: the frame's two root vectors [inferred]
     Vector         m_rootMove;      // +0x1f8
     sFileName m_skeletonFile;       // +0x204  copied from sInitSkeleton::skeletonFile by the ctor
