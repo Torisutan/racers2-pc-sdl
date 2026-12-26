@@ -337,7 +337,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   network) or `/racers N`; without that only the players drive. The start says how many there are, every computer calculates them itself. Same state in all five
   worlds, in a league, with lost packets, and after a player or the host has left. Not in a battle: the computer cannot fight one, in retail neither
 - [x] A race between copies of the game on one computer, without a window in front: all state hashes are the same (Linux, see above)
-- [ ] The same between systems: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi), over a real network
+- [x] The same between systems, over a real network (WLAN and cable): Windows with 32 and 64 bits, Linux on x86-64 and on aarch64 (the Raspberry Pi), up to
+  four together with computer drivers. Each of them was the host. Same state in all five worlds, a league, repeated races and a battle. Found with it: the
+  host timed the answers in steps of the game, so where the lobby ran too fast all got the longest delay of the inputs, over a second instead of a third
 - [x] A network race driven to its finish on all computers, with the results: copies on one computer, see "Afterwards". Nobody has looked at the results on
   the screen yet, that comes with the menu
 - [x] A race while packets get lost and come late, and one in which a player disappears: seven races on Linux with 3 to 25 % of the packets lost, 40 ms delay that

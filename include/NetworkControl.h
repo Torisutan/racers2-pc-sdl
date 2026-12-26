@@ -198,6 +198,7 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void BeginRace();                               // port: all have loaded the level
     int  CountReady();                              // port: m_finished of those who are there
     bool IsHostHere() const;                        // port
+    void TimeAnswers(unsigned int milliseconds);            // port, a piece of ProcessServer: so much time has passed since the last call
     void DismissLatePlayers(unsigned int milliseconds);     // port: so much time has passed since the last call
     bool HasLeftTheRace(const sNetPlayer &player) const;    // port: from this step on the computer drives
     void ReceivePlayerGone(int player, unsigned int frame);     // port

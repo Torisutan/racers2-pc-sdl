@@ -311,14 +311,10 @@ void cNetworkControl::ProcessServer(float dt)
         MaintainPlayerData(dt);
 
     int i;
-    for (i = 0; i < 8; i++) {
-        if (m_players[i].m_timerArmed != 0)
-            m_players[i].m_timer += dt;
-    }
-
     static unsigned int updatedAt = PlatformMilliseconds();
     const unsigned int now = PlatformMilliseconds(), passed = now - updatedAt;
     updatedAt = now;
+    TimeAnswers(passed < LONGEST_STEP ? passed : LONGEST_STEP);
     DismissLatePlayers(passed < LONGEST_STEP ? passed : LONGEST_STEP);
     if ((m_serverState == 3 || m_serverState == 4) && HadCompany && m_numPlayers == 1) {       // port: all others have gone, so there is no race
         m_serverState = 2;
@@ -362,6 +358,15 @@ void cNetworkControl::ProcessServer(float dt)
         }
         break;
     }
+    }
+}
+
+// Retail counts the steps of the game, but the way to the others takes the time of the clock, also when the game runs faster or slower.
+void cNetworkControl::TimeAnswers(unsigned int milliseconds)
+{
+    for (sNetPlayer &player : m_players) {
+        if (player.m_timerArmed != 0)
+            player.m_timer += (float)milliseconds / 1000.0f;
     }
 }
 
