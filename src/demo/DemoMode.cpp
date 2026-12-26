@@ -112,8 +112,17 @@ void cDemoManager::StartDemoRace()
     sDemoEntry *e = &Demos[idx];
     gpRaceData->m_world = e->a;
     gpRaceData->m_track = e->b;
-    gpRaceData->m_gameMode = CmdLine_HasArg("/drive") ? 0 : 8;   // port: "/drive" makes it a single race with a human driver
+    gpRaceData->m_gameMode = 8;
     gpRaceData->m_mode = 0;
+    if (CmdLine_HasArg("/drive")) {     // port, for tests: a game with a human driver
+        gpRaceData->m_gameMode = CmdLine_GetArgInt("/drive");       // 0 single race, 3 battle, 4 bonus game, 5 time trial
+        if (CmdLine_HasArg("/story"))
+            gpRaceData->m_storyActive = 1;
+        if (CmdLine_HasArg("/split")) {                             // two players: 1 one above the other, 2 side by side
+            gpRaceData->m_mode = 1;
+            gpGameData->m_option94 = CmdLine_GetArgInt("/split");
+        }
+    }
     gTheGameManager.m_secondaryMgr->StartTheRace(1);
     ((cMenuManager *)gTheGameManager.m_menuMgr)->FinishMenu(1);
     m_demoIndex = (m_demoIndex + 1) % 5;

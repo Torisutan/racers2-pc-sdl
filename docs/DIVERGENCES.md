@@ -82,7 +82,7 @@ Command line: `/renderer NAME` (`directx8`, `opengl`, or `none`, which draws not
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, and with OpenGL not for the screen either, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
-`picture_N.bmp`), `/shown 5,80` (saves the 5th and 80th picture since the start, also of menus, as `shown_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
-a human driver instead of the demo), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
+`picture_N.bmp`), `/shown 5,80` (saves the 5th and 80th picture since the start, also of menus, as `shown_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive N` (with `/demo N`: a game with
+a human driver instead of the demo; 0 or nothing a single race, 3 a battle, 4 a bonus game, 5 a time trial), `/story` (with `/drive`: with golden bricks and upgrades), `/split N` (with `/drive`: two players, 1 one above the other, 2 side by side), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
 then read once for each step and not by the clock), `/menukeys FILE` (the same for the menus and the car builder, counted from the first step of the menu), `/soundfile FILE` (writes the sound of the races into a WAVE file instead
 of playing it, one step of sound for each step of the race, whatever the clock says).
