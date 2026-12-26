@@ -10,6 +10,7 @@
 #include <vector>
 #include "NetCipher.h"
 #include "NetConnection.h"
+#include "NetServer.h"
 #include "NetSession.h"
 #include "PlatformNetwork.h"
 
@@ -1095,6 +1096,230 @@ static void TestSessionNonsense()
     }
 }
 
+// The server and everybody who sends something to it, packet by packet as in docs/NETWORK.md.
+struct cServer final : cNetServerUser {
+    struct sSent {
+        sPlatformAddress to;
+        Bytes packet;
+    };
+    std::vector<sSent> sent;
+    unsigned int now;
+    const std::unique_ptr<cNetServer> server;
+
+    static const unsigned char *Secret()
+    {
+        static const unsigned char secret[NET_KEY_SIZE] = { 1, 2, 3 };
+        return secret;
+    }
+    cServer() : now(0xffffff00u), server(new cNetServer(*this, Secret(), now)) {}
+    void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override { sent.push_back({ to, Bytes(packet, packet + size) }); }
+    void Wait(unsigned int milliseconds)
+    {
+        for (unsigned int i = 0; i < milliseconds; i += 1000) {
+            now += 1000;
+            server->Update(now);
+        }
+    }
+    std::vector<sSent> Give(const sPlatformAddress &from, const Bytes &packet)
+    {
+        sent.clear();
+        server->TakePacket(from, packet.data(), (int)packet.size(), now);
+        size_t size = 0;
+        for (const sSent &answer : sent)
+            size += answer.to == from ? answer.packet.size() : 0;
+        CHECK(size <= packet.size());       // or the server could be used to flood somebody whose address is written on the packet
+        return sent;
+    }
+    Bytes Ask(const sPlatformAddress &from, const Bytes &packet)       // the one answer, to the one who asked
+    {
+        const std::vector<sSent> answers = Give(from, packet);
+        CHECK(answers.size() == 1 && answers[0].to == from);
+        return answers.size() == 1 ? answers[0].packet : Bytes(100);
+    }
+};
+
+struct cHostKey {
+    unsigned char secret[NET_KEY_SIZE], shared[NET_KEY_SIZE];
+    explicit cHostKey(cDice &dice)
+    {
+        dice.Fill(secret, NET_KEY_SIZE);
+        NetPublicKey(shared, secret);
+    }
+    Bytes Code() const
+    {
+        Bytes code(10);
+        NetCode(code.data(), shared);
+        return code;
+    }
+};
+
+static Bytes operator+(Bytes a, const Bytes &b)
+{
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+static Bytes SignInPacket(const cHostKey &key, const Bytes &number) { return cHand::Header(7, number) + Bytes(key.shared, key.shared + 32) + Bytes(16); }
+
+static Bytes ProofPacket(const cHostKey &key, const Bytes &number, const Bytes &check, cDice &dice)
+{
+    unsigned char fresh[NET_KEY_SIZE], nothing[1];
+    dice.Fill(fresh, NET_KEY_SIZE);
+    CHECK(check.size() == 56 && Bytes(check.begin(), check.begin() + 8) == cHand::Header(8, number));
+    cNetHandshake handshake(false, check.data(), 8, key.secret, fresh);
+    Bytes proof = cHand::Header(9, number) + Bytes(key.shared, key.shared + 32) + Bytes(48);
+    if (check.size() == 56 && handshake.Read(nothing, check.data() + 8, 48))
+        CHECK(handshake.Write(proof.data() + 40, 0, 0));
+    return proof;
+}
+
+static Bytes AddressBytes(const sPlatformAddress &address)
+{
+    Bytes bytes;
+    for (unsigned int part : address.host) {
+        for (int i = 24; i >= 0; i -= 8)
+            bytes.push_back((unsigned char)(part >> i & 0xff));
+    }
+    bytes.push_back((unsigned char)(address.port >> 8));
+    bytes.push_back((unsigned char)(address.port & 0xff));
+    return bytes;
+}
+
+static Bytes AskPacket(const Bytes &code, const Bytes &number, const Bytes &cookie) { return cHand::Header(11, number) + code + cookie + Bytes(32); }
+
+static int SignIn(cServer &server, const cHostKey &key, const sPlatformAddress &from, const Bytes &number, cDice &dice)
+{
+    const Bytes check = server.Ask(from, SignInPacket(key, number));
+    const Bytes answer = server.Ask(from, ProofPacket(key, number, check, dice));
+    CHECK(answer.size() == 27 && Bytes(answer.begin(), answer.begin() + 8) == cHand::Header(10, number) && Bytes(answer.begin() + 9, answer.end()) == AddressBytes(from));
+    return answer[8];
+}
+
+static Bytes GetCookie(cServer &server, const Bytes &code, const sPlatformAddress &from, const Bytes &number)
+{
+    const Bytes answer = server.Ask(from, AskPacket(code, number, Bytes(16)));
+    CHECK(answer.size() == 24 && Bytes(answer.begin(), answer.begin() + 8) == cHand::Header(12, number));
+    return Bytes(answer.begin() + 8, answer.begin() + 24);
+}
+
+static void TestServer()
+{
+    const sPlatformAddress home = { { 0x20010db8, 1, 2, 3 }, 0, 2302 }, away = { { 0x20010db8, 9, 2, 3 }, 0, 2303 }, old = { { 0, 0, 0xffff, 0xc0000207 }, 0, 40000 };
+    const Bytes hostNumber = { 9, 8, 7, 6 }, guestNumber = { 1, 2, 3, 4 };
+    cDice dice(71);
+    cServer server;
+    const cHostKey key(dice), other(dice);
+    for (unsigned char byte : cHostKey(dice).Code())
+        printf("%02x", byte);
+    printf("\n");
+
+    // Nobody is there. Then the host signs in, and the guest finds it; both hear of each other.
+    Bytes cookie = GetCookie(server, key.Code(), away, guestNumber);
+    Bytes answer = server.Ask(away, AskPacket(key.Code(), guestNumber, cookie));
+    CHECK(answer == cHand::Header(13, guestNumber) + Bytes({ 1 }) + Bytes(50));
+    CHECK(SignIn(server, key, home, hostNumber, dice) == 0 && server.server->GetHostCount() == 1);
+    std::vector<cServer::sSent> answers = server.Give(away, AskPacket(key.Code(), guestNumber, cookie));
+    CHECK(answers.size() == 2);
+    if (answers.size() == 2) {
+        CHECK(answers[0].to == home && answers[0].packet == cHand::Header(14, hostNumber) + AddressBytes(away));
+        CHECK(answers[1].to == away && answers[1].packet == cHand::Header(13, guestNumber) + Bytes({ 0 }) + Bytes(key.shared, key.shared + 32) + AddressBytes(home));
+        CHECK(ReadNetAddress(answers[0].packet.data() + 8) == away);
+    }
+    CHECK(server.Ask(away, AskPacket(other.Code(), guestNumber, cookie))[8] == 1);
+
+    // Over IPv4 it is not signed in; then it is, with the same code.
+    const Bytes oldCookie = GetCookie(server, key.Code(), old, guestNumber);
+    CHECK(server.Ask(old, AskPacket(key.Code(), guestNumber, oldCookie))[8] == 2);
+    const sPlatformAddress home4 = { { 0, 0, 0xffff, 0xcb007105 }, 0, 2302 };
+    CHECK(SignIn(server, key, home4, { 5, 5, 5, 5 }, dice) == 0 && server.server->GetHostCount() == 1);
+    answers = server.Give(old, AskPacket(key.Code(), guestNumber, oldCookie));
+    CHECK(answers.size() == 2 && answers[0].to == home4 && answers[1].packet == cHand::Header(13, guestNumber) + Bytes({ 0 }) + Bytes(key.shared, key.shared + 32) + AddressBytes(home4));
+
+    // The version of the game does not matter: the server answers with that of the question.
+    Bytes later = AskPacket(key.Code(), guestNumber, Bytes(16));
+    later[2] = 200;
+    answer = server.Ask(away, later);
+    CHECK(answer.size() == 24 && answer[2] == 200);
+
+    // A cookie is good for its sender only, and not for long. Nobody hears of a question without one.
+    sPlatformAddress neighbour = away;
+    neighbour.port++;
+    CHECK(server.Ask(neighbour, AskPacket(key.Code(), guestNumber, cookie))[3] == 12);
+    CHECK(server.Ask(away, AskPacket(key.Code(), hostNumber, cookie))[3] == 12);
+    server.Wait(20000);
+    CHECK(server.Give(away, AskPacket(key.Code(), guestNumber, cookie)).size() == 2);
+    server.Wait(45000);
+    CHECK(server.Ask(away, AskPacket(key.Code(), guestNumber, cookie))[3] == 12);
+    CHECK(server.server->GetHostCount() == 0);      // the host has not signed in again
+    cookie = GetCookie(server, key.Code(), away, guestNumber);
+    CHECK(server.Ask(away, AskPacket(key.Code(), guestNumber, cookie))[8] == 1);
+
+    // Somebody who has only the public key of the host, somebody who writes another address on the packet, and an old proof.
+    const Bytes check = server.Ask(away, SignInPacket(key, guestNumber));
+    cHostKey thief(key);
+    dice.Fill(thief.secret, NET_KEY_SIZE);
+    CHECK(server.Give(away, ProofPacket(thief, guestNumber, check, dice)).empty());
+    const Bytes proof = ProofPacket(key, guestNumber, check, dice);
+    CHECK(server.Give(home, proof).empty() && server.server->GetHostCount() == 0);
+    Bytes changed = proof;
+    changed[60] ^= 1;
+    CHECK(server.Give(away, changed).empty());
+    CHECK(server.Ask(away, proof)[8] == 0 && server.server->GetHostCount() == 1);
+    server.Wait(70000);
+    CHECK(server.Give(away, proof).empty() && server.server->GetHostCount() == 0);
+
+    // A host that moves is found at the new address, one that stays remains signed in.
+    CHECK(SignIn(server, key, home, hostNumber, dice) == 0);
+    for (int i = 0; i < 6; i++) {
+        server.Wait(20000);
+        CHECK(SignIn(server, key, i < 5 ? home : away, hostNumber, dice) == 0);
+    }
+    cookie = GetCookie(server, key.Code(), home, guestNumber);
+    answers = server.Give(home, AskPacket(key.Code(), guestNumber, cookie));
+    CHECK(answers.size() == 2 && answers[0].to == away && server.server->GetHostCount() == 1);
+
+    // From one house only so many hosts and questions, whatever port or address they come from; others do not notice.
+    const auto Place = [](unsigned int house, unsigned int computer) { return sPlatformAddress{ { 0x20010db8, house, computer, 1 }, 0, (unsigned short)(2302 + computer) }; };
+    for (unsigned int i = 0; i < 20; i++) {
+        server.Wait(1000);
+        CHECK(SignIn(server, cHostKey(dice), Place(50, i), hostNumber, dice) == (i < 16 ? 0 : 3));
+    }
+    CHECK(server.server->GetHostCount() == 17);
+    int answered = 0;
+    for (unsigned int i = 0; i < 1000; i++)
+        answered += !server.Give(Place(51, i), AskPacket(key.Code(), guestNumber, Bytes(16))).empty();
+    CHECK(answered == 40);
+    CHECK(!server.Give(Place(52, 1), AskPacket(key.Code(), guestNumber, Bytes(16))).empty());
+    server.Wait(1000);
+    CHECK(!server.Give(Place(51, 1), AskPacket(key.Code(), guestNumber, Bytes(16))).empty());
+
+    // Every other size and kind, and keys that no host can have.
+    for (int kind = 0; kind < 20; kind++) {
+        for (size_t size = 0; size < 130; size++) {
+            Bytes packet = cHand::Header(kind, guestNumber) + Bytes(130);
+            packet.resize(size);
+            server.now += 100;
+            const bool isQuestion = size >= 8 && kind == 11 && size == 66;
+            CHECK(server.Give(away, packet).size() == (isQuestion ? 1u : 0u));
+        }
+    }
+}
+
+// More hosts than there is room for.
+static void TestFullServer()
+{
+    cDice dice(72);
+    cServer server;
+    for (unsigned int i = 0; i <= (unsigned int)cNetServer::MOST_HOSTS; i++) {
+        server.now += 10;
+        const sPlatformAddress from = { { 0x20010db8, i, 0, 1 }, 0, 2302 };
+        CHECK(SignIn(server, cHostKey(dice), from, { 0, 0, 0, 1 }, dice) == (i < (unsigned int)cNetServer::MOST_HOSTS ? 0 : 3));
+    }
+    CHECK(server.server->GetHostCount() == cNetServer::MOST_HOSTS);
+    server.Wait(61000);
+    CHECK(server.server->GetHostCount() == 0);
+}
+
 static Bytes FromHex(const char *text)
 {
     Bytes bytes;
@@ -1224,6 +1449,8 @@ int main()
     TestFullGame("bad", { 25, 10, 5, 150 });
     TestFormat();
     TestSealing();
+    TestServer();
+    TestFullServer();
     TestLimits();
     TestEnd();
     TestNonsense();

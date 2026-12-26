@@ -1,6 +1,5 @@
 // Network.cpp -- include/PlatformNetwork.h with the sockets of the system: Winsock, or those of POSIX.
 #include "PlatformNetwork.h"
-#include <SDL3/SDL_stdinc.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -335,7 +334,7 @@ cPlatformSocket *PlatformOpenSocket(unsigned short port, ePlatformReach reach)
         for (int family = 0; family < FAMILIES && !isTaken; family++)
             isTaken = Open(family, found, reach, handles[family]) == TAKEN;
         if (!isTaken && (handles[IPV4] != NO_SOCKET || handles[IPV6] != NO_SOCKET)) {
-            cPlatformSocket *opened = (cPlatformSocket *)SDL_malloc(sizeof(cPlatformSocket));      // not the game's heap, see Thread.cpp
+            cPlatformSocket *opened = (cPlatformSocket *)malloc(sizeof(cPlatformSocket));      // not the game's heap, see Thread.cpp
             if (opened != 0) {
                 *opened = { { handles[IPV4], handles[IPV6] }, IPV4, found };
                 return opened;
@@ -352,7 +351,7 @@ void PlatformCloseSocket(cPlatformSocket *socket)
     if (socket == 0)
         return;
     Close(socket->handles);
-    SDL_free(socket);
+    free(socket);
     EndNetwork();
 }
 

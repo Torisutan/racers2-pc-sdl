@@ -12,7 +12,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 |---|---|
 | 0, 1 | `L`, `R` |
 | 2 | version of the protocol, at present 4 |
-| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer |
+| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet |
 | 4–7 | number of the connection, or of the search |
 
 The one who joins chooses the number at random. It tells an old connection from a new one of the same player, and packets of strangers from
@@ -118,6 +118,31 @@ A sure message that no longer fits into the queue of a player ends that connecti
 The queue has room for 64 parts, so sure messages are for what happens now and then, not for something in every step. Measured with eight
 players and delays of 5 to 150 ms: two or three sure messages a second from each are fine even if 25 % of the packets get lost. With 20 a
 second, players dropped out in half of the games at 2 % and in all at 10 %. The game sends its inputs as messages that may get lost.
+
+## The server for games over the internet (`include/NetServer.h`)
+
+It introduces players to each other, see docs/INTERNET.md. The program is `tools/server` and listens on port 2310. Its packets have the header of all others, with a random number that the
+one who asks chooses. Their form is the same in all versions of the game, and an answer has the version of the question.
+
+An address is 18 bytes: 16 as in IPv6, IPv4 as `::ffff:a.b.c.d`, then the port. The code of a host is the first 10 bytes of BLAKE2b with 32 bytes of result, the
+key `LR2 host` and the public key of the host as content.
+
+| Kind | From, to | Behind the header |
+|---|---|---|
+| 7 sign in | host, server | public key of the host, 16 zeros |
+| 8 check | server, host | the first message of the handshake as from a guest, 48 bytes; its prologue is the header of this packet |
+| 9 proof | host, server | public key of the host, the second message of the handshake, 48 bytes. Only who has the secret key can make it |
+| 10 signed in | server, host | 1 byte answer (0 yes, 3 full), the address the host has from outside |
+| 11 ask | guest, server | 10 bytes code, 16 bytes cookie, 32 zeros |
+| 12 cookie | server, guest | 16 bytes, if the cookie was not the right one: the guest asks again with this one |
+| 13 found | server, guest | 1 byte answer (0 yes, 1 unknown, 2 only over the other one of IPv4 and IPv6), public key of the host, its address; what is not known is 0 |
+| 14 guest | server, host | the address of a guest who has just asked. The number is that of the last sign in |
+
+- A host signs in again every 20 seconds, over IPv4 and over IPv6 for itself. After 60 seconds without that the server forgets it.
+- Anybody can write a wrong sender on a packet. So the server keeps nothing and tells nobody anything until the sender has shown, with the proof or the cookie, that it
+  gets what is sent to its address. No answer is larger than the question. Proofs and cookies are good for 30 to 60 seconds.
+- From one IPv4 address or one IPv6 network (64 bits) come at most 16 hosts and 10 questions a second, 40 at once. There is room for 1024 hosts.
+- The guest has to compare the key with the code. The host sends to a guest's address only if number and sender of the packet are right.
 
 ## The messages of the game
 

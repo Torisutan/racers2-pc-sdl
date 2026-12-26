@@ -16,6 +16,9 @@ const int NET_HANDSHAKE_SIZE = NET_KEY_SIZE + NET_TAG_SIZE; // added to the cont
 const int NET_HASH_SIZE = 64;
 
 void NetPublicKey(unsigned char *publicKey, const unsigned char *secretKey);
+// BLAKE2b with a key of 64 bytes at most; NET_KEY_SIZE bytes. Who does not know the key cannot calculate it.
+void NetKeyedHash(unsigned char *hash, const unsigned char *key, int keySize, const unsigned char *data, int size);
+bool NetIsSame16(const unsigned char *a, const unsigned char *b);      // 16 bytes; takes as long wherever they differ
 
 // One direction. Never the same counter for two different contents!
 struct cNetCipher {
