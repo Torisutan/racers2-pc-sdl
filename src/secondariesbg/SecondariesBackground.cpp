@@ -133,6 +133,8 @@ void cSecondaryBackGroundManager::Begin()
         for (int i = 0; i < 8; i++) {
             m_overlays[i] = gOverlayManager.GetOverlay(props);
             m_overlays[i]->SetVisibility(0);
+            if (i & 1)      // port: the left half has the logo
+                m_overlays[i]->SetScreenHold(SCREEN_HOLD_CONTINUED);
 
             sPoint pos;
             pos.x = (i & 1) ? 0.5f : 0.0f;

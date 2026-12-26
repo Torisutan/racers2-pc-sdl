@@ -65,6 +65,7 @@ void cOverlay::ReInitialise(const sOverlayProps &newProps)
 {
     this->props = newProps;
     state = 3;
+    SetScreenHold(SCREEN_HOLD_MIDDLE);
 }
 
 void cOverlay::Free()
@@ -215,8 +216,11 @@ static void KeepShape(sOverlayProps &props, int hold)
     float widening = g_screenSize->Widening();
     if (hold == SCREEN_HOLD_NONE || widening == 1.0f)
         return;
+    props.tileSize.x /= widening;
+    if (hold == SCREEN_HOLD_MIDDLE && props.corner[0].x <= 0.0f && props.corner[1].x >= 1.0f)
+        return;
     float at = 0.0f;
-    if (hold == SCREEN_HOLD_MIDDLE)
+    if (hold == SCREEN_HOLD_MIDDLE || hold == SCREEN_HOLD_CONTINUED)
         at = 0.5f;
     else if (hold == SCREEN_HOLD_RIGHT)
         at = 1.0f;
@@ -226,6 +230,28 @@ static void KeepShape(sOverlayProps &props, int hold)
         props.corner[i].x = at + (props.corner[i].x - at) / widening;
         if (props.clip[i].x > 0.0f && props.clip[i].x < 1.0f)      // the edges of the screen stay what they are
             props.clip[i].x = at + (props.clip[i].x - at) / widening;
+    }
+}
+
+// Port: the copies of an overlay with SCREEN_HOLD_CONTINUED beside a 4:3 screen, enough for one four times as wide as it is high.
+static void RenderContinued(const sOverlayProps &props, cTextureBlends &blends)
+{
+    if (g_screenSize->Widening() == 1.0f)
+        return;
+    float width = props.corner[1].x - props.corner[0].x;
+    for (int i = -3; i <= 2; i++) {
+        if (i == -1 || i == 0)
+            continue;       // the picture itself
+        sOverlayProps copy = props;
+        copy.corner[0].x += (float)i * width;
+        copy.corner[1].x += (float)i * width;
+        if (i & 1) {
+            copy.texture.m_uv[0].u = props.texture.m_uv[1].u;
+            copy.texture.m_uv[1].u = props.texture.m_uv[0].u;
+        }
+        KeepShape(copy, SCREEN_HOLD_CONTINUED);
+        if (copy.corner[1].x > 0.0f && copy.corner[0].x < 1.0f)
+            gpRenderer->RenderOverlay(copy, blends);
     }
 }
 
@@ -269,24 +295,30 @@ void cOverlayManager::RenderOverlay(int onTop)
             }
             if (!(ov->state & 2))
                 continue;
-            if (ov->props.corner[1].x < ov->props.clip[0].x || ov->props.corner[1].y < ov->props.clip[0].y ||
-                ov->props.corner[0].x > ov->props.clip[1].x || ov->props.corner[0].y > ov->props.clip[1].y)
+            sOverlayProps props = ov->props;
+            KeepShape(props, ov->state >> ScreenHoldShift);
+            if (props.corner[1].x < props.clip[0].x || props.corner[1].y < props.clip[0].y ||
+                props.corner[0].x > props.clip[1].x || props.corner[0].y > props.clip[1].y)
                 continue;
             blends.m_blends[0].m_state.m_texture = (short)ov->props.texture.m_handle;
             if (ov->props.flags != 2) {
-                sOverlayProps props = ov->props;
-                KeepShape(props, ov->state >> ScreenHoldShift);
                 gpRenderer->RenderOverlay(props, blends);
+                if (ov->state >> ScreenHoldShift == SCREEN_HOLD_CONTINUED)
+                    RenderContinued(ov->props, blends);
             } else {
-                sOverlayProps props = ov->props;
+                const sPoint topLeft = props.corner[0];
                 sPoint position;
                 float halfX = props.tileSize.x * 0.5f;
                 float halfY = props.tileSize.y * 0.5f;
-                position.x = ov->props.corner[0].x;
+                position.x = topLeft.x;
                 float endX = props.corner[1].x - halfX;
                 float endY = props.corner[1].y - halfY;
+                if (g_screenSize->Widening() > 1.0f && props.corner[1].x <= props.clip[1].x) {     // port: no longer a whole number of tiles
+                    endX = props.corner[1].x - halfX * 0.01f;
+                    props.clip[1].x = props.corner[1].x;
+                }
                 for (; position.x < endX; position.x += props.tileSize.x) {
-                    for (position.y = ov->props.corner[0].y; position.y < endY; position.y += props.tileSize.y) {
+                    for (position.y = topLeft.y; position.y < endY; position.y += props.tileSize.y) {
                         props.corner[0] = position;
                         props.corner[1] = sPoint(position.x + props.tileSize.x, position.y + props.tileSize.y);
                         gpRenderer->RenderOverlay(props, blends);
@@ -767,6 +799,7 @@ void cTextString::ReInitialise(int slot, const sTextStringProps &newProps)
     // the OG keeps ONE base -- `this` -- and uses absolute displacements throughout.
     this->props = newProps;
     stateFlags = 3;
+    SetScreenHold(SCREEN_HOLD_MIDDLE);
     SetText(slot, this->props.styleFlags, this->props.charPeriod);
     SetPosition(this->props.position, this->props.styleFlags);
 }
@@ -975,15 +1008,13 @@ void cTextString::Render(cTextureBlends &blends)
                 cursor.x += advance;
             }
 
-            if (overlay.corner[1].x < overlay.clip[0].x || overlay.corner[1].y < overlay.clip[0].y ||
-                overlay.corner[0].x > overlay.clip[1].x || overlay.corner[0].y > overlay.clip[1].y)
+            sOverlayProps glyph = overlay;
+            KeepShape(glyph, stateFlags >> ScreenHoldShift);
+            if (glyph.corner[1].x < glyph.clip[0].x || glyph.corner[1].y < glyph.clip[0].y ||
+                glyph.corner[0].x > glyph.clip[1].x || glyph.corner[0].y > glyph.clip[1].y)
                 continue;
-            blends.m_blends[0].m_state.m_texture = (short)overlay.texture.m_handle;
-            {
-                sOverlayProps glyph = overlay;
-                KeepShape(glyph, stateFlags >> ScreenHoldShift);
-                gpRenderer->RenderOverlay(glyph, blends);
-            }
+            blends.m_blends[0].m_state.m_texture = (short)glyph.texture.m_handle;
+            gpRenderer->RenderOverlay(glyph, blends);
             break;
         }
         }
