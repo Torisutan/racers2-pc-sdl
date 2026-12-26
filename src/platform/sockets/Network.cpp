@@ -49,61 +49,6 @@ static bool IsAddressMissing()
     const int error = WSAGetLastError();
     return error == WSAEADDRNOTAVAIL || error == WSAEAFNOSUPPORT;
 }
-
-// Room for the one thing beside a packet that we ask for: the address of this computer it came to, or leaves from.
-union uControl {
-    WSACMSGHDR align;
-    char       bytes[WSA_CMSG_SPACE(sizeof(in6_pktinfo))];
-};
-
-static bool ReportOwnAddress(tSocket handle)
-{
-    const DWORD on = 1;
-    return setsockopt(handle, IPPROTO_IPV6, IPV6_PKTINFO, (const char *)&on, sizeof(on)) == 0;
-}
-
-static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const in6_addr &own)
-{
-    uControl control;
-    memset(&control, 0, sizeof(control));
-    char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to
-    memcpy(packet, data, (size_t)size);
-    WSABUF part = { (ULONG)size, packet };
-    WSAMSG message = { (sockaddr *)&to, length, &part, 1, { sizeof(control.bytes), control.bytes }, 0 };
-    WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message);
-    header->cmsg_level = IPPROTO_IPV6;
-    header->cmsg_type = IPV6_PKTINFO;
-    header->cmsg_len = WSA_CMSG_LEN(sizeof(in6_pktinfo));
-    in6_pktinfo info;
-    memset(&info, 0, sizeof(info));
-    info.ipi6_addr = own;
-    memcpy(WSA_CMSG_DATA(header), &info, sizeof(info));
-    DWORD sent = 0;
-    return WSASendMsg(handle, &message, 0, &sent, 0, 0) == 0 && sent == (DWORD)size;
-}
-
-// `own` stays as it is if the system does not tell.
-static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int size, in6_addr &own)
-{
-    LPFN_WSARECVMSG receive = 0;
-    GUID name = WSAID_WSARECVMSG;
-    DWORD received = 0;
-    if (WSAIoctl(handle, SIO_GET_EXTENSION_FUNCTION_POINTER, &name, sizeof(name), &receive, sizeof(receive), &received, 0, 0) != 0)
-        return -1;
-    uControl control;
-    WSABUF part = { (ULONG)size, (char *)data };
-    WSAMSG message = { (sockaddr *)&from, sizeof(from), &part, 1, { sizeof(control.bytes), control.bytes }, 0 };
-    if (receive(handle, &message, &received, 0, 0) != 0)
-        return -1;
-    for (WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message); header != 0; header = WSA_CMSG_NXTHDR(&message, header)) {
-        if (header->cmsg_level != IPPROTO_IPV6 || header->cmsg_type != IPV6_PKTINFO)
-            continue;
-        in6_pktinfo info;
-        memcpy(&info, WSA_CMSG_DATA(header), sizeof(info));
-        own = info.ipi6_addr;
-    }
-    return (int)received;
-}
 #else
 #ifdef __APPLE__
 #define __APPLE_USE_RFC_3542        // for IPV6_PKTINFO
@@ -146,70 +91,6 @@ static bool SetNoWaiting(tSocket handle)
 
 static bool IsPacketLost() { return errno == ECONNREFUSED || errno == EINTR; }
 static bool IsAddressMissing() { return errno == EADDRNOTAVAIL || errno == EAFNOSUPPORT; }
-
-// Room for the one thing beside a packet that we ask for: the address of this computer it came to, or leaves from.
-union uControl {
-    cmsghdr align;
-    char    bytes[CMSG_SPACE(sizeof(in6_pktinfo))];
-};
-
-static bool ReportOwnAddress(tSocket handle)
-{
-    const int on = 1;
-    return setsockopt(handle, IPPROTO_IPV6, IPV6_RECVPKTINFO, &on, sizeof(on)) == 0;
-}
-
-static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const in6_addr &own)
-{
-    uControl control;
-    memset(&control, 0, sizeof(control));
-    char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to
-    memcpy(packet, data, (size_t)size);
-    iovec part = { packet, (size_t)size };
-    msghdr message;
-    memset(&message, 0, sizeof(message));
-    message.msg_name = &to;
-    message.msg_namelen = length;
-    message.msg_iov = &part;
-    message.msg_iovlen = 1;
-    message.msg_control = control.bytes;
-    message.msg_controllen = sizeof(control.bytes);
-    cmsghdr *header = CMSG_FIRSTHDR(&message);
-    header->cmsg_level = IPPROTO_IPV6;
-    header->cmsg_type = IPV6_PKTINFO;
-    header->cmsg_len = CMSG_LEN(sizeof(in6_pktinfo));
-    in6_pktinfo info;
-    memset(&info, 0, sizeof(info));
-    info.ipi6_addr = own;
-    memcpy(CMSG_DATA(header), &info, sizeof(info));
-    return sendmsg(handle, &message, 0) == size;
-}
-
-// `own` stays as it is if the system does not tell.
-static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int size, in6_addr &own)
-{
-    uControl control;
-    iovec part = { data, (size_t)size };
-    msghdr message;
-    memset(&message, 0, sizeof(message));
-    message.msg_name = &from;
-    message.msg_namelen = sizeof(from);
-    message.msg_iov = &part;
-    message.msg_iovlen = 1;
-    message.msg_control = control.bytes;
-    message.msg_controllen = sizeof(control.bytes);
-    const int received = (int)recvmsg(handle, &message, 0);
-    if (received < 0)
-        return -1;
-    for (cmsghdr *header = CMSG_FIRSTHDR(&message); header != 0; header = CMSG_NXTHDR(&message, header)) {
-        if (header->cmsg_level != IPPROTO_IPV6 || header->cmsg_type != IPV6_PKTINFO)
-            continue;
-        in6_pktinfo info;
-        memcpy(&info, CMSG_DATA(header), sizeof(info));
-        own = info.ipi6_addr;
-    }
-    return received;
-}
 #endif
 
 static const int IPV4 = 0, IPV6 = 1, FAMILIES = 2;
@@ -279,6 +160,165 @@ static sPlatformAddress FromSystem(const void *storage, int family)
     return address;
 }
 
+static void SetIPv4(unsigned int (&host)[4], unsigned int address)
+{
+    host[0] = host[1] = 0;
+    host[2] = 0xffff;
+    host[3] = address;
+}
+
+#ifdef _WIN32
+// Room for the one thing beside a packet that we ask for: the address of this computer it came to, or leaves from.
+union uControl {
+    WSACMSGHDR align;
+    char       bytes[WSA_CMSG_SPACE(sizeof(in6_pktinfo))];
+};
+
+static bool ReportOwnAddress(tSocket handle, int family)
+{
+    const DWORD on = 1;
+    return (family == IPV4 ? setsockopt(handle, IPPROTO_IP, IP_PKTINFO, (const char *)&on, sizeof(on))
+                           : setsockopt(handle, IPPROTO_IPV6, IPV6_PKTINFO, (const char *)&on, sizeof(on))) == 0;
+}
+
+static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const unsigned int (&own)[4])
+{
+    uControl control;
+    memset(&control, 0, sizeof(control));
+    char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to
+    memcpy(packet, data, (size_t)size);
+    WSABUF part = { (ULONG)size, packet };
+    WSAMSG message = { (sockaddr *)&to, length, &part, 1, { sizeof(control.bytes), control.bytes }, 0 };
+    WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message);
+    if (to.ss_family == AF_INET) {
+        in_pktinfo info;
+        memset(&info, 0, sizeof(info));
+        info.ipi_addr.s_addr = htonl(own[3]);
+        header->cmsg_level = IPPROTO_IP;
+        header->cmsg_type = IP_PKTINFO;
+        header->cmsg_len = WSA_CMSG_LEN(sizeof(info));
+        memcpy(WSA_CMSG_DATA(header), &info, sizeof(info));
+        message.Control.len = WSA_CMSG_SPACE(sizeof(info));
+    } else {
+        in6_pktinfo info;
+        memset(&info, 0, sizeof(info));
+        info.ipi6_addr = ToSystemIPv6(own);
+        header->cmsg_level = IPPROTO_IPV6;
+        header->cmsg_type = IPV6_PKTINFO;
+        header->cmsg_len = WSA_CMSG_LEN(sizeof(info));
+        memcpy(WSA_CMSG_DATA(header), &info, sizeof(info));
+    }
+    DWORD sent = 0;
+    return WSASendMsg(handle, &message, 0, &sent, 0, 0) == 0 && sent == (DWORD)size;
+}
+
+// `own` stays as it is if the system does not tell.
+static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int size, unsigned int (&own)[4])
+{
+    LPFN_WSARECVMSG receive = 0;
+    GUID name = WSAID_WSARECVMSG;
+    DWORD received = 0;
+    if (WSAIoctl(handle, SIO_GET_EXTENSION_FUNCTION_POINTER, &name, sizeof(name), &receive, sizeof(receive), &received, 0, 0) != 0)
+        return -1;
+    uControl control;
+    WSABUF part = { (ULONG)size, (char *)data };
+    WSAMSG message = { (sockaddr *)&from, sizeof(from), &part, 1, { sizeof(control.bytes), control.bytes }, 0 };
+    if (receive(handle, &message, &received, 0, 0) != 0)
+        return -1;
+    for (WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message); header != 0; header = WSA_CMSG_NXTHDR(&message, header)) {
+        if (header->cmsg_level == IPPROTO_IPV6 && header->cmsg_type == IPV6_PKTINFO) {
+            in6_pktinfo info;
+            memcpy(&info, WSA_CMSG_DATA(header), sizeof(info));
+            FromSystemIPv6(info.ipi6_addr, own);
+        } else if (header->cmsg_level == IPPROTO_IP && header->cmsg_type == IP_PKTINFO && (message.dwFlags & (MSG_BCAST | MSG_MCAST)) == 0) {
+            in_pktinfo info;
+            memcpy(&info, WSA_CMSG_DATA(header), sizeof(info));
+            SetIPv4(own, (unsigned int)ntohl(info.ipi_addr.s_addr));
+        }
+    }
+    return (int)received;
+}
+#else
+// Room for the one thing beside a packet that we ask for: the address of this computer it came to, or leaves from.
+union uControl {
+    cmsghdr align;
+    char    bytes[CMSG_SPACE(sizeof(in6_pktinfo))];
+};
+
+static bool ReportOwnAddress(tSocket handle, int family)
+{
+    const int on = 1;
+    return (family == IPV4 ? setsockopt(handle, IPPROTO_IP, IP_PKTINFO, &on, sizeof(on)) : setsockopt(handle, IPPROTO_IPV6, IPV6_RECVPKTINFO, &on, sizeof(on))) == 0;
+}
+
+static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const unsigned int (&own)[4])
+{
+    uControl control;
+    memset(&control, 0, sizeof(control));
+    char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to
+    memcpy(packet, data, (size_t)size);
+    iovec part = { packet, (size_t)size };
+    msghdr message;
+    memset(&message, 0, sizeof(message));
+    message.msg_name = &to;
+    message.msg_namelen = length;
+    message.msg_iov = &part;
+    message.msg_iovlen = 1;
+    message.msg_control = control.bytes;
+    message.msg_controllen = sizeof(control.bytes);
+    cmsghdr *header = CMSG_FIRSTHDR(&message);
+    if (to.ss_family == AF_INET) {
+        in_pktinfo info;
+        memset(&info, 0, sizeof(info));
+        info.ipi_spec_dst.s_addr = htonl(own[3]);
+        header->cmsg_level = IPPROTO_IP;
+        header->cmsg_type = IP_PKTINFO;
+        header->cmsg_len = CMSG_LEN(sizeof(info));
+        memcpy(CMSG_DATA(header), &info, sizeof(info));
+        message.msg_controllen = CMSG_SPACE(sizeof(info));
+    } else {
+        in6_pktinfo info;
+        memset(&info, 0, sizeof(info));
+        info.ipi6_addr = ToSystemIPv6(own);
+        header->cmsg_level = IPPROTO_IPV6;
+        header->cmsg_type = IPV6_PKTINFO;
+        header->cmsg_len = CMSG_LEN(sizeof(info));
+        memcpy(CMSG_DATA(header), &info, sizeof(info));
+    }
+    return sendmsg(handle, &message, 0) == size;
+}
+
+// `own` stays as it is if the system does not tell.
+static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int size, unsigned int (&own)[4])
+{
+    uControl control;
+    iovec part = { data, (size_t)size };
+    msghdr message;
+    memset(&message, 0, sizeof(message));
+    message.msg_name = &from;
+    message.msg_namelen = sizeof(from);
+    message.msg_iov = &part;
+    message.msg_iovlen = 1;
+    message.msg_control = control.bytes;
+    message.msg_controllen = sizeof(control.bytes);
+    const int received = (int)recvmsg(handle, &message, 0);
+    if (received < 0)
+        return -1;
+    for (cmsghdr *header = CMSG_FIRSTHDR(&message); header != 0; header = CMSG_NXTHDR(&message, header)) {
+        if (header->cmsg_level == IPPROTO_IPV6 && header->cmsg_type == IPV6_PKTINFO) {
+            in6_pktinfo info;
+            memcpy(&info, CMSG_DATA(header), sizeof(info));
+            FromSystemIPv6(info.ipi6_addr, own);
+        } else if (header->cmsg_level == IPPROTO_IP && header->cmsg_type == IP_PKTINFO) {
+            in_pktinfo info;        // for a packet to everyone that is the address of all; sending from it fails, and then the system chooses
+            memcpy(&info, CMSG_DATA(header), sizeof(info));
+            SetIPv4(own, (unsigned int)ntohl(info.ipi_addr.s_addr));
+        }
+    }
+    return received;
+}
+#endif
+
 enum eOpened { OPENED, NOT_THERE, TAKEN };
 
 // Port 0 becomes the one that was free.
@@ -308,8 +348,7 @@ static eOpened Open(int family, unsigned short &port, ePlatformReach reach, tSoc
         Close(handle);
         return NOT_THERE;
     }
-    if (family == IPV6)
-        ReportOwnAddress(handle);       // without it the system chooses where an answer comes from
+    ReportOwnAddress(handle, family);   // without it the system chooses where an answer comes from
     port = FromSystem(&own, family == IPV4 ? AF_INET : AF_INET6).port;
     opened = handle;
     return OPENED;
@@ -370,7 +409,7 @@ int PlatformSendPacket(cPlatformSocket *socket, const sPlatformAddress &to, cons
     sockaddr_storage system;
     const tLength length = ToSystem(to, system);
     // If that fails, the address may be gone: temporary ones do not last long.
-    if (!IsIPv4(to) && (to.own[0] | to.own[1] | to.own[2] | to.own[3]) != 0 && SendFrom(handle, system, length, data, size, ToSystemIPv6(to.own)))
+    if ((to.own[0] | to.own[1] | to.own[2] | to.own[3]) != 0 && SendFrom(handle, system, length, data, size, to.own))
         return 1;
 #ifdef _WIN32
     return sendto(handle, (const char *)data, size, 0, (const sockaddr *)&system, length) == size;
@@ -384,9 +423,8 @@ static int Receive(tSocket handle, sPlatformAddress &from, void *data, int size)
     char packet[PLATFORM_PACKET_SIZE + 1];      // one byte more shows that a packet is too large
     for (;;) {
         sockaddr_storage system;
-        in6_addr own;
+        unsigned int own[4] = {};
         memset(&system, 0, sizeof(system));
-        memset(&own, 0, sizeof(own));
         const int received = ReceiveAt(handle, system, packet, sizeof(packet), own);
         if (received < 0) {
             if (IsPacketLost())
@@ -397,7 +435,7 @@ static int Receive(tSocket handle, sPlatformAddress &from, void *data, int size)
             continue;
         memcpy(data, packet, (size_t)received);
         from = FromSystem(&system, system.ss_family);
-        FromSystemIPv6(own, from.own);
+        memcpy(from.own, own, sizeof(own));
         return received;
     }
 }

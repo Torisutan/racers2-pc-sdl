@@ -1,6 +1,7 @@
 # Games over the internet
 
-A plan of 2026-12-26. Of it there is the server that introduces the players (`tools/server`, packets in docs/NETWORK.md), but the game does not use it yet. The local network and `/address` work already, see docs/NETWORK.md.
+A plan of 2026-12-26. Of it there is the server that introduces the players (`tools/server`, packets in docs/NETWORK.md), and the game can use it from the
+command line: the host with `/server NAME /codefile FILE`, which writes the code of the game into the file, the guest with `/server NAME /code CODE`. The local network and `/address` work already, see docs/NETWORK.md.
 
 The goal: a player opens a game, friends join it, and nobody sets up a router. On every system, encrypted, without running costs if possible.
 
@@ -19,7 +20,9 @@ at the same time, both routers take it as an answer ("hole punching"). They only
 - IPv4: RFC 4787 wants a router to use the same outer port for all destinations, and RFC 6888 (REQ-1) and RFC 6333 (8.2) demand that from shared
   addresses as well. Routers that do not keep to it exist, mostly in companies. With those only a relay helps.
 
-These are the standards, not what each router does. That has to be tried with real connections.
+These are the standards, not what each router does. That has to be tried with real connections. So far tried with two Linux computers as routers (network namespaces, nftables):
+through two firewalls with IPv6 and through two routers with NAT and IPv4 the guest is in the race after less than 2 seconds. If one of the two routers uses another port for each destination
+and the other one lets in only what comes from the port it knows, they do not find each other, as expected. That is what the relay is for.
 
 ## The ways compared
 

@@ -10,33 +10,7 @@
 // Anybody can send packets here, also with the address of somebody else. So the server remembers nothing and tells nobody anything before the sender
 // has shown that it gets what is sent to its address, and no answer is larger than the question.
 
-#include "NetConnection.h"
-#include "PlatformNetwork.h"
-
-const unsigned short NET_SERVER_PORT = 2310;
-const int NET_CODE_SIZE = 10;           // the code of a host is the beginning of a hash of its public key: nobody can find another key for it
-const int NET_COOKIE_SIZE = 16;
-const int NET_ADDRESS_SIZE = 18;        // 16 bytes as in IPv6, 2 bytes port
-
-const int NET_SIGN_IN_SIZE = NET_PACKET_HEADER + NET_KEY_SIZE + 16;                         // 16 zeros, so that the answer is not larger
-const int NET_CHECK_SIZE = NET_PACKET_HEADER + NET_HANDSHAKE_SIZE;
-const int NET_PROOF_SIZE = NET_PACKET_HEADER + NET_KEY_SIZE + NET_HANDSHAKE_SIZE;
-const int NET_SIGNED_IN_SIZE = NET_PACKET_HEADER + 1 + NET_ADDRESS_SIZE;
-const int NET_ASK_SIZE = NET_PACKET_HEADER + NET_CODE_SIZE + NET_COOKIE_SIZE + 32;          // 32 zeros, for the same reason
-const int NET_COOKIE_ANSWER_SIZE = NET_PACKET_HEADER + NET_COOKIE_SIZE;
-const int NET_FOUND_SIZE = NET_PACKET_HEADER + 1 + NET_KEY_SIZE + NET_ADDRESS_SIZE;
-const int NET_GUEST_SIZE = NET_PACKET_HEADER + NET_ADDRESS_SIZE;
-
-enum eNetAnswer : unsigned char {
-    NET_ANSWER_YES = 0,
-    NET_ANSWER_UNKNOWN = 1,         // no host with this code is signed in
-    NET_ANSWER_OTHER_NETWORK = 2,   // the host can only be reached over the other one of IPv4 and IPv6
-    NET_ANSWER_SERVER_FULL = 3
-};
-
-void NetCode(unsigned char *code, const unsigned char *publicKey);
-void WriteNetAddress(unsigned char *to, const sPlatformAddress &address);
-sPlatformAddress ReadNetAddress(const unsigned char *from);
+#include "NetServerPackets.h"
 
 struct cNetServerUser {
     virtual void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) = 0;

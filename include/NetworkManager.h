@@ -70,6 +70,11 @@ struct cNetworkManager {
     // Searches ask only this computer then, which may be outside of the local networks. A name or an address, with or without a port. "" = everyone
     // in the local networks again. After Initialise.
     void SearchOnlyAt(const char *name);
+    // The server for games over the internet, a name or an address (docs/INTERNET.md). The host signs in there and has a code, 20 characters with the 0; who knows
+    // it finds the game. "" = no server, or no code any more. 0 = that is not a code. After Initialise.
+    void SetServer(const char *name);
+    int  SearchForCode(const char *code);
+    int  GetCode(char *text) const;                             // of the own game; 0 = there is none
     int  EnumerateSessions();                                   // goes on until it is cancelled; 0 = no network
     void CancelSessionEnumeration();
     int  GetSessions(cNetworkSessionDescription *out, int &count);      // count: room for so many, then how many there are
@@ -122,6 +127,7 @@ private:
     void AddPlayer(int gameId, bool isHost, bool isLocal);
     void RemovePlayer(int gameId);
     void CloseSession();
+    void ForgetSession();
     void HandleEvents();
     void HandleMessage(int sender, const unsigned char *sent, int size);
     void SendControlData(int gameId, const cControlData &data, unsigned int frame, int type, int dest);

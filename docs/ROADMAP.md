@@ -383,8 +383,11 @@ Steps, each small enough for one branch. The local network has to work properly 
 - The internet after that proposal:
   - [x] The packets between players and the server (`docs/NETWORK.md`), and the server as a program without game data (`racers2-server`): a host signs in, a guest asks,
     both hear each other's address. It needs nothing but the system, no SDL either. Asked from Windows and Arch Linux while it ran on the Raspberry Pi, over IPv4 and IPv6
-  - [ ] The game with it: host and guest send to each other until one gets through. Tested on one computer with two networks behind routers of our own
-    (Linux network namespaces), for IPv6 with a firewall and for IPv4 with NAT, also with a router that uses another port for each destination
+  - [x] The game with it (`include/NetIntroduction.h`): host and guest send to each other until one gets through. Tested on one computer with two networks behind routers
+    of our own (Linux network namespaces): IPv6 with a firewall and IPv4 with NAT work, a router that uses another port for each destination needs the relay. And with
+    the server on the Raspberry Pi, a host on Windows and a guest on Arch Linux. From the command line only, see docs/INTERNET.md
+    - Found with it: a computer with several IPv4 addresses did not always answer from the one that was asked, as with IPv6 before. And joining a game closed the socket of the search,
+      for which the routers were open
   - [ ] The relay in the server, for those who do not get through
   - [ ] The server on the Raspberry Pi, tried from a connection outside. Needs the domain and somebody outside, so partly waits for the user
   - [ ] Players with IPv4 only: the server through a provider with IPv4, and the own address from a STUN server. Waits for the user

@@ -8,6 +8,7 @@
 #include "ControlGeneric.h"
 #include "ControlInterface.h"
 #include "DebugHandling.h"
+#include "NetIntroduction.h"
 #include "NetMessages.h"
 #include "NetSession.h"
 #include "PS2Network.h"
@@ -28,7 +29,7 @@ static_assert(NET_LONGEST_MESSAGE <= NET_LONGEST_DATA, "every message of the gam
 
 // The session with its socket. What happens in it waits here until the manager can take it, because the game answers with calls that the
 // session does not allow at that moment.
-struct cNetworkTransport final : private cNetSessionUser {
+struct cNetworkTransport final : private cNetSessionUser, private cNetIntroductionUser {
     enum eEvent { PLAYER_CAME, PLAYER_GONE, MESSAGE };
     struct sEvent {
         eEvent                     kind;
@@ -37,7 +38,7 @@ struct cNetworkTransport final : private cNetSessionUser {
         std::vector<unsigned char> message;
     };
 
-    cNetworkTransport(ePlatformReach reach, unsigned int (*findDataSum)()) : session(*this, 0), m_findDataSum(findDataSum), m_reach(reach), m_socket(0) {}
+    cNetworkTransport(ePlatformReach reach, unsigned int (*findDataSum)()) : session(*this, 0), introduction(*this), m_findDataSum(findDataSum), m_reach(reach), m_socket(0) {}
     ~cNetworkTransport() { Close(); }
     cNetworkTransport(const cNetworkTransport &) = delete;
     cNetworkTransport &operator=(const cNetworkTransport &) = delete;
@@ -55,12 +56,20 @@ struct cNetworkTransport final : private cNetSessionUser {
         return m_socket != 0;
     }
 
-    void Close()
+    // The socket stays: the routers on the way let in only what comes to the port that the search was sent from.
+    void Leave()
     {
         session.Leave();
         session.StopSearch();
+        introduction.Stop();
+        m_told = NET_INTRODUCTION_NONE;
         events.clear();
         waiting.clear();
+    }
+
+    void Close()
+    {
+        Leave();
         PlatformCloseSocket(m_socket);
         m_socket = 0;
     }
@@ -82,6 +91,53 @@ struct cNetworkTransport final : private cNetSessionUser {
             MyPrintf("Network: %.200s cannot be found\n", m_onlyAt);
     }
 
+    // `code`: NET_CODE_SIZE bytes, or 0 for games without one.
+    void SearchForCode(const unsigned char *code)
+    {
+        session.StopSearch();
+        introduction.Stop();
+        m_hasCode = code != nullptr;
+        if (code != nullptr)
+            memcpy(m_code, code, sizeof(m_code));
+    }
+
+    void SetServer(const char *name)
+    {
+        snprintf(m_server, sizeof(m_server), "%s", name);
+        m_serverCount = 0;
+    }
+
+    bool FindServer()
+    {
+        if (m_server[0] == 0)
+            return false;
+        if (m_serverCount == 0)
+            m_serverCount = PlatformFindAddresses(m_server, NET_SERVER_PORT, m_servers, MOST_PLACES);
+        if (m_serverCount == 0)
+            MyPrintf("Network: the server %.200s cannot be found\n", m_server);
+        return m_serverCount > 0;
+    }
+
+    void SignIn()
+    {
+        if (FindServer())
+            introduction.StartHosting(m_servers, m_serverCount, session.GetSecretKey(), PlatformMilliseconds());
+    }
+
+    void AskForCode()
+    {
+        if (m_hasCode && !introduction.IsAsking() && FindServer())
+            introduction.StartAsking(m_servers, m_serverCount, m_code, PlatformMilliseconds());
+    }
+
+    // With a code only the game of this host counts, in the local network too.
+    bool IsWanted(const sNetGame &game) const
+    {
+        unsigned char code[NET_CODE_SIZE];
+        NetCode(code, game.key);
+        return !m_hasCode || memcmp(code, m_code, sizeof(code)) == 0;
+    }
+
     void Receive()
     {
         unsigned char packet[PLATFORM_PACKET_SIZE];
@@ -90,7 +146,8 @@ struct cNetworkTransport final : private cNetSessionUser {
             const int size = PlatformReceivePacket(m_socket, from, packet, sizeof(packet));
             if (size < 0)
                 break;
-            session.TakePacket(from, packet, size, PlatformMilliseconds());
+            if (!introduction.TakePacket(from, packet, size, PlatformMilliseconds()))
+                session.TakePacket(from, packet, size, PlatformMilliseconds());
         }
     }
 
@@ -113,6 +170,8 @@ struct cNetworkTransport final : private cNetSessionUser {
             session.Send(next.player, next.message.data(), (int)next.message.size(), NET_SURELY);     // 0: that player has gone
         }
         session.Update(PlatformMilliseconds());
+        introduction.Update(PlatformMilliseconds());
+        TellIntroduction();
     }
 
     void Wait(unsigned int milliseconds)
@@ -127,6 +186,7 @@ struct cNetworkTransport final : private cNetSessionUser {
     }
 
     cNetSession        session;
+    cNetIntroduction   introduction;
     std::deque<sEvent> events;
     std::deque<sEvent> waiting;
     sNetGame           listed[NET_MOST_GAMES] = {};     // the games that GetSessions gave out
@@ -149,6 +209,10 @@ private:
             count = m_reach == REACH_NETWORK ? PlatformBroadcastAddresses(0, networks, MOST_NETWORKS) : 0;
             networks[count++] = PlatformThisComputer(0);    // another copy of the game, also without any network
         }
+        sPlatformAddress introduced[cNetIntroduction::MOST_ADDRESSES];
+        const int introducedCount = introduction.GetAddresses(introduced);
+        for (int i = 0; i < introducedCount; i++)
+            SendPacket(introduced[i], packet, size);
         for (int i = 0; i < count; i++) {
             sPlatformAddress place = places[i];
             if (place.port != 0) {
@@ -163,6 +227,21 @@ private:
     }
 
     void GetRandomBytes(unsigned char *bytes, int size) override { PlatformRandomBytes(bytes, size); }
+
+    void TellIntroduction()
+    {
+        const eNetIntroduction state = introduction.GetState();
+        if (state == m_told)
+            return;
+        m_told = state;
+        const char *const text = state == NET_INTRODUCTION_WAITING ? "no answer from the server"
+                               : state == NET_INTRODUCTION_DONE ? (introduction.IsAsking() ? "the server knows the game" : "signed in at the server")
+                               : state == NET_INTRODUCTION_UNKNOWN ? "the server knows no game with this code"
+                               : state == NET_INTRODUCTION_OTHER_NETWORK ? "one of the two has only IPv4 and the other one only IPv6"
+                               : state == NET_INTRODUCTION_FULL ? "the server takes no more games" : nullptr;
+        if (text != nullptr)
+            MyPrintf("Network: %s\n", text);
+    }
 
     void PlayerCame(int player) override
     {
@@ -182,6 +261,12 @@ private:
     char             m_onlyAt[256] = {};    // empty: everyone in the local networks
     sPlatformAddress m_places[MOST_PLACES] = {};    // of m_onlyAt, the first answer counts; port 0 = the usual ones
     int              m_placeCount = 0;
+    char             m_server[256] = {};    // that introduces the players to each other; empty: none
+    sPlatformAddress m_servers[MOST_PLACES] = {};
+    int              m_serverCount = 0;
+    bool             m_hasCode = false;
+    unsigned char    m_code[NET_CODE_SIZE] = {};
+    eNetIntroduction m_told = NET_INTRODUCTION_NONE;
 };
 
 static const unsigned int NO_FRAME = 0xffffffffu;
@@ -240,12 +325,41 @@ void cNetworkManager::SearchOnlyAt(const char *name)
         m_transport->SearchOnlyAt(name);
 }
 
+void cNetworkManager::SetServer(const char *name)
+{
+    if (m_transport != nullptr)
+        m_transport->SetServer(name);
+}
+
+int cNetworkManager::SearchForCode(const char *text)
+{
+    unsigned char code[NET_CODE_SIZE];
+    const bool isCode = NetCodeFromText(code, text);
+    if (m_transport == nullptr || (!isCode && text[0] != 0))
+        return 0;
+    m_transport->SearchForCode(isCode ? code : nullptr);
+    return 1;
+}
+
+int cNetworkManager::GetCode(char *text) const
+{
+    text[0] = 0;
+    if (m_transport == nullptr || m_transport->session.GetState() != NET_SESSION_HOSTING)
+        return 0;
+    unsigned char key[NET_KEY_SIZE], code[NET_CODE_SIZE];
+    NetPublicKey(key, m_transport->session.GetSecretKey());
+    NetCode(code, key);
+    NetCodeToText(text, code);
+    return 1;
+}
+
 int cNetworkManager::EnumerateSessions()
 {
     if (m_transport == nullptr || !m_transport->Open(false))
         return 0;
     if (!m_transport->session.IsSearching()) {      // retail begins again every 5 seconds, with an empty list
         m_transport->FindPlaceToAsk();
+        m_transport->AskForCode();
         m_transport->session.StartSearch(PlatformMilliseconds());
     }
     return 1;
@@ -264,18 +378,24 @@ int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
     if (m_transport == nullptr)
         return 1;
     const cNetSession &session = m_transport->session;
-    for (; count < room && count < session.GetGameCount(); count++) {
-        const sNetGame &game = session.GetGame(count);
+    int wanted = 0;
+    for (int i = 0; i < session.GetGameCount(); i++) {
+        const sNetGame &game = session.GetGame(i);
+        if (!m_transport->IsWanted(game))
+            continue;
+        wanted++;
+        if (count == room)
+            continue;
         cNetworkSessionDescription &description = out[count];
         memset(&description, 0, sizeof(description));
         static_assert(sizeof(game.name) <= sizeof(description.name), "the name of a game with its 0 at the end");
         memcpy(description.name, game.name, sizeof(game.name));
         description.maxPlayers = game.mostPlayers;
         description.currentPlayers = game.players;
-        m_transport->listed[count] = game;
+        m_transport->listed[count++] = game;
     }
     m_transport->listedCount = count;
-    return count >= session.GetGameCount();
+    return count >= wanted;
 }
 
 int cNetworkManager::CreateSession(const unsigned char *name)
@@ -288,6 +408,10 @@ int cNetworkManager::CreateSession(const unsigned char *name)
         text[i] = (char)name[i];
     ServerIsReady(0);
     m_transport->session.Host(text, MOST_PLAYERS);
+    m_transport->SignIn();
+    char code[NET_CODE_TEXT];
+    if (GetCode(code))
+        MyPrintf("Network: the code of this game is %s\n", code);
     return 1;
 }
 
@@ -297,7 +421,8 @@ int cNetworkManager::ConnectToSession(int index)
     if (m_transport == nullptr || index < 0 || index >= m_transport->listedCount)
         return 0;
     const sNetGame game = m_transport->listed[index];
-    CloseSession();
+    m_transport->Leave();
+    ForgetSession();
     if (!m_transport->Open(false))
         return 0;
     m_transport->session.Join(game, PlatformMilliseconds());
@@ -309,6 +434,11 @@ void cNetworkManager::CloseSession()
 {
     if (m_transport != nullptr)
         m_transport->Close();
+    ForgetSession();
+}
+
+void cNetworkManager::ForgetSession()
+{
     while (m_playerCount > 0)
         RemoveRecord(&m_players[m_playerCount - 1]);
     m_isInRace = false;

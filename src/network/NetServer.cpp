@@ -9,37 +9,11 @@ static const unsigned int ASKED_EVERY = 100;            // milliseconds until th
 static_assert(NET_CHECK_SIZE <= NET_SIGN_IN_SIZE && NET_SIGNED_IN_SIZE <= NET_PROOF_SIZE && NET_COOKIE_ANSWER_SIZE <= NET_ASK_SIZE && NET_FOUND_SIZE <= NET_ASK_SIZE,
               "nobody can be made to get more than somebody else has sent");
 
-void NetCode(unsigned char *code, const unsigned char *publicKey)
-{
-    unsigned char hash[NET_KEY_SIZE];
-    static const unsigned char NAME[] = { 'L', 'R', '2', ' ', 'h', 'o', 's', 't' };
-    NetKeyedHash(hash, NAME, sizeof(NAME), publicKey, NET_KEY_SIZE);
-    memcpy(code, hash, (size_t)NET_CODE_SIZE);
-}
-
-void WriteNetAddress(unsigned char *to, const sPlatformAddress &address)
-{
-    for (int i = 0; i < 4; i++)
-        WriteNet32(to + 4 * i, address.host[i]);
-    WriteNet16(to + 16, address.port);
-}
-
-sPlatformAddress ReadNetAddress(const unsigned char *from)
-{
-    sPlatformAddress address = { { 0, 0, 0, 0 }, 0, 0 };
-    for (int i = 0; i < 4; i++)
-        address.host[i] = ReadNet32(from + 4 * i);
-    address.port = ReadNet16(from + 16);
-    return address;
-}
-
-static bool IsIPv4(const sPlatformAddress &address) { return address.host[0] == 0 && address.host[1] == 0 && address.host[2] == 0xffff; }
-
 // A house has one IPv4 address, or at least one IPv6 network of 64 bits, in which it can choose the rest.
 static bool IsSamePlace(const sPlatformAddress &a, const sPlatformAddress &b)
 {
-    if (IsIPv4(a) || IsIPv4(b))
-        return IsIPv4(a) && IsIPv4(b) && a.host[3] == b.host[3];
+    if (IsNetIPv4(a) || IsNetIPv4(b))
+        return IsNetIPv4(a) && IsNetIPv4(b) && a.host[3] == b.host[3];
     return a.host[0] == b.host[0] && a.host[1] == b.host[1];
 }
 
@@ -83,7 +57,7 @@ void cNetServer::MakeCookie(unsigned char *cookie, const sPlatformAddress &from,
 bool cNetServer::IsTooMuch(const sPlatformAddress &from, unsigned int now)
 {
     sPlatformAddress place = from;
-    if (!IsIPv4(from))
+    if (!IsNetIPv4(from))
         place.host[2] = place.host[3] = 0;
     place.port = 0;
     place.network = 0;
@@ -177,7 +151,7 @@ eNetAnswer cNetServer::Remember(const sPlatformAddress &from, const sNetHeader &
         memcpy(found->key, key, sizeof(found->key));
         NetCode(found->code, key);
     }
-    sPlace &place = found->places[IsIPv4(from) ? 0 : 1];
+    sPlace &place = found->places[IsNetIPv4(from) ? 0 : 1];
     if (!place.isUsed && neighbours >= MOST_HOSTS_AT_ONE_PLACE)
         return NET_ANSWER_SERVER_FULL;
     place.isUsed = true;
@@ -213,7 +187,7 @@ void cNetServer::TakeAsk(const sPlatformAddress &from, const sNetHeader &header,
         if ((!host.places[0].isUsed && !host.places[1].isUsed) || memcmp(host.code, code, sizeof(host.code)) != 0)
             continue;
         memcpy(found + NET_PACKET_HEADER + 1, host.key, sizeof(host.key));
-        const sPlace &place = host.places[IsIPv4(from) ? 0 : 1];
+        const sPlace &place = host.places[IsNetIPv4(from) ? 0 : 1];
         if (!place.isUsed) {
             found[NET_PACKET_HEADER] = NET_ANSWER_OTHER_NETWORK;
             break;

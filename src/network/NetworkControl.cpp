@@ -2,6 +2,7 @@
 // PS2 oracle: Network Control.cpp. See include/NetworkControl.h. Backend: base.
 
 #include "Timing.h"   // gpTimer
+#include <stdio.h>
 #include "Random.h"   // cRandomWrapper::GetRandomWrapper() @0x004b99b0 -- the canonical static getter
 #include "NetworkControl.h"
 #include "NetMessages.h"
@@ -65,6 +66,10 @@ void cNetworkControl::InitialiseObject()
     char address[256];
     if (CmdLine_GetArgValue("/address", address, sizeof(address)))
         gpNetworkManager->SearchOnlyAt(address);
+    if (CmdLine_GetArgValue("/server", address, sizeof(address)))
+        gpNetworkManager->SetServer(address);
+    if (CmdLine_GetArgValue("/code", address, sizeof(address)) && !gpNetworkManager->SearchForCode(address))
+        MyPrintf("Network: %.100s is not a code\n", address);
     m_initialised = 7;
 }
 
@@ -634,6 +639,19 @@ void cNetworkControl::ServerStartingPreRace()
     }
 }
 
+// Port: the code of the game for friends (cNetworkManager::GetCode) into the file of /codefile, as long as no menu shows it.
+static void WriteCodeFile()
+{
+    char name[256], code[32];
+    if (!CmdLine_GetArgValue("/codefile", name, sizeof(name)) || !gpNetworkManager->GetCode(code))
+        return;
+    FILE *file = fopen(name, "w");
+    if (!file)
+        return;
+    fprintf(file, "%s\n", code);
+    fclose(file);
+}
+
 // cNetworkControl::StartServer()  (OG 0x004937f0, 0xb5 bytes; PS2 0x00303d80) — shut down any existing
 // provider, build the default server name (a String24 seed with a 3-byte prefix from the config global
 // @0x53e3bc), then try to host a session. On success: enter server state (1), set the advertised name
@@ -652,6 +670,7 @@ int cNetworkControl::StartServer()
         m_chat.ClearLines();
         m_chat.ClearEditLine();
         gpNetworkManager->SetDeadPlayerCallback(DeadPlayerCallbackPassthrough);
+        WriteCodeFile();
     }
     return r;
 }
