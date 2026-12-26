@@ -14,6 +14,8 @@
 #include "MemorySystem.h"
 #include "Models.h"      // cModel::m_skin
 #include "RenderObject.h"
+#include "GameLoopTimeController.h"
+#include "SubFrame.h"
 #include "Bone.h"        // cBone -- RefreshSkeletonForNewFrame walks the bone array
 
 
@@ -23,6 +25,11 @@
 void cSkeleton::PreRenderFunc()
 {
     m_skelFlags |= 0x4000;
+    const bool between = (m_skelFlags & 0x1000) && GetBoneSubFrame() != 0.0f;      // port
+    if (between) {
+        m_attachment->dirty = 1;
+        m_skelFlags |= 0x2000;
+    }
     if ((m_skelFlags & 0x2000) && (m_skelFlags & 0x1000))   // retail also asks for (flags & 4) != 1, which is always true
     {
         if (m_attachment)
@@ -33,7 +40,10 @@ void cSkeleton::PreRenderFunc()
                 m_attachment->UpdateModel();
             }
         }
-        m_skelFlags &= ~0x2000u;
+        if (between)
+            m_attachment->dirty = 1;        // port: the step itself is still to be written, also if the bones stand still then
+        else
+            m_skelFlags &= ~0x2000u;
     }
 }
 
@@ -89,6 +99,37 @@ void cSkeleton::RefreshSkeletonForNewFrame()
         parentPos = position;
     }
 }
+// port: keep the bones of the last step; they lie behind those of this one.
+void cSkeleton::StoreOldBones()
+{
+    for (int i = 0; i < m_animBufSize; i++) {
+        m_animBuf[m_animBufSize + i].rot = m_animBuf[i].rot;
+        m_animBuf[m_animBufSize + i].pos = m_animBuf[i].pos;
+    }
+}
+
+// port: how far back the picture is from the bones: 0 if these have not moved with the last step, as nothing lies between then.
+float cSkeleton::GetBoneSubFrame() const
+{
+    return cGameLoopTimeController::GetLoopTimeController().m_f4 == m_bonesStep + 1 ? gSubFrame : 0.0f;
+}
+
+void cSkeleton::GetSubFrameBone(int index, Matrix &rotation, Vector &position) const
+{
+    const cBone &bone = m_animBuf[index];
+    const float back = GetBoneSubFrame();
+    if (back == 0.0f) {
+        rotation = bone.rot;
+        position = bone.pos;
+    } else {
+        const cBone &old = m_animBuf[m_animBufSize + index];
+        Quaternion turn;
+        turn.LinearInterpolatation(old.rot, bone.rot, back);
+        rotation = turn;
+        position.LinearInterpolation(old.pos, bone.pos, back);
+    }
+}
+
 #include <new>
 
 // cRegisterSkeleton::MakeGameObj(int, void*)  (OG 0x004c2d90, 0x25 bytes) — allocate a cSkeleton (0x2a4 = its
@@ -186,6 +227,8 @@ int cSkeleton::UpdateObject(float dt)
 {
     if ((m_skelFlags & 1) == 0)
         return 0;
+    StoreOldBones();                // port
+    m_bonesStep = cGameLoopTimeController::GetLoopTimeController().m_f4;
     RefreshSkeletonForNewFrame();
     if (m_headMode == 1)
         CalculateHeadPoint(dt);
@@ -211,6 +254,7 @@ cSkeleton::cSkeleton(sInitSkeleton &init)
 {
     m_skelFlags = 0;
     m_headMode = 0;   // the port: unset in retail
+    m_bonesStep = 0;  // port
     // OG order: m_animMaster store, `rep movsd` copy (ecx = 0x20), m_skelFlags store, then both vptrs --
     // two mem-initializers plus one body store; all three in the list (or all in the body) reorder them.
 }
@@ -310,7 +354,7 @@ void cSkeleton::InitialiseObject()
         sSkeletonFileHead header(data);
         m_animBufSize = header.numBones;
         m_headBone = header.headBone;
-        m_animBuf = new cBone[(size_t)m_animBufSize];
+        m_animBuf = new cBone[(size_t)m_animBufSize * 2];       // port: twice, see StoreOldBones
         cBone *bone = m_animBuf;
         cFileReader bones(data, (size_t)size);
         bones.Skip((size_t)header.boneOffset);
@@ -334,6 +378,7 @@ void cSkeleton::InitialiseObject()
     m_rootMove = Vector(0.0f, 0.0f, 0.0f);
     RefreshSkeletonForNewFrame();
 
+    StoreOldBones();                // port
     m_attachment = m_renderObject->m_model->m_skin;
     if (m_attachment) {
         m_attachment->skel = this;

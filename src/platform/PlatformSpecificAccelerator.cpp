@@ -43,16 +43,8 @@ int cPCPlatformSpecificAccelerator::SkeletalPreRender(cRenderSkin *skin)
     skin->dirty = 0;
 
     int n;
-    cBone *bone = skin->skel->m_animBuf;
-    Matrix *r = rots;
-    Vector *t = trans;
-    for (n = skin->skel->m_animBufSize; n > 0; n--) {
-        *r = bone->rot;
-        *t = bone->pos;
-        bone++;
-        r++;
-        t++;
-    }
+    for (n = 0; n < skin->skel->m_animBufSize; n++)
+        skin->skel->GetSubFrameBone(n, rots[n], trans[n]);
 
     sBlendVertex *vertex = skin->verts;
     for (n = skin->vertexCount; n > 0; n--) {

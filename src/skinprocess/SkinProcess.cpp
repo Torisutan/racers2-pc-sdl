@@ -98,17 +98,9 @@ void cRenderSkin::ProcessBlendVertices()
         Matrix *allRots = rots;
         Vector *allTrans = trans;
         int numBones = skel->m_animBufSize;   // UNPROVEN as a local; PS2 reads the count before the bones
-        cBone *b = skel->m_animBuf;
-        Matrix *r = rots;
-        Vector *tr = trans;
         int n;
-        for (n = numBones; n > 0; n--) {
-            *r = b->rot;
-            *tr = b->pos;
-            b++;
-            r++;
-            tr++;
-        }
+        for (n = 0; n < numBones; n++)
+            skel->GetSubFrameBone(n, rots[n], trans[n]);        // port: also between two steps
 
         sBlendVertex *v = verts;
         for (n = vertexCount; n > 0; n--) {
