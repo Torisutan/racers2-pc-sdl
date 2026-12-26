@@ -132,6 +132,7 @@ struct cSecondaryManager : cObject {
     void RemoveSounds();                                      // 0x004278d0 (PS2 0x2a1dc0)
     // LR2.MAP-named members defined in Secondaries.cpp (were TU-local views until 10.12.2026):
     void SetVideoToPlay(const char *video);                   // 0x00429790 (PS2 0x2a5cf0)
+    int  GetRacerNPC(int i) const;                            // port: who drives this car for the computer, a row of NPCInfo
     int  GetNumberOfRacersForANormalRace();                   // 0x00428bf0 (PS2 0x2a4a40; dead-this)
     void CopyDataToSaveToBuffer();                            // 0x00428540 (PS2 0x2a3930)
     int  CopyLoadedDataFromBuffer();                          // PS2 0x2a3f10

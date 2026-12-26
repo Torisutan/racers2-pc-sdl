@@ -736,8 +736,8 @@ void cLegoRacer::ShutDownObject()
 // Without that the race stops for all, or a slow computer whose own car is out falls further and further behind.
 void cLegoRacer::KeepInStep() const
 {
-    if (!gpNetworkManager->AreWeBroadcastingControlData() || gpRaceData->m_mode != 2 || m_playerSlot >= 8)
-        return;
+    if (!gpNetworkManager->AreWeBroadcastingControlData() || gpRaceData->m_mode != 2 || m_playerSlot >= 8 || m_networkPlayerId == -1)
+        return;         // the last: no player has ever driven it
     bool isAnybodyDriving = false;
     for (int i = 0; i < gpRaceData->m_numRacers; i++)
         isAnybodyDriving = isAnybodyDriving || gpRaceData->m_racers[i]->m_racerControl == 1 || gpRaceData->m_racers[i]->m_racerControl == 3;

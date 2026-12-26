@@ -1359,6 +1359,45 @@ void cSecondaryManager::ChooseCars()
     }
 }
 
+// Port: a piece of ChooseAIPlayers, because the results of a network race need the name.
+int cSecondaryManager::GetRacerNPC(int i) const
+{
+    static int GenericRacerNPCs[8] = { 0, 5, 2, 1, 3, 7, 6, 4 };
+    static int XalaxRacerNPCs[8] = { 53, 54, 55, 56, 57, 58, 59, 60 };
+    int npc;
+    switch (gpRaceData->m_world) {
+    case 2:
+        if (gpRaceData->m_gameMode == 6 && gpRaceData->m_track == 5)
+            npc = 0x1f;
+        else
+            npc = GenericRacerNPCs[i];
+        break;
+    case 4:
+        if (gpRaceData->m_gameMode == 6 && gpRaceData->m_track == 5)
+            npc = 0x35;
+        else
+            npc = XalaxRacerNPCs[i];
+        break;
+    default:
+        if (gpRaceData->m_gameMode == 6) {
+            switch (gpRaceData->m_track) {
+            case 4:  npc = 11; break;
+            case 3:  npc = 10; break;
+            case 2:  npc = 9;  break;
+            default: npc = 8;  break;
+            }
+        } else {
+            npc = GenericRacerNPCs[i];
+        }
+        break;
+    case 1:
+    case 3:
+        npc = GenericRacerNPCs[i];
+        break;
+    }
+    return npc;
+}
+
 // cSecondaryManager::ChooseAIPlayers(sCharacterInfo*,int*)  (OG 0x00428e40, 0x20c; PS2 0x002a4fa0) -- dress
 // the computer racers: each AI slot i takes an NPC by world -- the generic line-up in order, Xalax's racers on
 // world 4, and in adventure races the world's boss (0x1f / 0x35 on track 5) or the track's rival (8..11) --
@@ -1369,8 +1408,6 @@ void cSecondaryManager::ChooseCars()
 // (GenericRacerNPCs$3393 / XalaxRacerNPCs$3394).
 int cSecondaryManager::ChooseAIPlayers(sCharacterInfo *characters, int *cars)
 {
-    static int GenericRacerNPCs[8] = { 0, 5, 2, 1, 3, 7, 6, 4 };
-    static int XalaxRacerNPCs[8] = { 53, 54, 55, 56, 57, 58, 59, 60 };
     cBodypartManager *bodyparts = gTheGameManager.m_bodypartMgr;
     int firstCar = FirstCarsPerWorld[gpRaceData->m_world];
     int numCars = NumCarsPerWorld[gpRaceData->m_world];
@@ -1381,37 +1418,7 @@ int cSecondaryManager::ChooseAIPlayers(sCharacterInfo *characters, int *cars)
             continue;
         int &car = cars[i];
         sCharacterInfo &character = characters[i];
-        int npc;
-        switch (gpRaceData->m_world) {
-        case 2:
-            if (gpRaceData->m_gameMode == 6 && gpRaceData->m_track == 5)
-                npc = 0x1f;
-            else
-                npc = GenericRacerNPCs[i];
-            break;
-        case 4:
-            if (gpRaceData->m_gameMode == 6 && gpRaceData->m_track == 5)
-                npc = 0x35;
-            else
-                npc = XalaxRacerNPCs[i];
-            break;
-        default:
-            if (gpRaceData->m_gameMode == 6) {
-                switch (gpRaceData->m_track) {
-                case 4:  npc = 11; break;
-                case 3:  npc = 10; break;
-                case 2:  npc = 9;  break;
-                default: npc = 8;  break;
-                }
-            } else {
-                npc = GenericRacerNPCs[i];
-            }
-            break;
-        case 1:
-        case 3:
-            npc = GenericRacerNPCs[i];
-            break;
-        }
+        const int npc = GetRacerNPC(i);
         bodyparts->GetCharacterInfo(NPCInfo[npc].name, character);
         car = NPCInfo[npc].field_10;
         if (car == -2)

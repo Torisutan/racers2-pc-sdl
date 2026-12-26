@@ -24,14 +24,14 @@ static const sForm Forms[] = {
     { NET_MESSAGE_LOADED, 5, 8, { { 4, 1 } } },
     { NET_MESSAGE_ALL_FINISHED, 6, 8, { { 4, 1 } } },
     { NET_MESSAGE_PREPARE_RACE, 7, 8, { { 4, 1 } } },
-    { NET_MESSAGE_START_RACE, 8, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 3 } } },
+    { NET_MESSAGE_START_RACE, 8, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 4 } } },
     { NET_MESSAGE_SYNC_PULSE, 9, 8, { { 4, 1 } } },
     { NET_MESSAGE_PLAYER_GONE, 10, 12, { { 4, 2 } } },
     { NET_MESSAGE_GAME_OVER, 11, 8, { { 4, 1 } } },
     { NET_MESSAGE_NEXT_RACE, 12, 8, { { 4, 1 } } },
     { NET_MESSAGE_SAME_RACE, 13, 8, { { 4, 1 } } },
     { NET_MESSAGE_SEND_AGAIN, 14, 8, { { 4, 1 } } },
-    { NET_MESSAGE_RACE_INFO, 15, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 3 } } },
+    { NET_MESSAGE_RACE_INFO, 15, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 4 } } },
     { NET_MESSAGE_PING_RESPONSE, 16, 8, { { 4, 1 } } },
     { NET_MESSAGE_CONTROLS, 130, sizeof(sNetworkControlMessage), { { 4, 1 }, { 1, 4 }, { 4, 2 } } },
     { NET_MESSAGE_REPEAT_CONTROLS, 131, 12, { { 4, 2 } } },
@@ -40,7 +40,7 @@ static const sForm Forms[] = {
 static_assert(sizeof(int) == 4 && sizeof(short) == 2, "the numbers on the way have these sizes");
 static_assert(sizeof(sPacket_ChatMessage) == 4 + 2 * 0x18 && sizeof(sPacket_CarData) == 4 + 4 * 190
               && sizeof(sPacket_MinifigData) == 4 + 4 * 5 && sizeof(sPacket_NameData) == 4 + 2 * 10 + 4
-              && sizeof(sPacket_RaceStarting) == 4 + 4 * 47 && sizeof(sNetworkControlMessage) == 4 + 4 + 4 + 4 + 4, "no gaps");
+              && sizeof(sPacket_RaceStarting) == 4 + 4 * 48 && sizeof(sNetworkControlMessage) == 4 + 4 + 4 + 4 + 4, "no gaps");
 
 int WriteNetMessage(const void *message, int size, unsigned char *to, int room)
 {
@@ -170,6 +170,9 @@ bool IsNetStartUsable(const sPacket_RaceStarting &race)
 {
     if (!IsNetRaceUsable(race) || !IsWithin(race.m_numPlayers, 1, (int)std::size(race.m_ids)) || !IsWithin(race.m_catchUp, 0, 1)
         || !IsWithin(race.m_inputDelay, 0, NET_LONGEST_INPUT_DELAY))
+        return false;
+    const int room = race.m_gameMode == 3 ? 0 : (int)std::size(race.m_ids) - race.m_numPlayers;     // the computer cannot fight a battle
+    if (!IsWithin(race.m_numComputers, 0, room))
         return false;
     for (int i = 0; i < race.m_numPlayers; i++) {
         for (int j = 0; j < i; j++) {

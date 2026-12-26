@@ -1513,6 +1513,8 @@ void cHUD::UpdateWeaponIcon(float dt)
 }
 
 #include "NetworkControl.h"   // cNetworkControl::FindPlayerName
+#include "NPC.h"
+#include "Secondaries.h"
 
 // cHUD::UpdateNetworkRaceResultsText()  (OG 0x004307a0, 0x212 bytes; PS2 0x0033ac20) -- the results of a network
 // race: each racer's name and race time, in finishing order.
@@ -1535,6 +1537,7 @@ void cHUD::UpdateNetworkRaceResultsText()
     for (int i = 0; i < numRacers; i++) {
         cCheckPointObjectInfo *info = 0;
         sPlayerName *name = 0;
+        int computer = -1;
         for (int j = 0; j < numRacers; j++) {
             cLegoRacer *racer = gpRaceData->m_racers[j];
             cGeneralMobile *mobile = racer->m_mobile;
@@ -1542,13 +1545,17 @@ void cHUD::UpdateNetworkRaceResultsText()
             if (racerInfo->m_i3c == i + 1) {
                 cNetworkControl *network = gTheGameManager.m_networkControl;
                 info = racerInfo;
-                name = network->FindPlayerName(racer->m_networkPlayerId);
+                name = racer->m_networkPlayerId != -1 ? network->FindPlayerName(racer->m_networkPlayerId) : 0;
+                computer = racer->m_networkPlayerId == -1 ? j : -1;
             }
         }
-        if (info == 0 || name == 0)   // the port: nobody has this place, or the player has left
+        if (info == 0 || (name == 0 && computer == -1))   // the port: nobody has this place, or the player has left
             continue;
         m_texts[i + 3]->SetFont(*font);
-        m_texts[i + 3]->SetText(name->name, 1, 0.0f);
+        if (computer != -1)
+            m_texts[i + 3]->SetText(NPCInfo[gTheGameManager.m_secondaryMgr->GetRacerNPC(computer)].field_00, 1, 0.0f);
+        else
+            m_texts[i + 3]->SetText(name->name, 1, 0.0f);
         m_texts[i + 3]->SetPosition(namePos, -1);
         m_texts[i + 3]->SetLayer(4);
         namePos.y += 0.05f;

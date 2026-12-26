@@ -183,6 +183,7 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void ReceiveName(int player, struct sPacket_NameData *packet);
     bool ReceiveRaceInformation(struct sPacket_RaceStarting *packet);
     void PrepareRace();                             // port
+    int  CountComputers(int numPlayers) const;      // port: as many cars as the host wants to have besides
     void HandOverMyData();                          // port, a piece of ProcessClient
     bool ReceiveStart(struct sPacket_RaceStarting *packet);     // port
     void LeaveLobby();                              // port

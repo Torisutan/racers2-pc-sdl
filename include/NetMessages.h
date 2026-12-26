@@ -69,6 +69,7 @@ struct sPacket_RaceStarting {
     int          m_inputDelay;      // +0xb4
     unsigned int m_time;            // +0xb8
     int          m_catchUp;         // port: an option of the host, which changes the race
+    int          m_numComputers;    // port: cars after those of the players which the computer drives
 };
 
 const int NET_LONGEST_MESSAGE = (int)sizeof(sPacket_CarData);

@@ -12,6 +12,9 @@
 #include "MiniFigConstants.h"
 
 #include <string.h>
+#include <iterator>
+#include "CmdLine.h"
+#include "Secondaries.h"
 #include "GameData.h"   // gpGameData @0x0053e3bc + gpRaceData @0x0053e3c0 (both oracle-attested)
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 #include "LegoRacer.h"     // cLegoRacer::m_networkPlayerId / SetRacerControl
@@ -820,6 +823,19 @@ void cNetworkControl::RequestMinifig(unsigned int player)
 
 // cNetworkControl::ServerStartingRace()  (OG 0x00494420, 0x242; PS2 0x00304e50) -- shuffle the players into a grid, work out
 // the input delay from the slowest connection and send the race to everybody.
+// Port: retail has no computer drivers in a network race. The host asks for them with the number of all cars, the same option as without a network.
+int cNetworkControl::CountComputers(int numPlayers) const
+{
+    int numCars = 0;
+    if (m_gameMode != 3 && CmdLine_HasArg("/racers"))
+        numCars = CmdLine_GetArgInt("/racers");
+    else if (m_gameMode != 3 && CmdLine_HasArg("/cars"))
+        numCars = gTheGameManager.m_secondaryMgr->GetNumberOfRacersForANormalRace();
+    if (numCars > (int)std::size(gpRaceData->m_players))
+        numCars = (int)std::size(gpRaceData->m_players);
+    return numCars > numPlayers ? numCars - numPlayers : 0;
+}
+
 void cNetworkControl::ServerStartingRace()
 {
     int ids[8];
@@ -861,6 +877,7 @@ void cNetworkControl::ServerStartingRace()
     msg.m_raceSetting27f4 = m_raceSetting27f4;
     msg.m_laps = m_laps;
     msg.m_numPlayers = numPlayers;
+    msg.m_numComputers = CountComputers(numPlayers);
     if (m_gameMode == 2) {
         msg.m_numEntries = m_numEntries;
         for (i = 0; i < m_numEntries; i++) {
