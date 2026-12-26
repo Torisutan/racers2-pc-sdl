@@ -34,7 +34,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
 | Sky | Coarse with 2 GB of memory or more | Always sharp | no |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
-| Picture with OpenGL | - | Not finished: films, text, menus, loading screens, models, terrain, sky and particles. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
+| Picture with OpenGL | - | Not finished: films, text, menus, loading screens, models, terrain, sky, particles and shadows. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
@@ -51,6 +51,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
 | Deleted memory is used when a race or the game ends | `cLegoCar::ShutDownObject` 0x004425a0, `cThrusterMobile::ShutDownObject` 0x004520d0, `cParticleManager::FreeParticle` 0x004bd590, `ShutDownEngine` 0x004f6360 | no |
 | `/highqualitysound` and `/lowqualitysound` do nothing | `cSecondaryManager::SetSoundQuality` 0x00427970 | no |
+| No sharp shadows on mirrored tracks | `cPS2Renderer::RenderShadow` 0x004e00d0 | no |
 | Input thread and main thread use the same data without a lock | `cControlInterface` 0x004b7f60 and others | no |
 | Click at the start of every sound, its last 8 bytes missing | `ParseAiff` 0x00502d10 | no |
 | Crash when a sound file is missing | `cPS2SoundInterface::UpdateEffects` 0x004af980, `GetSoundStatus` 0x004b0290 | no |
