@@ -231,10 +231,17 @@ static void TestNetwork()
                 PlatformWaitForPacket(both, 1000);
             else if (digit == '4' && from == PlatformThisComputer(port))
                 heard |= 1;
-            else if (digit == '6' && from == ownIPv6)
+            else if (digit == '6' && from == ownIPv6 && from.own[0] == 0 && from.own[1] == 0 && from.own[2] == 0 && from.own[3] == 1)
                 heard |= 2;
         }
         CHECK(heard == 3);
+        // Sent from an address that this computer does not have (any more): it leaves from another one.
+        sPlatformAddress to = ownIPv6, from = {};
+        to.own[0] = 0x20010db8;
+        to.own[3] = 5;
+        char digit = 0;
+        CHECK(PlatformSendPacket(both, to, "7", 1) && PlatformWaitForPacket(both, 10000));
+        CHECK(PlatformReceivePacket(both, from, &digit, 1) == 1 && digit == '7' && from == ownIPv6);
     }
     PlatformCloseSocket(both);
 
