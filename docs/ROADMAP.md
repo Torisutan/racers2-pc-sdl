@@ -381,8 +381,8 @@ Steps, each small enough for one branch. The local network has to work properly 
   - To be taken from it: the way through routers (ICE, with STUN and TURN servers as fallback). It too needs a small server of our own
     that introduces the players, and a relay for those who cannot reach each other
 - The internet after that proposal:
-  - [ ] The packets between players and the server (`docs/NETWORK.md`), and the server as a program without game data: a host signs in, a guest asks,
-    both hear each other's address
+  - [x] The packets between players and the server (`docs/NETWORK.md`), and the server as a program without game data (`racers2-server`): a host signs in, a guest asks,
+    both hear each other's address. It needs nothing but the system, no SDL either. Asked from Windows and Arch Linux while it ran on the Raspberry Pi, over IPv4 and IPv6
   - [ ] The game with it: host and guest send to each other until one gets through. Tested on one computer with two networks behind routers of our own
     (Linux network namespaces), for IPv6 with a firewall and for IPv4 with NAT, also with a router that uses another port for each destination
   - [ ] The relay in the server, for those who do not get through

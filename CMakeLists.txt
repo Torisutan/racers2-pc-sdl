@@ -104,9 +104,17 @@ target_include_directories(soundtest PRIVATE include)
 target_link_libraries(soundtest PRIVATE SDL3::SDL3)
 
 # Tests include/NetConnection.h with a calculated network, without the game and without a real network.
-add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetSession.cpp)
+add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetServer.cpp src/network/NetSession.cpp)
 target_include_directories(nettest PRIVATE include)
 target_link_libraries(nettest PRIVATE monocypher)
+
+# The server for games over the internet, without the game (docs/INTERNET.md).
+add_executable(racers2-server EXCLUDE_FROM_ALL tools/server/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetServer.cpp src/platform/sockets/Network.cpp)
+target_include_directories(racers2-server PRIVATE include)
+target_link_libraries(racers2-server PRIVATE monocypher)
+if(WIN32)
+    target_link_libraries(racers2-server PRIVATE ws2_32 bcrypt)
+endif()
 
 # Tests what the port has beyond the original.
 add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)

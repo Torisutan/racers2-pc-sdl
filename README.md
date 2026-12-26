@@ -74,7 +74,7 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 
 - `tools/mathtest`: maths functions against the original source built with Visual C++ 6
 - `tools/soundtest`: the mixer, the music player and the readers for their files, number by number, without a sound card
-- `tools/nettest`: connections between players ([protocol](docs/NETWORK.md)) with a calculated network that loses, doubles and swaps packets
+- `tools/nettest`: connections between players and the server for the internet ([protocol](docs/NETWORK.md)) with a calculated network that loses, doubles and swaps packets
 - `tools/gametest`: parts of the game that the port has beyond the original; with `/gamesounds` or `/gamemusic`, started in the game's folder, all its sound or music files
 - `tools/platformtest`: files, threads, time, settings, network, keyboard, controllers and sound card of the platform layer (`include/Platform*.h`), also on Linux
 - `tools/retailtest`: collision and physics against the code in the retail exe, or without it against `reference.txt`, checksums of the

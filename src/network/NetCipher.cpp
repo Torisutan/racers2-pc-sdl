@@ -10,6 +10,13 @@ static_assert(sizeof(PROTOCOL_NAME) - 1 <= NET_HASH_SIZE, "a longer name would h
 
 void NetPublicKey(unsigned char *publicKey, const unsigned char *secretKey) { crypto_x25519_public_key(publicKey, secretKey); }
 
+void NetKeyedHash(unsigned char *hash, const unsigned char *key, int keySize, const unsigned char *data, int size)
+{
+    crypto_blake2b_keyed(hash, (size_t)NET_KEY_SIZE, key, (size_t)keySize, data, (size_t)size);
+}
+
+bool NetIsSame16(const unsigned char *a, const unsigned char *b) { return crypto_verify16(a, b) == 0; }
+
 cNetCipher::~cNetCipher() { crypto_wipe(m_key, sizeof(m_key)); }
 void cNetCipher::SetKey(const unsigned char *key) { memcpy(m_key, key, sizeof(m_key)); }
 

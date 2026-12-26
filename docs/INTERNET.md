@@ -1,6 +1,6 @@
 # Games over the internet
 
-A plan of 2026-12-26, nothing of it is built yet. The local network and `/address` work already, see docs/NETWORK.md.
+A plan of 2026-12-26. Of it there is the server that introduces the players (`tools/server`, packets in docs/NETWORK.md), but the game does not use it yet. The local network and `/address` work already, see docs/NETWORK.md.
 
 The goal: a player opens a game, friends join it, and nobody sets up a router. On every system, encrypted, without running costs if possible.
 
