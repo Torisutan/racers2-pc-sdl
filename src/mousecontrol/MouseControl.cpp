@@ -165,6 +165,7 @@ void cMouseControl::SetCursorPosition(const sPoint &position)
     pos.x -= CursorActivePointOffset.x;
     pos.y -= CursorActivePointOffset.y;
     m_cursor->SetPosition(pos);
+    m_cursor->Jump();       // port: the pointer must not lag behind the hand
 }
 
 // Empty (LR2.MAP); the linker folded it into 0x00479030.

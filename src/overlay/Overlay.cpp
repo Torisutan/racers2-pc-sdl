@@ -6,6 +6,8 @@
 // LR2.MAP + behavior; class anchor is behavioral (no PC string), so [MEDIUM] on the class, HIGH per-method.
 
 #include "FloatToInt.h"
+#include "GameLoopTimeController.h"
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "Fonts.h"   // cFont -- CANONICAL (oracle name, Fonts.cpp). Was duplicated here as a local
 #include "MathsConstants.h"
@@ -45,6 +47,159 @@ cOverlayManager gOverlayManager(sInitCObject(11, String24("Global Overlay Manage
 
 // ---- cOverlay (sprite widget) ----
 
+// port: overlays and texts as they were one step ago, for the pictures between two steps.
+struct sOldOverlay {
+    sOverlayProps props;
+    unsigned int  drawnStep;        // when it was last on the screen
+    int           isDrawn;          // drawnStep holds something
+    int           isKnown;          // props does, and it has not jumped since
+};
+
+struct sOldText {
+    sPoint       position;
+    sPoint       clip[2];
+    cBGRA        colour;
+    float        scale;
+    float        animTime;
+    unsigned int textSum;           // another text is no movement
+    unsigned int drawnStep;
+    int          isDrawn;
+    int          isKnown;
+};
+
+static sOldOverlay sOldOverlays[300];
+static sOldText    sOldTexts[200];
+
+static unsigned int CurrentStep()
+{
+    return cGameLoopTimeController::GetLoopTimeController().m_f4;
+}
+
+// Something that appears again elsewhere does not fly there. A slow computer makes a few steps for each picture.
+static int WasOnScreen(int isDrawn, unsigned int drawnStep)
+{
+    return isDrawn && CurrentStep() - drawnStep <= 3;
+}
+
+static unsigned int GetTextSum(const unsigned short *text)
+{
+    unsigned int sum = 2166136261u;
+    for (; *text != 0; text++)
+        sum = (sum ^ *text) * 16777619u;
+    return sum;
+}
+
+static float Between(float now, float before)
+{
+    return now + (before - now) * gSubFrame;
+}
+
+static sPoint Between(const sPoint &now, const sPoint &before)
+{
+    return sPoint(Between(now.x, before.x), Between(now.y, before.y));
+}
+
+static unsigned char Between(unsigned char now, unsigned char before)
+{
+    return (unsigned char)FloatToInt(Between((float)now, (float)before));
+}
+
+static cBGRA Between(const cBGRA &now, const cBGRA &before)
+{
+    cBGRA colour = now;
+    colour.b = Between(now.b, before.b);
+    colour.g = Between(now.g, before.g);
+    colour.r = Between(now.r, before.r);
+    colour.a = Between(now.a, before.a);
+    return colour;
+}
+
+void cOverlay::Jump()
+{
+    sOldOverlays[this - gOverlayManager.overlayBank].isKnown = 0;
+}
+
+void cOverlayManager::StoreOldPlaces()
+{
+    int i;
+    for (i = 0; i < 300; i++) {
+        sOldOverlay &old = sOldOverlays[i];
+        old.isKnown = (overlayBank[i].state & 1) && WasOnScreen(old.isDrawn, old.drawnStep);
+        if (old.isKnown)
+            old.props = overlayBank[i].props;
+    }
+    for (i = 0; i < 200; i++) {
+        sOldText &old = sOldTexts[i];
+        const cTextString &text = textBank[i];
+        old.isKnown = (text.stateFlags & 1) && WasOnScreen(old.isDrawn, old.drawnStep);
+        if (old.isKnown) {
+            old.position = text.props.position;
+            old.clip[0] = text.props.clip[0];
+            old.clip[1] = text.props.clip[1];
+            old.colour = text.props.colour;
+            old.scale = text.props.scale;
+            old.animTime = text.animTime;
+            old.textSum = GetTextSum(text.text);
+        }
+    }
+}
+
+// The overlay as this picture shows it.
+static sOverlayProps GetSubFramePlace(const cOverlay &overlay)
+{
+    sOldOverlay &old = sOldOverlays[&overlay - gOverlayManager.overlayBank];
+    old.drawnStep = CurrentStep();
+    old.isDrawn = 1;
+    sOverlayProps place = overlay.props;
+    if (gSubFrame == 0.0f || !old.isKnown)
+        return place;
+
+    // A gauge that fills moves one edge of its texture; if more changes, it is another picture.
+    const cTextureRect &texture = overlay.props.texture;
+    const cTextureRect &oldTexture = old.props.texture;
+    int edges = 0;
+    for (int i = 0; i < 2; i++) {
+        edges += texture.m_uv[i].u != oldTexture.m_uv[i].u;
+        edges += texture.m_uv[i].v != oldTexture.m_uv[i].v;
+    }
+    if (texture.m_handle != oldTexture.m_handle || edges > 1)
+        return place;
+
+    for (int i = 0; i < 2; i++) {
+        place.corner[i] = Between(place.corner[i], old.props.corner[i]);
+        place.clip[i] = Between(place.clip[i], old.props.clip[i]);
+        place.texture.m_uv[i].u = Between(texture.m_uv[i].u, oldTexture.m_uv[i].u);
+        place.texture.m_uv[i].v = Between(texture.m_uv[i].v, oldTexture.m_uv[i].v);
+    }
+    place.colour = Between(place.colour, old.props.colour);
+    float oldAngle = old.props.angle;
+    if (oldAngle - place.angle > PI)            // the short way round
+        oldAngle -= 2.0f * PI;
+    else if (oldAngle - place.angle < -PI)
+        oldAngle += 2.0f * PI;
+    place.angle = Between(place.angle, oldAngle);
+    return place;
+}
+
+static sTextStringProps GetSubFramePlace(const cTextString &text, float &animTime)
+{
+    sOldText &old = sOldTexts[&text - gOverlayManager.textBank];
+    old.drawnStep = CurrentStep();
+    old.isDrawn = 1;
+    sTextStringProps place = text.props;
+    animTime = text.animTime;
+    if (gSubFrame == 0.0f || !old.isKnown || old.textSum != GetTextSum(text.text))
+        return place;
+    place.position = Between(place.position, old.position);
+    place.clip[0] = Between(place.clip[0], old.clip[0]);
+    place.clip[1] = Between(place.clip[1], old.clip[1]);
+    place.colour = Between(place.colour, old.colour);
+    place.scale = Between(place.scale, old.scale);
+    if (animTime > old.animTime)
+        animTime = Between(animTime, old.animTime);
+    return place;
+}
+
 void cOverlay::SetVisibility(int v)                                        // FUN_004b2e20
 {
     if (v == 1) { state |= 2; return; }
@@ -64,6 +219,7 @@ void cOverlay::SetVisibility(int v)                                        // FU
 void cOverlay::ReInitialise(const sOverlayProps &newProps)
 {
     this->props = newProps;
+    Jump();                 // port
     state = 3;
     SetScreenHold(SCREEN_HOLD_MIDDLE);
 }
@@ -322,7 +478,8 @@ void cOverlayManager::RenderOverlay(int onTop)
             }
             if (!(ov->state & 2))
                 continue;
-            sOverlayProps props = ov->props;
+            const sOverlayProps place = GetSubFramePlace(*ov);         // port
+            sOverlayProps props = place;
             KeepShape(props, ov->state >> ScreenHoldShift);
             if (props.corner[1].x < props.clip[0].x || props.corner[1].y < props.clip[0].y ||
                 props.corner[0].x > props.clip[1].x || props.corner[0].y > props.clip[1].y)
@@ -331,9 +488,9 @@ void cOverlayManager::RenderOverlay(int onTop)
             if (ov->props.flags != 2) {
                 gpRenderer->RenderOverlay(props, blends);
                 if (ov->state >> ScreenHoldShift == SCREEN_HOLD_CONTINUED)
-                    RenderContinued(ov->props, blends);
+                    RenderContinued(place, blends);
                 else if (ov->state >> ScreenHoldShift == SCREEN_HOLD_EDGES)
-                    RenderEdges(ov->props, blends);
+                    RenderEdges(place, blends);
             } else {
                 const sPoint topLeft = props.corner[0];
                 sPoint position;
@@ -827,6 +984,7 @@ void cTextString::ReInitialise(int slot, const sTextStringProps &newProps)
     // address the fields off it (`lea ebx,[ebp+520]` then `[ebx+44]`/`[ebx+32]`, plus an `add ebx,8`);
     // the OG keeps ONE base -- `this` -- and uses absolute displacements throughout.
     this->props = newProps;
+    sOldTexts[this - gOverlayManager.textBank].isKnown = 0;       // port
     stateFlags = 3;
     SetScreenHold(SCREEN_HOLD_MIDDLE);
     SetText(slot, this->props.styleFlags, this->props.charPeriod);
@@ -941,13 +1099,15 @@ void cOverlayManager::UpdateTextStringLists(const cTextString *ts, int oldLayer,
 // alpha. A character outside the clip window is skipped.
 void cTextString::Render(cTextureBlends &blends)
 {
+    float phase;                                             // port: both between two steps
+    const sTextStringProps drawn = GetSubFramePlace(*this, phase);
     sOverlayProps overlay;
-    cFont *font = props.font;
-    sPoint cursor = props.position;
+    cFont *font = drawn.font;
+    sPoint cursor = drawn.position;
     float lineHeight = FontHeight(*font);
     float spaceWidth = FontSpaceWidth(*font);
     float digitWidth = FontDigitWidth(*font);
-    cBGRA colour = props.colour;
+    cBGRA colour = drawn.colour;
     unsigned short *p = text;
     int index = 0;
     int specialNumber = 0;
@@ -959,8 +1119,8 @@ void cTextString::Render(cTextureBlends &blends)
 
     int scaling = IsStyleSet(*this, 8) != 0;
     if (scaling)
-        scaleX = scaleY = props.scale;
-    if (props.scalingEnabled) {
+        scaleX = scaleY = drawn.scale;
+    if (drawn.scalingEnabled) {
         if (gOverlayManager.field_24944)
             scaleY *= 2.0f;
         else
@@ -974,10 +1134,10 @@ void cTextString::Render(cTextureBlends &blends)
     }
     if (specialCount)
         nextSpecial = specialIdx[0];
-    overlay.clip[0] = props.clip[0];
-    overlay.clip[1] = props.clip[1];
+    overlay.clip[0] = drawn.clip[0];
+    overlay.clip[1] = drawn.clip[1];
     if (IsStyleSet(*this, 0x40)) // pulse the alpha
-        colour.a = (unsigned char)FloatToInt((float)Sin(PI * animTime * 3.0f) * 95.0f + 160.0f);
+        colour.a = (unsigned char)FloatToInt((float)Sin(PI * phase * 3.0f) * 95.0f + 160.0f);
     overlay.i44 = 7;
 
     unsigned short ch;
@@ -988,7 +1148,7 @@ void cTextString::Render(cTextureBlends &blends)
             cursor.y += lineHeight;
             break;
         case 13:
-            cursor.x = props.position.x;
+            cursor.x = drawn.position.x;
             break;
         case ' ':
             cursor.x += spaceWidth;
@@ -997,7 +1157,7 @@ void cTextString::Render(cTextureBlends &blends)
             overlay.colour = colour;
             overlay.corner[0] = cursor;
             if (IsStyleSet(*this, 0x20)) {
-                float jitter = (float)Sin(animTime * props.charPeriod + (float)(index << 2)) * 0.01f;
+                float jitter = (float)Sin(phase * drawn.charPeriod + (float)(index << 2)) * 0.01f;
                 if (scaling)
                     jitter *= scaleY;
                 overlay.corner[0].y += jitter;
@@ -1016,7 +1176,7 @@ void cTextString::Render(cTextureBlends &blends)
                     special = 1;
                 }
             }
-            if (!special && props.font->GetCharacter(ch, overlay, advance) != 1)
+            if (!special && drawn.font->GetCharacter(ch, overlay, advance) != 1)
                 continue;
 
             if (scaling) {

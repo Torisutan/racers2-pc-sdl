@@ -18,6 +18,7 @@
 #include "KeyScript.h"
 #include "Particles.h"
 #include "SubFrame.h"
+#include "Overlay.h"
 
 float gSubFrame;    // port
 #include "StateHash.h"
@@ -74,6 +75,7 @@ void AppMainLoop()
             list->ValidatePhysicalAndCollidables();
         list->StoreOldPQ();
         gParticleManager.StoreOldPlaces();      // port
+        gOverlayManager.StoreOldPlaces();       // port
         list->MoveAllObjects(delta);
         TimeBar_Stop(hMove);
 

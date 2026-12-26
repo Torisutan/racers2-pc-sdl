@@ -234,6 +234,8 @@ void cScreenRain::Regenerate(float aspect)
     overlay1->SetSize(sPoint(size, size * aspect));
     overlay2->SetPosition(position);
     overlay2->SetSize(sPoint(size, size * aspect));
+    overlay1->Jump();       // port
+    overlay2->Jump();
     aspect = gRandom()->GetNonCriticalRandFloat() * 100.0f;
     aspect += 100.0f;
     life = FloatToInt(aspect);
