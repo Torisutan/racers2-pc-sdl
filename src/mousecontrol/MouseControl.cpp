@@ -2,9 +2,11 @@
 // See include/MouseControl.h.
 
 #include "MouseControl.h"
-#include "ControlData.h"     // cControlData -- the raw buttons and axes Update reads
 #include <string.h>
 #include "MathsConstants.h"
+#include "Camera.h"          // g_screenSize
+#include "PlatformInput.h"
+#include "PlatformWindow.h"
 #include "Point.h"
 
 static const sPoint CursorStartPos(0.9f, 0.1f);                     // 0x005619c8
@@ -18,8 +20,6 @@ static const sPoint CursorOverlaySize(0.048828125f, 0.0833333358f); // 0x005619c
 // byte-DONE rows of src/overlay/Overlay.cpp, and both declared (sPoint &mn, sPoint &mx) const, which is
 // exactly the two-out-param shape the two hit tests below push.
 #include "Overlay.h"
-#include "SecondaryControls.h"   // cSecondaryControls::IsControllerActive (Begin)
-#include "Secondaries.h"
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 
 // cMouseControl::Initialise()  (PS2 0x003338b0, 8 bytes = bare return). No PC address of its own: ICF
@@ -96,16 +96,18 @@ void cMouseControl::GetCursorPosition(sPoint &out) const
 }
 
 // cMouseControl::Begin()  (OG 0x00423ec0, 0x103 bytes; PS2 0x003338d0) -- the cursor is live when controller 3
-// (the mouse) is active; create its overlay at the start position from the cursor texture record, shown only
+// (the mouse) is active, see Update; create its overlay at the start position from the cursor texture record, shown only
 // while live.
 void cMouseControl::Begin()
 {
-    m_active = gTheGameManager.m_secondaryMgr->m_controls->IsControllerActive(3) != 0;
+    m_active = 0;           // port: until the mouse moves
+    m_buttons = m_buttonsPressed = 0;
+    PlatformHideCursorHere(1);
     cOverlayTextureManager *texMgr = gTheGameManager.m_overlayTextureMgr;
 
     sOverlayProps props;
-    props.clip[0] = sPoint(0.0f, 0.0f);
-    props.clip[1] = sPoint(1.0f, 1.0f);
+    props.clip[0] = sPoint(-2.0f, 0.0f);        // port: also beside the menu, on a wide screen
+    props.clip[1] = sPoint(3.0f, 1.0f);
     props.corner[0] = CursorStartPos;
     props.corner[1] = CursorStartPos;
     props.corner[1] += CursorOverlaySize;
@@ -122,39 +124,40 @@ void cMouseControl::End()
     if (m_cursor != 0) {
         m_cursor->Free();
         m_cursor = 0;
+        PlatformHideCursorHere(0);
     }
     m_active = 0;
 }
 
-// How far one frame of full mouse travel moves the cursor. [name inferred]
-static const float CursorSpeed = 0.25f;   // 0x005303cc
-
-// cMouseControl::Update(const cControlData &)  (OG 0x00423ff0, 0xea bytes; PS2 0x00333ae0) -- move the cursor by
-// the two axes, keep it on the screen, and record the buttons with their fresh presses.
-void cMouseControl::Update(const cControlData &data)
+// cMouseControl::Update(const cControlData &)  (OG 0x00423ff0, 0xea bytes; PS2 0x00333ae0) -- put the cursor where the mouse
+// is, keep it on the screen, and record the buttons with their fresh presses.
+// Port: retail never switches the mouse on. It would have been controller 3 of cSecondaryControls, whose axes push the cursor on by
+// up to a quarter of the screen. That one is recorded and sent over the network like the controls of a player, so here the mouse
+// is read directly, and the cursor is where the hand is. It shows from the first movement on until a key or a controller is used.
+// Returns 1 if the mouse was used.
+int cMouseControl::Update(int otherUsed)
 {
-    if (m_active != 0) {
-        sPoint pos;
-        GetCursorPosition(pos);
+    sPlatformMouse mouse;
+    PlatformReadMouse(mouse);
+    if (m_cursor == 0)
+        return 0;
 
-        pos.x += (float)data.m_axis[0] * (1.0f / 127.0f) * CursorSpeed;
-        if (pos.x < 0.0f)
-            pos.x = 0.0f;
-        else if (pos.x > 1.0f)
-            pos.x = 1.0f;
-
-        pos.y += (float)data.m_axis[1] * (1.0f / 127.0f) * CursorSpeed;
-        if (pos.y < 0.0f)
-            pos.y = 0.0f;
-        else if (pos.y > 1.0f)
-            pos.y = 1.0f;
-
+    const unsigned oldButtons = m_buttons;
+    if (mouse.moved) {
+        sPoint pos(mouse.x, mouse.y);
+        PlatformWindowToPicture(pos.x, pos.y);
+        pos.x = pos.x < 0.0f ? 0.0f : pos.x > 1.0f ? 1.0f : pos.x;
+        pos.x = 0.5f + (pos.x - 0.5f) * g_screenSize->Widening();       // on a wide screen the menu, from 0 to 1, is only the middle
+        pos.y = pos.y < 0.0f ? 0.0f : pos.y > 1.0f ? 1.0f : pos.y;
         SetCursorPosition(pos);
-
-        unsigned oldButtons = m_buttons;
-        m_buttons = (unsigned int)((data.m_buttons[0] << 8) | data.m_buttons[1]);
-        m_buttonsPressed = ~oldButtons & m_buttons;
+        m_active = 1;
+    } else if (otherUsed && oldButtons == 0 && mouse.buttons == 0) {    // not while a slider is dragged
+        m_active = 0;
     }
+    m_cursor->SetVisibility(m_active);
+    m_buttons = m_active ? mouse.buttons : 0;       // nobody clicks with a cursor that cannot be seen
+    m_buttonsPressed = ~oldButtons & m_buttons;
+    return mouse.moved || mouse.buttons != 0;
 }
 
 // cMouseControl::SetCursorPosition(const sPoint &)  (OG 0x004240e0, 0x43 bytes; PS2 0x00333c40) -- put the

@@ -29,6 +29,10 @@ void  PlatformSetWindowSize(int width, int height);       // not in full screen;
 void  PlatformScreenSize(int &width, int &height, int &roomWidth, int &roomHeight);      // where the window is, and the most a window can have
 int   PlatformWindowInFront();                            // has the focus and is not minimised
 void  PlatformShowCursor(int show);
+void  PlatformHideCursorHere(int hide);                 // over the window of the game, as it draws a pointer of its own
+// The part of the window that the picture fills, in pixels from the top left. Until it is called: all of it.
+void  PlatformSetPictureArea(int x, int y, int width, int height);
+void  PlatformWindowToPicture(float &x, float &y);      // a place in the window as in sPlatformMouse becomes one in the picture; outside: below 0, above 1
 
 void (*PlatformOpenGLFunction(const char *name))();       // 0 = there is none
 void  PlatformSetVSync(int on);                           // PlatformShowPicture waits for the screen

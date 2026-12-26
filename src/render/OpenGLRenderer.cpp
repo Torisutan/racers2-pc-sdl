@@ -615,6 +615,7 @@ int cOpenGLRenderer::DisplayBackSurface()
         else
             shownHeight = (windowWidth * height + width / 2) / width;
         const int x = (windowWidth - shownWidth) / 2, y = (windowHeight - shownHeight) / 2;
+        PlatformSetPictureArea(x, y, shownWidth, shownHeight);
         gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_frame);
         gl.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);

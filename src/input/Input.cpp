@@ -1,6 +1,6 @@
 // Input.cpp -- the input devices on top of PlatformInput.h. Port only; the original has DirectInput
 // here (0x004aece0..0x004af290, 0x004ec3d0..0x004ee1f0).
-// There is no mouse, as nothing in the game ever switches it on.
+// The mouse is not one of them: cMouseControl reads it.
 #include "InputManager.h"
 #include <atomic>
 #include "InputDevice.h"

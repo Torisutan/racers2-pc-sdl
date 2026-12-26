@@ -1,6 +1,7 @@
 // KeyScript.cpp -- see KeyScript.h. Not in the original.
 //
 // A line of the file is "STEP down KEY" or "STEP up KEY", in the order of the steps; KEY is a number of PlatformInput.h in hexadecimal.
+// "STEP mouse X Y" moves the mouse to a place in the window (0 to 1), "STEP press B" and "STEP release B" are its buttons (0 is the left one).
 // The steps count from the start of the race, those of "/menukeys" from the first step of the menu, without the races between. '#' starts a comment.
 #include "KeyScript.h"
 #include "Application.h"
@@ -17,6 +18,8 @@
 struct sKeyPress {
     unsigned int step;
     int          key, down;
+    enum { KEY, BUTTON, MOVE } kind;
+    float        x, y;
 };
 
 // A test that goes on without its keys would prove nothing.
@@ -52,11 +55,22 @@ sKeyScript::sKeyScript(const char *optionName) : option(optionName), next(0)
             continue;
         char direction[5];
         unsigned int step, key;
+        float x, y;
+        int used = 0;
+        if (sscanf(line, "%u mouse %f %f %n", &step, &x, &y, &used) == 3 && line[used] == 0 && (presses.empty() || step >= presses.back().step)) {
+            presses.push_back({ step, 0, 0, sKeyPress::MOVE, x, y });
+            continue;
+        }
+        char action[8];
+        if (sscanf(line, "%u %7s %u %n", &step, action, &key, &used) == 3 && line[used] == 0 && key < 3 && (presses.empty() || step >= presses.back().step) &&
+            (strcmp(action, "press") == 0 || strcmp(action, "release") == 0)) {
+            presses.push_back({ step, (int)key, strcmp(action, "press") == 0, sKeyPress::BUTTON, 0.0f, 0.0f });
+            continue;
+        }
         if (sscanf(line, "%u %4s %x", &step, direction, &key) != 3 || (strcmp(direction, "down") != 0 && strcmp(direction, "up") != 0) ||
             key >= PLATFORM_KEYS || (!presses.empty() && step < presses.back().step))
             Stop(option, "wrong line", line);
-        sKeyPress press = { step, (int)key, strcmp(direction, "down") == 0 };
-        presses.push_back(press);
+        presses.push_back({ step, (int)key, strcmp(direction, "down") == 0, sKeyPress::KEY, 0.0f, 0.0f });
     }
     fclose(file);
     if (presses.empty())
@@ -67,6 +81,11 @@ void sKeyScript::Send(unsigned int step)
 {
     for (; next < presses.size() && presses[next].step <= step; next++) {
         const sKeyPress &press = presses[next];
+        if (press.kind != sKeyPress::KEY) {
+            if (!(press.kind == sKeyPress::MOVE ? PlatformSendMouse(press.x, press.y) : PlatformSendMouseButton(press.key, press.down)))
+                Stop(option, "SDL did not take the mouse", "");
+            continue;
+        }
         const unsigned int character = press.key == 0x01 ? 27u : press.key == 0x0e ? 8u : press.key == 0x1c ? 13u : 0u;
         if (press.down && character != 0)
             cApplication::GetApp()->CharacterTyped(character);      // from a keyboard it comes before the key is read, too

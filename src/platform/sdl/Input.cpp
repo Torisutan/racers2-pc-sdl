@@ -47,9 +47,80 @@ enum { KEY_DOWN = 1, KEY_NEW = 2 };     // KEY_NEW: pressed since the last Platf
 static std::atomic<unsigned char> sState[PLATFORM_KEYS];
 static bool sStarted;
 
+static struct {
+    float  x, y;
+    bool   moved;
+    Uint32 held, pressed;           // pressed: since the last PlatformReadMouse
+} sMouse;
+static const SDL_MouseID TEST_MOUSE = 0x4c523200;       // its places are already parts of the window
+static const Uint8 sMouseButtons[] = { SDL_BUTTON_LEFT, SDL_BUTTON_RIGHT, SDL_BUTTON_MIDDLE };
+
+// Whether the event is for the game. A window behind others also hears of a mouse that passes over it.
+static bool IsForGame(SDL_WindowID id, SDL_MouseID mouse)
+{
+    SDL_Window *window = SDL_GetWindowFromID(id);
+    return mouse == TEST_MOUSE || (window && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS));
+}
+
+static void WatchMouse(const SDL_Event &event)
+{
+    if (event.type == SDL_EVENT_MOUSE_MOTION && IsForGame(event.motion.windowID, event.motion.which)) {
+        int width = 1, height = 1;
+        if (event.motion.which != TEST_MOUSE && (!SDL_GetWindowSize(SDL_GetWindowFromID(event.motion.windowID), &width, &height) || width <= 0 || height <= 0))
+            return;
+        sMouse.x = event.motion.x / (float)width;
+        sMouse.y = event.motion.y / (float)height;
+        sMouse.moved = true;
+    } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        for (int i = 0; i < (int)SDL_arraysize(sMouseButtons); i++) {
+            if (sMouseButtons[i] != event.button.button)
+                continue;
+            if (!event.button.down)
+                sMouse.held &= ~(1u << i);
+            else if (IsForGame(event.button.windowID, event.button.which)) {
+                sMouse.held |= 1u << i;
+                sMouse.pressed |= 1u << i;
+            }
+        }
+    }
+}
+
+void PlatformReadMouse(sPlatformMouse &mouse)
+{
+    mouse.moved = sMouse.moved;
+    mouse.x = sMouse.x;
+    mouse.y = sMouse.y;
+    mouse.buttons = sMouse.held | sMouse.pressed;
+    sMouse.moved = false;
+    sMouse.pressed = 0;
+}
+
+int PlatformSendMouse(float x, float y)
+{
+    SDL_Event event = {};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.which = TEST_MOUSE;
+    event.motion.x = x;
+    event.motion.y = y;
+    return SDL_PushEvent(&event);
+}
+
+int PlatformSendMouseButton(int button, int down)
+{
+    if (button < 0 || button >= (int)SDL_arraysize(sMouseButtons))
+        return 0;
+    SDL_Event event = {};
+    event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.which = TEST_MOUSE;
+    event.button.button = sMouseButtons[button];
+    event.button.down = down != 0;
+    return SDL_PushEvent(&event);
+}
+
 // SDL calls it for each event before the main loop gets it. When the window loses the focus, SDL lets go of all keys itself.
 static bool SDLCALL WatchKeys(void * /*unused*/, SDL_Event *event)
 {
+    WatchMouse(*event);
     if ((event->type != SDL_EVENT_KEY_DOWN && event->type != SDL_EVENT_KEY_UP) || event->key.repeat)
         return true;
     for (const sKey &key : sKeys) {
@@ -269,6 +340,7 @@ int PlatformStartInput()
         return 1;
     for (std::atomic<unsigned char> &state : sState)
         state = 0;
+    sMouse = {};
     if (!SDL_InitSubSystem(SDL_INIT_EVENTS))
         return 0;
     sStarted = SDL_AddEventWatch(WatchKeys, 0);
