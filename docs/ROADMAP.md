@@ -222,7 +222,9 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] The ends of the flame trail and of the skid marks (also ice cracks and the corkscrew's furrow) follow the car that is drawn. Before, they
   trembled against the wheel by up to one step; now they keep the same distance as in retail (one step behind the wheel). Measured in two games
   with the flames, and in two with the skid marks, switched on for all cars
-- [ ] Smooth the moving parts of the display and the menus, and the drops that run down the screen when it rains
+- [x] Display, menus, fades and the drops on the screen move evenly: all are overlays and texts, so `cOverlayManager` keeps them as they were one
+  step ago and draws them in between. What gets another texture or text, or appears anew, is shown at once, and so is the pointer of the mouse,
+  which must not lag. The flare of the sun is placed for each picture by itself. Measured in seven games with a driver and in the menus
 - [ ] A setting for the frame rate and for waiting for the screen
 
 ## Bug fixes and options (step 11)

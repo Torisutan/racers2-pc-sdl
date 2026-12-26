@@ -264,6 +264,7 @@ void cScreenSnow::Regenerate(float aspect)
     float positionY = GetRandomPos();
     float positionX = GetRandomPos();
     a->SetPosition(sPoint(positionX, positionY));
+    a->Jump();              // port
     a->SetSize(sPoint(size, size * aspect));
     cRandomWrapper *random = cRandomWrapper::GetRandomWrapper();
     float turn = PI * 2.0f;

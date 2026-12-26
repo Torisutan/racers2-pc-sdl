@@ -46,6 +46,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Drivers and other figures with a skeleton with more than 30 pictures per second | Their pose changes only with each step | The bones lie between the last two steps; the skin is written for each picture |
 | Waterfalls, shine of shields, crystals and portals with more than 30 pictures per second | Their picture moves only with each step | It lies between the last two steps; that of a waterfall is moved in the model before each picture |
 | Ends of flame trails, skid marks, ice cracks and the corkscrew's furrow with more than 30 pictures per second | They move only with each step | They lie between the last two steps, like the car |
+| Display, menus, texts, fades and drops on the screen with more than 30 pictures per second | They move, grow and fade only with each step | They are drawn between the last two steps, except the pointer of the mouse |
 | Tornado hanging behind a car | Drawn behind the direction of the driver, which is up to 1.5 degrees off while the car turns | Behind the direction of the car; it differs by less than 0.1 units |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
 | Picture with OpenGL | - | The default where there is no DirectX 8. It is sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars. The window can be made larger or smaller | no |

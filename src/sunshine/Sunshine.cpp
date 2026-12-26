@@ -227,6 +227,7 @@ void cSunFlare::Render()
         sPoint size(width * aspect, m_sizes[i].y * 2.0f);
         cBGRA colour = tint;
         Modulate(colour, m_colours[i]);
+        m_overlays[i]->Jump();      // port: this is the place in this picture already
         m_overlays[i]->SetPosition(positions[i]);
         m_overlays[i]->SetSize(size);
         m_overlays[i]->SetColour(colour);
@@ -242,6 +243,7 @@ void cSunFlare::Render()
         whole.g = (unsigned char)((colour.g * glare) >> 8);
         whole.b = (unsigned char)((colour.b * glare) >> 8);
         whole.a = (unsigned char)((colour.a * glare) >> 8);
+        m_overlays[FlareCount]->Jump();         // port
         m_overlays[FlareCount]->SetColour(whole);
         m_overlays[FlareCount]->SetVisibility(1);
     }

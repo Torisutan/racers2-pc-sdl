@@ -234,6 +234,7 @@ struct cOverlay {
     cOverlay() : state(0) {}
     void ReInitialise(const sOverlayProps &props);         // 0x004b2de0 (LR2.MAP, unused) copy props in + mark active
     void Free();                                            // 0x004b2e00
+    void Jump();             // port: what is set next is no movement, the next picture shows it at once
     void SetVisibility(int v);                              // 0x004b2e20
     void SetScreenHold(eScreenHold hold) { state = (state & 3) | hold << ScreenHoldShift; }   // port
     void SetPosition(const sPoint &p);                      // 0x004b2e40
@@ -295,6 +296,7 @@ struct cOverlayManager : cObject {
     void UpdateTextStringLists(const cTextString *ts, int oldLayer, int newLayer);  // 0x004b34b0
     void SetNumLayersOnTop(int n);                                     // 0x004b3530
     void RenderOverlay(int onTop);                                     // 0x004b3540 (PS2 RenderOverlay__15cOverlayManagerFi 0x0022e2d0)
+    void StoreOldPlaces();                                            // port: before each step
     void RegisterLocalisationManager(cLocalisationStringsManager *m);   // 0x004b3880
     void UnregisterLocalisationManager(cLocalisationStringsManager *m); // 0x004b3890
     void RegisterSpecialCharManager(cSpecialCharManager *m);           // 0x004b38b0
