@@ -27,8 +27,6 @@ enum eNetMessage {
     NET_MESSAGE_SAME_RACE = 0x1e,
     NET_MESSAGE_SEND_AGAIN = 0x29,          // eNetPlayerPart
 
-    NET_MESSAGE_GAME_ID = -1,               // from the host: player number, GameID
-    NET_MESSAGE_OWN_GAME_ID = -10,          // the answer to it
     NET_MESSAGE_CONTROLS = -100,
     NET_MESSAGE_REPEAT_CONTROLS = -1000     // step
 };

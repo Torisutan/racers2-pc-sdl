@@ -28,8 +28,6 @@ static const sForm Forms[] = {
     { NET_MESSAGE_NEXT_RACE, 12, 8, { { 4, 1 } } },
     { NET_MESSAGE_SAME_RACE, 13, 8, { { 4, 1 } } },
     { NET_MESSAGE_SEND_AGAIN, 14, 8, { { 4, 1 } } },
-    { NET_MESSAGE_GAME_ID, 128, 12, { { 4, 2 } } },
-    { NET_MESSAGE_OWN_GAME_ID, 129, 12, { { 4, 2 } } },
     { NET_MESSAGE_CONTROLS, 130, sizeof(sNetworkControlMessage), { { 4, 1 }, { 1, 4 }, { 4, 1 } } },
     { NET_MESSAGE_REPEAT_CONTROLS, 131, 8, { { 4, 1 } } },
 };

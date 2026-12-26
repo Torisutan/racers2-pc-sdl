@@ -76,6 +76,14 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **The cloud of the shockwave flies off at more than 60 pictures per second**: `cShockwaveParticles::RenderDirectly` (0x0048b330) moves it by
   the difference to the last place, but keeps the last movement instead of the place. That is only right for the first two pictures of
   a step; two halves of a split screen count as two. The port keeps the place. Found by reading.
+- **Several slips in the code for the network**, which could never show because its game cannot be reached (see below). All found by reading:
+  - A player who has left has no record any more, so `cNetworkControl::UpdateObject` (0x00493a40) and `DeadPlayerCallback` (0x00493760) read
+    and clear the memory before the table of players: chat and timers.
+  - `StopForData` (0x004f4710) keeps a pointer into the list of players, which moves up when somebody leaves. It keeps the number now.
+  - While it waits it wants to ask for a missing step every 90 ms, but `StartRetry` (0x004b9030) notes the time of the race, which stands still
+    then, and `GetRetryTime` compares it with the clock. So it would ask without a pause. It has its own clock now, and asks at once.
+  - A client recognises that the host has gone by its number, which `GetHostPlayerGameID` (0x004b27f0) no longer knows then. The 0 it returns
+    is right only because the first player always has the number 0.
 
 ## Open
 
@@ -94,7 +102,8 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   - "2 Player" in the main menu opens the split screen (page 0x13) directly (0x00420dea); nothing opens page 3, "Splitscreen / Network".
   - "Network" on page 3 is disabled unless `cNetworkControl::m_initialised` is 7 (0x0041e243). The constructor sets 1 (0x00493662), and no
     code that sets 7 was found.
-  - `cNetworkManager::Initialise` (0x004b1550) and `SelectServiceProvider` (0x004b1fa0) are never called, so DirectPlay never starts.
+  - `cNetworkManager::Initialise` (0x004b1550) and `SelectServiceProvider` (0x004b1fa0) are never called, so DirectPlay never starts. The port has
+    connections of its own instead.
   - The receiver is missing: no code was found that takes the names, cars, chat lines and the start of the race sent by the others. `LR2.MAP`
     of the PS2 version lists its functions (`MessageHandler`, `ReceiveName`, `StartTheRace` ...) only as unused. Showing the menu alone
     would therefore lead to a lobby from which no race starts.

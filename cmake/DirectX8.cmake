@@ -7,7 +7,6 @@ endif()
 
 set(LR2_DX8_INCLUDE "${CMAKE_BINARY_DIR}/dx8/include")
 file(GLOB LR2_DX8_HEADERS "${LR2_DX8_SDK}/include/d3d8*.h" "${LR2_DX8_SDK}/include/d3dx8*.*"
-    "${LR2_DX8_SDK}/include/dplay8.h" "${LR2_DX8_SDK}/include/dplobby8.h" "${LR2_DX8_SDK}/include/dpaddr.h"
     "${LR2_DX8_SDK}/include/dmerror.h" "${LR2_DX8_SDK}/include/dxfile.h")
 file(COPY ${LR2_DX8_HEADERS} DESTINATION "${LR2_DX8_INCLUDE}")
 

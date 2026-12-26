@@ -34,5 +34,7 @@ int  PlatformWaitForPacket(cPlatformSocket *socket, unsigned int milliseconds);
 int  PlatformFindAddress(const char *name, unsigned short usualPort, sPlatformAddress &address);
 // The hosts that reach everyone in each local network this computer is in. Their number, at most `size`.
 int  PlatformBroadcastHosts(unsigned int *hosts, int size);
+// One that nobody can guess, for the numbers of connections. Not for the game, whose random numbers have to be the same everywhere.
+unsigned int PlatformRandomNumber();
 
 #endif // LR2_PLATFORMNETWORK_H

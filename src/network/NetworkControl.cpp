@@ -444,7 +444,7 @@ int cNetworkControl::UpdateObject(float dt)
     if ((m_serverState >= 7 && m_serverState < 10) || (m_clientState >= 9 && m_clientState < 12)) {
         for (int i = 0; i < gpRaceData->m_numRacers; i++) {
             int idx = FindPlayer(gpRaceData->m_racers[i]->GetNetworkPlayerId());
-            if (m_players[idx].m_deathTime != 0xffffffffu) {
+            if (idx != -1 && m_players[idx].m_deathTime != 0xffffffffu) {     // port: -1 since the player has gone; retail clears what is before the table
                 if (m_players[idx].m_deathTime <= (unsigned int)(g_controlInterface->GetRealTimeInputFrame() - g_controlInterface->GetInputDelay())) {
                     gpRaceData->m_racers[i]->SetRacerControl(2);
                     m_players[idx].m_deathTime = 0xffffffffu;
@@ -557,7 +557,7 @@ void cNetworkControl::ServerStartingPreRace()
 // cNetworkControl::StartServer()  (OG 0x004937f0, 0xb5 bytes; PS2 0x00303d80) — shut down any existing
 // provider, build the default server name (a String24 seed with a 3-byte prefix from the config global
 // @0x53e3bc), then try to host a session. On success: enter server state (1), set the advertised name
-// ("TESTNAME"), reset the chat handler (@+0xb74), and register the server message handler. Returns the
+// (retail: "TESTNAME", which nothing reads), reset the chat handler (@+0xb74), and register the server message handler. Returns the
 // host-session result.
 int cNetworkControl::StartServer()
 {
@@ -566,10 +566,9 @@ int cNetworkControl::StartServer()
     m_serverName.d[0] = (char)gpGameData->m_names[0].name[0];
     m_serverName.d[1] = (char)gpGameData->m_names[0].name[1];
     m_serverName.d[2] = (char)gpGameData->m_names[0].name[2];
-    int r = gpNetworkManager->CreateSession((unsigned char *)m_serverName.d);
+    int r = gpNetworkManager->CreateSession((const unsigned char *)m_serverName.d);
     if (r != 0) {
         m_serverState = 1;
-        gpNetworkManager->SetPlayerInfo((const unsigned char *)"TESTNAME");
         m_chat.ClearLines();
         m_chat.ClearEditLine();
         gpNetworkManager->SetDeadPlayerCallback(DeadPlayerCallbackPassthrough);
@@ -606,7 +605,8 @@ void DeadPlayerCallbackPassthrough(int player, unsigned int time)
 void cNetworkControl::DeadPlayerCallback(int player, unsigned int time)
 {
     int idx = FindPlayer(player);
-    m_players[idx].m_deathTime = (unsigned int)g_controlInterface->GetInputDelay() + time;
+    if (idx != -1)      // port: retail writes before the table if the player has left before UpdateObject made the record
+        m_players[idx].m_deathTime = (unsigned int)g_controlInterface->GetInputDelay() + time;
 
     int msg[3];
     msg[0] = NET_MESSAGE_PLAYER_GONE;

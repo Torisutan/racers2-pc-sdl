@@ -7,7 +7,7 @@
 //   int m_tail(read) @+0x84 | int m_lock(reentrancy guard) @+0x88.
 
 #include "NetworkHelper.h"   // cKeyboardBuffer / cChatHandler / cPacketTracker (promoted 27.11.2026)
-#include "PS2Network.h"      // gpNetworkManager (UpdateTrackers: GetMessageStatus / FreeMessage)
+#include "PS2Network.h"      // gpNetworkManager (UpdateTrackers: GetMessageStatus)
 #include "MathsConstants.h"
 #include "RaceStartConstants.h"
 #include "GameControl.h"          // gTheGameManager.m_networkControl (AddMyLine)
@@ -152,12 +152,11 @@ unsigned int *cPacketTracker::GetTracker()
 }
 
 // cPacketTracker::UpdateTrackers()  (OG 0x00495390, 0x4d bytes; PS2 0x003063c0) -- free every in-use tracker
-// whose message the network manager reports past status 1 (slot 19 GetMessageStatus, slot 20 FreeMessage).
+// whose message the network manager reports past status 1 (GetMessageStatus).
 void cPacketTracker::UpdateTrackers()
 {
     for (int i = 0; i < 0x80; i++) {
         if (m_inUse[i] != 0 && gpNetworkManager->GetMessageStatus(m_trackers[i]) > 1) {
-            gpNetworkManager->FreeMessage(m_trackers[i]);
             m_inUse[i] = 0;
         }
     }

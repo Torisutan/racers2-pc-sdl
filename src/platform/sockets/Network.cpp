@@ -2,6 +2,7 @@
 #include "PlatformNetwork.h"
 #include <SDL3/SDL_stdinc.h>
 #include <string.h>
+#include <random>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -205,6 +206,12 @@ int PlatformFindAddress(const char *name, unsigned short usualPort, sPlatformAdd
     }
     EndNetwork();
     return isFound;
+}
+
+unsigned int PlatformRandomNumber()
+{
+    static std::random_device device;
+    return device();
 }
 
 static int AddHost(unsigned int *hosts, int count, int size, unsigned int host)

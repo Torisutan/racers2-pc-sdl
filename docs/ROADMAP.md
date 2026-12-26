@@ -285,12 +285,15 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [ ] Joining compares the version of the protocol and the race data, with a message that says what differs
 - [x] A game over the network (`include/NetSession.h`): opening, finding, joining, leaving, who is in it, messages between the players.
   Tested by `tools/nettest` with calculated computers, up to eight players in a bad network
-- [ ] `cNetworkManager` with this session in place of DirectPlay, on every system: sockets, the list of games, the player list
-  with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code go
+- [x] `cNetworkManager` with this session in place of DirectPlay, on every system: sockets, the list of games, the player list
+  with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code are gone. `tools/gametest` has three of them play with real
+  packets on one computer. Nothing in the game calls `Initialise` yet
 - [ ] Checking what the messages of others say before it is used: numbers of parts, bricks, players, laps and tracks are indices into tables
 - [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry): names, cars, figures and chat of the
   others, lobby, start of the race, sync pulse, finish. To be designed from the senders and the states in `NetworkControl.cpp`; goes into
-  docs/DIVERGENCES.md. Afterwards the state goes back to the lobby
+  docs/DIVERGENCES.md. Afterwards the state goes back to the lobby.
+  `cNetworkControl` starts and ends the network (`Initialise`, `Shutdown`), and asks for `Update` while it waits. To be checked: whether the steps
+  begin again at 0 in a second race, then `cNetFrames` has to be emptied at its start
   Division and names from the symbol list of the PS2 version (`LR2.MAP`, which has the names but no code of them):
   `MessageHandlerPassthrough` → `cNetworkControl::MessageHandler(void *, int, int)`, which passes on to `ReceiveName(int, sPacket_NameData *)`,
   `ReceiveCarData(int, sPacket_CarData *)`, `ReceiveMinifigData(int, sPacket_MinifigData *)`, `ReceiveRaceInformation(sPacket_RaceStarting *)`,

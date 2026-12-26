@@ -13,7 +13,7 @@ You need your own copy of the game. This repository contains no game data and no
 ## Building
 
 For 32-bit Windows, with DirectX 8 or OpenGL. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
-the DirectX 8 SDK (until the renderer and the network code are replaced). In a Developer PowerShell for VS:
+the DirectX 8 SDK (for the original's renderer). In a Developer PowerShell for VS:
 
 ```
 $env:LR2_DX8_SDK = "folder with include/d3d8.h and lib/d3d8.lib"
@@ -61,7 +61,7 @@ Early. There are no releases yet.
   by a script, the menus, both builders and the movies. Saving, bonus games and two players have hardly been tested.
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
-- The OpenGL 3.3 renderer looks the same as the one with DirectX 8. New network code is missing outside 32-bit Windows. Other
+- The OpenGL 3.3 renderer looks the same as the one with DirectX 8. The game over the network is being built. Other
   systems (macOS, aarch64, Wii, PSP) come last. Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).

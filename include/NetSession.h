@@ -67,6 +67,7 @@ struct cNetSession final : private cNetConnectionUser {
 
     void StartSearch(unsigned int now);                         // forgets those found before
     void StopSearch() { m_isSearching = false; }
+    bool IsSearching() const { return m_isSearching; }
     int  GetGameCount() const { return m_gameCount; }
     const sNetGame &GetGame(int i) const { return m_games[i]; }
 

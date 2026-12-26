@@ -55,7 +55,8 @@ Only the header, sent three times without confirmation. If all three get lost, t
 
 Every player has one connection, to the host. The host passes on what the players send each other, so only the host has to be reachable.
 
-- **Search** (kind 2): only the header with a random number, once a second to everyone in the local networks, port 2302.
+- **Search** (kind 2): only the header with a random number, once a second to everyone in the local networks and to the
+  own computer, ports 2302 to 2305. A host takes the first of these that is free.
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
   players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
   A host that takes nobody at the moment does not answer.
@@ -98,7 +99,6 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 10 | 0x19 | 9 | player gone: who, from which step on |
 | 11, 12, 13 | 0x1b, 0x1c, 0x1e | 5 | end, next race, the same race again |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
-| 128, 129 | −1, −10 | 9 | GameID of a player, and the answer |
 | 130 | −100 | 13 | inputs: player, 2 bytes buttons, 2 bytes axes, step |
 | 131 | −1000 | 5 | repeat the inputs of a step |
 
