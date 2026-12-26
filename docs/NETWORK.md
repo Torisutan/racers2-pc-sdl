@@ -33,7 +33,7 @@ a random key of their own for each connection.
 - An answer that does not fit is ignored: the right one may still come. The host ignores an open packet made with another key.
 - After its answer the host sends nothing until a sealed packet has come, because anybody can write a wrong sender on an open packet.
 - What this does not say: whether the key in the offer is really that of the host. Somebody who can change packets on the way could
-  put in their own. See docs/ROADMAP.md.
+  put in their own. See docs/INTERNET.md.
 
 ## Sealed packets (kinds 0 and 1)
 
