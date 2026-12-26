@@ -350,7 +350,8 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] The connections while a level loads: each update of the loading screen keeps them going (`cNetworkManager::KeepAlive`). The messages wait until the level is
   there. With a copy that needs 24 seconds to load, the others raced without it before; now all begin together. The longest silence in a level is 0.1 seconds on the
   Raspberry Pi. A computer a hundred times slower would still be too quiet for the 10 seconds
-- [ ] Joining by address: a switch on the command line first, then the menu
+- [x] Joining by address: `/address NAME`, with or without a port. The search then asks only there, so the list in the menu shows the game of that computer, and `/join`
+  takes no other. Tried with a host in another network, which the usual search does not reach. A place for it in the menu is in the list to be asked first
 - [ ] IPv6 in `PlatformNetwork.h`, beside IPv4: many connections at home can only be reached that way, and there no router has to be tricked,
   only its firewall. Until then nothing above the platform layer may look into an address, only compare and pass it on
 - [ ] Encryption of the connections (wanted by the user): key exchange with X25519, packets with ChaCha20-Poly1305, from a small library with

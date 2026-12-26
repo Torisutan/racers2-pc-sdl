@@ -494,6 +494,31 @@ static void TestNetworkManager()
     host.network.ServerIsReady(1);
     CHECK(UpdateUntil({ &host, &client, &other }, [&] { return FindGame(client, name) != -1 && FindGame(other, name) != -1; }));
     CHECK(client.network.GetConnectionStatus() == 0 && client.network.ConnectToSession(99) == 0);
+
+    // Only at one address: with the usual ports, with a port, and where nobody is.
+    {
+        cNetComputer seeker;
+        const auto isFoundAt = [&](const char *address) {
+            seeker.network.SearchOnlyAt(address);
+            CHECK(seeker.network.EnumerateSessions());
+            CHECK(FindGame(seeker, name) == -1);
+            return UpdateUntil({ &host, &seeker }, [&] { return FindGame(seeker, name) != -1; });
+        };
+        CHECK(isFoundAt("127.0.0.1") && isFoundAt("localhost") && isFoundAt(""));
+        int ports = 0;
+        for (int port = 2302; port < 2306; port++) {
+            char address[24];
+            snprintf(address, sizeof(address), "127.0.0.1:%d", port);
+            seeker.network.SearchOnlyAt(address);
+            CHECK(seeker.network.EnumerateSessions());
+            for (int i = 0; i < 100 && FindGame(seeker, name) == -1; i++) {
+                UpdateUntil({ &host, &seeker }, [] { return true; });
+                PlatformSleep(1);
+            }
+            ports += FindGame(seeker, name) != -1;
+        }
+        CHECK(ports == 1);
+    }
     CHECK(client.network.EnumerateSessions() && UpdateUntil({ &host, &client }, [&] { return FindGame(client, name) != -1; }));
     CHECK(client.network.ConnectToSession(FindGame(client, name)) && client.network.GetConnectionStatus() == 1);
     CHECK(UpdateUntil({ &host, &client }, [&] { return client.List().size() == 2 && host.List().size() == 2; }));

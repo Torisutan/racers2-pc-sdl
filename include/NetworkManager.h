@@ -67,6 +67,9 @@ struct cNetworkManager {
     eNetEnd GetEnd() const;             // why the last game is over, or could not be joined
     void SetDeadPlayerCallback(void (*callback)(int, unsigned int)) { m_deadPlayerCallback = callback; }
 
+    // Searches ask only this computer then, which may be outside of the local networks. A name or an address, with or without a port. "" = everyone
+    // in the local networks again. After Initialise.
+    void SearchOnlyAt(const char *name);
     int  EnumerateSessions();                                   // goes on until it is cancelled; 0 = no network
     void CancelSessionEnumeration();
     int  GetSessions(cNetworkSessionDescription *out, int &count);      // count: room for so many, then how many there are
