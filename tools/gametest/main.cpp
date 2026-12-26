@@ -639,6 +639,16 @@ static void TestNetworkManager()
         CHECK(message[1] == 1000 + i);
     }
 
+    // While a level loads the connection goes on, but the messages wait until it is there.
+    host.taken.clear();
+    CHECK(Transmit(client, 77, 3, 1) == TRANSMIT_SENT);
+    for (int i = 0; i < 50; i++) {
+        client.network.Update();
+        host.network.KeepAlive();
+        PlatformSleep(1);
+    }
+    CHECK(host.taken.empty() && UpdateUntil({ &host, &client, &other }, [&] { return host.taken.size() == 1; }));
+
     // The program is to end while the host waits: it stops at once, and does not wait for anything else.
     static int timesAsked;
     timesAsked = 0;

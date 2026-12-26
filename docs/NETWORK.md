@@ -140,7 +140,8 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
 4. Everyone checks the start: the race, 1 to 8 different players who are all known and complete, oneself among them. Who finds it wrong leaves the game.
    The racers get the order of the message on every computer, and the random numbers begin with the time in it.
 5. The level loads, and everyone says 5 again. A car with a block that is not on the list, or whose last brick is not the only chassis, becomes the first
-   car of the game on every computer, because all have the same list and the same cars.
+   car of the game on every computer, because all have the same list and the same cars. The loading screen keeps the connections going meanwhile, so
+   it may take longer than the 10 seconds after which a silent player counts as gone.
 
 The computer drivers stand behind the players in the order, up to 8 cars in all and none in a battle. Every computer calculates them itself. Car, figure
 and difficulty follow from the world and the place, as without a network, and nothing of them is sent in the race. Their name in the results is that of the

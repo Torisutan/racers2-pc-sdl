@@ -84,8 +84,10 @@ struct cNetworkManager {
     // `tracker` gets a number for GetMessageStatus.
     int  TransmitMessage(const unsigned char *msg, int len, int type, int dest, unsigned int &tracker);
     int  GetMessageStatus(unsigned int /*tracker*/) const { return TRANSMIT_SENT; }     // nothing is left to do for the caller
-    // Takes what has come and calls the handlers. Every step, also while a level loads.
+    // Takes what has come and calls the handlers. Every step.
     int  Update();
+    // While a level loads: the others hear that we are still there, but no handler is called. The next Update does that.
+    void KeepAlive();
 
     int  GetLocalPlayerGameID() const { return m_localGameId; }         // 0 = none
     int  GetHostPlayerGameID() const { return m_hostGameId; }           // also after the host has gone
