@@ -2,14 +2,17 @@
 // data without arguments. Exit code 1: something failed.
 #include <atomic>
 #include <math.h>
+#include <memory>
 #include <stdio.h>
 #include <stdlib.h>
 #include <initializer_list>
 #include <string.h>
 #include <vector>
+#include "Bodyparts.h"
 #include "ControlGeneric.h"
 #include "File.h"
 #include "FileData.h"
+#include "GameControl.h"
 #include "InputDevice.h"
 #include "InputManager.h"
 #include "MovieFile.h"
@@ -18,6 +21,7 @@
 #include "TextureImage.h"
 #include "Music.h"
 #include "NetMessages.h"
+#include "NetworkControl.h"
 #include "NetworkManager.h"
 #include "Overlay.h"
 #include "PlatformFile.h"
@@ -326,11 +330,15 @@ static void TestNetMessages()
         AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : 0u, 4);
     CheckMessage(&start, sizeof(start), expected);
 
+    start.m_type = NET_MESSAGE_RACE_INFO;
+    expected[0] = 15;
+    CheckMessage(&start, sizeof(start), expected);
+
     // What no version of the game sends.
     unsigned char bytes[16] = {};
     const int unknown[2] = { 0x7f, 0 };
     CHECK(WriteNetMessage(unknown, sizeof(unknown), bytes, sizeof(bytes)) == 0 && WriteNetMessage(unknown, 3, bytes, sizeof(bytes)) == 0);
-    for (int type : { 0, 15, 127, 132, 255 }) {
+    for (int type : { 0, 16, 127, 132, 255 }) {
         unsigned char come[16];
         bytes[0] = (unsigned char)type;
         CHECK(ReadNetMessage(bytes, 5, come, sizeof(come)) == 0 && ReadNetMessage(bytes, 0, come, sizeof(come)) == 0);
@@ -450,7 +458,7 @@ static void TestNetworkManager()
     snprintf(name, sizeof(name), "Test %08x", PlatformRandomNumber());
     cNetComputer host, client, other;
     bool isOpen = false;
-    for (int i = 0; i < 500 && !isOpen; i++) {
+    for (int i = 0; i < 6000 && !isOpen; i++) {        // other tests may have all four ports
         isOpen = host.network.CreateSession((const unsigned char *)name) != 0;
         if (!isOpen)
             PlatformSleep(10);
@@ -596,6 +604,367 @@ static void TestNetworkManager()
         for (cController &controller : *list)
             controller.dataBuffer = 0;      // not from the game's memory
     }
+}
+
+static sBrickCreationWrapper MakeCar(int number)
+{
+    sBrickCreationWrapper car = {};
+    car.m_lead = number + 1;
+    car.m_f04 = 0x13;
+    car.m_f08 = number;
+    car.m_boundsMin = Vector(-1.0f, 0.0f, -2.0f);
+    car.m_boundsMax = Vector(1.0f, 1.0f, (float)number);
+    for (int i = 0; i < 36; i++) {
+        car.m_bricks[i].pos = Vector((float)number, (float)i, 0.5f);
+        car.m_bricks[i].uniqueId = number * 10 + i;
+        car.m_bricks[i].rotation = i & 3;
+    }
+    return car;
+}
+
+// As the others get it: what is in the unused bricks is not sent.
+static sBrickCreationWrapper MakeSentCar(int number)
+{
+    sBrickCreationWrapper car = MakeCar(number);
+    for (int i = car.m_lead; i < 36; i++) {
+        car.m_bricks[i].pos = Vector(0.0f, 0.0f, 0.0f);
+        car.m_bricks[i].uniqueId = car.m_bricks[i].rotation = 0;
+    }
+    return car;
+}
+
+// The values that a message from outside may have, at their edges.
+static void TestNetValues()
+{
+    const auto Car = [](void (*change)(sBrickCreationWrapper &)) {
+        sBrickCreationWrapper car = MakeCar(3);
+        change(car);
+        return IsNetCarUsable(car);
+    };
+    CHECK(Car([](sBrickCreationWrapper &) {}));
+    CHECK(Car([](sBrickCreationWrapper &car) { car.m_lead = 36; }) && !Car([](sBrickCreationWrapper &car) { car.m_lead = 37; }));
+    CHECK(Car([](sBrickCreationWrapper &car) { car.m_lead = 1; }) && !Car([](sBrickCreationWrapper &car) { car.m_lead = 0; }));
+    CHECK(!Car([](sBrickCreationWrapper &car) { car.m_lead = -1; }));
+    CHECK(Car([](sBrickCreationWrapper &car) { car.m_f08 = 40; }) && !Car([](sBrickCreationWrapper &car) { car.m_f08 = 41; }));
+    CHECK(!Car([](sBrickCreationWrapper &car) { car.m_f08 = -1; }) && Car([](sBrickCreationWrapper &car) { car.m_f04 = 2; car.m_f08 = -1; }));
+    CHECK(Car([](sBrickCreationWrapper &car) { car.m_bricks[3].uniqueId = 0x1ff; }) && !Car([](sBrickCreationWrapper &car) { car.m_bricks[3].uniqueId = 0x200; }));
+    CHECK(!Car([](sBrickCreationWrapper &car) { car.m_bricks[0].uniqueId = -1; }) && Car([](sBrickCreationWrapper &car) { car.m_bricks[4].uniqueId = -1; }));
+    CHECK(!Car([](sBrickCreationWrapper &car) { car.m_bricks[1].rotation = 4; }) && !Car([](sBrickCreationWrapper &car) { car.m_bricks[1].rotation = -1; }));
+    CHECK(!Car([](sBrickCreationWrapper &car) { car.m_bricks[1].pos.y = NAN; }) && !Car([](sBrickCreationWrapper &car) { car.m_bricks[1].pos.z = -INFINITY; }));
+    CHECK(!Car([](sBrickCreationWrapper &car) { car.m_boundsMin.x = NAN; }) && !Car([](sBrickCreationWrapper &car) { car.m_boundsMax.z = 2000.0f; }));
+
+    CHECK(IsNetMinifigUsable(sCharacterInfo(4, 5, 6, 7), 5, 6, 7, 8) && IsNetMinifigUsable(sCharacterInfo(0, 0, 0, 0), 5, 6, 7, 8));
+    CHECK(!IsNetMinifigUsable(sCharacterInfo(5, 0, 0, 0), 5, 6, 7, 8) && !IsNetMinifigUsable(sCharacterInfo(0, 6, 0, 0), 5, 6, 7, 8));
+    CHECK(!IsNetMinifigUsable(sCharacterInfo(0, 0, 7, 0), 5, 6, 7, 8) && !IsNetMinifigUsable(sCharacterInfo(0, 0, 0, 8), 5, 6, 7, 8));
+    CHECK(!IsNetMinifigUsable(sCharacterInfo(-1, 0, 0, 0), 5, 6, 7, 8) && !IsNetMinifigUsable(sCharacterInfo(0, -1, 0, 0), 5, 6, 7, 8));
+
+    const auto Race = [](int mode, int world, int track, int laps, int entries, int lastLaps) {
+        sPacket_RaceStarting race = {};
+        race.m_gameMode = mode;
+        race.m_raceSetting27f4 = world;
+        race.m_raceSetting27f8 = track;
+        race.m_laps = laps;
+        race.m_numEntries = entries;
+        for (int i = 0; i < 10; i++) {
+            race.m_entryA[i] = 4;
+            race.m_entryB[i] = 5;
+            race.m_entryC[i] = i == 9 ? lastLaps : 1;
+        }
+        return IsNetRaceUsable(race);
+    };
+    CHECK(Race(0, 0, 1, 1, 0, 0) && Race(3, 4, 5, 99, 77, 0) && Race(2, 1, 1, 3, 10, 5) && Race(2, 1, 1, 3, 9, 0));
+    CHECK(!Race(1, 0, 1, 1, 0, 0) && !Race(4, 0, 1, 1, 0, 0) && !Race(0, 5, 1, 1, 0, 0) && !Race(0, -1, 1, 1, 0, 0));
+    CHECK(!Race(0, 0, 0, 1, 0, 0) && !Race(0, 0, 6, 1, 0, 0) && !Race(0, 0, 1, 0, 0, 0) && !Race(0, 0, 1, 100, 0, 0));
+    CHECK(!Race(2, 1, 1, 3, 10, 0) && !Race(2, 1, 1, 3, 11, 5) && !Race(2, 1, 1, 3, 0, 5));
+
+    unsigned short text[6] = { 'A', '~', 0x20ac, 0xff, 10, 'B' };
+    CleanNetText(text, 6);
+    unsigned short shortText[5] = { 'A', 0, '~', 'B', 'C' };
+    CleanNetText(shortText, 5);
+    CHECK(shortText[0] == 'A' && shortText[1] == 0 && shortText[2] == 0 && shortText[3] == 0 && shortText[4] == 0);
+    CHECK(text[0] == 'A' && text[1] == '?' && text[2] == '?' && text[3] == 0xff && text[4] == '?' && text[5] == 0);
+
+    cPacketTracker *tracker = new cPacketTracker();
+    for (int i = 0; i < 200; i++)
+        CHECK(tracker->GetTracker() != nullptr);
+    delete tracker;
+}
+
+// A computer in the lobby. The game keeps its network, its race and its names in single places, so each one puts its own there first.
+struct cLobbyComputer {
+    cNetworkManager network;
+    cNetworkControl control;
+    sPlayerName     name;
+    int             number;
+    static int      messages;       // that have come, at all computers
+
+    cLobbyComputer(const char *letters, int seed)
+        : control(MakeInit()), name(letters), number(seed)
+    {
+        network.Initialise(Take, REACH_THIS_COMPUTER, 9);
+        control.m_initialised = 7;
+        control.ClearNetPlayerData();
+    }
+    ~cLobbyComputer() { network.Shutdown(); }
+    static void Take(void *message, int size, int sender)
+    {
+        messages++;
+        MessageHandlerPassthrough(message, size, sender);
+    }
+    static sInitNetworkControl *MakeInit()
+    {
+        static sInitNetworkControl init(sInitCObject(cObjectControl(1), String24("Lobby test"), String24("")));
+        return &init;
+    }
+    void Use()
+    {
+        gpNetworkManager = &network;
+        gTheGameManager.m_networkControl = &control;
+        gpGameData->m_names[0] = name;
+        gpRaceData->m_players[0].m_carData = MakeCar(number);
+        gpRaceData->m_players[0].m_character = sCharacterInfo(number, number + 1, number + 2, number + 3);
+        gpRaceData->m_gameMode = 2;
+        gpRaceData->m_world = 1;
+        gpRaceData->m_track = 2;
+        gpRaceData->m_numLeagueRaces = 3;
+        for (int i = 0; i < 3; i++) {
+            gpRaceData->m_leagueKind[i] = i;
+            gpRaceData->m_leagueTrack[i] = i + 1;
+            gpRaceData->m_leagueLaps[i] = i + 2;
+        }
+    }
+    void Update()
+    {
+        Use();
+        network.Update();
+        control.m_tracker.UpdateTrackers();
+        if (control.m_netMode == 1)
+            control.ProcessServer(0.25f);
+        else
+            control.ProcessClient(0.25f);
+    }
+    void Join(const char *game)
+    {
+        Use();
+        for (int i = 0; i < control.m_numServers; i++) {
+            if (strcmp(control.m_serverList[i].name, game) == 0) {
+                network.CancelSessionEnumeration();
+                CHECK(network.ConnectToSession(i));
+                control.m_clientState = 2;
+                return;
+            }
+        }
+        CHECK(false);
+    }
+    bool Sees(const char *game) const
+    {
+        for (int i = 0; i < control.m_numServers; i++) {
+            if (strcmp(control.m_serverList[i].name, game) == 0)
+                return true;
+        }
+        return false;
+    }
+    bool Knows(const cLobbyComputer &other)
+    {
+        const int idx = control.FindPlayer(other.network.GetLocalPlayerGameID());
+        if (idx == -1)
+            return false;
+        const sNetPlayer &player = control.m_players[idx];
+        const sBrickCreationWrapper car = &other == this ? MakeCar(other.number) : MakeSentCar(other.number);
+        const sCharacterInfo &figure = player.m_character;
+        // The names with the 0 at their end.
+        return player.m_dataFlags == 7 && player.m_deathTime == 0xffffffffu && memcmp(player.m_name.name, other.name.name, 4 * sizeof(other.name.name[0])) == 0
+            && memcmp(&player.m_carData, &car, sizeof(car)) == 0 && figure.head == other.number && figure.face == other.number + 1
+            && figure.torso == other.number + 2 && figure.legs == other.number + 3;
+    }
+    bool HasLine(int fromEnd, const char *line)
+    {
+        const unsigned short *text = control.m_chat.GetChatLine(9 - fromEnd);
+        while (*line != 0 && *text == (unsigned char)*line) {
+            text++;
+            line++;
+        }
+        return *line == 0 && *text == 0;
+    }
+    void Say(const char *text)
+    {
+        Use();
+        for (; *text != 0; text++)
+            control.m_chat.m_keyboard.WriteChar((unsigned char)*text);
+        control.m_chat.m_keyboard.WriteChar(0x20ac);        // no font has it
+        control.m_chat.m_keyboard.WriteChar(13);
+    }
+    template <typename tPacket> void Send(const tPacket &packet)
+    {
+        unsigned int tracker;
+        unsigned char bytes[sizeof(tPacket)];
+        memcpy(bytes, &packet, sizeof(packet));
+        CHECK(network.TransmitMessage(bytes, sizeof(bytes), 0x4b, 0, tracker) == TRANSMIT_SENT);
+    }
+};
+
+int cLobbyComputer::messages;
+
+template <typename tDone> static bool UpdateLobby(const std::vector<cLobbyComputer *> &computers, tDone IsDone)
+{
+    for (int i = 0; i < 5000; i++) {
+        for (cLobbyComputer *computer : computers)
+            computer->Update();
+        if (IsDone())
+            return true;
+        PlatformSleep(1);
+    }
+    return false;
+}
+
+static void TestLobby()
+{
+    cNetworkManager *const oldManager = gpNetworkManager;
+    cNetworkControl *const oldControl = gTheGameManager.m_networkControl;
+    cBodypartManager *const oldParts = gTheGameManager.m_bodypartMgr;
+    const sFileName none("");
+    sInitBodypartManager partsInit(sInitCObject(cObjectControl(1), String24("Parts test"), String24("")), none, none, none, none, none, none, none, none);
+    const std::unique_ptr<cBodypartManager> parts(new cBodypartManager(&partsInit));
+    parts->m_numHeads = parts->m_numFaceRows = parts->m_numTorsos = parts->m_numLegs = 10;
+    gTheGameManager.m_bodypartMgr = parts.get();
+
+    // The game is named after the first letters of its host. Other tests on this computer may have some open.
+    const unsigned int random = PlatformRandomNumber();
+    char hostName[4], game[24];
+    for (int i = 0; i < 3; i++)
+        hostName[i] = (char)('A' + (random >> (8 * i)) % 26);
+    hostName[3] = 0;
+    snprintf(game, sizeof(game), "%s's Game", hostName);
+    const std::unique_ptr<cLobbyComputer> host(new cLobbyComputer(hostName, 1)), second(new cLobbyComputer("BOB", 2)), third(new cLobbyComputer("CAT", 3)),
+        fourth(new cLobbyComputer("DOG", 4));
+
+    host->Use();
+    host->control.m_netMode = 1;
+    bool isOpen = false;
+    for (int i = 0; i < 6000 && !isOpen; i++) {        // other tests may have all four ports
+        isOpen = host->control.StartServer() != 0;
+        if (!isOpen)
+            PlatformSleep(10);
+    }
+    CHECK(isOpen);
+    for (cLobbyComputer *computer : { second.get(), third.get(), fourth.get() }) {
+        computer->Use();
+        computer->control.m_netMode = 2;
+        computer->control.StartClient();
+    }
+    const std::vector<cLobbyComputer *> all = { host.get(), second.get(), third.get(), fourth.get() };
+    CHECK(UpdateLobby(all, [&] { return second->Sees(game) && third->Sees(game) && fourth->Sees(game); }));
+    CHECK(host->control.m_serverState == 2 && host->Knows(*host));
+
+    // One after the other: who comes later has to hear of those who are there.
+    second->Join(game);
+    CHECK(UpdateLobby(all, [&] { return host->Knows(*second) && second->Knows(*host) && second->Knows(*second) && second->control.m_clientState == 4; }));
+    third->Join(game);
+    CHECK(UpdateLobby(all, [&] { return host->Knows(*third) && second->Knows(*third) && third->Knows(*host) && third->Knows(*second) && third->Knows(*third); }));
+    CHECK(host->control.m_numPlayers == 3 && third->control.m_numPlayers == 3 && host->Knows(*second));
+    for (const cLobbyComputer *computer : { second.get(), third.get() }) {
+        const cNetworkControl &control = computer->control;
+        CHECK(control.m_gameMode == 2 && control.m_raceSetting27f4 == 1 && control.m_raceSetting27f8 == 2 && control.m_laps == 2 && control.m_numEntries == 3);
+        CHECK(control.m_entryA[2] == 2 && control.m_entryB[2] == 3 && control.m_entryC[2] == 4 && control.m_entryC[3] == 0);
+    }
+
+    // Each answer is the last word.
+    const auto Wait = [&] {
+        for (int i = 0; i < 100; i++)
+            UpdateLobby(all, [] { return true; });
+        PlatformSleep(20);
+        for (int i = 0; i < 10; i++)
+            UpdateLobby(all, [] { return true; });
+    };
+    Wait();
+    const int messages = cLobbyComputer::messages;
+    Wait();
+    CHECK(messages > 0 && cLobbyComputer::messages == messages);
+
+    // Chat, also in the name of somebody else.
+    second->Say("hi~ all");
+    CHECK(UpdateLobby(all, [&] { return host->HasLine(0, "BOB: hi? all?") && third->HasLine(0, "BOB: hi? all?"); }));
+    CHECK(second->HasLine(0, "BOB: hi? all?"));
+    sPacket_ChatMessage chat = {};
+    chat.type = NET_MESSAGE_CHAT;
+    for (int i = 0; i < 0x18; i++)
+        chat.text[i] = i < 3 ? 'X' : 'y';
+    third->Send(chat);
+    CHECK(UpdateLobby(all, [&] { return host->HasLine(0, "CATyyyyyyyyyyyyyyyyyyyy") && second->HasLine(0, "CATyyyyyyyyyyyyyyyyyyyy"); }));
+    chat.text[2] = 0;
+    third->Send(chat);
+
+    // What is not allowed changes nothing, and neither does a race from a player.
+    sPacket_CarData car = { NET_MESSAGE_CAR, MakeCar(5), 1 };
+    car.car.m_lead = 37;
+    third->Send(car);
+    const sPacket_MinifigData figure = { NET_MESSAGE_MINIFIG, sCharacterInfo(10, 0, 0, 0), 1 };
+    third->Send(figure);
+    sPacket_RaceStarting race = {};
+    race.m_type = NET_MESSAGE_RACE_INFO;
+    race.m_raceSetting27f8 = race.m_laps = 1;
+    third->Send(race);
+    third->Say("end");
+    CHECK(UpdateLobby(all, [&] { return host->HasLine(0, "CAT: end?") && second->HasLine(0, "CAT: end?"); }));
+    CHECK(host->HasLine(1, "CATyyyyyyyyyyyyyyyyyyyy") && host->Knows(*third) && second->Knows(*third));
+    CHECK(host->HasLine(2, "BOB: hi? all?"));
+    CHECK(second->control.m_gameMode == 2 && host->control.m_gameMode == 2);
+    race.m_raceSetting27f8 = 6;
+    host->Send(race);
+    host->Say("end");
+    CHECK(UpdateLobby(all, [&] { return third->HasLine(1, "CAT: end?") && second->HasLine(1, "CAT: end?"); }));
+    CHECK(third->control.m_gameMode == 2 && third->control.m_raceSetting27f8 == 2);
+
+    // Somebody whose record is not there yet, and a car that comes during the race.
+    host->Use();
+    const int thirdPlace = host->control.FindPlayer(third->network.GetLocalPlayerGameID());
+    host->control.m_players[thirdPlace].m_id = -1;
+    car.car = MakeCar(5);
+    third->Send(car);
+    third->Update();        // sends it
+    PlatformSleep(20);
+    CHECK(UpdateLobby({ host.get() }, [&] { return host->control.m_players[thirdPlace].m_dataFlags == NET_PART_CAR; }));
+    CHECK(host->control.m_players[thirdPlace].m_carData.m_lead == 6);
+    host->control.m_serverState = 8;
+    car.car = MakeSentCar(3);
+    third->Send(car);
+    Wait();
+    CHECK(host->control.m_players[thirdPlace].m_carData.m_lead == 6);
+    host->control.m_serverState = 2;
+    third->Send(car);
+    CHECK(UpdateLobby(all, [&] { return host->control.m_players[thirdPlace].m_carData.m_lead == 4; }));
+    host->control.m_players[thirdPlace].m_dataFlags = 7;
+    host->Use();
+    host->control.RequestName((unsigned int)third->network.GetLocalPlayerGameID());
+    host->control.RequestMinifig((unsigned int)third->network.GetLocalPlayerGameID());
+    CHECK(UpdateLobby(all, [&] { return host->Knows(*third); }));
+
+    // A part that has got lost is asked for.
+    for (int part : { 1, 2, 4 }) {
+        host->Use();
+        sNetPlayer &record = host->control.m_players[host->control.FindPlayer(third->network.GetLocalPlayerGameID())];
+        record.m_dataFlags &= ~part;
+        host->control.m_timer = 0.0f;
+        CHECK(host->control.CheckDataIsPresent(0.1f) == 0 && !host->Knows(*third));
+        CHECK(UpdateLobby(all, [&] { return host->Knows(*third); }));
+        host->Use();
+        host->control.m_timer = 0.0f;
+        CHECK(host->control.CheckDataIsPresent(0.1f) == 1);
+    }
+
+    // The place of one who leaves is for the next one, who has to count as alive.
+    second->Use();
+    second->control.StopClient();
+    CHECK(UpdateLobby({ host.get(), third.get(), fourth.get() }, [&] { return host->control.m_players[1].m_id == -1 && third->control.FindPlayer(2) == -1; }));
+    fourth->Join(game);
+    CHECK(UpdateLobby({ host.get(), third.get(), fourth.get() }, [&] {
+        return host->Knows(*fourth) && third->Knows(*fourth) && fourth->Knows(*host) && fourth->Knows(*third) && fourth->Knows(*fourth);
+    }));
+    CHECK(host->control.m_players[1].m_id == fourth->network.GetLocalPlayerGameID() && host->Knows(*third) && host->Knows(*host));
+
+    gpNetworkManager = oldManager;
+    gTheGameManager.m_networkControl = oldControl;
+    gTheGameManager.m_bodypartMgr = oldParts;
 }
 
 static void AddToSum(uint32_t &sum, int value) { sum = (sum ^ (uint16_t)value) * 16777619u; }
@@ -758,6 +1127,8 @@ int main(int argc, char **argv)
     else {
         TestNetMessages();
         TestNetworkManager();
+        TestNetValues();
+        TestLobby();
         TestOverlayCorners();
         TestTextureImages();
         TestMovieButtons();

@@ -1,5 +1,8 @@
 // NetMessages.cpp -- include/NetMessages.h. Port only.
 #include "NetMessages.h"
+#include "UniqueBlocks.h"
+#include "WheelData.h"
+#include <iterator>
 #include <string.h>
 
 struct sNumbers {
@@ -28,6 +31,7 @@ static const sForm Forms[] = {
     { NET_MESSAGE_NEXT_RACE, 12, 8, { { 4, 1 } } },
     { NET_MESSAGE_SAME_RACE, 13, 8, { { 4, 1 } } },
     { NET_MESSAGE_SEND_AGAIN, 14, 8, { { 4, 1 } } },
+    { NET_MESSAGE_RACE_INFO, 15, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 2 } } },
     { NET_MESSAGE_CONTROLS, 130, sizeof(sNetworkControlMessage), { { 4, 1 }, { 1, 4 }, { 4, 1 } } },
     { NET_MESSAGE_REPEAT_CONTROLS, 131, 8, { { 4, 1 } } },
 };
@@ -106,4 +110,71 @@ int ReadNetMessage(const unsigned char *from, int size, void *message, int room)
         return form.size;
     }
     return 0;
+}
+
+static bool IsWithin(int value, int from, int to) { return value >= from && value <= to; }
+
+// Also false for what is not a number.
+static bool IsPlace(const Vector &place)
+{
+    const float FARTHEST = 1000.0f;     // cars are a few units long
+    for (float value : { place.x, place.y, place.z }) {
+        if (!(value >= -FARTHEST && value <= FARTHEST))
+            return false;
+    }
+    return true;
+}
+
+bool IsNetCarUsable(const sBrickCreationWrapper &car)
+{
+    const int blocks = (int)(sizeof(cLegoUniqueBlocks::m_blocks) / sizeof(sUniqueBlockData));
+    if (!IsWithin(car.m_lead, 1, (int)std::size(car.m_bricks)) || !IsPlace(car.m_boundsMin) || !IsPlace(car.m_boundsMax))
+        return false;
+    if (car.m_f04 >= 3 && !IsWithin(car.m_f08, 0, (int)std::size(WheelData) - 1))      // older ones have the first wheels
+        return false;
+    for (int i = 0; i < car.m_lead; i++) {
+        const sBrickCreationBrick &brick = car.m_bricks[i];
+        if (!IsPlace(brick.pos) || !IsWithin(brick.uniqueId, 0, blocks - 1) || !IsWithin(brick.rotation, 0, 3))
+            return false;
+    }
+    return true;
+}
+
+bool IsNetMinifigUsable(const sCharacterInfo &minifig, int heads, int faces, int torsos, int legs)
+{
+    return IsWithin(minifig.head, 0, heads - 1) && IsWithin(minifig.face, 0, faces - 1) && IsWithin(minifig.torso, 0, torsos - 1)
+        && IsWithin(minifig.legs, 0, legs - 1);
+}
+
+bool IsNetRaceUsable(const sPacket_RaceStarting &race)
+{
+    const int MOST_LAPS = 99;
+    const auto IsTrack = [](int world, int track, int laps) { return IsWithin(world, 0, 4) && IsWithin(track, 1, 5) && IsWithin(laps, 1, MOST_LAPS); };
+    if (race.m_gameMode != 0 && race.m_gameMode != 2 && race.m_gameMode != 3)       // a race, a league, a battle
+        return false;
+    if (!IsTrack(race.m_raceSetting27f4, race.m_raceSetting27f8, race.m_laps))
+        return false;
+    if (race.m_gameMode != 2)
+        return true;
+    if (!IsWithin(race.m_numEntries, 1, (int)std::size(race.m_entryA)))
+        return false;
+    for (int i = 0; i < race.m_numEntries; i++) {
+        if (!IsTrack(race.m_entryA[i], race.m_entryB[i], race.m_entryC[i]))
+            return false;
+    }
+    return true;
+}
+
+unsigned short CleanNetLetter(unsigned short letter)
+{
+    return letter >= ' ' && letter < 0x100 && letter != '~' ? letter : (unsigned short)'?';
+}
+
+void CleanNetText(unsigned short *text, int size)
+{
+    bool isEnd = false;
+    for (int i = 0; i < size; i++) {
+        isEnd = isEnd || i == size - 1 || text[i] == 0;
+        text[i] = isEnd ? (unsigned short)0 : CleanNetLetter(text[i]);
+    }
 }

@@ -287,18 +287,19 @@ Steps, each small enough for one branch. The local network has to work properly 
   Tested by `tools/nettest` with calculated computers, up to eight players in a bad network
 - [x] `cNetworkManager` with this session in place of DirectPlay, on every system: sockets, the list of games, the player list
   with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code are gone. `tools/gametest` has three of them play with real
-  packets on one computer. Nothing in the game calls `Initialise` yet
-- [ ] Checking what the messages of others say before it is used: numbers of parts, bricks, players, laps and tracks are indices into tables
-- [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry): names, cars, figures and chat of the
-  others, lobby, start of the race, sync pulse, finish. To be designed from the senders and the states in `NetworkControl.cpp`; goes into
-  docs/DIVERGENCES.md. Afterwards the state goes back to the lobby.
-  `cNetworkControl` starts and ends the network (`Initialise`, `Shutdown`), and asks for `Update` while it waits. To be checked: whether the steps
-  begin again at 0 in a second race, then `cNetFrames` has to be emptied at its start
-  Division and names from the symbol list of the PS2 version (`LR2.MAP`, which has the names but no code of them):
-  `MessageHandlerPassthrough` → `cNetworkControl::MessageHandler(void *, int, int)`, which passes on to `ReceiveName(int, sPacket_NameData *)`,
-  `ReceiveCarData(int, sPacket_CarData *)`, `ReceiveMinifigData(int, sPacket_MinifigData *)`, `ReceiveRaceInformation(sPacket_RaceStarting *)`,
-  `cChatHandler::AddNewLine(sPacket_ChatMessage *, int)`, `SendRaceInfo(int)`, `StartTheRace()` and `SendPingResponse()`. The senders' own
-  structures (`sBroadcastNameMsg`, `sBroadcastCarMsg`, `sBroadcastMinifigMsg`, `sStartRaceMessage`) are the same packets and take these names
+  packets on one computer
+- [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry), designed from the senders and the states in
+  `NetworkControl.cpp`, with the names of `LR2.MAP`; described in docs/NETWORK.md. In four steps:
+  - [x] The lobby (`src/network/NetworkReceiver.cpp`): names, cars, figures and chat of the others, the race chosen by the host. All values from
+    outside are checked first. `cNetworkControl` starts and ends the network. Tested by `tools/gametest` with four computers in one program
+  - [ ] The start: `NET_MESSAGE_PREPARE_RACE`, its answer (`SendPingResponse`, from which the host calculates the delay of the inputs), loaded,
+    `NET_MESSAGE_START_RACE` (check the players in it too), `StartTheRace()` with the players as racers, the host's time as the start of the random
+    numbers. When the list of blocks is loaded: the numbers of all cars' blocks against its real length, and the last brick has to be a chassis
+  - [ ] The race: sync pulse, holding the race until it comes, the input delay, finish, and a player who has gone (`NET_MESSAGE_PLAYER_GONE`).
+    `NetworkRacerFinished` uses `FindPlayer` without looking for -1. To be checked: whether the steps begin again at 0 in a second race, then
+    `cNetFrames` has to be emptied at its start
+  - [ ] Afterwards: end, next race of a league, the same race again, back to the lobby
+- [ ] The host starts without a player whose data does not come or is not allowed. Now it would wait for ever
 - [ ] The menu: "2 Player" opens page 3 (Splitscreen / Network), the check for two controllers moves to "Splitscreen", and "Network" is
   enabled once the network has started. Not before a race works
 - [ ] Computer drivers in a network race, up to 8 cars together with the players. Retail starts one with the players only and uses them just to

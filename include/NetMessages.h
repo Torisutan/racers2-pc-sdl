@@ -26,6 +26,7 @@ enum eNetMessage {
     NET_MESSAGE_NEXT_RACE = 0x1c,
     NET_MESSAGE_SAME_RACE = 0x1e,
     NET_MESSAGE_SEND_AGAIN = 0x29,          // eNetPlayerPart
+    NET_MESSAGE_RACE_INFO = 0x100,          // port: what the host has chosen, for the lobby; sPacket_RaceStarting
 
     NET_MESSAGE_CONTROLS = -100,
     NET_MESSAGE_REPEAT_CONTROLS = -1000     // step
@@ -74,5 +75,15 @@ const int NET_LONGEST_MESSAGE = (int)sizeof(sPacket_CarData);
 // checks the form only: what the numbers say is for the receiver to check, because they come from outside.
 int WriteNetMessage(const void *message, int size, unsigned char *to, int room);
 int ReadNetMessage(const unsigned char *from, int size, void *message, int room);
+
+// What the numbers of others say, before they are used: most are places in tables. The car's blocks are only compared with the size of
+// their table, because the list of blocks is loaded with the race.
+bool IsNetCarUsable(const sBrickCreationWrapper &car);
+bool IsNetMinifigUsable(const sCharacterInfo &minifig, int heads, int faces, int torsos, int legs);
+bool IsNetRaceUsable(const sPacket_RaceStarting &race);     // the settings, not the players
+
+// Letters the fonts have. They know 256, and "~~" begins the code of a picture, of which a text can only have 8.
+unsigned short CleanNetLetter(unsigned short letter);
+void CleanNetText(unsigned short *text, int size);          // all behind its end becomes 0
 
 #endif // LR2_NETMESSAGES_H

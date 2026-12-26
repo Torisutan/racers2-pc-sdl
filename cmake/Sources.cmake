@@ -140,6 +140,7 @@ set(LR2_SOURCES
     src/mech/StomperMech.cpp
     src/network/NetworkControl.cpp
     src/network/NetworkHelper.cpp
+    src/network/NetworkReceiver.cpp
     src/bonusgame/AdventurersBonusGame.cpp
     src/bonusgame/ArcticBonusGame.cpp
     src/bonusgame/BonusGamePickups.cpp

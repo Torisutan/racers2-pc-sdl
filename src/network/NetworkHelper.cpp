@@ -148,7 +148,8 @@ unsigned int *cPacketTracker::GetTracker()
             return &m_trackers[i];
         }
     }
-    return 0;
+    // Port: retail returns 0, and every caller writes to it. 128 messages in one step are possible now that there are answers.
+    return &m_trackers[0x7f];
 }
 
 // cPacketTracker::UpdateTrackers()  (OG 0x00495390, 0x4d bytes; PS2 0x003063c0) -- free every in-use tracker
@@ -195,7 +196,7 @@ void cChatHandler::Update()
                 break;
             default:
                 if (m_editState < 0x12) {
-                    m_edit[m_editState] = ch;
+                    m_edit[m_editState] = CleanNetLetter(ch);       // port: retail looks up any letter in the font
                     m_editState = m_editState + 1;
                     m_flag244 = 1;
                 }
@@ -226,8 +227,24 @@ void cChatHandler::AddMyLine()
             m_lines[m_curLine][i + 5] = m_edit[i];
             msg.text[i + 5] = m_edit[i];
         }
-        gpNetworkManager->TransmitMessage((unsigned char *)&msg, sizeof(msg), 0x4a, m_myPlayerId, tracker);
+        gpNetworkManager->TransmitMessage((unsigned char *)&msg, sizeof(msg), 0x4b, m_myPlayerId, tracker);
         ClearEditLine();
         m_flag244 = 1;
     }
+}
+
+// Name from LR2.MAP, port only: a line of another player. Who says it is what their record says, not what they claim.
+void cChatHandler::AddNewLine(sPacket_ChatMessage *packet, int player)
+{
+    const int length = 0x18;
+    CleanNetText(packet->text, length);
+    const sPlayerName *name = gTheGameManager.m_networkControl->FindPlayerName(player);
+    if (name == 0 || packet->text[0] == 0 || packet->text[1] == 0 || packet->text[2] == 0)
+        return;
+    ScrollEmUp();
+    for (int i = 0; i < length; i++)
+        m_lines[m_curLine][i] = packet->text[i];
+    for (int i = 0; i < 3 && name->name[i] != 0; i++)
+        m_lines[m_curLine][i] = name->name[i];
+    m_flag244 = 1;
 }
