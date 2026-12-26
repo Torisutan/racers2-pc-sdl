@@ -155,8 +155,12 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] Shadows with the stencil buffer (at the highest detail; the soft ones are models and were there already) and the overdraw map
   ("/overdraw"). The same as with DirectX in all five demo races and mirrored, except for 50 to 540 pixels per picture; about 2000 in one,
   where the side of a car and the edge of its shadow have the same depth, which gives stripes with both. The game never draws into textures
-- [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone. Also where point lights and
-  spotlights shine, and the car builder
+- [x] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone. Also where point lights and
+  spotlights shine, and the car builder. With "/halfpixel" and without compressed textures all are the same except for single pixels
+  (17 to 740 of 307,200, mostly at edges): races, countdown, exploring two worlds, menus, both builders. No spotlight was found switched on, so
+  the start lamp was turned into one for the test, and into one that takes light away, as one lamp in the ice world does. Not compared: bonus games,
+  two players, most of the menus for load and save
+- [ ] The setting "Screen resolution" is missing in the menu with OpenGL, because `cNoRenderer` names only one resolution
 - [ ] Default renderer of 64-bit Windows and Linux; full screen, changing the size, a lost context
 - [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests), without `LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS`
 

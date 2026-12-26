@@ -1,0 +1,34 @@
+# Through the menus with "/menukeys tools/menukeys.txt /nomovies": 1 player, adventure, new game, name, character builder, car builder.
+# Only the enter key: the steps count from the first one of the menu.
+300 down 1c
+306 up   1c
+450 down 1c
+456 up   1c
+600 down 1c
+606 up   1c
+750 down 1c
+756 up   1c
+900 down 1c
+906 up   1c
+1050 down 1c
+1056 up   1c
+1200 down 1c
+1206 up   1c
+1350 down 1c
+1356 up   1c
+1500 down 1c
+1506 up   1c
+1650 down 1c
+1656 up   1c
+1800 down 1c
+1806 up   1c
+1950 down 1c
+1956 up   1c
+2100 down 1c
+2106 up   1c
+2250 down 1c
+2256 up   1c
+2400 down 1c
+2406 up   1c
+2550 down 1c
+2556 up   1c
