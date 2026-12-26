@@ -5,6 +5,7 @@
 #include <math.h>
 #include "PortableMaths.h"
 #include "Sea.h"
+#include "SubFrame.h"
 #include "MobilePhysics.h"   // cAtomPhysics::Physics30FPSRatio and Maths.h PI
 #include "MathsConstants.h"
 
@@ -120,15 +121,23 @@ void cSea::ShutDownObject()
 
 
 // cSea::UpdateObject(float), PC 0x004fe3b0 / PAL 0x0036a770.
+static const float SEA_PHASE_STEP = 0.02f;       // [inferred name]
+
+// port: from UpdateObject, so that RenderDirectly can do the same for a picture between two steps.
+void cSea::MoveToPhase(float phase)
+{
+    sinAmp = initData.waveAmplitude * (float)Sin(phase);
+    m_uvOffset.u = 0.075f * (float)Sin(phase);
+    m_uvOffset.v = 0.15f * (float)Sin(phase + 1.0f);
+}
+
 int cSea::UpdateObject(float)
 {
-    wavePhase += 0.02f * cAtomPhysics::Physics30FPSRatio;
+    wavePhase += SEA_PHASE_STEP * cAtomPhysics::Physics30FPSRatio;
     if (wavePhase > 2.0f * PI)
         wavePhase -= 2.0f * PI;
 
-    sinAmp = initData.waveAmplitude * (float)Sin(wavePhase);
-    m_uvOffset.u = 0.075f * (float)Sin(wavePhase);
-    m_uvOffset.v = 0.15f * (float)Sin(wavePhase + 1.0f);
+    MoveToPhase(wavePhase);
     return 0;
 }
 
@@ -207,6 +216,12 @@ void cSea::FlushVertexBatch()
 // sea grid that the terrain's occlusion determiner does not hide (its four corner cells all hidden), and flush.
 void cSea::RenderDirectly(void *)
 {
+    // port: the sea between two steps; put back below
+    const float height = sinAmp;
+    const cTextureUV uvOffset = m_uvOffset;
+    if (gSubFrame != 0.0f)
+        MoveToPhase(InSubFrame(wavePhase, SEA_PHASE_STEP * cAtomPhysics::Physics30FPSRatio));
+
     cOcclusionDeterminer *det = terrain->m_occlusion;
 
     vertexCount = 0;
@@ -244,6 +259,8 @@ void cSea::RenderDirectly(void *)
     vertexBuffer->Close(1);
     indexBuffer->SetDirectAccess(0);
     vertexBuffer->SetDirectAccess(0);
+    sinAmp = height;
+    m_uvOffset = uvOffset;
 }
 
 // cSea::RenderGrid(cSeaGrid*)  (OG 0x004fe700, 0x688 bytes; PS2 0x0036ac20) -- write one grid into the open batch, flushing

@@ -2,6 +2,7 @@
 
 #include "ObjectAt.h"
 #include "WaterCourses.h"
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "PrimitiveBuffer.h"
@@ -175,7 +176,7 @@ void cWaterCourse::InitialiseObject()
         grid->m_size = m_gridSize;
         grid->f38 = 0;
         grid->CentreGeometry(m_init.m_position);
-        grid->UpdateUVCoords(1, i, 0, m_init.m_textureWave * 0.05f);
+        grid->UpdateUVCoords(1, i, 0, m_init.m_textureWave * 0.05f, cTextureUV(0.0f, 0.0f));
     }
     rg494->SetVertexBuffer(records->m_vertexBuffer);
     gpRenderer->FinaliseRenderGroup(*rg494);
@@ -346,6 +347,9 @@ void cWaterCourse::GetBezierPoint(sInitWaterCourse &init, Vector &pos, float &wi
 void cWaterCourse::RenderDirectly(void * /*ctx*/)
 {
     float waveSize = m_init.m_waveSize * 0.1f;
+    // port: how far the two textures move from the last step to this picture, see UpdateObject
+    const float direction = m_init.m_reverse == 0 ? 0.001f : -0.001f;
+    const cTextureUV scroll(InSubFrame(0.0f, m_init.m_scrollSpeed[0] * direction), InSubFrame(0.0f, m_init.m_scrollSpeed[1] * direction));
     cOcclusionDeterminer *occlusion = cOcclusionDeterminer::pOcclusionDeter;
     if (occlusion && records->m_occlusionLink.m_level == -1) {
         cWaterCourseGrid *grid = records;
@@ -359,7 +363,7 @@ void cWaterCourse::RenderDirectly(void * /*ctx*/)
             continue;
         if (occlusion && occlusion->IsHidden(grid->m_occlusionLink))
             continue;
-        grid->UpdateUVCoords(0, i, m_frame, waveSize);
+        grid->UpdateUVCoords(0, i, m_frame, waveSize, scroll);
         rg494->fc = grid->m_vertexBuffer;
         Quaternion level(Vector(0.0f, 0.0f, 0.0f), 1.0f);
         gpRenderer->SetWorldMatrix(&level, &grid->m_centre);
@@ -426,7 +430,8 @@ int WaveFrequencies[4] = { 0x10000, 0x8000, 0x4000, 50000 };   // 0x0054ba4c
 // cWaterCourseGrid::UpdateUVCoords(int, int, int, float)  (OG 0x00500f30, 0x2f6 bytes; PS2 0x003465e0) -- with `wave` 1
 // lay both texture layers over the grid, the columns waved sideways. Otherwise, once per tick, move the texture along
 // by its scrolled origin and raise and lower the vertices around their resting height.
-void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale)
+// port: `scroll` is new, as pictures between two steps are written, too.
+void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale, const cTextureUV &scroll)
 {
     if (wave == 1) {
         if (m_vertexBuffer->Open(0, 0, 0, 0) != 1)
@@ -455,20 +460,26 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
             uv1.v += step.v;
         }
         m_vertexBuffer->Close(1);
-    } else if (f38 == 0) {
+    } else if (f38 == 0 || gSubFrame != 0.0f) {
         if (m_vertexBuffer->Open(0, 0, 0, 0) == 1) {
-            float v0 = m_uv[0].v;
-            float v1 = m_uv[1].v;
+            float v0 = m_uv[0].v + scroll.u;
+            float v1 = m_uv[1].v + scroll.v;
             float dv = m_uvSize.v / (float)(m_size - 1);
             char *vertex = m_vertexBuffer->GetVertexOffset(0);
             char *coords = m_vertexBuffer->GetVertexOffset(0) + m_vertexBuffer->GetTextureCoordsOffset() + 4;
             int stride = m_vertexBuffer->GetVertexSize();
             float start = (float)((m_size - 1) * grid) + (float)frame * 0.05f;
+            const float startBefore = (float)((m_size - 1) * grid) + (float)(frame - 1) * 0.05f;       // port
             for (int row = 0; row < m_size; row++) {
                 float height = m_heights[row];
                 int angle = FloatToInt(((float)row + start) * (256.0f / (PI + PI)));
+                const int angleBefore = FloatToInt(((float)row + startBefore) * (256.0f / (PI + PI)));
                 for (int column = 0; column < m_size; column++) {
                     float lift = SineLut(((WaveFrequencies[column & 3] * angle) >> 16) & 0xff) * scale;
+                    if (gSubFrame != 0.0f) {        // port: between the heights of two steps, as the table is too coarse for less
+                        const float before = SineLut(((WaveFrequencies[column & 3] * angleBefore) >> 16) & 0xff) * scale;
+                        lift = InSubFrame(lift, lift - before);
+                    }
                     ObjectAt<Vector>(vertex)->y = lift + height;
                     ObjectAt<float>(coords)[0] = v0;
                     ObjectAt<float>(coords)[2] = v1;
@@ -480,7 +491,7 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
             }
             m_vertexBuffer->Close(1);
         }
-        f38 = 1;
+        f38 = gSubFrame == 0.0f;        // port: what lies between two steps has to be written again
     }
 }
 
