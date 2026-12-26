@@ -280,6 +280,12 @@ void cNetworkManager::CloseSession()
 void cNetworkManager::CloseClient() { CloseSession(); }
 void cNetworkManager::CloseServer() { CloseSession(); }
 
+void cNetworkManager::Dismiss(int gameId)
+{
+    if (m_transport != nullptr)
+        m_transport->session.Dismiss(gameId);
+}
+
 void cNetworkManager::ServerIsReady(int ready)
 {
     m_serverIsReady = ready;

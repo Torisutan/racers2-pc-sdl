@@ -65,6 +65,7 @@ struct cNetSession final : private cNetConnectionUser {
     void Host(const char *name, int mostPlayers);
     void Join(const sPlatformAddress &address, unsigned int now);
     void Leave();
+    void Dismiss(int number);                                   // the host ends the connection of this player
     void SetLocked(bool locked) { m_isLocked = locked; }        // the host is not found then, and nobody can join
 
     void StartSearch(unsigned int now);                         // forgets those found before

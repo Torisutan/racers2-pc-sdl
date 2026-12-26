@@ -99,7 +99,7 @@ static void PlayLobby()
             withData += player.m_id != -1 && player.m_dataFlags == 7;
         static bool isAgain = false;
         const int wanted = CmdLine_GetArgInt(isAgain && CmdLine_HasArg("/more") ? "/more" : "/host");       // others can come in the lobby
-        if (menus.m_currentMenu == 0x17 && menus.m_fadePhase == 0 && withData >= wanted) {
+        if (menus.m_currentMenu == 0x17 && menus.m_fadePhase == 0 && withData >= wanted && network.m_numPlayers >= wanted) {
             if (isAgain && CmdLine_HasArg("/later"))        // other laps for the races after the first visit to the lobby
                 gpGameData->m_laps[gpRaceData->m_world][gpRaceData->m_track - 1] = CmdLine_GetArgInt("/later");
             isAgain = true;

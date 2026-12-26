@@ -501,6 +501,19 @@ static void TestSession()
     network.Step(20);
     CHECK(c.session.GetOwnNumber() == 5 && host.List() == std::vector<int>({ 1, 3, 5 }) && b.List() == host.List() && c.List() == b.List());
 
+    // The host sends one away, who may come back; it cannot send itself away, and a player cannot do that at all.
+    b.session.Dismiss(5);
+    host.session.Dismiss(1);
+    host.session.Dismiss(0);
+    network.Step(20);
+    CHECK(host.List() == std::vector<int>({ 1, 3, 5 }) && b.List() == host.List() && c.List() == host.List());
+    host.session.Dismiss(5);
+    network.Step(20);
+    CHECK(c.IsOver(NET_END_HOST_LEFT) && host.List() == std::vector<int>({ 1, 3 }) && b.List() == host.List());
+    c.Join(host);
+    network.Step(20);
+    CHECK(c.session.GetOwnNumber() == 6 && b.List() == std::vector<int>({ 1, 3, 6 }));
+
     // A locked game is not found and takes nobody, but those inside stay.
     host.session.SetLocked(true);
     b.session.Leave();

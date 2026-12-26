@@ -133,6 +133,8 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
 1. The host lets nobody in any more and sends 7. Everyone answers at once with 16; the host measures how long that takes. Who has only just come
    sends its name, car and figure now.
 2. Everyone asks for the data of the others that is missing, then says 5, "ready".
+   The host waits 10 seconds for the data of all, and then 10 more until all are ready. After that it ends the connection of those who are late or whose data
+   are not allowed, and the others start without them. If nobody else is left, the host is back in the open lobby. Retail waits for ever.
 3. When all are ready, the host mixes the places on the grid and sends 8. The delay of the inputs is the slowest answer in samples of 61 ms,
    plus 5, at most 20.
 4. Everyone checks the start: the race, 1 to 8 different players who are all known and complete, oneself among them. Who finds it wrong leaves the game.
