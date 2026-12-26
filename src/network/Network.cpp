@@ -35,7 +35,7 @@ struct cNetworkTransport final : private cNetSessionUser {
         std::vector<unsigned char> message;
     };
 
-    cNetworkTransport(ePlatformReach reach, unsigned int dataSum) : session(*this, dataSum), m_reach(reach), m_socket(0) {}
+    cNetworkTransport(ePlatformReach reach, unsigned int (*findDataSum)()) : session(*this, 0), m_findDataSum(findDataSum), m_reach(reach), m_socket(0) {}
     ~cNetworkTransport() { Close(); }
     cNetworkTransport(const cNetworkTransport &) = delete;
     cNetworkTransport &operator=(const cNetworkTransport &) = delete;
@@ -45,6 +45,9 @@ struct cNetworkTransport final : private cNetSessionUser {
         if (m_socket != 0 && !asHost)
             return true;
         Close();
+        if (m_findDataSum != nullptr)
+            session.SetDataSum(m_findDataSum());
+        m_findDataSum = nullptr;
         for (int i = 0; i < (asHost ? PORTS : 1) && m_socket == 0; i++)
             m_socket = PlatformOpenSocket((unsigned short)(asHost ? FIRST_PORT + i : 0), m_reach);
         return m_socket != 0;
@@ -142,6 +145,7 @@ private:
 
     void PlayerGone(int player) override { events.push_back({ PLAYER_GONE, player, false, false, {} }); }
 
+    unsigned int   (*m_findDataSum)();      // until it has been called
     ePlatformReach   m_reach;
     cPlatformSocket *m_socket;
 };
@@ -180,11 +184,11 @@ unsigned int cNetFrames::GetNewest() const
     return newest;
 }
 
-void cNetworkManager::Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int dataSum)
+void cNetworkManager::Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int (*findDataSum)())
 {
     Shutdown();
     m_messageHandler = handler;
-    m_transport = new cNetworkTransport(reach, dataSum);
+    m_transport = new cNetworkTransport(reach, findDataSum);
 }
 
 void cNetworkManager::Shutdown()
@@ -193,6 +197,8 @@ void cNetworkManager::Shutdown()
     delete m_transport;
     m_transport = nullptr;
 }
+
+eNetEnd cNetworkManager::GetEnd() const { return m_transport != nullptr ? m_transport->session.GetEnd() : NET_END_NONE; }
 
 int cNetworkManager::EnumerateSessions()
 {

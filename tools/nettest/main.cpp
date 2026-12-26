@@ -615,6 +615,26 @@ static void TestSessionFormat()
     expected.resize(50);
     CHECK(offer == expected);
 
+    // Another version finds the game too, and is found.
+    Bytes otherSearch = search;
+    otherSearch[2]++;
+    CHECK(Answer(otherSearch).size() == 50);
+    network.flying.clear();
+    other.session.StartSearch(network.Now());
+    CHECK(!network.flying.empty());
+    const Bytes asked = network.flying.empty() ? Bytes(8) : network.flying[0].packet;
+    std::copy(asked.begin() + 4, asked.begin() + 8, offer.begin() + 4);
+    offer[2] = NET_PROTOCOL + 1;
+    offer.push_back(99);        // which has more to say
+    other.session.TakePacket(host.address, offer.data(), (int)offer.size(), network.Now());
+    CHECK(other.session.GetGameCount() == 1 && other.session.GetGame(0).otherVersion && !other.session.GetGame(0).otherData);
+    offer[2] = NET_PROTOCOL;
+    other.session.TakePacket(host.address, offer.data(), (int)offer.size(), network.Now());
+    CHECK(other.session.GetGame(0).otherVersion);           // for our own version that is wrong
+    other.session.TakePacket(host.address, offer.data(), 50, network.Now());
+    CHECK(other.session.GetGameCount() == 1 && !other.session.GetGame(0).otherVersion);
+    other.session.StopSearch();
+
     const Bytes join = { 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 1, 1, 2, 3, 4 };
     Bytes changed = join;
     changed[2]++;

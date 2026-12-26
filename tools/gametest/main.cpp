@@ -364,11 +364,12 @@ struct cNetComputer {
     cNetworkManager     network;
     std::vector<sTaken> taken;
     int                 gone;           // of the last call for a player who has gone
+    static unsigned int sDataSum;
     unsigned int        lastFrame;
 
     cNetComputer() : gone(0), lastFrame(0)
     {
-        network.Initialise(Take, REACH_THIS_COMPUTER, 5);
+        network.Initialise(Take, REACH_THIS_COMPUTER, [] { return sDataSum; });
         network.SetDeadPlayerCallback(Gone);
     }
     void Update()
@@ -397,6 +398,7 @@ private:
     }
 };
 thread_local cNetComputer *cNetComputer::sUpdating;
+unsigned int cNetComputer::sDataSum = 5;
 
 // Updates all of them until it is as wanted. Real packets need a moment; a busy computer may take longer, so the limit is far away.
 template <class tDone> static bool UpdateUntil(std::initializer_list<cNetComputer *> computers, tDone isDone)
@@ -496,6 +498,18 @@ static void TestNetworkManager()
     CHECK(UpdateUntil({ &host, &client, &other }, [&] { return client.List().size() == 3 && other.List().size() == 3 && host.List().size() == 3; }));
     CHECK(client.network.GetConnectionStatus() == 2 && client.network.GetLocalPlayerGameID() == 2 && client.network.GetHostPlayerGameID() == 1);
     CHECK(other.network.GetLocalPlayerGameID() == 3 && other.network.GetHostPlayerGameID() == 1);
+
+    // Somebody with other race data finds the game, but gets no place in it and hears why.
+    {
+        cNetComputer stranger;
+        cNetComputer::sDataSum = 6;
+        CHECK(stranger.network.EnumerateSessions());
+        cNetComputer::sDataSum = 5;
+        CHECK(UpdateUntil({ &host, &stranger }, [&] { return FindGame(stranger, name) != -1; }) && stranger.network.GetEnd() == NET_END_NONE);
+        CHECK(stranger.network.ConnectToSession(FindGame(stranger, name)));
+        CHECK(UpdateUntil({ &host, &stranger }, [&] { return stranger.network.GetConnectionStatus() == 0; }) && stranger.network.GetEnd() == NET_END_OTHER_DATA);
+        CHECK(host.List().size() == 3);
+    }
 
     // All ways of naming who gets a message. The second digit of a message is the first one who sent it.
     CHECK(Transmit(host, 10, 0xb, 0) == TRANSMIT_SENT && Transmit(client, 20, 0x4b, 0) == TRANSMIT_SENT && Transmit(client, 21, 0x13, 0) == TRANSMIT_SENT);
@@ -883,7 +897,7 @@ struct cLobbyComputer {
     cLobbyComputer(const char *letters, int seed)
         : control(MakeInit()), name(letters), number(seed)
     {
-        network.Initialise(Take, REACH_THIS_COMPUTER, 9);
+        network.Initialise(Take, REACH_THIS_COMPUTER, [] { return 9u; });
         control.m_initialised = 7;
         control.ClearNetPlayerData();
     }

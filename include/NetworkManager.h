@@ -5,7 +5,8 @@
 // include/NetSession.h, which is described in docs/NETWORK.md.
 
 #include "ControlData.h"        // cControlData
-#include "PlatformNetwork.h"    // only ePlatformReach
+#include "NetSession.h"         // eNetEnd
+#include "PlatformNetwork.h"    // ePlatformReach
 
 struct cController;
 struct cNetworkTransport;       // Network.cpp
@@ -57,11 +58,13 @@ struct cNetworkManager {
     cNetworkManager(const cNetworkManager &) = delete;
     cNetworkManager &operator=(const cNetworkManager &) = delete;
 
-    // `handler` gets the messages of the others: the message, its size, the GameID of the sender. `dataSum` stands for everything that has to
-    // be the same for all players of a race. Before this and after Shutdown the other functions do nothing.
-    void Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int dataSum);
+    // `handler` gets the messages of the others: the message, its size, the GameID of the sender. `findDataSum` calculates a number for everything
+    // that has to be the same for all players of a race; it is called when the network is used for the first time. Before this and after
+    // Shutdown the other functions do nothing.
+    void Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int (*findDataSum)());
     void Shutdown();
     // Called with the GameID of a player who has gone, and the newest step that came from there. In a race it is the first step without inputs.
+    eNetEnd GetEnd() const;             // why the last game is over, or could not be joined
     void SetDeadPlayerCallback(void (*callback)(int, unsigned int)) { m_deadPlayerCallback = callback; }
 
     int  EnumerateSessions();                                   // goes on until it is cancelled; 0 = no network

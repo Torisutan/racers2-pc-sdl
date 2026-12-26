@@ -282,7 +282,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   doubles and swaps packets, from a fixed seed
 - [x] The messages of the game in a fixed byte order (`include/NetMessages.h`, described in `docs/NETWORK.md`). The game sends its structures as they are in memory; between a
   PC and a big-endian system (Wii) that fails. Tested against fixed bytes, so that every system proves it writes and reads the same
-- [ ] Joining compares the version of the protocol and the race data, with a message that says what differs
+- [x] Joining compares the version of the protocol and the race data, with a message that says what differs, in the nine languages of the game. The program
+  itself is not compared: it is another one on every system. All 1857 files that a race depends on are read when the network is used for the first time
+  (97 MB; 0.2 s on a PC, 0.7 s on the Raspberry Pi 4). For the Wii and the PSP that takes too long: calculate the sum when the data are converted
 - [x] A game over the network (`include/NetSession.h`): opening, finding, joining, leaving, who is in it, messages between the players.
   Tested by `tools/nettest` with calculated computers, up to eight players in a bad network
 - [x] `cNetworkManager` with this session in place of DirectPlay, on every system: sockets, the list of games, the player list

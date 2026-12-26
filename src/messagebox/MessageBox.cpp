@@ -4,6 +4,7 @@
 
 #include "MessageBox.h"
 #include "MathsConstants.h"
+#include <iterator>
 #include "Font.h"               // cLegoFontManager
 #include "Localisation.h"
 #include "GameControl.h"        // gTheGameManager
@@ -138,6 +139,24 @@ void cMessageBox::GetBounds(sPoint &mn, sPoint &mx)
 // wide is split at the space nearest its middle, and both lines get the scale the wider one needs.
 void cMessageBox::Begin(int text, const sPoint &centre, float maxWidth)
 {
+    unsigned short *string = 0;
+    gTheGameManager.m_localisationMgr->GetString(text, string);
+    Show(string, centre, maxWidth);
+}
+
+void cMessageBox::BeginText(const char16_t *text, const sPoint &centre, float maxWidth)
+{
+    unsigned short string[100];
+    size_t i = 0;
+    for (; i + 1 < std::size(string) && text[i] != 0; i++)
+        string[i] = text[i];
+    string[i] = 0;
+    Show(string, centre, maxWidth);
+}
+
+// A piece of Begin in retail.
+void cMessageBox::Show(const unsigned short *string, const sPoint &centre, float maxWidth)
+{
     static unsigned short TextBuffer[300];   // 0x00561760 (PS2 0x0048b060)
 
     int i;
@@ -151,8 +170,6 @@ void cMessageBox::Begin(int text, const sPoint &centre, float maxWidth)
         m_str[i]->SetText(-1, 0, 0.0f);
     }
 
-    unsigned short *string = 0;
-    gTheGameManager.m_localisationMgr->GetString(text, string);
     if (string == 0)
         return;
 
@@ -163,12 +180,12 @@ void cMessageBox::Begin(int text, const sPoint &centre, float maxWidth)
     m_str[0]->SetText(string, 9, 0.0f);
     if (m_str[0]->cachedWidth > maxWidth) {
         int length = 0;
-        unsigned short *from = string;
+        const unsigned short *from = string;
         while (*from++ != 0)
             length++;
         // The place to split the text: the space nearest to the middle, or the middle itself when there is none.
         int split = length >> 1;
-        unsigned short *middle = string + (length >> 1);
+        const unsigned short *middle = string + (length >> 1);
         for (i = 0; i <= (length >> 1); i++) {
             if (middle[i] == ' ') {
                 split = (length >> 1) + i;

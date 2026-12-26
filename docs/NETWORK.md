@@ -60,6 +60,11 @@ Every player has one connection, to the host. The host passes on what the player
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
   players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
   A host that takes nobody at the moment does not answer.
+- **Another version**: search, offer and refused keep their form in every version; at most something is added behind an offer. So games of another version are in the
+  list too, and who wants to join one hears why that does not work.
+- **The version** goes up when a packet or a message changes, and also when the port calculates a race in another way than before.
+- **The sum of the race data** (`src/network/RaceDataSum.cpp`) is made of the names and contents of all files of the game with the endings WRL, TDF, MD2, BCD, CCD, BSA,
+  BSB and TXT, except those in the folders HUD, TEXT and FRONTEND. Languages, textures and sounds are not in it. It is the same on every system.
 - **Joining** needs no packet of its own: a packet with an unknown number opens a connection if its first message is a join.
 - **Refused** (kind 4) with the number of the connection, 1 byte why: 1 full, 2 nobody can join at the moment, 3 another version of the
   protocol, 4 other race data.

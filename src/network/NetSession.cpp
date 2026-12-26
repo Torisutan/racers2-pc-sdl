@@ -344,9 +344,9 @@ void cNetSession::SendOffer(const sPlatformAddress &to, unsigned int search)
     m_user.SendPacket(to, packet, sizeof(packet));
 }
 
-void cNetSession::TakeOffer(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now)
+void cNetSession::TakeOffer(const sPlatformAddress &from, const unsigned char *packet, int size, bool sameVersion, unsigned int now)
 {
-    if (size != OFFER_SIZE)
+    if (sameVersion ? size != OFFER_SIZE : size < OFFER_SIZE)       // a later version may have more to say
         return;
     const unsigned char *at = packet + NET_PACKET_HEADER;
     const unsigned int id = ReadNet32(at);
@@ -361,6 +361,7 @@ void cNetSession::TakeOffer(const sPlatformAddress &from, const unsigned char *p
         m_games[i].address = from;      // a computer in two networks answers from both; the first one is as good as the other
     }
     sNetGame &game = m_games[i];
+    game.otherVersion = !sameVersion;
     game.otherData = ReadNet32(at + 4) != m_dataSum;
     game.players = at[8];
     game.mostPlayers = at[9];
@@ -376,7 +377,8 @@ void cNetSession::TakePacket(const sPlatformAddress &from, const unsigned char *
         return;
     const bool sameVersion = header.protocol == NET_PROTOCOL;
 
-    // Answers without a connection. The header and these two packets have to stay as they are in later versions.
+    // Answers without a connection. The header and the beginning of these three packets have to stay as they are in later versions: a game of
+    // another version is found too, and who wants to join it hears why that does not work.
     if (header.kind == NET_PACKET_REFUSED) {
         const sPeer &host = m_peers[0];
         if (m_state == NET_SESSION_JOINING && size > NET_PACKET_HEADER && from == host.address && header.connection == host.connection->GetNumber()) {
@@ -386,13 +388,13 @@ void cNetSession::TakePacket(const sPlatformAddress &from, const unsigned char *
         return;
     }
     if (header.kind == NET_PACKET_SEARCH) {
-        if (m_state == NET_SESSION_HOSTING && !m_isLocked && sameVersion)
+        if (m_state == NET_SESSION_HOSTING && !m_isLocked)
             SendOffer(from, header.connection);
         return;
     }
     if (header.kind == NET_PACKET_OFFER) {
-        if (m_isSearching && sameVersion && header.connection == m_search)
-            TakeOffer(from, packet, size, now);
+        if (m_isSearching && header.connection == m_search)
+            TakeOffer(from, packet, size, sameVersion, now);
         return;
     }
 

@@ -18,6 +18,8 @@
 #include "MenuCtor.h"      // cMenuManager::PopMenu
 #include "DebugHandling.h"
 #include "PlatformTime.h"
+#include "NetworkTexts.h"
+#include "RaceDataSum.h"
 
 static const unsigned int ASK_AGAIN = 1000;     // milliseconds
 
@@ -53,7 +55,7 @@ void cNetworkControl::InitialiseObject()
 {
     cObject::InitialiseObject();
     // Port: retail never does this, so its network game cannot be reached. No socket is opened before a game is looked for or opened.
-    gpNetworkManager->Initialise(MessageHandlerPassthrough, REACH_NETWORK, 0);
+    gpNetworkManager->Initialise(MessageHandlerPassthrough, REACH_NETWORK, GetRaceDataSum);
     m_initialised = 7;
 }
 
@@ -375,7 +377,11 @@ void cNetworkControl::ProcessClient(float dt)
             m_chat.ClearLines();
             m_chat.ClearEditLine();
         } else if (status == 0) {
-            gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10d, sPoint(0.5f, 0.5f), 0.8f);
+            const char16_t *reason = GetNetworkText(gpNetworkManager->GetEnd());        // port: retail does not know why
+            if (reason != nullptr)
+                gTheGameManager.m_secondaryMgr->m_messageBox->BeginText(reason, sPoint(0.5f, 0.5f), 0.8f);
+            else
+                gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10d, sPoint(0.5f, 0.5f), 0.8f);
             m_connectTimeout = 5.0f;
             StopClient();
             gTheGameManager.m_menuMgr->PopMenu(1, 1);

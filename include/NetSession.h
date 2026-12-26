@@ -35,6 +35,7 @@ struct sNetGame {               // a game that was found
     sPlatformAddress address;
     char             name[NET_NAME_SIZE];
     int              players, mostPlayers;
+    bool             otherVersion;  // of the protocol
     bool             otherData;
     unsigned int     seenAt;
 };
@@ -58,6 +59,7 @@ protected:
 struct cNetSession final : private cNetConnectionUser {
     // `dataSum` stands for everything that has to be the same for all players of a race.
     cNetSession(cNetSessionUser &user, unsigned int dataSum);
+    void SetDataSum(unsigned int dataSum) { m_dataSum = dataSum; }     // while there is no game
 
     // Each of them ends the session there was before.
     void Host(const char *name, int mostPlayers);
@@ -105,7 +107,7 @@ private:
     void TakeFromHost(cNetConnection &host, const unsigned char *message, int size);
     void TakeFromPlayer(sPeer &peer, const unsigned char *message, int size, eNetDelivery delivery);
     void TakeJoin(sPeer &peer, const unsigned char *message, int size);
-    void TakeOffer(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
+    void TakeOffer(const sPlatformAddress &from, const unsigned char *packet, int size, bool sameVersion, unsigned int now);
     void SendOffer(const sPlatformAddress &to, unsigned int search);
     void Refuse(const sPlatformAddress &to, unsigned int connection, eNetEnd why);
     void SendSearch(unsigned int now);
