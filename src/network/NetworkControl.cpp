@@ -37,6 +37,7 @@ cNetworkControl::cNetworkControl(sInitNetworkControl *init)
 // PS2 0x00303bd0
 void cNetworkControl::ShutDownObject()
 {
+    gpNetworkManager->Shutdown();       // port: retail never starts it
     cObject::ShutDownObject();
 }
 
@@ -44,6 +45,9 @@ void cNetworkControl::ShutDownObject()
 void cNetworkControl::InitialiseObject()
 {
     cObject::InitialiseObject();
+    // Port: retail never does this, so its network game cannot be reached. No socket is opened before a game is looked for or opened.
+    gpNetworkManager->Initialise(MessageHandlerPassthrough, REACH_NETWORK, 0);
+    m_initialised = 7;
 }
 
 // cNetworkControl::GetMyDataFromGameManager()  (OG 0x00494b20, 0x1a4; PS2
@@ -521,19 +525,26 @@ void cNetworkControl::MaintainPlayerData(float dt)
         }
     }
 
-    for (i = 0; i < m_numPlayers; i++) {
-        if (FindPlayer(ids[i]) == -1) {
-            for (j = 0; j < 8; j++) {
-                if (m_players[j].m_id == -1) {
-                    fmemset(&m_players[j], 0, sizeof(sNetPlayer));
-                    m_players[j].m_id = ids[i];
-                    m_players[j].m_timerArmed = 0;
-                    m_players[i].m_deathTime = 0xffffffffu;
-                    j = 8;
-                }
-            }
+    for (i = 0; i < m_numPlayers; i++)
+        AddPlayer(ids[i]);
+}
+
+// Retail does this in MaintainPlayerData and marks the record with the player's place in the list as alive, not the new one (BUGS.md).
+int cNetworkControl::AddPlayer(int id)
+{
+    const int known = FindPlayer(id);
+    if (known != -1)
+        return known;
+    for (int j = 0; j < 8; j++) {
+        if (m_players[j].m_id == -1) {
+            fmemset(&m_players[j], 0, sizeof(sNetPlayer));
+            m_players[j].m_id = id;
+            m_players[j].m_timerArmed = 0;
+            m_players[j].m_deathTime = 0xffffffffu;
+            return j;
         }
     }
+    return -1;
 }
 
 // cNetworkControl::ServerStartingPreRace()  (OG 0x004943b0, 0x6b bytes; PS2 0x00304dc0) — only while in the
@@ -629,6 +640,7 @@ void cNetworkControl::BroadcastMyName(int dest)
     msg.type = NET_MESSAGE_NAME;
     int i = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
     msg.name = m_players[i].m_name;
+    CleanNetText(msg.name.name, 10);        // port: the last letters of a name are not always set
     msg.direct = (dest != -1);
     gpNetworkManager->TransmitMessage((unsigned char *)&msg, 0x1c, dest != -1 ? 3 : 0x4b, dest, *m_tracker.GetTracker());
 }
@@ -642,6 +654,10 @@ void cNetworkControl::BroadcastMyCar(int dest)
     int i = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
     msg.direct = (dest != -1);
     msg.car = m_players[i].m_carData;
+    for (int brick = msg.car.m_lead; brick >= 0 && brick < 36; brick++) {     // port: retail sends what happens to be in the unused ones
+        msg.car.m_bricks[brick].pos = Vector(0.0f, 0.0f, 0.0f);
+        msg.car.m_bricks[brick].uniqueId = msg.car.m_bricks[brick].rotation = 0;
+    }
     gpNetworkManager->TransmitMessage((unsigned char *)&msg, 0x2fc, dest != -1 ? 3 : 0x4b, dest, *m_tracker.GetTracker());
 }
 

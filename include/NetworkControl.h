@@ -158,6 +158,9 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void ProcessServer(float dt);      // 0x00493c40 (PS2 0x304430) -- per-frame server state machine
     void ServerStartingRace();         // 0x00494420 (declared-only here; RNG/shuffle body, PS2 0x304e50)
     virtual int UpdateObject(float dt);   // 0x00493a40 (vtable slot 6)
+    int  AddPlayer(int id);            // port, a piece of MaintainPlayerData: the record of a player in the game, -1 if there is none
+    bool HasMyData();                  // port
+    void SendAgain(int part, int player);   // port
     void ProcessClient(float dt);      // 0x00493dd0 (PS2 0x304640) 
     void MaintainPlayerData(float dt); // 0x00494670 (PS2 0x305260)
     void LoadingComplete();            // 0x00494a50
@@ -173,17 +176,19 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     int  ReInitialisable() { return 0; }                        // PS2 0x00305de0
     void InitialiseObject();                       // PS2 0x00303be0
     void ShutDownObject();                         // PS2 0x00303bd0
-    void MessageHandler(void *, int, int);                              // LR2.MAP, unused; return type [inferred]
-    void ReceiveCarData(int, struct sPacket_CarData *);                 // LR2.MAP, unused; return type [inferred]
-    void ReceiveMinifigData(int, struct sPacket_MinifigData *);         // LR2.MAP, unused; return type [inferred]
-    void ReceiveName(int, struct sPacket_NameData *);                   // LR2.MAP, unused; return type [inferred]
-    void ReceiveRaceInformation(struct sPacket_RaceStarting *);         // LR2.MAP, unused; return type [inferred]
+    // The receiver (NetworkReceiver.cpp). Retail has only the names of these, in LR2.MAP; return types and contents are ours.
+    void MessageHandler(void *message, int size, int sender);
+    void ReceiveCarData(int player, struct sPacket_CarData *packet);
+    void ReceiveMinifigData(int player, struct sPacket_MinifigData *packet);
+    void ReceiveName(int player, struct sPacket_NameData *packet);
+    void ReceiveRaceInformation(struct sPacket_RaceStarting *packet);
     void RequestCarData(int);                                           // LR2.MAP, unused; return type [inferred]
     void RequestMinifigData(int);                                       // LR2.MAP, unused; return type [inferred]
     void SendPingResponse();                                            // LR2.MAP, unused; return type [inferred]
-    void SendRaceInfo(int);                                             // LR2.MAP, unused; return type [inferred]
+    void SendRaceInfo(int player);
     void StartTheRace();                                                // LR2.MAP, unused; return type [inferred]
 };
+void MessageHandlerPassthrough(void *message, int size, int sender);    // LR2.MAP; for cNetworkManager::Initialise
 LR2_CHECK(sizeof(cNetworkControl) == 0x2b0c);
 
 #endif // LR2_NETWORKCONTROL_H

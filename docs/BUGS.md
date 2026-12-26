@@ -84,6 +84,13 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
     then, and `GetRetryTime` compares it with the clock. So it would ask without a pause. It has its own clock now, and asks at once.
   - A client recognises that the host has gone by its number, which `GetHostPlayerGameID` (0x004b27f0) no longer knows then. The 0 it returns
     is right only because the first player always has the number 0.
+  - `MaintainPlayerData` (0x00494670) gives a new player the first free record, but notes "alive" in the record with the number of the player's
+    place in the list. If somebody has left before, that is another one: the new player counts as gone since step 0, and the computer would drive.
+  - `cPacketTracker::GetTracker` (0x00495360) returns 0 when 128 messages are under way, and every caller writes to it. Which
+    of the 128 places are taken is never set at the start either.
+  - `BroadcastMyName` (0x004940c0) and `BroadcastMyCar` (0x00494170) also send what happens to be in the memory behind the name and in the unused
+    bricks. It is 0 now.
+  - A letter above 255 typed into the chat, for example the euro sign, reads behind the font's table of 256 letters. It becomes a "?" now.
 
 ## Open
 

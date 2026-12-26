@@ -99,6 +99,7 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 10 | 0x19 | 9 | player gone: who, from which step on |
 | 11, 12, 13 | 0x1b, 0x1c, 0x1e | 5 | end, next race, the same race again |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
+| 15 | 0x100 | 185 | the race the host has chosen, form as in 8, without players, delay and time |
 | 130 | −100 | 13 | inputs: player, 2 bytes buttons, 2 bytes axes, step |
 | 131 | −1000 | 5 | repeat the inputs of a step |
 
@@ -106,3 +107,16 @@ A message of another length or with an unknown first byte is not read.
 
 Different from retail, whose network game cannot be reached: it sent the structures as they are in memory, and in the start of a race
 without a league whatever happened to be in the league's tables. Here those are 0.
+
+## The lobby (`src/network/NetworkReceiver.cpp`)
+
+- A new player sends name, car and figure to everyone, with "only to one?" = 0. Everyone who gets such a part answers with their own to that
+  player alone, with 1, so that it goes no further. The host adds the race it has chosen (15).
+- A part that is missing when the race is prepared is asked for with 14, every two seconds.
+- A part with a value that is not allowed is left out, as if it had not come. Places in tables have to be inside them, a car has 1 to 36 bricks, and
+  positions are real numbers of at most 1000. The race may only come from the host.
+- In names and chat, everything outside the letters 32 to 255 becomes a "?", and so does "~", which begins the code of a picture. In front of a
+  chat line stands the name from the sender's record, whatever the line says.
+- What does not belong to the state of the game is left out.
+
+Different from the senders of retail: a chat line has to arrive (retail lets it get lost), and message 15 is new.
