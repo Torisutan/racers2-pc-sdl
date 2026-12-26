@@ -14,6 +14,7 @@
 // walk of the active object list calling each object's physics StoreOldPQ). RenderSetup(FUN_004e67c0) is
 // really MoveAllObjects(float) -- kept under its old name for now (562B REIMPL; reattribution TODO).
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
+#include "Times.h"
 #include "ObjectList.h"
 
 #include "ForceObjects.h"   // cContactForceController
@@ -44,6 +45,7 @@ void cObjectList::MoveAllObjects(float dt)
     cMobilePhysics::DeltaTime = step;
     PassPositionInfoToCollisionSystem();
     {
+        cTimed timed("Collisions");
         cCollisionInfo *contacts;
         int numContacts = RespondToCollisions(contacts);
         ContactController.ClearAll();

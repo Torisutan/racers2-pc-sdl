@@ -279,6 +279,7 @@ cSecondaryManager::~cSecondaryManager()
 #include "GameMain.h"         // gExitRequested
 #include "PlatformFile.h"
 #include "PlatformWindow.h"
+#include "Times.h"
 
 // cSecondaryManager::cSecondaryManager(sInitSecondaryManager*)  (OG 0x00426f20, 0x13d bytes; PS2 0x002a0e20) -- the
 // front-end manager starts in state 9 with every pool handle free (-1), every pointer and table cleared, the
@@ -1755,6 +1756,7 @@ void cSecondaryManager::SetVideoToPlay(const char *video)
 // two builders show, behind a loading screen. world = -1: the whole front end; 0 to 4: only the car builder of that world.
 void cSecondaryManager::StartFrontEnd(int world)
 {
+    cTimed timed("Loading the menus");
     m_frontEndLoaded = 1;
     m_i68 = world;
     gpRenderer->SetVideoRAMScheme((eVideoRAMScheme)gpGameData->_unk21c);
@@ -1886,6 +1888,7 @@ void cSecondaryManager::StartFrontEnd(int world)
 // PS2 twin's.
 void cSecondaryManager::FinishFrontEnd(int a)
 {
+    cTimed timed("Unloading the menus");
     m_frontEndLoaded = 0;
     if (a)
         SetRaceData();

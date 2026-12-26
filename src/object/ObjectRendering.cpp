@@ -1,4 +1,5 @@
 #include "Object.h"
+#include "Times.h"
 #include "SubFrame.h"
 #include "Waterfalls.h"
 #include "ObjectList.h"   // cObjectList spine; GetNumWorldCameras() @0x004ab1c0 / GetWorldCamera(int) @0x004ab220
@@ -306,11 +307,15 @@ void cObjectList::RenderAllObjects(float subFrame)
                 }
                 cObject **next = &MainpObjectList[index];
                 cObject **end = &MainpObjectList[numObjects];
-                do {
-                    if (!((*next)->m_State.sleepRender | (*next)->m_State.editorSleepAll))
-                        (*next)->Render();
-                    next++;
-                } while (next != end);
+                {
+                    cTimed timed("Objects");
+                    do {
+                        if (!((*next)->m_State.sleepRender | (*next)->m_State.editorSleepAll))
+                            (*next)->Render();
+                        next++;
+                    } while (next != end);
+                }
+                cTimed timed("Collected models");
                 gpRenderer->RenderCache(1);
                 gpRenderer->SyncDraw();
                 gpRenderer->RenderCache(2);
@@ -323,8 +328,10 @@ void cObjectList::RenderAllObjects(float subFrame)
                 gpRenderer->SetStencilWriteOp(1, 6, 0);
             }
             gpRenderer->FilterScreen();
-            if (camera->m_viewer != -1)
+            if (camera->m_viewer != -1) {
+                cTimed timed("Overlays");
                 gOverlayManager.RenderOverlay(0);
+            }
 
             if (cApplication::GetApp()->DrawOverdrawMap()) {
                 // How often each pixel was drawn: a scale down the left edge, then one colour per count.
@@ -366,8 +373,10 @@ void cObjectList::RenderAllObjects(float subFrame)
             cCamera *camera = (cCamera *)MainpObjectList[i];
             if (camera->m_active != 0 && !camera->m_State.active) {
                 camera->Use();
-                if (camera->m_viewer != -1)
+                if (camera->m_viewer != -1) {
+                    cTimed timed("Overlays");
                     gOverlayManager.RenderOverlay(1);
+                }
             }
         }
     }
@@ -376,7 +385,10 @@ void cObjectList::RenderAllObjects(float subFrame)
     timeBar = TimeBar_Start(String24("Finish Rendering"));
     if (rendering == 1)
         gpRenderer->FinishRendering();
-    gpRenderer->DisplayBackSurface();
+    {
+        cTimed timed("Showing it");
+        gpRenderer->DisplayBackSurface();
+    }
     if (gpRenderer->SkyBoxClearsZBuffer() == 0)
         gpRenderer->EraseBackSurface(7);
     TimeBar_Stop(timeBar);

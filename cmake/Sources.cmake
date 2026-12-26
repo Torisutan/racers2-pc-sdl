@@ -12,6 +12,7 @@ set(LR2_SOURCES
     src/debug/KeyScript.cpp
     src/debug/NetworkPlay.cpp
     src/debug/StateHash.cpp
+    src/debug/Times.cpp
     src/demo/DemoMode.cpp
     src/gamecontrol/GameControl.cpp
     src/gamedata/GameData.cpp

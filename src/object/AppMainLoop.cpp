@@ -23,6 +23,7 @@
 #include "CmdLine.h"
 #include "GameControl.h"
 #include "PlatformTime.h"
+#include "Times.h"
 
 float gSubFrame;    // port
 #include "StateHash.h"
@@ -83,7 +84,9 @@ void AppMainLoop()
     sTimeBarHandle *hTotal = TimeBar_Start(String24("Total Time"));
     if (cApplication::GetApp()->DoNotProcessAppMainLoop())
         return;
+    Times_Picture();            // port
     WaitForNextPicture();       // port
+    cTimed picture("Picture");  // port
 
     cObjectList *list = cObjectList::GetpObjList();
     float delta = cAtomPhysics::PhysicsDeltaTime;
@@ -106,20 +109,30 @@ void AppMainLoop()
         list->StoreOldPQ();
         gParticleManager.StoreOldPlaces();      // port
         gOverlayManager.StoreOldPlaces();       // port
-        list->MoveAllObjects(delta);
+        {
+            cTimed timed("Step: movement");
+            list->MoveAllObjects(delta);
+        }
         TimeBar_Stop(hMove);
 
         sTimeBarHandle *hUpdate = TimeBar_Start(String24("Update All Time"));
-        list->UpdateAllObjects(delta);
+        {
+            cTimed timed("Step: objects");
+            list->UpdateAllObjects(delta);
+        }
         if (cApplication::GetApp()->IsEditor())
             list->InitialiseAllObjects();
         StateHash_Step(s_loopTimer.m_f4);
+        Times_Step(s_loopTimer.m_f4);
         s_loopTimer.m_f4++;
         TimeBar_Stop(hUpdate);
     }
 
     sTimeBarHandle *hSound = TimeBar_Start(String24("Update Sound Time"));
-    cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem((int)s_loopTimer.m_f4);
+    {
+        cTimed timed("Sound");
+        cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem((int)s_loopTimer.m_f4);
+    }
     TimeBar_Stop(hSound);
 
     KeyScript_Picture();        // port
@@ -127,7 +140,10 @@ void AppMainLoop()
     if (cObjectList::PhysicalAndCollidablesValid != 1)
         list->ValidatePhysicalAndCollidables();
     gSubFrame = frameDelta;     // port
-    list->RenderAllObjects(frameDelta);
+    {
+        cTimed timed("Drawing");
+        list->RenderAllObjects(frameDelta);
+    }
     gSubFrame = 0.0f;           // port: a step places objects as they are
     cApplication::GetApp()->EndAppMainLoop();
     g_frameStarted = 0;

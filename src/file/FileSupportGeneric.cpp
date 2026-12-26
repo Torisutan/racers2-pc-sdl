@@ -23,6 +23,7 @@
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->GetMemoryHigh / FreeMemory (archive transfer buffer)
 #include "MathsConstants.h"
 #include "FileSupportGeneric.h"
+#include "Times.h"
 
 // CRT string helpers, used as MSVC intrinsics so the compiler inlines them
 // (memset -> rep stosd, strcpy -> repne scasb + rep movs) exactly as the OG does.
@@ -182,6 +183,7 @@ cFile::cFile(const char *name, FileAccessType type, int *result)
 // Forward to the catalog, which dispatches to the archive slice or the loose Win32 file.
 int cFile::Read(void *buf, int size, int count)
 {
+    cTimed timed("Reading files");
     return cFileCat::GetFileCat()->ReadData(this, buf, size, count);
 }
 
