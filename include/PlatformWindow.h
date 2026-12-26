@@ -15,7 +15,7 @@ struct sPlatformWindow {
     const char *id;
     const char *title;
     int x, y;             // 0 = wherever the system likes
-    int width, height;    // of the picture, in pixels
+    int width, height;    // of the picture, in pixels; 0 = OpenGL only: the size of the screen, or for a window a good part of it
     int fullScreen;       // covers the screen
     int background;       // opens behind the other windows and does not take the focus
     int openGL;           // OpenGL 3.3 draws in it, on this thread, or OpenGL ES 3 where there is no 3.3; the functions below are for this
@@ -25,6 +25,8 @@ int   PlatformOpenWindow(const sPlatformWindow &window);
 void  PlatformCloseWindow();
 void *PlatformNativeWindow();                             // the HWND, for DirectX; 0 without a window or on other systems
 void  PlatformWindowSize(int &width, int &height);        // of the picture, in pixels
+void  PlatformSetWindowSize(int width, int height);       // not in full screen; for OpenGL. In the middle of the screen
+void  PlatformScreenSize(int &width, int &height, int &roomWidth, int &roomHeight);      // where the window is, and the most a window can have
 int   PlatformWindowInFront();                            // has the focus and is not minimised
 void  PlatformShowCursor(int show);
 

@@ -327,6 +327,10 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     void  UnloadMaterial(int mat);                         // 0x004c1050
     void  SetDelayedTextureLoading(int flag);            // 0x004c14f0
 
+    // Port: whether the renderer draws a picture of its own that is fitted into the window. Then each size it offers can be used, also in a
+    // window. Otherwise the sizes are the modes of the screen, of which the game takes only some.
+    virtual int HasOwnPicture() const { return 0; }
+
     // --- Renderer.cpp / Shadows.cpp ---
     int   InitialiseGeneric();                           // 0x004be0a0 (PS2 0x2f6f80)
     void  InitialiseTextures();                          // [inferred] inline in Renderer.cpp, expanded in InitialiseGeneric

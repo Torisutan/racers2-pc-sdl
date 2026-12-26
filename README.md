@@ -28,7 +28,7 @@ cmake --preset linux-x64
 cmake --build --preset linux-x64
 ```
 
-Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. It draws with DirectX 8 on 32-bit Windows, there also with OpenGL
+Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. `/width` and `/height` set the size of the picture. It draws with DirectX 8 on 32-bit Windows, there also with OpenGL
 (`/renderer opengl`), and with OpenGL everywhere else (3.3, or OpenGL ES 3).
 
 Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2\settings.ini`. All of them, with their defaults:

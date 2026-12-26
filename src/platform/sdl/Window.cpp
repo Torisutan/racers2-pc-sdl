@@ -120,6 +120,18 @@ int PlatformOpenWindow(const sPlatformWindow &window)
             return 0;
         x = screen.x, y = screen.y, width = screen.w, height = screen.h;
     }
+    if (width == 0 || height == 0) {
+        int roomWidth, roomHeight;
+        PlatformScreenSize(width, height, roomWidth, roomHeight);
+        if (!window.fullScreen) {
+            if (height > width)
+                height = width * 3 / 4;
+            width = width * 3 / 8 * 2;          // three quarters, in the shape of the screen
+            height = height * 3 / 8 * 2;
+        }
+        if (width < 640 || height < 480)
+            width = 640, height = 480;
+    }
     // Some systems choose the kind of window by the kind of OpenGL, so a second try begins with the window.
     if ((window.onlyOpenGLES || !MakeWindow(window, x, y, width, height, ownFullScreen, false)) &&
         (!window.openGL || !MakeWindow(window, x, y, width, height, ownFullScreen, true)))
@@ -162,6 +174,29 @@ void PlatformWindowSize(int &width, int &height)
 {
     if (sWindow == 0 || !SDL_GetWindowSizeInPixels(sWindow, &width, &height))
         width = height = 0;
+}
+
+void PlatformSetWindowSize(int width, int height)
+{
+    if (sWindow == 0)
+        return;
+    if (SDL_GetWindowFlags(sWindow) & SDL_WINDOW_MAXIMIZED)
+        SDL_RestoreWindow(sWindow);     // it would keep its size
+    SDL_SetWindowSize(sWindow, width, height);
+    const int middle = (int)SDL_WINDOWPOS_CENTERED_DISPLAY(SDL_GetDisplayForWindow(sWindow));
+    SDL_SetWindowPosition(sWindow, middle, middle);
+}
+
+void PlatformScreenSize(int &width, int &height, int &roomWidth, int &roomHeight)
+{
+    SDL_Rect screen = {}, room = {};
+    const SDL_DisplayID display = sWindow ? SDL_GetDisplayForWindow(sWindow) : SDL_GetPrimaryDisplay();
+    if (!SDL_GetDisplayBounds(display, &screen))
+        screen.w = 640, screen.h = 480;
+    if (!SDL_GetDisplayUsableBounds(display, &room))
+        room = screen;
+    width = screen.w, height = screen.h;
+    roomWidth = room.w, roomHeight = room.h;
 }
 
 int PlatformWindowInFront()

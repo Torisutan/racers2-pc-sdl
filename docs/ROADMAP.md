@@ -191,7 +191,9 @@ Widescreen, tested with 1280 x 720 and 1680 x 720:
   flares of the sun keep their shape, they always went by the shape of the view (drops and flakes grow with the width of the screen)
 - [x] Two players: "/split 1" and "/split 2" start such a race; view and display fit in both. Side by side the text is tall and narrow, as the
   original lays it out for half the width; no menu of the original offers it
-- [ ] OpenGL starts with the shape of the screen instead of 640 x 480, and "Screen resolution" offers wide sizes in a window too
+- [x] OpenGL starts with the size of the screen, or in a window with three quarters of it, as long as nobody has chosen a size. "Screen
+  resolution" offers wide sizes too, as many as have room on the screen, and also works in a window. Full screen was tested on virtual
+  screens in Linux: 16:9, 21:9, 5:4 and upright, which gets 4:3
 
 High frame rates (the game calculates in fixed steps, the picture is to be drawn more often):
 
