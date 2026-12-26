@@ -243,7 +243,9 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 
 ## Bug fixes and options (step 11)
 
-- [ ] Without the game data in its folder the game crashes; it should say what is missing
+- [x] Without the game data in its folder the game crashed; it says now what is missing, or which file is damaged or not complete, and where it looked
+  (`src/file/GameFiles.cpp`). Compares the sizes in the lists with the files, which takes no time that one notices. It also starts without the folder "game data",
+  then there is no music and no movie
 - [ ] Real force feedback for wheels (spring, friction, direction of a push) through the haptic part of SDL, as the original does with
   DirectInput
 - [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
@@ -267,7 +269,7 @@ Wanted by the user, after a really solid base. For all systems covered by then, 
 The rules of the launcher are in https://github.com/elripalda/RecompLauncher (`docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md`), those of recomp.fyi at
 https://recomp.fyi/spec. Read both again before starting, as they may have changed.
 
-- [ ] A clear message if the game data are missing (see step 11), and an option that says where they are, such as `--game PATH`. Without it all stays as it is
+- [ ] An option that says where they are, such as `--game PATH`. Without it all stays as it is
 - [ ] Saves and settings in a folder of choice: an option or `RECOMPLAUNCHER_DATA`, and nothing outside it then. Without it all stays as it is
 - [ ] Packages, built by GitHub Actions for a tag such as `v1.0.0`: a zip for each Windows, an AppImage for each Linux that also runs unpacked, with system and processor in the
   name. Never with game data; the licences of the libraries go with them

@@ -5,6 +5,7 @@
 #include <string.h>
 #include "MathsConstants.h"
 #include "GameControl.h"
+#include "GameFiles.h"
 #include "GameMain.h"
 #include "Application.h"
 #include "InitEngine.h"
@@ -74,6 +75,8 @@ int GameMain(int argc, char **argv)
     cApplication::GetApp()->PerformPreEngineInit();
     if (CmdLine_HasArg("/backlevel"))
         PlatformParentFolder();
+    if (!CheckGameFiles())
+        return ShowStartError();
     if (InitialiseEngine() == 0) {
         PlatformCloseWindow();          // it may cover the screen
         return ShowStartError();

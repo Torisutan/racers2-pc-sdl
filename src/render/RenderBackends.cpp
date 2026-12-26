@@ -66,7 +66,7 @@ int OpenRendererWindow(int width, int height, int fullScreen, int openGL)
     return 1;
 }
 
-static char sStartError[300];
+static char sStartError[1000];
 
 void SetStartError(const char *format, ...)
 {

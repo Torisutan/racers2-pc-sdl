@@ -169,6 +169,7 @@ set(LR2_SOURCES
     src/genstatic/GenStatic.cpp
     src/memory/Memory.cpp
     src/file/FileSupport.cpp
+    src/file/GameFiles.cpp
     src/maths/Maths.cpp
     src/physics/RigidPhysics.cpp
     src/models/Models.cpp
