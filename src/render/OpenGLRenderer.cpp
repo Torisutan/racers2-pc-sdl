@@ -311,7 +311,7 @@ struct cOpenGLRenderer : cNoRenderer {
 protected:
     int OpenOutput() override;
     int ResizeOutput() override;
-    int FitsOnScreen(int width, int height) const override;
+    void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override;
     void DrawTerrainStrip(const sTerrainStrip &strip) override;
 
 private:
@@ -383,16 +383,24 @@ private:
     cOpenGLTexture m_textures[MAX_TEXTURES];
 };
 
-int cOpenGLRenderer::FitsOnScreen(int width, int height) const
+void cOpenGLRenderer::GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const
 {
-    int screenWidth, screenHeight;
-    PlatformWindowSize(screenWidth, screenHeight);
-    return !g_screenSize->fullScreen || (width <= screenWidth && height <= screenHeight);
+    PlatformScreenSize(width, height, roomWidth, roomHeight);
+    if (g_screenSize->fullScreen) {     // the window has all of its pixels
+        PlatformWindowSize(width, height);
+        roomWidth = width, roomHeight = height;
+    }
 }
 
 int cOpenGLRenderer::ResizeOutput()
 {
     const int width = g_screenSize->w, height = g_screenSize->h;
+    if (!g_screenSize->fullScreen) {
+        int windowWidth, windowHeight;
+        PlatformWindowSize(windowWidth, windowHeight);
+        if (width != windowWidth || height != windowHeight)
+            PlatformSetWindowSize(width, height);
+    }
     GLint most = 0, mostDepth = 0;
     gl.GetIntegerv(GL_MAX_TEXTURE_SIZE, &most);
     gl.GetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &mostDepth);
@@ -411,7 +419,7 @@ int cOpenGLRenderer::ResizeOutput()
 
 int cOpenGLRenderer::OpenOutput()
 {
-    if (!OpenRendererWindow(g_screenSize->w, g_screenSize->h, g_screenSize->fullScreen, 1))
+    if (!OpenRendererWindow(m_sizeIsOpen ? 0 : g_screenSize->w, m_sizeIsOpen ? 0 : g_screenSize->h, g_screenSize->fullScreen, 1))
         return 0;
     if (const char *missing = gl.Load()) {
         SetStartError("The graphics driver has no %s.", missing);
@@ -421,11 +429,13 @@ int cOpenGLRenderer::OpenOutput()
     if (m_checking)
         fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
     PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast"));       // not for tests, they need not take as long as the race
-    if (!g_screenSize->fullScreen) {
+    if (!g_screenSize->fullScreen || m_sizeIsOpen) {
         int width, height;
         PlatformWindowSize(width, height);
+        if (g_screenSize->fullScreen && height * 5 > width * 4)     // a higher screen shows no more, but black bars
+            height = width * 3 / 4;
         if (width > 0 && height > 0)
-            SetScreenMode(g_screenSize, width, height, 32, 0);
+            SetScreenMode(g_screenSize, width, height, 32, g_screenSize->fullScreen);
     }
 
     gl.GenTextures(1, &m_frameColour);

@@ -1656,7 +1656,7 @@ void cSecondaryManager::SetUpStuffAfterLoadingGameData()
 // picture shown meanwhile is the "Loading" word, once the menus are loaded. Nonzero when the new mode is set.
 int cSecondaryManager::SetScreenResolution(const sScreenResStore &res)
 {
-    if (g_screenSize->fullScreen == 0)
+    if (g_screenSize->fullScreen == 0 && !gpRenderer->HasOwnPicture())
         return 0;
     int picture = -1;
     if (m_frontEndLoaded)
@@ -2047,7 +2047,7 @@ void cSecondaryManager::FindAndStoreAvailableScreenReses()
         if (memory != 0 && memory <= 24)
             lowMemory = 1;
 
-        if ((res.width <= 640 && res.height <= 480) ||
+        if (gpRenderer->HasOwnPicture() || (res.width <= 640 && res.height <= 480) ||
             (res.width == 800 && res.height == 600) ||
             (res.width == 1024 && res.height == 768) ||
             (!lowMemory && res.width == 1280 && res.height == 1024) ||

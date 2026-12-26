@@ -140,7 +140,7 @@ static const sMatrix4 sIdentity = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 
                                       { 0.0f, 0.0f, 0.0f, 1.0f } } };
 
 cBasicRenderer::cBasicRenderer()
-    : m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
+    : m_sizeIsOpen(0), m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
       m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_surroundings(sIdentity), m_textureTransforms(), m_texturesMoved(0), m_strip(),
       m_nearClip(0.0f), m_particleScale(0.0f), m_mirrored(0),
       m_viewports(), m_currentViewport(0), m_wholeViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
@@ -155,6 +155,9 @@ int cBasicRenderer::Initialise()
     sAppGraphicsSettings settings = cApplication::GetApp()->GetGraphicsSettings();
     int width = CmdLine_HasArg("/width") ? CmdLine_GetArgInt("/width") : settings.width;
     int height = CmdLine_HasArg("/height") ? CmdLine_GetArgInt("/height") : settings.height;
+
+    // The settings start with 640 x 480 and 16 bits, and the original saves them like that. The sizes offered here all have 32 bits.
+    m_sizeIsOpen = settings.width == 640 && settings.height == 480 && settings.bpp == 16 && !CmdLine_HasArg("/width") && !CmdLine_HasArg("/height");
 
     g_screenSize = new sScreenSize();
     g_screenSize->ditherEnable = 1;
@@ -190,31 +193,50 @@ void cBasicRenderer::Shutdown()
     g_screenSize = 0;
 }
 
-// The sizes that cSecondaryManager::FindAndStoreAvailableScreenReses takes over, smallest first.
-static const struct { int width, height; } sPictureSizes[] = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 1024 }, { 1600, 1200 } };
+// The sizes for the menu: the ones of the original, common heights in the shape of a wide screen, the screen itself, and what is set now, so
+// that the menu can show it. Those that have no room on the screen are left out. cSecondaryManager puts them in order and drops equal ones.
+int cBasicRenderer::FindPictureSizes(sPictureSize (&sizes)[MAX_PICTURE_SIZES]) const
+{
+    static const sPictureSize common[] = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 1024 }, { 1600, 1200 } };
+    static const int heights[] = { 720, 900, 1080, 1440, 2160 };
+    int width, height, roomWidth, roomHeight, count = 0;
+    GetScreen(width, height, roomWidth, roomHeight);
+    for (const sPictureSize &size : common)
+        if (count == 0 || (size.width <= roomWidth && size.height <= roomHeight))      // the smallest one is always there
+            sizes[count++] = size;
+    if (width * 3 > height * 4) {
+        for (int high : heights) {
+            const int wide = (int)((float)high * (float)width / (float)height * 0.5f + 0.5f) * 2;
+            if (wide <= roomWidth && high <= roomHeight)
+                sizes[count++] = { wide, high };
+        }
+        if (width <= roomWidth && height <= roomHeight)
+            sizes[count++] = { width, height };
+    }
+    sizes[count++] = { g_screenSize->w, g_screenSize->h };
+    return count;
+}
 
 int cBasicRenderer::GetNumScreenResolutions()
 {
-    int count = 1;                      // the smallest one is always there
-    for (int i = 1; i < (int)(sizeof(sPictureSizes) / sizeof(sPictureSizes[0])); i++)
-        if (FitsOnScreen(sPictureSizes[i].width, sPictureSizes[i].height))
-            count = i + 1;
-    return count;
+    sPictureSize sizes[MAX_PICTURE_SIZES];
+    return FindPictureSizes(sizes);
 }
 
 void cBasicRenderer::GetScreenResolution(int mode, int &width, int &height, int &depth, int &refresh)
 {
-    width = sPictureSizes[mode].width;
-    height = sPictureSizes[mode].height;
+    sPictureSize sizes[MAX_PICTURE_SIZES];
+    if (mode < 0 || mode >= FindPictureSizes(sizes))
+        mode = 0;
+    width = sizes[mode].width;
+    height = sizes[mode].height;
     depth = 32;
     refresh = 0;                        // that of the screen
 }
 
 int cBasicRenderer::SetScreenResolution(int width, int height, int depth, int /*refresh*/)
 {
-    if (!g_screenSize->fullScreen)
-        return 1;
-    SetScreenMode(g_screenSize, width, height, depth, 1);
+    SetScreenMode(g_screenSize, width, height, depth, g_screenSize->fullScreen);
     SetViewport(m_wholeViewport, cRect(0, 0, width, height));
     return ResizeOutput();
 }
