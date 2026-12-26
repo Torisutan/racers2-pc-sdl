@@ -27,13 +27,8 @@ static const struct {
 int SelectRenderer()
 {
     if (!CmdLine_HasArg("/renderer")) {
-#ifdef LR2_DIRECTX
         gpRenderer = sRenderers[0].get();
         return 1;
-#else
-        SetStartError("This version of the game cannot draw yet.\nOnly the 32-bit version for Windows (racers2.exe) has a picture.");
-        return 0;
-#endif
     }
     char name[32] = "";
     CmdLine_GetArgValue("/renderer", name, sizeof(name));

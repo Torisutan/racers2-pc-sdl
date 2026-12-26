@@ -80,10 +80,11 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
-- Trying a keyboard and a real controller in the 32-bit Windows build (the other builds have no picture yet): order of the buttons, feel of the stick,
+- Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
   strength of the rumble
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
   after a pause and after switching to another window, `/highqualitysound`
+- Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
 ## Sound and video (step 7)
@@ -126,7 +127,7 @@ All builds use it.
 
 ## OpenGL (step 8)
 
-A renderer of its own on top of `cBasicRenderer`, chosen with `/renderer opengl`; until it draws everything, DirectX stays the default where
+A renderer of its own on top of `cBasicRenderer`, chosen with `/renderer opengl`; DirectX stays the default where
 it exists. The window and the context come from `PlatformWindow.h`, so the renderer knows nothing of SDL. Only what OpenGL ES 3 has too.
 Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and against pictures of the DirectX renderer (`/pictures`).
 
@@ -162,7 +163,9 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   two players, most of the menus for load and save
 - [x] The setting "Screen resolution" in the menu with OpenGL. `cBasicRenderer` offers the five sizes the game takes, as far as the screen has
   that many pixels, so every later renderer has them too; it only needs `ResizeOutput`
-- [ ] Default renderer of 64-bit Windows and Linux; full screen, changing the size, a lost context
+- [x] Default renderer of 64-bit Windows and Linux. Full screen is that of SDL, which makes room for other programs. The window may have any
+  size, the picture is fitted into it. A lost context needs no code: unlike a device of DirectX 8 it survives full screen, minimising and
+  a new mode of the screen; only after a crash of the graphics driver the game has to be started again
 - [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests), without `LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS`
 
 ## Bug fixes and options (step 11)

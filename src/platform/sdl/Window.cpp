@@ -72,7 +72,8 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     int y = window.y ? window.y : (int)SDL_WINDOWPOS_UNDEFINED;
     int width = window.width;
     int height = window.height;
-    if (window.fullScreen) {
+    const bool ownFullScreen = window.fullScreen && !window.openGL;      // DirectX 8 changes the mode of the screen itself
+    if (ownFullScreen) {
         SDL_Rect screen;
         if (!SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &screen))
             return 0;
@@ -95,8 +96,13 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, window.openGL != 0);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, window.openGL == 0);      // DirectX 8 draws
-    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, window.fullScreen != 0);
-    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, window.fullScreen != 0);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, ownFullScreen);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, ownFullScreen);
+    if (window.openGL) {                // it fits the picture into any size. SDL gets full screen out of the way for other programs
+        SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, window.fullScreen != 0);
+        SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, window.fullScreen != 0);
+        SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, window.fullScreen == 0);
+    }
     sWindow = SDL_CreateWindowWithProperties(properties);
     SDL_DestroyProperties(properties);
     if (sWindow == 0)
@@ -115,6 +121,8 @@ int PlatformOpenWindow(const sPlatformWindow &window)
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 #endif
     SDL_ShowWindow(sWindow);
+    if (window.openGL && window.fullScreen)
+        SDL_SyncWindow(sWindow);        // some systems take a while to give it the size of the screen
 #ifdef SDL_PLATFORM_WINDOWS
     if (window.background)
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
