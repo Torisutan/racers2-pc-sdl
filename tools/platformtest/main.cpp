@@ -145,18 +145,17 @@ static void TestThreads()
 }
 
 // Between two sockets of this computer, so that no firewall asks. These packets do not get lost.
-static void TestNetwork()
+static void TestPackets(sPlatformAddress here)
 {
-    const unsigned int here = 0x7f000001;
     static char data[PLATFORM_PACKET_SIZE + 1], received[PLATFORM_PACKET_SIZE + 1];
-    sPlatformAddress from = { 0, 0 };
+    sPlatformAddress from = {}, firstAddress = here, secondAddress = here;
     cPlatformSocket *first = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
     cPlatformSocket *second = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
     CHECK(first != 0 && second != 0);
     if (first == 0 || second == 0)
         return;
-    const sPlatformAddress firstAddress = { here, PlatformSocketPort(first) };
-    const sPlatformAddress secondAddress = { here, PlatformSocketPort(second) };
+    firstAddress.port = PlatformSocketPort(first);
+    secondAddress.port = PlatformSocketPort(second);
     CHECK(firstAddress.port != 0 && secondAddress.port != 0 && !(firstAddress == secondAddress));
     CHECK(PlatformOpenSocket(firstAddress.port, REACH_THIS_COMPUTER) == 0);
     CHECK(PlatformReceivePacket(second, from, received, sizeof(received)) == -1);
@@ -191,20 +190,77 @@ static void TestNetwork()
     CHECK(size == 5 && from == firstAddress);
     PlatformCloseSocket(first);
     PlatformCloseSocket(0);
+}
 
-    sPlatformAddress address = { 0, 0 };
-    CHECK(PlatformFindAddress("192.168.1.20", 2300, address) && address.host == 0xc0a80114 && address.port == 2300);
-    CHECK(PlatformFindAddress("10.0.0.255:65535", 2300, address) && address.host == 0x0a0000ff && address.port == 65535);
-    CHECK(PlatformFindAddress("localhost", 1, address) && address.host == here);
-    CHECK(!PlatformFindAddress("", 1, address) && !PlatformFindAddress(":80", 1, address));
-    CHECK(!PlatformFindAddress("10.0.0.1:", 1, address) && !PlatformFindAddress("10.0.0.1:0", 1, address));
-    CHECK(!PlatformFindAddress("10.0.0.1:65536", 1, address) && !PlatformFindAddress("10.0.0.1:8x", 1, address));
+// The only address of `name` is this one.
+static bool IsAddress(const char *name, const sPlatformAddress &expected)
+{
+    sPlatformAddress found[2];
+    return PlatformFindAddresses(name, 2300, found, 2) == 1 && found[0] == expected;
+}
 
-    unsigned int hosts[8];
-    const int count = PlatformBroadcastHosts(hosts, 8);
-    CHECK(count >= 0 && count <= 8 && PlatformBroadcastHosts(hosts, 0) == 0);
-    for (int i = 0; i < count; i++)
-        CHECK((hosts[i] & 1) != 0 && hosts[i] >> 24 != 127);
+static bool IsNoAddress(const char *name)
+{
+    sPlatformAddress found[2];
+    return PlatformFindAddresses(name, 2300, found, 2) == 0;
+}
+
+static void TestNetwork()
+{
+    const sPlatformAddress here = PlatformThisComputer(0), hereIPv6 = { { 0, 0, 0, 1 }, 0, 0 };
+    CHECK(here == sPlatformAddress({ { 0, 0, 0xffff, 0x7f000001 }, 0, 0 }) && !(here == hereIPv6));
+    TestPackets(here);
+    cPlatformSocket *both = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
+    CHECK(both != 0);
+    if (both == 0)
+        return;
+    const unsigned short port = PlatformSocketPort(both);
+    sPlatformAddress ownIPv6 = hereIPv6;
+    ownIPv6.port = port;
+    const bool hasIPv6 = PlatformSendPacket(both, ownIPv6, "6", 1) != 0;
+    printf("IPv6: %s\n", hasIPv6 ? "yes" : "not on this computer");
+    if (hasIPv6) {
+        TestPackets(hereIPv6);
+        // One socket hears both, on the same port.
+        CHECK(PlatformSendPacket(both, PlatformThisComputer(port), "4", 1));
+        int heard = 0;
+        for (int i = 0; heard != 3 && i < 20; i++) {
+            char digit = 0;
+            sPlatformAddress from = {};
+            if (PlatformReceivePacket(both, from, &digit, 1) != 1)
+                PlatformWaitForPacket(both, 1000);
+            else if (digit == '4' && from == PlatformThisComputer(port))
+                heard |= 1;
+            else if (digit == '6' && from == ownIPv6)
+                heard |= 2;
+        }
+        CHECK(heard == 3);
+    }
+    PlatformCloseSocket(both);
+
+    CHECK(IsAddress("192.168.1.20", { { 0, 0, 0xffff, 0xc0a80114 }, 0, 2300 }));
+    CHECK(IsAddress("10.0.0.255:65535", { { 0, 0, 0xffff, 0x0a0000ff }, 0, 65535 }));
+    CHECK(IsNoAddress("") && IsNoAddress(":80") && IsNoAddress("10.0.0.1:") && IsNoAddress("10.0.0.1:0"));
+    CHECK(IsNoAddress("10.0.0.1:65536") && IsNoAddress("10.0.0.1:8x"));
+    const sPlatformAddress example = { { 0x20010db8, 0, 0x00010203, 0xfffe0405 }, 0, 2300 };
+    sPlatformAddress withPort = example;
+    withPort.port = 80;
+    CHECK(IsAddress("2001:db8::1:203:fffe:405", example) && IsAddress("[2001:db8::1:203:fffe:405]", example));
+    CHECK(IsAddress("[2001:db8::1:203:fffe:405]:80", withPort) && IsAddress("::ffff:192.168.1.20", { { 0, 0, 0xffff, 0xc0a80114 }, 0, 2300 }));
+    CHECK(IsNoAddress("[::1") && IsNoAddress("[]") && IsNoAddress("[]:80") && IsNoAddress("[::1]80") && IsNoAddress("[::1]:") && IsNoAddress("[::1]:0"));
+    CHECK(PlatformFindAddresses("127.0.0.1", 1, 0, 0) == 0);
+    sPlatformAddress addresses[8];
+    const int names = PlatformFindAddresses("localhost", 0, addresses, 8);
+    CHECK(names > 0);
+    for (int i = 0; i < names; i++)
+        CHECK(addresses[i] == here || addresses[i] == hereIPv6);
+
+    const int count = PlatformBroadcastAddresses(5, addresses, 8);
+    CHECK(count >= 0 && count <= 8 && PlatformBroadcastAddresses(5, addresses, 0) == 0);
+    for (int i = 0; i < count; i++) {
+        const unsigned int (&host)[4] = addresses[i].host;
+        CHECK(host[0] == 0 && host[1] == 0 && host[2] == 0xffff && (host[3] & 1) != 0 && host[3] >> 24 != 127 && addresses[i].port == 5);
+    }
     printf("%d local networks\n", count);
 }
 

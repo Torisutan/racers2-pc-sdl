@@ -30,7 +30,7 @@ cNetSession::cNetSession(cNetSessionUser &user, unsigned int dataSum)
     memset(m_players, 0, sizeof(m_players));
     memset(m_games, 0, sizeof(m_games));
     for (sPeer &peer : m_peers) {
-        peer.address = { 0, 0 };
+        peer.address = {};
         peer.number = 0;
         peer.since = 0;
         peer.refused = NET_END_NONE;

@@ -18,8 +18,8 @@ cNetworkManager *gpNetworkManager = &NetworkManager;
 
 static const unsigned short FIRST_PORT = 2302;      // where a host can be found; the next one if another program has it
 static const int            PORTS = 4;
-static const unsigned int   THIS_COMPUTER = 0x7f000001;
 static const int            MOST_NETWORKS = 16;
+static const int            MOST_PLACES = 8;       // addresses of one name
 static const int            MOST_PACKETS = 1000;    // in one Update, so that nobody can hold up the game with packets
 static const unsigned int   ASK_AGAIN = 90;
 static const size_t         MOST_WAITING = 1000;    // messages without room
@@ -69,16 +69,16 @@ struct cNetworkTransport final : private cNetSessionUser {
     {
         session.StopSearch();
         snprintf(m_onlyAt, sizeof(m_onlyAt), "%s", name);
-        m_isPlaceKnown = false;
+        m_placeCount = 0;
     }
 
     // The network may take seconds to find a name, so not each time that a search is sent.
     void FindPlaceToAsk()
     {
-        if (m_onlyAt[0] == 0 || m_isPlaceKnown)
+        if (m_onlyAt[0] == 0 || m_placeCount > 0)
             return;
-        m_isPlaceKnown = PlatformFindAddress(m_onlyAt, 0, m_place) != 0;
-        if (!m_isPlaceKnown)
+        m_placeCount = PlatformFindAddresses(m_onlyAt, 0, m_places, MOST_PLACES);
+        if (m_placeCount == 0)
             MyPrintf("Network: %.200s cannot be found\n", m_onlyAt);
     }
 
@@ -141,19 +141,24 @@ private:
 
     void SendPacketToEveryone(const unsigned char *packet, int size) override
     {
-        unsigned int hosts[MOST_NETWORKS + 1];
-        int count = 0;
+        sPlatformAddress networks[MOST_NETWORKS + 1];
+        const sPlatformAddress *places = m_places;
+        int count = m_placeCount;
         if (m_onlyAt[0] == 0) {
-            count = m_reach == REACH_NETWORK ? PlatformBroadcastHosts(hosts, MOST_NETWORKS) : 0;
-            hosts[count++] = THIS_COMPUTER;     // another copy of the game, also without any network
-        } else if (m_isPlaceKnown && m_place.port != 0) {
-            SendPacket(m_place, packet, size);
-        } else if (m_isPlaceKnown) {
-            hosts[count++] = m_place.host;
+            places = networks;
+            count = m_reach == REACH_NETWORK ? PlatformBroadcastAddresses(0, networks, MOST_NETWORKS) : 0;
+            networks[count++] = PlatformThisComputer(0);    // another copy of the game, also without any network
         }
         for (int i = 0; i < count; i++) {
-            for (int j = 0; j < PORTS; j++)
-                SendPacket({ hosts[i], (unsigned short)(FIRST_PORT + j) }, packet, size);
+            sPlatformAddress place = places[i];
+            if (place.port != 0) {
+                SendPacket(place, packet, size);
+                continue;
+            }
+            for (int j = 0; j < PORTS; j++) {
+                place.port = (unsigned short)(FIRST_PORT + j);
+                SendPacket(place, packet, size);
+            }
         }
     }
 
@@ -175,8 +180,8 @@ private:
     ePlatformReach   m_reach;
     cPlatformSocket *m_socket;
     char             m_onlyAt[256] = {};    // empty: everyone in the local networks
-    bool             m_isPlaceKnown = false;
-    sPlatformAddress m_place = {};          // of m_onlyAt; port 0 = the usual ones
+    sPlatformAddress m_places[MOST_PLACES] = {};    // of m_onlyAt, the first answer counts; port 0 = the usual ones
+    int              m_placeCount = 0;
 };
 
 static const unsigned int NO_FRAME = 0xffffffffu;
