@@ -187,6 +187,11 @@ void cChatHandler::Update()
                 break;
             case 0:
                 break;
+            case 27:        // port: gives up the line; in retail the menu stays locked until the enter key
+                ClearEditLine();
+                m_flag244 = 1;
+                gTheGameManager.m_networkControl->m_unk2a84 = 0;
+                break;
             case 8:
                 if (m_editState > 0) {
                     m_editState = m_editState - 1;

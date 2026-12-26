@@ -325,16 +325,14 @@ Steps, each small enough for one branch. The local network has to work properly 
     with details from 1 to 10 (`/graphicsdetail`) had the same state on all five tracks and in battles; before, most differed from the first step on
 - [x] The host starts without a player whose data does not come or is not allowed, or who is never ready: after 10 seconds it ends that connection. Alone, it goes
   back to the lobby. Who is sent away reads "lost connection", as retail has no other text for it
-- [ ] The menu. Not before a race works. Looked at on 2026-12-26 with a changed copy; all pages up to the lobby are there and work. Decided by the
-  user: the pages of the original as they are, as close to retail as possible, no change to places or alignment
-  - "2 Player" opens page 3 (Splitscreen / Network). On PC there is no check for two controllers to move (`AreControllersPresent` is always 1)
-  - "Internet" comes back on page 3 between the two (text 0x76 is there, nothing uses it). Without a function at first: grey, in the way
-    "Network" is while there is no network
-  - The panel with the race in the lobby (page 17) goes beyond the right edge at 4:3 and fits at 16:9. It stays so
-  - To be repaired, without a change to the look: a league (page 1a) starts a race on this computer instead of opening the lobby; Escape does
-    nothing in the lobby although the help line says so; if a player in the middle leaves, a later one is missing in the list
-  - Later, to be asked first because retail has nothing for it: a place for joining by address, leaving a running race (there is no pause),
-    "Waiting for Players" for the guests (text 0x10f is there), a check that "Start game" is not used alone
+- [x] The menu, as close to retail as possible (decided by the user): the pages of the original without any change to places or alignment
+  - "2 Player" opens page 3 (Splitscreen / Internet / Network). "Internet" is grey until there is such a game
+  - A league opens the lobby. Escape leaves the list of games and the lobby, and gives up a line of chat. The list of players has no gaps. A battle shows no track
+  - Found with it: the name of a game could be longer than its place in the list, so a host could crash everyone who looked; and with 64 bits the menu was
+    not locked while somebody was typing
+  - The panel with the race in the lobby goes beyond the right edge at 4:3 and fits at 16:9. It stays so
+- [ ] The menu, to be asked first because retail has nothing for it: a place for joining by address, leaving a running race (there is no pause),
+  "Waiting for Players" for the guests (text 0x10f is there), a check that "Start game" is not used alone
 - [ ] Computer drivers in a network race, up to 8 cars together with the players. Retail starts one with the players only and uses them just to
   take over the car of somebody who has gone. Every computer calculates them itself, so nothing of them is sent in each step; the start of the race
   has to say how many there are, their cars and figures, and the difficulty and catch-up of the host. To be checked: nothing they do may depend

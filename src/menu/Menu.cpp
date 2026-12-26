@@ -69,6 +69,7 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "NameEntry.h"         // cNameEntry (ctor 0x004243b0)
 #include "ControllerConfig.h"  // cControllerConfig (ctor 0x00415760)
 #include "NetworkMenu.h"       // cLobbyDetailsDisplay (ctor 0x004258d0)
+#include "NetMessages.h"       // CleanNetLetter
 #include "LeagueTracks.h"      // cLeagueTracks (ctor 0x00416b20)
 #include "SecondaryControls.h"  // cSecondaryControls::AreControllersPresent
 
@@ -1053,7 +1054,7 @@ int cMenuManager::SelectMenuItem()
             break;
         case 1:
             if (controls->AreControllersPresent(3)) {
-                PushMenu(0x13, -1, 0);
+                PushMenu(3, -1, 0);         // port: retail goes to 0x13 at once, so nobody gets to the network
             } else {
                 ret = 0;
                 PlayMenuSound(2);
@@ -1113,7 +1114,7 @@ int cMenuManager::SelectMenuItem()
         case 0:
             PushMenu(0x13, -1, 0);
             break;
-        case 1:
+        case 2:
             PushMenu(0x14, -1, 0);
             break;
         case 5:
@@ -1418,6 +1419,8 @@ int cMenuManager::SelectMenuItem()
             gpRaceData->m_gameMode = 2;
             m_nextActivePlayers = 1;
             PushMenu(0x1f, -1, 0);
+            gpRaceData->m_numLeagueRaces = 0;       // port: as in 0x13; retail keeps the races of the last league
+            gpRaceData->m_leagueRace = 0;
             break;
         case 2:
             gpRaceData->m_gameMode = 3;
@@ -1442,8 +1445,7 @@ int cMenuManager::SelectMenuItem()
                 PushMenu(0x17, -1, 0);
             break;
         case 5:
-            gTheGameManager.m_networkControl->StopClient();
-            PopMenu(1, 1);
+            LeaveNetworkPage();
             break;
         default:
             ret = 0;
@@ -1480,10 +1482,7 @@ int cMenuManager::SelectMenuItem()
         case 1: {
             int ready = !gpNetworkManager->IsServerReady();
             gpNetworkManager->ServerIsReady(ready);
-            if (ready)
-                m_text[1]->SetText(0xf3, 0x41, 0.0f);
-            else
-                m_text[1]->SetText(0x10b, 0x41, 0.0f);
+            ShowGameLock(ready);
             break;
         }
         case 2:
@@ -1491,11 +1490,7 @@ int cMenuManager::SelectMenuItem()
             SetControlsActive(0);
             break;
         case 5:
-            if (gTheGameManager.m_networkControl->m_netMode == 1)
-                gTheGameManager.m_networkControl->StopServer();
-            else
-                gTheGameManager.m_networkControl->StopClient();
-            PopMenu(1, 1);
+            LeaveNetworkPage();
             break;
         default:
             ret = 0;
@@ -2309,6 +2304,11 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
                     gpRaceData->m_world = gpRaceData->m_leagueKind[0];
                     gpRaceData->m_track = gpRaceData->m_leagueTrack[0];
                     gpRaceData->m_numLaps = gpRaceData->m_leagueLaps[0];
+                    if (gpRaceData->m_mode == 2) {      // port: retail begins a league on this computer alone
+                        if (gTheGameManager.m_networkControl->StartServer())
+                            PushMenu(0x17, -1, 0);
+                        break;
+                    }
                     FinishMenu(1);
                     m_pendingAction = 1;
                 } else {
@@ -2404,6 +2404,9 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
         if (!handled) {
             if (((edge.buttonEdge & 1) || (leftClick && m_highlight == newItem)) && SelectMenuItem()) {
                 PlayMenuSound(0);
+            } else if (((edge.buttonEdge & 0x202) || rightClick) && (m_currentMenu == 0x16 || m_currentMenu == 0x17)) {
+                LeaveNetworkPage();         // port: retail does nothing in the lobby, and goes on searching behind the page before the list of games
+                PlayMenuSound(1);
             } else if (((edge.buttonEdge & 0x202) || rightClick) && CanCancelMenu()) {
                 PopMenu(0, 1);
                 PlayMenuSound(1);
@@ -2856,18 +2859,6 @@ int cMenuManager::UpdateLeftRightMenuItems(const sEdgeControlData &edge, int &fl
 // The object the 0x1a arm drives (@this+0x2b0): same slot-4 update, plus two fields read by offset.
 // 0x005544b0 is the session/state object the 0x17 arm consults before re-enabling the controls.
 // g_menuStateObj: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
-// TU-local view of that object (cNetworkControl -- SelectMenuItem calls its StartClient /
-// NeitherServerNorClient on the same pointer), reduced to the three words the 0x17 arm reads. The
-// pointer stays declared `char *` because LoadWorld.cpp shares the symbol; the view is reached by cast.
-// Roles not attested: +0x60 == 2 / +0x64 == 4 mark a session in flight, +0x2a84 is non-zero while it runs.
-struct sNetStateView {
-    char pad0[0x60];                    // net-state words this TU does not read here
-    int  m_60;                          // +0x60
-    int  m_64;                          // +0x64
-    char pad68[0x2a84 - 0x68];
-    int  m_2a84;                        // +0x2a84
-};
-
 // cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData&)  (OG 0x00422c60, 0xf9 bytes; PS2
 // 0x0029fb40) -- per-frame update for the menu types that own live widgets. Runs only while a menu is up
 // (+0x198) and not suspended (+0x1a8), then dispatches on the menu type (+0x19c):
@@ -2894,11 +2885,9 @@ void cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData &edge)
             for (int i = 0; i < 3; i++)
                 if (m_items[i + 14]->enabled != 0)
                     m_items[i + 14]->Update(sound, edge);
-            if ((m_controlFlags & 1) != 0 &&
-                ((((sNetStateView *)gTheGameManager.m_networkControl)->m_60 != 2 &&
-                  ((sNetStateView *)gTheGameManager.m_networkControl)->m_64 != 4) ||
-                 ((sNetStateView *)gTheGameManager.m_networkControl)->m_2a84 == 0)) {
+            if ((m_controlFlags & 1) != 0 && !gTheGameManager.m_networkControl->ChatIsOpen()) {
                 SetControlsActive(1);
+                m_yesNoDirty = 1;           // port: the key that has ended the typing does no more than that
             }
             break;
         }
@@ -2919,6 +2908,24 @@ void cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData &edge)
     }
 }
 
+// Port: from the list of games or the lobby to the page before.
+void cMenuManager::LeaveNetworkPage()
+{
+    if (gTheGameManager.m_networkControl->m_netMode == 1)
+        gTheGameManager.m_networkControl->StopServer();
+    else
+        gTheGameManager.m_networkControl->StopClient();
+    PopMenu(1, 1);
+}
+
+// "Lock Game" or "Unlock Game" in the lobby of the host.
+void cMenuManager::ShowGameLock(int isOpen)
+{
+    m_text[1]->SetText(isOpen ? 0xf3 : 0x10b, 1, 0.0f);
+    if (GetCurrentItem() == 1)
+        HighlightItem(1, 1);
+}
+
 // cMenuManager::SetUpNetworkSessionsMenu()  (OG 0x00422d60, 0x1ed; PS2 0x0029fcf0) -- refill the five
 // session lines from the network control's server list: an empty slot shows NoSessionName ("----------"),
 // greyed and disabled. The highlighted line's text is remembered first, so the highlight follows that session
@@ -2927,8 +2934,8 @@ void cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData &edge)
 void cMenuManager::SetUpNetworkSessionsMenu()
 {
     static char NoSessionName[] = "----------";
-    unsigned short oldName[24];
-    unsigned short name[24];
+    unsigned short oldName[sizeof(((cTextString *)0)->text) / sizeof(unsigned short)];
+    unsigned short name[sizeof(((cNetworkSessionDescription *)0)->name)];       // port: retail has 24, and the name comes from somebody else
     int oldItem;
     int newItem;
     int found;
@@ -2960,11 +2967,7 @@ void cMenuManager::SetUpNetworkSessionsMenu()
         char *session = i < network->m_numServers ? network->m_serverList[i].name : 0;
         if (!session)
             session = NoSessionName;
-        char *src = session;
-        unsigned short *dst = name;
-        do {
-            *dst++ = (unsigned char)*src;
-        } while (*src++);
+        CleanNetName(session, name, (int)(sizeof(name) / sizeof(name[0])));
 
         int same = 1;
         if (!found && session != NoSessionName) {
@@ -3127,9 +3130,11 @@ void cMenuManager::CreateMenu(int type, int option)
         titleColour = 0;
         m_text[6]->SetText(0x65, 0, 0.0f);
         m_text[0]->SetText(0x75, 0, 0.0f);
-        m_text[1]->SetText(0x77, 0, 0.0f);
+        m_text[1]->SetText(0x76, 0, 0.0f);          // port: "Internet"; retail has the text, but not the line
+        m_optionDisabled[1] = 1;                    // until there are games over the internet
+        m_text[2]->SetText(0x77, 0, 0.0f);
         if (gTheGameManager.m_networkControl->m_initialised != 7)
-            m_optionDisabled[1] = 1;
+            m_optionDisabled[2] = 1;
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         gpRaceData->m_mode = -1;
@@ -3413,6 +3418,7 @@ void cMenuManager::CreateMenu(int type, int option)
     case 0x17: {
         m_menuPos = sPoint(0.8f, 0.78f);
         m_canCancel = 0;
+        gTheGameManager.m_networkControl->m_unk2a84 = 0;        // port: a race may have begun while somebody was typing
         titleColour = 0;
         m_text[6]->SetText(0xf1, 0, 0.0f);
         if (gTheGameManager.m_networkControl->m_netMode == 1) {

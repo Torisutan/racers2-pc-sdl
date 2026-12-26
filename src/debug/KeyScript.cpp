@@ -3,6 +3,7 @@
 // A line of the file is "STEP down KEY" or "STEP up KEY", in the order of the steps; KEY is a number of PlatformInput.h in hexadecimal.
 // The steps count from the start of the race, those of "/menukeys" from the first step of the menu, without the races between. '#' starts a comment.
 #include "KeyScript.h"
+#include "Application.h"
 #include "CmdLine.h"
 #include "GameControl.h"
 #include "NetworkPlay.h"
@@ -64,9 +65,14 @@ sKeyScript::sKeyScript(const char *optionName) : option(optionName), next(0)
 
 void sKeyScript::Send(unsigned int step)
 {
-    for (; next < presses.size() && presses[next].step <= step; next++)
-        if (!PlatformSendKey(presses[next].key, presses[next].down))
+    for (; next < presses.size() && presses[next].step <= step; next++) {
+        const sKeyPress &press = presses[next];
+        const unsigned int character = press.key == 0x01 ? 27u : press.key == 0x0e ? 8u : press.key == 0x1c ? 13u : 0u;
+        if (press.down && character != 0)
+            cApplication::GetApp()->CharacterTyped(character);      // from a keyboard it comes before the key is read, too
+        if (!PlatformSendKey(press.key, press.down))
             Stop(option, "SDL did not take a key", "");
+    }
 }
 
 static sKeyScript &RaceScript()

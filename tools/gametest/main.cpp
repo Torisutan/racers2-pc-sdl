@@ -22,6 +22,7 @@
 #include "TextureImage.h"
 #include "Music.h"
 #include "MenuCtor.h"
+#include "Localisation.h"
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "NetworkControl.h"
@@ -877,6 +878,13 @@ static void TestNetValues()
     CHECK(shortText[0] == 'A' && shortText[1] == 0 && shortText[2] == 0 && shortText[3] == 0 && shortText[4] == 0);
     CHECK(text[0] == 'A' && text[1] == '?' && text[2] == '?' && text[3] == 0xff && text[4] == '?' && text[5] == 0);
 
+    // A name for the list of games: whatever its length, it stays inside.
+    unsigned short shown[6] = { 1, 1, 1, 1, 1, 1 };
+    CleanNetName("~a\nbcdef", shown, 5);
+    CHECK(shown[0] == '?' && shown[1] == 'a' && shown[2] == '?' && shown[3] == 'b' && shown[4] == 0 && shown[5] == 1);
+    CleanNetName("x", shown, 5);
+    CHECK(shown[0] == 'x' && shown[1] == 0 && shown[2] == '?');
+
     cPacketTracker *tracker = new cPacketTracker();
     for (int i = 0; i < 200; i++)
         CHECK(tracker->GetTracker() != nullptr);
@@ -920,6 +928,7 @@ struct cLobbyComputer {
             gTheGameManager.m_menuMgr->m_depth = 1;
             gTheGameManager.m_menuMgr->m_stack[0].type = 0x17;
             gTheGameManager.m_menuMgr->m_stack[0].isRoot = 1;
+            gTheGameManager.m_menuMgr->m_stack[0].item = 0;
             gTheGameManager.m_menuMgr->m_nextMenu = 0x17;
             gTheGameManager.m_menuMgr->m_pendingAction = 0;
         }
@@ -1135,6 +1144,10 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
         menus->m_text[i] = &texts[i];
     cMenuManager *const oldMenus = gTheGameManager.m_menuMgr;
     gTheGameManager.m_menuMgr = menus.get();
+    cLocalisationStringsManager strings;        // without any, so all are this one; there is no font to measure a longer one
+    strings.defaultStr[0] = 0;
+    cLocalisationStringsManager *const oldStrings = gOverlayManager.locMgr;
+    gOverlayManager.locMgr = &strings;
 
     // The last one has only just come and has not sent anything yet.
     late.Join(game.c_str());
@@ -1328,6 +1341,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     }
     TestLatePlayers(game, computers);
 
+    gOverlayManager.locMgr = oldStrings;
     gTheGameManager.m_menuMgr = oldMenus;
 }
 
@@ -1488,11 +1502,26 @@ static void TestLobby()
     second->Use();
     second->control.StopClient();
     CHECK(UpdateLobby({ host.get(), third.get(), fourth.get() }, [&] { return host->control.m_players[1].m_id == -1 && third->control.FindPlayer(2) == -1; }));
+    // The list of the lobby has no gap where somebody has left, and nobody is missing behind it.
+    const sPlayerName *const listed = host->control.GetPlayerName(1);
+    CHECK(listed != 0 && listed->name[0] == 'C' && host->control.GetPlayerName(0) != 0 && host->control.GetPlayerName(2) == 0);
     fourth->Join(game);
     CHECK(UpdateLobby({ host.get(), third.get(), fourth.get() }, [&] {
         return host->Knows(*fourth) && third->Knows(*fourth) && fourth->Knows(*host) && fourth->Knows(*third) && fourth->Knows(*fourth);
     }));
     CHECK(host->control.m_players[1].m_id == fourth->network.GetLocalPlayerGameID() && host->Knows(*third) && host->Knows(*host));
+
+    // The escape key gives up a line that is being typed, and nobody hears of it.
+    fourth->Use();
+    fourth->control.m_unk2a84 = 1;
+    CHECK(fourth->control.ChatIsOpen());
+    for (const unsigned short letter : std::vector<unsigned short>({ 'n', 'o', 27 }))
+        fourth->control.m_chat.m_keyboard.WriteChar(letter);
+    fourth->control.m_chat.Update();
+    int typing;
+    CHECK(!fourth->control.ChatIsOpen() && fourth->control.m_chat.GetEditLine(typing)[0] == 0);
+    fourth->Say("yes");
+    CHECK(UpdateLobby({ host.get(), third.get(), fourth.get() }, [&] { return third->HasLine(0, "DOG: yes?"); }) && !third->HasLine(1, "DOG: no"));
 
     second->Use();
     second->control.StartClient();

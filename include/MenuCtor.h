@@ -195,6 +195,8 @@ struct cMenuManager : cObject {
     int  UpdateMenuFade(float dt);           // 0x0041d100 (PS2 0x002979d0)
     void SetControlsActive(int p2);          // 0x00422f50
     void SetUpNetworkSessionsMenu();         // 0x00422d60
+    void LeaveNetworkPage();                 // port
+    void ShowGameLock(int isOpen);           // port
     void UpdateDynamicMenuOptions(const sEdgeControlData &edge);  // 0x00422c60 (PS2 0x0029fb40)
     int  UpdateLeftRightMenuItems(const sEdgeControlData &edge, int &flagOut, int &valueOut);  // 0x00422b30
     void SetWaitForKeyPress(int p2);         // 0x00422fa0 (PS2 0x002A0000)
