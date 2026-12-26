@@ -124,6 +124,10 @@ struct cWaterFall : cObject {
     void FindWaterfallEdges(int edge);  // 0x004ce7a0 (PS2 FindWaterfallEdges__10cWaterFallFi)
     // 0x004cf1f0: edge index and fraction at a distance along the edge.
     void GetEdgePosition(float distance, int &edge, float &fraction);
+    // port: the picture of the waterfalls between two steps. It is moved in the model itself, so this comes before any drawing.
+    static void MoveModelsToSubFrame();
+    cVertexBuffer *GetTextureStep(float &du, float &dv, int &offset) const;   // from UpdateModel; 0 = the picture stands still
+    static void ShiftTexture(cVertexBuffer &vb, int offset, float du, float dv);
     void UpdateModel();                 // 0x004cef80 (PS2 UpdateModel__10cWaterFallFv)
     void UpdateWaterSplashes();         // 0x004cf740 (PS2 UpdateWaterSplashes__10cWaterFallFv)
     void CreateWaterSplashes();         // 0x004cf2b0 (PS2 CreateWaterSplashes__10cWaterFallFv)
