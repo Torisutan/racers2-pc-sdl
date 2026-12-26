@@ -317,7 +317,7 @@ void cObjectList::RenderAllObjects(float subFrame)
                 gpRenderer->SetStencilWriteOp(1, 6, 0);
             }
             gpRenderer->FilterScreen();
-            if (camera->_unk1c8 != -1)
+            if (camera->m_viewer != -1)
                 gOverlayManager.RenderOverlay(0);
 
             if (cApplication::GetApp()->DrawOverdrawMap()) {
@@ -360,7 +360,7 @@ void cObjectList::RenderAllObjects(float subFrame)
             cCamera *camera = (cCamera *)MainpObjectList[i];
             if (camera->m_active != 0 && !camera->m_State.active) {
                 camera->Use();
-                if (camera->_unk1c8 != -1)
+                if (camera->m_viewer != -1)
                     gOverlayManager.RenderOverlay(1);
             }
         }

@@ -9,8 +9,8 @@
 | 5. First milestone: 64-bit and Linux, first the game logic and the tests without a picture | done (see below) |
 | 6. Input | done (see below) |
 | 7. Sound and video | done (see below) |
-| 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | in progress (see below) |
-| 9. Better picture: widescreen, high frame rates | |
+| 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | done but for a race on the Raspberry Pi (see below) |
+| 9. Better picture: widescreen, high frame rates | in progress (see below) |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options | |
 | 12. Vulkan | |
@@ -172,6 +172,26 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   itself and accepts the shaders. The 64-bit driver of Intel for Windows (31.0.101.2140) crashes with ES 3 while it draws a plain
   rectangle, the 32-bit one does not, and no checker finds a mistake of ours. The game only uses ES 3 there if it is forced to
 - [ ] A race on the Raspberry Pi with its graphics chip: pictures and speed (needs the game data there, see "Waiting for the user")
+
+## Better picture (step 9)
+
+With a picture of 4:3 everything stays as in the original. The state of a race must not depend on the picture.
+
+Widescreen, tested with 1280 x 720 and 1680 x 720:
+
+- [x] Races show more at both sides, instead of less at the top and the bottom. The state of a race of 710 steps is the same as with 640 x 480
+- [ ] The display of the race (speed, map, places, arrow) keeps its shape and stays at the edges of the picture
+- [ ] Menus and builders keep their shape: in the middle, with the background up to the edges. The cameras of the builders have to fit, today
+  figures and cars are cut off at the top and the bottom
+- [ ] Loading screens, fades, rain, snow and the flares of the sun fill the picture and keep their shape
+- [ ] Two players: a way to start such a race for tests, then pictures of both ways to split the screen (so far only calculated)
+- [ ] OpenGL starts with the shape of the screen instead of 640 x 480, and "Screen resolution" offers wide sizes in a window too
+
+High frame rates (the game calculates in fixed steps, the picture is to be drawn more often):
+
+- [ ] Find out what is already smoothed between two steps (`StoreSubFrameState`) and what jumps, and what limits the frame rate
+- [ ] Smooth what jumps; the state of races stays the same with every frame rate
+- [ ] A setting for the frame rate and for waiting for the screen
 
 ## Bug fixes and options (step 11)
 
