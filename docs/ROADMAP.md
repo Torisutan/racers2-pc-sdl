@@ -83,6 +83,8 @@ from them. DirectInput is gone.
 
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
   strength of the rumble
+- Trying a wheel or joystick with force feedback, best on Windows: does it pull back to the middle and not away from it, more so at high speed, and do
+  bumps push it
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
   after a pause and after switching to another window, `/highqualitysound`
 - Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
@@ -246,8 +248,12 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] Without the game data in its folder the game crashed; it says now what is missing, or which file is damaged or not complete, and where it looked
   (`src/file/GameFiles.cpp`). Compares the sizes in the lists with the files, which takes no time that one notices. It also starts without the folder "game data",
   then there is no music and no movie
-- [ ] Real force feedback for wheels (spring, friction, direction of a push) through the haptic part of SDL, as the original does with
-  DirectInput
+- [x] Real force feedback for wheels and joysticks (spring, friction, direction of a push) through the haptic part of SDL, with the numbers the original
+  gives DirectInput (`src/platform/sdl/Force.cpp`). `tools/forcetest` makes a wheel, a joystick and a gamepad with Linux' uinput and looks at what
+  arrives there; `forcetest watch 30` does so while the game runs. In a race of 1700 steps the spring changed 185 times, the friction 14 times and there were
+  16 jolts, and the calculations are the same with and without a wheel. Not tried with a real wheel, and on Windows with none at all
+  - A race with `/demo N` has no forces: the computer drives all cars there. It needs `/drive 0`
+  - SDL 3.4 forgets the name of each device it opens this way, 11 to 17 bytes each time a wheel is plugged in
 - [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
   called). Needs a mouse device for `cInputManager`
 

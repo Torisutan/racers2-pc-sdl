@@ -24,6 +24,7 @@ enum { PLATFORM_CONTROLLERS = 2, PLATFORM_CONTROLLER_AXES = 6 };
 struct sPlatformController {
     int          connected;
     int          canRumble;
+    int          hasForces;         // PlatformSetForce does something
     int          axisCount;
     float        axes[PLATFORM_CONTROLLER_AXES];
     unsigned int buttons;           // bit n: button n is held down. The order is in Input.cpp
@@ -34,6 +35,24 @@ void PlatformReadController(int index, sPlatformController &controller);
 
 // Lets the slow, strong motor and the fast, light one run at 0..1 of their strength until the next call, at most for a second.
 void PlatformRumbleController(int index, float strong, float light);
+
+// The forces of a wheel or joystick. Each kind runs by itself, beside the others.
+enum ePlatformForce {
+    FORCE_PUSH,         // x and y: -1..1, a wheel only has x
+    FORCE_JOLT,         // the same for `seconds`
+    FORCE_SPRING,       // x: 0..1, how strongly it is pulled to the middle
+    FORCE_FRICTION,     // x: 0..1, how strongly it resists being turned
+    FORCE_VIBRATION,    // x: 0..1, and `frequency`
+    FORCE_SHAKE,        // the same for `seconds`, rising and falling
+    PLATFORM_FORCES
+};
+struct sPlatformForce {
+    int   on;           // 0: stops it
+    float x, y, frequency, seconds;
+};
+
+// Starts, changes or stops one. May wait for the device, so better not in the thread of the game. Nothing happens if the device cannot do it.
+void PlatformSetForce(int index, ePlatformForce kind, const sPlatformForce &force);
 
 // PlatformNextEvent calls it when a controller was plugged in or out.
 void PlatformUpdateControllers();

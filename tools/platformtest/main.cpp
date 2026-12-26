@@ -2,7 +2,7 @@
 // started and leaves it there. Exit code 1: something failed.
 //
 // Windows: cmake --build --preset windows-x86 --target platformtest
-// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sockets/Network.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
+// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sockets/Network.cpp src/platform/sdl/{File,Force,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
 #include <float.h>
 #include <math.h>

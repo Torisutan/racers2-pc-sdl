@@ -2,6 +2,7 @@
 #include "PlatformInput.h"
 #include <atomic>
 #include <SDL3/SDL.h>
+#include "Force.h"
 
 struct sKey {
     SDL_Scancode  scancode;
@@ -93,11 +94,13 @@ enum { RIGHT_TRIGGER_NUMBER = 2, LEFT_TRIGGER_NUMBER = 5 };
 struct sSlot {
     SDL_Joystick *joystick;
     SDL_Gamepad  *gamepad;          // 0: SDL does not know the layout
+    cForceDevice  forces;
 };
 static sSlot sSlots[PLATFORM_CONTROLLERS];
 
 static void CloseSlot(sSlot &slot)
 {
+    slot.forces.Close();
     if (slot.gamepad)
         SDL_CloseGamepad(slot.gamepad);
     else if (slot.joystick)
@@ -124,6 +127,8 @@ static void OpenControllers(const SDL_JoystickID *ids, int count, bool gamepads)
                 continue;
             slot.gamepad = gamepads ? SDL_OpenGamepad(ids[i]) : 0;
             slot.joystick = gamepads ? SDL_GetGamepadJoystick(slot.gamepad) : SDL_OpenJoystick(ids[i]);
+            if (slot.joystick)
+                slot.forces.Open(slot.joystick);
             break;
         }
     }
@@ -222,6 +227,7 @@ void PlatformReadController(int index, sPlatformController &controller)
     if (slot.joystick && SDL_JoystickConnected(slot.joystick)) {
         controller.connected = 1;
         controller.canRumble = SDL_GetBooleanProperty(SDL_GetJoystickProperties(slot.joystick), SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, false);
+        controller.hasForces = slot.forces.IsOpen();
         if (slot.gamepad)
             ReadGamepad(slot.gamepad, controller);
         else
@@ -247,6 +253,16 @@ void PlatformRumbleController(int index, float strong, float light)
     SDL_UnlockJoysticks();
 }
 
+void PlatformSetForce(int index, ePlatformForce kind, const sPlatformForce &force)
+{
+    if (index < 0 || index >= PLATFORM_CONTROLLERS)
+        return;
+    SDL_LockJoysticks();
+    if (sSlots[index].joystick && SDL_JoystickConnected(sSlots[index].joystick))
+        sSlots[index].forces.Set(kind, force);
+    SDL_UnlockJoysticks();
+}
+
 int PlatformStartInput()
 {
     if (sStarted)
@@ -258,8 +274,10 @@ int PlatformStartInput()
     sStarted = SDL_AddEventWatch(WatchKeys, 0);
     if (!sStarted)
         SDL_QuitSubSystem(SDL_INIT_EVENTS);
-    else if (SDL_InitSubSystem(SDL_INIT_GAMEPAD))       // the game can be played without
+    else if (SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {     // the game can be played without
+        SDL_InitSubSystem(SDL_INIT_HAPTIC);             // and without forces
         PlatformUpdateControllers();
+    }
     return sStarted;
 }
 
@@ -272,6 +290,8 @@ void PlatformStopInput()
         for (sSlot &slot : sSlots)
             CloseSlot(slot);
         SDL_UnlockJoysticks();
+        if (SDL_WasInit(SDL_INIT_HAPTIC))
+            SDL_QuitSubSystem(SDL_INIT_HAPTIC);
         SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     }
     SDL_RemoveEventWatch(WatchKeys, 0);
