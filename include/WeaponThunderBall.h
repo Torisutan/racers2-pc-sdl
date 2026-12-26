@@ -3,6 +3,7 @@
 
 #ifndef WEAPONTHUNDERBALL_H
 #define WEAPONTHUNDERBALL_H
+#include "MostRacers.h"
 #include "LayoutCheck.h"
 
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem + StopSound (slot 15, vtable +0x3c)
@@ -64,7 +65,7 @@ struct cWeaponThunderBall : cLegoWeapon {
     int           m_stage;         // +0x1b0  0 idle, 2 on fire
     int           m_release;       // +0x1b4  2 while the button is held, 1 let go after a second, 0 let go before [inferred]
     int           m_i1b8;          // +0x1b8  zeroed on activate. TODO
-    int           m_hit[8];        // +0x1bc  per-racer "already shocked this discharge" (gpRaceData order)
+    int           m_hit[MOST_RACERS]; // +0x1bc  per-racer "already shocked this discharge" (gpRaceData order)
     cRenderGroup *m_renderGroup;   // +0x1dc  effect render group (ShutDownObject deletes it)
     cMaterial    *m_materialData;  // +0x1e0  the record behind m_material, looked up by GenerateVertices [inferred]
     int           m_material;      // +0x1e4
@@ -105,6 +106,6 @@ struct cWeaponThunderBall : cLegoWeapon {
     void  RenderDirectly(void *ctx);    // 0x0048fc80 (PS2 0x003026f0)
     void  Render();                     // 0x0048fbf0 (PS2 Render__18cWeaponThunderBallFv 0x302670)
 };
-LR2_CHECK(sizeof(cWeaponThunderBall) == 0x258);
+LR2_CHECK(sizeof(cWeaponThunderBall) == 0x258 + MORE_RACERS * 4);
 
 #endif // WEAPONTHUNDERBALL_H

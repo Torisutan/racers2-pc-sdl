@@ -278,7 +278,7 @@ int cCheckPointSupervisor::VisualisationOn;   // 0x0067a068
 // Use the base class's current slot-6 declaration so the engine dispatches here.
 int cCheckPointSupervisor::UpdateObject(float dt)
 {
-    static int RacePositions[8];              // 0x0067a048  PAL RacePositions$1040
+    static int RacePositions[MOST_RACERS];    // 0x0067a048  PAL RacePositions$1040
     if (m_numCheckPoints == 0)
         return 0;
     if (VisualisationOn)

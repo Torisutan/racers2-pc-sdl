@@ -1,5 +1,6 @@
 #ifndef LR2_BATTLEMANAGER_H
 #define LR2_BATTLEMANAGER_H
+#include "MostRacers.h"
 #include "LayoutCheck.h"
 
 #include "Object.h"   // cObject::RealDtor 0x004a2ed0 (the real base destructor body)
@@ -54,7 +55,7 @@ class cBattleManager : public cObject {
 public:
     int           m_state;        // +0x58  battle phase: 0 after RestartBattle, 8 after EndBattle (HUD/pause read it)
     float         m_stateTime;    // +0x5c  time in the current phase (UpdateObject) [inferred name]
-    sBattleRecord m_records[8];   // +0x60  indexed like gpRaceData->m_racers[8]
+    sBattleRecord m_records[MOST_RACERS]; // +0x60  indexed like gpRaceData->m_racers[8]
     float         m_loserScore;   // +0xc0  score of the next racer to drop out, -1000 upwards [inferred name]
 
     cBattleManager(sInitBattleManager *init);   // 0x00406040 (PS2 0x002da850)
@@ -73,7 +74,7 @@ public:
     cLegoRacer *GetLoser(cLegoRacer *);                                 // LR2.MAP, unused; return type [inferred]
 };
 LR2_CHECK((unsigned)&((cBattleManager *)0)->m_state == 0x58);
-LR2_CHECK(sizeof(cBattleManager) == 0xc4);
+LR2_CHECK(sizeof(cBattleManager) == 0xc4 + MORE_RACERS * (int)sizeof(sBattleRecord));
 
 // The cBattleManager SINGLETON POINTER at 0x00554478. [name repo-local -- LR2.MAP has no .bss row for
 // Battle Control.cpp; the PS2 keeps the manager inside gTheGameManager, the PC hoisted it to a global.]

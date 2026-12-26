@@ -1129,7 +1129,7 @@ void cSecondaryManager::SetRaceData()
                 gpRaceData->m_numRacers = GetNumberOfRacersForANormalRace();
             numHumans = 1;
             if (gpRaceData->m_mode != 2 && CmdLine_HasArg("/racers"))
-                gpRaceData->m_numRacers = std::clamp(CmdLine_GetArgInt("/racers"), 1, (int)(sizeof(gpRaceData->m_racers) / sizeof(gpRaceData->m_racers[0])));
+                gpRaceData->m_numRacers = std::clamp(CmdLine_GetArgInt("/racers"), 1, MOST_RACERS);
             break;
         }
     }
@@ -1332,8 +1332,8 @@ int cSecondaryManager::GetNumberOfRacersForANormalRace()
 // copies the player its +0x18 index (low two bits) names. Branch order is the PS2 twin's.
 void cSecondaryManager::ChooseCars()
 {
-    sCharacterInfo characters[8];
-    int cars[8];
+    sCharacterInfo characters[MOST_RACERS];
+    int cars[MOST_RACERS];
     int aiDressedHumans = ChooseAIPlayers(characters, cars);
     for (int i = 0; i < gpRaceData->m_numRacers; i++) {
         sRacePlayerRecord &player = gpRaceData->m_players[i];

@@ -62,7 +62,7 @@ void cHUD::UpdateMap()
     if (gTheGameManager.m_gameMode != 5) {
         cCheckPointSupervisor *supervisor = gTheGameManager.m_raceMgr->m_checkPoints;
         for (int i = 0; i < gpRaceData->m_numRacers; i++) {
-            cOverlay *overlay = m_overlays[0x12 + i];
+            cOverlay *overlay = m_overlays[GetMapPoint(i)];
             cRacerGhostCar *ghost = gpRaceData->m_racers[i]->m_ghostCar;
             if (ghost != 0 && ghost->m_mode == 2 && ghost->m_state == 0) {
                 overlay->SetVisibility(0);
@@ -92,11 +92,11 @@ void cHUD::UpdateMap()
             sHUDPosition *offset = GetPosition(manager, 0x3a);
             pt.x += offset->x;
             pt.y += offset->y;
-            m_overlays[0x12 + i]->SetPosition(pt);
+            m_overlays[GetMapPoint(i)]->SetPosition(pt);
             if (ownerRacer == (void *)gpRaceData->m_racers[i])
-                m_overlays[0x12 + i]->SetColour(cBGRA(0, 0, 0xff, 0xff));
+                m_overlays[GetMapPoint(i)]->SetColour(cBGRA(0, 0, 0xff, 0xff));
             else
-                m_overlays[0x12 + i]->SetColour(cBGRA(0xff, 0xff, 0xff, 0xff));
+                m_overlays[GetMapPoint(i)]->SetColour(cBGRA(0xff, 0xff, 0xff, 0xff));
         }
     }
 }

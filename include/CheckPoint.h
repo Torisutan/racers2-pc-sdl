@@ -1,6 +1,7 @@
 #ifndef LR2_CHECKPOINT_H
 #define LR2_CHECKPOINT_H
 #include "LayoutCheck.h"
+#include "MostRacers.h"
 
 #include "LegoBricks.h"   // cGeneralStatic spine -- the real base InitialiseObject (0x004a3de0)
 #include "Maths.h"
@@ -84,7 +85,7 @@ struct cCheckPointSupervisor : cObject {
     int   m_lapCheckPoint;                      // +0x134 id of the lap-line checkpoint (CalculateLapLinePos)
     int   m_numObjects;                         // +0x138 registered records
     int   m_numRacers;                          // +0x13c RegisterObject(flag != 0) count
-    cCheckPointObjectInfo m_objects[8];         // +0x140 (stride 0x44)
+    cCheckPointObjectInfo m_objects[MOST_RACERS]; // +0x140 (stride 0x44)
     int   m_numFinished;                        // +0x360 records past their lap limit
     int   _unk364;                              // +0x364
     cCheckPointSupervisor(sInitCheckPointSupervisor &init);   // 0x004bbf60
@@ -122,7 +123,7 @@ struct cCheckPointSupervisor : cObject {
 };
 
 LR2_CHECK((unsigned)&((cCheckPointSupervisor *)0)->m_objects == 0x140);
-LR2_CHECK(sizeof(cCheckPointSupervisor) == 0x368);
+LR2_CHECK(sizeof(cCheckPointSupervisor) == 0x368 + MORE_RACERS * 0x44);
 
 // cCheckPoint -- a cGeneralStatic (0xb4) subclass, size 0x180 (GetObjectSize). [names inferred]
 // Course descriptor and runtime object copy this polygon as one value (PC 0x004bb9f0).

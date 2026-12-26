@@ -152,7 +152,7 @@ void cNetworkControl::UpdateServerList()
 // cNetworkControl::ClearNetPlayerData()  (OG 0x004936d0, 0x6e bytes) — reset all 8 player records.
 void cNetworkControl::ClearNetPlayerData()
 {
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < NET_MOST_PLAYERS; i++) {
         fmemset(&m_players[i], 0, sizeof(sNetPlayer));
         m_players[i].m_id = -1;
         m_players[i].m_finished = 0;
@@ -237,13 +237,13 @@ int cNetworkControl::CanEndRace()
 {
     int finished = 0;
     int i;
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < NET_MOST_PLAYERS; i++) {
         if (m_players[i].m_finished != 0)
             finished++;
     }
     if (finished != m_numPlayers - 1 && m_forceEndRace == 0)
         return 0;
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < NET_MOST_PLAYERS; i++)
         m_players[i].m_finished = 0;
     if (m_netMode == 1)
         m_serverState = 9;      // port: retail never sets it
@@ -361,7 +361,7 @@ void cNetworkControl::ProcessServer(float dt)
                 BeginRace();
             } else
                 ServerStartingRace();
-            for (i = 0; i < 8; i++)
+            for (i = 0; i < NET_MOST_PLAYERS; i++)
                 m_players[i].m_finished = 0;
         }
         break;
@@ -470,7 +470,7 @@ void cNetworkControl::ProcessClient(float dt)
         } else {
             int finished = 0;
             int i;
-            for (i = 0; i < 8; i++) {
+            for (i = 0; i < NET_MOST_PLAYERS; i++) {
                 if (m_players[i].m_finished != 0)
                     finished++;
             }
@@ -480,7 +480,7 @@ void cNetworkControl::ProcessClient(float dt)
                 msg[1] = 0;
                 gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0x13, 0, *m_tracker.GetTracker());
                 m_clientState = 11;
-                for (i = 0; i < 8; i++)
+                for (i = 0; i < NET_MOST_PLAYERS; i++)
                     m_players[i].m_finished = 0;
             }
         }
@@ -548,12 +548,12 @@ void cNetworkControl::MaintainPlayerData(float dt)
     if (m_clientState == 7 || m_serverState == 5 || m_clientState == 8 || m_serverState == 6)
         return;
 
-    int ids[8];
+    int ids[NET_MOST_PLAYERS];
     int i, j;
     gpNetworkManager->GetActiveGameIDs(ids, m_numPlayers);
 
     if (m_clientState >= 4 || m_serverState >= 2) {
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < NET_MOST_PLAYERS; i++) {
             int id = m_players[i].m_id;
             int found = 0;
             if (id >= 0) {
@@ -606,7 +606,7 @@ int cNetworkControl::AddPlayer(int id)
     const int known = FindPlayer(id);
     if (known != -1)
         return known;
-    for (int j = 0; j < 8; j++) {
+    for (int j = 0; j < NET_MOST_PLAYERS; j++) {
         if (m_players[j].m_id == -1) {
             fmemset(&m_players[j], 0, sizeof(sNetPlayer));
             m_players[j].m_id = id;
@@ -631,7 +631,7 @@ void cNetworkControl::ServerStartingPreRace()
         gpNetworkManager->ServerIsReady(0);     // port: nobody can join any more
         HadCompany = m_numPlayers > 1;
         gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < NET_MOST_PLAYERS; i++) {
             m_players[i].m_timerArmed = 1;
             m_players[i].m_timer = 0;
             m_players[i].m_finished = 0;        // port: from here on it means "ready"
@@ -777,7 +777,7 @@ int cNetworkControl::CheckDataIsPresent(float dt)
         const bool canAsk = PlatformMilliseconds() - askedAt >= ASK_AGAIN;
         ret = 1;
         m_timer = g_2_5342b8;   // PS2 literal 2.0f; the PC copies it from its pooled .rdata slot
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < NET_MOST_PLAYERS; i++) {
             int id = m_players[i].m_id;
             if (id != -1 && id != gpNetworkManager->GetLocalPlayerGameID()) {
                 const int missing = ~m_players[i].m_dataFlags & 7;
@@ -858,14 +858,14 @@ int cNetworkControl::CountComputers(int numPlayers) const
         numCars = CmdLine_GetArgInt("/racers");
     else if (m_gameMode != 3 && CmdLine_HasArg("/cars"))
         numCars = gTheGameManager.m_secondaryMgr->GetNumberOfRacersForANormalRace();
-    if (numCars > (int)std::size(gpRaceData->m_players))
-        numCars = (int)std::size(gpRaceData->m_players);
+    if (numCars > MOST_RACERS)
+        numCars = MOST_RACERS;
     return numCars > numPlayers ? numCars - numPlayers : 0;
 }
 
 void cNetworkControl::ServerStartingRace()
 {
-    int ids[8];
+    int ids[NET_MOST_PLAYERS];
     int numPlayers;
     gpNetworkManager->GetActiveGameIDs(ids, numPlayers);
 

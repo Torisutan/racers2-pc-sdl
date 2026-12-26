@@ -117,7 +117,7 @@ void cGameManager::InitialiseRaceData()
     m_raceData.m_numRacers = 1;
     m_raceData.m_difficulty = 1.0f;
     m_raceData.m_catchUp = 0;
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < MOST_RACERS; i++)
         m_raceData.m_racers[i] = 0;
     m_raceData.m_terrain = 0;
     m_raceData.m_viewportLayout = 0;
@@ -145,7 +145,7 @@ void cGameManager::InitialiseInitRaceData()
     int i = 0;
     Vector startOffset(0.0f, 0.1f, -0.4f);
 
-    for (; i < 8; i++) {
+    for (; i < MOST_RACERS; i++) {
         sRacePlayerRecord &r = gpRaceData->m_players[i];
         r.m_playerIndex = i;
         r.m_unk04 = -1;

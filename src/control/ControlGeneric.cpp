@@ -101,7 +101,7 @@ cController *cControlInterface::GetController(void *owner, int mode, int createF
     if (createFlag == 0) {
         return 0;
     }
-    if (i >= 0xc) {
+    if (i >= CONTROLLERS) {
         return controllers[0];
     }
     cController *nc = new cController(deviceId);

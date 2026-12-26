@@ -1,6 +1,7 @@
 #ifndef LR2_RACEDATA_H
 #define LR2_RACEDATA_H
 #include "LayoutCheck.h"
+#include "MostRacers.h"
 
 // sRaceData -- the race/session block `gpRaceData` points at. CANONICAL HOME (03.12.2026 foundation pass).
 //
@@ -99,9 +100,9 @@ struct sRaceData {
     float             m_difficulty;      // +0x0020  P: Init 1.0f; C: SetStoryRaceDifficulty, AI
     int               m_catchUp;         // +0x0024  P: Init 0; SetRaceData <- gpGameData+0xa4 except modes 3/4/5/7;
                                          //          C: cRaceManager::AdjustDynamicCatchup returns early when 0
-    cLegoRacer       *m_racers[8];       // +0x0028  P: Init zeroes 8; C: the spawned racers (0 = foyer racer)
+    cLegoRacer       *m_racers[MOST_RACERS]; // +0x0028  P: Init zeroes 8; C: the spawned racers (0 = foyer racer)
     cObject          *m_terrain;         // +0x0048  P: Init 0; C: cLegoTerrain Initialise/ShutDownObject set/clear
-    sRacePlayerRecord m_players[8];      // +0x004c
+    sRacePlayerRecord m_players[MOST_RACERS]; // +0x004c
     int               m_numLeagueRaces;  // +0x1a6c  P: Init 0; C: LeagueTracks / NetworkControl table length
     int               m_leagueRace;      // +0x1a70  P: Init 0; SetRaceData mode 2 laps = m_leagueLaps[this];
                                          //          C: Secondaries InformRaceHasFinished advances it
@@ -110,9 +111,9 @@ struct sRaceData {
     int               m_leagueTrack[10]; // +0x1aa0  C: per-entry track id, 1-based
     int               m_leagueLaps[10];  // +0x1ac8  P: SetRaceData mode 2 lap count
 };
-LR2_CHECK(sizeof(sRaceData) == 0x1af0);
-LR2_CHECK((unsigned)&((sRaceData *)0)->m_players == 0x4c);
-LR2_CHECK((unsigned)&((sRaceData *)0)->m_numLeagueRaces == 0x1a6c);
+LR2_CHECK(sizeof(sRaceData) == 0x1af0 + MORE_RACERS * (4 + 0x344));
+LR2_CHECK((unsigned)&((sRaceData *)0)->m_players == 0x4c + MORE_RACERS * 4);
+LR2_CHECK((unsigned)&((sRaceData *)0)->m_numLeagueRaces == 0x1a6c + MORE_RACERS * (4 + 0x344));
 LR2_CHECK((unsigned)&((sRacePlayerRecord *)0)->m_wheelData == 0x320);
 
 // The attested pointer. ONE declaration tree-wide (per-TU `extern char *gpRaceData` redeclarations retired).

@@ -103,7 +103,7 @@ cHUD::cHUD(sInitHUD *init)
 {
     for (int i = 0; i < 17; ++i)
         m_texts[i] = 0;
-    for (int j = 0; j < 59; ++j)
+    for (int j = 0; j < OVERLAYS; ++j)
         m_overlays[j] = 0;
 }
 
@@ -282,17 +282,17 @@ void cHUD::InitialiseObject()
         props.colour = cBGRA(255, 255, 255, 0);
         props.angle = 0.0f;
         props.flags = 1;
-        for (int i = 0; i < 8; i++) {
-            m_overlays[18 + i] = gOverlayManager.GetOverlay(props);
-            m_overlays[18 + i]->SetVisibility(0);
-            m_overlays[18 + i]->SetLayer(3);
+        for (int i = 0; i < MOST_RACERS; i++) {
+            m_overlays[GetMapPoint(i)] = gOverlayManager.GetOverlay(props);
+            m_overlays[GetMapPoint(i)]->SetVisibility(0);
+            m_overlays[GetMapPoint(i)]->SetLayer(3);
         }
         props.i44 = 7;
         props.flags = 1;
-        for (int i = 0; i < 8; i++) {
-            m_overlays[26 + i] = gOverlayManager.GetOverlay(props);
-            m_overlays[26 + i]->SetVisibility(0);
-            m_overlays[26 + i]->SetLayer(2);
+        for (int i = 0; i < MOST_RACERS; i++) {
+            m_overlays[GetCarSign(i)] = gOverlayManager.GetOverlay(props);
+            m_overlays[GetCarSign(i)]->SetVisibility(0);
+            m_overlays[GetCarSign(i)]->SetLayer(2);
         }
     }
 
@@ -442,7 +442,7 @@ void cHUD::ClearHUD()
             text->SetText(-1, 0, 0.0f);
     }
 
-    for (int j = 0; j < 59; j++)
+    for (int j = 0; j < OVERLAYS; j++)
         if (m_overlays[j] != 0)
             m_overlays[j]->SetVisibility(0);
 
@@ -459,7 +459,7 @@ void cHUD::ClearHUD()
 // The loop shape is copied from the byte-matched ClearHUD rather than re-derived.
 void cHUD::SetOverlayCameraType(int type)
 {
-    for (int i = 0; i < 59; i++)
+    for (int i = 0; i < OVERLAYS; i++)
         if (m_overlays[i] != 0)
             m_overlays[i]->props.cameraType = type;
 
@@ -524,7 +524,7 @@ void cHUD::ShutDownObject()
         ss->SfxRemoveSound(m_sound);
         m_sound = 0;
     }
-    for (int i = 58; i >= 0; i--)
+    for (int i = OVERLAYS - 1; i >= 0; i--)
         if (m_overlays[i] != 0) { m_overlays[i]->Free(); m_overlays[i] = 0; }
     for (cTextString *&text : s_moreTimes) {
         if (text != 0)
@@ -1907,7 +1907,7 @@ void cHUD::UpdateStealWeaponIcons()
         cLegoRacer *racer = gpRaceData->m_racers[i];
         if (racer != ownerRacer) {
             int visible = 0;
-            cOverlay *overlay = m_overlays[26 + i];
+            cOverlay *overlay = m_overlays[GetCarSign(i)];
             if (!hide) {
                 cLegoWeapon *weapon = weapons->DoesRacerHaveAWeapon(racer);
                 if (weapon != 0 && weapon->state == 3) {
@@ -1942,11 +1942,11 @@ void cHUD::UpdateStealWeaponIcons()
 // at 0.26 (game data\HUD\Positions).
 void cHUD::SetScreenHolds()
 {
-    for (int i = 0; i < 59; i++) {
+    for (int i = 0; i < OVERLAYS; i++) {
         eScreenHold hold = SCREEN_HOLD_RIGHT;           // speed, place, map
         if (i <= 9 || i == 14 || i == 15)
             hold = SCREEN_HOLD_LEFT;                    // upgrades, rage, golden bricks, weapon
-        else if (i == 16 || (i >= 26 && i <= 33))
+        else if (i == 16 || IsCarSign(i))
             hold = SCREEN_HOLD_OWN_MIDDLE;              // the signs over other racers
         else if (i >= 35 && i <= 40)
             hold = SCREEN_HOLD_LEFT;                    // bonus game: score, collected things
@@ -2131,7 +2131,7 @@ void cHUD::SetUpHUD()
             m_overlays[17]->SetVisibility(1);
             UpdateMap();
             for (int i = 0; i < gpRaceData->m_numRacers; i++)
-                m_overlays[18 + i]->SetAlpha(0);
+                m_overlays[GetMapPoint(i)]->SetAlpha(0);
 
             if (gpRaceData->m_gameMode != 5) {
                 m_overlays[14]->SetVisibility(1);
@@ -2147,8 +2147,8 @@ void cHUD::SetUpHUD()
             m_overlays[17]->SetVisibility(1);
             UpdateMap();
             for (int i = 0; i < gpRaceData->m_numRacers; i++) {
-                m_overlays[18 + i]->SetVisibility(1);
-                m_overlays[18 + i]->SetAlpha(0);
+                m_overlays[GetMapPoint(i)]->SetVisibility(1);
+                m_overlays[GetMapPoint(i)]->SetAlpha(0);
             }
 
             m_overlays[14]->SetVisibility(1);
@@ -2226,7 +2226,7 @@ int cHUD::UpdateObject(float dt)
             if (m_texts[i] != 0)
                 m_texts[i]->SetAlpha((unsigned char)FloatToInt(dt * 255.0f));
         }
-        for (i = 0; i < 59; i++) {
+        for (i = 0; i < OVERLAYS; i++) {
             if (m_overlays[i] != 0) {
                 if (i != 34)
                     m_overlays[i]->SetAlpha((unsigned char)FloatToInt(dt * 255.0f));

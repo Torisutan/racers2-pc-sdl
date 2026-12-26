@@ -929,8 +929,9 @@ static void TestNetValues()
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; }) && Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; start.m_numPlayers = 7; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_catchUp = 2; }) && !Start([](sPacket_RaceStarting &start) { start.m_laps = 0; }));
 
-    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numComputers = 1; }) && !Start([](sPacket_RaceStarting &start) { start.m_numComputers = -1; }));
-    CHECK(Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 2; start.m_numComputers = 6; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numComputers = MOST_RACERS - start.m_numPlayers + 1; })
+          && !Start([](sPacket_RaceStarting &start) { start.m_numComputers = -1; }));
+    CHECK(Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 2; start.m_numComputers = MOST_RACERS - 2; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 2; start.m_numComputers = 6; start.m_gameMode = 3; }));
 
     const std::unique_ptr<sUniqueBlockData[]> blocks(new sUniqueBlockData[40]);
@@ -1368,7 +1369,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
         CmdLine_Set(1, arguments);
         return count;
     };
-    CHECK(Computers("6", 0) == 2 && Computers("8", 2) == 4 && Computers("99", 0) == 4 && Computers("3", 0) == 0 && Computers("0", 0) == 0);
+    CHECK(Computers("6", 0) == 2 && Computers("8", 2) == 4 && Computers("99", 0) == MOST_RACERS - 4 && Computers("3", 0) == 0 && Computers("0", 0) == 0);
     CHECK(Computers("8", 3) == 0 && host.control.CountComputers(4) == 0);
     late.Use();
     late.control.m_clientState = 6;
@@ -1381,7 +1382,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
         CHECK(racer.m_unk04 == (i < 4 ? start.m_ids[i] : -1) && racer.m_racerKind == 1);
         CHECK(racer.m_control == (i >= 4 ? 2 : i == own ? 1 : 3));
     }
-    start.m_numComputers = 5;
+    start.m_numComputers = MOST_RACERS - 3;
     CHECK(!control.ReceiveStart(&start));
 
     // Nobody new finds the game any more.

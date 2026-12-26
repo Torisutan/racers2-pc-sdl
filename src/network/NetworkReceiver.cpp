@@ -373,7 +373,7 @@ void cNetworkControl::BeginRace()
 
 int cNetworkControl::CountReady()
 {
-    int ids[8], ready = 0;
+    int ids[NET_MOST_PLAYERS], ready = 0;
     gpNetworkManager->GetActiveGameIDs(ids, m_numPlayers);
     for (int i = 0; i < m_numPlayers; i++) {
         const int idx = FindPlayer(ids[i]);
@@ -385,7 +385,7 @@ int cNetworkControl::CountReady()
 
 bool cNetworkControl::IsHostHere() const
 {
-    int ids[8], count;
+    int ids[NET_MOST_PLAYERS], count;
     gpNetworkManager->GetActiveGameIDs(ids, count);
     for (int i = 0; i < count; i++) {
         if (ids[i] == gpNetworkManager->GetHostPlayerGameID())
@@ -418,7 +418,7 @@ bool cNetworkControl::IsRaceOver() const
 
 int cNetworkControl::FindPresentRacers() const
 {
-    int ids[8], count, present = 0;
+    int ids[NET_MOST_PLAYERS], count, present = 0;
     gpNetworkManager->GetActiveGameIDs(ids, count);
     for (int racer = 0; racer < gpRaceData->m_numRacers; racer++) {
         for (int i = 0; i < count; i++) {
