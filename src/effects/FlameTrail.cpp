@@ -5,6 +5,8 @@
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include <math.h>
 #include "FlameTrail.h"
+#include "GameLoopTimeController.h"
+#include "SubFrame.h"
 #include "MathsConstants.h"
 
 // The constants of the effect, in the order of LR2.MAP (all unused there: the PS2 linker dropped them) and of the image.
@@ -73,6 +75,8 @@ void cEffectFlameTrails::Reset()
     field4438 = 0x80000;
     field4434 = i;
     field443c = 0;
+    for (sFlameTrailEnd &end : m_ends)      // port
+        end.m_phys = 0;
 }
 
 // cEffectFlameTrails::Update()  (OG 0x00476090, 0x144; PS2 Update__18cEffectFlameTrailsFv 0x35a3d0) -- step the
@@ -132,6 +136,65 @@ int cEffectFlameTrails::Update()
 #define MIN(a, b)   (((a) < (b)) ? (a) : (b))
 #define MAX(a, b)   (((a) > (b)) ? (a) : (b))
 
+// port
+void cEffectFlameTrails::StoreEnd(const cAtomPhysics *phys, const Vector &position)
+{
+    const unsigned int step = cGameLoopTimeController::GetLoopTimeController().m_f4;
+    sFlameTrailEnd *end = 0;
+    for (sFlameTrailEnd &e : m_ends) {
+        if (e.m_phys == phys) {
+            end = &e;
+            break;
+        }
+        if (e.m_phys == 0 || e.m_step + 1 < step)       // free, or its trail has ended
+            end = &e;
+    }
+    if (end == 0)
+        return;                     // such a trail is drawn as in retail
+    if (end->m_phys != phys || end->m_step + 1 < step)
+        end->m_before = position;
+    else if (end->m_step != step)
+        end->m_before = end->m_now;
+    end->m_phys = phys;
+    end->m_now = position;
+    end->m_step = step;
+}
+
+// Moves `end`, the last point of the trail, back to where the picture is, if this trail is the one still growing. Returns by how much the
+// row of trails that `trail` is a part of gets shorter.
+float cEffectFlameTrails::GetSubFrameEnd(const sFlameTrail &trail, sFlameTrailPoint &end) const
+{
+    const sFlameTrail *last = &trail;
+    while (last->m_next != 0)
+        last = last->m_next;
+    if (gSubFrame == 0.0f || last->m_count < 2)
+        return 0.0f;
+    const sFlameTrailPoint &point = last->m_points[last->m_count - 1];
+    for (const sFlameTrailEnd &e : m_ends) {
+        if (e.m_phys != last->m_phys || e.m_step + 1 != cGameLoopTimeController::GetLoopTimeController().m_f4)
+            continue;
+        Vector gap = e.m_now;
+        gap -= point.m_position;
+        if (last->m_state != 1 || gap.GetLengthSquared() > 0.0001f)
+            return 0.0f;                    // nothing was added with this step
+        Vector back = e.m_before;
+        back -= e.m_now;
+        const float distance = back.GetLength();
+        if (distance < 0.001f)
+            return 0.0f;
+        float shorter = distance * gSubFrame;
+        if (shorter > point.m_length)       // very fast cars lay several points at once
+            shorter = point.m_length;
+        if (last == &trail) {
+            back *= shorter / distance;
+            end.m_position += back;
+            end.m_length -= shorter;
+        }
+        return shorter;
+    }
+    return 0.0f;
+}
+
 // cEffectFlameTrails::RenderDirectly(void*)  (OG 0x00476220, 0x491; PS2 RenderDirectly__18cEffectFlameTrailsFPv
 // 0x0035a650) -- draw every live trail as a triangle strip of three vertices per point.
 //
@@ -180,18 +243,21 @@ void cEffectFlameTrails::RenderDirectly(void *)
         if (trail->m_count >= 2 && vb->Open(0, trail->m_count * 3, 1, 1) == 1) {
             uvTop.u = uvBottom.u = trail->f208;
             float runIn = trail->f20c;
-            float runOut = trail->f210;
+            // port: the last point between two steps; the fire dies down towards the end of the whole row of trails
+            sFlameTrailPoint end = trail->m_points[trail->m_count - 1];
+            const float shorter = GetSubFrameEnd(*trail, end);
+            float runOut = trail->f210 - sFlameTrail::IntensityScalar2 * shorter;
             float scale = m_MaxSectionHeight * trail->m_mode;
             vb->SetVertex(0);
 
-            sFlameTrailPoint *pt = trail->m_points;
+            const sFlameTrailPoint *pt = trail->m_points;
             for (int j = trail->m_count - 1; j >= 0; j--) {
                 float fade = (pt->m_width < m_TerminalFade) ? (1.0f / m_TerminalFade) * pt->m_width : 1.0f;
                 fade *= MIN(MIN(runIn, runOut), 1.0f);
                 float height = scale * MIN(MIN(runIn, MAX(runOut, 0.5f)), 1.0f);
                 cBGRA colour(0xffffffff);
                 colour *= fade;
-                Vector &pos = pt->m_position;
+                const Vector &pos = pt->m_position;
                 Vector side = pt->m_side;
 
                 vb->SetVector(pos);
@@ -214,10 +280,10 @@ void cEffectFlameTrails::RenderDirectly(void *)
                 vb->SetTextureCoord(0, uvBottom);
                 vb->SetNextVertex();
 
-                pt++;
-                uvTop.u += sFlameTrail::TextureScalar * pt->m_length;
-                uvBottom.u = uvTop.u;
-                if (j > 0) {
+                if (j > 0) {                // port: retail also adds the length behind the last point, and does not use it
+                    pt = j == 1 ? &end : pt + 1;
+                    uvTop.u += sFlameTrail::TextureScalar * pt->m_length;
+                    uvBottom.u = uvTop.u;
                     runIn += sFlameTrail::IntensityScalar1 * pt->m_length;
                     runOut -= sFlameTrail::IntensityScalar2 * pt->m_length;
                 }
@@ -261,6 +327,7 @@ void cEffectFlameTrails::RenderDirectly(void *)
 void cEffectFlameTrails::DropTrail(Vector &pos, Vector &dir, cAtomPhysics *phys, int half)
 {
     field443c = 1;
+    StoreEnd(phys, pos);            // port
     sFlameTrail *tr = trails;
     int n = field4;
     for (int i = 0; i < n; i++, tr++) {

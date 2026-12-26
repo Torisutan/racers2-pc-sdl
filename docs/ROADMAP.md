@@ -219,8 +219,9 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   Measured in four games. The head is an object of its own and was even already, so it moved against the body before
 - [x] Pictures that move over a surface: waterfalls (measured in four games) and the turning shine of shields, crystals and portals (measured by
   calling them directly, as none of the games showed one). The tracks of cars are a row of whole pictures, there is nothing in between
-- [ ] The ends of the flame trail and of the skid marks are laid with each step, so they lie ahead of the car that is drawn, like the slizer's
-  trail did
+- [x] The ends of the flame trail and of the skid marks (also ice cracks and the corkscrew's furrow) follow the car that is drawn. Before, they
+  trembled against the wheel by up to one step; now they keep the same distance as in retail (one step behind the wheel). Measured in two games
+  with the flames, and in two with the skid marks, switched on for all cars
 - [ ] Smooth the moving parts of the display and the menus, and the drops that run down the screen when it rains
 - [ ] A setting for the frame rate and for waiting for the screen
 

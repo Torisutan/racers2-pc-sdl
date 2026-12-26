@@ -58,6 +58,19 @@ struct cWheelTrack {
 LR2_CHECK(sizeof(cWheelTrack) == 0x50);
 
 #include "EffectRenderer.h"   // cEffectRenderer (converted 08.12.2026 from a flat view)
+// port: the newest piece of a track, whose end is moved for a picture between two steps.
+struct sTrackEnd {
+    sSkidQuad    m_quad;        // as the last step has laid it; m_index -1 = none
+    Vector       m_before[2];   // its end one step ago
+    float        m_vBefore;     // texture V there
+    unsigned int m_step;        // when it was laid
+    float        m_back;        // how far back the end is in the vertex buffer (0 = as laid, 1 = one step ago)
+
+    sTrackEnd();
+    void Store(const sSkidQuad &quad);
+    void Move(cRenderGroup *group, float back);
+};
+
 struct cEffectSkidmarks : cEffectRenderer {
     // CORRECTED 2026-07-29: +0x04 is the QUAD BUFFER POINTER, not a count — StartSkidmark walks it as
     // `*(this+4) + i*0x50` and the old comment ("0 until Initialise allocates") was already describing a
@@ -75,6 +88,8 @@ struct cEffectSkidmarks : cEffectRenderer {
     int          m_texture2;  // +0x28  second texture (cork-furrow only; RenderDirectly's 2nd pass)
     int          type;        // +0x2c  eTrailType (0 skid, 1 cork-furrow, 2 ice-cracks)
     int          frame;       // +0x30  per-tick counter
+
+    sTrackEnd   *m_ends;      // port: one for each of m_tracks
 
     int          GetRealNumQuads() const;      // 0x0047a810 (LR2.MAP, unused) quads written so far, at most m_ringQuads
     int          StartSkidmark(float t, const Vector &a, const Vector &b, const cBGRA &c);  // 0x0047a780
