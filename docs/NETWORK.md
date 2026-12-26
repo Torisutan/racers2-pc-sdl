@@ -57,6 +57,9 @@ Every player has one connection, to the host. The host passes on what the player
 
 - **Search** (kind 2): only the header with a random number, once a second to everyone in the local networks and to the
   own computer, ports 2302 to 2305. A host takes the first of these that is free.
+- **At an address**: with `/address NAME` or `/address NAME:PORT` the search goes only to this computer, without a port to 2302 to 2305. NAME is a name or an
+  IPv4 address. It does not have to be in the local network, but its firewall or router has to let the packets through. The name is looked up once, when
+  the search begins.
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
   players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
   A host that takes nobody at the moment does not answer.

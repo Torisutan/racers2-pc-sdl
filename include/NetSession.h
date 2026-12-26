@@ -46,7 +46,7 @@ struct sNetPlayerNumber {
 
 struct cNetSessionUser {
     virtual void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) = 0;
-    virtual void SendPacketToEveryone(const unsigned char *packet, int size) = 0;      // in the local networks
+    virtual void SendPacketToEveryone(const unsigned char *packet, int size) = 0;      // who may have a game: in the local networks, or wherever else the user knows of one
     virtual unsigned int GetRandom() = 0;
     // These may call Send, but nothing else.
     virtual void PlayerCame(int player) = 0;

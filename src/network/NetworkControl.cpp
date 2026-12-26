@@ -62,6 +62,9 @@ void cNetworkControl::InitialiseObject()
     cObject::InitialiseObject();
     // Port: retail never does this, so its network game cannot be reached. No socket is opened before a game is looked for or opened.
     gpNetworkManager->Initialise(MessageHandlerPassthrough, REACH_NETWORK, GetRaceDataSum);
+    char address[256];
+    if (CmdLine_GetArgValue("/address", address, sizeof(address)))
+        gpNetworkManager->SearchOnlyAt(address);
     m_initialised = 7;
 }
 

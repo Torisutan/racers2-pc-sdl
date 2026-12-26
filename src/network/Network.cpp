@@ -3,9 +3,11 @@
 #include "NetworkManager.h"
 #include <deque>
 #include <vector>
+#include <stdio.h>
 #include <string.h>
 #include "ControlGeneric.h"
 #include "ControlInterface.h"
+#include "DebugHandling.h"
 #include "NetMessages.h"
 #include "NetSession.h"
 #include "PS2Network.h"
@@ -61,6 +63,23 @@ struct cNetworkTransport final : private cNetSessionUser {
         waiting.clear();
         PlatformCloseSocket(m_socket);
         m_socket = 0;
+    }
+
+    void SearchOnlyAt(const char *name)
+    {
+        session.StopSearch();
+        snprintf(m_onlyAt, sizeof(m_onlyAt), "%s", name);
+        m_isPlaceKnown = false;
+    }
+
+    // The network may take seconds to find a name, so not each time that a search is sent.
+    void FindPlaceToAsk()
+    {
+        if (m_onlyAt[0] == 0 || m_isPlaceKnown)
+            return;
+        m_isPlaceKnown = PlatformFindAddress(m_onlyAt, 0, m_place) != 0;
+        if (!m_isPlaceKnown)
+            MyPrintf("Network: %.200s cannot be found\n", m_onlyAt);
     }
 
     void Receive()
@@ -123,8 +142,15 @@ private:
     void SendPacketToEveryone(const unsigned char *packet, int size) override
     {
         unsigned int hosts[MOST_NETWORKS + 1];
-        int count = m_reach == REACH_NETWORK ? PlatformBroadcastHosts(hosts, MOST_NETWORKS) : 0;
-        hosts[count++] = THIS_COMPUTER;     // another copy of the game, also without any network
+        int count = 0;
+        if (m_onlyAt[0] == 0) {
+            count = m_reach == REACH_NETWORK ? PlatformBroadcastHosts(hosts, MOST_NETWORKS) : 0;
+            hosts[count++] = THIS_COMPUTER;     // another copy of the game, also without any network
+        } else if (m_isPlaceKnown && m_place.port != 0) {
+            SendPacket(m_place, packet, size);
+        } else if (m_isPlaceKnown) {
+            hosts[count++] = m_place.host;
+        }
         for (int i = 0; i < count; i++) {
             for (int j = 0; j < PORTS; j++)
                 SendPacket({ hosts[i], (unsigned short)(FIRST_PORT + j) }, packet, size);
@@ -148,6 +174,9 @@ private:
     unsigned int   (*m_findDataSum)();      // until it has been called
     ePlatformReach   m_reach;
     cPlatformSocket *m_socket;
+    char             m_onlyAt[256] = {};    // empty: everyone in the local networks
+    bool             m_isPlaceKnown = false;
+    sPlatformAddress m_place = {};          // of m_onlyAt; port 0 = the usual ones
 };
 
 static const unsigned int NO_FRAME = 0xffffffffu;
@@ -200,12 +229,20 @@ void cNetworkManager::Shutdown()
 
 eNetEnd cNetworkManager::GetEnd() const { return m_transport != nullptr ? m_transport->session.GetEnd() : NET_END_NONE; }
 
+void cNetworkManager::SearchOnlyAt(const char *name)
+{
+    if (m_transport != nullptr)
+        m_transport->SearchOnlyAt(name);
+}
+
 int cNetworkManager::EnumerateSessions()
 {
     if (m_transport == nullptr || !m_transport->Open(false))
         return 0;
-    if (!m_transport->session.IsSearching())        // retail begins again every 5 seconds, with an empty list
+    if (!m_transport->session.IsSearching()) {      // retail begins again every 5 seconds, with an empty list
+        m_transport->FindPlaceToAsk();
         m_transport->session.StartSearch(PlatformMilliseconds());
+    }
     return 1;
 }
 
