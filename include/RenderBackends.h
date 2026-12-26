@@ -6,12 +6,12 @@
 struct cRenderer;
 
 cRenderer *GetNoRenderer();         // draws nothing and opens no window (NoRenderer.cpp)
-cRenderer *GetOpenGLRenderer();     // OpenGL 3.3, not finished (OpenGLRenderer.cpp)
+cRenderer *GetOpenGLRenderer();     // OpenGL 3.3 (OpenGLRenderer.cpp)
 #ifdef LR2_DIRECTX
 cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
 #endif
 
-// Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list that draws. 0 = there is none.
+// Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list. 0 = there is none with that name.
 int SelectRenderer();
 
 // For the renderers: opens the game's window as the command line wants it ("/windowx", "/windowy", "/background"). 0 = failed.

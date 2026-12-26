@@ -12,7 +12,7 @@ You need your own copy of the game. This repository contains no game data and no
 
 ## Building
 
-The playable version is for 32-bit Windows. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
+For 32-bit Windows, with DirectX 8 or OpenGL. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
 the DirectX 8 SDK (until the renderer and the network code are replaced). In a Developer PowerShell for VS:
 
 ```
@@ -21,14 +21,15 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game builds and runs the demo races with the same results, but has no picture yet. Needed: a C++17 compiler, CMake, Ninja and SDL3.
+On 64-bit Linux the game draws with OpenGL 3.3. Needed: a C++17 compiler, CMake, Ninja and SDL3. For 64-bit Windows the preset is `windows-x64`.
 
 ```
 cmake --preset linux-x64
 cmake --build --preset linux-x64
 ```
 
-Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window.
+Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. It draws with DirectX 8 on 32-bit Windows, there also with OpenGL
+(`/renderer opengl`), and with OpenGL everywhere else.
 
 Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2\settings.ini`. All of them, with their defaults:
 
@@ -52,12 +53,11 @@ Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERG
 
 Early. There are no releases yet.
 
-- Demo races run on 32-bit Windows, still with the original's DirectX 8 renderer. Driving oneself, the builders and
-  saving have not been tested yet.
-- Movies are skipped (the original played them with DirectShow).
+- The whole game runs on 32-bit Windows, 64-bit Windows and Linux. Tested by programs and pictures more than by playing: demo races, a race driven
+  by a script, the menus, both builders and the movies. Saving, bonus games and two players have hardly been tested.
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
-- 64-bit and Linux: the game logic is done. Input, sound and music work there as well. In progress: an OpenGL 3.3 renderer, which only shows the movies so far (`/renderer opengl`). After that new network code. Other
+- The OpenGL 3.3 renderer looks the same as the one with DirectX 8. New network code is missing outside 32-bit Windows. Other
   systems (macOS, aarch64, Wii, PSP) come last. Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -77,6 +77,6 @@ One branch for each feature, finished there, then a pull request into `main`: [C
 - Whole races: `tools/run.ps1` with `-Steps 300,1000 -GameArgs /windowed,/demo,0,/seed,5,/fast,10,/statehash,a.txt` runs a demo race in
   the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step
 - A race with a human driver: `racers2 /renderer none /demo 0 /drive /racers 6 /seed 5 /fast 10 /keys tools/racekeys.txt /statehash a.txt /steps 1000`
-- Through the menus into both builders: `racers2 /nomovies /fast 5 /menukeys tools/menukeys.txt /shown 270,480,570` saves three pictures; close the window afterwards
   presses the keys in the file at the given steps
+- Through the menus into both builders: `racers2 /nomovies /fast 5 /menukeys tools/menukeys.txt /shown 270,480,570` saves three pictures; close the window afterwards
 - The sound of a race: `/soundfile a.wav` added to such a line writes it into a file, the same on every system

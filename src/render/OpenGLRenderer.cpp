@@ -1,5 +1,4 @@
-// OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"). Port only. So far it shows the movies, overlays (text,
-// menus, loading screens), single polygons, models, the terrain, particles and shadows (docs/ROADMAP.md, step 8).
+// OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"; the default where there is no DirectX 8). Port only.
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.

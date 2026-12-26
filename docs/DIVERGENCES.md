@@ -35,7 +35,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Sky | Coarse with 2 GB of memory or more | Always sharp | no |
 | "Screen resolution" with OpenGL | The screen changes its mode; its 16 and 32-bit modes are offered | The screen keeps its mode and the picture is enlarged to it. Always 640 x 480, and 800 x 600, 1024 x 768, 1280 x 1024 and 1600 x 1200 if the screen is that large, all with 32 bits | no |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
-| Picture with OpenGL | - | Not finished: films, text, menus, loading screens, models, terrain, sky, particles and shadows. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
+| Picture with OpenGL | - | The default where there is no DirectX 8. It is sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars. The window can be made larger or smaller | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
@@ -76,7 +76,7 @@ the terrain's grids (0x004c95b0).
 
 ## Added
 
-Command line: `/renderer NAME` (`directx8`, `opengl`, not finished, or `none`, which draws nothing and opens no window), `/checkopengl` (prints the errors OpenGL reports), `/halfpixel` (OpenGL draws half a pixel off like DirectX, to compare pictures), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
+Command line: `/renderer NAME` (`directx8`, `opengl`, or `none`, which draws nothing and opens no window), `/checkopengl` (prints the errors OpenGL reports), `/halfpixel` (OpenGL draws half a pixel off like DirectX, to compare pictures), `/background` (the window opens behind the others and does not take the focus), `/demo N` (starts demo race N at once), `/multi` (allows a second copy), `/nomovies` (skips the movies), `/moviepicture N` (saves picture N of each movie as `movie_1.bmp` and so on), `/seed N` (the same random numbers
 on every track, for the race and the decoration; changes the race on purpose), `/fast N` (N physics steps for each picture without waiting
 for the clock, and with OpenGL not for the screen either, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
