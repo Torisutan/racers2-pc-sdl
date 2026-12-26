@@ -149,6 +149,10 @@ static void Count() { calls++; }
 static void TestTime()
 {
     unsigned long long ticks = PlatformTicks();
+    PlatformSleepUntil(ticks);                  // is over already
+    const unsigned long long later = ticks + PlatformTicksPerSecond() / 50;
+    PlatformSleepUntil(later);
+    CHECK(PlatformTicks() >= later);
     unsigned int start = PlatformMilliseconds();
     cPlatformTimer *timer = PlatformStartTimer(Count, 10);
     CHECK(timer != 0);

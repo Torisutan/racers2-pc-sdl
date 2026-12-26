@@ -8,6 +8,7 @@ unsigned long long PlatformTicks();
 unsigned long long PlatformTicksPerSecond();
 unsigned int       PlatformMilliseconds();      // the same clock; starts again at 0 after 49 days
 void               PlatformSleep(unsigned int milliseconds);
+void               PlatformSleepUntil(unsigned long long ticks);     // to a fraction of a millisecond, never too short
 
 // Calls `callback` every `milliseconds` on a thread of its own, the first time after one period. Calls that are missed
 // are left out. 0 if it cannot be started.

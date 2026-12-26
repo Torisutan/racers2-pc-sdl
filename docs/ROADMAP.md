@@ -10,7 +10,7 @@
 | 6. Input | done (see below) |
 | 7. Sound and video | done (see below) |
 | 8. OpenGL 3.3 renderer, shaders that also run on OpenGL ES 3 | done but for a race on the Raspberry Pi (see below) |
-| 9. Better picture: widescreen, high frame rates | in progress (see below) |
+| 9. Better picture: widescreen, high frame rates | done (see below) |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options | |
 | 12. Vulkan | |
@@ -225,7 +225,8 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] Display, menus, fades and the drops on the screen move evenly: all are overlays and texts, so `cOverlayManager` keeps them as they were one
   step ago and draws them in between. What gets another texture or text, or appears anew, is shown at once, and so is the pointer of the mouse,
   which must not lag. The flare of the sun is placed for each picture by itself. Measured in seven games with a driver and in the menus
-- [ ] A setting for the frame rate and for waiting for the screen
+- [x] Settings for both in `settings.ini`: `VSync` was there already, `FrameRate` is new (also `/framerate N`), a limit for screens without VSync or to
+  save power
 
 ## Bug fixes and options (step 11)
 
