@@ -410,8 +410,11 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [x] One constant instead of the 8 in all of these lists (`include/MostRacers.h`), with the value 8. A copy with room for 16 calculates every race with up to 8 the
     same: all 20 tracks, battles, demo races, bonus game, time trial, two players on one screen. Found with it: the list of controllers has room for 12, one for each car and 4 more
     - The players of a network game are another number, `NET_MOST_PLAYERS`. So with 16 cars and 8 players the form of the messages can stay as it is
-  - [ ] A larger value: starting places behind the 8 of the track, checked on all 20 tracks (on the road, on the ground, not in a wall), names and weapon chances
-    for the others. From the command line only, for races against the computer first
+  - [x] Up to 16 cars with `/racers N`, for races against the computer. The 9th and further ones stand behind the 8 places of the track, 5 units from row to row like
+    on the shortest original grid, at the height of the ground. All of them stand and drive off on all 20 tracks and the same race comes out twice. The people of the
+    world drive them (in Xalax the drivers of the other worlds); the weapon chances of the 8 places are spread over all places. A battle stays at 8, its arena has no more places
+    - World 0, track 2: about 1 car of 200 is pushed into the wall beside the grid after the start and does not get out for long; the rescue of the original
+      can put it back facing the wrong way. Not seen in 192 drives with 8 cars
   - [ ] The display, map and results with more than 8
   - [ ] Over the network: start message, connections and results. Measure what a full game needs, also through the relay
   - [ ] Where the player chooses it: to be asked first, retail has no place for it

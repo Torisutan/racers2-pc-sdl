@@ -2,6 +2,7 @@
 // PS2 oracle: Weapons Manager.cpp. See include/WeaponsManager.h. Backend: base.
 
 #include "WeaponsManager.h"
+#include <iterator>
 #include "PortableMaths.h"
 #include "Renderer.h"     // cRenderer::UnloadTexture (0x4c0ee0) / UnloadMaterial (0x4c1050)
 #include "MathsConstants.h"
@@ -216,6 +217,9 @@ void cWeaponsManager::FindProbabilitySpread(sLegoWeaponProbSpread &spread, cLego
     switch (gpRaceData->m_gameMode) {
     default: {
         int row = racer->m_checkPointInfo->m_i3c - 1;
+        const int numRows = (int)std::size(gWeaponPercentages);
+        if (gpRaceData->m_numRacers > numRows)      // port: the first and the last one have the chances of the first and the last of 8
+            row = row * (numRows - 1) / (gpRaceData->m_numRacers - 1);
         for (int j = 0; j < 7; j++) {
             if (gpRaceData->m_numRacers <= 4)
                 spread.m_percent[j] = gWeaponPercentagesFourRacers[row][j];

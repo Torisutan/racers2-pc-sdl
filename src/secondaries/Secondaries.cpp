@@ -1129,7 +1129,7 @@ void cSecondaryManager::SetRaceData()
                 gpRaceData->m_numRacers = GetNumberOfRacersForANormalRace();
             numHumans = 1;
             if (gpRaceData->m_mode != 2 && CmdLine_HasArg("/racers"))
-                gpRaceData->m_numRacers = std::clamp(CmdLine_GetArgInt("/racers"), 1, MOST_RACERS);
+                gpRaceData->m_numRacers = std::clamp(CmdLine_GetArgInt("/racers"), 1, gpRaceData->m_gameMode == 3 ? 8 : MOST_RACERS);
             break;
         }
     }
@@ -1360,11 +1360,26 @@ void cSecondaryManager::ChooseCars()
     }
 }
 
+// Port: who drives the 9th to 16th car, the people of the world and in Xalax the drivers of the other worlds.
+static int GetFurtherRacerNPC(int i)
+{
+    static const int People[5][8] = {
+        { 8, 9, 10, 11, 12, 13, 22, 29 },       // Sandy Bay
+        { 39, 40, 41, 42, 43, 44, 45, 22 },     // Arctic, and Steve
+        { 31, 32, 33, 34, 35, 36, 37, 14 },     // Dino Island, and the professor
+        { 46, 47, 48, 49, 50, 51, 52, 53 },     // Mars, and the Rocket Racer
+        { 0, 5, 2, 1, 3, 7, 6, 4 },
+    };
+    return People[gpRaceData->m_world][i % 8];
+}
+
 // Port: a piece of ChooseAIPlayers, because the results of a network race need the name.
 int cSecondaryManager::GetRacerNPC(int i) const
 {
     static int GenericRacerNPCs[8] = { 0, 5, 2, 1, 3, 7, 6, 4 };
     static int XalaxRacerNPCs[8] = { 53, 54, 55, 56, 57, 58, 59, 60 };
+    if (i >= 8)
+        return GetFurtherRacerNPC(i);
     int npc;
     switch (gpRaceData->m_world) {
     case 2:
@@ -1422,7 +1437,7 @@ int cSecondaryManager::ChooseAIPlayers(sCharacterInfo *characters, int *cars)
         const int npc = GetRacerNPC(i);
         bodyparts->GetCharacterInfo(NPCInfo[npc].name, character);
         car = NPCInfo[npc].field_10;
-        if (car == -2)
+        if (car == -2 || i >= 8)        // port: from the 9th on too, some of them have no car
             car = firstCar + i % numCars;
     }
 
