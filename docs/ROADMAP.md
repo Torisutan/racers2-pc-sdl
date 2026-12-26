@@ -142,7 +142,9 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] Models with their plain texture: vertices, indices, matrices, lights and materials, transparency, depth, wireframe, mirrored
   pictures. In all five demo races they are the same as with DirectX to 2 of 255, except for 30 to 340 pixels per picture at edges and at
   the limit of transparency. The game never turns fog on, so there is none here. The races are drawn about twice as fast as with DirectX
-- [ ] The kinds of texture on models (`eMapType`): several at once, environment, bumps, moving coordinates
+- [x] The kinds of texture on models (`eMapType`): surroundings mirrored in cars and water, several textures at once, moving ones.
+  `GetTexturePasses` in `cBasicRenderer` says for all later renderers how the eleven combinations are drawn. The same as with DirectX in all
+  five demo races, and with each combination forced on every model. Bumps are never drawn: DirectX has no combination for them either
 - [ ] Terrain with its levels of detail, and the sky. `SkyBoxClearsZBuffer` must then answer like the DirectX renderer: the picture is not
   erased where the sky covers it
 - [ ] Particles and the sun
@@ -150,7 +152,7 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone. Also where point lights and
   spotlights shine, and the car builder
 - [ ] Default renderer of 64-bit Windows and Linux; full screen, changing the size, a lost context
-- [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests)
+- [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests), without `LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS`
 
 ## Bug fixes and options (step 11)
 

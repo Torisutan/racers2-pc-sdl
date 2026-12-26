@@ -6,6 +6,7 @@
 #include "FPUControl.h"
 #include "MemorySystem.h"
 #include "PortableMaths.h"
+#include "RenderGroup.h"
 #include "Terrain2.h"
 #include "TerrainOcclusion.h"
 #include "TGAReader.h"
@@ -139,7 +140,8 @@ static const sMatrix4 sIdentity = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 
 
 cBasicRenderer::cBasicRenderer()
     : m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
-      m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_nearClip(0.0f), m_mirrored(0),
+      m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_surroundings(sIdentity), m_textureTransforms(), m_texturesMoved(0),
+      m_nearClip(0.0f), m_mirrored(0),
       m_viewports(), m_currentViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
       m_clearingSkyBoxes(0), m_customAlpha(1.0f), m_shadowBuffer(0)
 {
@@ -282,6 +284,11 @@ void cBasicRenderer::SetViewMatrix(const Matrix *rotation, const Vector *positio
     Vector origin(-position->x, -position->y, -position->z);
     origin *= inverse;
     SetTransform(m_view, inverse, origin);
+    // The sides of the cube textures are a quarter turn round and upside down.
+    static const sMatrix4 turn = { { { 0.0f, 0.0f, 1.0f, 0.0f }, { 0.0f, -1.0f, 0.0f, 0.0f }, { -1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } } };
+    sMatrix4 camera;
+    SetTransform(camera, *rotation, Vector(0.0f, 0.0f, 0.0f));
+    Multiply(m_surroundings, camera, turn);
     m_matricesValid = 0;
 }
 
@@ -543,4 +550,64 @@ void cBasicRenderer::SetTextureCoordModifier(cTextureBlend *blend, eTextureModif
     if (blend->m_mapType == 1 || blend->m_mapType == 9)
         coordinates = blend->m_mapType == 9 && AreCubeTexturesAvailable() && modifier == TEXTURE_MODIFIER_1 ? 0x10 : 0x30;
     blend->m_state.m_b6 = (unsigned char)((blend->m_state.m_b6 & 0xf) | coordinates);
+}
+
+void cBasicRenderer::CreateRenderSetup(cRenderGroup &group)
+{
+    for (int i = 0; i < group.m_textureBlends.m_count; i++)
+        SetTextureCoordModifier(&group.m_textureBlends.m_blends[i], TEXTURE_MODIFIER_NONE);
+}
+
+void cBasicRenderer::SetMapTypeTransform(eMapType type, Matrix &rotation, Vector &position)
+{
+    SetTransform(m_textureTransforms[type], rotation, position);
+    m_texturesMoved = 1;
+}
+
+// What cRenderSetupCache makes of the kinds of texture on a graphics card of today. Kinds that do not go together are left out, the least
+// important first; bumps (3) always are, the original knows no way to draw them.
+int cBasicRenderer::GetTexturePasses(unsigned int mapTypes, sTexturePass (&passes)[2]) const
+{
+    static const struct { unsigned int mapTypes; int count; sTexturePass passes[2]; } setups[] = {
+        { 0x000, 1, { { -1, -1, COMBINE_PLAIN, TEXTURE_BLEND_MATERIAL }, {} } },
+        { 0x001, 1, { { 0, -1, COMBINE_PLAIN, TEXTURE_BLEND_MATERIAL }, {} } },
+        { 0x002, 1, { { -1, 1, COMBINE_SECOND, TEXTURE_BLEND_MATERIAL }, {} } },
+        { 0x200, 1, { { -1, 9, COMBINE_SECOND, TEXTURE_BLEND_MATERIAL }, {} } },
+        { 0x003, 2, { { 0, -1, COMBINE_PLAIN, TEXTURE_BLEND_MATERIAL }, { -1, 1, COMBINE_SECOND, TEXTURE_BLEND_ADD } } },
+        { 0x201, 2, { { 0, -1, COMBINE_PLAIN, TEXTURE_BLEND_MATERIAL }, { -1, 9, COMBINE_SECOND, TEXTURE_BLEND_ADD } } },
+        { 0x011, 2, { { 0, -1, COMBINE_PLAIN, TEXTURE_BLEND_MATERIAL }, { 4, -1, COMBINE_PLAIN, TEXTURE_BLEND_ADD } } },
+        { 0x021, 2, { { 0, -1, COMBINE_ONLY_PLAIN, TEXTURE_BLEND_MATERIAL }, { 5, -1, COMBINE_PLAIN, TEXTURE_BLEND_MULTIPLY } } },
+        { 0x101, 2, { { 0, -1, COMBINE_PLAIN_ALPHA, TEXTURE_BLEND_MATERIAL }, { 8, -1, COMBINE_ONLY_PLAIN, TEXTURE_BLEND_DARKEN } } },
+        { 0x205, 1, { { 0, 9, COMBINE_GLOSS, TEXTURE_BLEND_MATERIAL }, {} } },
+        { 0x241, 1, { { 0, 9, COMBINE_REFLECTION, TEXTURE_BLEND_MATERIAL }, {} } }
+    };
+    static const int removal[10] = { 1, 6, 8, 9, 5, 2, 7, 3, 1, 4 };      // of the kinds that are there, the one with the highest number goes
+    if (m_detailLevel < 2)
+        mapTypes &= ~0x202u;
+    for (;;) {
+        for (const auto &setup : setups) {
+            if (setup.mapTypes == mapTypes) {
+                passes[0] = setup.passes[0];
+                passes[1] = setup.passes[1];
+                return setup.count;
+            }
+        }
+        int removed = 0;
+        for (int i = 0; i < 10; i++)
+            if ((mapTypes >> i & 1) && removal[i] >= (mapTypes >> removed & 1 ? removal[removed] : 0))
+                removed = i;
+        mapTypes &= 0x3ff & ~(1u << removed);
+    }
+}
+
+void cBasicRenderer::GetTextureTransform(int mapType, int isCube, sMatrix4 &matrix) const
+{
+    static const sMatrix4 round = { { { 0.25f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.25f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
+                                      { 0.5f, 0.5f, 0.0f, 1.0f } } };
+    static const sMatrix4 movedRound = { { { 0.5f, 0.0f, 0.0f, 0.0f }, { 0.0f, 0.5f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
+                                           { 0.5f, 0.5f, 0.0f, 1.0f } } };
+    if (m_texturesMoved)
+        Multiply(matrix, isCube ? m_surroundings : movedRound, m_textureTransforms[mapType]);
+    else
+        matrix = isCube ? m_surroundings : round;
 }
