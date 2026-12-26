@@ -187,6 +187,7 @@ set(LR2_SOURCES
     src/sound/Sound3D.cpp
     src/network/Network.cpp
     src/network/NetConnection.cpp
+    src/network/NetMessages.cpp
     src/platform/sdl/File.cpp
     src/platform/sdl/Input.cpp
     src/platform/sdl/Sound.cpp

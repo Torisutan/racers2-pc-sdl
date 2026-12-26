@@ -48,3 +48,32 @@ A part:
 Only the header, sent three times without confirmation. If all three get lost, the other side notices the silence.
 
 `tools/nettest` has packets byte by byte; every system has to write and read exactly these.
+
+## The messages of the game
+
+`include/NetMessages.h` has the structures as the game uses them, `src/network/NetMessages.cpp` the table for their form on the way: one
+byte for the kind, then all members in the order of the structure, each with its own size and the highest byte first. A float is sent as
+its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the structure are those of retail.
+
+| First byte | In the structure | Bytes | Content |
+|---|---|---|---|
+| 1 | 1 | 49 | chat line, 24 characters of 2 bytes |
+| 2 | 2 | 765 | car: bricks, ?, wheels, box (6 floats), 36 × (place, block, rotation), only to one? |
+| 3 | 3 | 21 | figure: head, face, torso, legs, only to one? |
+| 4 | 4 | 25 | name, 10 characters of 2 bytes, only to one? |
+| 5 | 0x0c | 5 | level loaded (to the host) |
+| 6 | 0x0e | 5 | all have finished (to the host) |
+| 7 | 0x15 | 5 | prepare the race |
+| 8 | 0x16 | 185 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time |
+| 9 | 0x17 | 5 | sync pulse |
+| 10 | 0x19 | 9 | player gone: who, from which step on |
+| 11, 12, 13 | 0x1b, 0x1c, 0x1e | 5 | end, next race, the same race again |
+| 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
+| 128, 129 | −1, −10 | 9 | GameID of a player, and the answer |
+| 130 | −100 | 13 | inputs: player, 2 bytes buttons, 2 bytes axes, step |
+| 131 | −1000 | 5 | repeat the inputs of a step |
+
+A message of another length or with an unknown first byte is not read.
+
+Different from retail, whose network game cannot be reached: it sent the structures as they are in memory, and in the start of a race
+without a league whatever happened to be in the league's tables. Here those are 0.

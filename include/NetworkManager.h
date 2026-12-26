@@ -63,7 +63,7 @@ struct cNetworkSessionDescription {     // 0x8c, GetSessions 0x004b25cf.. (Netwo
 
 // One controller frame on the wire (type -100, 0x10 B). [inferred]
 struct sNetworkControlMessage {
-    sNetworkControlMessage() : type(-100) {}
+    sNetworkControlMessage() : type(-100), gameId(0), frame(0) {}
 
     int          type;                 // +0x00
     int          gameId;               // +0x04 whose controller
