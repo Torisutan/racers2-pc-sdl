@@ -201,7 +201,9 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   their parts, other things that move, cameras and shadows. With OpenGL the picture waits for the screen and is drawn at its rate; nothing else
   limits it. In four of them the state is the same with 1, 2 and 5 pictures for each step, and nothing ran faster or slower. Only the random
   numbers for decoration fall differently. What follows still jumps 30 times a second. Not measured: lightning, lasers, weapons, menus
-- [ ] Smooth particles: dust, smoke, debris, waterfalls. They all come from `cParticleManager`
+- [x] Smooth particles: `cParticleManager` keeps the place and size of each one step ago, and both renderers ask it where to draw. What is put
+  somewhere else says so (`StartAnew`, `MoveOldPlace`). Measured in ten games: the movement of a step is spread evenly over its pictures. Colour
+  and turning still change once per step. Snow, fireworks, geysers and gold bricks are done too, but no test drew them for certain
 - [ ] Smooth what turns without physics: the bands around the weapon pickups; look for others among the weapons and in the bonus games
 - [ ] Smooth water and rain: the points and pictures of the sea, water surfaces, streams, rain
 - [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface

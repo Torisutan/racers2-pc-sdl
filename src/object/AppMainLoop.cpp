@@ -16,6 +16,7 @@
 #include "TimerBars.h"   // TimeBar_Start 0x004e71c0 / TimeBar_Stop 0x004e77f0 (PS2-attested signatures)
 #include "FPUControl.h"
 #include "KeyScript.h"
+#include "Particles.h"
 #include "StateHash.h"
 
 // --- master object list ----------------------------------------------------------------------------
@@ -69,6 +70,7 @@ void AppMainLoop()
         if (cObjectList::PhysicalAndCollidablesValid != 1)
             list->ValidatePhysicalAndCollidables();
         list->StoreOldPQ();
+        gParticleManager.StoreOldPlaces();      // port
         list->MoveAllObjects(delta);
         TimeBar_Stop(hMove);
 
@@ -88,6 +90,7 @@ void AppMainLoop()
     g_pauseMode.UpdatePauseMode();
     if (cObjectList::PhysicalAndCollidablesValid != 1)
         list->ValidatePhysicalAndCollidables();
+    gParticleManager.SetSubFrame(frameDelta);   // port
     list->RenderAllObjects(frameDelta);
     cApplication::GetApp()->EndAppMainLoop();
     g_frameStarted = 0;

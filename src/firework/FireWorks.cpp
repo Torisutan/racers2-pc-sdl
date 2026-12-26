@@ -331,6 +331,7 @@ void cFireWork::SetNextTrailParticle(Vector pos)
         p->m_user58 = 0.0f;
         p->m_pos = pos;
         p->m_vel = Vector(0.0f, 0.0f, 0.0f);
+        gParticleManager.StartAnew(p);         // port
     }
 }
 
@@ -433,6 +434,7 @@ int cFireWork::Update()
                         direction *= 1.0f;
                         (*p)->m_tint = colour;
                         (*p)->m_pos = m_rocketPos;
+                        gParticleManager.StartAnew(*p);        // port
                         (*p)->m_vel = direction;
                         (*p)->m_f4c = life;
                         (*p)->m_live = 1;

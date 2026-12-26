@@ -215,6 +215,7 @@ int cGoldenBrick::UpdateObject(float dt)
                 p->m_colour = cBGRA(0xffffff00u);
                 p->m_mode = (eTransparencyType)4;
                 p->m_pos = offset;
+                gParticleManager.StartAnew(p);     // port
                 p->m_tex = cTextureRect(m_texture, cTextureUV(0.0f, 1.0f), cTextureUV(1.0f, 0.0f));
                 p->m_age = 0x800000;
                 p->m_live = p->m_age / FloatToInt(cAtomPhysics::Physics30FPSRatio * 50.0f);

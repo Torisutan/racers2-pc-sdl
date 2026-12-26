@@ -73,6 +73,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   (`RenderDirectly` 0x004716e0), which goes wrong if that is infinite or not a number. It is 0 now.
 - **A number on the command line that is missing or has no digit was read from memory left there by chance**: `CmdLine_GetArgInt` (0x004b4b30)
   looked for a digit behind the end of the value too. Now it is 0. Found by reading.
+- **The cloud of the shockwave flies off at more than 60 pictures per second**: `cShockwaveParticles::RenderDirectly` (0x0048b330) moves it by
+  the difference to the last place, but keeps the last movement instead of the place. That is only right for the first two pictures of
+  a step; two halves of a split screen count as two. The port keeps the place. Found by reading.
 
 ## Open
 

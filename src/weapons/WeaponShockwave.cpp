@@ -466,11 +466,12 @@ void cShockwaveParticles::RenderDirectly(void * /*ctx*/)
         gpRenderer->SetupParticleRendering(m_texture, (*p)->m_mode, ((*p)->m_f38), ((*p)->m_size));
         for (int i = 0; i < m_numParticles; i++, p++) {
             (*p)->m_pos += move;
+            gParticleManager.MoveOldPlace(*p, move);     // port
             gpRenderer->RenderParticle(**p);
         }
         gpRenderer->SetRenderPipeline(RENDER_PIPELINE_END_PARTICLES);
     }
-    lastMove = move;
+    lastMove = m_position;      // port: retail keeps `move`, right only for the first two pictures of a step
 }
 
 // [inferred] A draw of 0 up to `scale` from the second stream, through cRandqfloat::rand: Initialise 0x0048ae20 works the
@@ -497,6 +498,7 @@ void cShockwaveParticles::Initialise(float buildTime, float totalTime)
     Shutdown();
     m_numParticles = 0;
     m_position = Vector(0.0f, 0.0f, 0.0f);
+    m_lastMove = Vector(0.0f, 0.0f, 0.0f);      // port
     m_angles = Vector(0.0f, 0.01f, 0.0f);
     m_spin = 0.005f;
     Vector offset, inner;
@@ -561,10 +563,13 @@ int cShockwaveParticles::Update(float time, float totalTime)
         Vector xAxis, zAxis;
         rotation.GetColumn(0, xAxis);
         rotation.GetColumn(2, zAxis);
+        Vector back(0.0f, 0.0f, 0.0f);
+        back -= m_lastMove;
         cParticle **slot = m_particles;
         for (int n = 0; n < m_numParticles; n++, slot++) {
             cParticle *p = *slot;
             Vector offset = CloudOffset(p);
+            gParticleManager.MoveOldPlace(p, back);     // port: the cloud turns round 0, Render carries it to the weapon
             offset -= p->m_vel;
             SetCloudOffset(p, offset);
             p->m_pos.x = offset.Dot(xAxis);

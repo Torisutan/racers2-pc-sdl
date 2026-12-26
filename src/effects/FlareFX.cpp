@@ -215,6 +215,7 @@ void cEffectFlares::PositionFlareAtParent(sFlareContainer *c)
     v.y = v.y + pos->y;
     v.z = v.z + pos->z;
     ((cParticle *)c->particle)->m_pos = v;
+    gParticleManager.StartAnew(c->particle);   // port: what it hangs on is already drawn between two steps
 }
 
 // ---------------------------------------------------------------------------------------------------

@@ -130,6 +130,7 @@ void cWeaponSlizer::UpdateTrail(float dt)
         start.y -= 0.5f;
         start += forward;
         particle->m_pos = start;
+        gParticleManager.StartAnew(particle);      // port
         forward.y += 0.81525f;
         particle->m_vel = forward;
         particle->m_visible = 1;
