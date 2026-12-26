@@ -422,10 +422,12 @@ void cWorldRain::Initialise()
         props.texture.m_handle = dropTexture2;
         props.i44 = 2;
         drops[i].overlay1 = gOverlayManager.GetOverlay(props);
+        drops[i].overlay1->SetScreenHold(SCREEN_HOLD_NONE);
         drops[i].overlay1->SetVisibility(0);
         props.texture.m_handle = dropTexture1;
         props.i44 = 6;
         drops[i].overlay2 = gOverlayManager.GetOverlay(props);
+        drops[i].overlay2->SetScreenHold(SCREEN_HOLD_NONE);
         drops[i].overlay2->SetVisibility(0);
         drops[i].visible = 0;
     }

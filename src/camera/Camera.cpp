@@ -14,6 +14,7 @@
 // never `io.open(path,'w').write(...)`. ***
 
 
+#include "FloatToInt.h"
 #include "Camera.h"   // cCamera spine (this TU owns the accessor/dtor bodies below)
 #include "PortableMaths.h"
 #include "Maths.h"    // Vector / Matrix / Quaternion — needed this high up for cCamera::Use's locals and
@@ -77,13 +78,10 @@ void cCamera::SetCameraActive()
     m_active = 1;
     int height = m_viewRect.h;
     // On a screen wider than 4:3 the angles are those of a 4:3 screen, and the view then gets wider at both sides.
-    // The original kept the angle across and cut off the top and the bottom. The cameras of the menus still do, as what
-    // they show has to fit the flat pictures around it.
-    float width = (float)m_viewRect.w, widening = 1.0f;
-    if (m_viewer != -1) {
-        widening = g_screenSize->Widening();
-        width /= widening;
-    }
+    // The original kept the angle across and cut off the top and the bottom. The cameras of the menus show
+    // what they do on a 4:3 screen; SetDimensions makes their part of the screen narrower.
+    const float widening = g_screenSize->Widening();
+    const float width = (float)m_viewRect.w / widening;
     if ((float)height >= width && _unk318 != 0) {
         m_proj1d4 = PI * m_fov * (1.0f / 180.0f);
         m_proj1d0 = (float)Atan(width / (float)height * (float)Tan(m_proj1d4 * 0.5f)) * 2.0f;
@@ -91,7 +89,7 @@ void cCamera::SetCameraActive()
         m_proj1d0 = PI * m_fov * (1.0f / 180.0f);
         m_proj1d4 = (float)Atan((float)height / width * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
     }
-    if (widening > 1.0f)
+    if (widening > 1.0f && m_viewer != -1)
         m_proj1d0 = (float)Atan(widening * (float)Tan(m_proj1d0 * 0.5f)) * 2.0f;
     float halfAngleX = m_proj1d0 * 0.5f;
     float halfAngleY = m_proj1d4 * 0.5f;
@@ -231,8 +229,15 @@ int cCamera::UpdatePhysics()
 // rect at +0x1b0.
 void cCamera::SetDimensions(cRect r)
 {
-    gpRenderer->SetViewport(m_viewport, r);
     m_viewRect = r;
+    if (m_viewer == -1) {       // port: on a screen wider than 4:3 the menus are in its middle
+        float widening = g_screenSize->Widening(), middle = (float)g_screenSize->w * 0.5f;
+        if (widening > 1.0f) {
+            r.x = FloatToInt(middle + ((float)r.x - middle) / widening);
+            r.w = FloatToInt((float)r.w / widening);
+        }
+    }
+    gpRenderer->SetViewport(m_viewport, r);
 }
 
 // cCamera::StoreSubFrameState(const Vector &pos, const Quaternion &quat)  (OG 0x004ba870, 0xb7 bytes; PS2

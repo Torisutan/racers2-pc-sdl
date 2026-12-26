@@ -392,6 +392,7 @@ void cWorldSnow::Initialise()
         props.corner[1] += sPoint(0.05f, 0.05f);
         props.angle = 0.0f;
         flakes[i].a = gOverlayManager.GetOverlay(props);
+        flakes[i].a->SetScreenHold(SCREEN_HOLD_NONE);
         flakes[i].a->SetVisibility(0);
         flakes[i].visible = 0;
     }

@@ -108,6 +108,7 @@ void cSunFlare::InitialiseObject()
         props.texture.m_uv[0] = cTextureUV(0.0f, 0.0f);
         props.texture.m_uv[1] = cTextureUV(1.0f, 1.0f);
         m_overlays[i] = gOverlayManager.GetOverlay(props);
+        m_overlays[i]->SetScreenHold(SCREEN_HOLD_NONE);
         m_overlays[i]->SetVisibility(0);
     }
 
@@ -122,6 +123,7 @@ void cSunFlare::InitialiseObject()
     props.texture.m_uv[0] = cTextureUV(0.0f, 0.0f);
     props.texture.m_uv[1] = cTextureUV(1.0f, 1.0f);
     m_overlays[i] = gOverlayManager.GetOverlay(props);
+    m_overlays[i]->SetScreenHold(SCREEN_HOLD_NONE);
     m_overlays[i]->SetVisibility(0);
 
     m_maxAlpha = 1.0f;
