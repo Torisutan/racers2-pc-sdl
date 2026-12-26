@@ -65,7 +65,7 @@ if(LR2_DIRECTX)
     target_link_libraries(racers2_settings INTERFACE LR2::DirectX8)
 endif()
 if(WIN32)
-    target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32 ws2_32)
+    target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32 ws2_32 bcrypt)
 endif()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND MSVC)
@@ -95,7 +95,7 @@ add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
 if(WIN32)
-    target_link_libraries(platformtest PRIVATE ws2_32)
+    target_link_libraries(platformtest PRIVATE ws2_32 bcrypt)
 endif()
 
 # Tests include/SoundMixer.h without the game and without a sound card.

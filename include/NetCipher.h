@@ -21,6 +21,8 @@ void NetPublicKey(unsigned char *publicKey, const unsigned char *secretKey);
 struct cNetCipher {
     cNetCipher() : m_key() {}
     ~cNetCipher();
+    cNetCipher(const cNetCipher &) = default;
+    cNetCipher &operator=(const cNetCipher &) = default;
     void SetKey(const unsigned char *key);
     // `size` bytes become size + NET_TAG_SIZE. `open` is not secret, but it cannot be changed either.
     void Seal(unsigned char *to, const unsigned char *content, int size, const unsigned char *open, int openSize, uint64_t counter) const;
@@ -37,7 +39,7 @@ struct cNetHandshake {
     // secret one. `newKey` is secret and random, for this connection only.
     cNetHandshake(bool isGuest, const unsigned char *prologue, int prologueSize, const unsigned char *hostKey, const unsigned char *newKey);
     ~cNetHandshake();
-    cNetHandshake(const cNetHandshake &) = delete;
+    cNetHandshake(const cNetHandshake &) = default;     // to try whether a message fits
     cNetHandshake &operator=(const cNetHandshake &) = delete;
 
     // `size` bytes become size + NET_HANDSHAKE_SIZE, and the other way round. 0 = not this one's turn, or not what the other side should have sent;

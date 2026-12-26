@@ -129,7 +129,7 @@ struct cNetworkTransport final : private cNetSessionUser {
     cNetSession        session;
     std::deque<sEvent> events;
     std::deque<sEvent> waiting;
-    sPlatformAddress   listed[NET_MOST_GAMES] = {};     // of the games that GetSessions gave out
+    sNetGame           listed[NET_MOST_GAMES] = {};     // the games that GetSessions gave out
     int                listedCount = 0;
 
 private:
@@ -162,7 +162,7 @@ private:
         }
     }
 
-    unsigned int GetRandom() override { return PlatformRandomNumber(); }
+    void GetRandomBytes(unsigned char *bytes, int size) override { PlatformRandomBytes(bytes, size); }
 
     void PlayerCame(int player) override
     {
@@ -272,7 +272,7 @@ int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
         memcpy(description.name, game.name, sizeof(game.name));
         description.maxPlayers = game.mostPlayers;
         description.currentPlayers = game.players;
-        m_transport->listed[count] = game.address;
+        m_transport->listed[count] = game;
     }
     m_transport->listedCount = count;
     return count >= session.GetGameCount();
@@ -296,11 +296,11 @@ int cNetworkManager::ConnectToSession(int index)
     CancelSessionEnumeration();
     if (m_transport == nullptr || index < 0 || index >= m_transport->listedCount)
         return 0;
-    const sPlatformAddress address = m_transport->listed[index];
+    const sNetGame game = m_transport->listed[index];
     CloseSession();
     if (!m_transport->Open(false))
         return 0;
-    m_transport->session.Join(address, PlatformMilliseconds());
+    m_transport->session.Join(game, PlatformMilliseconds());
     return 1;
 }
 

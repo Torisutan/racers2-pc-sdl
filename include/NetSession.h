@@ -38,6 +38,7 @@ struct sNetGame {               // a game that was found
     bool             otherVersion;  // of the protocol
     bool             otherData;
     unsigned int     seenAt;
+    unsigned char    key[NET_KEY_SIZE];     // the public one of the host, for the connection; zeros if it has another version
 };
 struct sNetPlayerNumber {
     int  number;                // from 1 on; the same for everyone, not used again soon
@@ -47,7 +48,7 @@ struct sNetPlayerNumber {
 struct cNetSessionUser {
     virtual void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) = 0;
     virtual void SendPacketToEveryone(const unsigned char *packet, int size) = 0;      // who may have a game: in the local networks, or wherever else the user knows of one
-    virtual unsigned int GetRandom() = 0;
+    virtual void GetRandomBytes(unsigned char *bytes, int size) = 0;        // that nobody can guess
     // These may call Send, but nothing else.
     virtual void PlayerCame(int player) = 0;
     virtual void PlayerGone(int player) = 0;
@@ -63,7 +64,7 @@ struct cNetSession final : private cNetConnectionUser {
 
     // Each of them ends the session there was before.
     void Host(const char *name, int mostPlayers);
-    void Join(const sPlatformAddress &address, unsigned int now);
+    void Join(const sNetGame &game, unsigned int now);
     void Leave();
     void Dismiss(int number);                                   // the host ends the connection of this player
     void SetLocked(bool locked) { m_isLocked = locked; }        // the host is not found then, and nobody can join
@@ -100,6 +101,8 @@ private:
         sPlatformAddress address;
         unsigned int     number;
         eNetEnd          refused;
+        bool             hasEndPacket;
+        unsigned char    endPacket[NET_END_SIZE];
     };
 
     void SendPacket(cNetConnection &connection, const unsigned char *packet, int size) override;
@@ -117,8 +120,10 @@ private:
     void AddPlayer(int number, bool isHost);
     void RemovePlayer(int number);
     bool IsPlayer(int number) const;
-    void OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigned int number, unsigned int now);
+    void OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigned int number, const unsigned char *hostKey, unsigned int now);
+    unsigned int GetRandom();
     void ClosePeer(sPeer &peer);
+    void DropPeer(sPeer &peer);     // the same, and the others hear that the player is gone
     void EndSession(eNetEnd why);
 
     cNetSessionUser &m_user;
@@ -131,6 +136,8 @@ private:
     int              m_mostPlayers;
     unsigned int     m_gameId;
     char             m_name[NET_NAME_SIZE];
+    unsigned char    m_secretKey[NET_KEY_SIZE];         // of the host, new for each game
+    unsigned char    m_publicKey[NET_KEY_SIZE];
 
     sPeer            m_peers[NET_MOST_PLAYERS];         // those of the host; [0] is the host for the others
     sEnded           m_ended[NET_MOST_PLAYERS * 2];     // late packets of these do not open a connection again

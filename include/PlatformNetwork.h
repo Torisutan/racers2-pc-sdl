@@ -46,7 +46,9 @@ int  PlatformFindAddresses(const char *name, unsigned short usualPort, sPlatform
 // The addresses that reach everyone in each local network this computer is in (IPv4). Their number, at most `size`.
 int  PlatformBroadcastAddresses(unsigned short port, sPlatformAddress *addresses, int size);
 sPlatformAddress PlatformThisComputer(unsigned short port);
-// One that nobody can guess, for the numbers of connections. Not for the game, whose random numbers have to be the same everywhere.
+// Bytes that nobody can guess, for keys and the numbers of connections. Not for the game, whose random numbers have to be the same everywhere.
+// If the system has none, which none of ours does, the program ends: a key that can be guessed would be worse.
+void         PlatformRandomBytes(void *bytes, int size);
 unsigned int PlatformRandomNumber();
 
 #endif // LR2_PLATFORMNETWORK_H

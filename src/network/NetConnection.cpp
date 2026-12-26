@@ -2,7 +2,7 @@
 #include "NetConnection.h"
 #include <string.h>
 
-static const int CONFIRMATION_SIZE = 6;     // behind the header of a data packet
+static const int CONFIRMATION_SIZE = 6;     // at the beginning of what is sealed in a data packet
 static const int PART_HEADER = 5;
 static const int LOSSY_MEMORY = 64;         // bits of m_seenLossy
 
@@ -14,7 +14,8 @@ static const unsigned int LONGEST_REPEAT = 1000;
 static const unsigned int SIGN_OF_LIFE = 500;
 static const int          END_PACKETS = 3;          // one of them should arrive; otherwise the other side notices the silence
 
-static_assert(NET_PACKET_HEADER + CONFIRMATION_SIZE + 2 * (PART_HEADER + NET_PART_SIZE) <= NET_PACKET_SIZE, "two parts fit");
+static const int MOST_WITHOUT_TAG = NET_PACKET_SIZE - NET_TAG_SIZE;
+static_assert(NET_SEALED_HEADER + CONFIRMATION_SIZE + 2 * (PART_HEADER + NET_PART_SIZE) <= MOST_WITHOUT_TAG, "two parts fit");
 static_assert(0x10000 % NET_QUEUE == 0 && 0x10000 % NET_WINDOW == 0, "the numbers of the parts start again at 0");
 static_assert(NET_MESSAGE_SIZE <= NET_WINDOW * NET_PART_SIZE, "a message fits into the window");
 
@@ -31,6 +32,12 @@ void WriteNet32(unsigned char *to, unsigned int value)
 }
 unsigned short ReadNet16(const unsigned char *from) { return (unsigned short)(from[0] << 8 | from[1]); }
 unsigned int   ReadNet32(const unsigned char *from) { return (unsigned int)ReadNet16(from) << 16 | ReadNet16(from + 2); }
+void WriteNet64(unsigned char *to, uint64_t value)
+{
+    WriteNet32(to, (unsigned int)(value >> 32));
+    WriteNet32(to + 4, (unsigned int)(value & 0xffffffffu));
+}
+uint64_t ReadNet64(const unsigned char *from) { return (uint64_t)ReadNet32(from) << 32 | ReadNet32(from + 4); }
 
 // How far `to` is behind `from`; 0x8000 and more: it is before it.
 static unsigned int Distance(unsigned short from, unsigned short to) { return (unsigned int)(to - from) & 0xffffu; }
@@ -54,8 +61,9 @@ int ReadNetHeader(const unsigned char *packet, int size, sNetHeader &header)
     return 1;
 }
 
-cNetConnection::cNetConnection(cNetConnectionUser &user, unsigned int number, unsigned int silenceLimit, unsigned int now)
-    : m_user(user), m_number(number), m_silenceLimit(silenceLimit), m_state(NET_OPEN), m_hasAnswered(0), m_heardAt(now),
+cNetConnection::cNetConnection(cNetConnectionUser &user, unsigned int number, bool isGuest, const sNetKeys &keys, unsigned int silenceLimit, unsigned int now)
+    : m_user(user), m_number(number), m_silenceLimit(silenceLimit), m_isGuest(isGuest), m_hasKeys(false), m_hasGreeted(false), m_hasEndPacket(false),
+      m_greeting(), m_endPacket(), m_nextCounter(0), m_newestCounter(0), m_state(NET_OPEN), m_hasAnswered(0), m_heardAt(now),
       m_sentAt(now), m_mustAnswer(false), m_roundTrip(0), m_roundTripChange(0), m_repeatAfter(FIRST_REPEAT), m_oldest(0),
       m_next(0), m_expected(0), m_messageSize(0), m_messageStarted(false), m_lossySize(0), m_nextLossy(0),
       m_newestLossy(0xffff), m_seenLossy(0)
@@ -64,6 +72,90 @@ cNetConnection::cNetConnection(cNetConnectionUser &user, unsigned int number, un
     memset(m_incoming, 0, sizeof(m_incoming));
     memset(m_message, 0, sizeof(m_message));
     memset(m_lossy, 0, sizeof(m_lossy));
+    // Both have to mean the same version and the same connection, so the header of the open packet is part of the handshake.
+    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_OPEN, number };
+    WriteNetHeader(m_greeting, header);
+    m_handshake.emplace(isGuest, m_greeting, NET_PACKET_HEADER, keys.host, keys.fresh);
+    if (isGuest && !m_handshake->Write(m_greeting + NET_PACKET_HEADER, 0, 0))
+        m_state = NET_BROKEN;       // no host has this key
+}
+
+// For the host.
+void cNetConnection::TakeOpening(const unsigned char *packet)
+{
+    if (!m_hasKeys) {
+        cNetHandshake handshake(*m_handshake);
+        unsigned char nothing[1];
+        if (!handshake.Read(nothing, packet + NET_PACKET_HEADER, NET_HANDSHAKE_SIZE) || !handshake.Write(m_greeting + NET_PACKET_HEADER, 0, 0))
+            return;
+        const sNetHeader header = { NET_PROTOCOL, NET_PACKET_ANSWER, m_number };
+        WriteNetHeader(m_greeting, header);
+        handshake.GetCiphers(m_sending, m_receiving);
+        m_handshake.reset();
+        m_hasKeys = true;
+    }
+    m_user.SendPacket(*this, m_greeting, NET_OPEN_SIZE);        // each time the same: the one before may have been lost
+}
+
+// For the guest. One that does not fit is from somebody else and must not spoil the right one.
+void cNetConnection::TakeAnswer(const unsigned char *packet)
+{
+    if (m_hasKeys)
+        return;
+    cNetHandshake handshake(*m_handshake);
+    unsigned char nothing[1];
+    if (!handshake.Read(nothing, packet + NET_PACKET_HEADER, NET_HANDSHAKE_SIZE))
+        return;
+    handshake.GetCiphers(m_sending, m_receiving);
+    m_handshake.reset();
+    m_hasKeys = true;
+    m_mustAnswer = true;        // the host waits for something that is sealed
+}
+
+// The size of the content, or -1: not from the other side, changed, or it has come before.
+int cNetConnection::OpenPacket(unsigned char *content, const unsigned char *packet, int size)
+{
+    if (!m_hasKeys || size < NET_SEALED_HEADER + NET_TAG_SIZE)
+        return -1;
+    const uint64_t counter = ReadNet64(packet + NET_PACKET_HEADER);
+    const bool isFirst = m_seenCounters.none(), isNewer = isFirst || counter > m_newestCounter;
+    const uint64_t distance = isNewer ? counter - m_newestCounter : m_newestCounter - counter;
+    if (!isNewer && (distance >= m_seenCounters.size() || m_seenCounters[(size_t)distance]))
+        return -1;
+    if (!m_receiving.Open(content, packet + NET_SEALED_HEADER, size - NET_SEALED_HEADER, packet, NET_SEALED_HEADER, counter))
+        return -1;
+    if (isNewer) {
+        if (distance < m_seenCounters.size())
+            m_seenCounters <<= (size_t)distance;
+        else
+            m_seenCounters.reset();
+        m_newestCounter = counter;
+        m_seenCounters[0] = true;
+    } else {
+        m_seenCounters[(size_t)distance] = true;
+    }
+    return size - NET_SEALED_HEADER - NET_TAG_SIZE;
+}
+
+// `size` is without the tag, for which there has to be room.
+void cNetConnection::SealPacket(unsigned char *packet, int size, unsigned char kind)
+{
+    const sNetHeader header = { NET_PROTOCOL, kind, m_number };
+    WriteNetHeader(packet, header);
+    WriteNet64(packet + NET_PACKET_HEADER, m_nextCounter);
+    m_sending.Seal(packet + NET_SEALED_HEADER, packet + NET_SEALED_HEADER, size - NET_SEALED_HEADER, packet, NET_SEALED_HEADER, m_nextCounter);
+    m_nextCounter++;
+}
+
+int cNetConnection::GetEndPacket(unsigned char *packet)
+{
+    if (!m_hasKeys)
+        return 0;
+    if (!m_hasEndPacket)
+        SealPacket(m_endPacket, NET_SEALED_HEADER, NET_PACKET_END);
+    m_hasEndPacket = true;
+    memcpy(packet, m_endPacket, sizeof(m_endPacket));
+    return 1;
 }
 
 static void WritePartHeader(unsigned char *to, unsigned char flags, unsigned short sequence, int size)
@@ -206,7 +298,7 @@ void cNetConnection::TakeLossyPart(unsigned short sequence, const unsigned char 
 // The parts of a packet are only taken if all of them are in order.
 static bool AreParts(const unsigned char *packet, int size)
 {
-    int at = NET_PACKET_HEADER + CONFIRMATION_SIZE;
+    int at = CONFIRMATION_SIZE;
     if (at > size)
         return false;
     while (at < size) {
@@ -228,25 +320,38 @@ void cNetConnection::TakePacket(const unsigned char *packet, int size, unsigned 
     if (m_state != NET_OPEN || size > NET_PACKET_SIZE || !ReadNetHeader(packet, size, header) || header.protocol != NET_PROTOCOL
         || header.connection != m_number)
         return;
+    if (size == NET_OPEN_SIZE && header.kind == (m_isGuest ? NET_PACKET_ANSWER : NET_PACKET_OPEN)) {
+        if (m_isGuest)
+            TakeAnswer(packet);
+        else
+            TakeOpening(packet);
+        return;
+    }
+    if (header.kind != NET_PACKET_DATA && header.kind != NET_PACKET_END)
+        return;
+    unsigned char content[NET_PACKET_SIZE];
+    const int contentSize = OpenPacket(content, packet, size);
+    if (contentSize < 0)
+        return;
     if (header.kind == NET_PACKET_END) {
         m_state = NET_ENDED_THERE;
         return;
     }
-    if (header.kind != NET_PACKET_DATA || !AreParts(packet, size))
+    if (!AreParts(content, contentSize))
         return;
     m_heardAt = now;
     m_hasAnswered = 1;
-    TakeConfirmation(ReadNet16(packet + NET_PACKET_HEADER), ReadNet32(packet + NET_PACKET_HEADER + 2), now);
-    for (int at = NET_PACKET_HEADER + CONFIRMATION_SIZE; at < size && m_state == NET_OPEN;) {
-        const unsigned char flags = packet[at];
-        const unsigned short sequence = ReadNet16(packet + at + 1);
-        const int length = ReadNet16(packet + at + 3);
+    TakeConfirmation(ReadNet16(content), ReadNet32(content + 2), now);
+    for (int at = CONFIRMATION_SIZE; at < contentSize && m_state == NET_OPEN;) {
+        const unsigned char flags = content[at];
+        const unsigned short sequence = ReadNet16(content + at + 1);
+        const int length = ReadNet16(content + at + 3);
         at += PART_HEADER;
         if ((flags & PART_SURE) != 0) {
-            TakeSurePart(sequence, flags, packet + at, length);
+            TakeSurePart(sequence, flags, content + at, length);
             DeliverSureParts();
         } else {
-            TakeLossyPart(sequence, packet + at, length);
+            TakeLossyPart(sequence, content + at, length);
         }
         at += length;
     }
@@ -271,23 +376,22 @@ bool cNetConnection::IsDue(const sOutgoing &part, unsigned int now) const
 
 int cNetConnection::StartPacket(unsigned char *packet) const
 {
-    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_DATA, m_number };
     unsigned int bits = 0;
     for (int i = 1; i < NET_WINDOW; i++) {
         if (m_incoming[(m_expected + i) % NET_WINDOW].present)
             bits |= 1u << (i - 1);
     }
-    WriteNetHeader(packet, header);
-    WriteNet16(packet + NET_PACKET_HEADER, m_expected);
-    WriteNet32(packet + NET_PACKET_HEADER + 2, bits);
-    return NET_PACKET_HEADER + CONFIRMATION_SIZE;
+    WriteNet16(packet + NET_SEALED_HEADER, m_expected);
+    WriteNet32(packet + NET_SEALED_HEADER + 2, bits);
+    return NET_SEALED_HEADER + CONFIRMATION_SIZE;
 }
 
-void cNetConnection::FinishPacket(const unsigned char *packet, int size, unsigned int now)
+void cNetConnection::FinishPacket(unsigned char *packet, int size, unsigned int now)
 {
+    SealPacket(packet, size, NET_PACKET_DATA);
     m_mustAnswer = false;
     m_sentAt = now;
-    m_user.SendPacket(*this, packet, size);
+    m_user.SendPacket(*this, packet, size + NET_TAG_SIZE);
 }
 
 void cNetConnection::Update(unsigned int now)
@@ -298,6 +402,16 @@ void cNetConnection::Update(unsigned int now)
         m_state = NET_SILENT;
         return;
     }
+    if (m_isGuest && !m_hasKeys) {
+        if (!m_hasGreeted || now - m_sentAt >= FIRST_REPEAT) {
+            m_hasGreeted = true;
+            m_sentAt = now;
+            m_user.SendPacket(*this, m_greeting, NET_OPEN_SIZE);
+        }
+        return;
+    }
+    if (!m_isGuest && !m_hasAnswered)
+        return;     // until then anybody could have sent the greeting, with an address that is not theirs
     unsigned char packet[NET_PACKET_SIZE];
     const int empty = StartPacket(packet);
     int size = empty;
@@ -305,9 +419,9 @@ void cNetConnection::Update(unsigned int now)
     // Those that may get lost first: they are the urgent ones.
     for (int at = 0; at < m_lossySize;) {
         const int length = PART_HEADER + ReadNet16(m_lossy + at + 3);
-        if (size + length > NET_PACKET_SIZE) {
+        if (size + length > MOST_WITHOUT_TAG) {
             FinishPacket(packet, size, now);
-            size = empty;
+            size = StartPacket(packet);     // what was there is sealed now
         }
         memcpy(packet + size, m_lossy + at, (size_t)length);
         size += length;
@@ -320,9 +434,9 @@ void cNetConnection::Update(unsigned int now)
         sOutgoing &part = m_outgoing[sequence % NET_QUEUE];
         if (!IsDue(part, now))
             continue;
-        if (size + PART_HEADER + part.size > NET_PACKET_SIZE) {
+        if (size + PART_HEADER + part.size > MOST_WITHOUT_TAG) {
             FinishPacket(packet, size, now);
-            size = empty;
+            size = StartPacket(packet);
         }
         WritePartHeader(packet + size, part.flags, sequence, part.size);
         memcpy(packet + size + PART_HEADER, part.data, (size_t)part.size);
@@ -339,9 +453,7 @@ void cNetConnection::End()
     if (m_state != NET_OPEN)
         return;
     m_state = NET_ENDED_HERE;
-    unsigned char packet[NET_PACKET_HEADER];
-    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_END, m_number };
-    WriteNetHeader(packet, header);
-    for (int i = 0; i < END_PACKETS; i++)
-        m_user.SendPacket(*this, packet, NET_PACKET_HEADER);
+    unsigned char packet[NET_END_SIZE];
+    for (int i = 0; i < END_PACKETS && GetEndPacket(packet); i++)
+        m_user.SendPacket(*this, packet, NET_END_SIZE);
 }

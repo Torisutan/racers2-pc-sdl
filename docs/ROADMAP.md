@@ -364,10 +364,10 @@ Steps, each small enough for one branch. The local network has to work properly 
     - The 32-bit compiler of Microsoft (19.52) makes a wrong program from it with `/O2`: if a loop copies 16 or more bytes or 16-bit numbers and one of them is
       changed right after that, the change gets lost. Half of all keys were wrong. The library is built with `/O1` there, which `nettest` checks. The list of all loops that the
       compiler converts in this way (`/Qvec-report:1`) has none of this kind in the game itself, and the 64-bit compiler does it right
-  - [ ] Random bytes for keys from the system in the platform layer (`std::random_device` promises nothing about how good they are)
-  - [ ] The connections with it: the offer names the public key of the host, a new one for each game. The first packet of the guest and the first of the host are the
-    handshake, then each packet has a counter (8 bytes) and the tag (16 bytes). To be watched: repeated and doubled packets of the handshake, a counter that has
-    been seen, the end of a connection (sealed as well), room for two parts in a packet, `NET_PROTOCOL` 4
+  - [x] Random bytes for keys from the system in the platform layer: `PlatformRandomBytes`, `BCryptGenRandom` on Windows and `getentropy` elsewhere
+  - [x] The connections with it, `NET_PROTOCOL` 4: the offer names the public key of the host, a new one for each game. The first packet of the guest and the first of
+    the host are the handshake, then each packet is sealed and has a counter, the end of a connection too. See docs/NETWORK.md
+    - Found with it: a single packet with a forged sender ended the connection of the player with that address. Now the old connection stays until the new one has joined
   - [ ] How a player knows that the key belongs to the host and not to somebody in between: with `/address` the key could be part of the address
     that the host gives to its friends. To be settled with the user, because it shows
 - [ ] Internet without setting up the router: compare the ways (small server that introduces the players, relay) and write down what each costs

@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
@@ -29,6 +30,11 @@ struct cDice {      // xorshift32: the same numbers on every system
         return state;
     }
     int Below(int limit) { return (int)(Next() % (unsigned int)limit); }
+    void Fill(unsigned char *bytes, int size)
+    {
+        for (int i = 0; i < size; i++)
+            bytes[i] = (unsigned char)Next();
+    }
 };
 
 struct sNetworkQuality {
@@ -74,15 +80,86 @@ struct cSide : cNetConnectionUser {
     }
 };
 
+// The other side of a connection, made by hand from the description in docs/NETWORK.md, to look into packets and to make some that the game would not.
+struct cHand {
+    cNetHandshake  handshake;
+    const bool     isGuest;
+    const Bytes    number;
+    cNetCipher     sending, receiving;
+    uint64_t       counter;
+
+    static Bytes Header(int kind, const Bytes &number)
+    {
+        Bytes header = { 'L', 'R', NET_PROTOCOL, (unsigned char)kind };
+        header.insert(header.end(), number.begin(), number.end());
+        return header;
+    }
+    cHand(bool isGuest_, const Bytes &number_, const unsigned char *hostKey, const unsigned char *freshKey)
+        : handshake(isGuest_, Header(5, number_).data(), 8, hostKey, freshKey), isGuest(isGuest_), number(number_), counter(0) {}
+    Bytes Greet()               // the open or the answer packet
+    {
+        Bytes packet = Header(isGuest ? 5 : 6, number);
+        packet.resize(56);
+        CHECK(handshake.Write(packet.data() + 8, 0, 0));
+        if (handshake.IsDone())
+            handshake.GetCiphers(sending, receiving);
+        return packet;
+    }
+    bool Take(const Bytes &packet)
+    {
+        unsigned char nothing[1];
+        const bool isGood = packet.size() == 56 && Bytes(packet.begin(), packet.begin() + 8) == Header(isGuest ? 6 : 5, number) && handshake.Read(nothing, packet.data() + 8, 48);
+        if (handshake.IsDone())
+            handshake.GetCiphers(sending, receiving);
+        return isGood;
+    }
+    Bytes Seal(const Bytes &content, int kind = 0)
+    {
+        Bytes packet = Header(kind, number);
+        for (int i = 56; i >= 0; i -= 8)
+            packet.push_back((unsigned char)(counter >> i & 0xff));
+        packet.resize(16 + content.size() + 16);
+        sending.Seal(packet.data() + 16, content.data(), (int)content.size(), packet.data(), 16, counter++);
+        return packet;
+    }
+    // What is inside, with the kind before it. Empty: not sealed by the other side.
+    Bytes Open(const Bytes &packet) const
+    {
+        if (packet.size() < 32 || Bytes(packet.begin(), packet.begin() + 8) != Header(packet[3], number))
+            return {};
+        uint64_t count = 0;
+        for (size_t i = 8; i < 16; i++)
+            count = count << 8 | packet[i];
+        Bytes content(packet.size() - 31, packet[3]);
+        content.resize(packet.size() - 31 + 1);
+        if (!receiving.Open(content.data() + 1, packet.data() + 16, (int)packet.size() - 16, packet.data(), 16, count))
+            return {};
+        content.pop_back();
+        return content;
+    }
+};
+
+struct cPairKeys {
+    sNetKeys guest, host;
+    explicit cPairKeys(cDice dice)
+    {
+        dice.Fill(host.host, NET_KEY_SIZE);
+        dice.Fill(host.fresh, NET_KEY_SIZE);
+        dice.Fill(guest.fresh, NET_KEY_SIZE);
+        NetPublicKey(guest.host, host.host);
+    }
+};
+
 struct cPair {
     cDice dice;
     cSide sideA, sideB;
     unsigned int start, time;
-    cNetConnection a, b;
+    const cPairKeys keys;
+    cNetConnection a, b;            // the guest and the host
 
     cPair(unsigned int seed, const sNetworkQuality &quality, unsigned int clock = 0xfffffc00u)      // starts again at 0 after a second
-        : dice(seed), sideA(dice, quality), sideB(dice, quality), start(clock), time(0), a(sideA, 0x12345678, 5000, clock),
-          b(sideB, 0x12345678, 5000, clock) {}
+        : dice(seed), sideA(dice, quality), sideB(dice, quality), start(clock), time(0), keys(dice),
+          a(sideA, 0x12345678, true, keys.guest, 5000, clock), b(sideB, 0x12345678, false, keys.host, 5000, clock) {}
     unsigned int Now() const { return start + time; }
 
     void Arrive(cSide &from, cNetConnection &to)
@@ -105,6 +182,12 @@ struct cPair {
         Arrive(sideB, a);
         a.Update(Now());
         b.Update(Now());
+    }
+    void Greet()                    // until both know that the other one is there
+    {
+        for (int i = 0; i < 3000 && !(a.HasAnswered() && b.HasAnswered()); i++)
+            Step();
+        CHECK(a.HasAnswered() && b.HasAnswered());
     }
 };
 
@@ -129,6 +212,7 @@ static void TestTraffic(const char *name, const sNetworkQuality &quality, int co
     cPair pair(4711, quality);
     cDice content(815);
     std::vector<Bytes> sureA, sureB, lossyA, lossyB;
+    pair.Greet();
     const unsigned int limit = (unsigned int)count * 400 + 60000;
     while (pair.time < limit && (pair.sideB.sure.size() < (size_t)count || pair.sideA.sure.size() < (size_t)count)) {
         for (int i = 0; i < 3; i++) {
@@ -182,29 +266,133 @@ static void TestFormat()
     cDice dice(1);
     const sNetworkQuality good = { 0, 0, 0, 0 };
     cSide side(dice, good), other(dice, good);
-    cNetConnection connection(side, 0xa1b2c3d4, 5000, 0);
+    const cPairKeys keys(cDice(17));
+    const Bytes number = { 0xa1, 0xb2, 0xc3, 0xd4 };
+    cNetConnection connection(side, 0xa1b2c3d4, true, keys.guest, 5000, 0);
     CHECK(connection.Send("\x01\x02\x03", 3, NET_SURELY) && connection.Send("\xff", 1, NET_ONCE_AT_MOST));
     connection.Update(0);
-    const Bytes expected = { 'L', 'R', NET_PROTOCOL, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 7, 0, 0, 0, 3, 1, 2, 3 };
-    CHECK(side.flying.size() == 1 && side.flying[0].packet == expected);
+    cHand host(false, number, keys.host.host, keys.host.fresh);
+    CHECK(side.flying.size() == 1 && host.Take(side.flying[0].packet) && !connection.HasKeys());
+    connection.Update(249);
+    CHECK(side.flying.size() == 1);
+    connection.Update(250);
+    CHECK(side.flying.size() == 2 && side.flying[1].packet == side.flying[0].packet);
+    const Bytes answered = host.Greet();
+    Bytes forged = answered;
+    forged[20] ^= 1;
+    connection.TakePacket(forged.data(), (int)forged.size(), 250);      // of somebody who has not got the key; the right one still counts
+    CHECK(!connection.HasKeys());
+    connection.TakePacket(answered.data(), (int)answered.size(), 250);
+    CHECK(connection.HasKeys() && !connection.HasAnswered());
+    connection.Update(250);
+    const Bytes expected = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 7, 0, 0, 0, 3, 1, 2, 3 };
+    CHECK(side.flying.size() == 3 && host.Open(side.flying[2].packet) == expected);
+    CHECK(Bytes(side.flying[2].packet.begin() + 8, side.flying[2].packet.begin() + 16) == Bytes(8, 0));
+    // All bytes of it, for the comparison of the systems.
+    for (unsigned char byte : side.flying[2].packet)
+        printf("%02x", byte);
+    printf("\n");
 
     // Part 0 is missing, 1 and 3 have come: the answer names 0 as expected and sets bits 0 and 2.
-    const Bytes parts = { 'L', 'R', NET_PROTOCOL, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 0, 7, 0, 1, 0, 0, 7, 0, 3, 0, 1, 9 };
-    cNetConnection answering(other, 0xa1b2c3d4, 5000, 0);
+    cNetConnection answering(other, 0xa1b2c3d4, false, keys.host, 5000, 0);
+    cHand guest(true, number, keys.guest.host, keys.guest.fresh);
+    const Bytes greeting = guest.Greet();
+    CHECK(greeting == side.flying[0].packet);
+    for (int i = 0; i < 2; i++)
+        answering.TakePacket(greeting.data(), (int)greeting.size(), 0);
+    CHECK(other.flying.size() == 2 && other.flying[0].packet == answered && other.flying[1].packet == answered);
+    answering.Update(1000);
+    CHECK(other.flying.size() == 2 && guest.Take(answered));            // says nothing more before the guest has shown that it has the keys
+    const Bytes parts = guest.Seal({ 0, 0, 0, 0, 0, 0, 7, 0, 1, 0, 0, 7, 0, 3, 0, 1, 9 });
     answering.TakePacket(parts.data(), (int)parts.size(), 0);
-    answering.Update(0);
-    const Bytes answer = { 'L', 'R', NET_PROTOCOL, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 5 };
-    CHECK(other.flying.size() == 1 && other.flying[0].packet == answer && other.sure.empty());
+    answering.Update(1000);
+    CHECK(other.flying.size() == 3 && guest.Open(other.flying[2].packet) == Bytes({ 0, 0, 0, 0, 0, 0, 5 }) && other.sure.empty());
 
     answering.End();
-    const Bytes end = { 'L', 'R', NET_PROTOCOL, 1, 0xa1, 0xb2, 0xc3, 0xd4 };
-    CHECK(other.flying.size() == 4 && other.flying[1].packet == end);
+    CHECK(other.flying.size() == 6 && guest.Open(other.flying[3].packet) == Bytes({ 1 }));
+    CHECK(other.flying[4].packet == other.flying[3].packet && other.flying[5].packet == other.flying[3].packet);
+}
+
+// Packets that were recorded and come again, in any order, and those of somebody without the keys.
+static void TestSealing()
+{
+    cDice dice(1);
+    cSide side(dice, { 0, 0, 0, 0 });
+    const cPairKeys keys(cDice(18));
+    const Bytes number = { 0, 0, 0, 5 };
+    cNetConnection connection(side, 5, false, keys.host, 5000, 0);
+    cHand guest(true, number, keys.guest.host, keys.guest.fresh);
+    const auto Give = [&](const Bytes &packet, unsigned int now) { connection.TakePacket(packet.data(), (int)packet.size(), now); };
+    Give(guest.Greet(), 0);
+    CHECK(side.flying.size() == 1 && guest.Take(side.flying[0].packet));
+
+    const auto Lossy = [](int i) { return Bytes({ 0, 0, 0, 0, 0, 0, 0, 0, (unsigned char)i, 0, 1, (unsigned char)i }); };
+    std::vector<Bytes> packets;
+    for (int i = 0; i < 60; i++)
+        packets.push_back(guest.Seal(Lossy(i)));
+    for (int i = 0; i < 60; i++)
+        Give(packets[(size_t)(i * 7 % 60)], 0);         // each once, in another order
+    CHECK(side.lossy.size() == 60);
+    for (const Bytes &packet : packets)
+        Give(packet, 4000);                             // again: no sign of life either
+    CHECK(side.lossy.size() == 60);
+    connection.Update(5000);
+    CHECK(connection.GetState() == NET_OPEN);
+
+    guest.counter += 1000;                              // many got lost
+    const Bytes late = guest.Seal(Lossy(60));
+    guest.counter += 255;
+    Give(guest.Seal(Lossy(61)), 100);
+    CHECK(side.lossy.size() == 61);
+    Give(late, 100);                                    // 256 before the newest: too old to say whether it has come
+    CHECK(side.lossy.size() == 61);
+    guest.counter = 0xfffffffffull;
+    Give(guest.Seal(Lossy(62)), 200);
+    CHECK(side.lossy.size() == 62);
+
+    // Changed at any place, in the open or in the sealed part; not sealed at all; sealed for the other direction.
+    const Bytes good = guest.Seal(Lossy(63)), end = guest.Seal({}, 1);
+    for (size_t i = 0; i < good.size(); i++) {
+        Bytes changed = good;
+        changed[i] ^= 4;
+        Give(changed, 4900);
+        changed = end;
+        if (i < changed.size()) {
+            changed[i] ^= 4;
+            Give(changed, 4900);
+        }
+    }
+    Give(cHand::Header(1, number), 4900);
+    connection.Update(300);
+    for (const cSide::sFlying &flying : side.flying)
+        Give(flying.packet, 4900);
+    CHECK(side.lossy.size() == 62 && connection.GetState() == NET_OPEN);
+    Give(good, 300);
+    CHECK(side.lossy.size() == 63);
+    Give(good, 4900);                                   // once more
+    connection.Update(5301);                            // none of the others counted as a sign of life
+    CHECK(connection.GetState() == NET_SILENT);
+
+    // A guest with the key of another host, and one with a key that no host can have.
+    const cPairKeys others(cDice(19));
+    cNetConnection right(side, 5, false, keys.host, 5000, 0);
+    cHand wrong(true, number, others.guest.host, others.guest.fresh);
+    side.flying.clear();
+    const Bytes greeting = wrong.Greet();
+    right.TakePacket(greeting.data(), (int)greeting.size(), 0);
+    CHECK(side.flying.empty() && !right.HasKeys());
+    sNetKeys zeros = keys.guest;
+    memset(zeros.host, 0, sizeof(zeros.host));
+    cNetConnection impossible(side, 5, true, zeros, 5000, 0);
+    impossible.Update(0);
+    CHECK(impossible.GetState() == NET_BROKEN && side.flying.empty());
 }
 
 static void TestLimits()
 {
     const sNetworkQuality good = { 0, 0, 5, 5 };
     cPair pair(3, good);
+    pair.Greet();
     static unsigned char data[NET_MESSAGE_SIZE + 1];
     for (int i = 0; i < NET_MESSAGE_SIZE; i++)
         data[i] = (unsigned char)(i * 13);
@@ -247,6 +435,7 @@ static void TestEnd()
     }
     {
         cPair pair(6, good);        // one side disappears without a word
+        pair.Greet();
         pair.Step(1000);
         pair.Step();
         pair.Step();
@@ -260,6 +449,7 @@ static void TestEnd()
     }
     {
         cPair pair(7, good);        // answering and ending while a message is being delivered
+        pair.Greet();
         pair.sideB.answer = Bytes(700, 9);
         CHECK(pair.a.Send("x", 1, NET_SURELY));
         for (int i = 0; i < 10; i++)
@@ -274,11 +464,13 @@ static void TestEnd()
     }
 }
 
-// Packets of others, damaged ones and nonsense must neither crash nor pass as messages of this connection.
+// Packets of others, damaged ones and nonsense must neither crash nor pass as messages of this connection. Most of it is sealed, or it would not even be read.
 static void TestNonsense()
 {
     const sNetworkQuality good = { 0, 0, 0, 0 };
     cPair pair(8, good);
+    pair.Greet();
+    pair.sideA.flying.clear();
     CHECK(pair.a.Send("hello", 5, NET_SURELY));
     pair.a.Update(pair.Now());
     const Bytes packet = pair.sideA.flying[0].packet;
@@ -294,27 +486,48 @@ static void TestNonsense()
     pair.b.TakePacket(packet.data(), (int)packet.size(), pair.Now());
     CHECK(pair.sideB.sure.size() == 1);
 
-    // A piece from the middle of a message that has never begun.
-    Bytes middle = packet;
-    middle[16] = 1;
-    middle[14] = 1;
-    pair.b.TakePacket(middle.data(), (int)middle.size(), pair.Now());
-    CHECK(pair.b.GetState() == NET_BROKEN);
-
+    const Bytes number = { 0, 0, 0, 9 };
+    const Bytes content = { 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 'h', 'e', 'l', 'l', 'o' };
+    const auto Greet = [&](cNetConnection &host, cSide &side, cHand &guest) {
+        const Bytes greeting = guest.Greet();
+        host.TakePacket(greeting.data(), (int)greeting.size(), 0);
+        CHECK(!side.flying.empty() && guest.Take(side.flying[0].packet));
+        side.flying.clear();
+    };
     cDice dice(99);
+    {
+        // A piece from the middle of a message that has never begun.
+        const cPairKeys keys(dice);
+        cSide side(dice, good);
+        cNetConnection target(side, 9, false, keys.host, 5000, 0);
+        cHand guest(true, number, keys.guest.host, keys.guest.fresh);
+        Greet(target, side, guest);
+        Bytes middle = content;
+        middle[6] = 1;
+        const Bytes sealed = guest.Seal(middle);
+        target.TakePacket(sealed.data(), (int)sealed.size(), 0);
+        CHECK(target.GetState() == NET_BROKEN && side.sure.empty());
+    }
     for (int round = 0; round < 300; round++) {
-        cPair target((unsigned int)round + 1, good);
+        dice.Next();
+        const cPairKeys keys(dice);
+        cSide side(dice, good);
+        cNetConnection target(side, 9, false, keys.host, 5000, 0);
+        cHand guest(true, number, keys.guest.host, keys.guest.fresh);
+        Greet(target, side, guest);
         for (int i = 0; i < 200; i++) {
-            Bytes nonsense(packet);
-            nonsense.resize((size_t)(8 + dice.Below(NET_PACKET_SIZE + 60)));
-            const int changes = dice.Below(40);
-            for (int j = 0; j < changes; j++)
+            Bytes nonsense(content);
+            nonsense.resize((size_t)dice.Below(NET_PACKET_SIZE + 60));
+            for (int changes = dice.Below(40); changes > 0 && !nonsense.empty(); changes--)
                 nonsense[(size_t)dice.Below((int)nonsense.size())] = (unsigned char)dice.Next();
-            target.b.TakePacket(nonsense.data(), (int)nonsense.size(), target.Now());
-            target.b.Update(target.Now());
-            target.sideB.flying.clear();
+            Bytes sealed = guest.Seal(nonsense);
+            if (dice.Below(4) == 0)
+                sealed[(size_t)dice.Below((int)sealed.size())] = (unsigned char)dice.Next();
+            target.TakePacket(sealed.data(), (int)sealed.size(), 0);
+            target.Update(0);
+            side.flying.clear();
         }
-        for (const Bytes &message : target.sideB.sure)
+        for (const Bytes &message : side.sure)
             CHECK(message.size() <= (size_t)NET_MESSAGE_SIZE);
     }
 }
@@ -356,6 +569,7 @@ struct cComputer final : cNetSessionUser {
     cNetwork &network;
     sPlatformAddress address;
     bool isDead;                    // sends and takes nothing any more
+    bool isLocked;
     std::vector<int> players;       // as told by PlayerCame and PlayerGone
     std::vector<sMessage> messages;
     const std::unique_ptr<cNetSession> memory;      // too large for the stack
@@ -363,7 +577,7 @@ struct cComputer final : cNetSessionUser {
 
     cComputer(cNetwork &network_, unsigned int dataSum = 77)
         : network(network_), address{ { 0, 0, 0xffff, 0x0a000001u + (unsigned int)network_.computers.size() }, 0, 2300 }, isDead(false),
-          memory(new cNetSession(*this, dataSum)), session(*memory)
+          isLocked(false), memory(new cNetSession(*this, dataSum)), session(*memory)
     {
         network.computers.push_back(this);
     }
@@ -382,7 +596,7 @@ struct cComputer final : cNetSessionUser {
                 SendPacket(computer->address, packet, size);
         }
     }
-    unsigned int GetRandom() override { return network.dice.Next(); }
+    void GetRandomBytes(unsigned char *bytes, int size) override { network.dice.Fill(bytes, size); }
     void PlayerCame(int player) override { players.push_back(player); }
     void PlayerGone(int player) override
     {
@@ -405,7 +619,29 @@ struct cComputer final : cNetSessionUser {
         CHECK(list == called);
         return list;
     }
-    void Join(const cComputer &host) { session.Join(host.address, network.Now()); }
+    // Asks only this host, which may be locked at the moment, and takes what it offered last.
+    void Join(cComputer &host) { session.Join(host.Offer(), network.Now()); }
+    sNetGame Offer()
+    {
+        sNetGame game = {};
+        game.address = address;
+        const std::vector<cNetwork::sFlying> flying = network.flying;
+        const sNetworkQuality quality = network.quality;
+        network.flying.clear();
+        network.quality = { 0, 0, 0, 0 };
+        const Bytes search = { 'L', 'R', NET_PROTOCOL, 2, 0, 0, 0, 0 };
+        session.SetLocked(false);
+        const bool wasDead = isDead;
+        isDead = false;
+        session.TakePacket(address, search.data(), (int)search.size(), network.Now());
+        isDead = wasDead;
+        session.SetLocked(isLocked);
+        if (!network.flying.empty() && network.flying[0].packet.size() == 82)
+            memcpy(game.key, network.flying[0].packet.data() + 50, NET_KEY_SIZE);
+        network.flying = flying;
+        network.quality = quality;
+        return game;
+    }
     bool IsOver(eNetEnd why) const { return session.GetState() == NET_SESSION_NONE && session.GetEnd() == why && List().empty() && session.GetOwnNumber() == 0; }
 };
 
@@ -451,7 +687,7 @@ static void TestSession()
     stranger.Join(host);
     network.Step(20);
     CHECK(stranger.IsOver(NET_END_OTHER_DATA) && host.List().size() == 1);
-    a.session.Join(game.address, network.Now());
+    a.session.Join(game, network.Now());
     CHECK(a.session.GetState() == NET_SESSION_JOINING && !a.session.Send(NET_EVERYONE, "x", 1, NET_SURELY));
     network.Step(20);
     b.Join(host);
@@ -516,6 +752,7 @@ static void TestSession()
     CHECK(c.session.GetOwnNumber() == 6 && b.List() == std::vector<int>({ 1, 3, 6 }));
 
     // A locked game is not found and takes nobody, but those inside stay.
+    host.isLocked = true;
     host.session.SetLocked(true);
     b.session.Leave();
     network.Step(500);
@@ -523,6 +760,7 @@ static void TestSession()
     a.Join(host);
     network.Step(20);
     CHECK(a.IsOver(NET_END_LOCKED));
+    host.isLocked = false;
     host.session.SetLocked(false);
 
     // Somebody disappears; the host disappears; the host leaves; nobody is there.
@@ -621,47 +859,71 @@ static void TestSessionFormat()
     CHECK(Answer(search).empty());
     host.session.Host("Ab", 5);
     Bytes offer = Answer(search);
-    CHECK(offer.size() == 50);
-    offer.resize(50);
+    CHECK(offer.size() == 82);
+    offer.resize(82);
+    Bytes beginning(offer.begin(), offer.begin() + 50);     // behind it is the key of the host
     for (size_t i = 8; i < 12; i++)
-        offer[i] = 0;       // the number of the game is random
+        beginning[i] = 0;       // the number of the game is random
     Bytes expected = { 'L', 'R', NET_PROTOCOL, 3, 1, 2, 3, 4, 0, 0, 0, 0, 1, 2, 3, 4, 1, 5, 'A', 'b' };
     expected.resize(50);
-    CHECK(offer == expected);
+    CHECK(beginning == expected);
 
     // Another version finds the game too, and is found.
     Bytes otherSearch = search;
     otherSearch[2]++;
-    CHECK(Answer(otherSearch).size() == 50);
+    CHECK(Answer(otherSearch).size() == 82);
     network.flying.clear();
     other.session.StartSearch(network.Now());
     CHECK(!network.flying.empty());
     const Bytes asked = network.flying.empty() ? Bytes(8) : network.flying[0].packet;
     std::copy(asked.begin() + 4, asked.begin() + 8, offer.begin() + 4);
-    offer[2] = NET_PROTOCOL + 1;
-    offer.push_back(99);        // which has more to say
-    other.session.TakePacket(host.address, offer.data(), (int)offer.size(), network.Now());
+    Bytes later(offer.begin(), offer.begin() + 50);
+    later[2] = NET_PROTOCOL + 1;
+    later.push_back(99);        // which has more to say
+    other.session.TakePacket(host.address, later.data(), (int)later.size(), network.Now());
     CHECK(other.session.GetGameCount() == 1 && other.session.GetGame(0).otherVersion && !other.session.GetGame(0).otherData);
-    offer[2] = NET_PROTOCOL;
+    network.flying.clear();
+    other.session.Join(other.session.GetGame(0), network.Now());
+    CHECK(other.IsOver(NET_END_OTHER_VERSION) && network.flying.empty());
+    Bytes wrong = offer;
+    wrong.push_back(99);
+    other.session.TakePacket(host.address, wrong.data(), (int)wrong.size(), network.Now());
+    other.session.TakePacket(host.address, wrong.data(), 50, network.Now());
+    CHECK(other.session.GetGameCount() == 1);           // for our own version that is wrong
+    for (int i = 0; i < 2; i++)
+        other.session.TakePacket(host.address, offer.data(), (int)offer.size(), network.Now());
+    CHECK(other.session.GetGameCount() == 2 && !other.session.GetGame(1).otherVersion);
+    CHECK(memcmp(other.session.GetGame(1).key, offer.data() + 50, NET_KEY_SIZE) == 0);
+    offer[81] ^= 1;             // another key: not the same game, whatever its number says
     other.session.TakePacket(host.address, offer.data(), (int)offer.size(), network.Now());
-    CHECK(other.session.GetGame(0).otherVersion);           // for our own version that is wrong
-    other.session.TakePacket(host.address, offer.data(), 50, network.Now());
-    CHECK(other.session.GetGameCount() == 1 && !other.session.GetGame(0).otherVersion);
+    CHECK(other.session.GetGameCount() == 3 && memcmp(other.session.GetGame(1).key, offer.data() + 50, NET_KEY_SIZE) != 0);
     other.session.StopSearch();
 
-    const Bytes join = { 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 1, 1, 2, 3, 4 };
+    // How versions 3 and the next one open a connection.
+    CHECK(Answer({ 'L', 'R', 3, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 1, 1, 2, 3, 4 }) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 3 }));
+    CHECK(Answer({ 'L', 'R', NET_PROTOCOL + 1, 5, 0, 0, 0, 9, 1 }) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 3 }));
+
+    const sNetGame game = host.Offer();
+    unsigned char fresh[NET_KEY_SIZE];
+    network.dice.Fill(fresh, NET_KEY_SIZE);
+    const Bytes join = { 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 1, 1, 2, 3, 4 };
     Bytes changed = join;
-    changed[2]++;
-    CHECK(Answer(changed) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 3 }));
-    changed = join;
-    changed[23]++;
-    CHECK(Answer(changed) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 4 }));
-    CHECK(Answer(changed) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 4 }) && host.List().size() == 1);     // once more, if it got lost
-    changed = join;
-    changed[7] = 8;
-    const Bytes welcome = Answer(changed);
-    CHECK(welcome == Bytes({ 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 8, 0, 1, 0, 0, 0, 0, 7, 0, 0, 0, 3, 2, 0, 2, 7, 0, 1, 0, 3, 4, 0, 1 }));
+    changed[15]++;
+    cHand stranger(true, { 0, 0, 0, 9 }, game.key, fresh);
+    CHECK(stranger.Take(Answer(stranger.Greet())));
+    CHECK(Answer(stranger.Seal(changed)) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 4 }));
+    CHECK(Answer(stranger.Seal(changed)) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 4 }) && host.List().size() == 1);     // once more, if it got lost
+
+    network.dice.Fill(fresh, NET_KEY_SIZE);
+    cHand guest(true, { 0, 0, 0, 8 }, game.key, fresh);
+    CHECK(guest.Take(Answer(guest.Greet())) && host.List().size() == 1);
+    CHECK(guest.Open(Answer(guest.Seal(join))) == Bytes({ 0, 0, 1, 0, 0, 0, 0, 7, 0, 0, 0, 3, 2, 0, 2, 7, 0, 1, 0, 3, 4, 0, 1 }));
     CHECK(host.List().size() == 2);
+    host.session.Dismiss(2);
+    host.session.Update(network.Now());
+    CHECK(host.List().size() == 1);
+    for (int i = 0; i < 2; i++)     // the packets that said so got lost
+        CHECK(guest.Open(Answer(guest.Seal({ 0, 0, 0, 0, 0, 0 }))) == Bytes({ 1 }));
 
     // A host of another version answers: whatever else it says, that is the reason.
     other.Join(host);
@@ -688,6 +950,13 @@ static void TestSessionStrays()
         to.session.TakePacket(from.address, packet.data(), (int)packet.size(), network.Now());
     };
     host.session.Host("x", 2);
+    unsigned char fresh[NET_KEY_SIZE];
+    const auto Open = [&](cHand &guest, const cComputer &from) {
+        network.flying.clear();
+        Give(host, from, guest.Greet());
+        CHECK(network.flying.size() == 1 && guest.Take(network.flying.empty() ? Bytes() : network.flying[0].packet));
+        network.flying.clear();
+    };
 
     // The join comes once more after its sender has left: it must not take the place again.
     a.Join(host);
@@ -713,13 +982,27 @@ static void TestSessionStrays()
     b.Join(host);
     network.Step(10);
     CHECK(b.session.GetState() == NET_SESSION_JOINED && host.List().size() == 2 && b.List() == host.List());
+
+    // Somebody else writes the address of b on a packet that opens a connection. That must not throw b out.
+    network.dice.Fill(fresh, NET_KEY_SIZE);
+    cHand forger(true, { 0, 0, 0, 76 }, host.Offer().key, fresh);
+    const Bytes forged = forger.Greet();
+    const int number = b.session.GetOwnNumber();
+    for (int i = 0; i < 700; i++) {
+        if (i % 50 == 0)
+            Give(host, b, forged);
+        network.Step();
+    }
+    CHECK(b.session.GetState() == NET_SESSION_JOINED && b.session.GetOwnNumber() == number && host.List().size() == 2 && b.List() == host.List());
     b.session.Leave();
     network.Step(5);
 
     // Somebody opens a connection, shows signs of life, but never joins: after a while the place is free.
-    const Bytes nothing = { 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 77, 0, 0, 0, 0, 0, 0 };
+    network.dice.Fill(fresh, NET_KEY_SIZE);
+    cHand idle(true, { 0, 0, 0, 77 }, host.Offer().key, fresh);
+    Open(idle, a);
     for (int i = 0; i < 60; i++) {
-        Give(host, a, nothing);
+        Give(host, a, idle.Seal({ 0, 0, 0, 0, 0, 0 }));
         if (i == 10) {
             b.Join(host);
             network.Step(5);
@@ -734,11 +1017,12 @@ static void TestSessionStrays()
     network.Step(5);
 
     // A message without room for the player ends the connection.
-    Bytes other = join;
-    other[7] = (unsigned char)(other[7] + 1);
-    Give(host, a, other);
+    network.dice.Fill(fresh, NET_KEY_SIZE);
+    cHand rude(true, { 0, 0, 0, 78 }, host.Offer().key, fresh);
+    Open(rude, a);
+    Give(host, a, rude.Seal({ 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 1, 0, 0, 0, 77 }));
     CHECK(host.List().size() == 2);
-    Give(host, a, { 'L', 'R', NET_PROTOCOL, 0, other[4], other[5], other[6], other[7], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 6 });
+    Give(host, a, rude.Seal({ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 6 }));
     host.session.Update(network.Now());
     CHECK(host.List().size() == 1 && host.messages.empty());
 
@@ -759,13 +1043,15 @@ static void TestSessionStrays()
     CHECK(b.session.GetGameCount() == 1);
 }
 
-// Damaged and invented packets, for the host and for one who has joined.
+// Damaged and invented packets, for the host and for one who has joined. And a guest who has the keys, but sends the host whatever comes to mind.
 static void TestSessionNonsense()
 {
     cDice dice(51);
     for (int round = 0; round < 200; round++) {
         cNetwork network((unsigned int)round + 1, GoodNetwork);
-        cComputer host(network), a(network), b(network);
+        cComputer host(network), a(network), b(network), rude(network);
+        std::optional<cHand> hand;
+        unsigned short sequence = 0;
         host.session.Host("x", 8);
         a.Join(host);
         b.session.StartSearch(network.Now());
@@ -778,6 +1064,30 @@ static void TestSessionNonsense()
             for (cNetwork::sFlying &flying : network.flying) {
                 for (int changes = dice.Below(3); changes > 0; changes--)
                     flying.packet[(size_t)dice.Below((int)flying.packet.size())] = (unsigned char)(dice.Below(2) ? dice.Next() : dice.Next() & 7);
+            }
+            const auto Give = [&](const Bytes &packet) { host.session.TakePacket(rude.address, packet.data(), (int)packet.size(), network.Now()); };
+            const auto Say = [&](const Bytes &message) {
+                Bytes content = { 0, 0, 0, 0, 0, 0, 7, (unsigned char)(sequence >> 8), (unsigned char)sequence, 0, (unsigned char)message.size() };
+                content.insert(content.end(), message.begin(), message.end());
+                sequence++;
+                Give(hand->Seal(content));
+            };
+            if (i % 10 == 0) {
+                unsigned char fresh[NET_KEY_SIZE];
+                dice.Fill(fresh, NET_KEY_SIZE);
+                hand.emplace(true, Bytes({ 1, 1, (unsigned char)(i >> 8), (unsigned char)i }), host.Offer().key, fresh);
+                sequence = 0;
+                Give(hand->Greet());
+                CHECK(!network.flying.empty() && network.flying.back().to == rude.address && hand->Take(network.flying.back().packet));
+                if (dice.Below(4) != 0) {
+                    Say({ 1, 0, 0, 0, 77 });
+                    CHECK(host.List().size() >= 2);
+                }
+            } else {
+                Bytes message((size_t)dice.Below(9));
+                for (unsigned char &byte : message)
+                    byte = (unsigned char)(dice.Below(3) ? dice.Next() & 7 : dice.Next());
+                Say(message);
             }
             network.Step();
             CHECK(host.List().size() <= 8 && a.List().size() <= 8 && b.session.GetGameCount() <= NET_MOST_GAMES);
@@ -913,6 +1223,7 @@ int main()
     TestFullGame("cable", GoodNetwork);
     TestFullGame("bad", { 25, 10, 5, 150 });
     TestFormat();
+    TestSealing();
     TestLimits();
     TestEnd();
     TestNonsense();
