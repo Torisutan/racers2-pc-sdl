@@ -18,6 +18,7 @@
 // which is what a `src` on an unreconstructed row means. Nothing was moved and nothing was written.
 
 #include "SoundEffect.h"   // cSoundEffect::StartSound (slot 13) on m_sound
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline; LR2.MAP lists a copy for Explosion Effects.cpp)
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
@@ -449,7 +450,8 @@ void cExplosionBlastRing::Render()
     Vector *p = ring;
     float angStep = (PI + PI) * (1.0f / 24.0f);
     int material = m_materials[m_cursor >> 16];
-    float outer = m_width + m_radius;
+    const float radius = InSubFrame(m_radius, m_growth);     // port: between two steps
+    float outer = m_width + radius;
     float half = m_maxRadius * 0.5f;   // OG: fld [ecx+a98] THEN fmul the pool 0.5f
 
     if (m_follow != 0)                   // a follow-target refreshes the centre in place
@@ -463,16 +465,16 @@ void cExplosionBlastRing::Render()
         float sn = (float)Sin(angle);
         *p = *centre; p++;
         float cs = (float)Cos(angle);
-        p[-1] += Vector(sn * m_radius, 0.0f, cs * m_radius);
+        p[-1] += Vector(sn * radius, 0.0f, cs * radius);
         *p = *centre; p++;
         p[-1] += Vector(sn * outer, 0.0f, cs * outer);
     }
 
     float fade;
-    if (m_radius < half)
+    if (radius < half)
         fade = 1.0f;
     else
-        fade = 1.0f - (m_radius - half) / half;
+        fade = 1.0f - (radius - half) / half;
     cBGRA ca = m_colour1;
     cBGRA cb = m_colour2;
     ca *= fade;

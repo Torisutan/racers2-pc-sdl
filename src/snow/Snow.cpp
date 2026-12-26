@@ -344,6 +344,7 @@ void cWorldSnow::SetupParticles()
             (*p)->SetSize(0.5f, 0.5f);
             (*p)->m_size = 0.04f;
             (*p)->m_pos += offset;
+            gParticleManager.StartAnew(*p);        // port
             (*p)->m_tex = cTextureRect(texture, cTextureUV(0.0f, 1.0f), cTextureUV(1.0f, 0.0f));
         }
     }
@@ -482,6 +483,7 @@ int cWorldSnow::Update()
     if (m_fade > 0.0f) {
         cParticle **p = m_particles;
         for (int i = 0; i < fieldc; i++, p++) {
+            const Vector before = (*p)->m_pos;      // port
             if ((*p)->m_pos.x > high.x)
                 (*p)->m_pos.x -= 50.0f;
             else if ((*p)->m_pos.x < low.x)
@@ -494,6 +496,9 @@ int cWorldSnow::Update()
                 (*p)->m_pos.z -= 50.0f;
             else if ((*p)->m_pos.z < low.z)
                 (*p)->m_pos.z += 50.0f;
+            Vector jump = (*p)->m_pos;
+            jump -= before;
+            gParticleManager.MoveOldPlace(*p, jump);     // port: to the other side, not across the picture
             Vector &velocity = (*p)->m_vel;
             velocity -= oldWind;
             velocity += m_30;

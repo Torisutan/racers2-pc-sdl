@@ -545,7 +545,8 @@ void cBasicRenderer::RenderParticleSetup(cParticle &particle)
 
 int cBasicRenderer::GetParticleCorners(const cParticle &particle, sPoint (&corner)[4], float &depth) const
 {
-    const Vector &p = particle.m_pos;
+    const sParticlePlace place = gParticleManager.GetPlace(particle);
+    const Vector &p = place.position;
     const float (&m)[4][4] = m_worldToScreen.m;
     depth = p.x * m[0][2] + p.y * m[1][2] + p.z * m[2][2] + m[3][2] + particle.m_depthBias;
     if (depth < m_nearClip)
@@ -556,7 +557,7 @@ int cBasicRenderer::GetParticleCorners(const cParticle &particle, sPoint (&corne
     depth *= w;
 
     const cRect &area = m_viewports[m_currentViewport].area;
-    float width = particle.m_f38 * (w * m_particleScale), height = particle.m_f3c * (w * m_particleScale);
+    float width = place.width * (w * m_particleScale), height = place.height * (w * m_particleScale);
     if (width < 0.002f)
         return 0;
     const float limit = particle.m_size * ((float)area.w * 0.5f);

@@ -2,6 +2,7 @@
 // PS2 oracle: Particles.cpp. See include/Particles.h for layout/anchors. Backend: base (SP6 9782) /O2.
 
 #include "Particles.h"
+#include "SubFrame.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory + ::operator delete
 #include "MathsConstants.h"
 
@@ -9,6 +10,55 @@
 // Particles.cpp`, PS2 .bss 172 bytes -- zero-initialised, no user-declared ctor). Declared
 // `extern` in include/Particles.h, which the effect TUs include.
 cParticleManager gParticleManager;              // 0x0067a318  (LR2.MAP .bss, 0xac bytes modelled)
+
+// port: the places of the particles one step ago, in the order of the pool. Not in cParticle, which keeps its size.
+static const int NumParticles = 4000;
+struct sOldParticlePlace {
+    sParticlePlace place;
+    int            isKnown;     // 0: it is new, or was put somewhere else
+};
+static sOldParticlePlace *sOldPlaces;
+
+void cParticleManager::StoreOldPlaces()
+{
+    if (sOldPlaces == 0)
+        return;
+    for (const cParticle *p = activeHead; p != 0; p = p->next) {
+        sOldParticlePlace &old = sOldPlaces[p - poolBase];
+        old.place.position = p->m_pos;
+        old.place.width = p->m_f38;
+        old.place.height = p->m_f3c;
+        old.isKnown = 1;
+    }
+}
+
+sParticlePlace cParticleManager::GetPlace(const cParticle &particle) const
+{
+    sParticlePlace place = { particle.m_pos, particle.m_f38, particle.m_f3c };
+    if (gSubFrame == 0.0f || sOldPlaces == 0)
+        return place;
+    const sOldParticlePlace &old = sOldPlaces[&particle - poolBase];
+    if (old.isKnown) {
+        place.position.x += (old.place.position.x - place.position.x) * gSubFrame;
+        place.position.y += (old.place.position.y - place.position.y) * gSubFrame;
+        place.position.z += (old.place.position.z - place.position.z) * gSubFrame;
+        place.width += (old.place.width - place.width) * gSubFrame;
+        place.height += (old.place.height - place.height) * gSubFrame;
+    }
+    return place;
+}
+
+void cParticleManager::StartAnew(const cParticle *p)
+{
+    if (p != 0 && sOldPlaces != 0)
+        sOldPlaces[p - poolBase].isKnown = 0;
+}
+
+void cParticleManager::MoveOldPlace(const cParticle *p, const Vector &by)
+{
+    if (p != 0 && sOldPlaces != 0 && sOldPlaces[p - poolBase].isKnown)
+        sOldPlaces[p - poolBase].place.position += by;
+}
 
 // cParticleManager::GetObjectSize()  (OG 0x004bd3b0; PS2 cParticleManager::GetObjectSize) -- the object size.
 int cParticleManager::GetObjectSize()
@@ -104,6 +154,7 @@ cParticle *cParticleManager::GetParticle()
     if (activeHead != 0)
         activeHead->prev = p;
     activeHead = p;
+    StartAnew(p);               // port
 
     p->m_tint = cBGRA(0xffffffff);
     p->m_colour = cBGRA(0xffffffff);
@@ -125,18 +176,19 @@ void cParticleManager::InitialiseObject()
 {
     cParticle *prev = 0;
     cObject::InitialiseObject();
-    poolBase = new cParticle[4000];
+    poolBase = new cParticle[NumParticles];
+    sOldPlaces = new sOldParticlePlace[NumParticles]();     // port
     activeHead = 0;
     freeHead = poolBase;
 
     cParticle *cur = poolBase;
-    for (int i = 0; i < 4000; i++) {
+    for (int i = 0; i < NumParticles; i++) {
         cur->prev = prev;
         cur->next = cur + 1;
         prev = cur;
         cur++;
     }
-    poolBase[3999].next = 0;
+    poolBase[NumParticles - 1].next = 0;
 }
 
 
@@ -147,6 +199,8 @@ void cParticleManager::ShutDownObject()
 {
     if (poolBase != 0) {
         delete[] poolBase;
+        delete[] sOldPlaces;            // port
+        sOldPlaces = 0;
         poolBase = 0;
         activeHead = 0;
         freeHead = 0;

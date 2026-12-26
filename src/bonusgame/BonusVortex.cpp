@@ -7,6 +7,7 @@
 // minimal vtable-emitter (documented floor).
 
 #include "BonusVortex.h"
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "StoryControl.h"   // g_storyMgr @0x00554484 -- IsBonusVortexActive 0x004112b0
 #include "Random.h"         // cRandomWrapper::GetRandomWrapper 0x004b99b0 (stream a1 @+0x14)
@@ -133,6 +134,8 @@ void cBonusVortex::Render()
         return;
 
     Vector centre = m_centre;
+    // port: turned between two steps
+    const float spinA = InSubFramePerSecond(m_spinA, 0.5f), spinB = InSubFramePerSecond(m_spinB, 2.0f), spinC = InSubFramePerSecond(m_spinC, 2.6f);
     static Vector rings[6][16];    // 0x0056c350
     static Vector centres[6];      // 0x0056cb28
     static Vector wisps[5][14];    // 0x0056c7d8
@@ -141,7 +144,7 @@ void cBonusVortex::Render()
     for (int level = 0; level < 6; level++) {
         float height = (float)level;
         float sway = (float)(level + 1) * 0.2f;
-        float angle = height * 0.6f + m_spinA;
+        float angle = height * 0.6f + spinA;
         centres[level].x = (float)Cos(angle) * sway;
         centres[level].z = (float)Sin(angle) * sway;
         centres[level].y = height * m_scale * 0.8f;
@@ -151,11 +154,10 @@ void cBonusVortex::Render()
     float size = m_scale;
     for (i = 0; i < 6; i++) {
         const Vector &middle = centres[i];
-        const float *bladeAngle = &m_bladeAngle[i];
         float radius = size * 1.5f;
         size *= 1.2f;
-        float angle = m_spinB;
-        float wobble = m_spinC;
+        float angle = spinB;
+        float wobble = spinC;
         Vector *point = rings[i];
         for (j = 0; j < 16; j++, point++) {
             point->x = (float)Cos(angle) * radius + middle.x;
@@ -167,8 +169,8 @@ void cBonusVortex::Render()
         if (i != 5) {
             point = wisps[i];
             radius = radius * 1.1f + 0.2f;
-            angle = *bladeAngle;
-            wobble = m_spinC;
+            angle = InSubFramePerSecond(m_bladeAngle[i], (float)(i + 3) * ((i & 1) != 0 ? 1.0f : -1.0f));
+            wobble = spinC;
             float height = radius * 0.2f;
             float toRadians = PI * (1.0f / 180.0f);
             float step = toRadians * 15.0f;

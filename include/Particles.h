@@ -87,6 +87,12 @@ LR2_CHECK((unsigned)&((cParticle *)0)->m_fade == 0x50 && (unsigned)&((cParticle 
 // (tools/vtable_pair.py; own overrides at 0/4/5/6/7/12/20). PS2 __sinit_Particles.cpp constructs the global;
 // its PC twin, the dynamic initializer 0x004bd280, runs cObject::cObject(eObjType(7), 0, 0) on 0x0067a318,
 // zeroes +0x58 and +0x9c, then stores the vptr 0x0053632c -- i.e. the default ctor below.
+// port: where and how large a particle is drawn.
+struct sParticlePlace {
+    Vector position;
+    float  width, height;
+};
+
 struct cParticleManager : cObject {
     cParticleManager() : cObject(7, 0, 0), rendererCount(0), poolBase(0) {}
 
@@ -101,6 +107,11 @@ struct cParticleManager : cObject {
     void       UnregisterRenderer(cEffectRenderer *r);  // 0x004bd4a0
     cParticle *GetParticle();                           // 0x004bd4f0
     void       FreeParticle(cParticle *p);              // 0x004bd590
+    // port: pictures between two steps. The particles stay as the step left them, only the drawing asks for a place in between.
+    void           StoreOldPlaces();                                    // before each step
+    sParticlePlace GetPlace(const cParticle &particle) const;
+    void           StartAnew(const cParticle *p);                       // it was put somewhere else, do not draw it on the way there
+    void           MoveOldPlace(const cParticle *p, const Vector &by);  // it was moved together with what it belongs to
     virtual void ShutDownObject();                        // 0x004bd380  (slot 7; PS2 0x2c5ca0) free poolBase@+0x9c + base ShutDownObject
     virtual void InitialiseObject();                // 0x004bd2e0  alloc + thread the 4000-particle pool [inferred]
     virtual int  ReInitialisable() { return 0; }  // slot 5 (PS2 multidef 0x2c6090 = header inline; PC ICF 0x00403910)

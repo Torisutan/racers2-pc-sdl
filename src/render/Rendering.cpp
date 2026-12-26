@@ -1710,7 +1710,8 @@ sParticleVertex *cPS2Renderer::AllocateParticleVertices()
 void cPS2Renderer::RenderParticle(cParticle &particle)
 {
     float minSize = 0.002f;
-    const Vector *position = &particle.m_pos;
+    const sParticlePlace place = gParticleManager.GetPlace(particle);     // port: between two steps
+    const Vector *position = &place.position;
     Vector screen;
     float w;
 
@@ -1725,8 +1726,8 @@ void cPS2Renderer::RenderParticle(cParticle &particle)
     w = 1.0f / w;
     screen *= w;
     float scale = w * transforms.projectedPixelScale;
-    float width = particle.m_f38;
-    float height = particle.m_f3c;
+    float width = place.width;
+    float height = place.height;
     width *= scale;
     height *= scale;
     if (FloatBits(width) < FloatBits(minSize))

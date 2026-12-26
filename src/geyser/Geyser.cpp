@@ -200,6 +200,7 @@ int cGeyserObject::Update()
             Vector pos = m_pos;
             pos.y -= p->m_user58;
             p->m_pos = pos;
+            gParticleManager.StartAnew(p);     // port
             cBGRA tint = p->m_colour;
             tint.b = (gRandom()->GetNonCriticalRandInt() & 0x7f) + 0x80;
             p->m_tint = tint;
