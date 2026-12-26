@@ -1,6 +1,7 @@
 // Weapon Icespikes.cpp — cWeaponIcespikes. PS2 twin Weapon Icespikes.cpp / cWeaponIcespikes. Backend base.
 
 #include "WeaponIcespikes.h"
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
@@ -180,13 +181,64 @@ int cWeaponIcespikes::UpdateObject(float dt)
 // FAMILY: mode 3 and the literal 0x64, the same immediates as the byte-matched cWeaponOilslick::Render --
 // but Oilslick draws ONE batch at this+0x198 while this walks SIXTEEN of them. The family gives the call
 // shape; the count, stride and guards came off the listing and are confirmed by the PS2 twin.
+//
+// port: between two steps the shards are drawn from copies, as the renderer reads them only after Render and they are the state
+// of the game themselves. There are eight of these weapons (cWeaponsManager); one without a place here is drawn as in retail.
+struct sDrawnShards {
+    const cWeaponIcespikes *weapon;
+    sRenderTriangle         shards[16];
+};
+static sDrawnShards sAllDrawnShards[8];
+
+static sRenderTriangle *GetDrawnShards(const cWeaponIcespikes *weapon)
+{
+    sDrawnShards *unused = 0;
+    for (sDrawnShards &drawn : sAllDrawnShards) {
+        if (drawn.weapon == weapon)
+            return drawn.shards;
+        if (drawn.weapon == 0)
+            unused = &drawn;
+    }
+    if (unused == 0)
+        return 0;
+    unused->weapon = weapon;
+    return unused->shards;
+}
+
+// Take back a part of what UpdateObject has done to the shard with the last step: turned it round its centre, moved both by the
+// velocity, then added gravity to that.
+static void MoveShardToSubFrame(const sIceShard &shard, sRenderTriangle &drawn)
+{
+    const float dt = cAtomPhysics::PhysicsDeltaTime;
+    Vector step = shard.m_velocity;
+    step.y -= cMobilePhysics::AccelDueToGravity * dt;
+    step *= dt;
+    drawn = shard.m_triangle;
+    for (int i = 0; i < 3; i++) {
+        Vector offset = shard.m_triangle.v[i].pos;
+        offset -= shard.m_centre;
+        const float y = offset.y;
+        offset.y = y * shard.m_spinCos + offset.z * shard.m_spinSin;
+        offset.z = offset.z * shard.m_spinCos - y * shard.m_spinSin;
+        offset += shard.m_centre;
+        offset -= step;
+        drawn.v[i].pos.LinearInterpolation(offset, shard.m_triangle.v[i].pos, gSubFrame);
+    }
+}
+
 void cWeaponIcespikes::Render()
 {
     if (state == 4 && f188 > 1) {
         if (f188 >= 5) {
+            sRenderTriangle *drawn = timer > 0.0f && gSubFrame != 0.0f ? GetDrawnShards(this) : 0;        // port
             for (int i = 0; i < 0x10; i++)
             {
-                gpRenderer->AddSorted(RENDER_TYPE_3, 0, &m_shards[i], 0x64);
+                if (drawn != 0) {
+                    MoveShardToSubFrame(m_shards[i], drawn[i]);
+                    gpRenderer->AddSorted(RENDER_TYPE_3, 0, &drawn[i], 0x64);
+                } else {
+                    gpRenderer->AddSorted(RENDER_TYPE_3, 0, &m_shards[i], 0x64);
+                }
             }
         } else {
             cObject::Render();
@@ -198,6 +250,10 @@ void cWeaponIcespikes::Render()
 void cWeaponIcespikes::ShutDownObject()
 {
     cLegoWeapon::ShutDownObject();
+    for (sDrawnShards &drawn : sAllDrawnShards) {        // port
+        if (drawn.weapon == this)
+            drawn.weapon = 0;
+    }
     gpRenderer->UnloadTexture(m_texture, 1);
 }
 

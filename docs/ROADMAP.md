@@ -210,7 +210,9 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] Wheels go up and down, cars rise in a wheelie and sit beside their physics between two steps, too (`cLegoCar::StoreOldPQ`). Measured in two
   races: the wheels jumped by up to 0.04 at the change of steps, now by 0.0001; the cars hardly jumped there, none did a wheelie. The
   tornado had another cause: it took its direction from the driver, not from the car
-- [ ] Smooth shapes that are built anew with each step: size of the thunder ball, flying pieces of the ice spikes, end of the slizer's trail
+- [x] Shapes that are built anew with each step move evenly: the spreading shell of the thunder ball (more than a unit per step), the flying
+  pieces of the ice spikes, the slizer's trail (its end was up to 2.3 units ahead of the slizer). The waves on the thunder ball before the
+  blast jump at random with each step; that is how they are meant to look, so they stay
 - [ ] Smooth water and rain: the points and pictures of the sea, water surfaces, streams, rain
 - [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface
 - [ ] Smooth the moving parts of the display and the menus

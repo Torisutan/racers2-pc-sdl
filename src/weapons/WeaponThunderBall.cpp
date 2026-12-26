@@ -158,6 +158,10 @@ void cWeaponThunderBall::InitialiseObject()
 //
 // The base call leaves ecx alone: `push esi` / `mov esi,ecx` / `push eax` / `call` -- the entry `this`
 // flows into cLegoWeapon::ActivateWeapon (0x004814b0) unchanged, the same shape 32c read on cWeaponStealth.
+// The spreading shell: how much its radius grows with the first step, and what is left of that with each further one [inferred names].
+static const float SHELL_FIRST_GROWTH = 1.2f;
+static const float SHELL_SLOWDOWN = 0.98f;
+
 // cWeaponThunderBall::DeactivateWeapon()  (OG 0x0048f190, 0x34 bytes, ends 0x0048f1c3 then twelve `90`;
 // next function cWeaponThunderBall::UpdateObject at the 16-byte-aligned 0x0048f1d0) -- raise the bit-3
 // hide/sleep flag on the flags word @+8, run the cLegoWeapon base deactivate, then clear the counter @+0x1b0.
@@ -237,7 +241,7 @@ void cWeaponThunderBall::UseWeapon()
     // The owner racer's vehicle mobile; its cMobilePhysics base (+0x58) slot 5 = GetPosition.
     const Vector *aim = m_target->m_mobile->GetPosition();
     m_centre = *aim;
-    m_growth = 1.2f;
+    m_growth = SHELL_FIRST_GROWTH;
     m_brightness = 0.0f;
 }
 
@@ -253,13 +257,7 @@ void cWeaponThunderBall::GenerateVertices(float radius, int mode)
     int stack;
     int slice;
     cVertexBuffer *vertices = m_renderGroup->fc;
-    m_materialData = gpRenderer->GetMaterial(m_material);
-    sColour colour = m_ambient;
-    colour *= m_brightness;
-    m_materialData->props.m_colour0 = colour;
-    colour = m_diffuse;
-    colour *= m_brightness;
-    m_materialData->props.m_colour10 = colour;
+    SetBrightness(m_brightness);
     if (vertices->Open(0, m_NumVectors, 1, 0) == 1) {
         vertices->SetVertex(0);
         if (mode == 0) {
@@ -307,6 +305,39 @@ void cWeaponThunderBall::GenerateVertices(float radius, int mode)
             m_i1b8++;
             if (m_i1b8 > 16)
                 m_i1b8 = 0;
+        }
+        vertices->Close(1);
+    }
+}
+
+void cWeaponThunderBall::SetBrightness(float brightness)
+{
+    m_materialData = gpRenderer->GetMaterial(m_material);
+    sColour colour = m_ambient;
+    colour *= brightness;
+    m_materialData->props.m_colour0 = colour;
+    colour = m_diffuse;
+    colour *= brightness;
+    m_materialData->props.m_colour10 = colour;
+}
+
+// port: after the blast the shell spreads by more than a unit with each step. UpdateObject has written it with the radius before
+// m_growth was added, and m_growth has shrunk since. Not GenerateVertices, which also moves the wave and draws random numbers.
+void cWeaponThunderBall::SpreadShellToSubFrame()
+{
+    const float lastGrowth = m_growth / SHELL_SLOWDOWN;
+    if (lastGrowth > SHELL_FIRST_GROWTH * 0.99f)
+        return;                     // the first step: the ball had about this size before
+    const float radius = InSubFrame(m_radius - lastGrowth, lastGrowth / SHELL_SLOWDOWN);
+    SetBrightness(1.0f - radius / 50.0f);
+    cVertexBuffer *vertices = m_renderGroup->fc;
+    if (vertices->Open(0, m_NumVectors, 1, 0) == 1) {
+        vertices->SetVertex(0);
+        for (int i = 0; i < m_NumVectors; i++) {
+            Vector position = *vertices->GetNormal();
+            position *= radius;
+            vertices->SetVector(position);
+            vertices->SetNextVertex();
         }
         vertices->Close(1);
     }
@@ -380,6 +411,8 @@ void cWeaponThunderBall::RenderDirectly(void *)
     else
         position = m_centre;
 
+    if (m_stage == 4)
+        SpreadShellToSubFrame();                // port
     gpRenderer->SetWorldMatrix(&rotation, &position);
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);
 }
@@ -422,7 +455,7 @@ int cWeaponThunderBall::UpdateObject(float dt)
     case 4:
         GenerateVertices(m_radius, 2);
         m_radius += m_growth;
-        m_growth *= 0.98f;
+        m_growth *= SHELL_SLOWDOWN;
         if (m_radius > 50.0f)
             DeactivateWeapon();
         m_brightness = 1.0f - m_radius / 50.0f;

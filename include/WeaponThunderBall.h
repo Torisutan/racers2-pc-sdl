@@ -99,6 +99,8 @@ struct cWeaponThunderBall : cLegoWeapon {
     float GetTotalWeaponEffectTime();   // 0x0048e520 (PS2 GetTotalWeaponEffectTime) m_ThunderBuildTime + m_ThunderFireTime
     int   UpdateObject(float dt);       // 0x0048f1d0 (PS2 0x00301890, slot 6)
     void  GenerateVertices(float radius, int mode);   // 0x0048f850 (PS2 0x00302210)
+    void  SetBrightness(float brightness);            // port: from GenerateVertices
+    void  SpreadShellToSubFrame();                    // port: the size of the shell between two steps
     int   RadiusCollisionCheck(int stage, int damage);   // 0x0048f710 (PS2 0x302050)
     void  RenderDirectly(void *ctx);    // 0x0048fc80 (PS2 0x003026f0)
     void  Render();                     // 0x0048fbf0 (PS2 Render__18cWeaponThunderBallFv 0x302670)

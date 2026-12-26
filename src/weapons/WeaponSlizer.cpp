@@ -5,6 +5,7 @@
 #include "PortableMaths.h"
 #include "CollisionSystem.h"   // cCollisionSystem::Enable/DisableCollisions @0x004b9850/0x004b9830
 #include "WeaponSlizer.h"
+#include "SubFrame.h"
 #include "LegoRacer.h"   // cLegoRacer::GetControlData (GetLaunchRotation)
 #include "String24.h"   // String24(const char*) 0x004a2130 — the LoadSounds sound-name temporaries
 #include "MathsConstants.h"
@@ -452,6 +453,16 @@ void cWeaponSensor::ShutDownObject()
 //
 // 0x0052f2f0 = 0.0f and 0x0052f89c = 255.0f (read from .rdata). The colour is ONE ftol'd byte SPLATTED
 // across four adjacent bytes and then read back as a dword, which is why it needs an addressable scratch.
+static void GetSubFrameEdges(const sSlizerTrailPoly &poly, Vector &a, Vector &b)       // port: as in UpdateTrail
+{
+    Vector offset = poly.m_dir;
+    offset *= InSubFramePerSecond(poly.m_width, -SLIZER_TRAIL_SHRINK);
+    a = poly.m_pos;
+    a -= offset;
+    b = poly.m_pos;
+    b += offset;
+}
+
 void cWeaponSlizer::Render()
 {
     cObject::Render();
@@ -474,8 +485,11 @@ void cWeaponSlizer::Render()
             sQuadVertex *v = seg->v;
             unsigned char c = (unsigned char)(poly->m_alpha * 255.0f);
             cBGRA colour(c, c, c, c);
-            v[0].pos = poly->m_edgeA;
-            v[1].pos = poly->m_edgeB;
+            // port: between two steps the trail is a little narrower, and ends at the slizer, not where that will be with the step
+            Vector edgeA, edgeB, oldEdgeA, oldEdgeB;
+            GetSubFrameEdges(*poly, edgeA, edgeB);
+            v[0].pos = edgeA;
+            v[1].pos = edgeB;
             v[0].colour = colour;
             v[1].colour = colour;
             int prev = i != 0 ? i - 1 : 0x3f;
@@ -483,13 +497,18 @@ void cWeaponSlizer::Render()
             if (old.m_alpha != 0.0f && prev != m_curTrailPoly) {
                 unsigned char c2 = (unsigned char)(poly->m_alpha * 255.0f);
                 cBGRA colour2(c2, c2, c2, c2);
-                v[2].pos = old.m_edgeA;
-                v[3].pos = old.m_edgeB;
+                GetSubFrameEdges(old, oldEdgeA, oldEdgeB);
+                v[2].pos = oldEdgeA;
+                v[3].pos = oldEdgeB;
+                if (i == m_curTrailPoly && gSubFrame != 0.0f) {
+                    v[0].pos.LinearInterpolation(oldEdgeA, edgeA, gSubFrame);
+                    v[1].pos.LinearInterpolation(oldEdgeB, edgeB, gSubFrame);
+                }
                 v[2].colour = colour2;
                 v[3].colour = colour2;
             } else {
-                v[2].pos = poly->m_edgeA;
-                v[3].pos = poly->m_edgeB;
+                v[2].pos = edgeA;
+                v[3].pos = edgeB;
                 v[2].colour = colour;
                 v[3].colour = colour;
             }
