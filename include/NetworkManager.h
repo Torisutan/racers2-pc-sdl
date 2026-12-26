@@ -96,6 +96,8 @@ struct cNetworkManager {
     void RequestControlData(cController *controller, unsigned int frame);
     int  IsFrameAvailable(cController *controller, unsigned int frame) const;
     void StopForData(cController *controller, unsigned int frame);      // holds the game until this step has come
+    // Asked again and again while the game is held. 0 = the program is to end: StopForData returns without the step, now and from then on.
+    void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
     int  AreWeBroadcastingControlData() const { return m_isBroadcasting; }
     void SetBroadcastingControlData(int isBroadcasting);        // 0 also ends the race
     // The steps of a race count from 0 again. `race` is another number for each one and the same on all computers: inputs of the last race
@@ -137,6 +139,8 @@ private:
     unsigned int       m_race = 0;
     int                m_stopGameId = 0;        // whose step StopForData waits for, 0 = nobody's
     unsigned int       m_lastTracker = 0;
+    int (*m_heldCallback)() = nullptr;
+    bool               m_isLeaving = false;     // what the held callback has said
 };
 
 #endif // LR2_NETWORKMANAGER_H

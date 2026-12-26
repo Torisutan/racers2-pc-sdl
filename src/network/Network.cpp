@@ -618,7 +618,7 @@ int cNetworkManager::IsFrameAvailable(cController *controller, unsigned int fram
 void cNetworkManager::StopForData(cController *controller, unsigned int frame)
 {
     const cNetPlayerRecord *player = FindPlayer(controller);
-    if (player == nullptr)
+    if (player == nullptr || m_isLeaving)
         return;
     m_stopGameId = player->gameId;
     g_controlInterface->SetPaused(1);
@@ -628,6 +628,10 @@ void cNetworkManager::StopForData(cController *controller, unsigned int frame)
         if (PlatformMilliseconds() - askedAt >= ASK_AGAIN) {
             RequestControlData(controller, frame);
             askedAt = PlatformMilliseconds();
+        }
+        if (m_heldCallback != nullptr && m_heldCallback() == 0) {
+            m_isLeaving = true;
+            break;
         }
         Update();
         if (m_transport != nullptr && m_stopGameId != 0 && !IsFrameAvailable(controller, frame))

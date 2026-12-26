@@ -162,6 +162,7 @@ Different from the sender of retail: message 16, the catch-up and the computer d
 3. Everyone sends its inputs of a step at once (130), and uses them, like those of the others, only after the delay. The host passes them on. If
    the inputs of somebody are missing, the game stops until they are there and asks the host for them again (131); the host asks the player.
    The host has everything that anybody has used: it does not go on without it either.
+   Meanwhile the window still answers, so the game can be closed.
 4. If a player leaves, the host looks which step is the first that it has no inputs of, and sends 10 with it. The others wait for this number before
    they go on without the player. In that step the car gets no inputs, and from the next one on the computer drives it, on all computers in the same step.
 5. Without the host nobody hears of the others any more. The race goes on alone, the computer drives all others.

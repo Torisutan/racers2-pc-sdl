@@ -639,6 +639,16 @@ static void TestNetworkManager()
         CHECK(message[1] == 1000 + i);
     }
 
+    // The program is to end while the host waits: it stops at once, and does not wait for anything else.
+    static int timesAsked;
+    timesAsked = 0;
+    host.network.SetHeldCallback([] { return ++timesAsked < 3 ? 1 : 0; });
+    host.network.StopForData(&hostControllers[1], 500);
+    CHECK(timesAsked == 3 && !host.network.IsFrameAvailable(&hostControllers[1], 500));
+    host.network.StopForData(&hostControllers[2], 500);
+    CHECK(timesAsked == 3 && host.List().size() == 3);
+    host.network.SetHeldCallback(nullptr);
+
     // One leaves while the host waits for a step, then the host.
     UpdateUntil({ &host }, [] { return true; });
     cPlatformThread *leaving = PlatformStartThread(LeaveSoon, &client, "other computer", PRIORITY_NORMAL);
