@@ -615,8 +615,8 @@ int cSecondaryManager::UpdateObject(float dt)
 
     int active = 1;
     m_controls->ReadSecondaryControllerData(~0u);
-    m_mouse->Update(m_controls->m_ctrl3Raw);
-    if (m_controls->AnyControllerActivity())
+    const int activity = m_controls->AnyControllerActivity();
+    if (m_mouse->Update(activity) || activity)
         gTheGameManager.m_demoMgr->ResetTimer();
 
     switch (m_state) {

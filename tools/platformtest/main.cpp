@@ -436,6 +436,46 @@ static void TestKeyboard()
     g_inputManager->ShutDown();
 }
 
+static void TestMouse()
+{
+    sPlatformMouse mouse;
+    CHECK(PlatformStartInput());
+    PlatformReadMouse(mouse);
+    CHECK(!mouse.moved && mouse.buttons == 0);
+    CHECK(PlatformSendMouse(0.25f, 0.75f) && PlatformSendMouseButton(1, 1));
+    PlatformReadMouse(mouse);
+    CHECK(mouse.moved && mouse.x == 0.25f && mouse.y == 0.75f && mouse.buttons == 2);
+    PlatformReadMouse(mouse);
+    CHECK(!mouse.moved && mouse.x == 0.25f && mouse.buttons == 2);      // held down
+    CHECK(PlatformSendMouseButton(0, 1) && PlatformSendMouseButton(0, 0) && PlatformSendMouseButton(1, 0));
+    PlatformReadMouse(mouse);
+    CHECK(mouse.buttons == 1);                                          // a short click between two reads is seen, once
+    PlatformReadMouse(mouse);
+    CHECK(mouse.buttons == 0);
+    CHECK(!PlatformSendMouseButton(3, 1) && !PlatformSendMouseButton(-1, 1));
+
+    // Without the focus of the game's window neither movements nor clicks count.
+    SDL_Event event = {};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.x = 5.0f;
+    CHECK(SDL_PushEvent(&event));
+    event = {};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.down = true;
+    CHECK(SDL_PushEvent(&event));
+    PlatformReadMouse(mouse);
+    CHECK(!mouse.moved && mouse.x == 0.25f && mouse.buttons == 0);
+
+    // Started again: nothing is left.
+    PlatformSendMouse(0.5f, 0.5f);
+    PlatformStopInput();
+    CHECK(PlatformStartInput());
+    PlatformReadMouse(mouse);
+    CHECK(!mouse.moved && mouse.buttons == 0);
+    PlatformStopInput();
+}
+
 static int wheelPedal = SDL_JOYSTICK_AXIS_MAX;       // a pedal that is not pressed
 static SDL_JoystickID wheelId;
 static void SDLCALL UpdateWheel(void * /*unused*/)
@@ -725,6 +765,7 @@ int main()
     _controlfp_s(&now, old, _MCW_PC);
 #endif
     TestKeyboard();
+    TestMouse();
     TestControllers();
     TestSound();
     puts(failed ? "platform layer: FAILED" : "platform layer: ok");

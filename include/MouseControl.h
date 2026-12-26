@@ -30,7 +30,7 @@ struct cMouseControl {
     void ShutDown();                                  // 0x00479030 [declared-only] empty, ICF-folded as well; name [inferred]
     void Begin();                                     // 0x00423ec0 (PS2 0x003338d0)
     void End();                                       // 0x00423fd0 (PS2 0x00333aa0)
-    void Update(const struct cControlData &data);     // 0x00423ff0 (PS2 0x00333ae0)
+    int  Update(int otherUsed);                       // 0x00423ff0 (PS2 0x00333ae0); port: it gets the mouse itself, see there
     void SetCursorPosition(const sPoint &position);   // 0x004240e0 (PS2 0x00333c40)
 
     int  IsCursorWithinStringBounds(const cTextString *s) const;   // 0x004241a0
