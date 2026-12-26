@@ -90,3 +90,11 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **The steam of the thrusters is never seen**: `cThrusterMobile::InitialiseObject` (0x00451d80) does not set the last member of the steam's
   descriptor, non-zero there means asleep. The place on the stack always holds the return address 0x0049b46e from
   `cLegoWorld::InitialiseGameObjects`, so both jets sleep for good. The port sets it to 1 to look like retail; 0 would show the steam.
+- **The game over the network was left unfinished and cannot be reached**, although menus, texts and the sending code are in the exe:
+  - "2 Player" in the main menu opens the split screen (page 0x13) directly (0x00420dea); nothing opens page 3, "Splitscreen / Network".
+  - "Network" on page 3 is disabled unless `cNetworkControl::m_initialised` is 7 (0x0041e243). The constructor sets 1 (0x00493662), and no
+    code that sets 7 was found.
+  - `cNetworkManager::Initialise` (0x004b1550) and `SelectServiceProvider` (0x004b1fa0) are never called, so DirectPlay never starts.
+  - The receiver is missing: no code was found that takes the names, cars, chat lines and the start of the race sent by the others. `LR2.MAP`
+    of the PS2 version lists its functions (`MessageHandler`, `ReceiveName`, `StartTheRace` ...) only as unused. Showing the menu alone
+    would therefore lead to a lobby from which no race starts.

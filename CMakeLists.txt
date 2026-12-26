@@ -51,7 +51,7 @@ if(LR2_DIRECTX)
     target_link_libraries(racers2_settings INTERFACE LR2::DirectX8 dxguid)
 endif()
 if(WIN32)
-    target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32)
+    target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32 ws2_32)
 endif()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND MSVC)
@@ -77,9 +77,12 @@ target_link_libraries(racers2 PRIVATE racers2_settings)
 # Tests include/Platform*.h without the game.
 add_executable(platformtest EXCLUDE_FROM_ALL tools/platformtest/main.cpp
     src/maths/PortableMaths.cpp src/platform/IniFile.cpp src/platform/sdl/File.cpp src/platform/sdl/Input.cpp src/platform/sdl/Sound.cpp src/platform/sdl/Thread.cpp src/platform/sdl/Time.cpp
-    src/input/Input.cpp)
+    src/platform/sockets/Network.cpp src/input/Input.cpp)
 target_include_directories(platformtest PRIVATE include)
 target_link_libraries(platformtest PRIVATE SDL3::SDL3)
+if(WIN32)
+    target_link_libraries(platformtest PRIVATE ws2_32)
+endif()
 
 # Tests include/SoundMixer.h without the game and without a sound card.
 add_executable(soundtest EXCLUDE_FROM_ALL tools/soundtest/main.cpp src/maths/PortableMaths.cpp src/sound/Music.cpp src/platform/sdl/File.cpp src/platform/sdl/Time.cpp src/sound/Sound3D.cpp src/sound/SoundFile.cpp src/sound/SoundMixer.cpp src/platform/sdl/Thread.cpp)
