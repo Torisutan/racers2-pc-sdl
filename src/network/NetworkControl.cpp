@@ -33,6 +33,7 @@ cNetworkControl::cNetworkControl(sInitNetworkControl *init)
     m_connectTimeout = 0.0f;   // the port: unset in retail, like the next two
     m_numServers = 0;
     m_forceEndRace = 0;
+    ClearNetPlayerData();      // port: retail leaves the records unset too, and then no player gets one
     m_initialised = 1;
 }
 
@@ -197,7 +198,7 @@ int cNetworkControl::ConnectToServer(int idx)
 void cNetworkControl::NetworkRacerFinished(int id)
 {
     int i = FindPlayer(id);
-    if (m_netMode == 2)
+    if (m_netMode == 2 && i != -1)      // port: retail writes before the table
         m_players[i].m_finished = 1;
     if (id == gpNetworkManager->GetLocalPlayerGameID()) {
         if (m_netMode == 1) {
@@ -222,6 +223,8 @@ int cNetworkControl::CanEndRace()
         return 0;
     for (i = 0; i < 8; i++)
         m_players[i].m_finished = 0;
+    if (m_netMode == 1)
+        m_serverState = 9;      // port: retail never sets it
     return 1;
 }
 
@@ -322,17 +325,13 @@ void cNetworkControl::ProcessServer(float dt)
         break;
     case 4:
     case 6: {
-        int cnt = 0;
-        for (i = 0; i < 8; i++) {
-            if (m_players[i].m_finished != 0)
-                cnt++;
-        }
-        if (cnt == m_numPlayers)
+        if (CountReady() == m_numPlayers)       // port: retail also counts those who have left, and while the level loads it does not notice them
             m_timer -= dt;
         if (m_timer < 0.0f) {
-            if (m_serverState == 6)
+            if (m_serverState == 6) {
                 BroadcastSyncPulse();
-            else
+                BeginRace();
+            } else
                 ServerStartingRace();
             for (i = 0; i < 8; i++)
                 m_players[i].m_finished = 0;
@@ -396,6 +395,10 @@ void cNetworkControl::ProcessClient(float dt)
             m_clientState = 6;
         }
         break;
+    case 8:
+        if (!IsHostHere())      // port: it will not say when to begin
+            BeginRace();
+        break;
     case 10:
         if (m_forceEndRace != 0) {
             if (gpRaceData->m_gameMode == 3)
@@ -457,15 +460,10 @@ int cNetworkControl::UpdateObject(float dt)
     if ((m_serverState >= 7 && m_serverState < 10) || (m_clientState >= 9 && m_clientState < 12)) {
         for (int i = 0; i < gpRaceData->m_numRacers; i++) {
             int idx = FindPlayer(gpRaceData->m_racers[i]->GetNetworkPlayerId());
-            if (idx != -1 && m_players[idx].m_deathTime != 0xffffffffu) {     // port: -1 since the player has gone; retail clears what is before the table
-                if (m_players[idx].m_deathTime <= (unsigned int)(g_controlInterface->GetRealTimeInputFrame() - g_controlInterface->GetInputDelay())) {
-                    gpRaceData->m_racers[i]->SetRacerControl(2);
-                    m_players[idx].m_deathTime = 0xffffffffu;
-                    fmemset(&m_players[idx], 0, sizeof(sNetPlayer));
-                    m_players[idx].m_id = -1;
-                    m_players[idx].m_timerArmed = 0;
-                    m_players[idx].m_deathTime = 0xffffffffu;
-                }
+            if (idx != -1 && HasLeftTheRace(m_players[idx])) {     // port: -1 since the player has gone; retail clears what is before the table
+                gpRaceData->m_racers[i]->SetRacerControl(2);
+                m_players[idx].m_finished = 0;              // port: the record keeps the name for the results; MaintainPlayerData clears it later
+                m_players[idx].m_deathTime = 0xffffffffu;
             }
         }
     }
@@ -503,13 +501,13 @@ void cNetworkControl::MaintainPlayerData(float dt)
                     m_players[i].m_absentTime += dt;
                     if (m_players[i].m_absentTime > g_2_5342b8) {
                         if (id == gpNetworkManager->GetHostPlayerGameID() && m_netMode == 2) {
-                            if (m_clientState == 4) {
+                            if (m_clientState <= 6) {      // port: retail 4 only, but there are no racers yet in 5 and 6
                                 StopClient();
                                 gTheGameManager.m_menuMgr->PopMenu(1, 1);
                                 sPoint pt(0.5f, 0.5f);
                                 gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10c, pt, 0.8f);
                                 m_connectTimeout = 5.0f;
-                            } else {
+                            } else if (m_forceEndRace == 0) {       // port: retail does it again in every step, so the box stays
                                 for (j = 0; j < gpRaceData->m_numRacers; j++) {
                                     if (gpRaceData->m_racers[j]->m_racerControl == 3)
                                         gpRaceData->m_racers[j]->SetRacerControl(2);
@@ -626,13 +624,15 @@ void DeadPlayerCallbackPassthrough(int player, unsigned int time)
 // (PS2 net-manager slot +0x50 == PC +0x48, the documented PS2 = PC + 8).
 void cNetworkControl::DeadPlayerCallback(int player, unsigned int time)
 {
+    if (m_serverState < 5)      // port: in the lobby MaintainPlayerData does all
+        return;
     int idx = FindPlayer(player);
     if (idx != -1)      // port: retail writes before the table if the player has left before UpdateObject made the record
-        m_players[idx].m_deathTime = (unsigned int)g_controlInterface->GetInputDelay() + time;
+        m_players[idx].m_deathTime = time;      // port: the first step without inputs; retail adds the delay here and again when it compares
 
     int msg[3];
     msg[0] = NET_MESSAGE_PLAYER_GONE;
-    msg[2] = (int)((unsigned int)g_controlInterface->GetInputDelay() + time);
+    msg[2] = (int)time;
     msg[1] = player;
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 0xc, 0x4b, 0, *m_tracker.GetTracker());
 }

@@ -44,6 +44,8 @@ struct cNetPlayerRecord {
     cController *controller;            // 0 until RegisterController
     cNetFrames   received;
     cNetFrames   sent;
+    bool         hasGone;               // during a race the record stays
+    unsigned int emptyFrom;             // the first step without inputs of somebody who has gone; all computers need the same one
 };
 
 enum eTransmitResult { TRANSMIT_SENT = 2, TRANSMIT_FAILED = 3 };
@@ -58,7 +60,7 @@ struct cNetworkManager {
     // be the same for all players of a race. Before this and after Shutdown the other functions do nothing.
     void Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int dataSum);
     void Shutdown();
-    // Called with the GameID of a player who has gone, and the newest step that came from there.
+    // Called with the GameID of a player who has gone, and the newest step that came from there. In a race it is the first step without inputs.
     void SetDeadPlayerCallback(void (*callback)(int, unsigned int)) { m_deadPlayerCallback = callback; }
 
     int  EnumerateSessions();                                   // goes on until it is cancelled; 0 = no network
@@ -90,12 +92,18 @@ struct cNetworkManager {
     int  IsFrameAvailable(cController *controller, unsigned int frame) const;
     void StopForData(cController *controller, unsigned int frame);      // holds the game until this step has come
     int  AreWeBroadcastingControlData() const { return m_isBroadcasting; }
-    void SetBroadcastingControlData(int isBroadcasting);
+    void SetBroadcastingControlData(int isBroadcasting);        // 0 also ends the race
+    // The steps of a race count from 0 again. From here on somebody who leaves is waited for until EndControlData says up to which step there
+    // are inputs. The host finds that out by itself; it has everything that anybody has used already.
+    void BeginControlData();
+    void EndControlData(int gameId, unsigned int frame);
+    bool IsFrameEmpty(const cController *controller, unsigned int frame) const;     // nobody drives any more
 
 private:
     static const int MOST_PLAYERS = 8;
 
     cNetPlayerRecord *FindPlayer(int gameId);
+    const cNetPlayerRecord *FindPlayer(int gameId) const;
     const cNetPlayerRecord *FindPlayer(const cController *controller) const;
     void AddPlayer(int gameId, bool isHost, bool isLocal);
     void RemovePlayer(int gameId);
@@ -104,7 +112,10 @@ private:
     void HandleMessage(int sender, const unsigned char *sent, int size);
     void SendControlData(int gameId, const cControlData &data, unsigned int frame, int type, int dest);
     void ReceiveControlData(const sNetworkControlMessage &message, int sender);
-    void SendRequestedControlData(unsigned int frame, int sender);
+    void SendRequestedControlData(int gameId, unsigned int frame, int sender);
+    unsigned int FindFirstMissing(const cNetPlayerRecord &player) const;
+    void LoseHost();
+    void RemoveRecord(cNetPlayerRecord *player);
 
     cNetworkTransport *m_transport = nullptr;
     void (*m_messageHandler)(void *, int, int) = nullptr;
@@ -115,6 +126,7 @@ private:
     int                m_hostGameId = 0;
     int                m_serverIsReady = 0;
     int                m_isBroadcasting = 0;
+    bool               m_isInRace = false;
     int                m_stopGameId = 0;        // whose step StopForData waits for, 0 = nobody's
     unsigned int       m_lastTracker = 0;
 };

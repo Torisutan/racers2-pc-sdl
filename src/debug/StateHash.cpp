@@ -6,6 +6,7 @@
 #include "MobilePhysics.h"
 #include "Object.h"
 #include "ObjectList.h"
+#include "RaceData.h"
 #include "Random.h"
 #include "Renderer.h"
 #include "Texture.h"
@@ -180,7 +181,10 @@ void StateHash_Step(unsigned int step)
         const cAtomPhysics *physics = cObjectList::MainpPhysicalList[i]->m_physics;
         // A driver's head follows the animation of the body, which is only calculated again after the body was drawn. So it
         // depends on the frame rate. Nothing in the race depends on it.
-        if (physics && physics->IsMobile(0) && strcmp(cObjectList::MainpPhysicalList[i]->m_objName.d, "MiniFigHead") != 0) {
+        // In a network race the camera and the arrow on the screen belong to another car on every computer.
+        const cObject &listed = *cObjectList::MainpPhysicalList[i];
+        const bool isPrivate = gpRaceData != 0 && gpRaceData->m_mode == 2 && (listed.m_objType == 0x300 || strncmp(listed.m_objName.d, "HUD ", 4) == 0);
+        if (physics && physics->IsMobile(0) && !isPrivate && strcmp(cObjectList::MainpPhysicalList[i]->m_objName.d, "MiniFigHead") != 0) {
             const cMobilePhysics &body = *(const cMobilePhysics *)physics;
             AddMobile(body);
             if ((int)step < detail) {

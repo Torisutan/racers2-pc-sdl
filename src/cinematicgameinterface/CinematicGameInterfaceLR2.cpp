@@ -53,7 +53,9 @@ int cCinematicGameInterfaceLR2::BuildShotList(int viewport, int /*max*/, sCinema
         cLegoRacer *racer = gpRaceData->m_racers[i];
         shots[i] = cCinematicOperator::m_ClearShot;
         int rating = racer->GetCinematicInterestRating();
-        if (viewport == racer->m_playerSlot && rating < 8)
+        // Port: in a network race the car of the viewport is not the one with its number.
+        const int own = gpRaceData->m_mode == 2 ? gpRaceData->m_players[racer->m_playerSlot].m_viewport : racer->m_playerSlot;
+        if (viewport == own && rating < 8)
             rating = 8;
         // upcast to the vehicle's cMobilePhysics base (+0x58, null-checked); the outer cast stands in for the
         // not-yet-modelled `cMobilePhysics : cAtomPhysics` base (MobilePhysics.h:124).

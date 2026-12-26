@@ -929,7 +929,9 @@ static inline int IsSameVector(const Vector &a, const Vector &b)
 
 int cLegoRacer::ProcessNormalRacerCamera(cCamera *cam, int &mode, float distance, float pitch)
 {
-    if (cCinematicDirector::Instance()->GetViewportState(m_playerSlot) == 1)
+    // Port: in a network race our own car can be any of the eight, and its viewport is still 0. Retail takes the number of the car for it.
+    const int viewport = gpRaceData->m_mode == 2 ? gpRaceData->m_players[m_playerSlot].m_viewport : m_playerSlot;
+    if (cCinematicDirector::Instance()->GetViewportState(viewport) == 1)
         return 0;
 
     if (gTheGameManager.m_secondaryMgr->m_cheatDetector->IsCheatActive(eCheatTopDown)) {

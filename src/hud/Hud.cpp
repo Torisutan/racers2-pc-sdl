@@ -1522,7 +1522,7 @@ void cHUD::UpdateNetworkRaceResultsText()
                 name = network->FindPlayerName(racer->m_networkPlayerId);
             }
         }
-        if (info == 0)   // the port: nobody has this place
+        if (info == 0 || name == 0)   // the port: nobody has this place, or the player has left
             continue;
         m_texts[i + 3]->SetFont(*font);
         m_texts[i + 3]->SetText(name->name, 1, 0.0f);

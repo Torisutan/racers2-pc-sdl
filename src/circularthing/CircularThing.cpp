@@ -465,7 +465,7 @@ void cCircularThing::Update(float dt)
         SetUpFadeIcons(m_menu);
         m_prevIconCount = m_iconCount;
         m_iconCount = SetUpIconsForMenu(menu);
-        m_angle = e[icon];
+        m_angle = icon >= 0 && icon < 6 ? e[icon] : 0.0f;     // port: retail also reads e[-1], a pointer, when no menu is open
         m_pulseTimer = 0.0f;
         m_menu = menu;
     }

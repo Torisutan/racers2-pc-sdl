@@ -3,9 +3,11 @@
 #include "GameControl.h"
 #include "Bodyparts.h"
 #include "DebugHandling.h"
+#include "BattleManager.h"
 #include "MenuCtor.h"
 #include "NetMessages.h"
 #include "NetworkControl.h"
+#include "RaceControl.h"
 #include "UniqueBlocks.h"
 #include "WheelData.h"
 #include <string.h>
@@ -51,6 +53,26 @@ void cNetworkControl::MessageHandler(void *message, int, int sender)
                 StartTheRace();
             else
                 LeaveLobby();
+        }
+        return;
+    case NET_MESSAGE_SYNC_PULSE:
+        if (isFromHost && m_netMode == 2 && m_clientState == 8)
+            BeginRace();
+        return;
+    case NET_MESSAGE_ALL_FINISHED: {        // CanEndRace waits for all others
+        const int idx = FindPlayer(sender);
+        if (m_netMode == 1 && m_serverState >= 7 && m_serverState <= 9 && idx != -1)
+            m_players[idx].m_finished = 1;
+        return;
+    }
+    case NET_MESSAGE_PLAYER_GONE:
+        if (isFromHost && m_netMode == 2 && m_clientState >= 7 && m_clientState <= 11) {
+            struct sGone {
+                int          type, player;
+                unsigned int frame;
+            };
+            const sGone gone = GetPacket<sGone>(message);
+            ReceivePlayerGone(gone.player, gone.frame);
         }
         return;
     }
@@ -254,6 +276,7 @@ bool cNetworkControl::ReceiveStart(sPacket_RaceStarting *packet)
 void cNetworkControl::StartTheRace()
 {
     m_forceEndRace = 0;
+    gpNetworkManager->BeginControlData();       // before anybody can send the first inputs
     gpRaceData->m_mode = 2;
     gpRaceData->m_storyActive = 0;
     gpRaceData->m_gameMode = m_gameMode;
@@ -315,4 +338,59 @@ void cNetworkControl::ReplaceUnknownCars(const cLegoUniqueBlocks &blocks)
         racer.m_carData = *gTheGameManager.m_secondaryMgr->m_carCreationData[0];
         racer.m_wheelData = &WheelData[racer.m_carData.m_f04 < 3 ? 0 : racer.m_carData.m_f08];
     }
+}
+
+// The managers of the level wait until all have loaded it.
+void cNetworkControl::BeginRace()
+{
+    if (m_netMode == 1)
+        m_serverState = 7;
+    else
+        m_clientState = 9;
+    for (sNetPlayer &player : m_players)
+        player.m_finished = 0;
+    if (gTheGameManager.m_gameMode == 4)
+        gTheGameManager.m_raceMgr->m_state = 0;
+    else if (gTheGameManager.m_gameMode == 5)
+        gTheGameManager.m_battleMgr->m_state = 0;
+}
+
+int cNetworkControl::CountReady()
+{
+    int ids[8], ready = 0;
+    gpNetworkManager->GetActiveGameIDs(ids, m_numPlayers);
+    for (int i = 0; i < m_numPlayers; i++) {
+        const int idx = FindPlayer(ids[i]);
+        if (idx != -1 && m_players[idx].m_finished != 0)
+            ready++;
+    }
+    return ready;
+}
+
+bool cNetworkControl::IsHostHere() const
+{
+    int ids[8], count;
+    gpNetworkManager->GetActiveGameIDs(ids, count);
+    for (int i = 0; i < count; i++) {
+        if (ids[i] == gpNetworkManager->GetHostPlayerGameID())
+            return true;
+    }
+    return false;
+}
+
+// The host says it in time: nobody can use the first empty step before (StopForData). One step later all know it, whichever of the objects comes
+// first, so the computer takes over in the same physics step everywhere.
+void cNetworkControl::ReceivePlayerGone(int player, unsigned int frame)
+{
+    const int idx = FindPlayer(player);
+    if (idx == -1 || player == gpNetworkManager->GetLocalPlayerGameID())
+        return;
+    m_players[idx].m_deathTime = frame;
+    gpNetworkManager->EndControlData(player, frame);
+}
+
+bool cNetworkControl::HasLeftTheRace(const sNetPlayer &player) const
+{
+    const unsigned int frame = g_controlInterface->GetStepFrame(), delay = (unsigned int)g_controlInterface->GetInputDelay();
+    return player.m_deathTime != 0xffffffffu && frame > delay && frame - delay > player.m_deathTime;
 }

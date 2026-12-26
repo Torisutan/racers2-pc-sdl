@@ -757,7 +757,7 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
     cControlData &out = *(cControlData *)data;
     out = neutral;
     if (controller != 0) {
-        if (controller->f178 != 0 && frame > (unsigned int)field1c &&
+        if (controller->f178 != 0 && frame >= (unsigned int)field1c &&      // port: retail does not wait for step 0
             gpNetworkManager->AreWeBroadcastingControlData() &&
             !gpNetworkManager->IsFrameAvailable(controller, frame - (unsigned int)field1c)) {
             gpNetworkManager->StopForData(controller, frame - (unsigned int)field1c);
@@ -785,7 +785,11 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
                         ownData = *(const cControlData *)controller->GetData(frame);
                     wanted = frame - (unsigned int)field1c;
                 }
-                if (controller->deviceId != 1 || frame >= (unsigned int)field1c)
+                const bool isEmpty = controller->f178 != 0 && gpNetworkManager->AreWeBroadcastingControlData()
+                    && gpNetworkManager->IsFrameEmpty(controller, wanted);      // port: the buffer still has what was there before
+                if (isEmpty)
+                    ;
+                else if (controller->deviceId != 1 || frame >= (unsigned int)field1c)
                     out = *(const cControlData *)controller->GetData(wanted);
             }
         }

@@ -21,7 +21,7 @@ enum eNetMessage {
     NET_MESSAGE_PREPARE_RACE = 0x15,
     NET_MESSAGE_START_RACE = 0x16,
     NET_MESSAGE_SYNC_PULSE = 0x17,
-    NET_MESSAGE_PLAYER_GONE = 0x19,         // player, step from which on the computer drives
+    NET_MESSAGE_PLAYER_GONE = 0x19,         // player, first step without inputs
     NET_MESSAGE_GAME_OVER = 0x1b,
     NET_MESSAGE_NEXT_RACE = 0x1c,
     NET_MESSAGE_SAME_RACE = 0x1e,
@@ -30,7 +30,7 @@ enum eNetMessage {
     NET_MESSAGE_PING_RESPONSE = 0x101,      // port: to the host, the answer to PREPARE_RACE
 
     NET_MESSAGE_CONTROLS = -100,
-    NET_MESSAGE_REPEAT_CONTROLS = -1000     // step
+    NET_MESSAGE_REPEAT_CONTROLS = -1000     // step, player
 };
 enum eNetPlayerPart { NET_PART_NAME = 1, NET_PART_CAR = 2, NET_PART_MINIFIG = 4 };
 

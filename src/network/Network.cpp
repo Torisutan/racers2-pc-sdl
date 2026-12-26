@@ -237,7 +237,9 @@ void cNetworkManager::CloseSession()
 {
     if (m_transport != nullptr)
         m_transport->Close();
-    m_playerCount = 0;
+    while (m_playerCount > 0)
+        RemoveRecord(&m_players[m_playerCount - 1]);
+    m_isInRace = false;
     m_localGameId = 0;
     m_hostGameId = 0;
     m_stopGameId = 0;
@@ -325,7 +327,7 @@ void cNetworkManager::HandleMessage(int sender, const unsigned char *sent, int s
         memcpy(&controls, message, sizeof(controls));
         ReceiveControlData(controls, sender);
     } else if (message[0] == NET_MESSAGE_REPEAT_CONTROLS) {
-        SendRequestedControlData((unsigned int)message[1], sender);
+        SendRequestedControlData(message[2], (unsigned int)message[1], sender);
     } else if (m_messageHandler != nullptr) {
         m_messageHandler(message, length, sender);
     }
@@ -333,12 +335,23 @@ void cNetworkManager::HandleMessage(int sender, const unsigned char *sent, int s
 
 void cNetworkManager::GetActiveGameIDs(int *ids, int &outCount) const
 {
-    outCount = m_playerCount;
-    for (int i = 0; i < m_playerCount; i++)
-        ids[i] = m_players[i].gameId;
+    outCount = 0;
+    for (int i = 0; i < m_playerCount; i++) {
+        if (!m_players[i].hasGone)
+            ids[outCount++] = m_players[i].gameId;
+    }
 }
 
 cNetPlayerRecord *cNetworkManager::FindPlayer(int gameId)
+{
+    for (int i = 0; i < m_playerCount; i++) {
+        if (m_players[i].gameId == gameId)
+            return &m_players[i];
+    }
+    return nullptr;
+}
+
+const cNetPlayerRecord *cNetworkManager::FindPlayer(int gameId) const
 {
     for (int i = 0; i < m_playerCount; i++) {
         if (m_players[i].gameId == gameId)
@@ -365,6 +378,8 @@ void cNetworkManager::AddPlayer(int gameId, bool isHost, bool isLocal)
     player.controller = nullptr;
     player.received.Reset();
     player.sent.Reset();
+    player.hasGone = false;
+    player.emptyFrom = NO_FRAME;
     if (isHost)
         m_hostGameId = gameId;
     if (isLocal)
@@ -376,14 +391,82 @@ void cNetworkManager::RemovePlayer(int gameId)
     cNetPlayerRecord *player = FindPlayer(gameId);
     if (player == nullptr)
         return;
-    const unsigned int lastFrame = player->received.GetNewest();
-    m_playerCount--;
-    for (; player < &m_players[m_playerCount]; player++)
-        player[0] = player[1];
+    unsigned int lastFrame = player->received.GetNewest();
+    if (m_isInRace) {
+        if (gameId == m_localGameId)        // the game is over, but not the race
+            return;
+        lastFrame = FindFirstMissing(*player);
+        player->hasGone = true;
+        if (m_localGameId == m_hostGameId)
+            player->emptyFrom = lastFrame;
+        else if (gameId == m_hostGameId)
+            LoseHost();
+    } else {
+        RemoveRecord(player);
+    }
     if (m_localGameId == gameId)
         m_localGameId = 0;
     else if (m_deadPlayerCallback != nullptr)
         m_deadPlayerCallback(gameId, lastFrame);
+}
+
+void cNetworkManager::RemoveRecord(cNetPlayerRecord *player)
+{
+    if (player->controller != nullptr) {        // it is for the player at this computer again
+        const cControlLock lock(g_controlInterface);
+        player->controller->f178 = 0;
+    }
+    m_playerCount--;
+    for (; player < &m_players[m_playerCount]; player++)
+        player[0] = player[1];
+}
+
+// Whoever uses a step has all inputs before it, and all of them come from the host. So there are none missing before the first one that the host
+// does not have, counted from the one that it uses now.
+unsigned int cNetworkManager::FindFirstMissing(const cNetPlayerRecord &player) const
+{
+    const cNetPlayerRecord *own = FindPlayer(m_localGameId);
+    const unsigned int newest = own != nullptr ? own->sent.GetNewest() : 0;
+    const unsigned int delay = (unsigned int)g_controlInterface->GetInputDelay();
+    unsigned int frame = newest > delay ? newest - delay : 0;
+    while (player.received.Has(frame))
+        frame++;
+    return frame;
+}
+
+// Without the host nobody hears of the others any more. The race goes on here alone.
+void cNetworkManager::LoseHost()
+{
+    for (int i = 0; i < m_playerCount; i++) {
+        cNetPlayerRecord &player = m_players[i];
+        if (player.gameId == m_localGameId)
+            continue;
+        player.hasGone = true;
+        if (player.emptyFrom == NO_FRAME)
+            player.emptyFrom = FindFirstMissing(player);
+    }
+}
+
+void cNetworkManager::BeginControlData()
+{
+    m_isInRace = true;
+    for (int i = 0; i < m_playerCount; i++) {
+        m_players[i].received.Reset();
+        m_players[i].sent.Reset();
+    }
+}
+
+void cNetworkManager::EndControlData(int gameId, unsigned int frame)
+{
+    cNetPlayerRecord *player = FindPlayer(gameId);
+    if (m_isInRace && player != nullptr && gameId != m_localGameId)
+        player->emptyFrom = frame;
+}
+
+bool cNetworkManager::IsFrameEmpty(const cController *controller, unsigned int frame) const
+{
+    const cNetPlayerRecord *player = FindPlayer(controller);
+    return player == nullptr || frame >= player->emptyFrom;
 }
 
 void cNetworkManager::RegisterController(int gameId, cController *controller)
@@ -400,6 +483,13 @@ void cNetworkManager::SetBroadcastingControlData(int isBroadcasting)
 {
     m_stopGameId = 0;
     m_isBroadcasting = isBroadcasting;
+    if (isBroadcasting)
+        return;
+    m_isInRace = false;
+    for (int i = m_playerCount - 1; i >= 0; i--) {
+        if (m_players[i].hasGone)
+            RemoveRecord(&m_players[i]);
+    }
 }
 
 void cNetworkManager::SendControlData(int gameId, const cControlData &data, unsigned int frame, int type, int dest)
@@ -433,7 +523,7 @@ void cNetworkManager::BroadcastControlData(cController * /*controller*/, cContro
     for (int i = 0; i < m_playerCount; i++) {
         const int gameId = m_players[i].gameId;
         const unsigned int received = m_players[i].received.GetNewest();
-        if (gameId == m_hostGameId || newest <= delay || received >= newest - delay)
+        if (gameId == m_hostGameId || m_players[i].hasGone || newest <= delay || received >= newest - delay)
             continue;
         StopForData(m_players[i].controller, received + 1);
         if (i >= m_playerCount || m_players[i].gameId != gameId)
@@ -443,41 +533,46 @@ void cNetworkManager::BroadcastControlData(cController * /*controller*/, cContro
 
 void cNetworkManager::RequestControlData(cController *controller, unsigned int frame)
 {
-    const int message[2] = { NET_MESSAGE_REPEAT_CONTROLS, (int)frame };
     const cNetPlayerRecord *player = FindPlayer(controller);
+    if (player == nullptr)
+        return;
+    // Retail asks the player, who may have gone. The host needs the step too, and has it at last when it goes on.
+    const int message[3] = { NET_MESSAGE_REPEAT_CONTROLS, (int)frame, player->gameId };
     unsigned int tracker;
-    if (player != nullptr)
-        TransmitMessage((const unsigned char *)message, sizeof(message), 2, player->gameId, tracker);
+    TransmitMessage((const unsigned char *)message, sizeof(message), 2, m_localGameId == m_hostGameId ? player->gameId : m_hostGameId, tracker);
 }
 
 // Takes the inputs of a player. The host passes them on to everyone else.
 void cNetworkManager::ReceiveControlData(const sNetworkControlMessage &message, int sender)
 {
     cNetPlayerRecord *player = FindPlayer(message.gameId);
-    if (player == nullptr || player->controller == nullptr || message.gameId == m_localGameId || message.frame == NO_FRAME
+    if (player == nullptr || player->controller == nullptr || message.gameId == m_localGameId || message.frame >= player->emptyFrom
         || (sender != message.gameId && sender != m_hostGameId))        // nobody else speaks for a player
         return;
     cControlData data = message.data;
     player->controller->AddNewData(data, message.frame, message.frame);
-    player->received.Add(message.frame);
+    if (!player->received.Has(message.frame))
+        player->received.Add(message.frame);
     if (m_localGameId != m_hostGameId || player->sent.Has(message.frame))
         return;
     SendControlData(message.gameId, message.data, message.frame, 0x4a, 0);
     player->sent.Add(message.frame);
 }
 
-void cNetworkManager::SendRequestedControlData(unsigned int frame, int sender)
+void cNetworkManager::SendRequestedControlData(int gameId, unsigned int frame, int sender)
 {
-    const cNetPlayerRecord *own = FindPlayer(m_localGameId);
-    if (own == nullptr || own->controller == nullptr || own->sent.GetNewest() < frame)
+    const cNetPlayerRecord *player = FindPlayer(gameId);
+    if (player == nullptr || player->controller == nullptr)
         return;
-    SendControlData(m_localGameId, *(const cControlData *)own->controller->GetData(frame), frame, 2, sender);
+    if (gameId == m_localGameId ? player->sent.GetNewest() < frame : m_localGameId != m_hostGameId || !player->received.Has(frame))
+        return;
+    SendControlData(gameId, *(const cControlData *)player->controller->GetData(frame), frame, 2, sender);
 }
 
 int cNetworkManager::IsFrameAvailable(cController *controller, unsigned int frame) const
 {
     const cNetPlayerRecord *player = FindPlayer(controller);
-    return player == nullptr || player->received.Has(frame);
+    return player == nullptr || frame >= player->emptyFrom || player->received.Has(frame);
 }
 
 void cNetworkManager::StopForData(cController *controller, unsigned int frame)
@@ -488,7 +583,7 @@ void cNetworkManager::StopForData(cController *controller, unsigned int frame)
     m_stopGameId = player->gameId;
     g_controlInterface->SetPaused(1);
     unsigned int askedAt = PlatformMilliseconds() - ASK_AGAIN;
-    // Nobody waits for a player who is not there any more (IsFrameAvailable), so it ends at the latest when the session takes this one as lost.
+    // It ends at the latest when the session takes this player as lost, and the host has said from which step on nothing comes any more.
     while (m_stopGameId != 0 && !IsFrameAvailable(controller, frame)) {
         if (PlatformMilliseconds() - askedAt >= ASK_AGAIN) {
             RequestControlData(controller, frame);
