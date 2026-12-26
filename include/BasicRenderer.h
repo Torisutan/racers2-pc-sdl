@@ -83,6 +83,9 @@ struct cMemoryPrimitiveBuffer : cPrimitiveBuffer {
     void *GetHardwareBuffer() override { return 0; }
 };
 
+struct cTerrain2;
+struct sGridInfo;
+
 // Row vectors, as in Direct3D: a point times the matrix.
 struct sMatrix4 {
     float m[4][4];
@@ -108,6 +111,21 @@ struct sTexturePass {
     int               second;    // kind of the texture that the surroundings are seen in, -1 = none
     eTextureCombine   combine;
     eTextureBlendMode blend;
+};
+
+// Some parts of the terrain that have the same textures, as one strip of triangles.
+struct sTerrainPoint {
+    Vector        position, normal;
+    unsigned char weights[4];    // how much of each layer is seen, 0 to 240
+    cTextureUV    uv;
+};
+struct sTerrainStrip {
+    enum { MAX_GRIDS = 32, MAX_POINTS = MAX_GRIDS * 17 * 17, MAX_INDICES = MAX_GRIDS * 16 * (16 * 5 + 4) };
+    sTerrainPoint  points[MAX_POINTS];
+    unsigned short indices[MAX_INDICES];
+    int            numPoints, numIndices;
+    int            numLayers;
+    int            textures[4];  // of the layers. All of them repeat
 };
 
 struct cBasicRenderer : cRenderer {
@@ -165,6 +183,8 @@ struct cBasicRenderer : cRenderer {
     int  DoesMapTypeModifyVertices(int mapType) override { return mapType == 3; }
     int  GetAdditionalVertexFlags(unsigned int mapTypes) override { return (mapTypes & 8) ? 0x10 : 0; }
     void SetSkyBoxClearsZBuffer(unsigned int enable) override { m_clearingSkyBoxes += enable ? 1 : -1; }
+    // The DirectX renderer does not clear the picture if there is a sky, which is drawn over everything. Clearing costs a graphics card of
+    // today nothing, it even helps those that draw in tiles.
     int  SkyBoxClearsZBuffer() override { return 0; }
     float GetCustomAlpha() override { return m_customAlpha; }
     void  SetCustomAlpha(float alpha) override { m_customAlpha = alpha; }
@@ -181,6 +201,9 @@ protected:
     // For each part of the terrain, how detailed it is drawn, -1 = out of sight. RenderTerrain must call it, whatever it draws:
     // GetTerrainGeometry takes the same detail for the shadows. Returns how many parts are in sight.
     int ChooseTerrainDetail(cTerrain2 &terrain);
+    // Calls DrawTerrainStrip for everything that is in sight. Each layer is added to what is there: texture * weight * light.
+    void DrawTerrain(cTerrain2 &terrain);
+    virtual void DrawTerrainStrip(const sTerrainStrip & /*strip*/) {}
 
     // How often a model with these kinds of texture (bits) is drawn, at most twice, and how.
     int GetTexturePasses(unsigned int mapTypes, sTexturePass (&passes)[2]) const;
@@ -188,6 +211,8 @@ protected:
     void ForgetTextureTransforms() { m_texturesMoved = 0; }
     // Turns the direction something is seen in (1, 9: the surroundings) into the place in the texture.
     void GetTextureTransform(int mapType, int isCube, sMatrix4 &matrix) const;
+
+    void AddTerrainGrid(const cTerrain2 &terrain, const sGridInfo &grid);
 
     struct sLight { int inUse, on; sLightSettings settings; };
     struct sViewport { int inUse; cRect area; };
@@ -198,6 +223,7 @@ protected:
     sMatrix4  m_surroundings;                                                // directions seen by the camera to those of a cube texture
     sMatrix4  m_textureTransforms[10];                                       // for each kind of texture, SetMapTypeTransform
     int       m_texturesMoved;
+    sTerrainStrip m_strip;
     float     m_nearClip;
     int       m_mirrored;
     sViewport m_viewports[MAX_VIEWPORTS];

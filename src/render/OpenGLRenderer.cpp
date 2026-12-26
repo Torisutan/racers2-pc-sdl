@@ -1,5 +1,5 @@
 // OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"). Port only. So far it shows the movies, overlays (text,
-// menus, loading screens), single polygons and models (docs/ROADMAP.md, step 8).
+// menus, loading screens), single polygons, models and the terrain (docs/ROADMAP.md, step 8).
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.
@@ -16,6 +16,7 @@
 #include "RenderGroup.h"
 #include "RenderQuad.h"
 #include "Screenshot.h"
+#include "Terrain2.h"
 #include "TGAReader.h"
 #include "Texture.h"
 #include "TextureImage.h"
@@ -90,6 +91,7 @@ uniform vec4 lights[48];        // six for each light, see sShaderLight
 uniform int  numLights;         // -1 = without light: the vertices have their final colour
 uniform int  secondFrom;        // the second texture shows: 0 nothing (there is none), 1 where the normal points, 2 what is mirrored
 uniform mat4 secondTransform;
+uniform vec4 layer;             // for the terrain, which of the four numbers in vertexColour its light is multiplied with; else 0
 out vec4 shade;
 out vec3 gloss;
 out highp vec2 place;
@@ -144,6 +146,8 @@ void main()
                 gloss += material[3].rgb * specular.rgb * (pow(shine, material[3].w) * strength);
         }
     }
+    if (layer != vec4(0.0))
+        colour *= dot(layer, vertexColour);
     shade = clamp(vec4(colour, surface.a), 0.0, 1.0);
     gloss = clamp(gloss, 0.0, 1.0);
 }
@@ -245,7 +249,8 @@ struct cOpenGLRenderer : cNoRenderer {
           m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_pixelShift(0.0f),
           m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_modelTransform(-1),
           m_modelToCamera(-1), m_modelTurnNormal(-1), m_modelMaterial(-1), m_modelLights(-1), m_modelNumLights(-1), m_modelLeastAlpha(-1),
-          m_modelSecondFrom(-1), m_modelSecondTransform(-1), m_modelIsCube(-1), m_modelCombine(-1), m_modelMaterialAlpha(-1), m_whiteCube(0),
+          m_modelSecondFrom(-1), m_modelSecondTransform(-1), m_modelIsCube(-1), m_modelCombine(-1), m_modelMaterialAlpha(-1), m_modelLayer(-1), m_whiteCube(0),
+          m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0),
           m_modelVertices(0), m_lineBuffer(0), m_format(0), m_formatRevision(0), m_formatCoordinates(-1), m_vertexCopies(), m_indexCopies(),
           m_shining(0), m_numShining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f) {}
 
@@ -277,6 +282,7 @@ struct cOpenGLRenderer : cNoRenderer {
     void FinaliseRenderGroup(cRenderGroup &group) override;
     void SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier) override;
     void ProcessAndRenderGeometry(cRenderGroup &group) override;
+    void RenderTerrain(cTerrain2 *terrain) override;
     void SetMaterialColourOverride(cRGBA colour) override;
     void RemoveMaterialColourOverride() override { m_colourOverrideOn = 0; }
 
@@ -293,6 +299,7 @@ struct cOpenGLRenderer : cNoRenderer {
 
 protected:
     int OpenOutput() override;
+    void DrawTerrainStrip(const sTerrainStrip &strip) override;
 
 private:
     void SavePicture(const char *name);     // 0 = as a photo
@@ -309,6 +316,7 @@ private:
     void SwitchShining(int light, int on);
     void SendLights();
     void ApplyMaterial(cMaterial &material, int vertexGlow, int vertexDiffuse);
+    void SendMatrices();
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void BindModel(cRenderGroup &group, int coordinates);
     void DrawModel(cRenderGroup &group);
@@ -335,8 +343,9 @@ private:
 
     GLuint m_modelProgram;
     GLint  m_modelTransform, m_modelToCamera, m_modelTurnNormal, m_modelMaterial, m_modelLights, m_modelNumLights, m_modelLeastAlpha;
-    GLint  m_modelSecondFrom, m_modelSecondTransform, m_modelIsCube, m_modelCombine, m_modelMaterialAlpha;
+    GLint  m_modelSecondFrom, m_modelSecondTransform, m_modelIsCube, m_modelCombine, m_modelMaterialAlpha, m_modelLayer;
     GLuint m_whiteCube;
+    GLuint m_terrainVertices, m_terrainPoints, m_terrainIndices;
     GLuint m_modelVertices, m_lineBuffer;
     const cMemoryVertexBuffer *m_format;                // what m_modelVertices is set to
     unsigned m_formatRevision;
@@ -459,6 +468,9 @@ void cOpenGLRenderer::Shutdown()
     gl.DeleteVertexArrays(1, &m_flatVertices);
     ForgetUnusedCopies(1);
     gl.DeleteBuffers(1, &m_lineBuffer);
+    gl.DeleteBuffers(1, &m_terrainPoints);
+    gl.DeleteBuffers(1, &m_terrainIndices);
+    gl.DeleteVertexArrays(1, &m_terrainVertices);
     gl.DeleteVertexArrays(1, &m_modelVertices);
     gl.DeleteProgram(m_modelProgram);
     gl.DeleteProgram(m_flatProgram);
@@ -468,7 +480,7 @@ void cOpenGLRenderer::Shutdown()
     gl.DeleteRenderbuffers(1, &m_frameDepth);
     gl.DeleteTextures(1, &m_frameColour);
     CheckErrors("end");
-    m_modelProgram = m_modelVertices = m_lineBuffer = 0;
+    m_modelProgram = m_modelVertices = m_lineBuffer = m_terrainVertices = m_terrainPoints = m_terrainIndices = 0;
     m_format = 0;
     m_flatProgram = m_flatVertices = m_flatBuffer = m_white = m_whiteCube = 0;
     m_movieProgram = m_noVertices = m_copyFrame = m_frame = m_frameDepth = m_frameColour = 0;
@@ -885,6 +897,7 @@ int cOpenGLRenderer::PrepareModels()
     m_modelIsCube = gl.GetUniformLocation(m_modelProgram, "isCube");
     m_modelCombine = gl.GetUniformLocation(m_modelProgram, "combine");
     m_modelMaterialAlpha = gl.GetUniformLocation(m_modelProgram, "materialAlpha");
+    m_modelLayer = gl.GetUniformLocation(m_modelProgram, "layer");
     m_modelTransform = gl.GetUniformLocation(m_modelProgram, "transform");
     m_modelToCamera = gl.GetUniformLocation(m_modelProgram, "toCamera");
     m_modelTurnNormal = gl.GetUniformLocation(m_modelProgram, "turnNormal");
@@ -894,6 +907,19 @@ int cOpenGLRenderer::PrepareModels()
     m_modelLeastAlpha = gl.GetUniformLocation(m_modelProgram, "leastAlpha");
     gl.GenVertexArrays(1, &m_modelVertices);
     gl.GenBuffers(1, &m_lineBuffer);
+
+    gl.GenVertexArrays(1, &m_terrainVertices);
+    gl.BindVertexArray(m_terrainVertices);
+    gl.GenBuffers(1, &m_terrainPoints);
+    gl.GenBuffers(1, &m_terrainIndices);
+    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_terrainIndices);
+    gl.BindBuffer(GL_ARRAY_BUFFER, m_terrainPoints);
+    gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, position));
+    gl.VertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, normal));
+    gl.VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, weights));
+    gl.VertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, uv));
+    for (GLuint i = 0; i < 4; i++)
+        gl.EnableVertexAttribArray(i);
     m_format = 0;
     m_lightsValid = 0;
     return 1;
@@ -1154,6 +1180,28 @@ void cOpenGLRenderer::DrawModelLines(cRenderGroup &group)
     free(lines);
 }
 
+void cOpenGLRenderer::SendMatrices()
+{
+    CalculateMatrices();
+    const float (&m)[4][4] = m_worldView.m;
+    // How normals turn: the cofactors of the matrix by its determinant.
+    float turn[3][3], size = 0.0f;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            const int i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
+            turn[i][j] = m[i1][j1] * m[i2][j2] - m[i1][j2] * m[i2][j1];
+        }
+    for (int j = 0; j < 3; j++)
+        size += m[0][j] * turn[0][j];
+    if (size != 0.0f)
+        for (float (&row)[3] : turn)
+            for (float &value : row)
+                value /= size;
+    gl.UniformMatrix4fv(m_modelTransform, 1, GL_FALSE, ToOpenGL(m_worldViewProjection).m[0]);
+    gl.UniformMatrix4fv(m_modelToCamera, 1, GL_FALSE, m[0]);
+    gl.UniformMatrix3fv(m_modelTurnNormal, 1, GL_FALSE, turn[0]);
+}
+
 // Sets up the textures and draws the model once.
 void cOpenGLRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
 {
@@ -1209,24 +1257,7 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
     SendLights();
     gl.Uniform1i(m_modelNumLights, m_lighting && !flags.m_flag6 ? m_numShining : -1);
 
-    CalculateMatrices();
-    const float (&m)[4][4] = m_worldView.m;
-    // How normals turn: the cofactors of the matrix by its determinant.
-    float turn[3][3], size = 0.0f;
-    for (int i = 0; i < 3; i++)
-        for (int j = 0; j < 3; j++) {
-            const int i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
-            turn[i][j] = m[i1][j1] * m[i2][j2] - m[i1][j2] * m[i2][j1];
-        }
-    for (int j = 0; j < 3; j++)
-        size += m[0][j] * turn[0][j];
-    if (size != 0.0f)
-        for (float (&row)[3] : turn)
-            for (float &value : row)
-                value /= size;
-    gl.UniformMatrix4fv(m_modelTransform, 1, GL_FALSE, ToOpenGL(m_worldViewProjection).m[0]);
-    gl.UniformMatrix4fv(m_modelToCamera, 1, GL_FALSE, m[0]);
-    gl.UniformMatrix3fv(m_modelTurnNormal, 1, GL_FALSE, turn[0]);
+    SendMatrices();
 
     if (!flags.m_flag2)
         for (int i = 0; i < count; i++)
@@ -1260,6 +1291,53 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
         gl.DepthMask(GL_TRUE);
     if (flags.m_flag0)
         SetZBufferBias(0);
+}
+
+// ---- terrain
+
+void cOpenGLRenderer::RenderTerrain(cTerrain2 *terrain)
+{
+    cActiveLights lights;
+    SetWorldMatrix(terrain->m_physics->GetRotationMat(), terrain->m_physics->GetPosition());
+    SetupLights(gCurrentCamera->GetPosition(), 1000.0f, 0, lights);
+    SetTransparency(4);
+    SetZBuffer(1);
+
+    // White; the weights of the layers darken it.
+    const cRGBA &light = terrain->m_shade.f04;
+    const float part = 1.0f / 255.0f;
+    const sModelMaterial material = { { (float)light.r * part, (float)light.g * part, (float)light.b * part, 0.0f },
+                                      { 1.0f, 1.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 0.0f, 0.0f } };
+    gl.UseProgram(m_modelProgram);
+    gl.Uniform4fv(m_modelMaterial, 4, &material.glow.x);
+    SendLights();
+    SendMatrices();
+    gl.Uniform1i(m_modelNumLights, m_numShining);
+    gl.Uniform1i(m_modelSecondFrom, 0);
+    gl.Uniform1i(m_modelIsCube, 0);
+    gl.Uniform1i(m_modelCombine, COMBINE_PLAIN);
+    gl.Uniform1f(m_modelLeastAlpha, 0.0f);
+    gl.BindVertexArray(m_terrainVertices);
+    DrawTerrain(*terrain);
+    gl.Uniform4f(m_modelLayer, 0.0f, 0.0f, 0.0f, 0.0f);
+    SetTransparency(0);
+}
+
+void cOpenGLRenderer::DrawTerrainStrip(const sTerrainStrip &strip)
+{
+    if (strip.numIndices == 0)
+        return;
+    gl.BindBuffer(GL_ARRAY_BUFFER, m_terrainPoints);
+    gl.BufferData(GL_ARRAY_BUFFER, strip.numPoints * (int)sizeof(sTerrainPoint), strip.points, GL_STREAM_DRAW);
+    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, strip.numIndices * (int)sizeof(unsigned short), strip.indices, GL_STREAM_DRAW);
+    gl.Disable(GL_BLEND);
+    for (int layer = 0; layer < strip.numLayers; layer++) {
+        if (layer == 1)
+            gl.Enable(GL_BLEND);
+        gl.Uniform4f(m_modelLayer, layer == 0 ? 1.0f : 0.0f, layer == 1 ? 1.0f : 0.0f, layer == 2 ? 1.0f : 0.0f, layer == 3 ? 1.0f : 0.0f);
+        BindTexture(0, strip.textures[layer], 3);
+        gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_SHORT, 0);
+    }
 }
 
 // Copies of vertices and indices the game has given back, or all.

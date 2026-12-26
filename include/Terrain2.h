@@ -272,4 +272,6 @@ LR2_CHECK((unsigned)&((cTerrain2 *)0)->m_preOffsetHeights == 0x4a8c);
 LR2_CHECK((unsigned)&((cTerrain2 *)0)->m_useTemporaryName == 0x4adc);
 LR2_CHECK((unsigned)&((cTerrain2 *)0)->m_debrisTexture == 0x4a58);
 
+void SetGridMipEdges(cTerrain2 *terrain);   // 0x004ea550
+
 #endif // LR2_TERRAIN2_H
