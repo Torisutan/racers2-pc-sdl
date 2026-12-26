@@ -1,6 +1,8 @@
 // Skidmark.cpp — cEffectSkidmarks. PS2 twin Skidmark.cpp / cEffectSkidmarks. Backend base.
 
 #include "Skidmark.h"
+#include "GameLoopTimeController.h"
+#include "SubFrame.h"
 #include "DebugHandling.h"   // Fatal
 #include "Textures.h"   // cMaterial (props.m_blendMode @+0x48) -- RenderDirectly's cork-furrow pass
 #include "MathsConstants.h"
@@ -53,6 +55,11 @@ void cEffectSkidmarks::Render()
 
 void cEffectSkidmarks::RenderDirectly(void * /*ctx*/)
 {
+    // port: the tracks being laid end where the wheels are in this picture
+    const unsigned int step = cGameLoopTimeController::GetLoopTimeController().m_f4;
+    for (int i = 0; i < quadCount; i++)
+        m_ends[i].Move(m_renderGroup, m_ends[i].m_step + 1 == step ? gSubFrame : 0.0f);
+
     gpRenderer->SetNoWorldMatrix();                   // slot 13 (+0x34)
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);   // slot 19 (+0x4c)
 
@@ -122,6 +129,8 @@ void cEffectSkidmarks::Shutdown()
         break;
     }
     gpRenderer->UnloadMaterial(m_material);
+    delete[] m_ends;
+    m_ends = 0;
     delete[] m_tracks;
     m_tracks = 0;
 }
@@ -280,8 +289,10 @@ void cEffectSkidmarks::AddSkidmark(int handle, const Vector &a, const Vector &b,
 {
     if (gpRenderer->m_detailLevel > 5 && handle >= 0) {
         sSkidQuad quad;
+        m_ends[handle].Move(m_renderGroup, 0.0f);       // port: the piece may be finished and never written again
         if (m_tracks[handle].GenerateStrip(quad, a, b, c, this) != 0
             && quad.SetQuad(m_renderGroup) != 0) {
+            m_ends[handle].Store(quad);                 // port
             int n = GetRealNumQuads();
             m_renderGroup->f0 = (unsigned short)(n + n);
             m_renderGroup->f2 = (unsigned short)(n * 4);
@@ -310,6 +321,8 @@ void cEffectSkidmarks::Reset()
     writeIndex = 0;
     cVertexBuffer *buffer = rg->fc;
     int verts = quads * 4;
+    for (int i = 0; i < quadCapacity; i++)      // port
+        m_ends[i] = sTrackEnd();
 
     if (buffer->Open(0, verts, 1, 0) == 1) {
         buffer->SetVertex(0);
@@ -344,6 +357,7 @@ cEffectSkidmarks::cEffectSkidmarks(int trailType, int maxQuads, int growth)
     m_ringQuads = maxQuads;
     indexMask = (unsigned int)(maxQuads - 1);
     m_tracks = 0;
+    m_ends = 0;
     m_renderGroup = 0;
     if (!IsPower2(maxQuads))
         Fatal("MaxQuads in Skidmark should be power of 2.");
@@ -394,6 +408,7 @@ void cEffectSkidmarks::Initialise()
     if (IsInitialised())
         Fatal("Skidmark Effects already initialised.");
     m_tracks = new cWheelTrack[(size_t)quadCapacity];
+    m_ends = new sTrackEnd[(size_t)quadCapacity];
     writeIndex = 0;
     quadCount = 0;
 
@@ -443,4 +458,49 @@ void cEffectSkidmarks::Initialise()
     }
     Reset();
     gpRenderer->FinaliseRenderGroup(*m_renderGroup);
+}
+
+// port
+sTrackEnd::sTrackEnd() : m_quad(), m_before(), m_vBefore(0.0f), m_step(0), m_back(0.0f)
+{
+    m_quad.m_index = -1;
+}
+
+// Remembers the piece that was just written to the vertex buffer. If it is the one of the step before, it has only become longer;
+// otherwise it is new and began where the last one ended.
+void sTrackEnd::Store(const sSkidQuad &quad)
+{
+    const unsigned int step = cGameLoopTimeController::GetLoopTimeController().m_f4;
+    const bool longer = m_quad.m_index == quad.m_index;
+    if (m_quad.m_index >= 0 && m_step == step) {        // two wheels lay the same track: it jumps between them, as in retail
+        for (int i = 0; i < 2; i++)
+            m_before[i] = quad.m_pos[2 + i];
+        m_vBefore = quad.m_uv[2].v;
+    } else if (longer) {
+        for (int i = 0; i < 2; i++)
+            m_before[i] = m_quad.m_pos[2 + i];
+        m_vBefore = m_quad.m_uv[2].v;
+    } else {
+        for (int i = 0; i < 2; i++)
+            m_before[i] = quad.m_pos[i];
+        m_vBefore = quad.m_uv[0].v;
+    }
+    m_quad = quad;
+    m_step = step;
+    m_back = 0.0f;
+}
+
+void sTrackEnd::Move(cRenderGroup *group, float back)
+{
+    if (m_quad.m_index < 0 || m_back == back)
+        return;
+    sSkidQuad moved = m_quad;
+    for (int i = 0; i < 2; i++) {
+        Vector way = m_before[i];
+        way -= m_quad.m_pos[2 + i];
+        moved.m_pos[2 + i].AddScaled(back, way);
+        moved.m_uv[2 + i].v += back * (m_vBefore - m_quad.m_uv[2 + i].v);
+    }
+    if (moved.SetQuad(group) != 0)
+        m_back = back;
 }

@@ -60,6 +60,13 @@ LR2_CHECK(sizeof(sFlameTrail) == 0x220);
 
 // State belongs to the derived effect. PS2 0x359f20 constructs 32 trail
 // arrays, each containing 16 points, before clearing the primitive.
+// port: where the end of a burning trail was laid with the last step, and with the one before.
+struct sFlameTrailEnd {
+    const cAtomPhysics *m_phys;         // 0 = free
+    Vector              m_now, m_before;
+    unsigned int        m_step;
+};
+
 struct cEffectFlameTrails : cEffectRenderer {
     // LR2.MAP, unused, Flame Trail.cpp, in this order; the eleven values that need no code at start-up fill 0x00532f14 to
     // 0x00532f3c without a gap (with the three of sFlameTrail).
@@ -85,6 +92,11 @@ struct cEffectFlameTrails : cEffectRenderer {
     int               field4434;        // +0x4434
     int               field4438;        // +0x4438
     int               field443c;        // +0x443c
+    sFlameTrailEnd    m_ends[32];       // port
+
+    // port: how much shorter a trail is between two steps, so that it ends at the car that is drawn.
+    void  StoreEnd(const cAtomPhysics *phys, const Vector &position);
+    float GetSubFrameEnd(const sFlameTrail &trail, sFlameTrailPoint &end) const;
 
     cEffectFlameTrails();               // 0x00475c90 (PS2 __ct__18cEffectFlameTrails)
     void Initialise();                  // 0x00475ce0
