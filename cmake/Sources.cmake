@@ -192,6 +192,7 @@ set(LR2_SOURCES
     src/platform/sdl/Thread.cpp
     src/platform/sdl/Time.cpp
     src/platform/sdl/Window.cpp
+    src/platform/sockets/Network.cpp
     src/timing/Timing.cpp
     src/overlay/Overlay.cpp
     src/platform/IniFile.cpp

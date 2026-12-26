@@ -2,7 +2,7 @@
 // started and leaves it there. Exit code 1: something failed.
 //
 // Windows: cmake --build --preset windows-x86 --target platformtest
-// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
+// Linux:   g++ -Iinclude tools/platformtest/main.cpp src/platform/IniFile.cpp src/input/Input.cpp src/platform/sockets/Network.cpp src/platform/sdl/{File,Input,Sound,Thread,Time}.cpp -lSDL3 -o platformtest
 #include <atomic>
 #include <float.h>
 #include <math.h>
@@ -15,6 +15,7 @@
 #include "InputManager.h"
 #include "PlatformFile.h"
 #include "PlatformInput.h"
+#include "PlatformNetwork.h"
 #include "PlatformSound.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
@@ -141,6 +142,70 @@ static void TestThreads()
     PlatformJoinThread(thread);
     CHECK(first == 0 && second == 1);
     PlatformDestroyLock(lock);
+}
+
+// Between two sockets of this computer, so that no firewall asks. These packets do not get lost.
+static void TestNetwork()
+{
+    const unsigned int here = 0x7f000001;
+    static char data[PLATFORM_PACKET_SIZE + 1], received[PLATFORM_PACKET_SIZE + 1];
+    sPlatformAddress from = { 0, 0 };
+    cPlatformSocket *first = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
+    cPlatformSocket *second = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
+    CHECK(first != 0 && second != 0);
+    if (first == 0 || second == 0)
+        return;
+    const sPlatformAddress firstAddress = { here, PlatformSocketPort(first) };
+    const sPlatformAddress secondAddress = { here, PlatformSocketPort(second) };
+    CHECK(firstAddress.port != 0 && secondAddress.port != 0 && !(firstAddress == secondAddress));
+    CHECK(PlatformOpenSocket(firstAddress.port, REACH_THIS_COMPUTER) == 0);
+    CHECK(PlatformReceivePacket(second, from, received, sizeof(received)) == -1);
+    CHECK(PlatformWaitForPacket(second, 0) == 0);
+
+    for (int i = 0; i < PLATFORM_PACKET_SIZE; i++)
+        data[i] = (char)(i * 7);
+    CHECK(PlatformSendPacket(first, secondAddress, data, PLATFORM_PACKET_SIZE));
+    CHECK(!PlatformSendPacket(first, secondAddress, data, PLATFORM_PACKET_SIZE + 1));
+    CHECK(PlatformSendPacket(first, secondAddress, data, 0));
+    CHECK(PlatformWaitForPacket(second, 10000));
+    CHECK(PlatformReceivePacket(second, from, received, sizeof(received)) == PLATFORM_PACKET_SIZE);
+    CHECK(memcmp(data, received, PLATFORM_PACKET_SIZE) == 0 && from == firstAddress);
+    CHECK(PlatformWaitForPacket(second, 10000));
+    CHECK(PlatformReceivePacket(second, from, received, sizeof(received)) == 0);
+
+    // One that does not fit is lost, the next one comes.
+    CHECK(PlatformSendPacket(second, firstAddress, data, 9) && PlatformSendPacket(second, firstAddress, data, 8));
+    CHECK(PlatformWaitForPacket(first, 10000));
+    int size;
+    for (int i = 0; (size = PlatformReceivePacket(first, from, received, 8)) == -1 && i < 10; i++)
+        PlatformWaitForPacket(first, 1000);
+    CHECK(size == 8 && from == secondAddress);
+
+    // Nobody there: that must not stop the socket. Windows reports it with the next packet that is received.
+    PlatformCloseSocket(second);
+    for (int i = 0; i < 3; i++)
+        PlatformSendPacket(first, secondAddress, data, 4);
+    CHECK(PlatformSendPacket(first, firstAddress, data, 5));
+    for (int i = 0; (size = PlatformReceivePacket(first, from, received, sizeof(received))) == -1 && i < 10; i++)
+        PlatformWaitForPacket(first, 1000);
+    CHECK(size == 5 && from == firstAddress);
+    PlatformCloseSocket(first);
+    PlatformCloseSocket(0);
+
+    sPlatformAddress address = { 0, 0 };
+    CHECK(PlatformFindAddress("192.168.1.20", 2300, address) && address.host == 0xc0a80114 && address.port == 2300);
+    CHECK(PlatformFindAddress("10.0.0.255:65535", 2300, address) && address.host == 0x0a0000ff && address.port == 65535);
+    CHECK(PlatformFindAddress("localhost", 1, address) && address.host == here);
+    CHECK(!PlatformFindAddress("", 1, address) && !PlatformFindAddress(":80", 1, address));
+    CHECK(!PlatformFindAddress("10.0.0.1:", 1, address) && !PlatformFindAddress("10.0.0.1:0", 1, address));
+    CHECK(!PlatformFindAddress("10.0.0.1:65536", 1, address) && !PlatformFindAddress("10.0.0.1:8x", 1, address));
+
+    unsigned int hosts[8];
+    const int count = PlatformBroadcastHosts(hosts, 8);
+    CHECK(count >= 0 && count <= 8 && PlatformBroadcastHosts(hosts, 0) == 0);
+    for (int i = 0; i < count; i++)
+        CHECK((hosts[i] & 1) != 0 && hosts[i] >> 24 != 127);
+    printf("%d local networks\n", count);
 }
 
 static std::atomic<int> calls;
@@ -571,6 +636,7 @@ int main()
     TestIni();
     TestThreads();
     TestTime();
+    TestNetwork();
     TestMaths(true);
 #if defined(_MSC_VER) && defined(_M_IX86)
     // Once more as the game calculates there: the FPU, which the C library still uses for some functions, rounds to 24 bits.

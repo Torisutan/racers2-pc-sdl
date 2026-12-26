@@ -86,6 +86,7 @@ from them. DirectInput is gone.
   after a pause and after switching to another window, `/highqualitysound`
 - Full screen with OpenGL on a real screen: `racers2 /renderer opengl`, Alt+Tab and back, other sizes in the graphics menu
 - Whether the game data may be copied to the Raspberry Pi, for a whole race on aarch64 with its graphics chip
+- Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
 - Watching the movies in the 32-bit Windows build: those of the worlds in story mode, and any of them in full screen
 
 ## Sound and video (step 7)
@@ -246,3 +247,41 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   does not exist for all the systems of step 13.
 - As in retail only the inputs are sent, so every build has to calculate the same bit for bit. Players on different systems can then
   race each other; the state hash finds a game that has drifted apart.
+- Crossplay is a requirement: every system of this port can race every other one, the Wii and the PSP of step 13 included. For that:
+  - One protocol for all, described in `docs/NETWORK.md`: every field with a fixed size and byte order, no structure as it is in memory.
+  - Only `src/platform/` knows the network functions of a system. One without BSD sockets gets its own file for `PlatformNetwork.h`,
+    with nothing changed above it. So the header asks for no more than UDP over IPv4, and what a system may lack (names, the list of
+    networks) is allowed to find nothing.
+  - No threads needed, and little memory: fixed limits instead of buffers that grow.
+  - Joining compares the version of the protocol and a checksum of the race data, and says what differs instead of drifting apart later.
+  - Steam or another service is only one more way for the same packets. A game opened through it must not shut out the other systems
+    without saying so.
+
+Steps, each small enough for one branch:
+
+- [x] Packets: `include/PlatformNetwork.h` with the sockets of the system (Winsock or POSIX), tested by `platformtest` between two sockets
+  of the same computer. It also knows the broadcast address of every local network, for finding games
+- [ ] Connections on top of the packets: messages that must arrive and in order, messages that may get lost, large ones in pieces (the car
+  alone has 764 bytes, a packet holds 1200), and noticing that the other side is gone. Independent of the game, with a test that loses,
+  doubles and swaps packets, from a fixed seed
+- [ ] The protocol in `docs/NETWORK.md`, and messages in a fixed byte order. The game sends its structures as they are in memory; between a
+  PC and a big-endian system (Wii) that fails. Tested against fixed bytes, so that every system proves it writes and reads the same
+- [ ] Joining compares the version of the protocol and the race data, with a message that says what differs
+- [ ] `cNetworkManager` with these connections in place of DirectPlay, on every system: opening, finding and joining a game, the player list
+  with its game IDs, a player who leaves. `NoNetwork.cpp` and the DirectPlay code go
+- [ ] The receiver for the game's messages, which retail does not have (docs/BUGS.md, last entry): names, cars, figures and chat of the
+  others, lobby, start of the race, sync pulse, finish. To be designed from the senders and the states in `NetworkControl.cpp`; goes into
+  docs/DIVERGENCES.md. Afterwards the state goes back to the lobby
+  Division and names from the symbol list of the PS2 version (`LR2.MAP`, which has the names but no code of them):
+  `MessageHandlerPassthrough` → `cNetworkControl::MessageHandler(void *, int, int)`, which passes on to `ReceiveName(int, sPacket_NameData *)`,
+  `ReceiveCarData(int, sPacket_CarData *)`, `ReceiveMinifigData(int, sPacket_MinifigData *)`, `ReceiveRaceInformation(sPacket_RaceStarting *)`,
+  `cChatHandler::AddNewLine(sPacket_ChatMessage *, int)`, `SendRaceInfo(int)`, `StartTheRace()` and `SendPingResponse()`. The senders' own
+  structures (`sBroadcastNameMsg`, `sBroadcastCarMsg`, `sBroadcastMinifigMsg`, `sStartRaceMessage`) are the same packets and take these names
+- [ ] The menu: "2 Player" opens page 3 (Splitscreen / Network), the check for two controllers moves to "Splitscreen", and "Network" is
+  enabled once the network has started. Not before a race works
+- [ ] A race between two copies of the game on one computer, without a window in front: both state hashes have to be the same. Then
+  crossplay: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the last one needs the game data on the Raspberry Pi)
+- [ ] A race while packets get lost and come late, and one in which a player disappears
+- [ ] Joining by address: a switch on the command line first, then the menu
+- [ ] Internet without setting up the router: compare the ways (small server that introduces the players, relay) and write down what each costs
+- [ ] Steam: see "Waiting for the user"
