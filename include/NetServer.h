@@ -9,6 +9,9 @@
 //
 // Anybody can send packets here, also with the address of somebody else. So the server remembers nothing and tells nobody anything before the sender
 // has shown that it gets what is sent to its address, and no answer is larger than the question.
+//
+// Some routers do not let the two through to each other. Then the guest asks for a relay, and the server passes on what they send. It cannot read
+// that; it only knows between whom it goes.
 
 #include "NetServerPackets.h"
 
@@ -23,13 +26,17 @@ struct cNetServer {
     static const int MOST_HOSTS = 1024;
     static const int MOST_HOSTS_AT_ONE_PLACE = 16;              // behind one IPv4 address or in one IPv6 network
     static const unsigned int REMEMBERED = 60000;               // milliseconds; a host signs in again every 20 seconds
+    static const int MOST_RELAYS = 256;
+    static const int MOST_RELAYS_AT_ONE_PLACE = 16;             // for the guests there
+    static const unsigned int RELAY_REMEMBERED = 30000;         // after the last packet of the guest
 
-    // `secret`: NET_KEY_SIZE random bytes.
-    cNetServer(cNetServerUser &user, const unsigned char *secret, unsigned int now);
+    // `secret`: NET_KEY_SIZE random bytes. `relaySpeed`: bytes per millisecond that all relays together may pass on; 0 = none.
+    cNetServer(cNetServerUser &user, const unsigned char *secret, unsigned int relaySpeed, unsigned int now);
     // Each round: TakePacket for every packet that has come, then Update.
     void TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
     int  GetHostCount() const;
+    int  GetRelayCount() const;
 
 private:
     struct sPlace {                             // of a host, over IPv4 or over IPv6
@@ -48,11 +55,28 @@ private:
         unsigned int     askedAt;
         unsigned int     used;
     };
+    struct sBudget {                            // of bytes
+        unsigned int     left;
+        unsigned int     filledAt;
+    };
+    struct sRelay {
+        bool             isUsed;
+        unsigned int     number;
+        sPlatformAddress host, guest;
+        unsigned int     usedAt;
+        sBudget          budget;
+    };
     static const int SENDERS = 4096;
 
     void TakeSignIn(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
     void TakeProof(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
+    bool HasCookie(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *cookie);
+    sHost *FindHost(const unsigned char *code);
     void TakeAsk(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
+    void TakeAskRelay(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
+    sRelay *OpenRelay(const sPlatformAddress &host, const sPlatformAddress &guest, const sNetHeader &header, unsigned int now);
+    void TakeRelayed(const sPlatformAddress &from, unsigned int number, const unsigned char *packet, int size, unsigned int now);
+    static bool Spend(sBudget &budget, unsigned int speed, unsigned int size, unsigned int now);
     eNetAnswer Remember(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *key, unsigned int now);
     bool IsTooMuch(const sPlatformAddress &from, unsigned int now);
     void MakeCheck(unsigned char *check, cNetHandshake &handshake) const;
@@ -67,6 +91,10 @@ private:
     unsigned int    m_periodAt;
     sHost           m_hosts[MOST_HOSTS];
     sSender         m_senders[SENDERS];
+    sRelay          m_relays[MOST_RELAYS];
+    unsigned int    m_relaysOpened;             // so that each one has another number
+    unsigned int    m_relaySpeed;
+    sBudget         m_relayBudget;
 };
 
 #endif // LR2_NETSERVER_H

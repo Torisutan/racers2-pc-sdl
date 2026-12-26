@@ -1,7 +1,7 @@
 # The network protocol of the port
 
 Retail used DirectPlay, and its network game was never finished (docs/BUGS.md), so there is nothing to be compatible with. This is the port's
-own protocol, the same on every system: UDP over IPv4 or IPv6, at most 1200 bytes per packet, no structure as it is in memory. Whoever changes it
+own protocol, the same on every system: UDP over IPv4 or IPv6, at most 1192 bytes per packet (1200 through the relay), no structure as it is in memory. Whoever changes it
 raises `NET_PROTOCOL` in `include/NetConnection.h`.
 
 All numbers are unsigned with the highest byte first. Byte positions count from the start of the packet.
@@ -11,8 +11,8 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 | Byte | Content |
 |---|---|
 | 0, 1 | `L`, `R` |
-| 2 | version of the protocol, at present 4 |
-| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello |
+| 2 | version of the protocol, at present 5 |
+| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello, 16 to 18 the relay |
 | 4–7 | number of the connection, or of the search |
 
 The one who joins chooses the number at random. It tells an old connection from a new one of the same player, and packets of strangers from
@@ -137,6 +137,9 @@ key `LR2 host` and the public key of the host as content.
 | 12 cookie | server, guest | 16 bytes, if the cookie was not the right one: the guest asks again with this one |
 | 13 found | server, guest | 1 byte answer (0 yes, 1 unknown, 2 only over the other one of IPv4 and IPv6), public key of the host, its address; what is not known is 0 |
 | 14 guest | server, host | the address of a guest who has just asked. The number is that of the last sign in |
+| 16 ask for a relay | guest, server | as kind 11 |
+| 17 relay | server, guest | 1 byte answer (0 yes, 1 unknown, 3 no room or no relays here), 4 bytes: number of the relay |
+| 18 relayed | both, server, both | a whole packet between guest and host with its own header. The number of the outer header is that of the relay |
 
 - A host signs in again every 20 seconds, over IPv4 and over IPv6 for itself. After 60 seconds without that the server forgets it.
 - Anybody can write a wrong sender on a packet. So the server keeps nothing and tells nobody anything until the sender has shown, with the proof or the cookie, that it
@@ -144,8 +147,15 @@ key `LR2 host` and the public key of the host as content.
 - From one IPv4 address or one IPv6 network (64 bits) come at most 16 hosts and 10 questions a second, 40 at once. There is room for 1024 hosts.
 - When the host hears of a guest (kind 14), it sends 10 packets of kind 15 (hello, only the header, number 0) there, one every 200 ms. They open the host's own router
   and may get lost. If one arrives from another port than the server has named, the guest searches there as well.
-- The guest searches (kind 2) at the address once a second and asks the server again every 3 seconds until it has joined. From then on the server is not needed. All of
+- The guest searches (kind 2) at the address once a second and asks the server again every 3 seconds until it has joined. From then on the server is not needed, except for the relay. All of
   that and the game itself goes through the same socket, because the routers let in only what comes back to the same port.
+- The relay: if the game has not been found 4 seconds after the server has named the host, or if one has only IPv4 and the other one only IPv6, the guest asks for a relay.
+  For its session that is one more address where it searches. The way that answers first is used and stays. A host has nothing to do for it: it answers
+  a packet of kind 18 with one, to the server.
+- The server passes a relayed packet on as it came, from the guest to the host or the other way round, and ignores those of anybody else. It cannot read
+  them, because the connection inside is encrypted between the two. If the host signs in from another address or port, its relays go there. A relay ends 30 seconds after the guest's last packet.
+- Limits of the relay: 100 kilobytes per second for each guest, 1000 for all together (the second argument of the program, 0 = no relays), 16 guests from one address or
+  network, 256 altogether. What is too much gets lost. Measured: each guest needs 11 kilobytes per second in a race of two and 18 in one of eight, both directions together.
 - The guest has to compare the key with the code. The host sends to a guest's address only if number and sender of the packet are right.
 
 ## The messages of the game

@@ -7,11 +7,16 @@ static const unsigned int SIGN_IN_AGAIN = 20000;        // before it forgets the
 static const unsigned int UNKNOWN_AGAIN = 3000;         // the friend may not have opened the game yet
 static const unsigned int FOUND_AGAIN = 3000;           // until the guest has joined; the host says hello once more each time, as some may have got lost
 static const unsigned int SERVER_SILENT = 60000;        // by then it has forgotten the host
+static const unsigned int RELAY_AFTER = 4000;           // so long the guest tries to get there without one
 static const int          HELLOS = 10;
+
+// The addresses of relayed players: 100::/64, which no computer has (RFC 6666), with the number of the relay; the port tells the server.
+static const unsigned int RELAYED = 0x01000000;
 static const unsigned int HELLO_AGAIN = 200;
 
 cNetIntroduction::cNetIntroduction(cNetIntroductionUser &user)
-    : m_user(user), m_kind(NOTHING), m_secretKey(), m_hostKey(), m_code(), m_lines(), m_guests(), m_nextGuest(0) {}
+    : m_user(user), m_kind(NOTHING), m_secretKey(), m_hostKey(), m_code(), m_lines(), m_servers(), m_hasServer(), m_isReached(false),
+      m_guests(), m_nextGuest(0) {}
 
 void cNetIntroduction::Stop()
 {
@@ -27,6 +32,8 @@ void cNetIntroduction::Start(eKind kind, const sPlatformAddress *servers, int co
 {
     Stop();
     m_kind = kind;
+    m_isReached = false;
+    m_hasServer[0] = m_hasServer[1] = false;
     for (int i = 0; i < count; i++) {
         sLine &line = m_lines[IsNetIPv4(servers[i]) ? 0 : 1];
         if (line.isUsed)
@@ -35,6 +42,8 @@ void cNetIntroduction::Start(eKind kind, const sPlatformAddress *servers, int co
         m_user.GetRandomBytes(number, sizeof(number));
         line.isUsed = true;
         line.server = servers[i];
+        m_servers[&line - m_lines] = servers[i];
+        m_hasServer[&line - m_lines] = true;
         line.number = ReadNet32(number);
         line.state = NET_INTRODUCTION_WAITING;
     }
@@ -78,7 +87,19 @@ void cNetIntroduction::Ask(sLine &line, unsigned int now)
         memcpy(packet + NET_PACKET_HEADER, m_code, sizeof(m_code));
         memcpy(packet + NET_PACKET_HEADER + NET_CODE_SIZE, line.cookie, sizeof(line.cookie));
         m_user.SendPacket(line.server, packet, NET_ASK_SIZE);
+        if (line.isRelayNeeded && !m_isReached)
+            AskRelay(line);
     }
+}
+
+void cNetIntroduction::AskRelay(const sLine &line)
+{
+    unsigned char packet[NET_ASK_SIZE] = {};
+    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_ASK_RELAY, line.number };
+    WriteNetHeader(packet, header);
+    memcpy(packet + NET_PACKET_HEADER, m_code, sizeof(m_code));
+    memcpy(packet + NET_PACKET_HEADER + NET_CODE_SIZE, line.cookie, sizeof(line.cookie));
+    m_user.SendPacket(line.server, packet, sizeof(packet));
 }
 
 void cNetIntroduction::Prove(const sLine &line, const unsigned char *check)
@@ -93,25 +114,38 @@ void cNetIntroduction::Prove(const sLine &line, const unsigned char *check)
         m_user.SendPacket(line.server, packet, sizeof(packet));
 }
 
-void cNetIntroduction::TakeFound(sLine &line, const unsigned char *packet)
+void cNetIntroduction::TakeFound(sLine &line, const unsigned char *packet, unsigned int now)
 {
     const unsigned char answer = packet[NET_PACKET_HEADER], *key = packet + NET_PACKET_HEADER + 1;
     if (answer != NET_ANSWER_YES) {
         line.isFound = false;
         line.wait = UNKNOWN_AGAIN;
         line.state = answer == NET_ANSWER_OTHER_NETWORK ? NET_INTRODUCTION_OTHER_NETWORK : NET_INTRODUCTION_UNKNOWN;
-        return;
+        if (answer != NET_ANSWER_OTHER_NETWORK) {
+            line.isHostKnown = line.isRelayNeeded = line.hasRelay = false;
+            return;
+        }
     }
     unsigned char code[NET_CODE_SIZE];
     NetCode(code, key);
     if (memcmp(code, m_code, sizeof(code)) != 0)
         return;         // whoever answers here, it is not the host that was asked for
     memcpy(m_hostKey, key, sizeof(m_hostKey));
+    if (answer != NET_ANSWER_YES) {
+        line.isHostKnown = true;
+        if (!line.isRelayNeeded && !m_isReached)
+            AskRelay(line);         // there is nothing else to try
+        line.isRelayNeeded = true;
+        return;
+    }
     const sPlatformAddress host = ReadNetAddress(key + NET_KEY_SIZE);
     if (!line.isFound || !(line.host == host))
         line.otherPort = 0;
     line.host = host;
     line.isFound = true;
+    if (!line.isHostKnown)
+        line.knownAt = now;
+    line.isHostKnown = true;
     line.wait = FOUND_AGAIN;
     line.state = NET_INTRODUCTION_DONE;
 }
@@ -119,7 +153,7 @@ void cNetIntroduction::TakeFound(sLine &line, const unsigned char *packet)
 bool cNetIntroduction::TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now)
 {
     sNetHeader header;
-    if (!ReadNetHeader(packet, size, header) || header.kind < NET_PACKET_SIGN_IN || header.kind > NET_PACKET_HELLO)
+    if (!ReadNetHeader(packet, size, header) || header.kind < NET_PACKET_SIGN_IN || header.kind > NET_PACKET_RELAYED)
         return false;
     if (header.kind == NET_PACKET_HELLO) {
         // Some routers use another port than the one the server has seen. It is worth a try; the session finds out whether it is the host.
@@ -150,8 +184,11 @@ bool cNetIntroduction::TakePacket(const sPlatformAddress &from, const unsigned c
             memcpy(line.cookie, packet + NET_PACKET_HEADER, sizeof(line.cookie));
             Ask(line, now);
         } else if (header.kind == NET_PACKET_FOUND && size == NET_FOUND_SIZE) {
-            TakeFound(line, packet);
+            TakeFound(line, packet, now);
             line.answeredAt = now;
+        } else if (header.kind == NET_PACKET_RELAY && size == NET_RELAY_SIZE) {
+            line.hasRelay = packet[NET_PACKET_HEADER] == NET_ANSWER_YES;
+            line.relay = ReadNet32(packet + NET_PACKET_HEADER + 1);
         }
         break;
     }
@@ -190,6 +227,10 @@ void cNetIntroduction::Update(unsigned int now)
             continue;
         if (line.state != NET_INTRODUCTION_WAITING && now - line.answeredAt > SERVER_SILENT)
             line.state = NET_INTRODUCTION_WAITING;
+        if (m_kind == ASKING && line.isHostKnown && !line.isRelayNeeded && !m_isReached && now - line.knownAt >= RELAY_AFTER) {
+            line.isRelayNeeded = true;
+            line.wait = 0;
+        }
         if (now - line.askedAt >= line.wait)
             Ask(line, now);
     }
@@ -197,6 +238,34 @@ void cNetIntroduction::Update(unsigned int now)
         if (guest.hellos > 0 && now - guest.saidAt >= HELLO_AGAIN)
             SayHello(guest, now);
     }
+}
+
+bool cNetIntroduction::IsRelayed(const sPlatformAddress &address) { return address.host[0] == RELAYED && address.host[1] == 0 && address.host[2] == 0; }
+
+const unsigned char *cNetIntroduction::TakeRelayed(sPlatformAddress &from, const unsigned char *packet, int &size) const
+{
+    sNetHeader header;
+    if (!ReadNetHeader(packet, size, header) || header.kind != NET_PACKET_RELAYED)
+        return 0;
+    for (int i = 0; i < 2; i++) {
+        if (!m_hasServer[i] || !(m_servers[i] == from))
+            continue;
+        from = { { RELAYED, 0, 0, header.connection }, 0, (unsigned short)(i + 1) };
+        size -= NET_PACKET_HEADER;
+        return packet + NET_PACKET_HEADER;
+    }
+    return 0;
+}
+
+void cNetIntroduction::SendRelayed(const sPlatformAddress &to, const unsigned char *packet, int size)
+{
+    if (size < 0 || size > NET_PACKET_SIZE || to.port < 1 || to.port > 2 || !m_hasServer[to.port - 1])
+        return;
+    unsigned char relayed[NET_PACKET_HEADER + NET_PACKET_SIZE];
+    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_RELAYED, to.host[3] };
+    WriteNetHeader(relayed, header);
+    memcpy(relayed + NET_PACKET_HEADER, packet, (size_t)size);
+    m_user.SendPacket(m_servers[to.port - 1], relayed, NET_PACKET_HEADER + size);
 }
 
 // The better one of the two lines counts.
@@ -216,6 +285,8 @@ int cNetIntroduction::GetAddresses(sPlatformAddress *addresses) const
 {
     int count = 0;
     for (const sLine &line : m_lines) {
+        if (m_kind == ASKING && line.hasRelay)
+            addresses[count++] = { { RELAYED, 0, 0, line.relay }, 0, (unsigned short)(&line - m_lines + 1) };
         if (m_kind != ASKING || !line.isFound)
             continue;
         addresses[count++] = line.host;

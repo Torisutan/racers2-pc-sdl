@@ -1,5 +1,6 @@
 // The server that introduces players over the internet to each other (include/NetServer.h, docs/INTERNET.md). It needs no files of the game.
-//   racers2-server [port]
+//   racers2-server [port [relay]]
+// `relay`: kilobytes per second that it may pass on for players who cannot reach each other; 0 = none.
 #include <chrono>
 #include <memory>
 #include <stdio.h>
@@ -20,12 +21,19 @@ struct cSender final : cNetServerUser {
     void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override { PlatformSendPacket(socket, to, packet, size); }
 };
 
-int main(int argc, char **argv)
+static bool ReadNumber(const char *text, long least, long most, long &number)
 {
     char *end = 0;
-    const long port = argc > 1 ? strtol(argv[1], &end, 10) : NET_SERVER_PORT;
-    if (argc > 2 || port < 1 || port > 65535 || (end && *end != 0)) {
-        fprintf(stderr, "racers2-server [port], without it %d\n", NET_SERVER_PORT);
+    number = strtol(text, &end, 10);
+    return end != text && *end == 0 && number >= least && number <= most;
+}
+
+int main(int argc, char **argv)
+{
+    long port = NET_SERVER_PORT, relay = 1000;
+    if (argc > 3 || (argc > 1 && !ReadNumber(argv[1], 1, 65535, port)) || (argc > 2 && !ReadNumber(argv[2], 0, 1000000, relay))) {
+        fprintf(stderr, "racers2-server [port [relay]]\nport: %d if it is left out\nrelay: kilobytes per second passed on for players who cannot reach each other, 0 = none, 1000 if it is left out\n",
+                NET_SERVER_PORT);
         return 2;
     }
     cPlatformSocket *socket = PlatformOpenSocket((unsigned short)port, REACH_NETWORK);
@@ -36,11 +44,11 @@ int main(int argc, char **argv)
     unsigned char secret[NET_KEY_SIZE];
     PlatformRandomBytes(secret, sizeof(secret));
     cSender sender(socket);
-    const std::unique_ptr<cNetServer> server(new cNetServer(sender, secret, Milliseconds()));
+    const std::unique_ptr<cNetServer> server(new cNetServer(sender, secret, (unsigned int)relay, Milliseconds()));
     printf("Listening on port %ld\n", port);
     fflush(stdout);
     // It says how many games there are, but writes nobody's address down.
-    for (int told = 0;;) {
+    for (int told = 0, toldRelays = 0;;) {
         PlatformWaitForPacket(socket, 1000);
         sPlatformAddress from;
         unsigned char packet[PLATFORM_PACKET_SIZE];
@@ -48,11 +56,12 @@ int main(int argc, char **argv)
         for (int i = 0; i < 1000 && (size = PlatformReceivePacket(socket, from, packet, sizeof(packet))) >= 0; i++)
             server->TakePacket(from, packet, size, Milliseconds());
         server->Update(Milliseconds());
-        const int count = server->GetHostCount();
-        if (count != told) {
-            printf("Hosts: %d\n", count);
+        const int count = server->GetHostCount(), relays = server->GetRelayCount();
+        if (count != told || relays != toldRelays) {
+            printf("Hosts: %d, relayed guests: %d\n", count, relays);
             fflush(stdout);
         }
         told = count;
+        toldRelays = relays;
     }
 }

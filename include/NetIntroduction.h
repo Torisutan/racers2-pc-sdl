@@ -5,7 +5,9 @@
 // it has to use the same socket as the session: the routers let in only what comes back to the port that something was sent from.
 //
 // The host signs in and stays signed in. When it hears of a guest it sends a few packets there, which open its own router; they do not have to arrive. The
-// guest asks for a code until it knows the address, and then searches for the game there as it does everywhere (cNetSession).
+// guest asks for a code until it knows the address, and then searches for the game there as it does everywhere (cNetSession). If the game does not
+// answer there for some seconds, the guest asks for a relay as well. For the session that is one more address, which exists only here: what it sends
+// there has to go through SendRelayed, and what comes from there through TakeRelayed.
 
 #include "NetServerPackets.h"
 
@@ -26,7 +28,7 @@ enum eNetIntroduction {
 };
 
 struct cNetIntroduction {
-    static const int MOST_ADDRESSES = 4;        // of the host, for the guest
+    static const int MOST_ADDRESSES = 6;        // of the host, for the guest
 
     explicit cNetIntroduction(cNetIntroductionUser &user);
 
@@ -37,6 +39,12 @@ struct cNetIntroduction {
     // Each round: TakePacket for every packet that has come, then Update. True: it was one of these and for nobody else.
     bool TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
+
+    // A packet through the relay: what is in it, with its size and the address for the session. 0 = it is not one.
+    const unsigned char *TakeRelayed(sPlatformAddress &from, const unsigned char *packet, int &size) const;
+    static bool IsRelayed(const sPlatformAddress &address);
+    void SendRelayed(const sPlatformAddress &to, const unsigned char *packet, int size);        // also after Stop, for the game that was joined
+    void SetReached() { m_isReached = true; }                   // the guest has found the game, so it needs no (other) way
 
     eNetIntroduction GetState() const;
     bool IsAsking() const { return m_kind == ASKING; }
@@ -57,6 +65,11 @@ private:
         bool             isFound;
         sPlatformAddress host;                  // for the guest: what the server says
         unsigned short   otherPort;             // and the port from which the host really sends, if it is another one; or 0
+        bool             isRelayNeeded;
+        unsigned int     knownAt;               // since when the server knows the host
+        bool             isHostKnown;
+        bool             hasRelay;
+        unsigned int     relay;                 // its number
     };
     struct sGuest {
         sPlatformAddress address;
@@ -67,8 +80,9 @@ private:
 
     void Start(eKind kind, const sPlatformAddress *servers, int count);
     void Ask(sLine &line, unsigned int now);
+    void AskRelay(const sLine &line);
     void Prove(const sLine &line, const unsigned char *check);
-    void TakeFound(sLine &line, const unsigned char *packet);
+    void TakeFound(sLine &line, const unsigned char *packet, unsigned int now);
     void AddGuest(const sPlatformAddress &address, unsigned int now);
     void SayHello(sGuest &guest, unsigned int now);
 
@@ -78,6 +92,9 @@ private:
     unsigned char m_hostKey[NET_KEY_SIZE];      // the public one
     unsigned char m_code[NET_CODE_SIZE];
     sLine         m_lines[2];
+    sPlatformAddress m_servers[2];              // of the lines; stay after Stop
+    bool          m_hasServer[2];
+    bool          m_isReached;
     sGuest        m_guests[MOST_GUESTS];
     int           m_nextGuest;
 };

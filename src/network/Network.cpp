@@ -146,7 +146,10 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
             const int size = PlatformReceivePacket(m_socket, from, packet, sizeof(packet));
             if (size < 0)
                 break;
-            if (!introduction.TakePacket(from, packet, size, PlatformMilliseconds()))
+            int innerSize = size;
+            if (const unsigned char *const inner = introduction.TakeRelayed(from, packet, innerSize))
+                session.TakePacket(from, inner, innerSize, PlatformMilliseconds());
+            else if (!introduction.TakePacket(from, packet, size, PlatformMilliseconds()))
                 session.TakePacket(from, packet, size, PlatformMilliseconds());
         }
     }
@@ -170,6 +173,10 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
             session.Send(next.player, next.message.data(), (int)next.message.size(), NET_SURELY);     // 0: that player has gone
         }
         session.Update(PlatformMilliseconds());
+        for (int i = 0; i < session.GetGameCount(); i++) {
+            if (m_hasCode && IsWanted(session.GetGame(i)))
+                introduction.SetReached();
+        }
         introduction.Update(PlatformMilliseconds());
         TellIntroduction();
     }
@@ -195,7 +202,9 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
 private:
     void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override
     {
-        if (m_socket != 0)
+        if (cNetIntroduction::IsRelayed(to))
+            introduction.SendRelayed(to, packet, size);
+        else if (m_socket != 0)
             PlatformSendPacket(m_socket, to, packet, size);     // one that cannot be sent counts as lost
     }
 
@@ -237,7 +246,7 @@ private:
         const char *const text = state == NET_INTRODUCTION_WAITING ? "no answer from the server"
                                : state == NET_INTRODUCTION_DONE ? (introduction.IsAsking() ? "the server knows the game" : "signed in at the server")
                                : state == NET_INTRODUCTION_UNKNOWN ? "the server knows no game with this code"
-                               : state == NET_INTRODUCTION_OTHER_NETWORK ? "one of the two has only IPv4 and the other one only IPv6"
+                               : state == NET_INTRODUCTION_OTHER_NETWORK ? "one of the two has only IPv4 and the other one only IPv6, so it has to go through the server"
                                : state == NET_INTRODUCTION_FULL ? "the server takes no more games" : nullptr;
         if (text != nullptr)
             MyPrintf("Network: %s\n", text);
