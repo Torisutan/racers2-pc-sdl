@@ -56,7 +56,6 @@ struct cNoRenderer : cBasicRenderer {
     void RenderPolygon(cPolygon &) override {}
     void SetupParticleRendering(int, eTransparencyType, float, float) override {}
     void RenderParticle(cParticle &) override {}
-    void RenderParticleSetup(cParticle &) override {}
     void RenderShadowVolume(int) override {}
     void RenderShadow() override {}
     int  GetNumScreenResolutions() override { return 1; }

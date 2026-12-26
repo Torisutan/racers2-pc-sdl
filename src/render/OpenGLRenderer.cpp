@@ -1,5 +1,5 @@
 // OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"). Port only. So far it shows the movies, overlays (text,
-// menus, loading screens), single polygons, models and the terrain (docs/ROADMAP.md, step 8).
+// menus, loading screens), single polygons, models, the terrain and particles (docs/ROADMAP.md, step 8).
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.
@@ -11,6 +11,7 @@
 #include "NoRenderer.h"
 #include "Overlay.h"
 #include "OpenGL.h"
+#include "Particles.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "RenderGroup.h"
@@ -246,7 +247,7 @@ struct cOpenGLRenderer : cNoRenderer {
     cOpenGLRenderer()
         : m_frame(0), m_frameColour(0), m_frameDepth(0), m_noVertices(0), m_movieProgram(0), m_movieTexture(0), m_movieWidth(0),
           m_movieHeight(0), m_moviePixels(0), m_background(0, 0, 0, 255), m_checking(0), m_copyFrame(0), m_white(0), m_samplers(),
-          m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_pixelShift(0.0f),
+          m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_particles(), m_numParticleVertices(0), m_pixelShift(0.0f),
           m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_modelTransform(-1),
           m_modelToCamera(-1), m_modelTurnNormal(-1), m_modelMaterial(-1), m_modelLights(-1), m_modelNumLights(-1), m_modelLeastAlpha(-1),
           m_modelSecondFrom(-1), m_modelSecondTransform(-1), m_modelIsCube(-1), m_modelCombine(-1), m_modelMaterialAlpha(-1), m_modelLayer(-1), m_whiteCube(0),
@@ -283,6 +284,8 @@ struct cOpenGLRenderer : cNoRenderer {
     void SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier) override;
     void ProcessAndRenderGeometry(cRenderGroup &group) override;
     void RenderTerrain(cTerrain2 *terrain) override;
+    void SetupParticleRendering(int texture, eTransparencyType mode, float width, float size) override;
+    void RenderParticle(cParticle &particle) override;
     void SetMaterialColourOverride(cRGBA colour) override;
     void RemoveMaterialColourOverride() override { m_colourOverrideOn = 0; }
 
@@ -317,6 +320,8 @@ private:
     void SendLights();
     void ApplyMaterial(cMaterial &material, int vertexGlow, int vertexDiffuse);
     void SendMatrices();
+    void DrawParticles();
+    sMatrix4 FromPixels() const;
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void BindModel(cRenderGroup &group, int coordinates);
     void DrawModel(cRenderGroup &group);
@@ -336,6 +341,8 @@ private:
     GLuint m_flatProgram;
     GLint  m_flatTransform, m_flatLeastAlpha;
     GLuint m_flatVertices, m_flatBuffer;
+    sFlatVertex m_particles[512 * 6];                   // with the same texture and transparency
+    int    m_numParticleVertices;
     float  m_pixelShift;                                // "/halfpixel"
     int    m_transparencyOverride;                      // -1 = none
     eRenderPipeline m_pipeline;
@@ -762,8 +769,13 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
         SetCulling(0);
         m_lighting = 0;
         SetNoWorldMatrix();
+        CalculateMatrices();
         break;
     case RENDER_PIPELINE_END_PARTICLES:
+        DrawParticles();
+        SetCulling(1);
+        m_lighting = 1;
+        break;
     case RENDER_PIPELINE_END_POLYGONS:
         SetCulling(1);
         m_lighting = 1;
@@ -829,13 +841,55 @@ void cOpenGLRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMa
     gl.DrawArrays(GL_TRIANGLE_STRIP, 0, count);
 }
 
-void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
+// From the pixels of the game's picture to clip space.
+sMatrix4 cOpenGLRenderer::FromPixels() const
 {
     const cRect &area = m_viewports[m_currentViewport].area;
     const float width = (float)area.w, height = (float)area.h;
+    return { { { 2.0f / width, 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f / height, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
+               { -1.0f - (float)area.x * 2.0f / width, 1.0f + (float)area.y * 2.0f / height, 0.0f, 1.0f } } };
+}
+
+// ---- particles
+
+void cOpenGLRenderer::SetupParticleRendering(int texture, eTransparencyType mode, float, float)
+{
+    DrawParticles();
+    SetTransparency(mode);
+    BindTexture(0, texture, 0);
+}
+
+void cOpenGLRenderer::RenderParticle(cParticle &particle)
+{
+    sPoint corner[4];
+    float depth;
+    if (!GetParticleCorners(particle, corner, depth))
+        return;
+    if (m_numParticleVertices == (int)(sizeof(m_particles) / sizeof(m_particles[0])))
+        DrawParticles();
+    // The first and the last corner twice: so all particles are one strip.
+    static const int order[6] = { 0, 0, 1, 2, 3, 3 };
+    const cTextureUV *const uv = particle.m_tex.m_uv;
+    for (int i : order)
+        m_particles[m_numParticleVertices++] = { corner[i].x, corner[i].y, depth, 1.0f, particle.m_tint,
+                                                 cTextureUV(uv[i & 1].u, uv[i >> 1].v) };
+}
+
+void cOpenGLRenderer::DrawParticles()
+{
+    if (m_numParticleVertices > 0)
+        DrawFlat(m_particles, m_numParticleVertices, FromPixels());
+    m_numParticleVertices = 0;
+}
+
+// ---- overlays and polygons
+
+void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
     sPoint corner[4];
     cTextureUV uv[4];
-    if (GetOverlayCorners(props, sPoint(0.0f, 0.0f), sPoint(width, height), corner, uv) == 0)
+    if (GetOverlayCorners(props, sPoint((float)area.x, (float)area.y), sPoint((float)area.w, (float)area.h), corner, uv) == 0)
         return;
     SetTransparency(props.i44 == 7 && props.colour.a == 255 ? 0 : props.i44);
     gl.DepthMask(GL_FALSE);
@@ -843,9 +897,7 @@ void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends
     sFlatVertex vertices[4];
     for (int i = 0; i < 4; i++)
         vertices[i] = { corner[i].x, corner[i].y, 1.0f, 1.0f, props.colour, uv[i] };
-    const sMatrix4 fromPixels = { { { 2.0f / width, 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f / height, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
-                                    { -1.0f, 1.0f, 0.0f, 1.0f } } };
-    DrawFlat(vertices, 4, fromPixels);
+    DrawFlat(vertices, 4, FromPixels());
 }
 
 // A triangle or a rectangle in the world. The game has no polygons of the other kinds: with two textures (1, 3, 5, 7) or in screen space

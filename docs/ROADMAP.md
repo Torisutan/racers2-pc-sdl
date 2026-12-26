@@ -149,7 +149,9 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   renderers. The same as with DirectX in all five demo races, also at low detail. The picture is always erased, although the DirectX
   renderer leaves that to the sky: no difference was found, and it costs nothing today. The wireframe of the terrain is not there, nothing
   turns it on (`cApplication::DrawLines`)
-- [ ] Particles and the sun
+- [x] Particles (dust, smoke, rain, sparks) and the sun, which is made of overlays and was there already. `GetParticleCorners` in
+  `cBasicRenderer` puts a particle on the screen for all later renderers. The same as with DirectX in all five demo races and mirrored,
+  except for 20 to 410 pixels per picture; the sun was compared pinned to the middle of the picture
 - [ ] Shadows with the stencil buffer, drawing into textures
 - [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone. Also where point lights and
   spotlights shine, and the car builder

@@ -34,7 +34,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
 | Sky | Coarse with 2 GB of memory or more | Always sharp | no |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
-| Picture with OpenGL | - | Not finished: films, text, menus, loading screens, models, terrain and sky. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
+| Picture with OpenGL | - | Not finished: films, text, menus, loading screens, models, terrain, sky and particles. They are sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |

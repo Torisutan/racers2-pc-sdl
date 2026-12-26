@@ -7,6 +7,7 @@
 #include "ObjectAt.h"
 #include "Camera.h"            // cRect
 #include "Lighting.h"
+#include "Point.h"
 #include "PrimitiveBuffer.h"
 #include "Renderer.h"
 #include "Texture.h"
@@ -83,6 +84,7 @@ struct cMemoryPrimitiveBuffer : cPrimitiveBuffer {
     void *GetHardwareBuffer() override { return 0; }
 };
 
+struct cParticle;
 struct cTerrain2;
 struct sGridInfo;
 
@@ -189,6 +191,8 @@ struct cBasicRenderer : cRenderer {
     float GetCustomAlpha() override { return m_customAlpha; }
     void  SetCustomAlpha(float alpha) override { m_customAlpha = alpha; }
 
+    void RenderParticleSetup(cParticle &particle) override;
+
     int  InitialisePlatformSpecificGeometry(cFile *, cModel *, unsigned int, int, int, int) override { return 0; }
     void DeletePlatformSpecificGeometry(cModel *) override {}
     unsigned short *GetPlatformSpecificGeometry(int, int, int) override { return 0; }
@@ -204,6 +208,10 @@ protected:
     // Calls DrawTerrainStrip for everything that is in sight. Each layer is added to what is there: texture * weight * light.
     void DrawTerrain(cTerrain2 &terrain);
     virtual void DrawTerrainStrip(const sTerrainStrip & /*strip*/) {}
+
+    // Where a particle is on the screen, in pixels: top left, top right, bottom left, bottom right, before it is turned. depth: 0 to 1.
+    // 0 = nothing of it is seen. CalculateMatrices first, without a world matrix.
+    int GetParticleCorners(const cParticle &particle, sPoint (&corner)[4], float &depth) const;
 
     // How often a model with these kinds of texture (bits) is drawn, at most twice, and how.
     int GetTexturePasses(unsigned int mapTypes, sTexturePass (&passes)[2]) const;
@@ -225,6 +233,7 @@ protected:
     int       m_texturesMoved;
     sTerrainStrip m_strip;
     float     m_nearClip;
+    float     m_particleScale;                                               // pixels for the size 1 at the distance 1
     int       m_mirrored;
     sViewport m_viewports[MAX_VIEWPORTS];
     unsigned  m_currentViewport;
