@@ -9,6 +9,9 @@ struct sPlatformAddress {
     unsigned int   host[4];     // IPv6, ::1 = { 0, 0, 0, 1 } on every system. IPv4 as in ::ffff:127.0.0.1 = { 0, 0, 0xffff, 0x7f000001 }
     unsigned int   network;     // which of the networks of this computer, for the IPv6 addresses fe80::, which are in each of them; otherwise 0
     unsigned short port;
+    // The IPv6 address of this computer that the packet came to, as it can have several. What is sent to `host` leaves from it, because a firewall
+    // there may let in only what comes from where it sent something to. All 0: the system chooses. It is no part of the comparison.
+    unsigned int   own[4] = {};
 
     bool operator==(const sPlatformAddress &other) const
     {

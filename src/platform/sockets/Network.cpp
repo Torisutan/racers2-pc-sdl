@@ -9,6 +9,7 @@
 #define NOMINMAX
 #endif
 #include <winsock2.h>
+#include <mswsock.h>
 #include <ws2tcpip.h>
 typedef SOCKET    tSocket;
 typedef int       tLength;
@@ -43,7 +44,65 @@ static bool IsAddressMissing()
     const int error = WSAGetLastError();
     return error == WSAEADDRNOTAVAIL || error == WSAEAFNOSUPPORT;
 }
+
+// Room for the one thing beside a packet that we ask for: the address of this computer it came to, or leaves from.
+union uControl {
+    WSACMSGHDR align;
+    char       bytes[WSA_CMSG_SPACE(sizeof(in6_pktinfo))];
+};
+
+static bool ReportOwnAddress(tSocket handle)
+{
+    const DWORD on = 1;
+    return setsockopt(handle, IPPROTO_IPV6, IPV6_PKTINFO, (const char *)&on, sizeof(on)) == 0;
+}
+
+static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const in6_addr &own)
+{
+    uControl control;
+    memset(&control, 0, sizeof(control));
+    char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to
+    memcpy(packet, data, (size_t)size);
+    WSABUF part = { (ULONG)size, packet };
+    WSAMSG message = { (sockaddr *)&to, length, &part, 1, { sizeof(control.bytes), control.bytes }, 0 };
+    WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message);
+    header->cmsg_level = IPPROTO_IPV6;
+    header->cmsg_type = IPV6_PKTINFO;
+    header->cmsg_len = WSA_CMSG_LEN(sizeof(in6_pktinfo));
+    in6_pktinfo info;
+    memset(&info, 0, sizeof(info));
+    info.ipi6_addr = own;
+    memcpy(WSA_CMSG_DATA(header), &info, sizeof(info));
+    DWORD sent = 0;
+    return WSASendMsg(handle, &message, 0, &sent, 0, 0) == 0 && sent == (DWORD)size;
+}
+
+// `own` stays as it is if the system does not tell.
+static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int size, in6_addr &own)
+{
+    LPFN_WSARECVMSG receive = 0;
+    GUID name = WSAID_WSARECVMSG;
+    DWORD received = 0;
+    if (WSAIoctl(handle, SIO_GET_EXTENSION_FUNCTION_POINTER, &name, sizeof(name), &receive, sizeof(receive), &received, 0, 0) != 0)
+        return -1;
+    uControl control;
+    WSABUF part = { (ULONG)size, (char *)data };
+    WSAMSG message = { (sockaddr *)&from, sizeof(from), &part, 1, { sizeof(control.bytes), control.bytes }, 0 };
+    if (receive(handle, &message, &received, 0, 0) != 0)
+        return -1;
+    for (WSACMSGHDR *header = WSA_CMSG_FIRSTHDR(&message); header != 0; header = WSA_CMSG_NXTHDR(&message, header)) {
+        if (header->cmsg_level != IPPROTO_IPV6 || header->cmsg_type != IPV6_PKTINFO)
+            continue;
+        in6_pktinfo info;
+        memcpy(&info, WSA_CMSG_DATA(header), sizeof(info));
+        own = info.ipi6_addr;
+    }
+    return (int)received;
+}
 #else
+#ifdef __APPLE__
+#define __APPLE_USE_RFC_3542        // for IPV6_PKTINFO
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -71,6 +130,70 @@ static bool SetNoWaiting(tSocket handle)
 
 static bool IsPacketLost() { return errno == ECONNREFUSED || errno == EINTR; }
 static bool IsAddressMissing() { return errno == EADDRNOTAVAIL || errno == EAFNOSUPPORT; }
+
+// Room for the one thing beside a packet that we ask for: the address of this computer it came to, or leaves from.
+union uControl {
+    cmsghdr align;
+    char    bytes[CMSG_SPACE(sizeof(in6_pktinfo))];
+};
+
+static bool ReportOwnAddress(tSocket handle)
+{
+    const int on = 1;
+    return setsockopt(handle, IPPROTO_IPV6, IPV6_RECVPKTINFO, &on, sizeof(on)) == 0;
+}
+
+static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const in6_addr &own)
+{
+    uControl control;
+    memset(&control, 0, sizeof(control));
+    char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to
+    memcpy(packet, data, (size_t)size);
+    iovec part = { packet, (size_t)size };
+    msghdr message;
+    memset(&message, 0, sizeof(message));
+    message.msg_name = &to;
+    message.msg_namelen = length;
+    message.msg_iov = &part;
+    message.msg_iovlen = 1;
+    message.msg_control = control.bytes;
+    message.msg_controllen = sizeof(control.bytes);
+    cmsghdr *header = CMSG_FIRSTHDR(&message);
+    header->cmsg_level = IPPROTO_IPV6;
+    header->cmsg_type = IPV6_PKTINFO;
+    header->cmsg_len = CMSG_LEN(sizeof(in6_pktinfo));
+    in6_pktinfo info;
+    memset(&info, 0, sizeof(info));
+    info.ipi6_addr = own;
+    memcpy(CMSG_DATA(header), &info, sizeof(info));
+    return sendmsg(handle, &message, 0) == size;
+}
+
+// `own` stays as it is if the system does not tell.
+static int ReceiveAt(tSocket handle, sockaddr_storage &from, void *data, int size, in6_addr &own)
+{
+    uControl control;
+    iovec part = { data, (size_t)size };
+    msghdr message;
+    memset(&message, 0, sizeof(message));
+    message.msg_name = &from;
+    message.msg_namelen = sizeof(from);
+    message.msg_iov = &part;
+    message.msg_iovlen = 1;
+    message.msg_control = control.bytes;
+    message.msg_controllen = sizeof(control.bytes);
+    const int received = (int)recvmsg(handle, &message, 0);
+    if (received < 0)
+        return -1;
+    for (cmsghdr *header = CMSG_FIRSTHDR(&message); header != 0; header = CMSG_NXTHDR(&message, header)) {
+        if (header->cmsg_level != IPPROTO_IPV6 || header->cmsg_type != IPV6_PKTINFO)
+            continue;
+        in6_pktinfo info;
+        memcpy(&info, CMSG_DATA(header), sizeof(info));
+        own = info.ipi6_addr;
+    }
+    return received;
+}
 #endif
 
 static const int IPV4 = 0, IPV6 = 1, FAMILIES = 2;
@@ -82,8 +205,22 @@ struct cPlatformSocket {
     unsigned short port;
 };
 
-static sPlatformAddress FromIPv4(unsigned int host, unsigned short port) { return { { 0, 0, 0xffff, host }, 0, port }; }
+static sPlatformAddress FromIPv4(unsigned int host, unsigned short port) { return { { 0, 0, 0xffff, host }, 0, port, {} }; }
 static bool IsIPv4(const sPlatformAddress &address) { return address.host[0] == 0 && address.host[1] == 0 && address.host[2] == 0xffff; }
+
+static in6_addr ToSystemIPv6(const unsigned int (&host)[4])
+{
+    in6_addr system;
+    for (int i = 0; i < 16; i++)
+        system.s6_addr[i] = (unsigned char)(host[i / 4] >> (24 - i % 4 * 8));
+    return system;
+}
+
+static void FromSystemIPv6(const in6_addr &system, unsigned int (&host)[4])
+{
+    for (int i = 0; i < 4; i++)
+        host[i] = (unsigned int)system.s6_addr[i * 4] << 24 | (unsigned int)system.s6_addr[i * 4 + 1] << 16 | (unsigned int)system.s6_addr[i * 4 + 2] << 8 | system.s6_addr[i * 4 + 3];
+}
 
 // The address as the system wants it. Its length.
 static tLength ToSystem(const sPlatformAddress &address, sockaddr_storage &storage)
@@ -101,8 +238,7 @@ static tLength ToSystem(const sPlatformAddress &address, sockaddr_storage &stora
     sockaddr_in6 system;
     memset(&system, 0, sizeof(system));
     system.sin6_family = AF_INET6;
-    for (int i = 0; i < 16; i++)
-        system.sin6_addr.s6_addr[i] = (unsigned char)(address.host[i / 4] >> (24 - i % 4 * 8));
+    system.sin6_addr = ToSystemIPv6(address.host);
     system.sin6_scope_id = address.network;
     system.sin6_port = htons(address.port);
     memcpy(&storage, &system, sizeof(system));
@@ -120,8 +256,7 @@ static sPlatformAddress FromSystem(const void *storage, int family)
     sockaddr_in6 system;
     memcpy(&system, storage, sizeof(system));
     sPlatformAddress address = {};
-    for (int i = 0; i < 16; i++)
-        address.host[i / 4] = address.host[i / 4] << 8 | system.sin6_addr.s6_addr[i];
+    FromSystemIPv6(system.sin6_addr, address.host);
     if (address.host[0] >> 22 == 0xfe80u >> 6)
         address.network = (unsigned int)system.sin6_scope_id;
     address.port = (unsigned short)ntohs(system.sin6_port);
@@ -157,6 +292,8 @@ static eOpened Open(int family, unsigned short &port, ePlatformReach reach, tSoc
         Close(handle);
         return NOT_THERE;
     }
+    if (family == IPV6)
+        ReportOwnAddress(handle);       // without it the system chooses where an answer comes from
     port = FromSystem(&own, family == IPV4 ? AF_INET : AF_INET6).port;
     opened = handle;
     return OPENED;
@@ -216,6 +353,9 @@ int PlatformSendPacket(cPlatformSocket *socket, const sPlatformAddress &to, cons
         return 0;
     sockaddr_storage system;
     const tLength length = ToSystem(to, system);
+    // If that fails, the address may be gone: temporary ones do not last long.
+    if (!IsIPv4(to) && (to.own[0] | to.own[1] | to.own[2] | to.own[3]) != 0 && SendFrom(handle, system, length, data, size, ToSystemIPv6(to.own)))
+        return 1;
 #ifdef _WIN32
     return sendto(handle, (const char *)data, size, 0, (const sockaddr *)&system, length) == size;
 #else
@@ -228,9 +368,10 @@ static int Receive(tSocket handle, sPlatformAddress &from, void *data, int size)
     char packet[PLATFORM_PACKET_SIZE + 1];      // one byte more shows that a packet is too large
     for (;;) {
         sockaddr_storage system;
-        tLength length = sizeof(system);
+        in6_addr own;
         memset(&system, 0, sizeof(system));
-        const int received = (int)recvfrom(handle, packet, sizeof(packet), 0, (sockaddr *)&system, &length);
+        memset(&own, 0, sizeof(own));
+        const int received = ReceiveAt(handle, system, packet, sizeof(packet), own);
         if (received < 0) {
             if (IsPacketLost())
                 continue;
@@ -240,6 +381,7 @@ static int Receive(tSocket handle, sPlatformAddress &from, void *data, int size)
             continue;
         memcpy(data, packet, (size_t)received);
         from = FromSystem(&system, system.ss_family);
+        FromSystemIPv6(own, from.own);
         return received;
     }
 }

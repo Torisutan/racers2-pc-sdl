@@ -61,6 +61,8 @@ Every player has one connection, to the host. The host passes on what the player
   IPv4 address or an IPv6 address; the last one with a port in brackets, `[2001:db8::1]:2302`, and one that begins with fe80 with the network of this
   computer, `fe80::1%eth0` (on Windows its number, `%10`). If a name has several addresses, all are asked and the first answer counts. The computer does not have to be in the local network, but its firewall or router has to let the packets through. The name is looked up once, when
   the search begins.
+- **Where answers come from**: a computer can have several IPv6 addresses. Whoever gets a packet over IPv6 answers from the address it came to, not from one that the
+  system chooses, because a firewall at the other side may let in only that one.
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
   players, 1 byte most players, 32 bytes name with zeros behind it. A game that has not answered for 4 seconds is taken off the list.
   A host that takes nobody at the moment does not answer.

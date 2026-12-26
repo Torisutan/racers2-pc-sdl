@@ -355,8 +355,9 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] IPv6 in `PlatformNetwork.h`, beside IPv4: many connections at home can only be reached that way, and there no router has to be tricked,
   only its firewall. A host listens on both, `/address` takes both. Races over IPv6 alone: Windows, Arch Linux and Raspberry Pi in turn as host. The search
   in the local network stays with IPv4, which every such network has. Nothing above the platform layer looks into an address, it only compares and passes on
-- [ ] A host with several addresses answers from the one that was asked. The system may choose another one, for IPv6 often a temporary one, and the firewall of
-  the guest does not let that answer in. The address that a packet came to has to be kept with its sender (`IPV6_PKTINFO`, `WSARecvMsg`)
+- [x] A host with several IPv6 addresses answers from the one that was asked. The system often chose another one, seen on the Raspberry Pi, and the firewall of
+  the guest does not let that answer in. The address that a packet came to is now kept with its sender. Asked over the real network at each address:
+  Windows and Raspberry Pi
 - [ ] Encryption of the connections (wanted by the user): key exchange with X25519, packets with ChaCha20-Poly1305, from a small library with
   a free licence that runs on every system (first candidate: Monocypher), no encryption of our own making. Without certificates, so it
   also works in a local network. To be settled: how a player knows that the key belongs to the host and not to somebody in between

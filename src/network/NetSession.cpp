@@ -23,12 +23,9 @@ static_assert(NET_DATA_HEADER == 3, "kind and player");
 
 cNetSession::cNetSession(cNetSessionUser &user, unsigned int dataSum)
     : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false),
-      m_mostPlayers(0), m_gameId(0), m_nextEnded(0), m_playerCount(0), m_isSearching(false), m_search(0), m_searchedAt(0), m_gameCount(0)
+      m_mostPlayers(0), m_gameId(0), m_name(), m_ended(), m_nextEnded(0), m_players(), m_playerCount(0), m_isSearching(false), m_search(0),
+      m_searchedAt(0), m_games(), m_gameCount(0)
 {
-    memset(m_name, 0, sizeof(m_name));
-    memset(m_ended, 0, sizeof(m_ended));
-    memset(m_players, 0, sizeof(m_players));
-    memset(m_games, 0, sizeof(m_games));
     for (sPeer &peer : m_peers) {
         peer.address = {};
         peer.number = 0;
