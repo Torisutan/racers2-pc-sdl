@@ -58,6 +58,9 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | CD player and race commentary | There, but never started | Removed | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
+- The game over the network: retail cannot reach it. What the port does in another way is said in each section of `docs/NETWORK.md`. Besides: the look-back key of a car
+  that has finished does not turn the disc weapon around in a network race, because only the own computer knows that key.
+
 ## Fixed bugs of the original
 
 | What | Function | Affects the race |

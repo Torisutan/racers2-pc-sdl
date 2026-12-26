@@ -264,6 +264,10 @@ void cGameManager::DestroyTrack()
             gpRaceData->m_racers[i] = 0;
         }
     }
+    for (cCamera *camera : m_cameras) {     // port: they moved once more with the deleted cars when the network ended the race
+        if (camera != 0)
+            camera->m_target = 0;
+    }
 
     cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem(-1);
 

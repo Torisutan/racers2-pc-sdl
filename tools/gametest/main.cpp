@@ -266,11 +266,12 @@ static void TestNetMessages()
     sNetworkControlMessage controls;
     controls.gameId = 7;
     controls.frame = 0x00010203;
+    controls.race = 0x04050607;
     controls.data.m_buttons[0] = 0x81;
     controls.data.m_buttons[1] = 2;
     controls.data.m_axis[0] = -127;
     controls.data.m_axis[1] = 5;
-    CheckMessage(&controls, sizeof(controls), { 130, 0, 0, 0, 7, 0x81, 2, 0x81, 5, 0, 1, 2, 3 });
+    CheckMessage(&controls, sizeof(controls), { 130, 0, 0, 0, 7, 0x81, 2, 0x81, 5, 0, 1, 2, 3, 4, 5, 6, 7 });
 
     const int small[] = { NET_MESSAGE_ALL_FINISHED, NET_MESSAGE_PREPARE_RACE, NET_MESSAGE_SYNC_PULSE, NET_MESSAGE_GAME_OVER, NET_MESSAGE_NEXT_RACE,
                           NET_MESSAGE_SAME_RACE, NET_MESSAGE_SEND_AGAIN };
@@ -520,7 +521,7 @@ static void TestNetworkManager()
     for (int i = 0; i < 3; i++) {
         for (int player = 0; player < 3; player++) {
             (*controllers[i])[(size_t)player].dataBuffer = buffers[i][player];
-            (*controllers[i])[(size_t)player].mapMax = 1000;
+            (*controllers[i])[(size_t)player].mapMax = 0;        // what comes from the others counts before this computer has got there
         }
     }
     const auto Input = [](int player, unsigned int frame) {
@@ -598,6 +599,28 @@ static void TestNetworkManager()
     CHECK(client.network.TransmitMessage(bytes, sizeof(bytes), 0x4b, 0, tracker) == TRANSMIT_SENT && Transmit(client, 24, 0x4b, 0) == TRANSMIT_SENT);
     CHECK(UpdateUntil({ &host, &client, &other }, [&] { return Got(host, 24) && Got(other, 24); }));
     CHECK(!host.network.IsFrameAvailable(&hostControllers[2], 50));
+    // Nor do the inputs of another race count.
+    for (unsigned int race = 1; race < 3; race++) {
+        forged.gameId = 2;
+        forged.race = race - 1;
+        forged.frame = 50 + race;
+        memcpy(bytes, &forged, sizeof(forged));
+        CHECK(client.network.TransmitMessage(bytes, sizeof(bytes), 0x4b, 0, tracker) == TRANSMIT_SENT);
+    }
+    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return host.network.IsFrameAvailable(&hostControllers[1], 51); }));
+    CHECK(Transmit(client, 25, 0x4b, 0) == TRANSMIT_SENT && UpdateUntil({ &host, &client, &other }, [&] { return Got(host, 25) && Got(other, 25); }));
+    CHECK(!host.network.IsFrameAvailable(&hostControllers[1], 52));
+
+    // More than a connection takes at once. Nothing gets lost, and nothing overtakes.
+    host.taken.clear();
+    for (int i = 0; i < 1000; i++)
+        CHECK(Transmit(client, 1000 + i, i % 2 == 0 ? 3 : 0x4b, 1) == TRANSMIT_SENT);
+    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return host.taken.size() == 1000; }));
+    for (int i = 0; i < (int)host.taken.size(); i++) {
+        int message[2];
+        memcpy(message, host.taken[(size_t)i].message.data(), sizeof(message));
+        CHECK(message[1] == 1000 + i);
+    }
 
     // One leaves while the host waits for a step, then the host.
     UpdateUntil({ &host }, [] { return true; });
@@ -606,7 +629,7 @@ static void TestNetworkManager()
     PlatformJoinThread(leaving);
     CHECK(client.List().empty() && client.network.GetConnectionStatus() == 0 && client.gone == 0);
     CHECK(UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; }));
-    CHECK(host.List() == std::vector<int>({ 1, 3 }) && other.List().size() == 2 && host.gone == 2 && host.lastFrame == 11 && other.gone == 2);
+    CHECK(host.List() == std::vector<int>({ 1, 3 }) && other.List().size() == 2 && host.gone == 2 && host.lastFrame == 51 && other.gone == 2);
     host.network.CloseServer();
     CHECK(UpdateUntil({ &other }, [&] { return other.network.GetConnectionStatus() == 0 && other.List().empty(); }));
     CHECK(other.gone == 1 && other.network.GetHostPlayerGameID() == 1);      // cNetworkControl recognises the host by it afterwards
@@ -668,7 +691,7 @@ static void TestLeavingARace()
     Play(0, 1);
     CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return Has(1, 0, 1) && Has(2, 0, 1); }));
     for (cNetComputer *computer : computers) {
-        computer->network.BeginControlData();
+        computer->network.BeginControlData(7);
         computer->network.SetBroadcastingControlData(1);
     }
     CHECK(!Has(1, 0, 1) && !Has(2, 0, 1) && host.List().size() == 3);
@@ -883,6 +906,7 @@ struct cLobbyComputer {
             gTheGameManager.m_menuMgr->m_depth = 1;
             gTheGameManager.m_menuMgr->m_stack[0].type = 0x17;
             gTheGameManager.m_menuMgr->m_stack[0].isRoot = 1;
+            gTheGameManager.m_menuMgr->m_nextMenu = 0x17;
             gTheGameManager.m_menuMgr->m_pendingAction = 0;
         }
         gpGameData->m_names[0] = name;
@@ -909,7 +933,7 @@ struct cLobbyComputer {
         network.Update();
         if (!hasStarted && (control.m_serverState == 5 || control.m_clientState == 7)) {
             hasStarted = true;
-            hasClosedMenu = gTheGameManager.m_menuMgr->m_depth == 0 && gTheGameManager.m_menuMgr->m_pendingAction == 1;
+            hasClosedMenu = gTheGameManager.m_menuMgr->m_depth == 1 && gTheGameManager.m_menuMgr->m_nextMenu == -1 && gTheGameManager.m_menuMgr->m_pendingAction == 1;
             race = *gpRaceData;
             inputDelay = g_controlInterface->GetInputDelay();
         }
@@ -1318,13 +1342,31 @@ static void TestLobby()
         host->Use();
         sNetPlayer &record = host->control.m_players[host->control.FindPlayer(third->network.GetLocalPlayerGameID())];
         record.m_dataFlags &= ~part;
-        host->control.m_timer = 0.0f;
-        CHECK(host->control.CheckDataIsPresent(0.1f) == 0 && !host->Knows(*third));
-        CHECK(UpdateLobby(all, [&] { return host->Knows(*third); }));
+        const auto Ask = [&] {
+            host->Use();
+            host->control.m_timer = 0.0f;
+            return host->control.CheckDataIsPresent(0.1f);
+        };
+        CHECK(Ask() == 0 && !host->Knows(*third));
+        CHECK(UpdateLobby(all, [&] { return Ask() == 1 && host->Knows(*third); }));
         host->Use();
         host->control.m_timer = 0.0f;
         CHECK(host->control.CheckDataIsPresent(0.1f) == 1);
     }
+    // However fast the game runs, the answers to its questions do not fill the connection. The host would give up the player.
+    third->Use();
+    third->control.m_players[third->control.FindPlayer(host->network.GetLocalPlayerGameID())].m_dataFlags = 0;
+    for (int i = 0; i < 1000; i++) {
+        third->Use();
+        third->control.m_timer = 0.0f;
+        CHECK(third->control.CheckDataIsPresent(0.1f) == 0);
+        third->network.Update();
+    }
+    CHECK(UpdateLobby(all, [&] {
+        third->Use();
+        third->control.m_timer = 0.0f;
+        return third->control.CheckDataIsPresent(0.1f) == 1 && third->Knows(*host);
+    }));
 
     // The place of one who leaves is for the next one, who has to count as alive.
     second->Use();

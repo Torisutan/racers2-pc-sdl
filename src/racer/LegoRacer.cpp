@@ -731,6 +731,28 @@ void cLegoRacer::ShutDownObject()
         delete m_obj8c;                              // PS2: the `p && p` test of a guarded delete
 }
 
+// Port: a car that is out or has finished belongs to the computer, but its player stays in step with the others as long as anybody
+// drives. Everybody waits for everybody, so its computer goes on sending, inputs without anything in them, and the others wait for these.
+// Without that the race stops for all, or a slow computer whose own car is out falls further and further behind.
+void cLegoRacer::KeepInStep() const
+{
+    if (!gpNetworkManager->AreWeBroadcastingControlData() || gpRaceData->m_mode != 2 || m_playerSlot >= 8)
+        return;
+    bool isAnybodyDriving = false;
+    for (int i = 0; i < gpRaceData->m_numRacers; i++)
+        isAnybodyDriving = isAnybodyDriving || gpRaceData->m_racers[i]->m_racerControl == 1 || gpRaceData->m_racers[i]->m_racerControl == 3;
+    if (!isAnybodyDriving)
+        return;
+    const unsigned int frame = (unsigned int)g_controlInterface->GetStepFrame(), delay = (unsigned int)g_controlInterface->GetInputDelay();
+    cController *controller = gTheGameManager.m_controllers[m_playerSlot];
+    if (m_networkPlayerId == gpNetworkManager->GetLocalPlayerGameID()) {
+        cControlData none;
+        gpNetworkManager->BroadcastControlData(controller, none, frame);
+    } else if (frame >= delay && !gpNetworkManager->IsFrameAvailable(controller, frame - delay)) {
+        gpNetworkManager->StopForData(controller, frame - delay);
+    }
+}
+
 // cLegoRacer::UpdateObject(float) (PC 0x00448fc0, 0x678 bytes; PS2
 // UpdateObject__10cLegoRacerFf at 0x00289610). The PS2 body establishes the source ordering: poll and
 // decode player controls (or clear them), clear the alternate bank, update ghost data or AI controls,
@@ -752,6 +774,8 @@ int cLegoRacer::UpdateObject(float dt)
         m_playerEdge.Clear();
         m_playerControl = cControlData();
     }
+    if (m_racerControl == 2)
+        KeepInStep();
 
     if (m_racerControl == 1 || m_racerControl == 3 || m_racerControl == 4) {
         m_aiEdge.Clear();

@@ -16,6 +16,7 @@
 #include "TimerBars.h"   // TimeBar_Start 0x004e71c0 / TimeBar_Stop 0x004e77f0 (PS2-attested signatures)
 #include "FPUControl.h"
 #include "KeyScript.h"
+#include "NetworkPlay.h"
 #include "Particles.h"
 #include "SubFrame.h"
 #include "Overlay.h"
@@ -98,6 +99,7 @@ void AppMainLoop()
     while (s_loopTimer.UpdateNewFrame(frameDelta)) {
         sTimeBarHandle *hMove = TimeBar_Start(String24("Move All Time"));
         KeyScript_Step(s_loopTimer.m_f4);
+        NetworkPlay_Step();
         list->DoNetworkStoreRecall(s_loopTimer.m_f4);
         if (cObjectList::PhysicalAndCollidablesValid != 1)
             list->ValidatePhysicalAndCollidables();

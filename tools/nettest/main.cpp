@@ -184,19 +184,19 @@ static void TestFormat()
     cNetConnection connection(side, 0xa1b2c3d4, 5000, 0);
     CHECK(connection.Send("\x01\x02\x03", 3, NET_SURELY) && connection.Send("\xff", 1, NET_ONCE_AT_MOST));
     connection.Update(0);
-    const Bytes expected = { 'L', 'R', 1, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 7, 0, 0, 0, 3, 1, 2, 3 };
+    const Bytes expected = { 'L', 'R', NET_PROTOCOL, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0xff, 7, 0, 0, 0, 3, 1, 2, 3 };
     CHECK(side.flying.size() == 1 && side.flying[0].packet == expected);
 
     // Part 0 is missing, 1 and 3 have come: the answer names 0 as expected and sets bits 0 and 2.
-    const Bytes parts = { 'L', 'R', 1, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 0, 7, 0, 1, 0, 0, 7, 0, 3, 0, 1, 9 };
+    const Bytes parts = { 'L', 'R', NET_PROTOCOL, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 0, 7, 0, 1, 0, 0, 7, 0, 3, 0, 1, 9 };
     cNetConnection answering(other, 0xa1b2c3d4, 5000, 0);
     answering.TakePacket(parts.data(), (int)parts.size(), 0);
     answering.Update(0);
-    const Bytes answer = { 'L', 'R', 1, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 5 };
+    const Bytes answer = { 'L', 'R', NET_PROTOCOL, 0, 0xa1, 0xb2, 0xc3, 0xd4, 0, 0, 0, 0, 0, 5 };
     CHECK(other.flying.size() == 1 && other.flying[0].packet == answer && other.sure.empty());
 
     answering.End();
-    const Bytes end = { 'L', 'R', 1, 1, 0xa1, 0xb2, 0xc3, 0xd4 };
+    const Bytes end = { 'L', 'R', NET_PROTOCOL, 1, 0xa1, 0xb2, 0xc3, 0xd4 };
     CHECK(other.flying.size() == 4 && other.flying[1].packet == end);
 }
 

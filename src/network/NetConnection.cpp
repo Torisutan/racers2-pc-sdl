@@ -73,6 +73,10 @@ static void WritePartHeader(unsigned char *to, unsigned char flags, unsigned sho
     WriteNet16(to + 3, (unsigned int)size);
 }
 
+static int CountParts(int size) { return size > 0 ? (size + NET_PART_SIZE - 1) / NET_PART_SIZE : 1; }
+
+bool cNetConnection::HasRoom(int size) const { return (int)Distance(m_oldest, m_next) + CountParts(size) <= NET_QUEUE; }
+
 int cNetConnection::Send(const void *message, int size, eNetDelivery delivery)
 {
     const unsigned char *data = (const unsigned char *)message;
@@ -88,8 +92,8 @@ int cNetConnection::Send(const void *message, int size, eNetDelivery delivery)
         return 1;
     }
 
-    const int parts = size > 0 ? (size + NET_PART_SIZE - 1) / NET_PART_SIZE : 1;
-    if (size > NET_MESSAGE_SIZE || (int)Distance(m_oldest, m_next) + parts > NET_QUEUE)
+    const int parts = CountParts(size);
+    if (size > NET_MESSAGE_SIZE || !HasRoom(size))
         return 0;
     for (int i = 0; i < parts; i++) {
         sOutgoing &part = m_outgoing[m_next % NET_QUEUE];

@@ -5,6 +5,7 @@
 #include "KeyScript.h"
 #include "CmdLine.h"
 #include "GameControl.h"
+#include "NetworkPlay.h"
 #include "PlatformInput.h"
 #include "RaceControl.h"
 #include <stdio.h>
@@ -82,7 +83,7 @@ static sKeyScript &MenuScript()
 
 int KeyScript_Active()
 {
-    return !RaceScript().presses.empty() || !MenuScript().presses.empty();
+    return !RaceScript().presses.empty() || !MenuScript().presses.empty() || NetworkPlay_Active();
 }
 
 void KeyScript_Step(unsigned int step)

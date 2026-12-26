@@ -17,6 +17,10 @@
 #include "LegoRacer.h"     // cLegoRacer::m_networkPlayerId / SetRacerControl
 #include "MenuCtor.h"      // cMenuManager::PopMenu
 #include "DebugHandling.h"
+#include "PlatformTime.h"
+
+static const unsigned int ASK_AGAIN = 1000;     // milliseconds
+
 // The lap-count trace. Ours carried a
 // TRAILING NEWLINE the image does not have: "Server thinks there are %d laps\n" occurs 0 times,
 // "Server thinks there are %d laps" exactly once at 0x005491d0 (pushed at 0x00494c07).
@@ -251,7 +255,7 @@ void cNetworkControl::LetsGoNextRaceDriverTypePeople()
 {
     int msg[2];
     msg[0] = NET_MESSAGE_NEXT_RACE;
-    msg[1] = 1;
+    msg[1] = FindPresentRacers();       // port: retail 1
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
 }
 
@@ -260,7 +264,7 @@ void cNetworkControl::IQuiteEnjoyedThatSoLetsDoItAgain()
 {
     int msg[2];
     msg[0] = NET_MESSAGE_SAME_RACE;
-    msg[1] = 1;
+    msg[1] = FindPresentRacers();       // port: retail 1
     gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
 }
 
@@ -401,12 +405,7 @@ void cNetworkControl::ProcessClient(float dt)
         break;
     case 10:
         if (m_forceEndRace != 0) {
-            if (gpRaceData->m_gameMode == 3)
-                gTheGameManager.m_battleMgr->QuitBattle();
-            else
-                gTheGameManager.m_raceMgr->QuitRace(1);
-            StopClient();
-            gTheGameManager.m_menuMgr->PopMenu(1, 1);
+            EndLostRace();
         } else {
             int finished = 0;
             int i;
@@ -424,6 +423,10 @@ void cNetworkControl::ProcessClient(float dt)
                     m_players[i].m_finished = 0;
             }
         }
+        break;
+    case 11:
+        if (m_forceEndRace != 0)        // port: retail waits for the host for ever
+            EndLostRace();
         break;
     }
 }
@@ -687,28 +690,33 @@ void cNetworkControl::BroadcastMyMinifig(int dest)
 // cNetworkControl::CheckDataIsPresent(float)  (OG 0x004949a0, 0xae; PS2 0x00305710) -- every 2 seconds,
 // ask each remote player for whichever of name/car/minifig (m_dataFlags bits 0/1/2) has not arrived;
 // returns 1 only when nothing had to be asked for. The PS2 inlines the three Request* senders.
+// Port: also not more than once in a second of the clock. A game that runs faster than that would ask again long before the answer can be
+// here, and the answers would fill the connection.
 int cNetworkControl::CheckDataIsPresent(float dt)
 {
+    static unsigned int askedAt = PlatformMilliseconds() - ASK_AGAIN;
     int ret = 0;
     m_timer -= dt;
     if (m_timer < 0.0f) {
+        const bool canAsk = PlatformMilliseconds() - askedAt >= ASK_AGAIN;
         ret = 1;
         m_timer = g_2_5342b8;   // PS2 literal 2.0f; the PC copies it from its pooled .rdata slot
         for (int i = 0; i < 8; i++) {
             int id = m_players[i].m_id;
             if (id != -1 && id != gpNetworkManager->GetLocalPlayerGameID()) {
-                if ((m_players[i].m_dataFlags & 1) == 0) {
+                const int missing = ~m_players[i].m_dataFlags & 7;
+                if (missing == 0)
+                    continue;
+                ret = 0;
+                if (!canAsk)
+                    continue;
+                askedAt = PlatformMilliseconds();
+                if ((missing & 1) != 0)
                     RequestName((unsigned int)id);
-                    ret = 0;
-                }
-                if ((m_players[i].m_dataFlags & 2) == 0) {
+                if ((missing & 2) != 0)
                     RequestCar((unsigned int)id);
-                    ret = 0;
-                }
-                if ((m_players[i].m_dataFlags & 4) == 0) {
+                if ((missing & 4) != 0)
                     RequestMinifig((unsigned int)id);
-                    ret = 0;
-                }
             }
         }
     }

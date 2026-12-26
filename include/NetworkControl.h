@@ -186,6 +186,14 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void HandOverMyData();                          // port, a piece of ProcessClient
     bool ReceiveStart(struct sPacket_RaceStarting *packet);     // port
     void LeaveLobby();                              // port
+    bool IsRaceOver() const;                        // port: this and all below; between the race and what the host chooses
+    int  FindPresentRacers() const;                 // a bit for each racer whose player is still there
+    void SameRace(int present);
+    void NextRace(int present);
+    void BackToLobby();
+    void PrepareAgain(int present);
+    void TakeOwnPlace();                            // our car and figure back to the first record, where the menus have them
+    void EndLostRace();                             // the host has gone
     void BeginRace();                               // port: all have loaded the level
     int  CountReady();                              // port: m_finished of those who are there
     bool IsHostHere() const;                        // port

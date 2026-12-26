@@ -311,7 +311,9 @@ void cWeaponSlizer::Launch()
 // look-back button, so the disk leaves backwards.
 float cWeaponSlizer::GetLaunchRotation()
 {
-    if (m_target->GetControlData(1)->m_buttons[1] & 0x40)
+    // Port: only the player's own computer knows the keys of a car that has finished, so they do not count over the network.
+    const bool isKnownToAll = gpRaceData->m_mode != 2 || m_target->m_racerControl != 2;
+    if (isKnownToAll && (m_target->GetControlData(1)->m_buttons[1] & 0x40))
         return -PI;
     return 0.0f;
 }

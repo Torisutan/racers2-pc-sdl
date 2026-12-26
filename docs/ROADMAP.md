@@ -297,10 +297,10 @@ Steps, each small enough for one branch. The local network has to work properly 
     Tested by `tools/gametest` with four computers, up to the message that the level is loaded; no level has been loaded this way yet
   - [x] The race: beginning together, inputs, a player who has gone, the host gone, finish. `/host N` and `/join` play one without the menu. Copies of
     the game on one computer had the same state for 1000 steps each: two, three and eight players, a battle, five tracks, a player and a host who vanish,
-    GCC with Clang. The finish is only tested in `tools/gametest`, nobody has driven a whole network race yet
-  - [ ] Afterwards: end, next race of a league, the same race again, back to the lobby. `StartTheRace` puts the cars of the others into `gpRaceData`,
-    so the own car and figure have to go back to the first place. Open the game for new players again. The host's league goes on with its next
-    race. The results (`cHUD::UpdateNetworkRaceResultsText`) seem to have too few texts for 7 and 8 players: check it
+    GCC with Clang
+  - [x] Afterwards: the end, the next race of a league, the same race again, back to the lobby, where new players can join. Copies that drive by themselves
+    (`/autodrive`, `/after`, docs/NETWORK.md) went through all of it: two, three and eight players, a league, battles to the last car, a player who joins later,
+    a player and a host who leave. The state is the same up to the last finish. The results now have room for 7 and 8 players
   - [ ] What else differs between computers and changes the race: the detail (boulders come less often below 5, `cBoulderSpitter`; objects
     are left out up to 1, `LoadWorld.cpp`). The host's value for the race, without changing the picture
 - [ ] The host starts without a player whose data does not come or is not allowed. Now it would wait for ever
@@ -320,8 +320,13 @@ Steps, each small enough for one branch. The local network has to work properly 
   on who the player at this computer is (`m_racerControl` 1 against 3). After a race between players works
 - [x] A race between copies of the game on one computer, without a window in front: all state hashes are the same (Linux, see above)
 - [ ] The same between systems: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi), over a real network
-- [ ] A network race driven to its finish on all computers, with the results
-- [ ] A race while packets get lost and come late, and one in which a player disappears
+- [x] A network race driven to its finish on all computers, with the results: copies on one computer, see "Afterwards". Nobody has looked at the results on
+  the screen yet, that comes with the menu
+- [x] A race while packets get lost and come late, and one in which a player disappears: seven races on Linux with 3 to 25 % of the packets lost, 40 ms delay that
+  changes by 30 ms, packets doubled and in another order, all with the same state. Found with it: messages that must arrive were lost when the
+  connection was full, repeated inputs were sometimes empty, and the lobby asked for missing data far too often when the game runs fast
+- [ ] While the game waits for the inputs of the others (`cNetworkManager::StopForData`), its window cannot be closed and a signal does not end it. It lasts until
+  they come or the player counts as lost, 10 seconds at most for each
 - [ ] The connections while a level loads: nobody calls `Update` then, and the others take the silence for a lost player. DirectPlay had a
   thread of its own; here the loading screen has to do it, as not every system has threads
 - [ ] Joining by address: a switch on the command line first, then the menu
