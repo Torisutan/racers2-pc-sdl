@@ -1,0 +1,42 @@
+#ifndef LR2_NETSERVERPACKETS_H
+#define LR2_NETSERVERPACKETS_H
+
+// What the players (NetIntroduction.h) and the server that introduces them to each other (NetServer.h) have in common. The packets are described in
+// docs/NETWORK.md. Port only.
+
+#include "NetConnection.h"
+#include "PlatformNetwork.h"
+
+const unsigned short NET_SERVER_PORT = 2310;
+const int NET_CODE_SIZE = 10;           // the code of a host is the beginning of a hash of its public key: nobody can find another key for it
+const int NET_COOKIE_SIZE = 16;
+const int NET_ADDRESS_SIZE = 18;        // 16 bytes as in IPv6, 2 bytes port
+
+const int NET_SIGN_IN_SIZE = NET_PACKET_HEADER + NET_KEY_SIZE + 16;                         // 16 zeros, so that the answer is not larger
+const int NET_CHECK_SIZE = NET_PACKET_HEADER + NET_HANDSHAKE_SIZE;
+const int NET_PROOF_SIZE = NET_PACKET_HEADER + NET_KEY_SIZE + NET_HANDSHAKE_SIZE;
+const int NET_SIGNED_IN_SIZE = NET_PACKET_HEADER + 1 + NET_ADDRESS_SIZE;
+const int NET_ASK_SIZE = NET_PACKET_HEADER + NET_CODE_SIZE + NET_COOKIE_SIZE + 32;          // 32 zeros, for the same reason
+const int NET_COOKIE_ANSWER_SIZE = NET_PACKET_HEADER + NET_COOKIE_SIZE;
+const int NET_FOUND_SIZE = NET_PACKET_HEADER + 1 + NET_KEY_SIZE + NET_ADDRESS_SIZE;
+const int NET_GUEST_SIZE = NET_PACKET_HEADER + NET_ADDRESS_SIZE;
+
+enum eNetAnswer : unsigned char {
+    NET_ANSWER_YES = 0,
+    NET_ANSWER_UNKNOWN = 1,         // no host with this code is signed in
+    NET_ANSWER_OTHER_NETWORK = 2,   // the host can only be reached over the other one of IPv4 and IPv6
+    NET_ANSWER_SERVER_FULL = 3
+};
+
+void NetCode(unsigned char *code, const unsigned char *publicKey);
+void WriteNetAddress(unsigned char *to, const sPlatformAddress &address);
+sPlatformAddress ReadNetAddress(const unsigned char *from);
+inline bool IsNetIPv4(const sPlatformAddress &address) { return address.host[0] == 0 && address.host[1] == 0 && address.host[2] == 0xffff; }
+
+// The code as players write it: K7QM-2XPA-9RTD-4HWE. There is no I, L, O or U in it, but who reads I or L for 1 and O for 0 is understood, and so
+// are small letters and other gaps.
+const int NET_CODE_TEXT = 20;           // characters with the 0 at the end
+void NetCodeToText(char *text, const unsigned char *code);
+bool NetCodeFromText(unsigned char *code, const char *text);
+
+#endif // LR2_NETSERVERPACKETS_H

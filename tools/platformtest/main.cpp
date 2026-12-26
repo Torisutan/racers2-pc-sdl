@@ -243,6 +243,19 @@ static void TestNetwork()
         CHECK(PlatformSendPacket(both, to, "7", 1) && PlatformWaitForPacket(both, 10000));
         CHECK(PlatformReceivePacket(both, from, &digit, 1) == 1 && digit == '7' && from == ownIPv6);
     }
+    // The same for IPv4: where a packet has come to, and one that cannot leave from where it should.
+    {
+        const sPlatformAddress ownIPv4 = PlatformThisComputer(port);
+        sPlatformAddress to = ownIPv4, from = {};
+        char digit = 0;
+        CHECK(PlatformSendPacket(both, to, "8", 1) && PlatformWaitForPacket(both, 10000) && PlatformReceivePacket(both, from, &digit, 1) == 1);
+        CHECK(digit == '8' && from == ownIPv4 && from.own[0] == 0 && from.own[1] == 0 && from.own[2] == 0xffff && from.own[3] == 0x7f000001);
+        CHECK(PlatformSendPacket(both, from, "9", 1) && PlatformWaitForPacket(both, 10000) && PlatformReceivePacket(both, from, &digit, 1) == 1 && digit == '9');
+        to.own[2] = 0xffff;
+        to.own[3] = 0xc6336407;     // 198.51.100.7, for examples only
+        CHECK(PlatformSendPacket(both, to, "5", 1) && PlatformWaitForPacket(both, 10000) && PlatformReceivePacket(both, from, &digit, 1) == 1);
+        CHECK(digit == '5' && from == ownIPv4);
+    }
     PlatformCloseSocket(both);
 
     CHECK(IsAddress("192.168.1.20", { { 0, 0, 0xffff, 0xc0a80114 }, 0, 2300 }));

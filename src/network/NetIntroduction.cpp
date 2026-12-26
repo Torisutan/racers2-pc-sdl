@@ -1,0 +1,228 @@
+// NetIntroduction.cpp -- include/NetIntroduction.h. Port only.
+#include "NetIntroduction.h"
+#include <string.h>
+
+static const unsigned int AGAIN = 1000;                 // the server has not answered
+static const unsigned int SIGN_IN_AGAIN = 20000;        // before it forgets the host
+static const unsigned int UNKNOWN_AGAIN = 3000;         // the friend may not have opened the game yet
+static const unsigned int FOUND_AGAIN = 3000;           // until the guest has joined; the host says hello once more each time, as some may have got lost
+static const unsigned int SERVER_SILENT = 60000;        // by then it has forgotten the host
+static const int          HELLOS = 10;
+static const unsigned int HELLO_AGAIN = 200;
+
+cNetIntroduction::cNetIntroduction(cNetIntroductionUser &user)
+    : m_user(user), m_kind(NOTHING), m_secretKey(), m_hostKey(), m_code(), m_lines(), m_guests(), m_nextGuest(0) {}
+
+void cNetIntroduction::Stop()
+{
+    m_kind = NOTHING;
+    for (sLine &line : m_lines)
+        line = {};
+    for (sGuest &guest : m_guests)
+        guest = {};
+    memset(m_secretKey, 0, sizeof(m_secretKey));
+}
+
+void cNetIntroduction::Start(eKind kind, const sPlatformAddress *servers, int count)
+{
+    Stop();
+    m_kind = kind;
+    for (int i = 0; i < count; i++) {
+        sLine &line = m_lines[IsNetIPv4(servers[i]) ? 0 : 1];
+        if (line.isUsed)
+            continue;
+        unsigned char number[4];
+        m_user.GetRandomBytes(number, sizeof(number));
+        line.isUsed = true;
+        line.server = servers[i];
+        line.number = ReadNet32(number);
+        line.state = NET_INTRODUCTION_WAITING;
+    }
+}
+
+void cNetIntroduction::StartHosting(const sPlatformAddress *servers, int count, const unsigned char *secretKey, unsigned int now)
+{
+    Start(HOSTING, servers, count);
+    memcpy(m_secretKey, secretKey, sizeof(m_secretKey));
+    NetPublicKey(m_hostKey, m_secretKey);
+    for (sLine &line : m_lines) {
+        if (line.isUsed)
+            Ask(line, now);
+    }
+}
+
+void cNetIntroduction::StartAsking(const sPlatformAddress *servers, int count, const unsigned char *code, unsigned int now)
+{
+    Start(ASKING, servers, count);
+    memcpy(m_code, code, sizeof(m_code));
+    for (sLine &line : m_lines) {
+        if (line.isUsed)
+            Ask(line, now);
+    }
+}
+
+// Begins again from the start each time, because the server does not remember what has been said.
+void cNetIntroduction::Ask(sLine &line, unsigned int now)
+{
+    line.askedAt = now;
+    line.wait = AGAIN;
+    unsigned char packet[NET_SIGN_IN_SIZE > NET_ASK_SIZE ? NET_SIGN_IN_SIZE : NET_ASK_SIZE] = {};
+    if (m_kind == HOSTING) {
+        const sNetHeader header = { NET_PROTOCOL, NET_PACKET_SIGN_IN, line.number };
+        WriteNetHeader(packet, header);
+        memcpy(packet + NET_PACKET_HEADER, m_hostKey, sizeof(m_hostKey));
+        m_user.SendPacket(line.server, packet, NET_SIGN_IN_SIZE);
+    } else {
+        const sNetHeader header = { NET_PROTOCOL, NET_PACKET_ASK, line.number };
+        WriteNetHeader(packet, header);
+        memcpy(packet + NET_PACKET_HEADER, m_code, sizeof(m_code));
+        memcpy(packet + NET_PACKET_HEADER + NET_CODE_SIZE, line.cookie, sizeof(line.cookie));
+        m_user.SendPacket(line.server, packet, NET_ASK_SIZE);
+    }
+}
+
+void cNetIntroduction::Prove(const sLine &line, const unsigned char *check)
+{
+    unsigned char packet[NET_PROOF_SIZE], fresh[NET_KEY_SIZE], nothing[1];
+    m_user.GetRandomBytes(fresh, sizeof(fresh));
+    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_PROOF, line.number };
+    WriteNetHeader(packet, header);
+    memcpy(packet + NET_PACKET_HEADER, m_hostKey, sizeof(m_hostKey));
+    cNetHandshake handshake(false, check, NET_PACKET_HEADER, m_secretKey, fresh);
+    if (handshake.Read(nothing, check + NET_PACKET_HEADER, NET_HANDSHAKE_SIZE) && handshake.Write(packet + NET_PACKET_HEADER + NET_KEY_SIZE, 0, 0))
+        m_user.SendPacket(line.server, packet, sizeof(packet));
+}
+
+void cNetIntroduction::TakeFound(sLine &line, const unsigned char *packet)
+{
+    const unsigned char answer = packet[NET_PACKET_HEADER], *key = packet + NET_PACKET_HEADER + 1;
+    if (answer != NET_ANSWER_YES) {
+        line.isFound = false;
+        line.wait = UNKNOWN_AGAIN;
+        line.state = answer == NET_ANSWER_OTHER_NETWORK ? NET_INTRODUCTION_OTHER_NETWORK : NET_INTRODUCTION_UNKNOWN;
+        return;
+    }
+    unsigned char code[NET_CODE_SIZE];
+    NetCode(code, key);
+    if (memcmp(code, m_code, sizeof(code)) != 0)
+        return;         // whoever answers here, it is not the host that was asked for
+    memcpy(m_hostKey, key, sizeof(m_hostKey));
+    const sPlatformAddress host = ReadNetAddress(key + NET_KEY_SIZE);
+    if (!line.isFound || !(line.host == host))
+        line.otherPort = 0;
+    line.host = host;
+    line.isFound = true;
+    line.wait = FOUND_AGAIN;
+    line.state = NET_INTRODUCTION_DONE;
+}
+
+bool cNetIntroduction::TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now)
+{
+    sNetHeader header;
+    if (!ReadNetHeader(packet, size, header) || header.kind < NET_PACKET_SIGN_IN || header.kind > NET_PACKET_HELLO)
+        return false;
+    if (header.kind == NET_PACKET_HELLO) {
+        // Some routers use another port than the one the server has seen. It is worth a try; the session finds out whether it is the host.
+        for (sLine &line : m_lines) {
+            sPlatformAddress host = line.host;
+            host.port = from.port;
+            if (m_kind == ASKING && line.isFound && host == from)
+                line.otherPort = from.port == line.host.port ? (unsigned short)0 : from.port;
+        }
+        return true;
+    }
+    for (sLine &line : m_lines) {
+        if (!line.isUsed || !(line.server == from) || line.number != header.connection || header.protocol != NET_PROTOCOL)
+            continue;
+        if (m_kind == HOSTING) {
+            if (header.kind == NET_PACKET_CHECK && size == NET_CHECK_SIZE) {
+                Prove(line, packet);
+            } else if (header.kind == NET_PACKET_SIGNED_IN && size == NET_SIGNED_IN_SIZE) {
+                line.state = packet[NET_PACKET_HEADER] == NET_ANSWER_YES ? NET_INTRODUCTION_DONE : NET_INTRODUCTION_FULL;
+                line.wait = SIGN_IN_AGAIN;
+                line.answeredAt = now;
+            } else if (header.kind == NET_PACKET_GUEST && size == NET_GUEST_SIZE) {
+                AddGuest(ReadNetAddress(packet + NET_PACKET_HEADER), now);
+            }
+        } else if (header.kind == NET_PACKET_COOKIE && size == NET_COOKIE_ANSWER_SIZE) {
+            if (memcmp(line.cookie, packet + NET_PACKET_HEADER, sizeof(line.cookie)) == 0)
+                break;          // the packet has come twice
+            memcpy(line.cookie, packet + NET_PACKET_HEADER, sizeof(line.cookie));
+            Ask(line, now);
+        } else if (header.kind == NET_PACKET_FOUND && size == NET_FOUND_SIZE) {
+            TakeFound(line, packet);
+            line.answeredAt = now;
+        }
+        break;
+    }
+    return true;
+}
+
+void cNetIntroduction::SayHello(sGuest &guest, unsigned int now)
+{
+    unsigned char packet[NET_PACKET_HEADER];
+    const sNetHeader header = { NET_PROTOCOL, NET_PACKET_HELLO, 0 };
+    WriteNetHeader(packet, header);
+    m_user.SendPacket(guest.address, packet, sizeof(packet));
+    guest.hellos--;
+    guest.saidAt = now;
+}
+
+void cNetIntroduction::AddGuest(const sPlatformAddress &address, unsigned int now)
+{
+    if (address.port == 0)
+        return;
+    for (const sGuest &guest : m_guests) {
+        if (guest.hellos > 0 && guest.address == address)
+            return;
+    }
+    sGuest &guest = m_guests[m_nextGuest];
+    m_nextGuest = (m_nextGuest + 1) % MOST_GUESTS;
+    guest.address = address;
+    guest.hellos = HELLOS;
+    SayHello(guest, now);
+}
+
+void cNetIntroduction::Update(unsigned int now)
+{
+    for (sLine &line : m_lines) {
+        if (!line.isUsed)
+            continue;
+        if (line.state != NET_INTRODUCTION_WAITING && now - line.answeredAt > SERVER_SILENT)
+            line.state = NET_INTRODUCTION_WAITING;
+        if (now - line.askedAt >= line.wait)
+            Ask(line, now);
+    }
+    for (sGuest &guest : m_guests) {
+        if (guest.hellos > 0 && now - guest.saidAt >= HELLO_AGAIN)
+            SayHello(guest, now);
+    }
+}
+
+// The better one of the two lines counts.
+eNetIntroduction cNetIntroduction::GetState() const
+{
+    static const eNetIntroduction ORDER[] = { NET_INTRODUCTION_DONE, NET_INTRODUCTION_OTHER_NETWORK, NET_INTRODUCTION_UNKNOWN, NET_INTRODUCTION_FULL, NET_INTRODUCTION_WAITING };
+    for (eNetIntroduction state : ORDER) {
+        for (const sLine &line : m_lines) {
+            if (line.isUsed && line.state == state)
+                return state;
+        }
+    }
+    return NET_INTRODUCTION_NONE;
+}
+
+int cNetIntroduction::GetAddresses(sPlatformAddress *addresses) const
+{
+    int count = 0;
+    for (const sLine &line : m_lines) {
+        if (m_kind != ASKING || !line.isFound)
+            continue;
+        addresses[count++] = line.host;
+        if (line.otherPort != 0) {
+            addresses[count] = line.host;
+            addresses[count++].port = line.otherPort;
+        }
+    }
+    return count;
+}

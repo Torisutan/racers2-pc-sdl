@@ -12,7 +12,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 |---|---|
 | 0, 1 | `L`, `R` |
 | 2 | version of the protocol, at present 4 |
-| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet |
+| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello |
 | 4–7 | number of the connection, or of the search |
 
 The one who joins chooses the number at random. It tells an old connection from a new one of the same player, and packets of strangers from
@@ -89,7 +89,7 @@ Every player has one connection, to the host. The host passes on what the player
   IPv4 address or an IPv6 address; the last one with a port in brackets, `[2001:db8::1]:2302`, and one that begins with fe80 with the network of this
   computer, `fe80::1%eth0` (on Windows its number, `%10`). If a name has several addresses, all are asked and the first answer counts. The computer does not have to be in the local network, but its firewall or router has to let the packets through. The name is looked up once, when
   the search begins.
-- **Where answers come from**: a computer can have several IPv6 addresses. Whoever gets a packet over IPv6 answers from the address it came to, not from one that the
+- **Where answers come from**: a computer can have several addresses. Whoever gets a packet answers from the address it came to, not from one that the
   system chooses, because a firewall at the other side may let in only that one.
 - **Offer** (kind 3), the host's answer with the number of the search: 4 bytes number of the game, 4 bytes sum of the race data, 1 byte
   players, 1 byte most players, 32 bytes name with zeros behind it, 32 bytes public key of the host. A game that has not answered for 4 seconds is taken off the list.
@@ -142,6 +142,10 @@ key `LR2 host` and the public key of the host as content.
 - Anybody can write a wrong sender on a packet. So the server keeps nothing and tells nobody anything until the sender has shown, with the proof or the cookie, that it
   gets what is sent to its address. No answer is larger than the question. Proofs and cookies are good for 30 to 60 seconds.
 - From one IPv4 address or one IPv6 network (64 bits) come at most 16 hosts and 10 questions a second, 40 at once. There is room for 1024 hosts.
+- When the host hears of a guest (kind 14), it sends 10 packets of kind 15 (hello, only the header, number 0) there, one every 200 ms. They open the host's own router
+  and may get lost. If one arrives from another port than the server has named, the guest searches there as well.
+- The guest searches (kind 2) at the address once a second and asks the server again every 3 seconds until it has joined. From then on the server is not needed. All of
+  that and the game itself goes through the same socket, because the routers let in only what comes back to the same port.
 - The guest has to compare the key with the code. The host sends to a guest's address only if number and sender of the packet are right.
 
 ## The messages of the game

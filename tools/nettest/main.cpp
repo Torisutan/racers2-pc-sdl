@@ -10,6 +10,7 @@
 #include <vector>
 #include "NetCipher.h"
 #include "NetConnection.h"
+#include "NetIntroduction.h"
 #include "NetServer.h"
 #include "NetSession.h"
 #include "PlatformNetwork.h"
@@ -1305,6 +1306,329 @@ static void TestServer()
     }
 }
 
+// The code as text: published nowhere, so these are calculated by hand. 5 bits are one letter.
+static void TestCodeText()
+{
+    const Bytes code = { 0x00, 0x44, 0x32, 0x14, 0xc7, 0x42, 0x54, 0xb6, 0x35, 0xcf };       // the numbers 0 to 15
+    char text[NET_CODE_TEXT];
+    NetCodeToText(text, code.data());
+    CHECK(strcmp(text, "0123-4567-89AB-CDEF") == 0);
+    Bytes read(10);
+    for (const char *way : { "0123-4567-89AB-CDEF", "0123456789abcdef", "ol23 4567 89ab cdef", "-Oi234567-89AbCdEf " })
+        CHECK(NetCodeFromText(read.data(), way) && read == code);
+    for (const char *way : { "", "0123-4567-89AB-CDE", "0123-4567-89AB-CDEF0", "0123-4567-89AB-CDEU", "0123-4567-89AB-CDE\xe4", "0123-4567-89AB-CDEF-0123-4567" })
+        CHECK(!NetCodeFromText(read.data(), way));
+    cDice dice(73);
+    for (int i = 0; i < 1000; i++) {
+        Bytes random(10);
+        dice.Fill(random.data(), 10);
+        NetCodeToText(text, random.data());
+        CHECK(strlen(text) == 19 && NetCodeFromText(read.data(), text) && read == random);
+    }
+}
+
+// What the routers of players do with packets from outside. The names are those of RFC 4787.
+enum eRouter {
+    ROUTER_OPEN,                // lets everything in
+    ROUTER_ADDRESS,             // what comes from an address that something was sent to (address-dependent filtering)
+    ROUTER_PORT,                // and from the same port there (address and port-dependent filtering)
+    ROUTER_OTHER_PORTS          // the same, and it uses a port of its own for each destination (address and port-dependent mapping)
+};
+
+struct cInternet;
+struct cHome final : cNetSessionUser, cNetIntroductionUser {
+    struct sWay {
+        sPlatformAddress to;
+        unsigned short   port;      // that others see
+    };
+    cInternet &internet;
+    const sPlatformAddress address;
+    const eRouter router;
+    std::vector<sWay> ways;
+    cNetSession session;
+    cNetIntroduction introduction;
+
+    cHome(cInternet &internet_, const sPlatformAddress &address_, eRouter router_);
+    void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override;
+    void SendPacketToEveryone(const unsigned char *packet, int size) override
+    {
+        sPlatformAddress known[cNetIntroduction::MOST_ADDRESSES];
+        const int count = introduction.GetAddresses(known);
+        for (int i = 0; i < count; i++)
+            SendPacket(known[i], packet, size);
+    }
+    void GetRandomBytes(unsigned char *bytes, int size) override;
+    void PlayerCame(int) override {}
+    void PlayerGone(int) override {}
+    void TakeMessage(int, const unsigned char *, int) override {}
+    bool LetsIn(const sPlatformAddress &from, unsigned short port) const
+    {
+        for (const sWay &way : ways) {
+            sPlatformAddress to = way.to;
+            if (router == ROUTER_ADDRESS)
+                to.port = from.port;
+            if (port == way.port && (router == ROUTER_OPEN || to == from))
+                return true;
+        }
+        return router == ROUTER_OPEN && port == address.port;
+    }
+};
+
+struct cInternet final : cNetServerUser {
+    struct sFlying {
+        unsigned int time;
+        sPlatformAddress from, to;
+        Bytes packet;
+    };
+    cDice dice;
+    sNetworkQuality quality;
+    unsigned int time;
+    std::vector<sFlying> flying;
+    std::vector<cHome *> homes;
+    std::unique_ptr<cNetServer> server;
+    bool hasServer;
+    const sPlatformAddress places[2];       // of the server
+
+    cInternet(unsigned int seed, const sNetworkQuality &quality_)
+        : dice(seed), quality(quality_), time(0xffff0000u), hasServer(true),
+          places{ { { 0, 0, 0xffff, 0x01010101 }, 0, 2310 }, { { 0x20010db8, 0, 0, 1 }, 0, 2310 } }
+    {
+        StartServer();
+    }
+    void StartServer()
+    {
+        unsigned char secret[NET_KEY_SIZE];
+        dice.Fill(secret, NET_KEY_SIZE);
+        server.reset(new cNetServer(*this, secret, time));
+    }
+    void Fly(const sPlatformAddress &from, const sPlatformAddress &to, const unsigned char *packet, int size)
+    {
+        if (dice.Below(100) < quality.lost)
+            return;
+        for (int copies = dice.Below(100) < quality.doubled ? 2 : 1; copies > 0; copies--)
+            flying.push_back({ time + (unsigned int)(quality.shortest + dice.Below(quality.longest - quality.shortest + 1)), from, to, Bytes(packet, packet + size) });
+    }
+    void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override { Fly(places[IsNetIPv4(to) ? 0 : 1], to, packet, size); }
+    void Step()
+    {
+        time += 10;
+        for (size_t i = 0; i < flying.size();) {
+            if ((int)(flying[i].time - time) > 0) {
+                i++;
+                continue;
+            }
+            const sFlying packet = flying[i];
+            flying.erase(flying.begin() + (std::ptrdiff_t)i);
+            if (hasServer && (packet.to == places[0] || packet.to == places[1]))
+                server->TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time);
+            for (cHome *home : homes) {
+                sPlatformAddress to = packet.to;
+                to.port = home->address.port;
+                if (!(to == home->address) || !home->LetsIn(packet.from, packet.to.port))
+                    continue;
+                if (!home->introduction.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time))
+                    home->session.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time);
+            }
+        }
+        server->Update(time);
+        for (cHome *home : homes) {
+            home->session.Update(time);
+            home->introduction.Update(time);
+        }
+    }
+    template <class T> int StepUntil(int most, T isDone)       // milliseconds, or -1
+    {
+        for (int i = 0; i < most; i += 10) {
+            if (isDone())
+                return i;
+            Step();
+        }
+        return isDone() ? most : -1;
+    }
+};
+
+cHome::cHome(cInternet &internet_, const sPlatformAddress &address_, eRouter router_)
+    : internet(internet_), address(address_), router(router_), session(*this, 7), introduction(*this)
+{
+    internet.homes.push_back(this);
+}
+void cHome::GetRandomBytes(unsigned char *bytes, int size) { internet.dice.Fill(bytes, size); }
+void cHome::SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size)
+{
+    size_t i = 0;
+    while (i < ways.size() && !(ways[i].to == to))
+        i++;
+    if (i == ways.size())
+        ways.push_back({ to, router == ROUTER_OTHER_PORTS ? (unsigned short)(40000 + ways.size()) : address.port });
+    sPlatformAddress from = address;
+    from.port = ways[i].port;
+    internet.Fly(from, to, packet, size);
+}
+
+static Bytes CodeOf(const cHome &host)
+{
+    unsigned char key[NET_KEY_SIZE];
+    Bytes code(10);
+    NetPublicKey(key, host.session.GetSecretKey());
+    NetCode(code.data(), key);
+    return code;
+}
+
+static const sPlatformAddress HOME4 = { { 0, 0, 0xffff, 0x02020202 }, 0, 2302 }, AWAY4 = { { 0, 0, 0xffff, 0x03030303 }, 0, 51000 };
+static const sPlatformAddress HOME6 = { { 0x20010db8, 2, 0, 2 }, 0, 2302 }, AWAY6 = { { 0x20010db8, 3, 0, 3 }, 0, 51000 };
+
+// Finds each other through the server and plays. Milliseconds until the guest is in the game, or -1.
+static int Introduce(unsigned int seed, const sNetworkQuality &quality, bool isIPv4, eRouter hostRouter, eRouter guestRouter, int most)
+{
+    cInternet internet(seed, quality);
+    const std::unique_ptr<cHome> host(new cHome(internet, isIPv4 ? HOME4 : HOME6, hostRouter)), guest(new cHome(internet, isIPv4 ? AWAY4 : AWAY6, guestRouter));
+    host->session.Host("Far away", 8);
+    host->introduction.StartHosting(internet.places, 2, host->session.GetSecretKey(), internet.time);
+    CHECK(internet.StepUntil(20000, [&] { return host->introduction.GetState() == NET_INTRODUCTION_DONE; }) >= 0);
+    guest->session.StartSearch(internet.time);
+    guest->introduction.StartAsking(internet.places, 2, CodeOf(*host).data(), internet.time);
+    const int found = internet.StepUntil(most, [&] { return guest->session.GetGameCount() > 0; });
+    if (found < 0)
+        return -1;
+    const sNetGame game = guest->session.GetGame(0);
+    CHECK(memcmp(game.key, guest->introduction.GetHostKey(), NET_KEY_SIZE) == 0);
+    guest->session.Join(game, internet.time);
+    const int joined = internet.StepUntil(10000, [&] { return guest->session.GetState() == NET_SESSION_JOINED; });
+    internet.StepUntil(30000, [] { return false; });        // the server is not needed any more, and nobody is lost
+    CHECK(joined < 0 || (guest->session.GetState() == NET_SESSION_JOINED && host->session.GetPlayerCount() == 2));
+    return joined < 0 ? -1 : found + joined;
+}
+
+static void TestIntroduction()
+{
+    // Each kind of router with each other. Those that only let in known ports do not get along with those that use another port each time.
+    const eRouter routers[] = { ROUTER_OPEN, ROUTER_ADDRESS, ROUTER_PORT, ROUTER_OTHER_PORTS };
+    for (bool isIPv4 : { true, false }) {
+        printf(isIPv4 ? "introduced over IPv4:" : "introduced over IPv6:");
+        for (eRouter host : routers) {
+            for (eRouter guest : routers) {
+                const int time = Introduce(81, { 0, 0, 20, 60 }, isIPv4, host, guest, 30000);
+                const bool isHopeless = (host == ROUTER_OTHER_PORTS && guest >= ROUTER_PORT) || (guest == ROUTER_OTHER_PORTS && host >= ROUTER_PORT);
+                CHECK(isHopeless ? time < 0 : time >= 0 && time < 4000);
+                printf(" %d", time);
+            }
+        }
+        printf("\n");
+    }
+    int longest = 0;
+    for (unsigned int seed = 1; seed <= 100; seed++) {
+        const int time = Introduce(seed, { 20, 10, 10, 200 }, seed % 2 == 0, ROUTER_PORT, ROUTER_PORT, 60000);
+        CHECK(time >= 0);
+        longest = time > longest ? time : longest;
+    }
+    printf("introduced in a bad network: after %d ms at most\n", longest);
+
+    cInternet internet(82, { 0, 0, 5, 5 });
+    const std::unique_ptr<cHome> host(new cHome(internet, HOME4, ROUTER_PORT)), guest(new cHome(internet, AWAY4, ROUTER_PORT)), newGuest(new cHome(internet, AWAY6, ROUTER_PORT));
+    const auto State = [](const cHome &home) { return home.introduction.GetState(); };
+    host->session.Host("x", 8);
+    const Bytes code = CodeOf(*host);
+    CHECK(State(*guest) == NET_INTRODUCTION_NONE);
+
+    // The guest asks before the host is there, and one who has only IPv6 cannot get to it.
+    guest->introduction.StartAsking(internet.places, 2, code.data(), internet.time);
+    guest->session.StartSearch(internet.time);
+    newGuest->introduction.StartAsking(internet.places + 1, 1, code.data(), internet.time);
+    CHECK(State(*guest) == NET_INTRODUCTION_WAITING);
+    CHECK(internet.StepUntil(1000, [&] { return State(*guest) == NET_INTRODUCTION_UNKNOWN; }) >= 0);
+    host->introduction.StartHosting(internet.places, 1, host->session.GetSecretKey(), internet.time);
+    CHECK(internet.StepUntil(6000, [&] { return guest->session.GetGameCount() == 1; }) >= 0);
+    CHECK(internet.StepUntil(6000, [&] { return State(*newGuest) == NET_INTRODUCTION_OTHER_NETWORK; }) >= 0);
+    CHECK(State(*guest) == NET_INTRODUCTION_DONE && newGuest->session.GetGameCount() == 0);
+
+    // The server starts again and knows nobody; soon it does. Then it is gone for good, and both notice.
+    internet.StartServer();
+    CHECK(internet.server->GetHostCount() == 0);
+    CHECK(internet.StepUntil(21000, [&] { return internet.server->GetHostCount() == 1; }) >= 0);
+    internet.StepUntil(300000, [] { return false; });
+    CHECK(internet.server->GetHostCount() == 1 && State(*host) == NET_INTRODUCTION_DONE);
+    internet.hasServer = false;
+    CHECK(internet.StepUntil(90000, [&] { return State(*host) == NET_INTRODUCTION_WAITING && State(*guest) == NET_INTRODUCTION_WAITING; }) >= 0);
+    CHECK(guest->session.GetGameCount() == 1);      // which does not disturb the search
+
+    // Somebody in between with a key of their own: the guest does not go there.
+    guest->introduction.StartAsking(internet.places, 1, code.data(), internet.time);
+    internet.flying.clear();
+    cHostKey thief(internet.dice);
+    unsigned char asked[NET_PACKET_SIZE] = {};
+    guest->introduction.Stop();
+    guest->introduction.StartAsking(internet.places, 1, code.data(), internet.time);
+    CHECK(internet.flying.size() == 1 && internet.flying[0].packet.size() == 66);
+    if (!internet.flying.empty())
+        std::copy(internet.flying[0].packet.begin(), internet.flying[0].packet.end(), asked);
+    const Bytes number(asked + 4, asked + 8);
+    const auto Give = [&](const sPlatformAddress &from, const Bytes &packet) { CHECK(guest->introduction.TakePacket(from, packet.data(), (int)packet.size(), internet.time)); };
+    const Bytes forged = cHand::Header(13, number) + Bytes({ 0 }) + Bytes(thief.shared, thief.shared + 32) + AddressBytes(HOME4);
+    sPlatformAddress addresses[cNetIntroduction::MOST_ADDRESSES];
+    Give(internet.places[0], forged);
+    CHECK(guest->introduction.GetAddresses(addresses) == 0 && State(*guest) == NET_INTRODUCTION_WAITING);
+    unsigned char key[NET_KEY_SIZE];
+    NetPublicKey(key, host->session.GetSecretKey());
+    const Bytes right = cHand::Header(13, number) + Bytes({ 0 }) + Bytes(key, key + 32) + AddressBytes(HOME4);
+    Give(HOME4, right);                 // not from the server
+    Give(internet.places[0], cHand::Header(13, { 1, 1, 1, 1 }) + Bytes(right.begin() + 8, right.end()));
+    Give(internet.places[0], Bytes(right.begin(), right.end() - 1));
+    CHECK(guest->introduction.GetAddresses(addresses) == 0);
+    Give(internet.places[0], right);
+    CHECK(guest->introduction.GetAddresses(addresses) == 1 && addresses[0] == HOME4);
+    // A hello from another port of the host is worth a try, one from another address is not.
+    sPlatformAddress other = HOME4;
+    other.port = 999;
+    Give(other, cHand::Header(15, { 0, 0, 0, 0 }));
+    CHECK(guest->introduction.GetAddresses(addresses) == 2 && addresses[1] == other);
+    Give(AWAY4, cHand::Header(15, { 0, 0, 0, 0 }));
+    CHECK(guest->introduction.GetAddresses(addresses) == 2 && addresses[1] == other);
+    // The packets of the session are for the session.
+    for (int kind = 0; kind < 7; kind++) {
+        const Bytes packet = cHand::Header(kind, number);
+        CHECK(!guest->introduction.TakePacket(HOME4, packet.data(), (int)packet.size(), internet.time));
+    }
+
+    // The host says hello for two seconds, five times a second, and to 16 guests at most at the same time.
+    host->introduction.StartHosting(internet.places, 1, host->session.GetSecretKey(), internet.time);
+    const Bytes hostNumber(internet.flying.back().packet.begin() + 4, internet.flying.back().packet.begin() + 8);
+    const auto CountHellos = [&](const Bytes &packet, int guests) {
+        int hellos = 0;
+        for (int i = 0; i < guests; i++) {
+            Bytes one = packet;
+            one[25] = (unsigned char)(one[25] + i);
+            for (int twice = 0; twice < 2; twice++)
+                CHECK(host->introduction.TakePacket(internet.places[0], one.data(), (int)one.size(), internet.time));
+        }
+        for (int i = 0; i < 500; i++) {
+            for (const cInternet::sFlying &flying : internet.flying)
+                hellos += flying.packet.size() == 8 && flying.packet[3] == 15;
+            internet.flying.clear();
+            internet.time += 10;
+            host->introduction.Update(internet.time);
+        }
+        return hellos;
+    };
+    const Bytes news = cHand::Header(14, hostNumber) + AddressBytes(AWAY4);
+    CHECK(CountHellos(news, 1) == 10);
+    CHECK(CountHellos(news, 40) == 40 - 16 + 160);
+    CHECK(CountHellos(cHand::Header(14, number) + AddressBytes(AWAY4), 1) == 0);
+
+    // Nonsense.
+    cDice dice(83);
+    for (int i = 0; i < 20000; i++) {
+        cHome &home = i % 2 ? *host : *guest;
+        const Bytes &its = i % 2 ? hostNumber : number;
+        Bytes packet = cHand::Header(7 + dice.Below(9), its) + Bytes((size_t)dice.Below(80));
+        for (size_t j = 8; j < packet.size(); j++)
+            packet[j] = (unsigned char)dice.Next();
+        home.introduction.TakePacket(dice.Below(8) ? internet.places[0] : HOME4, packet.data(), (int)packet.size(), internet.time);
+        home.introduction.Update(internet.time += 10);
+        CHECK(internet.flying.size() < 100);
+        internet.flying.clear();
+    }
+}
+
 // More hosts than there is room for.
 static void TestFullServer()
 {
@@ -1451,6 +1775,8 @@ int main()
     TestSealing();
     TestServer();
     TestFullServer();
+    TestCodeText();
+    TestIntroduction();
     TestLimits();
     TestEnd();
     TestNonsense();
