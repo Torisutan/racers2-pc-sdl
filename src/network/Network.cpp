@@ -334,6 +334,14 @@ int cNetworkManager::Update()
     return 1;
 }
 
+void cNetworkManager::KeepAlive()
+{
+    if (m_transport == nullptr)
+        return;
+    m_transport->Receive();
+    m_transport->Update();
+}
+
 void cNetworkManager::HandleEvents()
 {
     while (m_transport != nullptr && !m_transport->events.empty()) {

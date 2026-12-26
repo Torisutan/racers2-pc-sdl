@@ -140,6 +140,8 @@ void cLoadingScreensManager::Begin(int mode)
 }
 
 // ---------------------------------------------------------------------------------------------------
+#include "NetworkManager.h"
+#include "PS2Network.h"
 #include "Renderer.h"        // cRenderer + gpRenderer @0x00549dfc [name oracle-attested]
 #include "Camera.h"          // cCamera::Use 0x004ba280
 #include "Secondaries.h"     // cSecondaryManager + g_secondaryManager @0x00554470
@@ -171,6 +173,7 @@ static const float g_pt01171875_5309c4 = 0.01171875f;   // 0x005309c4
 // `fstp st(0)` -- COMPILER STACK CLEANUP, not a source statement.
 void cLoadingScreensManager::Update(int noElapsed)
 {
+    gpNetworkManager->KeepAlive();      // port: DirectPlay had a thread of its own for this
     if (m_active == 0)
         return;
 

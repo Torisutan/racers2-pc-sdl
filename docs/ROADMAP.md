@@ -347,8 +347,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   connection was full, repeated inputs were sometimes empty, and the lobby asked for missing data far too often when the game runs fast
 - [x] While the game waits for the inputs of the others (`cNetworkManager::StopForData`), its window can be closed and a signal ends it: in less than 0.1 seconds
   instead of up to 10, with one of the others frozen (Linux, with and without a picture). The others hear of it and go on
-- [ ] The connections while a level loads: nobody calls `Update` then, and the others take the silence for a lost player. DirectPlay had a
-  thread of its own; here the loading screen has to do it, as not every system has threads
+- [x] The connections while a level loads: each update of the loading screen keeps them going (`cNetworkManager::KeepAlive`). The messages wait until the level is
+  there. With a copy that needs 24 seconds to load, the others raced without it before; now all begin together. The longest silence in a level is 0.1 seconds on the
+  Raspberry Pi. A computer a hundred times slower would still be too quiet for the 10 seconds
 - [ ] Joining by address: a switch on the command line first, then the menu
 - [ ] IPv6 in `PlatformNetwork.h`, beside IPv4: many connections at home can only be reached that way, and there no router has to be tricked,
   only its firewall. Until then nothing above the platform layer may look into an address, only compare and pass it on
