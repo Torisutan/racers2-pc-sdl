@@ -381,6 +381,7 @@ void cLoadingScreensManager::InitialiseOverlays()
         pos.y = (float)((i >> 1) & 1) * half.y;
         overlay->SetPosition(pos);
         overlay->SetSize(half);
+        overlay->SetScreenHold(SCREEN_HOLD_EDGES);     // port
         overlay->SetVisibility(1);
     }
 

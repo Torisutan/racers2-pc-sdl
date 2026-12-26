@@ -220,7 +220,7 @@ static void KeepShape(sOverlayProps &props, int hold)
     if (hold == SCREEN_HOLD_MIDDLE && props.corner[0].x <= 0.0f && props.corner[1].x >= 1.0f)
         return;
     float at = 0.0f;
-    if (hold == SCREEN_HOLD_MIDDLE || hold == SCREEN_HOLD_CONTINUED)
+    if (hold == SCREEN_HOLD_MIDDLE || hold == SCREEN_HOLD_CONTINUED || hold == SCREEN_HOLD_EDGES)
         at = 0.5f;
     else if (hold == SCREEN_HOLD_RIGHT)
         at = 1.0f;
@@ -252,6 +252,33 @@ static void RenderContinued(const sOverlayProps &props, cTextureBlends &blends)
         KeepShape(copy, SCREEN_HOLD_CONTINUED);
         if (copy.corner[1].x > 0.0f && copy.corner[0].x < 1.0f)
             gpRenderer->RenderOverlay(copy, blends);
+    }
+}
+
+// Port: the sides of an overlay with SCREEN_HOLD_EDGES that reaches an edge of a 4:3 screen. At its very edge a texture is mixed with the
+// opposite one, so the column is taken a little further in, and drawn from there on.
+static void RenderEdges(const sOverlayProps &props, cTextureBlends &blends)
+{
+    const float inset = 1.0f / 128.0f;
+    if (g_screenSize->Widening() == 1.0f)
+        return;
+    sOverlayProps shaped = props;
+    KeepShape(shaped, SCREEN_HOLD_EDGES);
+    const float width = shaped.corner[1].x - shaped.corner[0].x;
+    const float left = props.texture.m_uv[0].u, right = props.texture.m_uv[1].u;
+    if (props.corner[0].x <= 0.0f) {
+        sOverlayProps side = shaped;
+        side.corner[0].x = 0.0f;
+        side.corner[1].x = shaped.corner[0].x + width * inset;
+        side.texture.m_uv[0].u = side.texture.m_uv[1].u = left + (right - left) * inset;
+        gpRenderer->RenderOverlay(side, blends);
+    }
+    if (props.corner[1].x >= 1.0f) {
+        sOverlayProps side = shaped;
+        side.corner[0].x = shaped.corner[1].x - width * inset;
+        side.corner[1].x = 1.0f;
+        side.texture.m_uv[0].u = side.texture.m_uv[1].u = right - (right - left) * inset;
+        gpRenderer->RenderOverlay(side, blends);
     }
 }
 
@@ -305,6 +332,8 @@ void cOverlayManager::RenderOverlay(int onTop)
                 gpRenderer->RenderOverlay(props, blends);
                 if (ov->state >> ScreenHoldShift == SCREEN_HOLD_CONTINUED)
                     RenderContinued(ov->props, blends);
+                else if (ov->state >> ScreenHoldShift == SCREEN_HOLD_EDGES)
+                    RenderEdges(ov->props, blends);
             } else {
                 const sPoint topLeft = props.corner[0];
                 sPoint position;

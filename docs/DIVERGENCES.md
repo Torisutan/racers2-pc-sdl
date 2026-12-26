@@ -36,7 +36,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | "Screen resolution" with OpenGL | The screen changes its mode; its 16 and 32-bit modes are offered | The screen keeps its mode and the picture is enlarged to it. Always 640 x 480, and 800 x 600, 1024 x 768, 1280 x 1024 and 1600 x 1200 if the screen is that large, all with 32 bits | no |
 | Races on a screen wider than 4:3 | The view is as wide as with 4:3 and loses its top and bottom | It keeps its height and shows more at both sides. With 4:3 and narrower screens nothing changes | no |
 | Display of the race on a screen wider than 4:3 | Stretched with the screen | Keeps its shape, at the left and right edge of the screen; results in the middle | no |
-| Menus on a screen wider than 4:3 | Stretched with the screen | Keep their shape, in the middle of the screen; the background goes on at both sides. Loading screens are black there | no |
+| Menus and loading screens on a screen wider than 4:3 | Stretched with the screen | Keep their shape, in the middle of the screen; the background goes on at both sides | no |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
 | Picture with OpenGL | - | The default where there is no DirectX 8. It is sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars. The window can be made larger or smaller | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
