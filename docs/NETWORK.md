@@ -99,13 +99,13 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 5 | 0x0c | 5 | level loaded (to the host) |
 | 6 | 0x0e | 5 | all have finished (to the host) |
 | 7 | 0x15 | 5 | prepare the race |
-| 8 | 0x16 | 189 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up |
+| 8 | 0x16 | 193 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up, computer drivers |
 | 9 | 0x17 | 5 | sync pulse |
 | 10 | 0x19 | 9 | player gone: who, the first step without inputs |
 | 11 | 0x1b | 5 | the end, back to the lobby |
 | 12, 13 | 0x1c, 0x1e | 5 | next race, the same race again: bit n is set if the car with number n still has its player |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
-| 15 | 0x100 | 189 | the race the host has chosen, form as in 8, without players, delay, time and catch-up |
+| 15 | 0x100 | 193 | the race the host has chosen, form as in 8, without players, delay, time, catch-up and computer drivers |
 | 16 | 0x101 | 5 | answer to 7 (to the host) |
 | 130 | −100 | 17 | inputs: player, 2 bytes buttons, 2 bytes axes, step, race |
 | 131 | −1000 | 9 | repeat the inputs: step, player |
@@ -142,12 +142,16 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
 5. The level loads, and everyone says 5 again. A car with a block that is not on the list, or whose last brick is not the only chassis, becomes the first
    car of the game on every computer, because all have the same list and the same cars.
 
+The computer drivers stand behind the players in the order, up to 8 cars in all and none in a battle. Every computer calculates them itself. Car, figure
+and difficulty follow from the world and the place, as without a network, and nothing of them is sent in the race. Their name in the results is that of the
+figure. The host asks for them with `/cars` or `/racers`, the number of all cars.
+
 The detail of the graphics changes the race too: fewer boulders below 5, objects missing at 1. A network race has all of them, whatever is set; only the
 picture follows the setting.
 
 The cheats that change the race (Martian, mirror, super speed) are switched off. The options of the host count, at present the catch-up.
 
-Different from the sender of retail: message 16 and the catch-up in 8 are new, and the delay is really calculated (docs/BUGS.md).
+Different from the sender of retail: message 16, the catch-up and the computer drivers in 8 are new, and the delay is really calculated (docs/BUGS.md).
 
 ## The race
 
@@ -190,4 +194,4 @@ Different from retail: the number of the race in 130 and the players in 12 and 1
 `/drive 2` makes it a league of three races, `/drive 3` a battle. `/autodrive` drives the own car, fights in a battle and presses the keys that are
 needed. `/after 105` is what the host then chooses, one digit for each race: 1 the same again, 0 the next one, 5 the end. `/laps N` is the number of laps,
 `/later N` that from the second lobby on, and `/more N` the number of players that the host waits for there. With `/statehash FILE` each copy writes a number for the state after every step, and they have to be the same from the last
-step 0 on. More copies on one computer need `/multi`.
+step 0 on, but if packets get lost not in the last steps: a copy that is done can no longer send them again. More copies on one computer need `/multi`.

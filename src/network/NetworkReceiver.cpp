@@ -275,9 +275,9 @@ bool cNetworkControl::ReceiveStart(sPacket_RaceStarting *packet)
     }
     if (!ReceiveRaceInformation(packet))
         return false;
-    gpRaceData->m_numRacers = packet->m_numPlayers;
-    for (int i = 0; i < packet->m_numPlayers; i++)
-        gpRaceData->m_players[i].m_unk04 = packet->m_ids[i];
+    gpRaceData->m_numRacers = packet->m_numPlayers + packet->m_numComputers;
+    for (int i = 0; i < gpRaceData->m_numRacers; i++)
+        gpRaceData->m_players[i].m_unk04 = i < packet->m_numPlayers ? packet->m_ids[i] : -1;
     gpRaceData->m_catchUp = packet->m_catchUp;
     m_frameCounter = (int)packet->m_time;       // LoadingComplete begins the random numbers with it
     g_controlInterface->SetInputDelay(packet->m_inputDelay);
@@ -310,10 +310,14 @@ void cNetworkControl::StartTheRace()
     }
     for (int i = 0; i < gpRaceData->m_numRacers; i++) {
         sRacePlayerRecord &racer = gpRaceData->m_players[i];
-        const sNetPlayer &player = m_players[FindPlayer(racer.m_unk04)];
-        racer.m_control = racer.m_unk04 == gpNetworkManager->GetLocalPlayerGameID() ? 1 : 3;
         racer.m_racerKind = 1;
         racer.m_unk18 = 0;
+        if (racer.m_unk04 == -1) {
+            racer.m_control = 2;        // cSecondaryManager::ChooseCars gives it car and figure, by the world and the place
+            continue;
+        }
+        const sNetPlayer &player = m_players[FindPlayer(racer.m_unk04)];
+        racer.m_control = racer.m_unk04 == gpNetworkManager->GetLocalPlayerGameID() ? 1 : 3;
         racer.m_carData = player.m_carData;
         racer.m_character = player.m_character;
     }

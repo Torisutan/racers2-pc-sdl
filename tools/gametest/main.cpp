@@ -9,6 +9,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include "CmdLine.h"
 #include "Bodyparts.h"
 #include "ControlGeneric.h"
 #include "File.h"
@@ -333,9 +334,10 @@ static void TestNetMessages()
     start.m_inputDelay = 6;
     start.m_time = 0xfffffffeu;
     start.m_catchUp = 7;
+    start.m_numComputers = 3;
     expected = { 8 };
-    for (int i = 1; i < 48; i++)
-        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : i == 47 ? 7u : 0u, 4);
+    for (int i = 1; i < 49; i++)
+        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : i == 47 ? 7u : i == 48 ? 3u : 0u, 4);
     CheckMessage(&start, sizeof(start), expected);
 
     start.m_type = NET_MESSAGE_RACE_INFO;
@@ -860,6 +862,10 @@ static void TestNetValues()
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; }) && Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; start.m_numPlayers = 7; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_catchUp = 2; }) && !Start([](sPacket_RaceStarting &start) { start.m_laps = 0; }));
 
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numComputers = 1; }) && !Start([](sPacket_RaceStarting &start) { start.m_numComputers = -1; }));
+    CHECK(Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 2; start.m_numComputers = 6; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 2; start.m_numComputers = 6; start.m_gameMode = 3; }));
+
     const std::unique_ptr<sUniqueBlockData[]> blocks(new sUniqueBlockData[40]);
     const auto Known = [&](int count, int chassis, int other) {
         const sBrickCreationWrapper car = MakeCar(3);
@@ -1280,6 +1286,35 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     host.hasStarted = false;
     host.control.ServerStartingRace();
     CHECK(UpdateLobby(all, [&] { return host.hasStarted; }) && host.inputDelay == NET_LONGEST_INPUT_DELAY);
+
+    // With computer drivers up to the number of cars that the host wants, but not in a battle.
+    const auto Computers = [&](const char *option, int mode) {
+        char program[] = "gametest", cars[] = "/racers", number[8];
+        snprintf(number, sizeof(number), "%s", option);
+        char *arguments[] = { program, cars, number };
+        CmdLine_Set(3, arguments);
+        const int oldMode = host.control.m_gameMode;
+        host.control.m_gameMode = mode;
+        const int count = host.control.CountComputers(4);
+        host.control.m_gameMode = oldMode;
+        CmdLine_Set(1, arguments);
+        return count;
+    };
+    CHECK(Computers("6", 0) == 2 && Computers("8", 2) == 4 && Computers("99", 0) == 4 && Computers("3", 0) == 0 && Computers("0", 0) == 0);
+    CHECK(Computers("8", 3) == 0 && host.control.CountComputers(4) == 0);
+    late.Use();
+    late.control.m_clientState = 6;
+    start.m_numComputers = 3;
+    CHECK(control.ReceiveStart(&start));
+    control.StartTheRace();
+    CHECK(gpRaceData->m_numRacers == 7);
+    for (int i = 0; i < 7; i++) {
+        const sRacePlayerRecord &racer = gpRaceData->m_players[i];
+        CHECK(racer.m_unk04 == (i < 4 ? start.m_ids[i] : -1) && racer.m_racerKind == 1);
+        CHECK(racer.m_control == (i >= 4 ? 2 : i == own ? 1 : 3));
+    }
+    start.m_numComputers = 5;
+    CHECK(!control.ReceiveStart(&start));
 
     // Nobody new finds the game any more.
     const std::unique_ptr<cLobbyComputer> stranger(new cLobbyComputer("EEL", 5));

@@ -332,11 +332,10 @@ Steps, each small enough for one branch. The local network has to work properly 
     not locked while somebody was typing
   - The panel with the race in the lobby goes beyond the right edge at 4:3 and fits at 16:9. It stays so
 - [ ] The menu, to be asked first because retail has nothing for it: a place for joining by address, leaving a running race (there is no pause),
-  "Waiting for Players" for the guests (text 0x10f is there), a check that "Start game" is not used alone
-- [ ] Computer drivers in a network race, up to 8 cars together with the players. Retail starts one with the players only and uses them just to
-  take over the car of somebody who has gone. Every computer calculates them itself, so nothing of them is sent in each step; the start of the race
-  has to say how many there are, their cars and figures, and the difficulty and catch-up of the host. To be checked: nothing they do may depend
-  on who the player at this computer is (`m_racerControl` 1 against 3). After a race between players works
+  "Waiting for Players" for the guests (text 0x10f is there), a check that "Start game" is not used alone, the number of cars with computer drivers
+- [x] Computer drivers in a network race, up to 8 cars together with the players. The host starts the game with `/cars 4`, `6` or `8` (as in retail without a
+  network) or `/racers N`; without that only the players drive. The start says how many there are, every computer calculates them itself. Same state in all five
+  worlds, in a league, with lost packets, and after a player or the host has left. Not in a battle: the computer cannot fight one, in retail neither
 - [x] A race between copies of the game on one computer, without a window in front: all state hashes are the same (Linux, see above)
 - [ ] The same between systems: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi), over a real network
 - [x] A network race driven to its finish on all computers, with the results: copies on one computer, see "Afterwards". Nobody has looked at the results on
