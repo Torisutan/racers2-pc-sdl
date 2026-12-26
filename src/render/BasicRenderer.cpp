@@ -140,7 +140,7 @@ static const sMatrix4 sIdentity = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 
 
 cBasicRenderer::cBasicRenderer()
     : m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
-      m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_surroundings(sIdentity), m_textureTransforms(), m_texturesMoved(0),
+      m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_surroundings(sIdentity), m_textureTransforms(), m_texturesMoved(0), m_strip(),
       m_nearClip(0.0f), m_mirrored(0),
       m_viewports(), m_currentViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
       m_clearingSkyBoxes(0), m_customAlpha(1.0f), m_shadowBuffer(0)
@@ -516,6 +516,122 @@ int cBasicRenderer::ChooseTerrainDetail(cTerrain2 &terrain)
         numInSight++;
     }
     return numInSight;
+}
+
+// The order of the corners is that of the original: it decides along which diagonal a square is bent.
+void cBasicRenderer::AddTerrainGrid(const cTerrain2 &terrain, const sGridInfo &grid)
+{
+    const sMapGrid &map = grid.mip[grid.mipLevel];
+    const int width = map.width, height = map.height;
+    const sTerrainTextureArea &area = terrain.m_textureArea;
+    const float scaleU = 1.0f / (float)(terrain.m_gridSpanX - 1) * (area.x1 - area.x0);
+    const float scaleV = 1.0f / (float)(terrain.m_gridSpanZ - 1) * (area.y1 - area.y0);
+    const float originX = (float)(grid.originX - (terrain.m_dimX >> 1)), originZ = (float)(grid.originZ - (terrain.m_dimZ >> 1));
+    const float toNormal = 1.0f / 127.0f;
+    sTerrainPoint *point = &m_strip.points[m_strip.numPoints];
+    const sHMapPoint *from = map.points;
+    for (int row = 0; row < height; row++) {
+        const float z = (float)(row << grid.mipLevel);
+        for (int column = 0; column < width; column++, point++, from++) {
+            const float x = (float)(column << grid.mipLevel);
+            // The scale of z for x as well, as the original does.
+            point->position = Vector((x + originX) * terrain.m_scale.z, (float)(short)from->height * terrain.m_scale.y, (z + originZ) * terrain.m_scale.z);
+            point->normal = Vector((float)from->normal[0] * toNormal, (float)from->normal[1] * toNormal, (float)from->normal[2] * toNormal);
+            point->weights[0] = (unsigned char)(from->weight0 << 4);
+            point->weights[1] = (unsigned char)(from->weight1 << 4);
+            point->weights[2] = (unsigned char)(from->weight2 << 4);
+            point->weights[3] = (unsigned char)(from->weight3 << 4);
+            point->uv.u = x * scaleU;
+            point->uv.v = z * scaleV;
+        }
+    }
+
+    unsigned short *const first = &m_strip.indices[m_strip.numIndices], *index = first;
+    const auto Add = [&index](int i) { *index++ = (unsigned short)i; };
+    int start = m_strip.numPoints;                      // of the row
+    if (m_strip.numIndices != 0) {
+        Add(index[-1]);
+        Add(start);
+    }
+    unsigned short *const join = index;
+    if (grid.GetKind() == 7) {                          // without holes: there and back
+        for (int row = 0; row < height - 1; row++, start += width) {
+            for (int i = 0; i < width; i++) {
+                const int column = row % 2 == 0 ? i : width - 1 - i;
+                Add(start + column);
+                Add(start + width + column);
+            }
+            Add(index[-1]);
+        }
+    } else {
+        const unsigned short *const begin = m_strip.numIndices != 0 ? join - 1 : join;
+        const sHMapPoint *corner = map.points + width + 1;          // the far right one of a square says whether it is a hole
+        int hole = corner->topFlag;
+        for (int row = 0; row < height - 1; row++, start += width, corner++) {
+            for (int column = 0; column < width - 1; column++, corner++) {
+                const int corner0 = start + column;
+                if (hole != corner->topFlag) {
+                    hole = corner->topFlag;
+                    if (hole) {
+                        Add(corner0);
+                        Add(corner0 + width);
+                    } else if (index > begin) {
+                        Add(index[-1]);
+                        Add(corner0);
+                        Add(corner0);
+                        Add(corner0);
+                    }
+                }
+                if (!hole) {
+                    Add(corner0);
+                    Add(corner0 + width);
+                }
+            }
+            if (!hole) {
+                Add(start + width - 1);
+                Add(start + width - 1 + width);
+            }
+            hole = 1;
+        }
+        if (index > join) {
+            Add(index[-1]);
+            Add(index[-1]);
+        } else {
+            index = first;
+        }
+    }
+    m_strip.numIndices += (int)(index - first);
+    m_strip.numPoints += width * height;
+}
+
+void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
+{
+    if (ChooseTerrainDetail(terrain) == 0)
+        return;
+    SetGridMipEdges(&terrain);
+    // m_gridList has the parts with the same textures next to each other.
+    int count = 0, same = 0;
+    m_strip.numPoints = m_strip.numIndices = 0;
+    for (int i = 0; i < terrain.m_numGrids; i++) {
+        const sGridInfo &grid = *terrain.m_gridList[i];
+        if (!grid.HasSameLayers())
+            same = 0;
+        if (grid.mipLevel < 0)
+            continue;
+        if (count > 0 && (!same || count == sTerrainStrip::MAX_GRIDS)) {
+            DrawTerrainStrip(m_strip);
+            m_strip.numPoints = m_strip.numIndices = count = 0;
+        }
+        if (count++ == 0) {
+            m_strip.numLayers = grid.numLayers;
+            for (int layer = 0; layer < grid.numLayers; layer++)
+                m_strip.textures[layer] = terrain.m_textures[grid.terrainLayers[layer]];
+        }
+        same = 1;
+        AddTerrainGrid(terrain, grid);
+    }
+    if (count > 0)
+        DrawTerrainStrip(m_strip);
 }
 
 // ---- textures

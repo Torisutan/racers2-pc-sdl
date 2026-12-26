@@ -144,9 +144,11 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   the limit of transparency. The game never turns fog on, so there is none here. The races are drawn about twice as fast as with DirectX
 - [x] The kinds of texture on models (`eMapType`): surroundings mirrored in cars and water, several textures at once, moving ones.
   `GetTexturePasses` in `cBasicRenderer` says for all later renderers how the eleven combinations are drawn. The same as with DirectX in all
-  five demo races, and with each combination forced on every model. Bumps are never drawn: DirectX has no combination for them either
-- [ ] Terrain with its levels of detail, and the sky. `SkyBoxClearsZBuffer` must then answer like the DirectX renderer: the picture is not
-  erased where the sky covers it
+  five demo races, and with six of the other seven combinations forced on every model. Bumps are never drawn: DirectX has no combination for them either
+- [x] Terrain with its levels of detail, holes and layers, and the sky. `DrawTerrain` in `cBasicRenderer` makes the strips for all later
+  renderers. The same as with DirectX in all five demo races, also at low detail. The picture is always erased, although the DirectX
+  renderer leaves that to the sky: no difference was found, and it costs nothing today. The wireframe of the terrain is not there, nothing
+  turns it on (`cApplication::DrawLines`)
 - [ ] Particles and the sun
 - [ ] Shadows with the stencil buffer, drawing into textures
 - [ ] Pictures of all five demo races and the menu compared with DirectX; the differences explained or gone. Also where point lights and
