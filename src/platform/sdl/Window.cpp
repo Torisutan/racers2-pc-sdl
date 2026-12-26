@@ -2,6 +2,7 @@
 #include "PlatformInput.h"
 #include "PlatformSound.h"
 #include "PlatformWindow.h"
+#include "Icon.h"
 #include <SDL3/SDL.h>
 #ifdef SDL_PLATFORM_WINDOWS
 #include <windows.h>
@@ -12,6 +13,20 @@
 
 static SDL_Window   *sWindow;
 static SDL_GLContext sOpenGL;
+
+// In Windows the window has the icon of the program (src/platform/windows/racers2.rc), which SDL_RegisterApp takes.
+static void SetIcon()
+{
+#ifndef SDL_PLATFORM_WINDOWS
+    SDL_Surface *icon = SDL_CreateSurface(WINDOW_ICON_SIZE, WINDOW_ICON_SIZE, SDL_PIXELFORMAT_RGBA8888);
+    if (icon == 0)
+        return;
+    for (int y = 0; y < WINDOW_ICON_SIZE; y++)
+        SDL_memcpy((char *)icon->pixels + y * icon->pitch, WindowIcon + y * WINDOW_ICON_SIZE, (size_t)WINDOW_ICON_SIZE * sizeof(WindowIcon[0]));
+    SDL_SetWindowIcon(sWindow, icon);       // where the system has none for windows, nothing happens
+    SDL_DestroySurface(icon);
+#endif
+}
 
 int PlatformInitialise()
 {
@@ -142,6 +157,7 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     if (window.background)      // before it is shown, so that it never covers anything, and once more after
         SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 #endif
+    SetIcon();
     SDL_ShowWindow(sWindow);
     if (window.openGL && window.fullScreen)
         SDL_SyncWindow(sWindow);        // some systems take a while to give it the size of the screen
