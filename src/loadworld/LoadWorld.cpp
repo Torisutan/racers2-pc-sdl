@@ -347,7 +347,7 @@ void cLegoWorld::InitialiseObject()
         int control = cFileReader(data, sizeof(int)).Int();
         if (strcmp(head.className.d, "cAIQuad") == 0)
             continue;
-        if ((control & 3 << 26) != 0 && gpRenderer->m_detailLevel <= 1)
+        if ((control & 3 << 26) != 0 && gpRenderer->GetRaceDetailLevel() <= 1)
             continue;
         sWorldObjectRecord *record = ObjectAt<sWorldObjectRecord>(dest);
         record->m_00 = head.tag;

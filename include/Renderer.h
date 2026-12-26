@@ -341,6 +341,7 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     // REFCOUNTED: guards on the counter at +0x130 (this[0x130]) and does the work only on the 0->1 edge,
     // but bumps the counter on EVERY call. Builds the projected-shadow render object (0x3c bytes, fn-ptr
     // callback 0x0043b860), loads "game data\common\effects\shadow*" via LoadTexture, and registers it.
+    int   GetRaceDetailLevel() const;       // port: for what changes the race itself and not only the picture
     void  SetOptions(int detailLevel, int option4d4, int option4d8);  // 0x004bec30 (PS2 0x2f7f00)
     void  InitialiseProjectedShadows();                  // 0x004be650 (PS2 InitialiseProjectedShadows__9cRendererFv)
     void  ShutdownProjectedShadows();                    // 0x004be860 (PS2 0x2f7930 ShutdownProjectedShadows__9cRendererFv)
