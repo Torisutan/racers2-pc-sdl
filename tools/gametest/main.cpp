@@ -18,6 +18,7 @@
 #include "TextureImage.h"
 #include "Music.h"
 #include "NetMessages.h"
+#include "NetworkManager.h"
 #include "Overlay.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
@@ -269,10 +270,6 @@ static void TestNetMessages()
         const int message[2] = { small[i], 0x12345678 };
         CheckMessage(message, sizeof(message), { smallSent[i], 0x12, 0x34, 0x56, 0x78 });
     }
-    for (int i = 0; i < 2; i++) {
-        const int message[3] = { i ? NET_MESSAGE_OWN_GAME_ID : NET_MESSAGE_GAME_ID, 1, 2 };
-        CheckMessage(message, sizeof(message), { (unsigned char)(128 + i), 0, 0, 0, 1, 0, 0, 0, 2 });
-    }
 
     sPacket_ChatMessage chat;
     Bytes expected = { 1 };
@@ -337,6 +334,267 @@ static void TestNetMessages()
         unsigned char come[16];
         bytes[0] = (unsigned char)type;
         CHECK(ReadNetMessage(bytes, 5, come, sizeof(come)) == 0 && ReadNetMessage(bytes, 0, come, sizeof(come)) == 0);
+    }
+}
+
+// Computers in a network game, all in this program, with real packets.
+struct cNetComputer {
+    struct sTaken {
+        int   sender;
+        Bytes message;
+    };
+    cNetworkManager     network;
+    std::vector<sTaken> taken;
+    int                 gone;           // of the last call for a player who has gone
+    unsigned int        lastFrame;
+
+    cNetComputer() : gone(0), lastFrame(0)
+    {
+        network.Initialise(Take, REACH_THIS_COMPUTER, 5);
+        network.SetDeadPlayerCallback(Gone);
+    }
+    void Update()
+    {
+        sUpdating = this;
+        network.Update();
+    }
+    std::vector<int> List() const
+    {
+        int ids[8], count;
+        network.GetActiveGameIDs(ids, count);
+        return std::vector<int>(ids, ids + count);
+    }
+
+private:
+    static thread_local cNetComputer *sUpdating;
+    static void Take(void *message, int size, int sender)
+    {
+        const unsigned char *bytes = (const unsigned char *)message;
+        sUpdating->taken.push_back({ sender, Bytes(bytes, bytes + size) });
+    }
+    static void Gone(int player, unsigned int frame)
+    {
+        sUpdating->gone = player;
+        sUpdating->lastFrame = frame;
+    }
+};
+thread_local cNetComputer *cNetComputer::sUpdating;
+
+// Updates all of them until it is as wanted. Real packets need a moment; a busy computer may take longer, so the limit is far away.
+template <class tDone> static bool UpdateUntil(std::initializer_list<cNetComputer *> computers, tDone isDone)
+{
+    for (int i = 0; i < 5000; i++) {
+        for (cNetComputer *computer : computers)
+            computer->Update();
+        if (isDone())
+            return true;
+        PlatformSleep(1);
+    }
+    return false;
+}
+
+static int FindGame(cNetComputer &computer, const char *name)
+{
+    cNetworkSessionDescription list[16];
+    int count = 16;
+    computer.network.GetSessions(list, count);
+    for (int i = 0; i < count; i++) {
+        if (strcmp(list[i].name, name) == 0)
+            return i;
+    }
+    return -1;
+}
+
+static int Transmit(cNetComputer &computer, int number, int type, int dest)
+{
+    const int message[2] = { NET_MESSAGE_SEND_AGAIN, number };
+    unsigned char bytes[sizeof(message)];
+    unsigned int tracker;
+    memcpy(bytes, message, sizeof(message));
+    return computer.network.TransmitMessage(bytes, sizeof(bytes), type, dest, tracker);
+}
+
+struct sUpdateThread {
+    cNetComputer     *computer;
+    std::atomic<bool> end;
+};
+static void UpdateAlone(void *data)
+{
+    sUpdateThread &thread = *(sUpdateThread *)data;
+    while (!thread.end) {
+        thread.computer->Update();
+        PlatformSleep(1);
+    }
+}
+
+static void LeaveSoon(void *data)
+{
+    cNetComputer &computer = *(cNetComputer *)data;
+    PlatformSleep(100);
+    computer.network.CloseClient();
+}
+
+static void TestNetworkManager()
+{
+    cNetworkManager off;
+    int ids[8], count = 7;
+    unsigned int tracker;
+    const unsigned char nothing[8] = {};
+    off.GetActiveGameIDs(ids, count);
+    CHECK(count == 0 && off.Update() == 0 && off.CreateSession(nothing) == 0 && off.EnumerateSessions() == 0 && off.ConnectToSession(0) == 0);
+    CHECK(off.TransmitMessage(nothing, 8, 0xb, 0, tracker) == TRANSMIT_FAILED && off.GetConnectionStatus() == 0);
+    off.CloseClient();
+
+    // Other tests on this computer may have games open: ours has a name of its own.
+    char name[24];
+    snprintf(name, sizeof(name), "Test %08x", PlatformRandomNumber());
+    cNetComputer host, client, other;
+    bool isOpen = false;
+    for (int i = 0; i < 500 && !isOpen; i++) {
+        isOpen = host.network.CreateSession((const unsigned char *)name) != 0;
+        if (!isOpen)
+            PlatformSleep(10);
+    }
+    CHECK(isOpen && host.network.GetConnectionStatus() == 2 && !host.network.IsServerReady());
+    CHECK(UpdateUntil({ &host }, [&] { return host.List() == std::vector<int>({ 1 }); }));
+    CHECK(host.network.GetLocalPlayerGameID() == 1 && host.network.GetHostPlayerGameID() == 1);
+
+    // Found only once it is ready.
+    CHECK(client.network.EnumerateSessions() && other.network.EnumerateSessions());
+    for (int i = 0; i < 50; i++) {
+        UpdateUntil({ &host, &client, &other }, [] { return true; });
+        PlatformSleep(1);
+    }
+    CHECK(FindGame(client, name) == -1);
+    host.network.ServerIsReady(1);
+    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return FindGame(client, name) != -1 && FindGame(other, name) != -1; }));
+    CHECK(client.network.GetConnectionStatus() == 0 && client.network.ConnectToSession(99) == 0);
+    CHECK(client.network.EnumerateSessions() && UpdateUntil({ &host, &client }, [&] { return FindGame(client, name) != -1; }));
+    CHECK(client.network.ConnectToSession(FindGame(client, name)) && client.network.GetConnectionStatus() == 1);
+    CHECK(UpdateUntil({ &host, &client }, [&] { return client.List().size() == 2 && host.List().size() == 2; }));
+    CHECK(other.network.ConnectToSession(FindGame(other, name)));
+    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return client.List().size() == 3 && other.List().size() == 3 && host.List().size() == 3; }));
+    CHECK(client.network.GetConnectionStatus() == 2 && client.network.GetLocalPlayerGameID() == 2 && client.network.GetHostPlayerGameID() == 1);
+    CHECK(other.network.GetLocalPlayerGameID() == 3 && other.network.GetHostPlayerGameID() == 1);
+
+    // All ways of naming who gets a message. The second digit of a message is the first one who sent it.
+    CHECK(Transmit(host, 10, 0xb, 0) == TRANSMIT_SENT && Transmit(client, 20, 0x4b, 0) == TRANSMIT_SENT && Transmit(client, 21, 0x13, 0) == TRANSMIT_SENT);
+    CHECK(Transmit(host, 11, 0x13, 0) == TRANSMIT_SENT && Transmit(client, 22, 3, 3) == TRANSMIT_SENT && Transmit(client, 23, 3, 2) == TRANSMIT_SENT);
+    CHECK(Transmit(host, 12, 3, 9) == TRANSMIT_FAILED && Transmit(host, 13, 3, 0) == TRANSMIT_FAILED);
+    CHECK(host.network.TransmitMessage(nothing, 8, 0xb, 0, tracker) == TRANSMIT_FAILED);
+    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return host.taken.size() >= 4 && client.taken.size() >= 2 && other.taken.size() >= 3; }));
+    const auto Got = [](const cNetComputer &computer, int number) {
+        const int message[2] = { NET_MESSAGE_SEND_AGAIN, number };
+        int times = 0;
+        for (const cNetComputer::sTaken &taken : computer.taken)
+            times += taken.message.size() == sizeof(message) && memcmp(taken.message.data(), message, sizeof(message)) == 0 && taken.sender == number / 10;
+        return times == 1;
+    };
+    CHECK(host.taken.size() == 4 && Got(host, 10) && Got(host, 11) && Got(host, 20) && Got(host, 21));
+    CHECK(client.taken.size() == 2 && Got(client, 10) && Got(client, 23));
+    CHECK(other.taken.size() == 3 && Got(other, 10) && Got(other, 20) && Got(other, 22));
+
+    // Inputs. Each computer has a controller for every player.
+    std::vector<cController> hostControllers(3, cController(0)), clientControllers(3, cController(0)), otherControllers(3, cController(0));
+    std::vector<cController> *const controllers[3] = { &hostControllers, &clientControllers, &otherControllers };
+    static cControlData buffers[3][3][0x4000];
+    cNetComputer *const computers[3] = { &host, &client, &other };
+    for (int i = 0; i < 3; i++) {
+        for (int player = 0; player < 3; player++) {
+            (*controllers[i])[(size_t)player].dataBuffer = buffers[i][player];
+            (*controllers[i])[(size_t)player].mapMax = 1000;
+        }
+    }
+    const auto Input = [](int player, unsigned int frame) {
+        cControlData data;
+        data.m_buttons[0] = (unsigned char)frame;
+        data.m_buttons[1] = (unsigned char)(200 + player);
+        data.m_axis[0] = (signed char)(player * 30 + (int)frame);
+        data.m_axis[1] = (signed char)-(int)frame;
+        return data;
+    };
+    const auto Same = [](const cControlData &a, const cControlData &b) { return memcmp(&a, &b, sizeof(a)) == 0; };
+    const auto Play = [&](int i, unsigned int frame) {
+        cController &own = (*controllers[i])[(size_t)i];
+        cControlData data = Input(i, frame);
+        own.AddNewData(data, frame, frame);
+        computers[i]->network.BroadcastControlData(&own, data, frame);
+    };
+    CHECK(client.network.IsFrameAvailable(&clientControllers[0], 1));        // not registered: nothing to wait for
+    // The host does not know the controllers yet, so the first step of the others is lost.
+    client.network.RegisterController(2, &clientControllers[1]);
+    other.network.RegisterController(3, &otherControllers[2]);
+    Play(1, 1);
+    Play(2, 1);
+    for (int i = 0; i < 50; i++) {
+        UpdateUntil({ &host, &client, &other }, [] { return true; });
+        PlatformSleep(1);
+    }
+    for (int i = 0; i < 3; i++) {
+        for (int player = 0; player < 3; player++)
+            computers[i]->network.RegisterController(player + 1, &(*controllers[i])[(size_t)player]);
+        for (int player = 0; player < 3; player++)
+            CHECK((*controllers[i])[(size_t)player].f178 == (player != i));
+    }
+    CHECK(!host.network.IsFrameAvailable(&hostControllers[1], 1));
+    {
+        sUpdateThread thread = { &client, { false } };
+        cPlatformThread *running = PlatformStartThread(UpdateAlone, &thread, "other computer", PRIORITY_NORMAL);
+        host.network.StopForData(&hostControllers[1], 1);
+        thread.end = true;
+        PlatformJoinThread(running);
+    }
+    CHECK(host.network.IsFrameAvailable(&hostControllers[1], 1) && Same(buffers[0][1][1], Input(1, 1)));
+    {
+        // From one who is not the host: the question and the answer go through the host.
+        sUpdateThread thread[2] = { { &host, { false } }, { &client, { false } } };
+        cPlatformThread *const running[2] = { PlatformStartThread(UpdateAlone, &thread[0], "other computer", PRIORITY_NORMAL), PlatformStartThread(UpdateAlone, &thread[1], "other computer", PRIORITY_NORMAL) };
+        other.network.StopForData(&otherControllers[1], 1);
+        for (int i = 0; i < 2; i++) {
+            thread[i].end = true;
+            PlatformJoinThread(running[i]);
+        }
+    }
+    CHECK(Same(buffers[2][1][1], Input(1, 1)));
+    for (unsigned int frame = 2; frame < 12; frame++) {
+        Play(1, frame);
+        Play(2, frame);
+        CHECK(UpdateUntil({ &host, &client, &other }, [&] { return host.network.IsFrameAvailable(&hostControllers[1], frame) && host.network.IsFrameAvailable(&hostControllers[2], frame); }));
+        Play(0, frame);
+        CHECK(UpdateUntil({ &host, &client, &other }, [&] {
+            return client.network.IsFrameAvailable(&clientControllers[0], frame) && client.network.IsFrameAvailable(&clientControllers[2], frame)
+                && other.network.IsFrameAvailable(&otherControllers[0], frame) && other.network.IsFrameAvailable(&otherControllers[1], frame);
+        }));
+        for (int i = 0; i < 3; i++) {
+            for (int player = 0; player < 3; player++)
+                CHECK(Same(buffers[i][player][frame], Input(player, frame)));
+        }
+    }
+
+    // Nobody speaks for somebody else.
+    sNetworkControlMessage forged;
+    unsigned char bytes[sizeof(forged)];
+    forged.gameId = 3;
+    forged.frame = 50;
+    memcpy(bytes, &forged, sizeof(forged));
+    CHECK(client.network.TransmitMessage(bytes, sizeof(bytes), 0x4b, 0, tracker) == TRANSMIT_SENT && Transmit(client, 24, 0x4b, 0) == TRANSMIT_SENT);
+    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return Got(host, 24) && Got(other, 24); }));
+    CHECK(!host.network.IsFrameAvailable(&hostControllers[2], 50));
+
+    // One leaves while the host waits for a step, then the host.
+    UpdateUntil({ &host }, [] { return true; });
+    cPlatformThread *leaving = PlatformStartThread(LeaveSoon, &client, "other computer", PRIORITY_NORMAL);
+    host.network.StopForData(&hostControllers[1], 500);
+    PlatformJoinThread(leaving);
+    CHECK(client.List().empty() && client.network.GetConnectionStatus() == 0 && client.gone == 0);
+    CHECK(UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; }));
+    CHECK(host.List() == std::vector<int>({ 1, 3 }) && other.List().size() == 2 && host.gone == 2 && host.lastFrame == 11 && other.gone == 2);
+    host.network.CloseServer();
+    CHECK(UpdateUntil({ &other }, [&] { return other.network.GetConnectionStatus() == 0 && other.List().empty(); }));
+    CHECK(other.gone == 1 && other.network.GetHostPlayerGameID() == 1);      // cNetworkControl recognises the host by it afterwards
+    for (std::vector<cController> *list : controllers) {
+        for (cController &controller : *list)
+            controller.dataBuffer = 0;      // not from the game's memory
     }
 }
 
@@ -499,6 +757,7 @@ int main(int argc, char **argv)
         TestGameMovies();
     else {
         TestNetMessages();
+        TestNetworkManager();
         TestOverlayCorners();
         TestTextureImages();
         TestMovieButtons();

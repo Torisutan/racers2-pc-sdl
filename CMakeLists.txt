@@ -20,8 +20,7 @@ if(LR2_SANITIZE)
     add_compile_definitions(LR2_SEPARATE_BLOCKS)
 endif()
 
-# The original's renderer and network need DirectX 8 and a 32-bit Windows compiler. Without them the game runs, but
-# draws nothing and has no multiplayer (docs/ROADMAP.md, steps 8 to 10).
+# The original's renderer needs DirectX 8 and a 32-bit Windows compiler. OpenGL is there on every system.
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     option(LR2_DIRECTX "Build with DirectX 8" ON)
 else()
@@ -53,7 +52,7 @@ target_include_directories(racers2_settings SYSTEM INTERFACE third_party/khronos
 target_link_libraries(racers2_settings INTERFACE SDL3::SDL3)
 if(LR2_DIRECTX)
     target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX)
-    target_link_libraries(racers2_settings INTERFACE LR2::DirectX8 dxguid)
+    target_link_libraries(racers2_settings INTERFACE LR2::DirectX8)
 endif()
 if(WIN32)
     target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32 ws2_32)
