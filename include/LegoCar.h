@@ -170,15 +170,20 @@ struct cLegoCar : cCar {
     // UpdatePhysics()`, and a differing return type is not covariant, so `void` would NOT override it.
     // As `int` it becomes an implicit override and MSVC emits the `@88@` thunk 0x00445ba0 -- the same free
     // mechanism that gave cWeaponSlizer its thunk. Body 0x004431a0 is only REIMPLEMENTED, no golden risked.
-    int  UpdatePhysics();
+    int  UpdatePhysics() override;
     // 0x00442f20 (PS2 PreparePhysics__8cLegoCarFv @0x284aa0) -- seed this frame's force/torque
     // accumulators; three paths (wheels-on-ground / bonus-game mode / base handoff).
-    int  PreparePhysics();
+    int  PreparePhysics() override;
     static cLegoCar *CreateALegoCar(cLegoRacer *racer, char *name, const Vector &pos);   // 0x00443360 (PS2 0x00284e40)
-    int  UpdateObject(float dt);             // 0x00442730 UpdateObject, PAL 0x00284040
+    int  UpdateObject(float dt) override;             // 0x00442730 UpdateObject, PAL 0x00284040
     cLegoCar(sInitLegoCar *init);        // 0x004408a0 (PS2 __ct__8cLegoCarFP12sInitLegoCar)
-    void StoreSubFrameState(const Vector &pos, const Quaternion &rot);   // 0x004436e0 (PS2 0x00285600, slot 1)
-    virtual int  GetObjectSize() { return 0x2d0; }                // 0x00440950 (PS2 cLegoCar::GetObjectSize) -- return 0x2d0
+    void StoreSubFrameState(const Vector &pos, const Quaternion &rot) override;   // 0x004436e0 (PS2 0x00285600, slot 1)
+    // port: the car is drawn beside its physics, turned by the wheelie, and its wheels go up and down. These follow the picture between
+    // two steps, too.
+    void StoreOldPQ() override;
+    void GetSubFrameSeat(Vector &offset, Quaternion &orientation) const;
+    Vector GetSubFrameWheelPos(const cLegoWheel &wheel) const;       // from the car, as cMobilePhysics::m_relPos
+    virtual int  GetObjectSize() override { return 0x2d0; }                // 0x00440950 (PS2 cLegoCar::GetObjectSize) -- return 0x2d0
     void RepairChassis(float hp);        // 0x00444580
     void RepairTheCarTotally();          // 0x004445a0 (PS2 RepairTheCarTotally__8cLegoCarFv 0x00286a30)
     void DisableCar();                   // 0x00444370 (PS2 DisableCar__8cLegoCarFv 0x002865c0)
@@ -190,7 +195,7 @@ struct cLegoCar : cCar {
     void ProcessSounds();                // 0x00444db0 (PS2 0x002874d0)
     void SendThatCarToTheFudgeFactory();  // 0x00443cd0 (PS2 0x00285eb0)
     void FXSmoke();                      // PC shares the empty retail body at 0x00479030
-    void RequestKillMotion(float when);  // 0x004449e0
+    void RequestKillMotion(float when) override;  // 0x004449e0
     void PlayAttatchBrickSound();        // 0x004447d0
     void PlayDetatchBrickSound();        // 0x004447e0
     float GetSurfaceGrip();              // 0x00444d70
@@ -199,7 +204,7 @@ struct cLegoCar : cCar {
     void  NotifyPitFix(float t);         // 0x004445e0
     // 0x004439f0 (PS2 ProcessMessage__8cLegoCarFR8String24Pv 0x00285980, 1112 bytes). TEN arms: the
     // first four return, the last six fall through. Declared NON-VIRTUAL like the rest of this view.
-    void  ProcessMessage(struct String24 &msg, void *param);   // 0x004439f0
+    void  ProcessMessage(struct String24 &msg, void *param) override;   // 0x004439f0
     void  FixCar(float t);               // 0x00444650 (declared-only; called by NotifyPitFix)
     // 0x004447f0 -- the real DamageCar, CONFIRMED by the PS2 twin's body (0x00286ce0): same two opening
     // guards on +0x2bc and +0x2a8, same brick-detach loop. Declared-only; not yet reconstructed.
@@ -208,28 +213,28 @@ struct cLegoCar : cCar {
     // `InitialiseObject__8cLegoCarFv` LR2.MAP:2202 -> zero parameters). NON-VIRTUAL named view,
     // same convention as cCar::InitialiseObject (include/Car.h:27) -- it HIDES the base rather
     // than overriding it, so declaring it moves no slot and no offset. Additive 2026-10-17.
-    void  InitialiseObject();
-    void  ShutDownObject();              // 0x004425a0 (PS2 0x00283ca0), vtable slot 7
+    void  InitialiseObject() override;
+    void  ShutDownObject() override;              // 0x004425a0 (PS2 0x00283ca0), vtable slot 7
     void  PinkEffectRepair();            // 0x00444960 (PS2 PinkEffectRepair__8cLegoCarFv 0x00286e70)
-    void  ZeroKineticEnergy();           // 0x004449a0 (PS2 ZeroKineticEnergy__8cLegoCarFv 0x00286ed0) --
+    void  ZeroKineticEnergy() override;           // 0x004449a0 (PS2 ZeroKineticEnergy__8cLegoCarFv 0x00286ed0) --
                                          // override of cMobilePhysics slot 19: `this` = +0x58 subobject
     // 0x00444d30 (PS2 PreventCollisionImpulse__8cLegoCarFP14cCollisionInfo 0x00287410). Declared
     // NON-VIRTUAL deliberately: LR2.MAP gives this an `@88@` thunk, so it lives on the cMobilePhysics
     // SECONDARY vtable, and declaring it virtual here would shift cLegoCar's layout (18c/18g).
     // The parameter is `cCollisionInfo*` per the oracle; typed void* here so the TU asserts no layout it
     // has not verified -- codegen is identical for a pointer argument.
-    int   PreventCollisionImpulse(struct cCollisionInfo *info);   // 0x00444d30
+    int   PreventCollisionImpulse(struct cCollisionInfo *info) override;   // 0x00444d30
     // 0x00444a00 (PS2 CollisionCallBack__8cLegoCarFP14cCollisionInfoR16cPhysicsCollInfo 0x00286f60).
     // NON-VIRTUAL for the same reason as PreventCollisionImpulse above -- same cMobilePhysics secondary
     // vtable, same `@88@` thunk family, and `this` is therefore the sub-object at primary+0x58.
     // `ret 8` = two stack args; both typed void* so the TU asserts no layout it has not verified.
     // Declared void: NO path sets eax (unlike PreventCollisionImpulse's explicit `xor eax,eax`), and the
     // mangling encodes no return type, so void is what the bytes evidence.
-    void  CollisionCallBack(struct cCollisionInfo *info, struct cPhysicsCollInfo &coll);   // 0x00444a00 (slot-15 override)
+    void  CollisionCallBack(struct cCollisionInfo *info, struct cPhysicsCollInfo &coll) override;   // 0x00444a00 (slot-15 override)
     // 0x00445990 (PS2 CollisionEffectCallBack__8cLegoCarFP14cCollisionInfo 0x002883e0). NON-VIRTUAL for
     // the same reason as the two above -- `@88@` thunk at PS2 0x002887b0, so `this` is primary+0x58.
     // `ret 4` = one stack arg. Declared void: no path sets eax.
-    void  CollisionEffectCallBack(struct cCollisionInfo *info);         // 0x00445990
+    void  CollisionEffectCallBack(struct cCollisionInfo *info) override;         // 0x00445990
     // 0x00445a80 (PS2 ManageTextureAnimation__8cLegoCarFiP13cRenderObject 0x00288550). `ret 8` = two
     // stack args, matching the oracle's (int, cRenderObject*). A PRIMARY-vtable method -- unlike the
     // three above -- so `this` is the cLegoCar primary here.
@@ -245,7 +250,7 @@ struct cLegoCar : cCar {
     // primary), but it is reached by a direct call, so no slot is claimed. The argument types are read
     // off its callee's row -- cLegoRacer::ProcessNormalRacerCamera(cCamera*, int&, float, float),
     // 0x00449750 -- which it forwards both of them to unchanged.
-    int   SpecialCameraControl(struct cCamera *cam, int &mode);   // 0x00443c00
+    int   SpecialCameraControl(struct cCamera *cam, int &mode) override;   // 0x00443c00
     // 0x00443930 (PS2 CalcWheeliePosOffset__8cLegoCarFR6VectorR10Quaternion 0x002857a0). `ret 8`.
     void  CalcWheeliePosOffset(struct Vector &out, struct Quaternion &q);   // 0x00443930
     // 0x00443830 and 0x004438b0 -- CalcWheeliePosOffset's TWO OUTLINED HELPERS. `references_to` gives

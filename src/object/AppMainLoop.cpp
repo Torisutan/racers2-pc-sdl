@@ -95,6 +95,7 @@ void AppMainLoop()
         list->ValidatePhysicalAndCollidables();
     gSubFrame = frameDelta;     // port
     list->RenderAllObjects(frameDelta);
+    gSubFrame = 0.0f;           // port: a step places objects as they are
     cApplication::GetApp()->EndAppMainLoop();
     g_frameStarted = 0;
     TimeBar_Stop(hTotal);

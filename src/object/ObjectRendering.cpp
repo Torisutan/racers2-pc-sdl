@@ -1,4 +1,5 @@
 #include "Object.h"
+#include "SubFrame.h"
 #include "ObjectList.h"   // cObjectList spine; GetNumWorldCameras() @0x004ab1c0 / GetWorldCamera(int) @0x004ab220
 #include "MobilePhysics.h"
 #include "Camera.h"
@@ -142,7 +143,10 @@ void cObjectList::MoveRenderObjectsToSubFrame(float subFrame)
             physics->GetOldPQ(oldPos, oldQuat);
             if (object->m_State.flag25) {
                 object->m_State.SetFlag25(0);
+                const float picture = gSubFrame;
+                gSubFrame = 0.0f;               // port: nor what the object adds itself
                 object->StoreSubFrameState(*physics->GetPosition(), *physics->GetQuaternion());
+                gSubFrame = picture;
                 physics->StoreOldPQ();
             } else if (whole) {
                 object->StoreSubFrameState(*physics->GetPosition(), *physics->GetQuaternion());
