@@ -186,7 +186,7 @@ int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &/*ec*/)
             case 4:  id = 0xa1; break;
             default: id = 0x92; break;
             }
-            m_texts[line++]->SetText(id + track - 1, 9, 0.0f);
+            m_texts[line++]->SetText(network->m_gameMode == 3 ? -1 : id + track - 1, 9, 0.0f);       // port: a battle has no track
             switch (network->m_gameMode) {
             case 0:  id = 0x68; break;
             case 2:  id = 0x78; break;

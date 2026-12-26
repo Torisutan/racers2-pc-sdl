@@ -90,6 +90,7 @@ bool HasNetCarKnownBlocks(const sBrickCreationWrapper &car, const struct sUnique
 
 // Letters the fonts have. They know 256, and "~~" begins the code of a picture, of which a text can only have 8.
 unsigned short CleanNetLetter(unsigned short letter);
+void CleanNetName(const char *name, unsigned short *out, int size);     // of a game, for the list; `size` counts the 0 at the end
 void CleanNetText(unsigned short *text, int size);          // all behind its end becomes 0
 
 #endif // LR2_NETMESSAGES_H

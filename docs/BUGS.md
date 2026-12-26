@@ -132,3 +132,7 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   - The receiver is missing: no code was found that takes the names, cars, chat lines and the start of the race sent by the others. `LR2.MAP`
     of the PS2 version lists its functions (`MessageHandler`, `ReceiveName`, `StartTheRace` ...) only as unused. Showing the menu alone
     would therefore lead to a lobby from which no race starts.
+  - More in these pages, all repaired in the port: "Start Game" of a league begins it on this computer alone, and the league of the last time is still in the list.
+    Escape does nothing in the lobby although the help line shows it, and leaves the list of games while the search goes on. The list of players (0x00494cd0) shows
+    the first records, not the players who are there, so one is missing after somebody has left. A battle shows the track of the last race. The name of a game is
+    copied into 24 letters whatever its length (0x00422d60), but it comes from another computer.

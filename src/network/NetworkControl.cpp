@@ -80,9 +80,9 @@ void cNetworkControl::GetMyDataFromGameManager()
 
     if (m_netMode == 1) {
         m_gameMode = gpRaceData->m_gameMode;
-        m_raceSetting27f8 = gpRaceData->m_track;
+        m_raceSetting27f8 = gpRaceData->m_gameMode == 3 ? 1 : gpRaceData->m_track;     // port: a battle has no track, and retail takes the one of the last race
         m_raceSetting27f4 = gpRaceData->m_world;
-        m_laps = gpGameData->m_laps[gpRaceData->m_world][gpRaceData->m_track - 1];
+        m_laps = gpGameData->m_laps[gpRaceData->m_world][m_raceSetting27f8 - 1];
         MyPrintf("Server thinks there are %d laps", m_laps);
         if (m_gameMode == 2) {
             m_numEntries = gpRaceData->m_numLeagueRaces;
@@ -98,11 +98,13 @@ void cNetworkControl::GetMyDataFromGameManager()
 }
 
 // cNetworkControl::GetPlayerName(int)  (OG 0x00494cd0, 0x34 bytes)
-// Return a pointer to player idx's name if the record is active and in range, else 0.
+// Port: the name of the idx-th player who is there. Retail takes the idx-th record, and there are gaps when somebody has left.
 sPlayerName *cNetworkControl::GetPlayerName(int idx)
 {
-    if ((m_players[idx].m_dataFlags & 1) && idx < m_numPlayers)
-        return &m_players[idx].m_name;
+    for (sNetPlayer &player : m_players) {
+        if (player.m_id != -1 && (player.m_dataFlags & 1) && idx-- == 0)
+            return &player.m_name;
+    }
     return 0;
 }
 
@@ -318,6 +320,7 @@ void cNetworkControl::ProcessServer(float dt)
     if ((m_serverState == 3 || m_serverState == 4) && HadCompany && m_numPlayers == 1) {       // port: all others have gone, so there is no race
         m_serverState = 2;
         gpNetworkManager->ServerIsReady(1);
+        gTheGameManager.m_menuMgr->ShowGameLock(1);
     }
 
     switch (m_serverState) {

@@ -203,3 +203,11 @@ void CleanNetText(unsigned short *text, int size)
         text[i] = isEnd ? (unsigned short)0 : CleanNetLetter(text[i]);
     }
 }
+
+void CleanNetName(const char *name, unsigned short *out, int size)
+{
+    int i = 0;
+    for (; i + 1 < size && name[i] != 0; i++)
+        out[i] = CleanNetLetter((unsigned char)name[i]);
+    out[i] = 0;
+}
