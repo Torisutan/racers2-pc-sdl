@@ -69,6 +69,8 @@ static void TestFiles()
             *p -= 32;
     CHECK(PlatformPathExists(folder));
     CHECK(!PlatformDocumentsFolder(folder, 3));
+    CHECK(PlatformCurrentFolder(folder, sizeof(folder)) && PlatformPathExists(folder));
+    CHECK(!PlatformCurrentFolder(folder, 1) && !PlatformCurrentFolder(folder, 0));
 }
 
 static void SetText(const char *text)

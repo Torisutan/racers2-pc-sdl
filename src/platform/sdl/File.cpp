@@ -161,6 +161,17 @@ int PlatformParentFolder()
 #endif
 }
 
+int PlatformCurrentFolder(char *path, int size)
+{
+    char *folder = SDL_GetCurrentDirectory();
+    if (folder == 0)
+        return 0;
+    MARK_STRING_AS_SET(folder);
+    const bool fits = size > 0 && CopyPath(path, folder, (size_t)size);
+    SDL_free(folder);
+    return fits;
+}
+
 int PlatformDocumentsFolder(char *path, int size)
 {
     const char *folder = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);

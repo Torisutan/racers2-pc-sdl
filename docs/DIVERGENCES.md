@@ -56,6 +56,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Sound | DirectSound | Own mixer, always 44100 Hz stereo; a new volume is reached within 6 ms instead of at once; when all sounds together are too loud, they get quieter for up to half a second. The quality "3D" is calculated after measurements of DirectSound on Windows 11 (within 0.15 dB); sound cards of that time with 3D sound of their own may have sounded different. | no |
 | Music | After a pause it goes on up to a buffer further on, and it can repeat old parts when the computer is too busy | It goes on exactly where it was; a computer that is too busy gives a short silence | no |
 | CD player and race commentary | There, but never started | Removed | no |
+| Missing or damaged game data | Crash | A message says which file and in which folder | no |
 | Crash | Message only | Also writes `crash.txt` with the call stack | no |
 
 - The game over the network: retail cannot reach it. What the port does in another way is said in each section of `docs/NETWORK.md`. Besides: the look-back key of a car
