@@ -136,7 +136,7 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
    The host waits 10 seconds for the data of all, and then 10 more until all are ready. After that it ends the connection of those who are late or whose data
    are not allowed, and the others start without them. If nobody else is left, the host is back in the open lobby. Retail waits for ever.
 3. When all are ready, the host mixes the places on the grid and sends 8. The delay of the inputs is the slowest answer in samples of 61 ms,
-   plus 5, at most 20.
+   plus 5, at most 20. It is timed by the clock, not by the steps of the game as in retail.
 4. Everyone checks the start: the race, 1 to 8 different players who are all known and complete, oneself among them. Who finds it wrong leaves the game.
    The racers get the order of the message on every computer, and the random numbers begin with the time in it.
 5. The level loads, and everyone says 5 again. A car with a block that is not on the list, or whose last brick is not the only chassis, becomes the first
@@ -192,6 +192,6 @@ Different from retail: the number of the race in 130 and the players in 12 and 1
 
 `/host N /demo M` opens a game and starts race M (0 to 4) when N players are there. `/join` takes part in the first game that it finds. `/car N` is the car,
 `/drive 2` makes it a league of three races, `/drive 3` a battle. `/autodrive` drives the own car, fights in a battle and presses the keys that are
-needed. `/after 105` is what the host then chooses, one digit for each race: 1 the same again, 0 the next one, 5 the end. `/laps N` is the number of laps,
+needed. `/after 105` is what the host then chooses, one digit for each race: 1 the same again (not offered in a league), 0 the next one, 5 the end. `/laps N` is the number of laps,
 `/later N` that from the second lobby on, and `/more N` the number of players that the host waits for there. With `/statehash FILE` each copy writes a number for the state after every step, and they have to be the same from the last
 step 0 on, but if packets get lost not in the last steps: a copy that is done can no longer send them again. More copies on one computer need `/multi`.

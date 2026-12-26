@@ -1160,6 +1160,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     CHECK(UpdateLobby(all, [&] { return host.control.m_numPlayers == 4 && late.control.m_clientState == 3; }));
     host.Use();
     host.control.ServerStartingPreRace();
+    host.control.TimeAnswers(300);
     CHECK(UpdateLobby(all, [&] { return all[0]->hasStarted && all[1]->hasStarted && all[2]->hasStarted && all[3]->hasStarted; }));
 
     float slowest = 0.0f;
