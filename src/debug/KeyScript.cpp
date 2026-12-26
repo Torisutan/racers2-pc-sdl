@@ -2,14 +2,17 @@
 //
 // A line of the file is "STEP down KEY" or "STEP up KEY", in the order of the steps; KEY is a number of PlatformInput.h in hexadecimal.
 // "STEP mouse X Y" moves the mouse to a place in the window (0 to 1), "STEP press B" and "STEP release B" are its buttons (0 is the left one).
-// The steps count from the start of the race, those of "/menukeys" from the first step of the menu, without the races between. '#' starts a comment.
+// The steps count from the start of the race, those of "/menukeys" from the first step of the menu, without the races between, and those of
+// "/pausekeys" are the pictures in the pause menu, where there are no steps, and in the menu after a race. '#' starts a comment.
 #include "KeyScript.h"
 #include "Application.h"
 #include "CmdLine.h"
 #include "GameControl.h"
 #include "NetworkPlay.h"
 #include "PlatformInput.h"
+#include "Pause.h"
 #include "RaceControl.h"
+#include "Secondaries.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -106,9 +109,15 @@ static sKeyScript &MenuScript()
     return script;
 }
 
+static sKeyScript &PauseScript()
+{
+    static sKeyScript script("/pausekeys");
+    return script;
+}
+
 int KeyScript_Active()
 {
-    return !RaceScript().presses.empty() || !MenuScript().presses.empty() || NetworkPlay_Active();
+    return !RaceScript().presses.empty() || !MenuScript().presses.empty() || !PauseScript().presses.empty() || NetworkPlay_Active();
 }
 
 void KeyScript_Step(unsigned int step)
@@ -121,4 +130,17 @@ void KeyScript_Step(unsigned int step)
     const cRaceManager *race = gTheGameManager.m_raceMgr;
     if (gTheGameManager.m_gameMode == 4 && race != 0 && race->m_state != 0)     // 0: the steps start again
         RaceScript().Send(step);
+    if (gTheGameManager.m_gameMode == 5 || gTheGameManager.m_gameMode == 6) {       // a battle or a bonus game, from its first step on
+        static unsigned int gameStep = 0;
+        RaceScript().Send(gameStep++);
+    }
+}
+
+void KeyScript_Picture()
+{
+    const cSecondaryManager *menus = gTheGameManager.m_secondaryMgr;
+    if (!g_pauseMode.m_active && (menus == 0 || menus->m_state != 2 || menus->m_frontEndLoaded))
+        return;
+    static unsigned int picture = 0;
+    PauseScript().Send(picture++);
 }

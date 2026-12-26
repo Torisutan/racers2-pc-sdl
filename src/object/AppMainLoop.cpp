@@ -122,6 +122,7 @@ void AppMainLoop()
     cSoundInterface::GetSoundSystem(1)->UpdateSoundSystem((int)s_loopTimer.m_f4);
     TimeBar_Stop(hSound);
 
+    KeyScript_Picture();        // port
     g_pauseMode.UpdatePauseMode();
     if (cObjectList::PhysicalAndCollidablesValid != 1)
         list->ValidatePhysicalAndCollidables();

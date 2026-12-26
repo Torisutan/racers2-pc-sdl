@@ -739,6 +739,8 @@ int cSecondaryManager::UpdateObject(float dt)
 void cSecondaryManager::StartMenu(int menuType)
 {
     m_state = 2;
+    if (!m_frontEndLoaded)
+        m_mouse->Begin();       // port: the menus of a race have a pointer as well
     gTheGameManager.m_menuMgr->StartMenu(menuType, 0);
     m_background->SetMode(2);
     m_menuBox->SwitchOnOff(1);
@@ -765,6 +767,8 @@ void cSecondaryManager::RestartMenu()
 void cSecondaryManager::StartYesNoSubMenu(const sPoint &pt, int a, int b, int c, int d, int e)
 {
     m_state = 2;
+    if (!m_frontEndLoaded)
+        m_mouse->Begin();       // port
     gTheGameManager.m_menuMgr->StartYesNoSubMenu(pt, a, b, c, d, e);
     m_menuBox->SwitchOnOff(1);
 }
@@ -786,8 +790,10 @@ void cSecondaryManager::UpdateMenu(sEdgeControlData *control, float dt)
     int gameMode;
     cSecondaryControls *controls = 0;
     if (control == 0) {
-        if (g_pauseMode.m_active)
+        if (g_pauseMode.m_active) {
             m_controls->ReadSecondaryControllerData(~0u);
+            m_mouse->Update(m_controls->AnyControllerActivity());       // port; without a pause UpdateObject did it
+        }
         controls = m_controls;
     }
     if (controls != 0)
@@ -898,6 +904,8 @@ void cSecondaryManager::UpdateMenu(sEdgeControlData *control, float dt)
         m_menuBox->SwitchOnOff(0);
         m_circularThing->SwitchOnOff(0);
     }
+    if (m_state == 9 && !m_frontEndLoaded)
+        m_mouse->End();         // port
     m_menuBox->Update(dt);
     m_circularThing->Update(dt);
 }
@@ -919,9 +927,11 @@ void cSecondaryManager::UpdateLoadSave(float dt)
             m_messageBox->ShutDown();
             StartMenu(1);
         } else {
-            if (g_pauseMode.m_active)
+            if (g_pauseMode.m_active) {
                 m_controls->ReadSecondaryControllerData(~0u);
-            if (m_i23c != 0 || m_controls->AnyControllerActivity()) {
+                m_mouse->Update(m_controls->AnyControllerActivity());   // port
+            }
+            if (m_i23c != 0 || m_controls->AnyControllerActivity() || m_mouse->m_buttonsPressed != 0) {     // port: or a click
                 if (m_loadSaveResult != 0) {
                     if (m_state == 3) {
                         if (gpRaceData->m_storyActive != 0)

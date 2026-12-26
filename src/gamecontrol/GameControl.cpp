@@ -564,10 +564,18 @@ void cGameManager::UnassignController(cLegoRacer *racer)
         g_controlInterface->ReassignController(racer, this, 0, slot);
 }
 
+#include "MouseControl.h"
+#include "Secondaries.h"          // cSecondaryManager::RequestExitGame
+
 // cGameManager::DestroyEverPresentThings(int)  (OG 0x0040a1d0, 0x51 bytes; PS2 0x2bb500) -- tear down
 // the always-loaded sub-systems (menu/text-box/sounds/special-char/fonts).
 void cGameManager::DestroyEverPresentThings(int keep)
 {
+    if (!keep) {        // port: the pointer of the menus in a race
+        if (m_secondaryMgr->m_mouse != 0)
+            m_secondaryMgr->m_mouse->End();
+        gTheGameManager.m_overlayTextureMgr->RemoveMouseCursorTextures();
+    }
     m_menuMgr->ModeShutDown(keep ? eMenuModeFrontEnd : eMenuModePause);
     gTheGameManager.m_overlayTextureMgr->RemoveTextBoxTextures();
     m_secondaryMgr->RemoveSounds();
@@ -592,6 +600,8 @@ void cGameManager::LoadEverPresentThings(int keep)
     m_specialCharMgr->LoadTextures();
     m_secondaryMgr->LoadSounds(keep);
     gTheGameManager.m_overlayTextureMgr->LoadTextBoxTextures();
+    if (!keep)
+        gTheGameManager.m_overlayTextureMgr->LoadMouseCursorTextures();     // port: for the menus in a race
     m_menuMgr->ModeInitialise(keep ? eMenuModeFrontEnd : eMenuModePause);
 }
 
@@ -843,7 +853,6 @@ void cGameManager::DestroyCameras()
 #include "LegoRacer.h"            // cLegoRacer::CreateARacer (static)
 #include "ScriptTriggerManager.h" // cTriggerManager::Instance
 #include "MemorySystem.h"         // cMemorySystem::GetMemorySys / ReadAllMemory
-#include "Secondaries.h"          // cSecondaryManager::RequestExitGame
 #include "Renderer.h"             // gpRenderer @0x00549dfc
 
 // The loading-screen singleton End() is called on. NOTE it is a DIFFERENT object from the one this

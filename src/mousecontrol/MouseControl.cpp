@@ -100,6 +100,10 @@ void cMouseControl::GetCursorPosition(sPoint &out) const
 // while live.
 void cMouseControl::Begin()
 {
+    if (m_cursor != 0)      // port: a menu in a race begins it, too
+        return;
+    sPlatformMouse before;
+    PlatformReadMouse(before);      // port: what was done before the menu is no click in it
     m_active = 0;           // port: until the mouse moves
     m_buttons = m_buttonsPressed = 0;
     PlatformHideCursorHere(1);
