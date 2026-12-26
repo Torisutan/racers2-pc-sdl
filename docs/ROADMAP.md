@@ -91,7 +91,7 @@ from them. DirectInput is gone.
     (proposed, friends enter it once) or get a new one for each game?
   - Players with IPv4 only: may Cloudflare pass on their requests to the server at home, and may the game ask a public STUN server for its own address?
   - Which domain name may appear in the public repository
-  - How many cars at most in a race (step 10)? Proposed: 16, eight more in the two rows of the starting places
+  - Up to 16 cars work now with `/racers 16`. Should there be a place for it in a menu, and where? Proposed: none, and a ready file that starts the game with 16
   - May the server run on the Raspberry Pi all the time? The router then has to let UDP port 2310 through to it over IPv6. And somebody with another
     internet connection (IPv6) has to join a game once
 - Steam: an app ID and the decision whether the Steamworks SDK, which is not free software, may be used at all (step 10)
@@ -417,5 +417,8 @@ Steps, each small enough for one branch. The local network has to work properly 
       can put it back facing the wrong way. Not seen in 192 drives with 8 cars
   - [x] The display, map and results with more than 8: places from 10 on have two of the original digits, "You came 14th" is made of the text for the 8th place in all
     nine languages (`src/hud/PlaceText.cpp`). Looked at in 640x480 and 1280x720. Two players on one screen race alone, so nothing changes there
-  - [ ] Over the network: start message, connections and results. Measure what a full game needs, also through the relay
+  - [x] Over the network: up to 8 players and computer drivers up to 16 cars, `/racers 16` at the host. The results show all of them, with smaller lines from 11 on. Only
+    the inputs of the players are sent, so 16 cars need as much as 8 (about 4.2 MB for 7 guests through the relay in 900 steps, with and without). 8 players and 8
+    computers have the same states directly over IPv6 and all through the relay, host and guest for a whole race. The number of the protocol is 6 now
+    - More than 8 players: not planned. It would need another form of the messages and of the list in the lobby
   - [ ] Where the player chooses it: to be asked first, retail has no place for it

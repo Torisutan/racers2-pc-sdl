@@ -419,18 +419,18 @@ void cHUD::EndHUD()
     m_mode = 7;
 }
 
-// Port: the times of the seventh and the eighth player in the results of a network race. Retail writes them behind m_texts (docs/BUGS.md); the
-// class keeps its size, and only the one HUD of a network race needs them.
-enum { MORE_TIMES = 2 };
-static cTextString *s_moreTimes[MORE_TIMES];
+// Port: the results of a network race need a name and a time for each racer, and m_texts has room for 8 names and 6 times. Retail writes the
+// seventh and the eighth time behind it (docs/BUGS.md). The class keeps its size, and only the one HUD of a network race needs more.
+enum { NAMES_IN_HUD = 8, TIMES_IN_HUD = 6, MORE_NAMES = MOST_RACERS - NAMES_IN_HUD, MORE_TIMES = MOST_RACERS - TIMES_IN_HUD };
+static cTextString *s_moreTexts[MORE_NAMES + MORE_TIMES];
 
-static cTextString *GetMoreTime(int i, const cTextString &like)
+static cTextString *GetMoreText(int i, const cTextString &like)
 {
-    if (s_moreTimes[i] == 0) {
+    if (s_moreTexts[i] == 0) {
         sTextStringProps props = like.props;
-        s_moreTimes[i] = gOverlayManager.GetTextString(props, -1);
+        s_moreTexts[i] = gOverlayManager.GetTextString(props, -1);
     }
-    return s_moreTimes[i];
+    return s_moreTexts[i];
 }
 
 // cHUD::ClearHUD()  (OG 0x00432d90, 0x6e = 44 insns, no padding -- CONFIRMED by byte accounting) --
@@ -455,7 +455,7 @@ void cHUD::ClearHUD()
     for (int i = 0; i < 17; i++)
         if (m_texts[i] != 0)
             m_texts[i]->SetText(-1, 0, 0.0f);
-    for (cTextString *text : s_moreTimes) {
+    for (cTextString *text : s_moreTexts) {
         if (text != 0)
             text->SetText(-1, 0, 0.0f);
     }
@@ -544,7 +544,7 @@ void cHUD::ShutDownObject()
     }
     for (int i = OVERLAYS - 1; i >= 0; i--)
         if (m_overlays[i] != 0) { m_overlays[i]->Free(); m_overlays[i] = 0; }
-    for (cTextString *&text : s_moreTimes) {
+    for (cTextString *&text : s_moreTexts) {
         if (text != 0)
             text->Free();
         text = 0;
@@ -1551,6 +1551,7 @@ void cHUD::UpdateNetworkRaceResultsText()
     timePos.y = position->y;
     cCheckPointSupervisor *checkPoints = gTheGameManager.m_raceMgr->m_checkPoints;
     cFont *font = gTheGameManager.m_fontMgr->m_fonts[3];
+    const float shrink = numRacers > 10 ? 10.0f / (float)numRacers : 1.0f;     // port: there is room for 10 lines
 
     for (int i = 0; i < numRacers; i++) {
         cCheckPointObjectInfo *info = 0;
@@ -1569,24 +1570,29 @@ void cHUD::UpdateNetworkRaceResultsText()
         }
         if (info == 0 || (name == 0 && computer == -1))   // the port: nobody has this place, or the player has left
             continue;
-        m_texts[i + 3]->SetFont(*font);
+        cTextString *nameText = i < NAMES_IN_HUD ? m_texts[i + 3] : GetMoreText(i - NAMES_IN_HUD, *m_texts[3]);
+        cTextString *text = i < TIMES_IN_HUD ? m_texts[i + 11] : GetMoreText(MORE_NAMES + i - TIMES_IN_HUD, *m_texts[11]);
+        if (nameText == 0 || text == 0)     // port: all texts are in use
+            break;
+        nameText->SetFont(*font);
         if (computer != -1)
-            m_texts[i + 3]->SetText(NPCInfo[gTheGameManager.m_secondaryMgr->GetRacerNPC(computer)].field_00, 1, 0.0f);
+            nameText->SetText(NPCInfo[gTheGameManager.m_secondaryMgr->GetRacerNPC(computer)].field_00, 1, 0.0f);
         else
-            m_texts[i + 3]->SetText(name->name, 1, 0.0f);
-        m_texts[i + 3]->SetPosition(namePos, -1);
-        m_texts[i + 3]->SetLayer(4);
-        namePos.y += 0.05f;
+            nameText->SetText(name->name, 1, 0.0f);
+        if (numRacers > 8)              // after the text, which resets it, and before the position, which depends on the width
+            nameText->SetScale(shrink);
+        nameText->SetPosition(namePos, -1);
+        nameText->SetLayer(4);
+        namePos.y += 0.05f * shrink;
 
         cTimerText time(info->m_timer->m_raceTime.GetSeconds(), ':');
-        cTextString *text = i + 11 < 17 ? m_texts[i + 11] : GetMoreTime(i + 11 - 17, *m_texts[11]);
-        if (text != 0) {        // port: all texts are in use
-            text->SetFont(*font);
-            text->SetText((const unsigned char *)&time, 5, 0.0f);
-            text->SetPosition(timePos, -1);
-            text->SetLayer(4);
-        }
-        timePos.y += 0.05f;
+        text->SetFont(*font);
+        text->SetText((const unsigned char *)&time, 5, 0.0f);
+        if (numRacers > 8)
+            text->SetScale(shrink);
+        text->SetPosition(timePos, -1);
+        text->SetLayer(4);
+        timePos.y += 0.05f * shrink;
     }
 }
 
