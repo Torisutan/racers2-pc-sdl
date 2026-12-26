@@ -30,7 +30,9 @@ cNetworkControl::cNetworkControl(sInitNetworkControl *init)
       m_serverName("TEST SERVER"), m_timer(0), m_gameMode(-1), m_raceSetting27f4(-1), m_raceSetting27f8(-1),
       m_unk2a84(0)
 {
-    m_connectTimeout = 0.0f;   // the port: unset in retail
+    m_connectTimeout = 0.0f;   // the port: unset in retail, like the next two
+    m_numServers = 0;
+    m_forceEndRace = 0;
     m_initialised = 1;
 }
 
@@ -157,6 +159,7 @@ void cNetworkControl::StopServer()
     ClearNetPlayerData();
     m_serverState = 0;
     gpNetworkManager->ServerIsReady(0);
+    g_controlInterface->SetInputDelay(0);       // port, also in StopClient: a race alone has no delay
 }
 
 // cNetworkControl::StopClient()  (OG 0x00493930, 0x3c bytes) — if connected (state==1) disconnect, pump once,
@@ -169,6 +172,7 @@ void cNetworkControl::StopClient()
     gpNetworkManager->CloseClient();
     ClearNetPlayerData();
     m_clientState = 0;
+    g_controlInterface->SetInputDelay(0);
 }
 
 // cNetworkControl::ConnectToServer(int)  (OG 0x004939c0, 0x7a bytes) — join the selected LAN server if the
@@ -379,16 +383,8 @@ void cNetworkControl::ProcessClient(float dt)
         m_timer += dt;
         if (m_timer > 3.0f) {
             int id = gpNetworkManager->GetLocalPlayerGameID();
-            if (FindPlayer(id) != -1) {
-                m_timer = 0.0f;
-                GetMyDataFromGameManager();
-                BroadcastMyName(-1);
-                BroadcastMyCar(-1);
-                BroadcastMyMinifig(-1);
-                m_clientState = 4;
-                m_connectTimeout = 0.0f;
-                m_chat.m_myPlayerId = gpNetworkManager->GetLocalPlayerGameID();
-            }
+            if (FindPlayer(id) != -1)
+                HandOverMyData();
         }
         break;
     case 4:
@@ -427,6 +423,19 @@ void cNetworkControl::ProcessClient(float dt)
         }
         break;
     }
+}
+
+// Port: apart from ProcessClient, because the host can prepare the race before the three seconds are over.
+void cNetworkControl::HandOverMyData()
+{
+    m_timer = 0.0f;
+    GetMyDataFromGameManager();
+    BroadcastMyName(-1);
+    BroadcastMyCar(-1);
+    BroadcastMyMinifig(-1);
+    m_clientState = 4;
+    m_connectTimeout = 0.0f;
+    m_chat.m_myPlayerId = gpNetworkManager->GetLocalPlayerGameID();
 }
 
 // cNetworkControl::UpdateObject(float)  (OG 0x00493a40, 0x1f4 bytes; vtable slot 6) -- per-frame driver: pump the
@@ -557,10 +566,12 @@ void cNetworkControl::ServerStartingPreRace()
         int msg[2];
         msg[0] = NET_MESSAGE_PREPARE_RACE;
         msg[1] = 0;
+        gpNetworkManager->ServerIsReady(0);     // port: nobody can join any more
         gpNetworkManager->TransmitMessage((unsigned char *)msg, 8, 0xb, 0, *m_tracker.GetTracker());
         for (int i = 0; i < 8; i++) {
             m_players[i].m_timerArmed = 1;
             m_players[i].m_timer = 0;
+            m_players[i].m_finished = 0;        // port: from here on it means "ready"
         }
     }
 }
@@ -779,14 +790,18 @@ void cNetworkControl::ServerStartingRace()
     float slowest = 0.0f;
     for (i = 0; i < numPlayers; i++) {
         int player = FindPlayer(ids[i]);
-        if (m_players[player].m_timer > slowest)
+        if (player != -1 && m_players[player].m_timer > slowest)
             slowest = m_players[player].m_timer;
     }
 
     sPacket_RaceStarting msg = {};     // the original sends what happens to be in the league tables without a league
     int delay = (int)(g_controlInterface->fieldC * 1000 / g_controlInterface->field8 - 5);
     msg.m_type = NET_MESSAGE_START_RACE;
-    msg.m_inputDelay = FloatToInt(slowest / (float)delay) + 5;
+    // Port: retail divides the seconds of the timer by these milliseconds, so it always comes to 5. The slowest answer is there and back, as the
+    // way of an input from one player to another over the host.
+    const float samples = slowest * 1000.0f / (float)delay + 5.0f;
+    msg.m_inputDelay = samples < (float)NET_LONGEST_INPUT_DELAY ? FloatToInt(samples) : NET_LONGEST_INPUT_DELAY;
+    msg.m_catchUp = m_gameMode == 3 || gpGameData->m_iA4 == 0 ? 0 : 1;      // as SetRaceData decides without a network
     msg.m_gameMode = m_gameMode;
     msg.m_raceSetting27f8 = m_raceSetting27f8;
     msg.m_raceSetting27f4 = m_raceSetting27f4;

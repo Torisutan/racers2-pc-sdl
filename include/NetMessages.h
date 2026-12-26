@@ -27,6 +27,7 @@ enum eNetMessage {
     NET_MESSAGE_SAME_RACE = 0x1e,
     NET_MESSAGE_SEND_AGAIN = 0x29,          // eNetPlayerPart
     NET_MESSAGE_RACE_INFO = 0x100,          // port: what the host has chosen, for the lobby; sPacket_RaceStarting
+    NET_MESSAGE_PING_RESPONSE = 0x101,      // port: to the host, the answer to PREPARE_RACE
 
     NET_MESSAGE_CONTROLS = -100,
     NET_MESSAGE_REPEAT_CONTROLS = -1000     // step
@@ -52,7 +53,7 @@ struct sPacket_MinifigData {
     sCharacterInfo minifig;
     int            direct;
 };
-// The settings, the grid order, the league tables, the input delay in samples and the server's time.
+// The settings, the grid order, the league tables, the input delay in samples, the server's time and whether those behind drive faster.
 struct sPacket_RaceStarting {
     int          m_type;            // +0x00
     int          m_gameMode;        // +0x04
@@ -67,9 +68,11 @@ struct sPacket_RaceStarting {
     int          m_entryC[10];      // +0x8c
     int          m_inputDelay;      // +0xb4
     unsigned int m_time;            // +0xb8
+    int          m_catchUp;         // port: an option of the host, which changes the race
 };
 
 const int NET_LONGEST_MESSAGE = (int)sizeof(sPacket_CarData);
+const int NET_LONGEST_INPUT_DELAY = 20;     // samples, of which there are 15 in a second
 
 // Both return the number of bytes written, or 0 if there is no such message, its size is wrong or `room` is too small. ReadNetMessage
 // checks the form only: what the numbers say is for the receiver to check, because they come from outside.
@@ -81,6 +84,9 @@ int ReadNetMessage(const unsigned char *from, int size, void *message, int room)
 bool IsNetCarUsable(const sBrickCreationWrapper &car);
 bool IsNetMinifigUsable(const sCharacterInfo &minifig, int heads, int faces, int torsos, int legs);
 bool IsNetRaceUsable(const sPacket_RaceStarting &race);     // the settings, not the players
+bool IsNetStartUsable(const sPacket_RaceStarting &race);    // everything; whether the players are in the game is not known here
+// Once the list of blocks is there: all are on it, and the last one, and only that, is a chassis.
+bool HasNetCarKnownBlocks(const sBrickCreationWrapper &car, const struct sUniqueBlockData *blocks, int count);
 
 // Letters the fonts have. They know 256, and "~~" begins the code of a picture, of which a text can only have 8.
 unsigned short CleanNetLetter(unsigned short letter);

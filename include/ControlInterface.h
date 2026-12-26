@@ -143,6 +143,7 @@ struct cControlInterface {
     void StartRetry();                                       // 0x004b9030 (LR2.MAP name): notes the time in +0x9c
     void GetRetryTime(unsigned int &sec, unsigned int &usec);    // 0x004b9040 (LR2.MAP name): time since then
     int  GetInputDelay() { return field1c; }   // [inferred]
+    void SetInputDelay(int frames) { field1c = frames; }   // port
     void ChangeMapping(struct cObject *, int, int, const cControllerMapper &);  // LR2.MAP, unused; return type [inferred]
     void GetCompletelyRealTimePhysicsFrame(unsigned int &, unsigned int &, unsigned int &);  // LR2.MAP, unused; return type [inferred]
     void SetDigitalCharacteristics(int /*eAxisCentringType*/, float, float);  // LR2.MAP, unused; return type [inferred]
