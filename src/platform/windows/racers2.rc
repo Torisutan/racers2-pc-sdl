@@ -1,0 +1,2 @@
+// The first icon of a program is the one that Explorer shows and SDL gives to the window. Made by tools/icon.py.
+1 ICON "racers2.ico"
