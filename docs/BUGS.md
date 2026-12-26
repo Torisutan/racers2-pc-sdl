@@ -76,6 +76,8 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **The cloud of the shockwave flies off at more than 60 pictures per second**: `cShockwaveParticles::RenderDirectly` (0x0048b330) moves it by
   the difference to the last place, but keeps the last movement instead of the place. That is only right for the first two pictures of
   a step; two halves of a split screen count as two. The port keeps the place. Found by reading.
+- **The ring of the menu reads before its table**: `cCircularThing::Update` takes the angle of the chosen icon also when no menu is open (-1), and gets a
+  pointer as a float. It turns to the right place anyway. The port takes 0. Found with the sanitizers.
 - **Several slips in the code for the network**, which could never show because its game cannot be reached (see below). All found by reading:
   - A player who has left has no record any more, so `cNetworkControl::UpdateObject` (0x00493a40) and `DeadPlayerCallback` (0x00493760) read
     and clear the memory before the table of players: chat and timers.
@@ -92,6 +94,13 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
     bricks. It is 0 now.
   - `ServerStartingRace` (0x00494420) divides the slowest answer in seconds by the length of an input sample in milliseconds, so the delay of the
     inputs is always 5 samples (a third of a second), however slow the connection. Nothing answers in retail either, so the time would grow for ever.
+  - The records of the players are never set at the start (0x004935b0). A place is free when its number is -1, so with other values in the memory
+    nobody gets one. Found by the port with the sanitizers.
+  - `NetworkRacerFinished` (0x00494d10) writes before the table if the player has left.
+  - `cLegoRacer::ProcessNormalRacerCamera` (0x00449750) and `cCinematicGameInterfaceLR2::BuildShotList` (0x0045c380) take the number of the car for
+    the number of the viewport. In a network race the own car can be number 7, and there are four viewports. Found with the sanitizers.
+  - `cControlInterface::ReadController` waits for the inputs of the others from step 1 on (0x004b8250), so those of step 0 may be missing on one computer and not on another.
+  - While the host waits for the others to load, it does not notice that one has left, and counts those who are gone.
   - The list of found games is shown before their number is set for the first time (0x00493990), so up to five names are read from unset memory.
     That the race has to end (`m_forceEndRace`) is never set to 0.
   - A letter above 255 typed into the chat, for example the euro sign, reads behind the font's table of 256 letters. It becomes a "?" now.

@@ -186,6 +186,11 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void HandOverMyData();                          // port, a piece of ProcessClient
     bool ReceiveStart(struct sPacket_RaceStarting *packet);     // port
     void LeaveLobby();                              // port
+    void BeginRace();                               // port: all have loaded the level
+    int  CountReady();                              // port: m_finished of those who are there
+    bool IsHostHere() const;                        // port
+    bool HasLeftTheRace(const sNetPlayer &player) const;    // port: from this step on the computer drives
+    void ReceivePlayerGone(int player, unsigned int frame);     // port
     void ReplaceUnknownCars(const class cLegoUniqueBlocks &blocks);     // port: the list of blocks of the race is there
     void RequestCarData(int);                                           // LR2.MAP, unused; return type [inferred]
     void RequestMinifigData(int);                                       // LR2.MAP, unused; return type [inferred]

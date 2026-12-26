@@ -96,13 +96,13 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 7 | 0x15 | 5 | prepare the race |
 | 8 | 0x16 | 189 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up |
 | 9 | 0x17 | 5 | sync pulse |
-| 10 | 0x19 | 9 | player gone: who, from which step on |
+| 10 | 0x19 | 9 | player gone: who, the first step without inputs |
 | 11, 12, 13 | 0x1b, 0x1c, 0x1e | 5 | end, next race, the same race again |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
 | 15 | 0x100 | 189 | the race the host has chosen, form as in 8, without players, delay, time and catch-up |
 | 16 | 0x101 | 5 | answer to 7 (to the host) |
 | 130 | −100 | 13 | inputs: player, 2 bytes buttons, 2 bytes axes, step |
-| 131 | −1000 | 5 | repeat the inputs of a step |
+| 131 | −1000 | 9 | repeat the inputs: step, player |
 
 A message of another length or with an unknown first byte is not read.
 
@@ -137,3 +137,28 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
 The cheats that change the race (Martian, mirror, super speed) are switched off. The options of the host count, at present the catch-up.
 
 Different from the sender of retail: message 16 and the catch-up in 8 are new, and the delay is really calculated (docs/BUGS.md).
+
+## The race
+
+1. Whoever has loaded the level waits. When all have said 5, the host waits 5 more seconds, sends 9 and begins; the others begin when it comes.
+   Somebody who leaves meanwhile is not waited for. If the host goes, the others begin without it, each alone.
+2. The steps count from 0 when the race begins and only go up from there. Retail begins again at 0 after the picture of the start, and then inputs that are
+   still on the way could not be told apart from new ones.
+3. Everyone sends its inputs of a step at once (130), and uses them, like those of the others, only after the delay. The host passes them on. If
+   the inputs of somebody are missing, the game stops until they are there and asks the host for them again (131); the host asks the player.
+   The host has everything that anybody has used: it does not go on without it either.
+4. If a player leaves, the host looks which step is the first that it has no inputs of, and sends 10 with it. The others wait for this number before
+   they go on without the player. In that step the car gets no inputs, and from the next one on the computer drives it, on all computers in the same step.
+5. Without the host nobody hears of the others any more. The race goes on alone, the computer drives all others.
+6. Each computer sees by itself who has finished, and says 6 when all have. The host ends the race when it has heard that from everyone.
+
+The camera and the arrow on the screen belong to the own car. Everything else is the same on every computer.
+
+Different from retail: 131 also says which player, and goes to the host. The number in 10 is the step itself; retail adds the delay to it on both sides and
+compares it with the clock, so every computer would hand the car over in another step.
+
+### Trying it without the menu
+
+`/host N /demo M` opens a game and starts race M (0 to 4) when N players are there. `/join` takes part in the first game that it finds. `/car N` is the car,
+`/drive 3` makes it a battle. With `/statehash FILE` each copy writes a number for the state after every step, and they have to be the same from the last
+step 0 on. More copies on one computer need `/multi`.

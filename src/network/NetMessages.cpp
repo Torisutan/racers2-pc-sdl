@@ -34,7 +34,7 @@ static const sForm Forms[] = {
     { NET_MESSAGE_RACE_INFO, 15, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 3 } } },
     { NET_MESSAGE_PING_RESPONSE, 16, 8, { { 4, 1 } } },
     { NET_MESSAGE_CONTROLS, 130, sizeof(sNetworkControlMessage), { { 4, 1 }, { 1, 4 }, { 4, 1 } } },
-    { NET_MESSAGE_REPEAT_CONTROLS, 131, 8, { { 4, 1 } } },
+    { NET_MESSAGE_REPEAT_CONTROLS, 131, 12, { { 4, 2 } } },
 };
 
 static_assert(sizeof(int) == 4 && sizeof(short) == 2, "the numbers on the way have these sizes");

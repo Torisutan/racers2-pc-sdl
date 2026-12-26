@@ -397,6 +397,8 @@ void cStartOfRace::RestartTimersAndObjects()
 {
     (&gTheGameManager)->ReinitialiseObjectsAndManagers();
     int seed = gTheGameManager.m_raceMgr->m_restartArg;                     // (*0x00554474) field @+0x60
+    if (gpRaceData->m_mode == 2)        // port: the inputs of the others are told apart by the number of their step, so it only counts up
+        return;
     cGameLoopTimeController::GetLoopTimeController().ResetTimer(seed);
 }
 

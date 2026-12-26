@@ -295,9 +295,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [x] The start: preparing, the answer from which the host calculates the delay of the inputs, loaded, and the start with the players as racers,
     the same order, random numbers and catch-up everywhere. When the list of blocks is loaded, a car with blocks that do not exist is replaced.
     Tested by `tools/gametest` with four computers, up to the message that the level is loaded; no level has been loaded this way yet
-  - [ ] The race: sync pulse, holding the race until it comes, the input delay, finish, and a player who has gone (`NET_MESSAGE_PLAYER_GONE`).
-    `NetworkRacerFinished` uses `FindPlayer` without looking for -1. To be checked: whether the steps begin again at 0 in a second race, then
-    `cNetFrames` has to be emptied at its start. While the host waits for the level of the others (state 6) it does not notice that one has gone
+  - [x] The race: beginning together, inputs, a player who has gone, the host gone, finish. `/host N` and `/join` play one without the menu. Copies of
+    the game on one computer had the same state for 1000 steps each: two, three and eight players, a battle, five tracks, a player and a host who vanish,
+    GCC with Clang. The finish is only tested in `tools/gametest`, nobody has driven a whole network race yet
   - [ ] Afterwards: end, next race of a league, the same race again, back to the lobby. `StartTheRace` puts the cars of the others into `gpRaceData`,
     so the own car and figure have to go back to the first place. Open the game for new players again. The host's league goes on with its next
     race. The results (`cHUD::UpdateNetworkRaceResultsText`) seem to have too few texts for 7 and 8 players: check it
@@ -318,8 +318,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   take over the car of somebody who has gone. Every computer calculates them itself, so nothing of them is sent in each step; the start of the race
   has to say how many there are, their cars and figures, and the difficulty and catch-up of the host. To be checked: nothing they do may depend
   on who the player at this computer is (`m_racerControl` 1 against 3). After a race between players works
-- [ ] A race between two copies of the game on one computer, without a window in front: both state hashes have to be the same. Then
-  crossplay: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi)
+- [x] A race between copies of the game on one computer, without a window in front: all state hashes are the same (Linux, see above)
+- [ ] The same between systems: Windows with Linux, 32 with 64 bits, and x86 with aarch64 (the Raspberry Pi), over a real network
+- [ ] A network race driven to its finish on all computers, with the results
 - [ ] A race while packets get lost and come late, and one in which a player disappears
 - [ ] The connections while a level loads: nobody calls `Update` then, and the others take the silence for a lost player. DirectPlay had a
   thread of its own; here the loading screen has to do it, as not every system has threads
