@@ -19,18 +19,18 @@ static_assert(0x10000 % NET_QUEUE == 0 && 0x10000 % NET_WINDOW == 0, "the number
 static_assert(NET_MESSAGE_SIZE <= NET_WINDOW * NET_PART_SIZE, "a message fits into the window");
 
 // The first byte is the highest one, on every system.
-static void Write16(unsigned char *to, unsigned int value)
+void WriteNet16(unsigned char *to, unsigned int value)
 {
     to[0] = (unsigned char)(value >> 8 & 0xff);
     to[1] = (unsigned char)(value & 0xff);
 }
-static void Write32(unsigned char *to, unsigned int value)
+void WriteNet32(unsigned char *to, unsigned int value)
 {
-    Write16(to, value >> 16);
-    Write16(to + 2, value & 0xffff);
+    WriteNet16(to, value >> 16);
+    WriteNet16(to + 2, value & 0xffff);
 }
-static unsigned short Read16(const unsigned char *from) { return (unsigned short)(from[0] << 8 | from[1]); }
-static unsigned int   Read32(const unsigned char *from) { return (unsigned int)Read16(from) << 16 | Read16(from + 2); }
+unsigned short ReadNet16(const unsigned char *from) { return (unsigned short)(from[0] << 8 | from[1]); }
+unsigned int   ReadNet32(const unsigned char *from) { return (unsigned int)ReadNet16(from) << 16 | ReadNet16(from + 2); }
 
 // How far `to` is behind `from`; 0x8000 and more: it is before it.
 static unsigned int Distance(unsigned short from, unsigned short to) { return (unsigned int)(to - from) & 0xffffu; }
@@ -41,7 +41,7 @@ void WriteNetHeader(unsigned char *packet, const sNetHeader &header)
     packet[1] = 'R';
     packet[2] = header.protocol;
     packet[3] = header.kind;
-    Write32(packet + 4, header.connection);
+    WriteNet32(packet + 4, header.connection);
 }
 
 int ReadNetHeader(const unsigned char *packet, int size, sNetHeader &header)
@@ -50,7 +50,7 @@ int ReadNetHeader(const unsigned char *packet, int size, sNetHeader &header)
         return 0;
     header.protocol = packet[2];
     header.kind = packet[3];
-    header.connection = Read32(packet + 4);
+    header.connection = ReadNet32(packet + 4);
     return 1;
 }
 
@@ -69,8 +69,8 @@ cNetConnection::cNetConnection(cNetConnectionUser &user, unsigned int number, un
 static void WritePartHeader(unsigned char *to, unsigned char flags, unsigned short sequence, int size)
 {
     to[0] = flags;
-    Write16(to + 1, sequence);
-    Write16(to + 3, (unsigned int)size);
+    WriteNet16(to + 1, sequence);
+    WriteNet16(to + 3, (unsigned int)size);
 }
 
 int cNetConnection::Send(const void *message, int size, eNetDelivery delivery)
@@ -100,6 +100,7 @@ int cNetConnection::Send(const void *message, int size, eNetDelivery delivery)
         part.flags = (unsigned char)(PART_SURE | (i == 0 ? PART_FIRST : 0) | (i == parts - 1 ? PART_LAST : 0));
         part.confirmed = false;
         part.timesSent = 0;
+        part.holdsUp = false;
         m_next++;
     }
     return 1;
@@ -139,6 +140,8 @@ void cNetConnection::TakeConfirmation(unsigned short expected, unsigned int bits
         part.confirmed = true;
         if (part.timesSent == 1)        // otherwise it is not known which of them was answered
             MeasureRoundTrip(now - part.sentAt);
+        for (unsigned int j = 0; j < i; j++)
+            m_outgoing[(m_oldest + j) % NET_QUEUE].holdsUp = true;
     }
     while (m_oldest != m_next && m_outgoing[m_oldest % NET_QUEUE].confirmed)
         m_oldest++;
@@ -205,7 +208,7 @@ static bool AreParts(const unsigned char *packet, int size)
     while (at < size) {
         if (size - at < PART_HEADER)
             return false;
-        const int length = Read16(packet + at + 3);
+        const int length = ReadNet16(packet + at + 3);
         const unsigned char flags = packet[at];
         if (length > NET_PART_SIZE || length > size - at - PART_HEADER || (flags & ~(PART_SURE | PART_FIRST | PART_LAST)) != 0
             || (flags != 0 && (flags & PART_SURE) == 0))
@@ -229,11 +232,11 @@ void cNetConnection::TakePacket(const unsigned char *packet, int size, unsigned 
         return;
     m_heardAt = now;
     m_hasAnswered = 1;
-    TakeConfirmation(Read16(packet + NET_PACKET_HEADER), Read32(packet + NET_PACKET_HEADER + 2), now);
+    TakeConfirmation(ReadNet16(packet + NET_PACKET_HEADER), ReadNet32(packet + NET_PACKET_HEADER + 2), now);
     for (int at = NET_PACKET_HEADER + CONFIRMATION_SIZE; at < size && m_state == NET_OPEN;) {
         const unsigned char flags = packet[at];
-        const unsigned short sequence = Read16(packet + at + 1);
-        const int length = Read16(packet + at + 3);
+        const unsigned short sequence = ReadNet16(packet + at + 1);
+        const int length = ReadNet16(packet + at + 3);
         at += PART_HEADER;
         if ((flags & PART_SURE) != 0) {
             TakeSurePart(sequence, flags, packet + at, length);
@@ -251,10 +254,14 @@ bool cNetConnection::IsDue(const sOutgoing &part, unsigned int now) const
         return false;
     if (part.timesSent == 0)
         return true;
-    // Each time twice as long, so that a slow network is not filled up.
     unsigned int wait = m_repeatAfter;
-    for (int i = 1; i < part.timesSent && wait < LONGEST_REPEAT; i++)
-        wait *= 2;
+    if (part.holdsUp) {             // the network works, and the other side cannot go on without this one
+        wait = m_roundTrip + m_roundTripChange;
+        if (wait < SHORTEST_REPEAT)
+            wait = SHORTEST_REPEAT;
+    } else if (part.timesSent > 1) {
+        wait = 2 * m_repeatAfter;   // perhaps the network is only slower now
+    }
     return now - part.sentAt >= (wait < LONGEST_REPEAT ? wait : LONGEST_REPEAT);
 }
 
@@ -267,8 +274,8 @@ int cNetConnection::StartPacket(unsigned char *packet) const
             bits |= 1u << (i - 1);
     }
     WriteNetHeader(packet, header);
-    Write16(packet + NET_PACKET_HEADER, m_expected);
-    Write32(packet + NET_PACKET_HEADER + 2, bits);
+    WriteNet16(packet + NET_PACKET_HEADER, m_expected);
+    WriteNet32(packet + NET_PACKET_HEADER + 2, bits);
     return NET_PACKET_HEADER + CONFIRMATION_SIZE;
 }
 
@@ -293,7 +300,7 @@ void cNetConnection::Update(unsigned int now)
 
     // Those that may get lost first: they are the urgent ones.
     for (int at = 0; at < m_lossySize;) {
-        const int length = PART_HEADER + Read16(m_lossy + at + 3);
+        const int length = PART_HEADER + ReadNet16(m_lossy + at + 3);
         if (size + length > NET_PACKET_SIZE) {
             FinishPacket(packet, size, now);
             size = empty;

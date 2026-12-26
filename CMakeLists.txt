@@ -90,7 +90,7 @@ target_include_directories(soundtest PRIVATE include)
 target_link_libraries(soundtest PRIVATE SDL3::SDL3)
 
 # Tests include/NetConnection.h with a calculated network, without the game and without a real network.
-add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetConnection.cpp)
+add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetConnection.cpp src/network/NetSession.cpp)
 target_include_directories(nettest PRIVATE include)
 
 # Tests what the port has beyond the original.

@@ -1,10 +1,14 @@
-// Tests include/NetConnection.h with a network that is only calculated: it loses, doubles and swaps packets, always the same ones.
+// Tests include/NetConnection.h and NetSession.h with a network that is only calculated: it loses, doubles and swaps packets, always the same ones.
 // Its clock is calculated too, so nothing depends on the speed of the computer. Exit code 1: something failed.
+#include <algorithm>
 #include <cstddef>
+#include <deque>
+#include <memory>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
 #include "NetConnection.h"
+#include "NetSession.h"
 #include "PlatformNetwork.h"
 
 static int failed;
@@ -314,8 +318,447 @@ static void TestNonsense()
     }
 }
 
+// Computers in one local network, each with a session.
+struct cComputer;
+struct cNetwork {
+    struct sFlying {
+        unsigned int time;
+        sPlatformAddress from, to;
+        Bytes packet;
+    };
+    cDice dice;
+    sNetworkQuality quality;
+    unsigned int time;
+    std::vector<sFlying> flying;
+    std::vector<cComputer *> computers;
+
+    cNetwork(unsigned int seed, const sNetworkQuality &quality_) : dice(seed), quality(quality_), time(0) {}
+    unsigned int Now() const { return 0xffffff00u + time; }
+    void Step(int count = 1);
+    void Send(const sPlatformAddress &from, const sPlatformAddress &to, const unsigned char *packet, int size)
+    {
+        CHECK(size >= NET_PACKET_HEADER && size <= NET_PACKET_SIZE);
+        if (dice.Below(100) < quality.lost)
+            return;
+        const int copies = dice.Below(100) < quality.doubled ? 2 : 1;
+        for (int i = 0; i < copies; i++) {
+            const int delay = quality.shortest + dice.Below(quality.longest - quality.shortest + 1);
+            flying.push_back({ time + (unsigned int)delay, from, to, Bytes(packet, packet + size) });
+        }
+    }
+};
+struct cComputer final : cNetSessionUser {
+    struct sMessage {
+        int from;
+        Bytes message;
+    };
+    cNetwork &network;
+    sPlatformAddress address;
+    bool isDead;                    // sends and takes nothing any more
+    std::vector<int> players;       // as told by PlayerCame and PlayerGone
+    std::vector<sMessage> messages;
+    const std::unique_ptr<cNetSession> memory;      // too large for the stack
+    cNetSession &session;
+
+    cComputer(cNetwork &network_, unsigned int dataSum = 77)
+        : network(network_), address{ 0x0a000001u + (unsigned int)network_.computers.size(), 2300 }, isDead(false),
+          memory(new cNetSession(*this, dataSum)), session(*memory)
+    {
+        network.computers.push_back(this);
+    }
+    cComputer(const cComputer &) = delete;
+    cComputer &operator=(const cComputer &) = delete;
+
+    void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override
+    {
+        if (!isDead)
+            network.Send(address, to, packet, size);
+    }
+    void SendPacketToEveryone(const unsigned char *packet, int size) override
+    {
+        for (const cComputer *computer : network.computers) {
+            if (computer != this)
+                SendPacket(computer->address, packet, size);
+        }
+    }
+    unsigned int GetRandom() override { return network.dice.Next(); }
+    void PlayerCame(int player) override { players.push_back(player); }
+    void PlayerGone(int player) override
+    {
+        size_t i = 0;
+        while (i < players.size() && players[i] != player)
+            i++;
+        CHECK(i < players.size());
+        if (i < players.size())
+            players.erase(players.begin() + (std::ptrdiff_t)i);
+    }
+    void TakeMessage(int from, const unsigned char *message, int size) override { messages.push_back({ from, Bytes(message, message + size) }); }
+
+    std::vector<int> List() const       // sorted; the same as the calls have said
+    {
+        std::vector<int> list, called = players;
+        for (int i = 0; i < session.GetPlayerCount(); i++)
+            list.push_back(session.GetPlayer(i).number);
+        std::sort(list.begin(), list.end());
+        std::sort(called.begin(), called.end());
+        CHECK(list == called);
+        return list;
+    }
+    void Join(const cComputer &host) { session.Join(host.address, network.Now()); }
+    bool IsOver(eNetEnd why) const { return session.GetState() == NET_SESSION_NONE && session.GetEnd() == why && List().empty() && session.GetOwnNumber() == 0; }
+};
+
+void cNetwork::Step(int count)
+{
+    while (count-- > 0) {
+        time += 10;
+        for (size_t i = 0; i < flying.size();) {
+            if (flying[i].time > time) {
+                i++;
+                continue;
+            }
+            const sFlying packet = flying[i];
+            flying.erase(flying.begin() + (std::ptrdiff_t)i);
+            for (cComputer *computer : computers) {
+                if (computer->address == packet.to && !computer->isDead)
+                    computer->session.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), Now());
+            }
+        }
+        for (cComputer *computer : computers)
+            computer->session.Update(Now());
+    }
+}
+
+static const sNetworkQuality GoodNetwork = { 0, 0, 1, 5 };
+
+static void TestSession()
+{
+    cNetwork network(21, GoodNetwork);
+    cComputer host(network), a(network), b(network), c(network), stranger(network, 78);
+    a.session.StartSearch(network.Now());
+    network.Step(10);
+    CHECK(a.session.GetGameCount() == 0);
+    host.session.Host("The first game of all, with a name that is too long", 3);
+    CHECK(host.session.GetState() == NET_SESSION_HOSTING && host.List() == std::vector<int>({ 1 }) && host.session.GetPlayer(0).isHost);
+    stranger.session.StartSearch(network.Now());
+    network.Step(110);
+    CHECK(a.session.GetGameCount() == 1 && stranger.session.GetGameCount() == 1);
+    const sNetGame game = a.session.GetGame(0);
+    CHECK(game.address == host.address && game.players == 1 && game.mostPlayers == 3 && !game.otherData && stranger.session.GetGame(0).otherData);
+    CHECK(strcmp(game.name, "The first game of all, with a n") == 0);
+
+    stranger.Join(host);
+    network.Step(20);
+    CHECK(stranger.IsOver(NET_END_OTHER_DATA) && host.List().size() == 1);
+    a.session.Join(game.address, network.Now());
+    CHECK(a.session.GetState() == NET_SESSION_JOINING && !a.session.Send(NET_EVERYONE, "x", 1, NET_SURELY));
+    network.Step(20);
+    b.Join(host);
+    network.Step(20);
+    CHECK(a.session.GetState() == NET_SESSION_JOINED && b.session.GetState() == NET_SESSION_JOINED);
+    CHECK(host.List() == std::vector<int>({ 1, 2, 3 }) && a.List() == host.List() && b.List() == host.List());
+    CHECK(a.session.GetOwnNumber() == 2 && b.session.GetOwnNumber() == 3);
+    for (int i = 0; i < 3; i++)
+        CHECK(b.session.GetPlayer(i).isHost == (b.session.GetPlayer(i).number == 1));
+    c.Join(host);
+    network.Step(20);
+    CHECK(c.IsOver(NET_END_FULL) && a.session.GetSlowestRoundTrip() > 0 && a.session.GetSlowestRoundTrip() < 50);
+
+    // Everybody to everybody and to each one, both ways. Nobody gets the own message.
+    cComputer *all[3] = { &host, &a, &b };
+    for (eNetDelivery delivery : { NET_SURELY, NET_ONCE_AT_MOST }) {
+        for (int i = 0; i < 3; i++) {
+            for (int to = 0; to <= 3; to++) {
+                const unsigned char text[2] = { (unsigned char)(i + 1), (unsigned char)to };
+                CHECK(all[i]->session.Send(to, text, 2, delivery) == (to != i + 1));
+            }
+        }
+        CHECK(!a.session.Send(4, "x", 1, delivery) && !a.session.Send(1, "x", -1, delivery));
+        network.Step(20);
+        for (int i = 0; i < 3; i++) {
+            CHECK(all[i]->messages.size() == 4);
+            for (const cComputer::sMessage &message : all[i]->messages)
+                CHECK(message.message.size() == 2 && message.message[0] == message.from && message.from != i + 1
+                      && (message.message[1] == NET_EVERYONE || message.message[1] == i + 1));
+            all[i]->messages.clear();
+        }
+    }
+    static unsigned char large[NET_LONGEST_DATA + 1];
+    CHECK(a.session.Send(3, large, NET_LONGEST_DATA, NET_SURELY) && !a.session.Send(3, large, NET_LONGEST_DATA + 1, NET_SURELY));
+    CHECK(a.session.Send(3, large, NET_LONGEST_LOSSY_DATA, NET_ONCE_AT_MOST) && !a.session.Send(3, large, NET_LONGEST_LOSSY_DATA + 1, NET_ONCE_AT_MOST));
+    network.Step(20);
+    CHECK(b.messages.size() == 2 && b.messages[0].message.size() + b.messages[1].message.size() == (size_t)(NET_LONGEST_DATA + NET_LONGEST_LOSSY_DATA));
+
+    // Leaving, coming back and taking the free place; the numbers are new ones.
+    a.session.Leave();
+    CHECK(a.IsOver(NET_END_LEFT));
+    network.Step(10);
+    CHECK(host.List() == std::vector<int>({ 1, 3 }) && b.List() == host.List());
+    c.Join(host);
+    network.Step(20);
+    CHECK(c.session.GetOwnNumber() == 4 && b.List() == std::vector<int>({ 1, 3, 4 }) && c.List() == b.List());
+    c.Join(host);       // without a word to the others
+    network.Step(20);
+    CHECK(c.session.GetOwnNumber() == 5 && host.List() == std::vector<int>({ 1, 3, 5 }) && b.List() == host.List() && c.List() == b.List());
+
+    // A locked game is not found and takes nobody, but those inside stay.
+    host.session.SetLocked(true);
+    b.session.Leave();
+    network.Step(500);
+    CHECK(a.session.GetGameCount() == 0 && c.session.GetState() == NET_SESSION_JOINED);
+    a.Join(host);
+    network.Step(20);
+    CHECK(a.IsOver(NET_END_LOCKED));
+    host.session.SetLocked(false);
+
+    // Somebody disappears; the host disappears; the host leaves; nobody is there.
+    b.Join(host);
+    a.Join(host);
+    network.Step(20);
+    CHECK(host.List().size() == 3 && (a.IsOver(NET_END_FULL) || b.IsOver(NET_END_FULL)));
+    cComputer &stays = a.session.GetState() == NET_SESSION_JOINED ? a : b;
+    c.isDead = true;
+    network.Step(1100);
+    CHECK(host.List().size() == 2 && stays.List() == host.List() && c.IsOver(NET_END_LOST));
+    c.isDead = false;
+    host.isDead = true;
+    network.Step(1100);
+    CHECK(stays.IsOver(NET_END_LOST) && host.List().size() == 1);
+    c.Join(host);
+    network.Step(520);
+    CHECK(c.IsOver(NET_END_LOST));
+    host.isDead = false;
+    stays.Join(host);
+    network.Step(20);
+    host.session.Leave();
+    network.Step(10);
+    CHECK(stays.IsOver(NET_END_HOST_LEFT) && host.IsOver(NET_END_LEFT));
+}
+
+// Eight players in a bad network, one comes and goes. Each gets all sure messages of the others in order.
+static void TestFullGame(const char *name, const sNetworkQuality &quality)
+{
+    const int count = 200;
+    cNetwork network(31, quality);
+    std::deque<cComputer> computers;
+    for (int i = 0; i < NET_MOST_PLAYERS + 1; i++)
+        computers.emplace_back(network);
+    cComputer &host = computers[0], &guest = computers[8];
+    host.session.Host("Full", 9);
+    for (int i = 1; i < NET_MOST_PLAYERS; i++)
+        computers[(size_t)i].Join(host);
+    int waited = 0;
+    while (waited < 3000) {
+        network.Step();
+        waited++;
+        int ready = 0;
+        for (int i = 0; i < NET_MOST_PLAYERS; i++)
+            ready += computers[(size_t)i].session.GetPlayerCount() == NET_MOST_PLAYERS;
+        if (ready == NET_MOST_PLAYERS)
+            break;
+    }
+    CHECK(waited < 3000);
+    for (int round = 0; round < count; round++) {
+        for (int i = 0; i < NET_MOST_PLAYERS; i++) {
+            const unsigned char sure[3] = { 1, (unsigned char)(round >> 8), (unsigned char)round };
+            const unsigned char lossy[3] = { 0, (unsigned char)(round >> 8), (unsigned char)round };
+            CHECK(computers[(size_t)i].session.Send(NET_EVERYONE, sure, 3, NET_SURELY));
+            CHECK(computers[(size_t)i].session.Send(NET_EVERYONE, lossy, 3, NET_ONCE_AT_MOST));
+        }
+        if (round == 50)
+            guest.Join(host);       // no place
+        network.Step(quality.longest > 100 ? 40 : 5);      // not more than can be on their way
+    }
+    network.Step(2000);
+    CHECK(guest.IsOver(NET_END_FULL));
+    size_t lossy = 0;
+    for (int i = 0; i < NET_MOST_PLAYERS; i++) {
+        const cComputer &computer = computers[(size_t)i];
+        CHECK(computer.session.GetPlayerCount() == NET_MOST_PLAYERS && computer.List() == host.List());
+        for (int player : host.List()) {
+            int next = 0;
+            for (const cComputer::sMessage &message : computer.messages) {
+                if (message.from != player)
+                    continue;
+                if (message.message[0] == 0)
+                    lossy++;
+                else
+                    CHECK((message.message[1] << 8 | message.message[2]) == next++);
+            }
+            CHECK(next == (player == computer.session.GetOwnNumber() ? 0 : count));
+        }
+    }
+    printf("%s, 8 players: all in after %d ms, all sure messages in order, of the others %.1f %% arrived\n", name, waited * 10,
+           100.0 * (double)lossy / (double)(8 * 7 * count));
+}
+
+// These have to stay the same in all versions, so that old and new ones can tell each other why they do not fit.
+static void TestSessionFormat()
+{
+    cNetwork network(41, { 0, 0, 0, 0 });
+    cComputer host(network, 0x01020304), other(network, 0x01020304);
+    const auto Answer = [&](const Bytes &packet) {
+        network.flying.clear();
+        host.session.TakePacket(other.address, packet.data(), (int)packet.size(), network.Now());
+        host.session.Update(network.Now());
+        return network.flying.empty() ? Bytes() : network.flying[0].packet;
+    };
+    const Bytes search = { 'L', 'R', NET_PROTOCOL, 2, 1, 2, 3, 4 };
+    CHECK(Answer(search).empty());
+    host.session.Host("Ab", 5);
+    Bytes offer = Answer(search);
+    CHECK(offer.size() == 50);
+    offer.resize(50);
+    for (size_t i = 8; i < 12; i++)
+        offer[i] = 0;       // the number of the game is random
+    Bytes expected = { 'L', 'R', NET_PROTOCOL, 3, 1, 2, 3, 4, 0, 0, 0, 0, 1, 2, 3, 4, 1, 5, 'A', 'b' };
+    expected.resize(50);
+    CHECK(offer == expected);
+
+    const Bytes join = { 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 5, 1, 1, 2, 3, 4 };
+    Bytes changed = join;
+    changed[2]++;
+    CHECK(Answer(changed) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 3 }));
+    changed = join;
+    changed[23]++;
+    CHECK(Answer(changed) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 4 }));
+    CHECK(Answer(changed) == Bytes({ 'L', 'R', NET_PROTOCOL, 4, 0, 0, 0, 9, 4 }) && host.List().size() == 1);     // once more, if it got lost
+    changed = join;
+    changed[7] = 8;
+    const Bytes welcome = Answer(changed);
+    CHECK(welcome == Bytes({ 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 8, 0, 1, 0, 0, 0, 0, 7, 0, 0, 0, 3, 2, 0, 2, 7, 0, 1, 0, 3, 4, 0, 1 }));
+    CHECK(host.List().size() == 2);
+
+    // A host of another version answers: whatever else it says, that is the reason.
+    other.Join(host);
+    network.flying.clear();
+    other.session.Update(network.Now());
+    CHECK(network.flying.size() == 1);
+    Bytes refused(network.flying.empty() ? Bytes(8) : network.flying[0].packet);
+    refused.resize(9);
+    refused[2] = NET_PROTOCOL + 1;
+    refused[3] = 4;
+    refused[8] = 200;
+    other.session.TakePacket({ 1, 2 }, refused.data(), 9, network.Now());
+    CHECK(other.session.GetState() == NET_SESSION_JOINING);
+    other.session.TakePacket(host.address, refused.data(), 9, network.Now());
+    CHECK(other.IsOver(NET_END_OTHER_VERSION));
+}
+
+// Packets that come too late or from somebody who does not keep to the rules.
+static void TestSessionStrays()
+{
+    cNetwork network(61, { 0, 0, 0, 0 });
+    cComputer host(network), a(network), b(network);
+    const auto Give = [&](cComputer &to, const cComputer &from, const Bytes &packet) {
+        to.session.TakePacket(from.address, packet.data(), (int)packet.size(), network.Now());
+    };
+    host.session.Host("x", 2);
+
+    // The join comes once more after its sender has left: it must not take the place again.
+    a.Join(host);
+    a.session.Update(network.Now());
+    CHECK(network.flying.size() == 1);
+    const Bytes join = network.flying.empty() ? Bytes() : network.flying[0].packet;
+    network.Step(5);
+    CHECK(host.List().size() == 2);
+    a.session.Leave();
+    network.Step(5);
+    CHECK(host.List().size() == 1);
+    Give(host, a, join);
+    network.Step(5);
+    CHECK(host.List().size() == 1);
+    b.Join(host);
+    network.Step(5);
+    CHECK(b.session.GetState() == NET_SESSION_JOINED);
+
+    // Nobody hears that b leaves; it comes back at once and gets its place.
+    b.isDead = true;
+    b.session.Leave();
+    b.isDead = false;
+    b.Join(host);
+    network.Step(10);
+    CHECK(b.session.GetState() == NET_SESSION_JOINED && host.List().size() == 2 && b.List() == host.List());
+    b.session.Leave();
+    network.Step(5);
+
+    // Somebody opens a connection, shows signs of life, but never joins: after a while the place is free.
+    const Bytes nothing = { 'L', 'R', NET_PROTOCOL, 0, 0, 0, 0, 77, 0, 0, 0, 0, 0, 0 };
+    for (int i = 0; i < 60; i++) {
+        Give(host, a, nothing);
+        if (i == 10) {
+            b.Join(host);
+            network.Step(5);
+            CHECK(b.IsOver(NET_END_FULL));
+        }
+        network.Step(10);
+    }
+    b.Join(host);
+    network.Step(5);
+    CHECK(b.session.GetState() == NET_SESSION_JOINED);
+    b.session.Leave();
+    network.Step(5);
+
+    // A message without room for the player ends the connection.
+    Bytes other = join;
+    other[7] = (unsigned char)(other[7] + 1);
+    Give(host, a, other);
+    CHECK(host.List().size() == 2);
+    Give(host, a, { 'L', 'R', NET_PROTOCOL, 0, other[4], other[5], other[6], other[7], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 6 });
+    host.session.Update(network.Now());
+    CHECK(host.List().size() == 1 && host.messages.empty());
+
+    // An offer that answers another search.
+    network.flying.clear();
+    b.session.StartSearch(network.Now());
+    CHECK(!network.flying.empty());
+    Bytes search = network.flying.empty() ? Bytes(8) : network.flying[0].packet;
+    network.flying.clear();
+    search[7]++;
+    Give(host, b, search);
+    CHECK(network.flying.size() == 1);
+    network.Step();
+    CHECK(b.session.GetGameCount() == 0);
+    search[7]--;
+    Give(host, b, search);
+    network.Step();
+    CHECK(b.session.GetGameCount() == 1);
+}
+
+// Damaged and invented packets, for the host and for one who has joined.
+static void TestSessionNonsense()
+{
+    cDice dice(51);
+    for (int round = 0; round < 200; round++) {
+        cNetwork network((unsigned int)round + 1, GoodNetwork);
+        cComputer host(network), a(network), b(network);
+        host.session.Host("x", 8);
+        a.Join(host);
+        b.session.StartSearch(network.Now());
+        network.Step(5);
+        for (int i = 0; i < 300; i++) {
+            if (dice.Below(4) == 0) {
+                a.session.Send(dice.Below(4), "abcdef", 6, dice.Below(2) ? NET_SURELY : NET_ONCE_AT_MOST);
+                host.session.Send(dice.Below(4), "abcdef", 6, dice.Below(2) ? NET_SURELY : NET_ONCE_AT_MOST);
+            }
+            for (cNetwork::sFlying &flying : network.flying) {
+                for (int changes = dice.Below(3); changes > 0; changes--)
+                    flying.packet[(size_t)dice.Below((int)flying.packet.size())] = (unsigned char)(dice.Below(2) ? dice.Next() : dice.Next() & 7);
+            }
+            network.Step();
+            CHECK(host.List().size() <= 8 && a.List().size() <= 8 && b.session.GetGameCount() <= NET_MOST_GAMES);
+        }
+    }
+}
+
 int main()
 {
+    TestSessionFormat();
+    TestSession();
+    TestSessionStrays();
+    TestSessionNonsense();
+    TestFullGame("cable", GoodNetwork);
+    TestFullGame("bad", { 25, 10, 5, 150 });
     TestFormat();
     TestLimits();
     TestEnd();
