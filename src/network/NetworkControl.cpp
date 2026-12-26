@@ -858,8 +858,8 @@ int cNetworkControl::CountComputers(int numPlayers) const
         numCars = CmdLine_GetArgInt("/racers");
     else if (m_gameMode != 3 && CmdLine_HasArg("/cars"))
         numCars = gTheGameManager.m_secondaryMgr->GetNumberOfRacersForANormalRace();
-    if (numCars > NET_MOST_PLAYERS)     // the results have no room for more
-        numCars = NET_MOST_PLAYERS;
+    if (numCars > MOST_RACERS)
+        numCars = MOST_RACERS;
     return numCars > numPlayers ? numCars - numPlayers : 0;
 }
 

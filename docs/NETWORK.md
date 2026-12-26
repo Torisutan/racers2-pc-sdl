@@ -11,7 +11,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 | Byte | Content |
 |---|---|
 | 0, 1 | `L`, `R` |
-| 2 | version of the protocol, at present 5 |
+| 2 | version of the protocol, at present 6 |
 | 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello, 16 to 18 the relay |
 | 4–7 | number of the connection, or of the search |
 
@@ -217,7 +217,7 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
    car of the game on every computer, because all have the same list and the same cars. The loading screen keeps the connections going meanwhile, so
    it may take longer than the 10 seconds after which a silent player counts as gone.
 
-The computer drivers stand behind the players in the order, up to 8 cars in all and none in a battle. Every computer calculates them itself. Car, figure
+The computer drivers stand behind the players in the order, up to 16 cars in all and none in a battle. Every computer calculates them itself. Car, figure
 and difficulty follow from the world and the place, as without a network, and nothing of them is sent in the race. Their name in the results is that of the
 figure. The host asks for them with `/cars` or `/racers`, the number of all cars.
 
