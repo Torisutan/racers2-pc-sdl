@@ -574,11 +574,13 @@ void cLegoWheel::StoreSubFrameState(const Vector &position, const Quaternion &ro
     Quaternion q = rot;
     cRenderObject *carRender = m_objParent->m_renderObject;
     GetpCar();   // retail calls it twice and drops the first result
-    cLegoRacer *racer = ((cLegoCar *)GetpCar())->racer;
-    Quaternion lean = racer->m_seatOrient;
+    const cLegoCar *car = (cLegoCar *)GetpCar();
+    Vector seat;
+    Quaternion lean;
+    car->GetSubFrameSeat(seat, lean);        // port: retail takes this and m_relPos from the last step
     q *= lean;
 
-    p = m_relPos;
+    p = car->GetSubFrameWheelPos(*this);
     p.x += m_modelOffset.x;
     p.y += m_modelOffset.y;
     p.z += m_modelOffset.z;

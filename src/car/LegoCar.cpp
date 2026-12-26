@@ -1,6 +1,7 @@
 // Lego Car.cpp — cLegoCar. PS2 twin Lego Car.cpp / cLegoCar. Backend base.
 
 #include "FloatBits.h"
+#include "SubFrame.h"
 #include "LegoCar.h"
 #include "RenderGroup.h"   // ManageTextureAnimation model walk
 #include "CollisionSystem.h"   // cCollisionSystem::{FreeMemory,Delete,ChangeShell}, pCollisionSystem
@@ -60,10 +61,30 @@ cLegoCar::cLegoCar(sInitLegoCar *init)
         wheels[i] = 0;
 }
 
+// port: where the parts of a car were one step ago. Not in cLegoCar, which keeps its size.
+struct sOldCarPlace {
+    const cLegoCar *car;
+    Vector          seatOffset;
+    Quaternion      seatOrient;
+    Vector          wheels[4];
+};
+static sOldCarPlace sOldCarPlaces[16];      // a car without a place here is drawn as in retail
+
+static sOldCarPlace *FindOldPlace(const cLegoCar *car)
+{
+    for (sOldCarPlace &old : sOldCarPlaces) {
+        if (old.car == car)
+            return &old;
+    }
+    return 0;
+}
+
 // cLegoCar::~cLegoCar()  (OG 0x00440980, 0x12) -- empty: only the tables of cGeneralMobileFadable, whose inline destructor is
 // expanded here, are left before the jump to ~cGeneralMobile.
 cLegoCar::~cLegoCar()
 {
+    if (sOldCarPlace *old = FindOldPlace(this))      // port
+        old->car = 0;
 }
 
 // Was `extern const float gFloat_52f2f0;`. The `const` made this a SEPARATE symbol (@@3MB, not @@3MA)
@@ -2247,11 +2268,52 @@ void cLegoCar::InitialiseObject()
 void cLegoCar::StoreSubFrameState(const Vector &position, const Quaternion &rot)
 {
     Vector seatPos = position;
-    Vector offset = racer->m_seatOffset;
+    Vector offset;
+    Quaternion lean;
+    GetSubFrameSeat(offset, lean);      // port: retail takes both from the last step
     seatPos += offset;
     Quaternion seatRot = rot;
-    seatRot *= racer->m_seatOrient;
+    seatRot *= lean;
     cObject::StoreSubFrameState(seatPos, seatRot);
+}
+
+void cLegoCar::StoreOldPQ()
+{
+    cMobilePhysics::StoreOldPQ();
+    sOldCarPlace *old = FindOldPlace(this);
+    if (old == 0)
+        old = FindOldPlace(0);
+    if (old == 0 || racer == 0)
+        return;
+    old->car = this;
+    old->seatOffset = racer->m_seatOffset;
+    old->seatOrient = racer->m_seatOrient;
+    for (int i = 0; i < 4; i++) {
+        if (wheels[i] != 0)
+            old->wheels[i] = wheels[i]->m_relPos;
+    }
+}
+
+void cLegoCar::GetSubFrameSeat(Vector &offset, Quaternion &orientation) const
+{
+    offset = racer->m_seatOffset;
+    orientation = racer->m_seatOrient;
+    const sOldCarPlace *old = gSubFrame != 0.0f ? FindOldPlace(this) : 0;
+    if (old != 0) {
+        offset.LinearInterpolation(old->seatOffset, racer->m_seatOffset, gSubFrame);
+        orientation.LinearInterpolatation(old->seatOrient, racer->m_seatOrient, gSubFrame);
+    }
+}
+
+Vector cLegoCar::GetSubFrameWheelPos(const cLegoWheel &wheel) const
+{
+    Vector position = wheel.m_relPos;
+    const sOldCarPlace *old = gSubFrame != 0.0f ? FindOldPlace(this) : 0;
+    for (int i = 0; old != 0 && i < 4; i++) {
+        if (wheels[i] == &wheel)
+            position.LinearInterpolation(old->wheels[i], wheel.m_relPos, gSubFrame);
+    }
+    return position;
 }
 
 // cLegoCar::ShutDownObject()  (OG 0x004425a0, 0x186; PS2 0x00283ca0) -- shut down the wheels, the bricks and the

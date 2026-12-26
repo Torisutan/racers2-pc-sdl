@@ -207,7 +207,9 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] Smooth what turns or grows evenly without physics (`SubFrame.h`): the bands around the pickups of weapons and bonus games, the thunder ball,
   the tornado, the rings of the shockwave and of explosions, the shards of the gold brick, the vortex of the bonus games. Measured by following
   a point on each; gold brick and vortex were in none of the games used for that and are only calculated the same way
-- [ ] The lean of the cars seems to change only once per step (`m_seatOffset`, `m_seatOrient`): the tornado hanging behind a car showed it
+- [x] Wheels go up and down, cars rise in a wheelie and sit beside their physics between two steps, too (`cLegoCar::StoreOldPQ`). Measured in two
+  races: the wheels jumped by up to 0.04 at the change of steps, now by 0.0001; the cars hardly jumped there, none did a wheelie. The
+  tornado had another cause: it took its direction from the driver, not from the car
 - [ ] Smooth shapes that are built anew with each step: size of the thunder ball, flying pieces of the ice spikes, end of the slizer's trail
 - [ ] Smooth water and rain: the points and pictures of the sea, water surfaces, streams, rain
 - [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface

@@ -467,13 +467,13 @@ void cWeaponNemesis::Render()
             Vector position = m_target->m_mobile->m_renderObject->m_position;
             Vector behind(0.0f, 0.0f, -3.0f);
             Matrix rotation;
-            Quaternion facing = *m_target->GetOrientation();
-            if (gSubFrame != 0.0f) {        // port: like the position between two steps. Not from the render object, that one leans
-                Vector oldPosition;
-                Quaternion oldFacing;
-                m_target->m_mobile->m_physics->GetOldPQ(oldPosition, oldFacing);
-                facing.LinearInterpolatation(oldFacing, *m_target->GetOrientation(), gSubFrame);
-            }
+            // port: the direction of the car between two steps, like its position. Retail takes the one of the driver, which is a part
+            // of a step off when the car turns. Not from the render object, that one leans.
+            const cAtomPhysics *car = m_target->m_mobile->m_physics;
+            Vector oldPosition;
+            Quaternion oldFacing, facing;
+            car->GetOldPQ(oldPosition, oldFacing);
+            facing.LinearInterpolatation(oldFacing, *car->GetQuaternion(), gSubFrame);
             rotation = facing;
             behind *= rotation;
             position += behind;
