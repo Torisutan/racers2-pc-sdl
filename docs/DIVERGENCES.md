@@ -81,5 +81,5 @@ for the clock, and with OpenGL not for the screen either, for tests), `/statehas
 physics step), `/pictures 300,600` (saves the picture after so many steps as
 `picture_N.bmp`), `/shown 5,80` (saves the 5th and 80th picture since the start, also of menus, as `shown_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/steps N` (with `/statehash`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive` (with `/demo N`: a single race with
 a human driver instead of the demo), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
-then read once for each step and not by the clock), `/soundfile FILE` (writes the sound of the races into a WAVE file instead
+then read once for each step and not by the clock), `/menukeys FILE` (the same for the menus and the car builder, counted from the first step of the menu), `/soundfile FILE` (writes the sound of the races into a WAVE file instead
 of playing it, one step of sound for each step of the race, whatever the clock says).
