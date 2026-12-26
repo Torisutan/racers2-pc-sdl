@@ -61,7 +61,7 @@ struct sPacket_RaceStarting {
     int          m_raceSetting27f8; // +0x0c
     int          m_laps;            // +0x10
     int          m_numPlayers;      // +0x14
-    int          m_ids[8];          // +0x18
+    int          m_ids[NET_MOST_PLAYERS]; // +0x18
     int          m_numEntries;      // +0x38
     int          m_entryA[10];      // +0x3c
     int          m_entryB[10];      // +0x64

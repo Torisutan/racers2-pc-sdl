@@ -6,6 +6,7 @@
 
 #include "ControlData.h"        // cControlData
 #include "NetSession.h"         // eNetEnd
+#include "MostRacers.h"
 #include "PlatformNetwork.h"    // ePlatformReach
 
 struct cController;
@@ -119,7 +120,8 @@ struct cNetworkManager {
     bool IsFrameEmpty(const cController *controller, unsigned int frame) const;     // nobody drives any more
 
 private:
-    static const int MOST_PLAYERS = 8;
+    static const int MOST_PLAYERS = NET_MOST_PLAYERS;
+    static_assert(MOST_PLAYERS <= MOST_RACERS, "each player has a car");
 
     cNetPlayerRecord *FindPlayer(int gameId);
     const cNetPlayerRecord *FindPlayer(int gameId) const;

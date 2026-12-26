@@ -1,5 +1,6 @@
 #ifndef LR2_LAPTIMER_H
 #define LR2_LAPTIMER_H
+#include "MostRacers.h"
 #include "LayoutCheck.h"
 
 #include "Object.h"   // cObject spine -- the real base teardown (cObject::ShutDownObject 0x004a2fe0)
@@ -87,7 +88,7 @@ struct cLapTimer : cObject {
 };
 
 struct cLapTimerManager : cObject {   // size 0x80 (GetObjectSize)
-    cLapTimer *m_timers[8];                      // +0x58  the pooled timers
+    cLapTimer *m_timers[MOST_RACERS];            // +0x58  the pooled timers
     float     *m_memStore;                       // +0x78  "LapTimesMemStore" (0x1e0 bytes = 120 floats)
     int        m_memUsed;                        // +0x7c  floats handed out so far
     // 0x004c1a10. **NAME ORACLE-ATTESTED 2026-08-13**: the PS2 twin of
@@ -123,7 +124,7 @@ struct cTimerText {
 };
 
 LR2_CHECK(sizeof(cLapTimer) == 0x8c);
-LR2_CHECK(sizeof(cLapTimerManager) == 0x80);
+LR2_CHECK(sizeof(cLapTimerManager) == 0x80 + MORE_RACERS * 4);
 
 #endif // LR2_LAPTIMER_H
 

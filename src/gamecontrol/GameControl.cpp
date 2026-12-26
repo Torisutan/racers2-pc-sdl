@@ -373,7 +373,7 @@ void cGameManager::ShutDownObject()
     }
 
     // 5. the eight +0x110 slots -- delete and null, nothing else (no dtor, no vcall). Counter in EBX.
-    for (int j = 0; j < 8; j++)
+    for (int j = 0; j < MOST_RACERS; j++)
         if (m_playerRecords[j] != 0) {
             delete m_playerRecords[j];
             m_playerRecords[j] = 0;
@@ -535,7 +535,7 @@ void cGameManager::SetHumanInputRecorded(cLegoRacer *racer, int recorded)
 {
     int slot = racer->m_playerSlot;
     const cControlLock lock(g_controlInterface);
-    if (slot < 8)
+    if (slot < MOST_RACERS)
         m_controllers[slot]->deviceId = recorded;   // TODO naming: ControlGeneric.h calls +0x170 deviceId
 }
 
@@ -551,7 +551,7 @@ void cGameManager::StopMusic()
 void cGameManager::AssignController(cLegoRacer *racer)
 {
     int slot = racer->m_playerSlot;
-    if (slot < 8)
+    if (slot < MOST_RACERS)
         g_controlInterface->ReassignController(this, racer, slot, 0);
 }
 
@@ -560,7 +560,7 @@ void cGameManager::AssignController(cLegoRacer *racer)
 void cGameManager::UnassignController(cLegoRacer *racer)
 {
     int slot = racer->m_playerSlot;
-    if (slot < 8)
+    if (slot < MOST_RACERS)
         g_controlInterface->ReassignController(racer, this, 0, slot);
 }
 
@@ -1318,9 +1318,9 @@ void cGameManager::CreateInGameManagers(float from, float to)
     m_loadingScreensMgr->SetLoadingProgress(blocksFrom);
     m_loadingScreensMgr->Update(0);
 
-    sBrickCreationWrapper *cars[8];
+    sBrickCreationWrapper *cars[MOST_RACERS];
     int i;
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < MOST_RACERS; i++)
         cars[i] = &gpRaceData->m_players[i].m_carData;
     sInitCObject object(2, String24("NoName"), String24(""));
     sInitUniqueBlocks blocksInit(object, UniqueBrickNamesFile, cars,
@@ -1503,7 +1503,7 @@ void cGameManager::InitialiseObject()
         SetUpPhotoDirectory();
         InitCollisionSystem();
         int i;
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < MOST_RACERS; i++) {
             g_controlInterface->AssignControls(this, i, 1, 0);
             m_controllers[i] = g_controlInterface->GetController(this, i, 0, 1);
         }
@@ -1605,7 +1605,7 @@ void cGameManager::InitialiseObject()
         m_demoMgr->m_State.SetFlag22(1);
         m_demoMgr->InitialiseObject();
 
-        for (i = 0; i < 8; i++)
+        for (i = 0; i < MOST_RACERS; i++)
             m_playerRecords[i] = new sInitLegoRacer(sInitCObject(cObjectControl(1), String24("EMPTY")), gpRaceData->m_players[i]);
 
         m_loadingScreensMgr = new cLoadingScreensManager;

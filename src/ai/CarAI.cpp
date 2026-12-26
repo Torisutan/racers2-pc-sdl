@@ -399,7 +399,7 @@ void cCarAIObject::StandardProjectileUsage()
     m_mobile->GetRotationMat()->GetColumn(2, dir);
     Vector up;
     m_mobile->GetRotationMat()->GetColumn(1, up);
-    cGeneralMobile *targets[8];
+    cGeneralMobile *targets[MOST_RACERS];
     for (int i = 0; i < gpRaceData->m_numRacers; i++) {
         cGeneralMobile *mob = gpRaceData->m_racers[i]->m_mobile;
         Vector at = *mob->GetPosition();

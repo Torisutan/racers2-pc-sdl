@@ -1,6 +1,7 @@
 #ifndef LR2_GAMECONTROL_H
 #define LR2_GAMECONTROL_H
 
+#include "MostRacers.h"
 #include "PrintfFormat.h"
 #include "LayoutCheck.h"
 
@@ -217,9 +218,9 @@ struct cGameManager : cObject {
     cLegoWorld                  *m_world;              // +0xdc  the loaded world object
     int                          m_worldIndex;         // +0xe0  -1 = no world [name inferred]
     cCamera                     *m_cameras[3];         // +0xe4  the viewport cameras
-    cController                 *m_controllers[8];     // +0xf0  per-player controller (by racer player slot)
+    cController                 *m_controllers[MOST_RACERS]; // +0xf0  per-player controller (by racer player slot)
     cController *GetController(int player) { return m_controllers[player]; }   // [inferred] 0x0042894f
-    sInitLegoRacer              *m_playerRecords[8];   // +0x110 (PS2 +0xf8) racer init descriptors; CreateARacer fills and passes one
+    sInitLegoRacer              *m_playerRecords[MOST_RACERS]; // +0x110 (PS2 +0xf8) racer init descriptors; CreateARacer fills and passes one
     sGameData                    m_gameData;           // +0x130 the game-data block gpGameData points at
     // +0x80ec: the race/session block gpRaceData points at (PS2 +0x80d4: cGameManager::InitialiseRaceData
     // writes it in place, so it is EMBEDDED on both platforms). Type + PS2-attested layout: RaceData.h.

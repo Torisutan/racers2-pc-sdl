@@ -1,6 +1,7 @@
 #ifndef LR2_CONTROLINTERFACE_H
 #define LR2_CONTROLINTERFACE_H
 #include "LayoutCheck.h"
+#include "MostRacers.h"
 
 // Control Generic.cpp — cControlInterface, the polymorphic input/controller manager singleton
 // (@0x0054a330). PS2 oracle: cControlInterface (Control Interface.cpp ctor + Control Generic.cpp
@@ -73,7 +74,8 @@ struct cControlInterface {
     float           field20;     // +0x20  frame scale: PollInputDevice reads it and the next one as floats
     float           field24;     // +0x24  frame scale
     int             field28;     // +0x28  axis mode
-    cController    *controllers[12]; // +0x2c..0x5b
+    static const int CONTROLLERS = 12 + MORE_RACERS;    // port: one for each racer, 3 for the menus and 1 for the mouse
+    cController    *controllers[CONTROLLERS]; // +0x2c..0x5b
     // +0x5c/+0x60 [inferred names]: PollInputDevices 0x004b85a0 (PS2 0x21d940) stores g_inputManager->GetDevice(0, 1)
     // and GetDevice(0, 2) here each poll; PollInputDevice reads them as the key-1 / key-2 devices. Not controllers.
     cInputDevice   *m_device1;   // +0x5c
@@ -101,7 +103,7 @@ struct cControlInterface {
         : field4(-1), field8(0), fieldC(0), count(0), field14(0), field18(0), field20(0.1f), field24(0.1f), field28(2),
           field64(0), field68(0)
     {
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < CONTROLLERS; i++)
             controllers[i] = 0;
     }
 
@@ -175,7 +177,7 @@ struct cPS2ControlInterface : public cControlInterface {
     struct cPlatformLock *m_pollMutex;    // +0xd8 [inferred] held while polling
     int          fieldDC;        // +0xdc  not touched by any known body
 };
-LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0);   // the next object is 0x00679e28
+LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0 + MORE_RACERS * 4);   // the next object is 0x00679e28
 
 extern cPS2ControlInterface ControlInterface;   // 0x00679d48 [inferred name]
 

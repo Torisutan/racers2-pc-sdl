@@ -407,7 +407,9 @@ Steps, each small enough for one branch. The local network has to work properly 
       players, start message and connections, points on the map, names in the results, the weapons that ask for each car, clothes of the computer drivers
     - Made for 8: the chances of the weapons by place, the number of weapons in store (80 at most), the words for the places 1 to 8 and 8 names of computer drivers.
       The list of the AI has room for 32
-  - [ ] One constant instead of the 8 in all of these lists, with the value 8. Every race stays the same bit for bit
+  - [x] One constant instead of the 8 in all of these lists (`include/MostRacers.h`), with the value 8. A copy with room for 16 calculates every race with up to 8 the
+    same: all 20 tracks, battles, demo races, bonus game, time trial, two players on one screen. Found with it: the list of controllers has room for 12, one for each car and 4 more
+    - The players of a network game are another number, `NET_MOST_PLAYERS`. So with 16 cars and 8 players the form of the messages can stay as it is
   - [ ] A larger value: starting places behind the 8 of the track, checked on all 20 tracks (on the road, on the ground, not in a wall), names and weapon chances
     for the others. From the command line only, for races against the computer first
   - [ ] The display, map and results with more than 8

@@ -90,7 +90,7 @@ public:
     String24       m_serverName;      // +0xb5c
     cChatHandler   m_chat;            // +0xb74 (..+0xe4c)
     float          m_timer;           // +0xe4c  shared retry/countdown timer
-    sNetPlayer     m_players[8];      // +0xe50 (..+0x27f0)
+    sNetPlayer     m_players[NET_MOST_PLAYERS]; // +0xe50 (..+0x27f0)
     int            m_gameMode;        // +0x27f0 race settings republished by the server (ctor -1)
     int            m_raceSetting27f4; // +0x27f4 (ctor -1)
     int            m_raceSetting27f8; // +0x27f8 (ctor -1)

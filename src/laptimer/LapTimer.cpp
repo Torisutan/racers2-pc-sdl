@@ -42,7 +42,7 @@ cLapTimer::~cLapTimer()
 cLapTimerManager::cLapTimerManager(sInitCObject *init)
     : cObject(9, init, 0), m_memStore(0), m_memUsed(0)
 {
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < MOST_RACERS; ++i)
         m_timers[i] = 0;
 }
 
@@ -53,10 +53,10 @@ cLapTimerManager::cLapTimerManager(sInitCObject *init)
 void cLapTimerManager::ShutDownObject()
 {
     // Each timer through its cObject vtable: slot 7 (ShutDownObject), then `delete` = null test + slot 0.
-    for (int i = 7; i >= 0; i--)
+    for (int i = MOST_RACERS - 1; i >= 0; i--)
         m_timers[i]->ShutDownObject();
     cObject::ShutDownObject();
-    for (int i = 7; i >= 0; i--)
+    for (int i = MOST_RACERS - 1; i >= 0; i--)
         delete m_timers[i];
     cMemorySystem *ms = cMemorySystem::GetMemorySys();
     ms->FreeMemory(m_memStore);
@@ -92,7 +92,7 @@ void cLapTimer::InitialiseObject()
 cLapTimer *cLapTimerManager::GetLapTimer(int maxLaps, int maxBest)
 {
     cLapTimer **slot = m_timers;
-    for (int i = 0; i < 8; ++i, ++slot) {
+    for (int i = 0; i < MOST_RACERS; ++i, ++slot) {
         cLapTimer *timer = *slot;
         if (timer->m_State.editorSleepAll | timer->m_State.sleepUpdate) {
             RequestLapTimesMemStore(timer, maxLaps, maxBest);
@@ -164,9 +164,9 @@ void cLapTimerManager::InitialiseObject()
     sInitLapTimer arg(sInitCObject(0xe, String24(""), m_objName));   // the timers read it again in their InitialiseObject
     if (!m_State.flag23) {
         m_memStore = (float *)
-            cMemorySystem::GetMemorySys()->GetMemoryHigh(0x1e0, "LapTimesMemStore");
+            cMemorySystem::GetMemorySys()->GetMemoryHigh(MOST_RACERS * 15 * sizeof(float), "LapTimesMemStore");
         char buf[16];
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < MOST_RACERS; i++) {
             sprintf(buf, "Lap Timer %d", i);
             arg.name = String24(buf);
             cLapTimer *t = new cLapTimer(&arg);
@@ -175,7 +175,7 @@ void cLapTimerManager::InitialiseObject()
         }
     }
     cObject::InitialiseObject();
-    for (int k = 0; k < 8; k++)
+    for (int k = 0; k < MOST_RACERS; k++)
         m_timers[k]->InitialiseObject();
 }
 
