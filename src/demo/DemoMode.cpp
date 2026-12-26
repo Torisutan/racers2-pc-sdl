@@ -8,8 +8,6 @@
 #include "InitCObject.h"
 #include "CmdLine.h"
 #include "Timing.h"   // gpTimer (the first demo is picked by the clock)
-#include "NetworkControl.h"
-#include "NetworkManager.h"
 
 // Named constants of this file: retail keeps each at an address of its own, plain numbers are shared. Names [inferred].
 static const float gDemoTimerReset = 45.0f;   // 0x0052f4bc
@@ -132,45 +130,12 @@ void cDemoManager::StartDemoRace()
     m_timer = 0.0f;
 }
 
-// Port, for tests: a network game without the menu. "/host N /demo M" opens one and starts race M once N players are there, "/join" takes part in
-// the first game that it finds. "/car N" is the car, "/drive 3" a battle.
-static bool PlayNetworkGame()
-{
-    static const bool isHost = CmdLine_HasArg("/host") != 0, isClient = CmdLine_HasArg("/join") != 0;
-    if (!isHost && !isClient)
-        return false;
-    cNetworkControl &network = *gTheGameManager.m_networkControl;
-    static bool hasBegun = false;
-    if (!hasBegun) {
-        const sDemoEntry &race = Demos[CmdLine_HasArg("/demo") ? (unsigned)CmdLine_GetArgInt("/demo") % 5 : 0];
-        gpRaceData->m_mode = 2;
-        gpRaceData->m_gameMode = CmdLine_HasArg("/drive") ? CmdLine_GetArgInt("/drive") : 0;
-        gpRaceData->m_world = race.a;
-        gpRaceData->m_track = race.b;
-        const int car = CmdLine_HasArg("/car") ? CmdLine_GetArgInt("/car") : 0;
-        gpRaceData->m_players[0].m_carData = *gTheGameManager.m_secondaryMgr->m_carCreationData[(unsigned)car % 45];
-        network.m_netMode = isHost ? 1 : 2;
-        if (isClient)
-            network.StartClient();
-        hasBegun = isClient || network.StartServer();       // 0: the ports are taken, so again in the next step
-    } else if (isHost) {
-        int withData = 0;
-        for (const sNetPlayer &player : network.m_players)
-            withData += player.m_id != -1 && player.m_dataFlags == 7;
-        if (network.m_serverState == 2 && withData >= CmdLine_GetArgInt("/host"))
-            network.ServerStartingPreRace();
-    } else if (network.m_clientState == 1 && network.m_numServers > 0) {
-        network.ConnectToServer(0);
-    }
-    return true;
-}
-
 // cDemoManager::StateCountdown(float)  (OG 0x00406b80, 0x24 bytes; PS2 0x00350fd0) -- the pre-race countdown
 // phase: tick the timer @+0x60 down by dt and, once it drops below zero, launch the demo race. Always
 // returns 1 (stay alive).
 int cDemoManager::StateCountdown(float dt)
 {
-    if (PlayNetworkGame())
+    if (CmdLine_HasArg("/host") || CmdLine_HasArg("/join"))     // port: NetworkPlay.cpp goes on from here
         return 1;
     float t = m_timer - dt;
     m_timer = t;

@@ -73,6 +73,7 @@ struct cNetSession final : private cNetConnectionUser {
 
     // To one player or NET_EVERYONE. 0 = it cannot be sent.
     int  Send(int to, const void *message, int size, eNetDelivery delivery);
+    bool MustWait(int size) const;      // for the player of a game: no room for a message that has to arrive. A host gives up a player who is so slow
     // Each round: TakePacket for every packet that has come, then Update.
     void TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);

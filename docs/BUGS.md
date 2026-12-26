@@ -103,6 +103,11 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   - While the host waits for the others to load, it does not notice that one has left, and counts those who are gone.
   - The list of found games is shown before their number is set for the first time (0x00493990), so up to five names are read from unset memory.
     That the race has to end (`m_forceEndRace`) is never set to 0.
+  - The results of a race with seven or eight players: `cHUD::UpdateNetworkRaceResultsText` has six texts for the times. It writes those of the last two behind
+    `m_texts`, and the game crashes. The port has two more.
+  - In a battle the player whose car is out sends no inputs any more, but the host waits for them. With three players or more the battle stops for good.
+  - A guest whose host leaves after the race waits for its choice for ever.
+  - When a message ends the race, the cameras move once more with the cars that have just been deleted.
   - A letter above 255 typed into the chat, for example the euro sign, reads behind the font's table of 256 letters. It becomes a "?" now.
 
 ## Open

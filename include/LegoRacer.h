@@ -158,6 +158,7 @@ struct cLegoRacer : cObject {
     virtual void HitThePits(float dt) = 0;
     virtual void TurboBoost(float amount) = 0;             // slot 27, PC 0x00410726
     virtual void SetDefaultMode() = 0;
+    void KeepInStep() const;                               // port: for a car that is out or has finished while others drive
     virtual void StopPlayerMoving(int stop) = 0;           // slot 29, PC 0x004104e8
     virtual void KillPlayerMotion() = 0;
     virtual void SetIgnorePlayerInputs(int ignore) = 0;    // slot 31, PC 0x004104df

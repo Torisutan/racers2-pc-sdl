@@ -33,14 +33,14 @@ static const sForm Forms[] = {
     { NET_MESSAGE_SEND_AGAIN, 14, 8, { { 4, 1 } } },
     { NET_MESSAGE_RACE_INFO, 15, sizeof(sPacket_RaceStarting), { { 4, 5 + 8 + 1 + 30 + 3 } } },
     { NET_MESSAGE_PING_RESPONSE, 16, 8, { { 4, 1 } } },
-    { NET_MESSAGE_CONTROLS, 130, sizeof(sNetworkControlMessage), { { 4, 1 }, { 1, 4 }, { 4, 1 } } },
+    { NET_MESSAGE_CONTROLS, 130, sizeof(sNetworkControlMessage), { { 4, 1 }, { 1, 4 }, { 4, 2 } } },
     { NET_MESSAGE_REPEAT_CONTROLS, 131, 12, { { 4, 2 } } },
 };
 
 static_assert(sizeof(int) == 4 && sizeof(short) == 2, "the numbers on the way have these sizes");
 static_assert(sizeof(sPacket_ChatMessage) == 4 + 2 * 0x18 && sizeof(sPacket_CarData) == 4 + 4 * 190
               && sizeof(sPacket_MinifigData) == 4 + 4 * 5 && sizeof(sPacket_NameData) == 4 + 2 * 10 + 4
-              && sizeof(sPacket_RaceStarting) == 4 + 4 * 47 && sizeof(sNetworkControlMessage) == 4 + 4 + 4 + 4, "no gaps");
+              && sizeof(sPacket_RaceStarting) == 4 + 4 * 47 && sizeof(sNetworkControlMessage) == 4 + 4 + 4 + 4 + 4, "no gaps");
 
 int WriteNetMessage(const void *message, int size, unsigned char *to, int room)
 {

@@ -19,12 +19,13 @@ struct cNetworkSessionDescription {     // 0x8c, cNetworkControl has five of the
 
 // The inputs of one player in one step.
 struct sNetworkControlMessage {
-    sNetworkControlMessage() : type(-100), gameId(0), frame(0) {}
+    sNetworkControlMessage() : type(-100), gameId(0), frame(0), race(0) {}
 
     int          type;
     int          gameId;                // whose inputs
     cControlData data;
     unsigned int frame;
+    unsigned int race;                  // port: of BeginControlData
 };
 
 // The last steps that came from a player, or that went out for one.
@@ -93,9 +94,11 @@ struct cNetworkManager {
     void StopForData(cController *controller, unsigned int frame);      // holds the game until this step has come
     int  AreWeBroadcastingControlData() const { return m_isBroadcasting; }
     void SetBroadcastingControlData(int isBroadcasting);        // 0 also ends the race
-    // The steps of a race count from 0 again. From here on somebody who leaves is waited for until EndControlData says up to which step there
-    // are inputs. The host finds that out by itself; it has everything that anybody has used already.
-    void BeginControlData();
+    // The steps of a race count from 0 again. `race` is another number for each one and the same on all computers: inputs of the last race
+    // that come late, and those of a player who has begun the next one already, do not count. From here on somebody who leaves is waited
+    // for until EndControlData says up to which step there are inputs. The host finds that out by itself; it has everything that anybody
+    // has used already.
+    void BeginControlData(unsigned int race);
     void EndControlData(int gameId, unsigned int frame);
     bool IsFrameEmpty(const cController *controller, unsigned int frame) const;     // nobody drives any more
 
@@ -127,6 +130,7 @@ private:
     int                m_serverIsReady = 0;
     int                m_isBroadcasting = 0;
     bool               m_isInRace = false;
+    unsigned int       m_race = 0;
     int                m_stopGameId = 0;        // whose step StopForData waits for, 0 = nobody's
     unsigned int       m_lastTracker = 0;
 };

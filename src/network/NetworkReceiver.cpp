@@ -65,6 +65,18 @@ void cNetworkControl::MessageHandler(void *message, int, int sender)
             m_players[idx].m_finished = 1;
         return;
     }
+    case NET_MESSAGE_SAME_RACE:
+        if (isFromHost && IsRaceOver())
+            SameRace(GetPacket<int>((const char *)message + sizeof(int)));
+        return;
+    case NET_MESSAGE_NEXT_RACE:
+        if (isFromHost && IsRaceOver())
+            NextRace(GetPacket<int>((const char *)message + sizeof(int)));
+        return;
+    case NET_MESSAGE_GAME_OVER:
+        if (isFromHost && IsRaceOver())
+            BackToLobby();
+        return;
     case NET_MESSAGE_PLAYER_GONE:
         if (isFromHost && m_netMode == 2 && m_clientState >= 7 && m_clientState <= 11) {
             struct sGone {
@@ -276,7 +288,7 @@ bool cNetworkControl::ReceiveStart(sPacket_RaceStarting *packet)
 void cNetworkControl::StartTheRace()
 {
     m_forceEndRace = 0;
-    gpNetworkManager->BeginControlData();       // before anybody can send the first inputs
+    gpNetworkManager->BeginControlData((unsigned int)m_frameCounter);       // before anybody can send the first inputs
     gpRaceData->m_mode = 2;
     gpRaceData->m_storyActive = 0;
     gpRaceData->m_gameMode = m_gameMode;
@@ -309,7 +321,7 @@ void cNetworkControl::StartTheRace()
         m_serverState = 5;
     else
         m_clientState = 7;
-    gTheGameManager.m_menuMgr->FinishMenu(1);
+    gTheGameManager.m_menuMgr->FinishMenu(0);       // the lobby stays on the stack: cSecondaryManager opens it again after the race
     gTheGameManager.m_menuMgr->m_pendingAction = 1;
 }
 
@@ -393,4 +405,110 @@ bool cNetworkControl::HasLeftTheRace(const sNetPlayer &player) const
 {
     const unsigned int frame = g_controlInterface->GetStepFrame(), delay = (unsigned int)g_controlInterface->GetInputDelay();
     return player.m_deathTime != 0xffffffffu && frame > delay && frame - delay > player.m_deathTime;
+}
+
+bool cNetworkControl::IsRaceOver() const
+{
+    return (m_netMode == 1 && m_serverState >= 7 && m_serverState <= 9) || (m_netMode == 2 && m_clientState >= 9 && m_clientState <= 11);
+}
+
+int cNetworkControl::FindPresentRacers() const
+{
+    int ids[8], count, present = 0;
+    gpNetworkManager->GetActiveGameIDs(ids, count);
+    for (int racer = 0; racer < gpRaceData->m_numRacers; racer++) {
+        for (int i = 0; i < count; i++) {
+            if (gpRaceData->m_players[racer].m_unk04 == ids[i])
+                present |= 1 << racer;
+        }
+    }
+    return present;
+}
+
+// After the last race has been ended here, and before anybody can begin the next one. Who has left is known to all from the host's message.
+void cNetworkControl::PrepareAgain(int present)
+{
+    for (int racer = 0; racer < gpRaceData->m_numRacers; racer++) {
+        sRacePlayerRecord &record = gpRaceData->m_players[racer];
+        if (record.m_unk04 != gpNetworkManager->GetLocalPlayerGameID())
+            record.m_control = (present & 1 << racer) != 0 ? 3 : 2;
+    }
+    for (sNetPlayer &player : m_players) {
+        player.m_finished = 0;
+        player.m_deathTime = 0xffffffffu;
+    }
+    m_frameCounter = (int)((unsigned int)m_frameCounter + 1);       // other random numbers, and the number of the race for the inputs
+    gpNetworkManager->BeginControlData((unsigned int)m_frameCounter);
+}
+
+// Nothing has to be loaded, but nobody may begin before all others have ended the last race.
+void cNetworkControl::SameRace(int present)
+{
+    if (gpRaceData->m_gameMode == 3) {
+        gTheGameManager.m_battleMgr->RestartBattle();
+        gTheGameManager.m_battleMgr->m_state = 8;       // until the sync pulse, as after loading
+    } else {
+        gTheGameManager.m_raceMgr->RestartRace(0);
+        gTheGameManager.m_raceMgr->m_state = 10;
+    }
+    PrepareAgain(present);
+    LoadingComplete();
+}
+
+void cNetworkControl::NextRace(int present)
+{
+    const int race = gpRaceData->m_leagueRace;          // cSecondaryManager::InformRaceHasFinished has counted it
+    if (gpRaceData->m_gameMode != 2 || race < 0 || race >= gpRaceData->m_numLeagueRaces) {
+        BackToLobby();
+        return;
+    }
+    const int world = gpRaceData->m_leagueKind[race], track = gpRaceData->m_leagueTrack[race];
+    gTheGameManager.m_raceMgr->NextRace(world, track, gpRaceData->m_leagueLaps[race]);
+    PrepareAgain(present);
+    if (gTheGameManager.m_raceMgr != 0) {           // the same track, which stays
+        gTheGameManager.m_raceMgr->m_state = 10;
+        LoadingComplete();
+    } else if (m_netMode == 1)
+        m_serverState = 5;          // LoadTrack calls LoadingComplete
+    else
+        m_clientState = 7;
+}
+
+void cNetworkControl::TakeOwnPlace()
+{
+    const int own = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
+    if (own == -1)
+        return;
+    gpRaceData->m_players[0].m_carData = m_players[own].m_carData;
+    gpRaceData->m_players[0].m_character = m_players[own].m_character;
+}
+
+// The others are still in the game, and the host opens it for new ones.
+void cNetworkControl::BackToLobby()
+{
+    if (gpRaceData->m_gameMode == 3)
+        gTheGameManager.m_battleMgr->QuitBattle();
+    else
+        gTheGameManager.m_raceMgr->QuitRace(1);
+    TakeOwnPlace();
+    for (sNetPlayer &player : m_players) {
+        player.m_finished = 0;
+        player.m_deathTime = 0xffffffffu;
+    }
+    g_controlInterface->SetInputDelay(0);
+    if (m_netMode == 1)
+        m_serverState = 1;
+    else
+        m_clientState = 4;
+}
+
+void cNetworkControl::EndLostRace()
+{
+    if (gpRaceData->m_gameMode == 3)
+        gTheGameManager.m_battleMgr->QuitBattle();
+    else
+        gTheGameManager.m_raceMgr->QuitRace(1);
+    TakeOwnPlace();
+    StopClient();
+    gTheGameManager.m_menuMgr->PopMenu(1, 1);
 }

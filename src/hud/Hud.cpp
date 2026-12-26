@@ -401,6 +401,20 @@ void cHUD::EndHUD()
     m_mode = 7;
 }
 
+// Port: the times of the seventh and the eighth player in the results of a network race. Retail writes them behind m_texts (docs/BUGS.md); the
+// class keeps its size, and only the one HUD of a network race needs them.
+enum { MORE_TIMES = 2 };
+static cTextString *s_moreTimes[MORE_TIMES];
+
+static cTextString *GetMoreTime(int i, const cTextString &like)
+{
+    if (s_moreTimes[i] == 0) {
+        sTextStringProps props = like.props;
+        s_moreTimes[i] = gOverlayManager.GetTextString(props, -1);
+    }
+    return s_moreTimes[i];
+}
+
 // cHUD::ClearHUD()  (OG 0x00432d90, 0x6e = 44 insns, no padding -- CONFIRMED by byte accounting) --
 // blank the 17 text slots @+0x70, hide the 59 overlay slots @+0xb4 (the two arrays are ADJACENT:
 // 0x70 + 17*4 == 0xb4), then re-hide the map arrow object @+0x1a0.
@@ -423,6 +437,10 @@ void cHUD::ClearHUD()
     for (int i = 0; i < 17; i++)
         if (m_texts[i] != 0)
             m_texts[i]->SetText(-1, 0, 0.0f);
+    for (cTextString *text : s_moreTimes) {
+        if (text != 0)
+            text->SetText(-1, 0, 0.0f);
+    }
 
     for (int j = 0; j < 59; j++)
         if (m_overlays[j] != 0)
@@ -508,6 +526,11 @@ void cHUD::ShutDownObject()
     }
     for (int i = 58; i >= 0; i--)
         if (m_overlays[i] != 0) { m_overlays[i]->Free(); m_overlays[i] = 0; }
+    for (cTextString *&text : s_moreTimes) {
+        if (text != 0)
+            text->Free();
+        text = 0;
+    }
     for (int j = 16; j >= 0; j--) {
         m_texts[j]->Free();
         m_texts[j] = 0;
@@ -1531,10 +1554,13 @@ void cHUD::UpdateNetworkRaceResultsText()
         namePos.y += 0.05f;
 
         cTimerText time(info->m_timer->m_raceTime.GetSeconds(), ':');
-        m_texts[i + 11]->SetFont(*font);
-        m_texts[i + 11]->SetText((const unsigned char *)&time, 5, 0.0f);
-        m_texts[i + 11]->SetPosition(timePos, -1);
-        m_texts[i + 11]->SetLayer(4);
+        cTextString *text = i + 11 < 17 ? m_texts[i + 11] : GetMoreTime(i + 11 - 17, *m_texts[11]);
+        if (text != 0) {        // port: all texts are in use
+            text->SetFont(*font);
+            text->SetText((const unsigned char *)&time, 5, 0.0f);
+            text->SetPosition(timePos, -1);
+            text->SetLayer(4);
+        }
         timePos.y += 0.05f;
     }
 }

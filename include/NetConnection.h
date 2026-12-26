@@ -12,7 +12,7 @@ const int NET_WINDOW = 32;              // parts that may be on their way at the
 const int NET_QUEUE = 64;               // parts that may wait for being sent or confirmed
 
 const int NET_PACKET_HEADER = 8;        // the same for all packets of the port, see WriteNetHeader
-const unsigned char NET_PROTOCOL = 1;   // goes up with every change that others would not understand
+const unsigned char NET_PROTOCOL = 2;   // goes up with every change that others would not understand
 enum eNetPacketKind {
     NET_PACKET_DATA = 0, NET_PACKET_END = 1,                                // of a connection
     NET_PACKET_SEARCH = 2, NET_PACKET_OFFER = 3, NET_PACKET_REFUSED = 4     // without one, see NetSession.h
@@ -58,6 +58,7 @@ struct cNetConnection {
 
     // Only puts it into the queue. 0 = too long, no room at the moment, or the connection has ended.
     int  Send(const void *message, int size, eNetDelivery delivery);
+    bool HasRoom(int size) const;               // for a message that has to arrive
     void TakePacket(const unsigned char *packet, int size, unsigned int now);      // others than its own are ignored
     void Update(unsigned int now);                                                 // sends what is due
     void End();

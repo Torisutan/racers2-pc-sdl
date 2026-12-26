@@ -11,7 +11,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 | Byte | Content |
 |---|---|
 | 0, 1 | `L`, `R` |
-| 2 | version of the protocol, at present 1 |
+| 2 | version of the protocol, at present 2 |
 | 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused |
 | 4–7 | number of the connection, or of the search |
 
@@ -97,11 +97,12 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 8 | 0x16 | 189 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up |
 | 9 | 0x17 | 5 | sync pulse |
 | 10 | 0x19 | 9 | player gone: who, the first step without inputs |
-| 11, 12, 13 | 0x1b, 0x1c, 0x1e | 5 | end, next race, the same race again |
+| 11 | 0x1b | 5 | the end, back to the lobby |
+| 12, 13 | 0x1c, 0x1e | 5 | next race, the same race again: bit n is set if the car with number n still has its player |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
 | 15 | 0x100 | 189 | the race the host has chosen, form as in 8, without players, delay, time and catch-up |
 | 16 | 0x101 | 5 | answer to 7 (to the host) |
-| 130 | −100 | 13 | inputs: player, 2 bytes buttons, 2 bytes axes, step |
+| 130 | −100 | 17 | inputs: player, 2 bytes buttons, 2 bytes axes, step, race |
 | 131 | −1000 | 9 | repeat the inputs: step, player |
 
 A message of another length or with an unknown first byte is not read.
@@ -113,7 +114,7 @@ without a league whatever happened to be in the league's tables. Here those are 
 
 - A new player sends name, car and figure to everyone, with "only to one?" = 0. Everyone who gets such a part answers with their own to that
   player alone, with 1, so that it goes no further. The host adds the race it has chosen (15).
-- A part that is missing when the race is prepared is asked for with 14, every two seconds.
+- A part that is missing when the race is prepared is asked for with 14, every two seconds of the game and at most once in a real second.
 - A part with a value that is not allowed is left out, as if it had not come. Places in tables have to be inside them, a car has 1 to 36 bricks, and
   positions are real numbers of at most 1000. The race may only come from the host.
 - In names and chat, everything outside the letters 32 to 255 becomes a "?", and so does "~", which begins the code of a picture. In front of a
@@ -150,15 +151,33 @@ Different from the sender of retail: message 16 and the catch-up in 8 are new, a
 4. If a player leaves, the host looks which step is the first that it has no inputs of, and sends 10 with it. The others wait for this number before
    they go on without the player. In that step the car gets no inputs, and from the next one on the computer drives it, on all computers in the same step.
 5. Without the host nobody hears of the others any more. The race goes on alone, the computer drives all others.
-6. Each computer sees by itself who has finished, and says 6 when all have. The host ends the race when it has heard that from everyone.
+6. A car that has finished or is out belongs to the computer, but as long as anybody drives, its player goes on sending inputs, empty ones, and the
+   others wait for them. So nobody falls behind.
+7. Each computer sees by itself who has finished, and says 6 when all have. The host ends the race when it has heard that from everyone.
+   From the last finish on the computers no longer wait for each other, so what the cars do behind the results may differ.
 
 The camera and the arrow on the screen belong to the own car. Everything else is the same on every computer.
 
 Different from retail: 131 also says which player, and goes to the host. The number in 10 is the step itself; retail adds the delay to it on both sides and
 compares it with the clock, so every computer would hand the car over in another step.
 
+## After the race
+
+The host chooses in its menu, and the others see the results until its message comes. Nothing of it counts before the race is over.
+
+- The same race again (13), or the next one of a league (12; if there is none, it is the end). The host sends who is still there, because it alone knows. The cars
+  of the others who have left are driven by the computer from the beginning, the places on the grid stay. A track that is still there is not loaded again. Everyone says 5
+  as after loading, and it goes on as in "The race".
+- The number of the race, at first the time in 8, goes up by one. The random numbers begin with it, and inputs (130) of another race do not count.
+- The end (11). All go back to the lobby and stay together, the data of the others are still known, and the host lets new players in. A guest without
+  its host goes back to the list of games.
+
+Different from retail: the number of the race in 130 and the players in 12 and 13 (retail always sends 1).
+
 ### Trying it without the menu
 
 `/host N /demo M` opens a game and starts race M (0 to 4) when N players are there. `/join` takes part in the first game that it finds. `/car N` is the car,
-`/drive 3` makes it a battle. With `/statehash FILE` each copy writes a number for the state after every step, and they have to be the same from the last
+`/drive 2` makes it a league of three races, `/drive 3` a battle. `/autodrive` drives the own car, fights in a battle and presses the keys that are
+needed. `/after 105` is what the host then chooses, one digit for each race: 1 the same again, 0 the next one, 5 the end. `/laps N` is the number of laps,
+`/later N` that from the second lobby on, and `/more N` the number of players that the host waits for there. With `/statehash FILE` each copy writes a number for the state after every step, and they have to be the same from the last
 step 0 on. More copies on one computer need `/multi`.

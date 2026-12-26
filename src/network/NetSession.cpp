@@ -191,6 +191,11 @@ int cNetSession::Send(int to, const void *message, int size, eNetDelivery delive
     return 1;
 }
 
+bool cNetSession::MustWait(int size) const
+{
+    return m_state == NET_SESSION_JOINED && !m_peers[0].connection->HasRoom(NET_DATA_HEADER + size);
+}
+
 void cNetSession::SendPacket(cNetConnection &connection, const unsigned char *packet, int size)
 {
     for (const sPeer &peer : m_peers) {
