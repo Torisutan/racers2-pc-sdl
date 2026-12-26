@@ -1,6 +1,7 @@
 // Weapon Nemesis.cpp — cWeaponNemesis. PS2 twin Weapon Nemesis.cpp / cWeaponNemesis. Backend base.
 
 #include "InitSoundEffect.h"   // sInitSoundEffect -- the four SFX group statics
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "WeaponNemesis.h"
@@ -466,40 +467,54 @@ void cWeaponNemesis::Render()
             Vector position = m_target->m_mobile->m_renderObject->m_position;
             Vector behind(0.0f, 0.0f, -3.0f);
             Matrix rotation;
-            rotation = *m_target->GetOrientation();
+            Quaternion facing = *m_target->GetOrientation();
+            if (gSubFrame != 0.0f) {        // port: like the position between two steps. Not from the render object, that one leans
+                Vector oldPosition;
+                Quaternion oldFacing;
+                m_target->m_mobile->m_physics->GetOldPQ(oldPosition, oldFacing);
+                facing.LinearInterpolatation(oldFacing, *m_target->GetOrientation(), gSubFrame);
+            }
+            rotation = facing;
             behind *= rotation;
             position += behind;
             centre = position;
         } else {
-            centre = *GetPosition();
+            centre = gSubFrame == 0.0f ? *GetPosition() : m_renderObject->m_position;       // port
         }
+
+        // port: turned and grown between two steps
+        const float turnA = InSubFramePerSecond(m_f1b8, 2.0f), turnB = InSubFramePerSecond(m_f1b4, 1.0f), turnC = InSubFramePerSecond(m_f1bc, 2.6f);
+        float drawnSize = m_f1a4;
+        if (f188 == 2 || (f188 == 4 && m_f1a4 < m_WhorlMaxSize))
+            drawnSize = InSubFramePerSecond(m_f1a4, m_growRate);
+        else if (f188 == 5 && m_stateTime > 0.0f)
+            drawnSize = InSubFramePerSecond(m_f1a4, -m_growRate);
 
         static Vector WhorlCentreLevels[8];    // 0x00575268
         static Vector WhorlPoints[8][16];      // 0x00574a28
         static Vector CirclePoints[7][14];     // 0x005744e0
         int i, j;
 
-        float scale = m_f1a4 / m_WhorlMaxSizeAttached;
+        float scale = drawnSize / m_WhorlMaxSizeAttached;
         if (scale > 1.0f)
             scale = 1.0f;
         for (j = 0; j < 8; j++) {
             float height = (float)j;
             float sway = (float)(j + 1) * 0.2f * scale;
-            float angle = height * 0.6f + m_f1b4;
+            float angle = height * 0.6f + turnB;
             WhorlCentreLevels[j].x = (float)Cos(angle) * sway;
             WhorlCentreLevels[j].z = (float)Sin(angle) * sway;
-            WhorlCentreLevels[j].y = height * m_f1a4 * 0.8f;
+            WhorlCentreLevels[j].y = height * drawnSize * 0.8f;
             WhorlCentreLevels[j] += centre;
         }
 
-        float size = m_f1a4;
+        float size = drawnSize;
         for (i = 0; i < 8; i++) {
             const Vector &middle = WhorlCentreLevels[i];
-            const float *whispAngle = &m_angles[i];
             float radius = size * 0.3f;
             size *= 1.5f;
-            float angle = m_f1b8;
-            float wobble = m_f1bc;
+            float angle = turnA;
+            float wobble = turnC;
             Vector *point = WhorlPoints[i];
             for (j = 0; j < 16; j++, point++) {
                 point->x = (float)Cos(angle) * radius + middle.x;
@@ -511,8 +526,8 @@ void cWeaponNemesis::Render()
             if (i != 7) {
                 point = CirclePoints[i];
                 radius = radius * 1.1f + 0.2f;
-                angle = *whispAngle;
-                wobble = m_f1bc;
+                angle = InSubFramePerSecond(m_angles[i], (float)(i + 6) * 1.1f);
+                wobble = turnC;
                 float height = radius * 0.2f;
                 float toRadians = PI * (1.0f / 180.0f);
                 float step = toRadians * 15.0f;

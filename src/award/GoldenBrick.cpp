@@ -1,6 +1,7 @@
 // Golden Brick.cpp - cGoldenBrick. PS2 twin Golden Brick.cpp / cGoldenBrick. Backend base.
 
 #include "GoldenBrick.h"
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "CollisionSystem.h"   // cCollisionInfo
 #include "Models.h"
@@ -285,14 +286,19 @@ void cGoldenBrick::Render()
             m_renderObject->m_fadeAmount = (m_alpha);
         m_renderObject->Render();
 
-        Vector centre = *GetPosition();
+        Vector centre = gSubFrame == 0.0f ? *GetPosition() : m_renderObject->m_position;       // port
         centre.y += m_ShardOffsetY;
         Vector offset(0.0f, 0.0f, m_ShardRadius);
-        Matrix rotation;
-        rotation = m_shardOrient;
-        offset *= rotation;
         Quaternion ring = m_shardOrient;
-        float bob = m_bobAngle;
+        if (gSubFrame != 0.0f) {        // port: between two steps
+            Quaternion before = m_shardOrient;
+            before *= Quaternion(Vector(-m_shardTurn.x, -m_shardTurn.y, -m_shardTurn.z), m_shardTurn.w);
+            ring.LinearInterpolatation(before, m_shardOrient, gSubFrame);
+        }
+        Matrix rotation;
+        rotation = ring;
+        offset *= rotation;
+        float bob = InSubFramePerSecond(m_bobAngle, BrickBobRate);
         for (int i = 0; i < 6; i++) {
             Vector position = centre;
             position += offset;

@@ -109,7 +109,6 @@ struct cParticleManager : cObject {
     void       FreeParticle(cParticle *p);              // 0x004bd590
     // port: pictures between two steps. The particles stay as the step left them, only the drawing asks for a place in between.
     void           StoreOldPlaces();                                    // before each step
-    void           SetSubFrame(float subFrame);                         // 0 = the last step, 1 = the one before
     sParticlePlace GetPlace(const cParticle &particle) const;
     void           StartAnew(const cParticle *p);                       // it was put somewhere else, do not draw it on the way there
     void           MoveOldPlace(const cParticle *p, const Vector &by);  // it was moved together with what it belongs to

@@ -1,6 +1,7 @@
 // Weapon ThunderBall.cpp — cWeaponThunderBall. PS2 twin Weapon ThunderBall.cpp / cWeaponThunderBall. Backend base.
 
 #include "WeaponThunderBall.h"
+#include "SubFrame.h"
 #include "PortableMaths.h"
 #include "LegoRacer.h"   // cLegoRacer::m_mobile (+0x1e8)
 #include "MathsConstants.h"
@@ -371,7 +372,7 @@ void cWeaponThunderBall::Render()
 void cWeaponThunderBall::RenderDirectly(void *)
 {
     Matrix rotation;
-    rotation.RotAnglesToMatrix(m_rotation);
+    rotation.RotAnglesToMatrix(InSubFrame(m_rotation, m_rotationStep));     // port: between two steps
 
     Vector position;
     if (m_release != 1 && m_stage < 3)

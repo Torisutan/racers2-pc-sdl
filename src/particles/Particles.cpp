@@ -2,6 +2,7 @@
 // PS2 oracle: Particles.cpp. See include/Particles.h for layout/anchors. Backend: base (SP6 9782) /O2.
 
 #include "Particles.h"
+#include "SubFrame.h"
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys()->FreeMemory + ::operator delete
 #include "MathsConstants.h"
 
@@ -17,7 +18,6 @@ struct sOldParticlePlace {
     int            isKnown;     // 0: it is new, or was put somewhere else
 };
 static sOldParticlePlace *sOldPlaces;
-static float sSubFrame;
 
 void cParticleManager::StoreOldPlaces()
 {
@@ -32,23 +32,18 @@ void cParticleManager::StoreOldPlaces()
     }
 }
 
-void cParticleManager::SetSubFrame(float subFrame)
-{
-    sSubFrame = subFrame;
-}
-
 sParticlePlace cParticleManager::GetPlace(const cParticle &particle) const
 {
     sParticlePlace place = { particle.m_pos, particle.m_f38, particle.m_f3c };
-    if (sSubFrame == 0.0f || sOldPlaces == 0)
+    if (gSubFrame == 0.0f || sOldPlaces == 0)
         return place;
     const sOldParticlePlace &old = sOldPlaces[&particle - poolBase];
     if (old.isKnown) {
-        place.position.x += (old.place.position.x - place.position.x) * sSubFrame;
-        place.position.y += (old.place.position.y - place.position.y) * sSubFrame;
-        place.position.z += (old.place.position.z - place.position.z) * sSubFrame;
-        place.width += (old.place.width - place.width) * sSubFrame;
-        place.height += (old.place.height - place.height) * sSubFrame;
+        place.position.x += (old.place.position.x - place.position.x) * gSubFrame;
+        place.position.y += (old.place.position.y - place.position.y) * gSubFrame;
+        place.position.z += (old.place.position.z - place.position.z) * gSubFrame;
+        place.width += (old.place.width - place.width) * gSubFrame;
+        place.height += (old.place.height - place.height) * gSubFrame;
     }
     return place;
 }

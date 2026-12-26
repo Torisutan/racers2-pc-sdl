@@ -39,6 +39,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Display of the race on a screen wider than 4:3 | Stretched with the screen | Keeps its shape, at the left and right edge of the screen; results in the middle | no |
 | Menus and loading screens on a screen wider than 4:3 | Stretched with the screen | Keep their shape, in the middle of the screen; the background goes on at both sides | no |
 | Dust, smoke, sparks, snow and other particles with more than 30 pictures per second | They move only with each step of the game, 30 times a second | Their place and size lie between the last two steps, like those of the cars. With 30 pictures nothing changes |
+| Pickups, thunder ball, tornado, rings of the shockwave and of explosions, gold brick, vortex with more than 30 pictures per second | They turn and grow only with each step | They are drawn as far turned and grown as fits the time between two steps |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
 | Picture with OpenGL | - | The default where there is no DirectX 8. It is sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars. The window can be made larger or smaller | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |

@@ -17,6 +17,9 @@
 #include "FPUControl.h"
 #include "KeyScript.h"
 #include "Particles.h"
+#include "SubFrame.h"
+
+float gSubFrame;    // port
 #include "StateHash.h"
 
 // --- master object list ----------------------------------------------------------------------------
@@ -90,7 +93,7 @@ void AppMainLoop()
     g_pauseMode.UpdatePauseMode();
     if (cObjectList::PhysicalAndCollidablesValid != 1)
         list->ValidatePhysicalAndCollidables();
-    gParticleManager.SetSubFrame(frameDelta);   // port
+    gSubFrame = frameDelta;     // port
     list->RenderAllObjects(frameDelta);
     cApplication::GetApp()->EndAppMainLoop();
     g_frameStarted = 0;

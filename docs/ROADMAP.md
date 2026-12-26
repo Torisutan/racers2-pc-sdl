@@ -204,7 +204,11 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 - [x] Smooth particles: `cParticleManager` keeps the place and size of each one step ago, and both renderers ask it where to draw. What is put
   somewhere else says so (`StartAnew`, `MoveOldPlace`). Measured in ten games: the movement of a step is spread evenly over its pictures. Colour
   and turning still change once per step. Snow, fireworks, geysers and gold bricks are done too, but no test drew them for certain
-- [ ] Smooth what turns without physics: the bands around the weapon pickups; look for others among the weapons and in the bonus games
+- [x] Smooth what turns or grows evenly without physics (`SubFrame.h`): the bands around the pickups of weapons and bonus games, the thunder ball,
+  the tornado, the rings of the shockwave and of explosions, the shards of the gold brick, the vortex of the bonus games. Measured by following
+  a point on each; gold brick and vortex were in none of the games used for that and are only calculated the same way
+- [ ] The lean of the cars seems to change only once per step (`m_seatOffset`, `m_seatOrient`): the tornado hanging behind a car showed it
+- [ ] Smooth shapes that are built anew with each step: size of the thunder ball, flying pieces of the ice spikes, end of the slizer's trail
 - [ ] Smooth water and rain: the points and pictures of the sea, water surfaces, streams, rain
 - [ ] Smooth the movement of the drivers (their skin follows the steps) and pictures that move over a surface
 - [ ] Smooth the moving parts of the display and the menus

@@ -12,6 +12,7 @@
 #include "VertexBuffer.h"
 #include "RenderObject.h"       // cRenderObject::m_fadeAmount
 #include "WeaponPickups.h"
+#include "SubFrame.h"
 #include "WeaponNemesis.h"
 #include "WeaponShockwave.h"
 #include "WeaponThunderBall.h"
@@ -86,13 +87,16 @@ void cWeaponPickupBandRenderer::RenderDirectly(void *ctx)
     sColour colour = m_shell.m_colour;
     colour *= visible * m_shell.m_brightness;
     m_shell.m_lightMaterial->SetLightColour(colour);
-    gpRenderer->SetWorldMatrix(&m_shell.m_rotation, pickup->GetPosition());
+    Matrix rotation;        // port: between two steps
+    rotation.RotAnglesToMatrix(InSubFrame(m_shell.m_angles, m_shell.m_angleStep));
+    gpRenderer->SetWorldMatrix(&rotation, pickup->GetPosition());
     gpRenderer->ProcessAndRenderGeometry(*m_shell.m_renderGroup);
 
     colour = m_band.m_colour;
     colour *= visible * m_band.m_brightness;
     m_shell.m_lightMaterial->SetLightColour(colour);
-    gpRenderer->SetWorldMatrix(&m_band.m_rotation, pickup->GetPosition());
+    rotation.RotAnglesToMatrix(InSubFrame(m_band.m_angles, m_band.m_angleStep));
+    gpRenderer->SetWorldMatrix(&rotation, pickup->GetPosition());
     gpRenderer->ProcessAndRenderGeometry(*m_shell.m_renderGroup);
 
     m_band.m_lightMaterial->props.m_unknown44 = fade;
@@ -737,13 +741,18 @@ void cBonusPickupRenderer::RenderDirectly(void *ctx)
     sColour colour = m_colour;
     colour *= visible;
     m_lightMaterial->SetLightColour(colour);
-    gpRenderer->SetWorldMatrix(&m_rotation, pickup->GetPosition());
+    const Vector position = pickup->m_renderObject->m_position;     // port: position and rotation between two steps
+    const Vector angles = InSubFrame(m_angles, m_angleStep);
+    Matrix rotation;
+    rotation.RotAnglesToMatrix(angles);
+    gpRenderer->SetWorldMatrix(&rotation, &position);
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);
 
     colour = m_backColour;
     colour *= visible;
     m_lightMaterial->SetLightColour(colour);
-    gpRenderer->SetWorldMatrix(&m_backRotation, pickup->GetPosition());
+    rotation.RotAnglesToMatrix(Vector(angles.x, -angles.y, angles.z));
+    gpRenderer->SetWorldMatrix(&rotation, &position);
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);
 }
 
