@@ -187,7 +187,8 @@ Widescreen, tested with 1280 x 720 and 1680 x 720:
   was looked at with a temporary build, the signs for stealing weapons (the same way of drawing) were not
 - [x] Menus, builders, selection of racers and cars, pause and text boxes keep their shape, in the middle. "Middle" is what every overlay starts
   with; one that reaches from edge to edge still does. The brick pattern behind the menus goes on at both sides, looked at up to 32:9
-- [ ] Loading screens fill the picture, today both sides are black. Fades, rain, snow and the flares of the sun: they look right, check their code
+- [x] Loading screens fill the picture: their colour and lines go on up to the edges. Fades cover the whole screen; drops and flakes on the lens and the
+  flares of the sun keep their shape, they always went by the shape of the view (drops and flakes grow with the width of the screen)
 - [x] Two players: "/split 1" and "/split 2" start such a race; view and display fit in both. Side by side the text is tall and narrow, as the
   original lays it out for half the width; no menu of the original offers it
 - [ ] OpenGL starts with the shape of the screen instead of 640 x 480, and "Screen resolution" offers wide sizes in a window too

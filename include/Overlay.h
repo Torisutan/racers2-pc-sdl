@@ -103,14 +103,16 @@ typedef cTextureRect sOverlayTexture;
 // Port: all places and sizes are parts of a 4:3 screen. On a wider one a thing is stretched with the screen, or keeps its shape and
 // its distance from what holds it. All start with MIDDLE, where a thing that reaches from edge to edge still does. OWN_MIDDLE is for
 // single overlays, their middle stays where it is. CONTINUED is for the right half of a background: in the middle, and repeated at both
-// sides up to the edges of the screen, every second time mirrored.
+// sides up to the edges of the screen, every second time mirrored. EDGES is for the parts of a background that end in plain colours and
+// lines: in the middle, and the column at its left or right edge goes on up to the edge of the screen.
 enum eScreenHold {
     SCREEN_HOLD_NONE,
     SCREEN_HOLD_LEFT,
     SCREEN_HOLD_MIDDLE,
     SCREEN_HOLD_RIGHT,
     SCREEN_HOLD_OWN_MIDDLE,
-    SCREEN_HOLD_CONTINUED
+    SCREEN_HOLD_CONTINUED,
+    SCREEN_HOLD_EDGES
 };
 const int ScreenHoldShift = 4;      // it is kept in the state words, above the bits of the original
 
