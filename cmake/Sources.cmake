@@ -313,7 +313,7 @@ if(NOT LR2_DIRECTX)
     list(TRANSFORM LR2_SOURCES REPLACE "^src/network/Network\\.cpp$" "src/network/NoNetwork.cpp")
     list(REMOVE_ITEM LR2_SOURCES
         src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
-        src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp src/render/OverlayRenderer.cpp
+        src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp
         src/render/ScreenshotDirectX8.cpp src/render/MovieDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp
         src/network/NetworkMessages.cpp)
 endif()

@@ -494,7 +494,6 @@ struct cPS2Renderer : cRenderer {
     int  UnlockSurface(IDirect3DSurface8 *surface);       // 0x004aeaf0
     int  GetSurfaceDescription(D3DSURFACE_DESC *desc, IDirect3DSurface8 *surface); // 0x004aeb10
     void ReleaseDeviceResources();                        // 0x004db9c0
-    int  ClipOverlay(struct sOverlayProps &props);        // 0x004fb880, PS2 0x00260ee0
     int  CreateDynamicBuffers();                          // 0x004acfb0
     int  CreateDeviceResources();                         // 0x004dc000
     void CopyDefaultSkyBox();                           // 0x004dbbe0 [inferred]

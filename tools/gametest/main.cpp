@@ -1,6 +1,7 @@
 // Tests parts of the game that the original does not have or does differently, so that retailtest cannot compare them. Needs no game
 // data without arguments. Exit code 1: something failed.
 #include <atomic>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <initializer_list>
@@ -16,6 +17,7 @@
 #include "TGAReader.h"
 #include "TextureImage.h"
 #include "Music.h"
+#include "Overlay.h"
 #include "PlatformFile.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
@@ -110,6 +112,39 @@ static void TestNewControllers()
         CHECK(g_controlInterface->controllers[i]->mapCount == (i == 0 ? 12 : 11));
     CHECK(WaitForButtons(controls, 2, 1));          // the keyboard still works
     g_controlInterface->ShutdownThread();
+}
+
+// Where overlays are drawn: whole, cut to the clip window together with their texture, turned by a quarter, and not at all.
+static void TestOverlayCorners()
+{
+    sOverlayProps props;
+    sPoint corner[4];
+    cTextureUV uv[4];
+    const sPoint origin(100.0f, 0.0f), size(400.0f, 200.0f);
+    props.corner[0] = sPoint(0.25f, 0.25f);
+    props.corner[1] = sPoint(0.75f, 0.75f);
+    props.texture.m_uv[0] = cTextureUV(0.0f, 1.0f);
+    props.texture.m_uv[1] = cTextureUV(1.0f, 0.0f);
+    CHECK(GetOverlayCorners(props, origin, size, corner, uv) == 1);
+    CHECK(corner[0] == sPoint(200.0f, 50.0f) && corner[1] == sPoint(400.0f, 50.0f));
+    CHECK(corner[2] == sPoint(200.0f, 150.0f) && corner[3] == sPoint(400.0f, 150.0f));
+    CHECK(uv[1].u == 1.0f && uv[1].v == 1.0f && uv[2].u == 0.0f && uv[2].v == 0.0f);
+
+    props.clip[0] = sPoint(0.5f, 0.0f);
+    CHECK(GetOverlayCorners(props, origin, size, corner, uv) == 1);
+    CHECK(corner[0] == sPoint(300.0f, 50.0f) && corner[3] == sPoint(400.0f, 150.0f));
+    CHECK(uv[0].u == 0.5f && uv[0].v == 1.0f && uv[3].u == 1.0f && uv[3].v == 0.0f);
+    CHECK(props.corner[0].x == 0.25f);              // the overlay itself stays as it is
+    props.angle = 1.0f;                             // what is turned is not cut but left out, as in the original
+    CHECK(GetOverlayCorners(props, origin, size, corner, uv) == 0);
+
+    props.clip[0] = sPoint(0.0f, 0.0f);
+    props.angle = 1.5707964f;
+    CHECK(GetOverlayCorners(props, sPoint(0.0f, 0.0f), size, corner, uv) == 1);
+    for (int i = 0; i < 4; i++) {
+        const float x = corner[i].x - 200.0f, y = corner[i].y - 100.0f;
+        CHECK(fabsf(fabsf(x) - 50.0f) < 0.01f && fabsf(fabsf(y) - 100.0f) < 0.01f);
+    }
 }
 
 // The colours of all kinds of images, by hand, and their smaller pictures.
@@ -349,6 +384,7 @@ int main(int argc, char **argv)
     else if (argc > 1 && strcmp(argv[1], "/gamemovies") == 0)
         TestGameMovies();
     else {
+        TestOverlayCorners();
         TestTextureImages();
         TestMovieButtons();
         TestNewControllers();
