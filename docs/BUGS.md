@@ -71,6 +71,8 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   `ReportDirectSoundError` (0x005032f0) check the length only afterwards. They now cut the text off.
 - **The brightness of the hot fragments of an explosion** multiplies 0 by a value nobody set in the middle of their life
   (`RenderDirectly` 0x004716e0), which goes wrong if that is infinite or not a number. It is 0 now.
+- **A number on the command line that is missing or has no digit was read from memory left there by chance**: `CmdLine_GetArgInt` (0x004b4b30)
+  looked for a digit behind the end of the value too. Now it is 0. Found by reading.
 
 ## Open
 

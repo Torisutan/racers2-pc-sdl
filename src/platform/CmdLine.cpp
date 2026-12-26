@@ -98,11 +98,9 @@ int CmdLine_GetArgInt(const char *arg)
     char buf[16];
     unsigned char *p = (unsigned char *)buf;
     if (CmdLine_GetArgValue(arg, buf, 0x10) != 0) {
-        do {
-            if (*p >= '0' && *p <= '9')
-                break;
+        // The original looked for a digit behind the end of the value too, in what was left there by chance.
+        while (*p != 0 && (*p < '0' || *p > '9'))
             p++;
-        } while (p < (unsigned char *)&buf[15]);
         return (int)atol((char *)p);
     }
     return 0;

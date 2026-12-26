@@ -183,11 +183,13 @@ Widescreen, tested with 1280 x 720 and 1680 x 720:
 - [x] The display of the race (speed, map, places, weapon, results) keeps its shape and stays at the edges of the picture. Everything is
   still laid out for 4:3; an overlay or text with an `eScreenHold` is moved when it is drawn, for every renderer. The menus can use the same.
   Pictures with 4:3 are the same byte for byte
-- [ ] Look at the parts of the display that no test shows: signs over other racers, golden bricks and upgrades, battles, bonus games
-- [ ] Menus and builders keep their shape: in the middle, with the background up to the edges. The cameras of the builders have to fit, today
+- [x] The parts of the display that no test showed: battles, bonus games, time trials, golden bricks and upgrades fit. The sign over a target
+  was looked at with a temporary build, the signs for stealing weapons (the same way of drawing) were not
+- [ ] Menus, builders and the text boxes in bonus games keep their shape: in the middle, with the background up to the edges. The cameras of the builders have to fit, today
   figures and cars are cut off at the top and the bottom
 - [ ] Loading screens, fades, rain, snow and the flares of the sun fill the picture and keep their shape
-- [ ] Two players: a way to start such a race for tests, then pictures of both ways to split the screen (so far only calculated)
+- [x] Two players: "/split 1" and "/split 2" start such a race; view and display fit in both. Side by side the text is tall and narrow, as the
+  original lays it out for half the width; no menu of the original offers it
 - [ ] OpenGL starts with the shape of the screen instead of 640 x 480, and "Screen resolution" offers wide sizes in a window too
 
 High frame rates (the game calculates in fixed steps, the picture is to be drawn more often):
