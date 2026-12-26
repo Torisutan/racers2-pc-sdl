@@ -80,8 +80,8 @@ void cCamera::SetCameraActive()
     // The original kept the angle across and cut off the top and the bottom. The cameras of the menus still do, as what
     // they show has to fit the flat pictures around it.
     float width = (float)m_viewRect.w, widening = 1.0f;
-    if (m_viewer != -1 && g_screenSize->w * 3 > g_screenSize->h * 4) {
-        widening = (float)(g_screenSize->w * 3) / (float)(g_screenSize->h * 4);
+    if (m_viewer != -1) {
+        widening = g_screenSize->Widening();
         width /= widening;
     }
     if ((float)height >= width && _unk318 != 0) {

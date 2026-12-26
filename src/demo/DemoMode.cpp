@@ -59,6 +59,7 @@ int cDemoManager::StateActive(float /*dt*/)
         props.font = gTheGameManager.m_fontMgr->m_fonts[1];
 
         caption = gOverlayManager.GetTextString(props, -1);
+        caption->SetScreenHold(SCREEN_HOLD_MIDDLE);
         m_caption = caption;
         caption->SetText(0x2b, 9, 0.0f);
         (m_caption)->SetVisibility(1);

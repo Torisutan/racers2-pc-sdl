@@ -209,6 +209,26 @@ void cOverlayManager::UnregisterLocalisationManager(cLocalisationStringsManager 
         locMgr = 0;
 }
 
+// Port: brings what has a hold from its place on a 4:3 screen to the one on the real screen.
+static void KeepShape(sOverlayProps &props, int hold)
+{
+    float widening = g_screenSize->Widening();
+    if (hold == SCREEN_HOLD_NONE || widening == 1.0f)
+        return;
+    float at = 0.0f;
+    if (hold == SCREEN_HOLD_MIDDLE)
+        at = 0.5f;
+    else if (hold == SCREEN_HOLD_RIGHT)
+        at = 1.0f;
+    else if (hold == SCREEN_HOLD_OWN_MIDDLE)
+        at = (props.corner[0].x + props.corner[1].x) * 0.5f;
+    for (int i = 0; i < 2; i++) {
+        props.corner[i].x = at + (props.corner[i].x - at) / widening;
+        if (props.clip[i].x > 0.0f && props.clip[i].x < 1.0f)      // the edges of the screen stay what they are
+            props.clip[i].x = at + (props.clip[i].x - at) / widening;
+    }
+}
+
 // cOverlayManager::RenderOverlay(int)  (OG 0x004b3540, 0x33b bytes; PS2 0x0022e2d0)
 // Draws the layer lists: onTop == 0 renders the layers below the top numLayersOnTop, onTop != 0 only those
 // top layers (nothing when there are none). Overlays and text strings are drawn only for the current
@@ -254,7 +274,9 @@ void cOverlayManager::RenderOverlay(int onTop)
                 continue;
             blends.m_blends[0].m_state.m_texture = (short)ov->props.texture.m_handle;
             if (ov->props.flags != 2) {
-                gpRenderer->RenderOverlay(ov->props, blends);
+                sOverlayProps props = ov->props;
+                KeepShape(props, ov->state >> ScreenHoldShift);
+                gpRenderer->RenderOverlay(props, blends);
             } else {
                 sOverlayProps props = ov->props;
                 sPoint position;
@@ -957,7 +979,11 @@ void cTextString::Render(cTextureBlends &blends)
                 overlay.corner[0].x > overlay.clip[1].x || overlay.corner[0].y > overlay.clip[1].y)
                 continue;
             blends.m_blends[0].m_state.m_texture = (short)overlay.texture.m_handle;
-            gpRenderer->RenderOverlay(overlay, blends);
+            {
+                sOverlayProps glyph = overlay;
+                KeepShape(glyph, stateFlags >> ScreenHoldShift);
+                gpRenderer->RenderOverlay(glyph, blends);
+            }
             break;
         }
         }
