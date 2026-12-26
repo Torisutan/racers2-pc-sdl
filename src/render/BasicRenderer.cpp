@@ -143,7 +143,7 @@ cBasicRenderer::cBasicRenderer()
     : m_world(sIdentity), m_view(sIdentity), m_projection(sIdentity), m_screen(sIdentity), m_worldView(sIdentity),
       m_worldViewProjection(sIdentity), m_worldToScreen(sIdentity), m_matricesValid(0), m_surroundings(sIdentity), m_textureTransforms(), m_texturesMoved(0), m_strip(),
       m_nearClip(0.0f), m_particleScale(0.0f), m_mirrored(0),
-      m_viewports(), m_currentViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
+      m_viewports(), m_currentViewport(0), m_wholeViewport(0), m_lights(), m_ambientLight(0.0f, 0.0f, 0.0f, 0.0f), m_shadowDirection(0.0f, -1.0f, 0.0f),
       m_clearingSkyBoxes(0), m_customAlpha(1.0f), m_shadowBuffer(0)
 {
     for (int i = 0; i < MAX_TEXTURES; i++)
@@ -169,7 +169,8 @@ int cBasicRenderer::Initialise()
     FPUSetLowPrecisionMode();
     if (!OpenOutput())
         return 0;
-    SetCurrentViewport(CreateViewport(cRect(0, 0, g_screenSize->w, g_screenSize->h)));
+    m_wholeViewport = CreateViewport(cRect(0, 0, g_screenSize->w, g_screenSize->h));
+    SetCurrentViewport(m_wholeViewport);
     LoadTexture("", 0, -1, 0, 1);       // the number 0 stands for "white"
     m_shadowBuffer = CreateVertexBuffer(1, MAX_SHADOW_VERTICES, 0, 1);
     return 1;
@@ -187,6 +188,35 @@ void cBasicRenderer::Shutdown()
     FPURestoreState();
     delete g_screenSize;
     g_screenSize = 0;
+}
+
+// The sizes that cSecondaryManager::FindAndStoreAvailableScreenReses takes over, smallest first.
+static const struct { int width, height; } sPictureSizes[] = { { 640, 480 }, { 800, 600 }, { 1024, 768 }, { 1280, 1024 }, { 1600, 1200 } };
+
+int cBasicRenderer::GetNumScreenResolutions()
+{
+    int count = 1;                      // the smallest one is always there
+    for (int i = 1; i < (int)(sizeof(sPictureSizes) / sizeof(sPictureSizes[0])); i++)
+        if (FitsOnScreen(sPictureSizes[i].width, sPictureSizes[i].height))
+            count = i + 1;
+    return count;
+}
+
+void cBasicRenderer::GetScreenResolution(int mode, int &width, int &height, int &depth, int &refresh)
+{
+    width = sPictureSizes[mode].width;
+    height = sPictureSizes[mode].height;
+    depth = 32;
+    refresh = 0;                        // that of the screen
+}
+
+int cBasicRenderer::SetScreenResolution(int width, int height, int depth, int /*refresh*/)
+{
+    if (!g_screenSize->fullScreen)
+        return 1;
+    SetScreenMode(g_screenSize, width, height, depth, 1);
+    SetViewport(m_wholeViewport, cRect(0, 0, width, height));
+    return ResizeOutput();
 }
 
 cVertexBuffer *cBasicRenderer::CreateVertexBuffer(unsigned flags, int vertices, int uvCount, int dynamic)

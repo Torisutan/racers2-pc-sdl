@@ -311,6 +311,8 @@ struct cOpenGLRenderer : cNoRenderer {
 
 protected:
     int OpenOutput() override;
+    int ResizeOutput() override;
+    int FitsOnScreen(int width, int height) const override;
     void DrawTerrainStrip(const sTerrainStrip &strip) override;
 
 private:
@@ -382,6 +384,32 @@ private:
     cOpenGLTexture m_textures[MAX_TEXTURES];
 };
 
+int cOpenGLRenderer::FitsOnScreen(int width, int height) const
+{
+    int screenWidth, screenHeight;
+    PlatformWindowSize(screenWidth, screenHeight);
+    return !g_screenSize->fullScreen || (width <= screenWidth && height <= screenHeight);
+}
+
+int cOpenGLRenderer::ResizeOutput()
+{
+    const int width = g_screenSize->w, height = g_screenSize->h;
+    GLint most = 0, mostDepth = 0;
+    gl.GetIntegerv(GL_MAX_TEXTURE_SIZE, &most);
+    gl.GetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &mostDepth);
+    if (width < 1 || height < 1 || width > most || height > most || width > mostDepth || height > mostDepth)
+        return 0;
+    gl.ActiveTexture(GL_TEXTURE0);
+    gl.BindTexture(GL_TEXTURE_2D, m_frameColour);
+    gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
+    gl.BindRenderbuffer(GL_RENDERBUFFER, m_frameDepth);
+    gl.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
+    gl.BindFramebuffer(GL_FRAMEBUFFER, m_frame);
+    gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_frameColour, 0);
+    gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_frameDepth);
+    return gl.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+}
+
 int cOpenGLRenderer::OpenOutput()
 {
     if (!OpenRendererWindow(g_screenSize->w, g_screenSize->h, g_screenSize->fullScreen, 1))
@@ -401,19 +429,13 @@ int cOpenGLRenderer::OpenOutput()
 
     gl.GenTextures(1, &m_frameColour);
     gl.BindTexture(GL_TEXTURE_2D, m_frameColour);
-    gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, g_screenSize->w, g_screenSize->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     gl.GenRenderbuffers(1, &m_frameDepth);
-    gl.BindRenderbuffer(GL_RENDERBUFFER, m_frameDepth);
-    gl.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, g_screenSize->w, g_screenSize->h);
     gl.GenFramebuffers(1, &m_frame);
-    gl.BindFramebuffer(GL_FRAMEBUFFER, m_frame);
-    gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_frameColour, 0);
-    gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_frameDepth);
-    if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    if (!ResizeOutput()) {
         SetStartError("OpenGL cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
     }

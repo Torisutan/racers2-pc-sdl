@@ -160,7 +160,8 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   (17 to 740 of 307,200, mostly at edges): races, countdown, exploring two worlds, menus, both builders. No spotlight was found switched on, so
   the start lamp was turned into one for the test, and into one that takes light away, as one lamp in the ice world does. Not compared: bonus games,
   two players, most of the menus for load and save
-- [ ] The setting "Screen resolution" is missing in the menu with OpenGL, because `cNoRenderer` names only one resolution
+- [x] The setting "Screen resolution" in the menu with OpenGL. `cBasicRenderer` offers the five sizes the game takes, as far as the screen has
+  that many pixels, so every later renderer has them too; it only needs `ResizeOutput`
 - [ ] Default renderer of 64-bit Windows and Linux; full screen, changing the size, a lost context
 - [ ] The same shaders with OpenGL ES 3 (Mesa has it for tests), without `LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS`
 

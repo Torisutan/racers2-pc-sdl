@@ -193,6 +193,11 @@ struct cBasicRenderer : cRenderer {
 
     void RenderParticleSetup(cParticle &particle) override;
 
+    // The sizes the menu offers for the picture. It is enlarged or reduced to the screen, whose own mode never changes.
+    int  GetNumScreenResolutions() override;
+    void GetScreenResolution(int mode, int &width, int &height, int &depth, int &refresh) override;
+    int  SetScreenResolution(int width, int height, int depth, int refresh) override;      // full screen only, like the original
+
     int  InitialisePlatformSpecificGeometry(cFile *, cModel *, unsigned int, int, int, int) override { return 0; }
     void DeletePlatformSpecificGeometry(cModel *) override {}
     unsigned short *GetPlatformSpecificGeometry(int, int, int) override { return 0; }
@@ -201,6 +206,10 @@ protected:
     // Called by Initialise when g_screenSize has the wanted size of the picture, before anything is loaded. A renderer with a window opens
     // it here (OpenRendererWindow) and gets ready to draw. 0 = failed, with the reason in SetStartError.
     virtual int OpenOutput() { return 1; }
+    // g_screenSize has changed: a renderer with a picture needs a new one. 0 = failed; then it is called again with the old size.
+    virtual int ResizeOutput() { return 1; }
+    // Whether the screen has that many pixels, so that the menu offers this size.
+    virtual int FitsOnScreen(int /*width*/, int /*height*/) const { return 1; }
 
     // For each part of the terrain, how detailed it is drawn, -1 = out of sight. RenderTerrain must call it, whatever it draws:
     // GetTerrainGeometry takes the same detail for the shadows. Returns how many parts are in sight.
@@ -237,6 +246,7 @@ protected:
     int       m_mirrored;
     sViewport m_viewports[MAX_VIEWPORTS];
     unsigned  m_currentViewport;
+    unsigned  m_wholeViewport;          // the whole picture
     sLight    m_lights[MAX_LIGHTS];
     sColour   m_ambientLight;
     Vector    m_shadowDirection;
