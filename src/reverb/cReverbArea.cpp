@@ -169,7 +169,7 @@ void cReverbInit::ShutDownObject()
 void cReverbInit::InitialiseObject()
 {
     cObject::InitialiseObject();          // cObject::InitialiseObject 0x004a2f10 (real base init)
-    sReverbParams *a = (sReverbParams *)m_objInit;   // the spawn descriptor is the reverb-init record
+    const sReverbParams *a = static_cast<const sReverbParams *>(m_objInit);   // the spawn descriptor is the reverb-init record
     gTheGameManager.m_reverbAreaMgr->SetDefaultsAndInitialise(a->f4c, a->f50, a->f54);
     gTheGameManager.m_reverbAreaMgr->LeaveArea(0, 1);   // 0x0043db30 attested LeaveArea (PS2 0x356b80)
 }

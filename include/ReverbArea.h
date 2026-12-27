@@ -181,7 +181,8 @@ LR2_CHECK((unsigned)&((cReverbAreaManager *)0)->m_listenerCut == 0xb4);
 // t545: f50/f54 retyped int -> float to match the oracle's `Fiff`. This is REQUIRED for byte-neutrality,
 // not cosmetic: if the callee takes floats while these stay int, the call site gains an int-to-float
 // CONVERSION that the OG does not have.
-struct sReverbParams { char _pad[0x4c]; int f4c; float f50; float f54; };
+struct sReverbParams : sInitCObject { int f34[6]; int f4c; float f50; float f54; };
+LR2_CHECK((unsigned)&((sReverbParams *)0)->f4c == 0x4c);
 // A real cObject subclass with no own fields (MakeGameObj allocates 0x58). Its inline ctor, inlined into
 // cRegisterReverbInit::MakeGameObj, makes the compiler emit the vtable store (vtable 0x005312a8).
 struct cReverbInit : cObject {

@@ -962,7 +962,6 @@ void cHUD::UpdateRaceTimes()
 // slot 29 (GetGravityScale); this TU only ever reads its +0x64 as a float. Both readings are consumer-local
 // inferences and LR2.MAP carries no data symbol for the address, so nothing here commits to either -- it is
 // declared as a neutral byte pointer, which is all the offset this function uses actually needs.
-struct sHudBonusTimerSrc { char pad00[0x64]; float m_time; };   // only +0x64 is used here
 // g_bonusTimerObj5544b4: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
 
 // cHUD::UpdateBonusTimer()  (OG 0x00430b80, 0x62 bytes; PS2 UpdateBonusTimer__4cHUDFv 0x33b150)
@@ -983,7 +982,7 @@ struct sHudBonusTimerSrc { char pad00[0x64]; float m_time; };   // only +0x64 is
 void cHUD::UpdateBonusTimer()
 {
     cTimerText tt(0.0f, 0x3a);   // ':' separator
-    float t = ((sHudBonusTimerSrc *)gTheGameManager.m_bonusGameMgr)->m_time;
+    float t = gTheGameManager.m_bonusGameMgr->f64;
     tt.ConvertTimeToText(t);
     m_texts[5]->SetText((const unsigned char *)&tt, 4, 0.0f);
     cHUDManager *m = this->manager;

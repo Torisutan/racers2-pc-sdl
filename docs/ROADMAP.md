@@ -190,7 +190,8 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   pixels, so the chip could not skip hidden ones. Now there are four shaders for models. In a race with 6 cars 60 pictures a second instead of 44 at 1280x720
 - [x] More of the same: the terrain was drawn again for each of its up to four textures, which was 7 of the 17 ms at 1280x720. Now the shader adds them up at
   once: 44 pictures a second instead of 34 at 1920x1080, 63 instead of 60 at 1280x720, where the processor is the limit now ([SPEED.md](SPEED.md))
-- [ ] Bonus round with OpenGL: digits of "TIME LEFT" are only half there (the 1 and a 0). The same with DirectX 8 and in retail?
+- [x] Bonus round: wrong characters in "TIME LEFT", only in 64-bit programs. The display read the time at a fixed place of 32-bit programs (`cHUD::UpdateBonusTimer`).
+  The time itself was right. Two more such places were right by chance and use the real types now; a search through all sources found no others
 - [ ] Raspberry Pi 4: the processor's part of a picture, mostly the driver's work for about 500 draw calls. Could models that are the same be drawn together?
 
 ## Better picture (step 9)

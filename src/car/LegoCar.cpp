@@ -8,6 +8,7 @@
 #include "Models.h"            // cModel::m_collShell (cCarShellManager::InitialiseObject)
 #include "LegoCarBricks.h"   // cLegoCarBrick -- the real class behind the cCSMBrick view
 #include "GameControl.h"   // gTheGameManager + the tank-track animator pair (0x0045edf0/0x0045ee30)
+#include "Textures.h"      // cMaterial
 #include "Renderer.h"      // gpRenderer + cRenderer::GetMaterial (0x004c06d0)
 #include "CollisionSFXHolder.h" // cCollisionSFXManager::StartCollSFX (0x0043ccc0) + its singleton
 #include "Random.h"           // cRandomWrapper::GetRandomWrapper (0x004b99b0) -- LCG inlined by callers
@@ -1486,12 +1487,6 @@ void cLegoCar::CollisionEffectCallBack(cCollisionInfo *info)
         i_2cc = props.m_surfaceId;
 }
 
-// A cMaterial is only FORWARD-DECLARED in Renderer.h, so this names the one field ManageTextureAnimation
-// touches: the material's NAME at +0x4c, compared against a literal. Deliberately a TU-local view rather
-// than a definition in Renderer.h -- the rest of the 0x4c-byte prefix is unverified and a view commits to
-// nothing. [ADDRESS-NAMED]
-struct sMaterialName { char _pad[0x4c]; char name[1]; };
-
 // cLegoCar::ManageTextureAnimation(int, cRenderObject*)  (OG 0x00445a80, 0x11d;
 // PS2 ManageTextureAnimation__8cLegoCarFiP13cRenderObject 0x00288550, 320 bytes)
 //
@@ -1525,7 +1520,7 @@ void cLegoCar::ManageTextureAnimation(int on, cRenderObject *obj)
         cRenderGroup *elem = entry->groups;
 
         while (n > 0) {
-            sMaterialName *m = (sMaterialName *)gpRenderer->GetMaterial((short)elem->f4);
+            const cMaterial *m = gpRenderer->GetMaterial((short)elem->f4);
             if (m != 0 && strcmp(m->name, want) == 0) {
                 if (on == 1) {
                     // The explicit cast keeps VC6's null test on the base conversion, as in retail.
