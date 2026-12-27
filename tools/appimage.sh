@@ -47,6 +47,7 @@ cp "$source/LICENSE" racers2.AppDir/usr/share/licenses/racers2.txt
 cp "$source/third_party/LICENSES.txt" racers2.AppDir/usr/share/licenses/third_party.txt
 cp SDL3-$sdl/LICENSE.txt racers2.AppDir/usr/share/licenses/SDL3.txt
 cp "$source/icon.png" racers2.AppDir/racers2.png
+cp "$source/recomplauncher.json" racers2.AppDir/         # tells RecompLauncher how to start the game
 ln -s racers2.png racers2.AppDir/.DirIcon
 ln -s usr/bin/racers2 racers2.AppDir/AppRun
 cat > racers2.AppDir/racers2.desktop << 'END'

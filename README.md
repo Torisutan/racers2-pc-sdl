@@ -42,6 +42,9 @@ The program can also be in another folder than the game: `racers2 --game "C:\Gam
 Saved games, settings and photos are in `Documents\Games\LEGO Racers 2`. `racers2 --data FOLDER` puts all of them, and the log of a crash, into another folder instead. The
 environment variable `RECOMPLAUNCHER_DATA` does the same; the option comes first. What is in the documents is not copied.
 
+[RecompLauncher](https://recomplauncher.com) finds in `recomplauncher.json` how to start the game. The file is in every package. `tools/launchertest.py` checks it, `tools/launcherstart.py`
+starts an unpacked package the way the launcher does.
+
 Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2\settings.ini`. All of them, with their defaults:
 
 ```
