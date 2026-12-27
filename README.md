@@ -12,7 +12,7 @@ You need your own copy of the game. This repository contains no game data and no
 
 ## Building
 
-For 32-bit Windows, with DirectX 8 or OpenGL. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
+For 32-bit Windows, with DirectX 8, Vulkan or OpenGL. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
 the DirectX 8 SDK (for the original's renderer). In a Developer PowerShell for VS:
 
 ```
@@ -21,15 +21,16 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-On 64-bit Linux the game draws with OpenGL 3.3. Needed: a C++17 compiler, CMake, Ninja and SDL3. For 64-bit Windows the preset is `windows-x64`.
+On 64-bit Linux the game draws with Vulkan 1.1 or OpenGL 3.3. Needed: a C++17 compiler, CMake, Ninja and SDL3. For 64-bit Windows the preset is `windows-x64`.
 
 ```
 cmake --preset linux-x64
 cmake --build --preset linux-x64
 ```
 
-Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. `/width` and `/height` set the size of the picture. It draws with DirectX 8 on 32-bit Windows, there also with OpenGL
-(`/renderer opengl`), and with OpenGL everywhere else (3.3, or OpenGL ES 3).
+Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. `/width` and `/height` set the size of the picture. It draws with DirectX 8 on 32-bit Windows
+and with Vulkan 1.1 everywhere else, or with OpenGL (3.3, or OpenGL ES 3) where Vulkan does not start. `/renderer vulkan`, `/renderer opengl` and, on 32-bit
+Windows, `/renderer directx8` choose one.
 
 Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2\settings.ini`. All of them, with their defaults:
 
@@ -61,8 +62,8 @@ Early. There are no releases yet.
   by a script, the menus, both builders and the movies. Saving, bonus games and two players have hardly been tested.
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation.
-- The OpenGL 3.3 renderer looks the same as the one with DirectX 8. The game over the network is being built. Other
-  systems (macOS, aarch64, Wii, PSP) come last. Details: [docs/ROADMAP.md](docs/ROADMAP.md).
+- The renderers with OpenGL and Vulkan look the same as the one with DirectX 8. The game over the network is being built. Other
+  systems (macOS, Wii, PSP) come last. It also runs on a Raspberry Pi 4 (aarch64).
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
