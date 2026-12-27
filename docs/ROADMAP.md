@@ -81,6 +81,7 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
+- The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
   strength of the rumble
 - Trying the mouse in the menus, also in full screen with DirectX 8, where the pointer has to be under the hand at every size
@@ -318,8 +319,13 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] Saves and settings in a folder of choice: `--data PATH` or `RECOMPLAUNCHER_DATA`, the option first. Photos and the log of a crash (`logs/crash.log`) go there too, and on Linux
   a trace of all files shows nothing outside it but the shader cache of the graphics driver. `LR2.cfg` (the size of the screen) was read before the program had started: from the
   wrong folder, and with `--game` it left the list of the game's files empty. Now it comes after both folders are known
-- [ ] Packages, built by GitHub Actions for a tag such as `v1.0.0`: a zip for each Windows, an AppImage for each Linux that also runs unpacked, with system and processor in the
-  name. Never with game data; the licences of the libraries go with them
+- [x] Packages for Linux: an AppImage for x86-64 and one for aarch64, which also run unpacked, with system and processor in the name (`tools/appimage.sh`), built by GitHub Actions
+  for each pull request and each tag such as `v1.0.0`. Never with game data; the licences of the libraries go with them. 4 MB each; SDL is part of the program. Races with them are the
+  same as with our own builds on Arch and on the Raspberry Pi, as a file and unpacked, with OpenGL and Vulkan
+- [x] Packages for Windows: a zip for x64 and one for x86, a good 2 MB each, without a need for Microsoft's runtime library to be installed (`tools/package.ps1`). The DirectX 8 SDK
+  cannot be on GitHub's computers, so the x86 one draws with Vulkan or OpenGL. Built by hand with `LR2_DX8_SDK` it has DirectX 8 too
+- [ ] For a tag GitHub Actions puts all packages into a draft of a release
+- [ ] Started by a double click on Linux the current folder is mostly the home folder: then the game's files should also be looked for beside the AppImage or the program
 - [ ] `recomplauncher.json` in the top folder and in every package: how to recognise the game data of the user, start, saves, settings, exit codes. Checked
   against the schema of the launcher
 - [ ] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
