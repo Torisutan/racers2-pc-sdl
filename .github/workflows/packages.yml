@@ -1,4 +1,4 @@
-# Builds the packages of a release and keeps them with the run. None of them has game data.
+# Builds the packages of a release and keeps them with the run. None of them has game data. For a tag they also go into a draft of a release.
 name: Packages
 
 on:
@@ -88,3 +88,26 @@ jobs:
           name: windows-${{ matrix.name }}
           path: packages/*
           if-no-files-found: error
+
+  release:
+    name: Draft of the release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: bash tools/release.sh "$TAG" packages
