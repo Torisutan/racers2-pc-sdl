@@ -21,7 +21,8 @@ cmake --preset windows-x86
 cmake --build --preset windows-x86
 ```
 
-`tools/appimage.sh` makes a package for Linux that runs on every system since Ubuntu 22.04. GitHub Actions does that for each pull request and keeps the result with the run.
+`tools/appimage.sh` makes a package for Linux that runs on every system since Ubuntu 22.04. `tools/package.ps1` makes the zips for Windows.
+GitHub Actions does both for each pull request and keeps the results with the run.
 
 On 64-bit Linux the game draws with Vulkan 1.1 or OpenGL 3.3. Needed: a C++17 compiler, CMake, Ninja and SDL3. For 64-bit Windows the preset is `windows-x64`.
 
