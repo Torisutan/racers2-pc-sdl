@@ -115,3 +115,23 @@ Windows laptop, 640x480, demo 0, 6 cars, the first 1000 steps, in milliseconds f
 
 88 pictures of eight games (five worlds, a battle, a split screen, 16 cars) are the same to the byte, and so is the state of the races. Only computers that let
 the graphics card transform the points take this way; the other one is as before.
+
+## Points and indices that change, with DirectX 8 (2026-12-27)
+
+The same again for everything else that changes: figures, shadows on the ground, skid marks, water. The original has a copy of these points in memory, but
+`SetDirectAccess` goes past it to the buffer the graphics card draws from, and all share the same few buffers. So each change waited until the card was done. The
+shadows on the ground also read their points back, 8.6 times for a picture and 0.3 ms each.
+
+Now they are only changed in memory. When they are drawn and have changed, they go to a free part of a buffer four times as large (`D3DLOCK_NOOVERWRITE`), and once
+that is full, it is thrown away (`D3DLOCK_DISCARD`). Indices are thrown away with each change.
+
+Windows laptop as above, milliseconds for a picture:
+
+| | terrain only | points too | indices too |
+|---|---|---|---|
+| **Picture** | **7.6, 7.3** | **6.4** | **2.9, 3.1** |
+| - objects | 1.3, 1.2 | 0.8 | 0.9 |
+| - collected models | 5.3, 5.1 | 4.7 | 1.2 |
+
+Sending them takes 0.08 ms for a picture. With the terrain it was 21.4 ms on the same day. 150 pictures of ten games are the same to the byte, and so is the
+state of the races. The bonus round and the menus follow the clock and were compared by eye.

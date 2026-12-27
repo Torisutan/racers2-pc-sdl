@@ -688,7 +688,7 @@ int cPS2PrimitiveBuffer::Open(int first, int count, int)
         count = numIndices - first;
     m_openFirst = first;
     m_openCount = count;
-    if (m_directAccessEnabled == 1) {
+    if (IsWrittenOnCard()) {
         m_savedIndexBase = indexBase;
         BYTE *data;
         if (m_d3dBuffer->Lock((unsigned int)first, (unsigned int)(count * 2), &data, m_refilled && first == 0 ? D3DLOCK_DISCARD : 0) != D3D_OK)
@@ -706,18 +706,13 @@ void cPS2PrimitiveBuffer::Close(int write, int)
         if (nextIndex - indexBase < m_openCount + m_openFirst)
             nextIndex = indexBase + m_openCount + m_openFirst;
     }
-    if (m_directAccessEnabled == 1) {
+    if (IsWrittenOnCard()) {
         m_d3dBuffer->Unlock();
         indexBase = m_savedIndexBase;
         return;
     }
-    if (write == 1 && m_d3dBuffer != 0) {
-        BYTE *data;
-        if (m_d3dBuffer->Lock((unsigned int)m_openFirst, (unsigned int)(m_openCount * 2), &data, 0) == D3D_OK) {
-            fmemcpy(data, indexBase + m_openFirst, (size_t)(m_openCount * 2));
-            m_d3dBuffer->Unlock();
-        }
-    }
+    if (write == 1)
+        SendAgain();
 }
 
 // The renderer itself. Its start-up code is 0x004ab440, which calls the constructor 0x004ab9e0 through 0x004ab450 and

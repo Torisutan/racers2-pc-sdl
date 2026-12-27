@@ -71,6 +71,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   The display shows places from 10 on with two of the original digits, and the results have words for them in all languages.
 - DirectX 8: the terrain's points are written once for all textures and not once for each, into a buffer four times as large, and its indices into a dynamic
   buffer. The picture is the same; the original waits for the graphics card up to 40 times for each ([SPEED.md](SPEED.md)).
+- DirectX 8: points and indices that change are changed in memory, whatever `SetDirectAccess` says, and sent when they are drawn; their buffers on the graphics
+  card are four times as large. The original changes them where the card draws from and waits for it. The picture is the same.
 
 ## Fixed bugs of the original
 

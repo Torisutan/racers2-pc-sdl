@@ -43,6 +43,30 @@ void cPS2PrimitiveBuffer::Upload()
         m_d3dBuffer->Unlock();
     }
 }
+
+// Port: only the terrain's indices are written straight to the graphics card, all others in memory, whatever SetDirectAccess says.
+bool cPS2PrimitiveBuffer::IsWrittenOnCard() const
+{
+    return m_directAccessEnabled == 1 && this == gMDRenderer.field_c7ee8;
+}
+
+// Port: sends all indices. With the first change the buffer becomes one that can be thrown away, so that nobody waits for the graphics card.
+void cPS2PrimitiveBuffer::SendAgain()
+{
+    if (m_d3dBuffer == 0)
+        return;
+    if (!m_refilled) {
+        m_refilled = 1;
+        ReleaseHardwareBuffer();
+        CreateHardwareBuffer();
+    }
+    BYTE *data;
+    if (m_d3dBuffer != 0 && m_d3dBuffer->Lock(0, (unsigned int)(GetNumIndices() * 2), &data, D3DLOCK_DISCARD) == D3D_OK) {
+        memcpy(data, GetIndices(), (size_t)(GetNumIndices() * 2));
+        m_d3dBuffer->Unlock();
+    }
+}
+
 // 0x004ea3e0 [inferred]. Shared CPU index storage releases its allocation on
 // the last reference, after notifying the application resource tracker.
 void sPCBufferAllocation::Release()
@@ -106,6 +130,7 @@ cPS2PrimitiveBuffer *cPS2Renderer::CreatePrimitiveBuffer(ePrimitiveType type, in
             buffer->m_allocated = 1;
             buffer->m_directAccess = 0;
             buffer->m_directAccessEnabled = 0;
+            buffer->m_refilled = 0;         // port
             if (field_c7ed4 == 1)
                 buffer->CreateHardwareBuffer();
             return buffer;
@@ -152,6 +177,54 @@ int cPS2Renderer::GetFVFVertexSize(unsigned fvf)
     return size;
 }
 
+// Port: points that change are only changed in the copy in memory. When they are drawn, they are written to a part of the storage's buffer
+// that nothing has been drawn from yet; when it is full, it is thrown away and begun again. The original changes the points where they are and
+// also reads them from there, and waits each time until the graphics card has drawn them.
+enum { CARD_COPIES = 4 };       // so many times as large is the buffer
+
+struct sCardRing {              // for each storage
+    int      next;              // the first free point
+    unsigned generation;        // changes when the buffer is thrown away
+};
+struct sCardPlace {             // for each vertex buffer: valid as long as both numbers are those of the storage and of the points
+    unsigned generation;
+    int      revision, first;
+};
+static sCardRing  s_cardRings[128];
+static sCardPlace s_cardPlaces[5000];
+static unsigned   s_cardGeneration;
+
+// The shadow volumes' buffer is bound by SetRenderPipeline and is thrown away with each lock already.
+bool cPS2VertexBuffer::IsKeptInMemory() const
+{
+    return m_storage->dynamic == 1 && this != gMDRenderer.field_c7eec;
+}
+
+int cPS2VertexBuffer::PlaceOnCard()
+{
+    sCardRing &ring = s_cardRings[m_storage - gMDRenderer.vertexStorage];
+    sCardPlace &place = s_cardPlaces[this - gMDRenderer.vertexBuffers];
+    if (place.generation == ring.generation && place.revision == m_revision)
+        return place.first;
+    const int size = m_storage->vertexSize, count = GetNumVertices();
+    DWord flags = D3DLOCK_NOOVERWRITE;
+    if (ring.generation == 0 || ring.next + count > m_storage->totalBytes * CARD_COPIES / size) {
+        ring.next = 0;
+        ring.generation = ++s_cardGeneration;
+        flags = D3DLOCK_DISCARD;
+    }
+    BYTE *data;
+    if (m_storage->buffer == 0 || m_storage->buffer->Lock((unsigned int)(ring.next * size), (unsigned int)(count * size), &data, flags) != D3D_OK)
+        return ring.next;
+    memcpy(data, GetVertexOffset(0), (size_t)(count * size));
+    m_storage->buffer->Unlock();
+    place.generation = ring.generation;
+    place.revision = m_revision;
+    place.first = ring.next;
+    ring.next += count;
+    return place.first;
+}
+
 // 0x004e9540; PAL 0x223d40 tears down its platform storage differently.
 void cPS2VertexBuffer::Delete()
 {
@@ -194,7 +267,7 @@ int cPS2VertexBuffer::Open(int first, int count, int write, int flags)
     m_openFirst = first;
     m_openCount = count;
     m_openMode = write == 1 ? 2 : 1;
-    if (m_bit1 == 1) {
+    if (m_bit1 == 1 && !IsKeptInMemory()) {
         m_savedData = m_data;
         m_savedStride = GetVertexSize();
         m_data = m_storage->Lock(m_storageFirst + first, count, write, flags);
@@ -239,7 +312,8 @@ int sPCVertexStorage::CreateHardwareBuffer()
         usage = D3DUSAGE_WRITEONLY;
     if (buffer != 0)
         return 1;
-    return gMDRenderer.pDevice->CreateVertexBuffer((unsigned int)totalBytes, usage, fvf, D3DPOOL_DEFAULT, &buffer) == D3D_OK;
+    s_cardRings[this - gMDRenderer.vertexStorage].generation = 0;       // port, as is the size
+    return gMDRenderer.pDevice->CreateVertexBuffer((unsigned int)(dynamic == 1 ? totalBytes * CARD_COPIES : totalBytes), usage, fvf, D3DPOOL_DEFAULT, &buffer) == D3D_OK;
 }
 
 // 0x004ea1e0 [inferred PC-only storage name]; return the pre-allocation cursor.
@@ -273,6 +347,12 @@ cVertexBuffer *cPS2Renderer::CreateVertexBuffer(unsigned flags, int vertices, in
 void cPS2VertexBuffer::Close(int write)
 {
     if (m_openMode != 0) {
+        if (IsKeptInMemory()) {     // port
+            if (write == 1)
+                ++m_revision;
+            m_openMode = 0;
+            return;
+        }
         if (m_bit1 == 1) {
             m_storage->Unlock();
             m_data = m_savedData;
@@ -438,6 +518,7 @@ int cPS2VertexBuffer::Setup(unsigned flags, int vertices, int uvCount, int dynam
     m_storage = gMDRenderer.AllocateVertexStorage(flags, vertices, uvCount, dynamic);
     m_storage->AllocateVertices(vertices, &m_storageFirst, &m_data);
     m_revision = 0;
+    s_cardPlaces[this - gMDRenderer.vertexBuffers].generation = 0;      // port
     SetDirectAccess(0);
     return 1;
 }
@@ -450,6 +531,7 @@ int cPS2VertexBuffer::AttachStorage(sPCVertexStorage *storage, unsigned flags, i
     m_storage = storage;
     m_storage->AllocateVertices(vertices, &m_storageFirst, &m_data);
     m_revision = 0;
+    s_cardPlaces[this - gMDRenderer.vertexBuffers].generation = 0;      // port
     SetDirectAccess(0);
     return 1;
 }
