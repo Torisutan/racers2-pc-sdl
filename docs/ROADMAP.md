@@ -272,7 +272,7 @@ The state of every race stays the same bit for bit. Nothing is changed before it
   machine; all of the game logic is 1.4 of the 33 ms that a step has on a Raspberry Pi 4
 - [x] Drawing with OpenGL, the part of the processor: nothing is set twice, and the layout of the vertices only once (`include/OpenGLState.h`). A picture
   takes 0.99 instead of 1.35 ms on a PC, and is the same to the byte
-- [ ] The figures of the Raspberry Pi 4 again when nothing else runs on it (`flatout` did), before what follows is judged there
+- [x] The figures of the Raspberry Pi 4 with nothing else running: 22.5 to 23.3 ms for a picture, 43 a second; 9.6 of it is waiting for the graphics chip
 - [x] The terrain was put together and sent again for each picture. Its points now stay on the graphics card (`MakeTerrainPoints`), only the indices of what is in
   sight are sent. "Objects" takes 0.18 instead of 0.29 ms on a PC, 4.3 instead of 5.6 ms on a Raspberry Pi 4; every picture is the same to the byte
 - [x] The terrain and all models are sent to the graphics card at the end of loading (`SendEverything`), no longer when they come into sight. The start of a race
@@ -286,9 +286,10 @@ The state of every race stays the same bit for bit. Nothing is changed before it
   cost half of each picture. Now they are changed in memory and sent to a place that is free: 3 ms for a picture instead of 7.4, the same to the byte
 - [ ] The first two pictures of a race still take 40 to 60 ms on a Raspberry Pi 4, 20 ms of it for models that are sent already. Probably the driver, which builds
   its shaders when something is drawn for the first time
-- [ ] The first picture of a race takes 120 ms with DirectX 8 on the Windows laptop and three later ones 22 ms, nearly all of it in the draw calls themselves:
-  probably the driver, which builds a program for each new combination of settings. Draw each combination once while loading?
-- [ ] Changing models are sent about 20 times for a picture (`Sending points`) and indices 11 times: which are they, and have they really changed?
+- [x] The first picture of a race takes 120 ms with DirectX 8 on the Windows laptop and about three later ones 12 to 22 ms: the driver builds a program for each new
+  combination of settings, 9 to 19 ms each, about ten times and never twice. Left as it is: most of it falls into the first picture, right after the loading screen
+- [x] Changing models are sent about 20 times for a picture and indices 11 times: two thirds are figures that move, the rest shadows on the ground. Those send all
+  there is room for; to send only what is used was tried and gains nothing measurable, neither on a PC nor on a Raspberry Pi 4. All of it takes 0.7 of 23 ms there
 - [ ] Game logic: small on all computers of today, but the Wii and the PSP are far slower than a Raspberry Pi 4
 - [ ] Loading a race
 - [ ] Memory: how much the game needs at most, and what for. The Wii has 88 MB in all, the first PSP 32 MB.

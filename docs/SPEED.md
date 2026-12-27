@@ -135,3 +135,18 @@ Windows laptop as above, milliseconds for a picture:
 
 Sending them takes 0.08 ms for a picture. With the terrain it was 21.4 ms on the same day. 150 pictures of ten games are the same to the byte, and so is the
 state of the races. The bonus round and the menus follow the clock and were compared by eye.
+
+## The long pictures with DirectX 8, and what is sent (2026-12-27)
+
+On the Windows laptop the first picture of a race takes 120 ms, and three of the next 500 take 12 to 22 ms. Each draw call of 600 pictures was measured, together
+with all settings it was made with. Of about 270,000 calls eleven took more than 2 ms, and each of them was the first with its combination of settings; no known
+combination took longer than about 1 ms. So the driver builds a program for it, 9 to 19 ms each. Eight of the eleven are in the first picture.
+
+Raspberry Pi 4, demo 0, 6 cars, 640x480, now with nothing else running, in milliseconds for a picture (1000 steps, two runs):
+
+| Picture | objects | collected models | waiting for the graphics chip | sending what changes |
+|---|---|---|---|---|
+| 23.3, 23.2 | 4.6, 4.5 | 6.1, 6.1 | 9.6, 9.6 | 0.7, 0.7 |
+
+The shadows on the ground send 36 KB each, 7 for a picture, and use less than half of it. Sending only what is used changed nothing: 22.5 ms before, 22.6 after (three
+runs in turns, 700 steps), and on the Arch computer less than the runs differ among themselves. So it was not kept. For the Wii and the PSP it may be worth another look.
