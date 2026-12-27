@@ -11,7 +11,10 @@ struct cVulkanScreen {
     void Stop();                // waits until the graphics card is done
 
     VkCommandBuffer Commands(); // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
-    void Show(const VkClearColorValue &colour);     // sends the commands and shows the window in this colour
+    // Sends the commands and shows a picture (in TRANSFER_SRC_OPTIMAL) at x, y in the window, enlarged or reduced. What is beside it is black.
+    struct sPlace { int x, y, width, height; };
+    void Show(VkImage picture, int width, int height, const sPlace &place);
+    int  Finish();              // sends the commands and waits until they are done. 0 = failed
 
 private:
     enum { PICTURES = 2 };      // so many are worked on at once: one by the graphics card, one here
@@ -25,6 +28,7 @@ private:
     int  Resize();              // 0 = nothing can be shown now
     void DeleteWindowPictures();
     int  NextWindowPicture(uint32_t &number);
+    int  Send(const VkSubmitInfo &submit);
 
     cVulkanDevice &m_device;
     sPicture       m_pictures[PICTURES];

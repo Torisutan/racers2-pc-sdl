@@ -19,6 +19,8 @@
     F(EnumerateDeviceExtensionProperties) \
     F(EnumeratePhysicalDevices) \
     F(GetDeviceProcAddr) \
+    F(GetPhysicalDeviceFormatProperties) \
+    F(GetPhysicalDeviceMemoryProperties) \
     F(GetPhysicalDeviceProperties) \
     F(GetPhysicalDeviceQueueFamilyProperties) \
     F(GetPhysicalDeviceSurfaceCapabilitiesKHR) \
@@ -29,26 +31,49 @@
 #define LR2_VULKAN_DEVICE_FUNCTIONS(F) \
     F(AcquireNextImageKHR) \
     F(AllocateCommandBuffers) \
+    F(AllocateMemory) \
     F(BeginCommandBuffer) \
+    F(BindBufferMemory) \
+    F(BindImageMemory) \
+    F(CmdBeginRenderPass) \
+    F(CmdBlitImage) \
+    F(CmdClearAttachments) \
     F(CmdClearColorImage) \
+    F(CmdCopyImageToBuffer) \
+    F(CmdEndRenderPass) \
     F(CmdPipelineBarrier) \
+    F(CreateBuffer) \
     F(CreateCommandPool) \
     F(CreateFence) \
+    F(CreateFramebuffer) \
+    F(CreateImage) \
+    F(CreateImageView) \
+    F(CreateRenderPass) \
     F(CreateSemaphore) \
     F(CreateSwapchainKHR) \
+    F(DestroyBuffer) \
     F(DestroyCommandPool) \
     F(DestroyDevice) \
     F(DestroyFence) \
+    F(DestroyFramebuffer) \
+    F(DestroyImage) \
+    F(DestroyImageView) \
+    F(DestroyRenderPass) \
     F(DestroySemaphore) \
     F(DestroySwapchainKHR) \
     F(DeviceWaitIdle) \
     F(EndCommandBuffer) \
+    F(FreeMemory) \
+    F(GetBufferMemoryRequirements) \
     F(GetDeviceQueue) \
+    F(GetImageMemoryRequirements) \
     F(GetSwapchainImagesKHR) \
+    F(MapMemory) \
     F(QueuePresentKHR) \
     F(QueueSubmit) \
     F(ResetCommandPool) \
     F(ResetFences) \
+    F(UnmapMemory) \
     F(WaitForFences)
 
 struct sVulkan {

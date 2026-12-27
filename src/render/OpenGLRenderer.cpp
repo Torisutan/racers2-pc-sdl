@@ -439,8 +439,6 @@ int cOpenGLRenderer::OpenOutput()
         gl.SamplerParameteri(m_samplers[i], GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         gl.SamplerParameteri(m_samplers[i], GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     }
-    // A pixel of DirectX 8 has its middle in its corner. The bit less than a half keeps the edges on the same side of the pixels' middles.
-    m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
     PrepareStates();
     ResetStates();
     EraseBackSurface(7);
@@ -688,14 +686,9 @@ void cOpenGLRenderer::ApplyViewport()
 // In the clip space of Direct3D the nearest depth is 0, in that of OpenGL it is -1.
 sMatrix4 cOpenGLRenderer::ToCard(const sMatrix4 &toClipSpace) const
 {
-    const cRect &area = m_viewports[m_currentViewport].area;
-    const float shiftX = m_pixelShift * 2.0f / (float)area.w, shiftY = m_pixelShift * -2.0f / (float)area.h;
-    sMatrix4 matrix = toClipSpace;
-    for (float (&row)[4] : matrix.m) {
-        row[0] += row[3] * shiftX;
-        row[1] += row[3] * shiftY;
+    sMatrix4 matrix = ShiftPixels(toClipSpace);
+    for (float (&row)[4] : matrix.m)
         row[2] = row[2] * 2.0f - row[3];
-    }
     return matrix;
 }
 

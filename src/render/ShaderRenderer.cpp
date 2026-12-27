@@ -2,6 +2,7 @@
 #include "ShaderRenderer.h"
 #include "ActiveLights.h"
 #include "Camera.h"      // g_screenSize
+#include "CmdLine.h"
 #include "DebugHandling.h"
 #include "FloatToInt.h"
 #include "Overlay.h"
@@ -78,6 +79,8 @@ void cShaderRenderer::SavePicture(const char *name)
 
 void cShaderRenderer::ResetStates()
 {
+    // A pixel of DirectX 8 has its middle in its corner. The bit less than a half keeps the edges on the same side of the pixels' middles.
+    m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
     m_state.colourWrite = 1;
     SetCulling(1);
     SetZBufferBias(0);
@@ -249,6 +252,18 @@ void cShaderRenderer::BindTexture(unsigned int unit, int texture, int addressing
     const int right = (addressing & 5) == 1 ? 1 : (addressing & 5) == 4 ? 2 : 0;
     const int down = (addressing & 10) == 2 ? 1 : (addressing & 10) == 8 ? 2 : 0;
     UseTexture(unit, shown, right, down);
+}
+
+sMatrix4 cShaderRenderer::ShiftPixels(const sMatrix4 &toClipSpace) const
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
+    const float shiftX = m_pixelShift * 2.0f / (float)area.w, shiftY = m_pixelShift * -2.0f / (float)area.h;
+    sMatrix4 matrix = toClipSpace;
+    for (float (&row)[4] : matrix.m) {
+        row[0] += row[3] * shiftX;
+        row[1] += row[3] * shiftY;
+    }
+    return matrix;
 }
 
 // From the pixels of the game's picture to clip space.
