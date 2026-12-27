@@ -375,7 +375,12 @@ Decided beforehand:
     here have more; one with fewer is not chosen
   - Compared with OpenGL on Arch Linux: 130 pictures of 10 races, a battle and split screen among them. In a picture with 307 200 pixels 30 differ by more than 2 of 255 on
     average, 200 at most, scattered along edges. No message of the layer (Radeon; Raspberry Pi 4 with one race)
-- [ ] Pipelines made while loading and kept in a file: now each is made when it is first needed, which can hold up a picture
+- [x] Pipelines made in advance: each was made when it was first needed, which held up a picture by up to 75 ms on a Raspberry Pi 4 and 13 ms on the Arch Linux PC
+  - `src/render/VulkanLooks.h` lists the 48 that the levels, battles, bonus rounds, split screen and menus use. A thread makes them from the start of the game on. In the
+    races measured none was made while drawing any more
+  - No file of our own: the drivers keep what they made themselves. The thread takes 0.8 s at the first start and 5 ms from then on (Raspberry Pi 4), 154 and 7 ms (Intel UHD),
+    57 and 4 ms (GeForce MX130), 0.1 s and 1 ms (Radeon)
+  - `/checkvulkan` prints one that is not in the list, `tools/vulkanlooks.py` adds it. To be done again after shadows and movies
 - [ ] Shadows with the stencil buffer
 - [ ] Movies
 - [ ] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4

@@ -1,8 +1,12 @@
 // VulkanPipelines.cpp -- shaders and settings for Vulkan (VulkanPipelines.h). Port only.
 #include "VulkanPipelines.h"
+#include "CmdLine.h"
+#include "PlatformThread.h"
+#include "VulkanLooks.h"
 #include "shaders/VulkanShaders.h"
 #include <initializer_list>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 static_assert(sizeof(sModelBlock) == 256 && sizeof(sShaderLight) == 96, "as in the shaders");
@@ -10,7 +14,7 @@ static_assert(sizeof(sModelBlock) == 256 && sizeof(sShaderLight) == 96, "as in t
 cVulkanPipelines::cVulkanPipelines(cVulkanDevice &device)
     : m_layout(VK_NULL_HANDLE), m_textureSet(VK_NULL_HANDLE), m_valuesSet(VK_NULL_HANDLE), m_device(device), m_pass(VK_NULL_HANDLE),
       m_flatVertex(VK_NULL_HANDLE), m_flatFragment(VK_NULL_HANDLE), m_modelVertex(), m_modelFragment(),
-      m_terrainVertex(VK_NULL_HANDLE), m_terrainFragment(VK_NULL_HANDLE)
+      m_terrainVertex(VK_NULL_HANDLE), m_terrainFragment(VK_NULL_HANDLE), m_known(NUM_KNOWN_LOOKS), m_stop(0), m_thread(0)
 {
 }
 
@@ -53,7 +57,11 @@ int cVulkanPipelines::Start(VkRenderPass pass)
     layout.pSetLayouts = sets;
     layout.pushConstantRangeCount = 2;
     layout.pPushConstantRanges = pushed;
-    return m_device.Check(vk.CreatePipelineLayout(device, &layout, 0, &m_layout), "vkCreatePipelineLayout") && !m_device.IsLost();
+    if (!m_device.Check(vk.CreatePipelineLayout(device, &layout, 0, &m_layout), "vkCreatePipelineLayout") || m_device.IsLost())
+        return 0;
+    m_stop = 0;
+    m_thread = PlatformStartThread(MakeKnown, this, "Pipelines", PRIORITY_NORMAL);      // without it each is made when it is needed
+    return 1;
 }
 
 void cVulkanPipelines::Stop()
@@ -61,6 +69,11 @@ void cVulkanPipelines::Stop()
     const VkDevice device = m_device.m_device;
     if (device == VK_NULL_HANDLE)
         return;
+    m_stop = 1;
+    PlatformJoinThread(m_thread);
+    m_thread = 0;
+    for (std::atomic<VkPipeline> &known : m_known)
+        vk.DestroyPipeline(device, known.exchange(VK_NULL_HANDLE), 0);
     for (const sPipeline &made : m_pipelines)
         vk.DestroyPipeline(device, made.pipeline, 0);
     m_pipelines.clear();
@@ -87,6 +100,15 @@ VkShaderModule cVulkanPipelines::MakeShader(const uint32_t *code, size_t size)
     return shader;
 }
 
+void cVulkanPipelines::MakeKnown(void *pipelines)
+{
+    cVulkanPipelines &self = *(cVulkanPipelines *)pipelines;
+    for (size_t i = 0; i < NUM_KNOWN_LOOKS && !self.m_stop; i++) {
+        VkResult result;
+        self.m_known[i] = self.Make(sKnownLooks[i], result);        // failed: it is tried again when it is needed, and reported then
+    }
+}
+
 VkPipeline cVulkanPipelines::Get(const sVulkanLook &wanted)
 {
     sVulkanLook look = wanted;              // without what makes no difference, so that there are fewer
@@ -105,13 +127,32 @@ VkPipeline cVulkanPipelines::Get(const sVulkanLook &wanted)
     for (const sPipeline &made : m_pipelines)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
-    const sPipeline made = { look, Make(look) };
+    int known = 0;
+    for (size_t i = 0; i < NUM_KNOWN_LOOKS; i++)
+        if (memcmp(&sKnownLooks[i], &look, sizeof(look)) == 0) {
+            const VkPipeline ready = m_known[i];
+            if (ready != VK_NULL_HANDLE)
+                return ready;
+            known = 1;
+        }
+    if (!known && CmdLine_HasArg("/checkvulkan")) {     // for tools/vulkanlooks.py
+        int values[sizeof(look) / sizeof(int)];
+        memcpy(values, &look, sizeof(look));
+        fprintf(stderr, "Vulkan look:");
+        for (const int value : values)
+            fprintf(stderr, " %d", value);
+        fprintf(stderr, "\n");
+    }
+    VkResult result;
+    const sPipeline made = { look, Make(look, result) };
+    m_device.Check(result, "vkCreateGraphicsPipelines");
     if (made.pipeline != VK_NULL_HANDLE)
         m_pipelines.push_back(made);
     return made.pipeline;
 }
 
-VkPipeline cVulkanPipelines::Make(const sVulkanLook &look)
+// Also called by the thread: only reads what Start has made.
+VkPipeline cVulkanPipelines::Make(const sVulkanLook &look, VkResult &result) const
 {
     const sDrawState &state = look.state;
     const bool model = look.shader != VULKAN_FLAT, terrain = look.shader == VULKAN_TERRAIN;
@@ -223,6 +264,6 @@ VkPipeline cVulkanPipelines::Make(const sVulkanLook &look)
     info.layout = m_layout;
     info.renderPass = m_pass;
     VkPipeline pipeline = VK_NULL_HANDLE;
-    m_device.Check(vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline), "vkCreateGraphicsPipelines");
-    return pipeline;
+    result = vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline);
+    return result == VK_SUCCESS ? pipeline : VK_NULL_HANDLE;
 }
