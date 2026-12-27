@@ -330,7 +330,8 @@ Decided beforehand:
   program also starts where there is none.
 - The headers of Khronos go to `third_party/khronos`. The shaders stand in the repository as text and as SPIR-V, so that building needs no Vulkan SDK; a script makes one from
   the other, and a check says whether they still belong together.
-- What both renderers calculate in the same way (materials, lights, passes, what stands for what) moves to `cBasicRenderer` and is not written twice.
+- What both renderers calculate in the same way (states, materials, lights, passes, what stands for what) is in `cShaderRenderer`, between `cNoRenderer` and the two, and not
+  written twice. `cBasicRenderer` stays free of it: a Wii has no shaders.
 - OpenGL stays the default where there is no DirectX 8 until Vulkan has proved to be better.
 
 - [x] Loading the library, choosing a graphics card, a window with an empty picture in the background colour that can change its size; `/checkvulkan` with the validation layers
@@ -338,7 +339,12 @@ Decided beforehand:
   - Seen: Intel UHD and GeForce MX130 (Windows), RX 9060 XT and Mesa's Vulkan on the processor (Arch), V3D (Raspberry Pi 4): no message of the layer, also while the size of the
     window changes, and the race runs as with "none". The driver of the Raspberry Pi has no pictures for SDL's invisible screen, it needs a window (weston without a screen is enough)
   - The Vulkan SDK has the layer only for 64-bit programs; the 32-bit program ran without it
-- [ ] What both renderers share moves out of `OpenGLRenderer.cpp`. The pictures with OpenGL stay the same to the byte
+- [x] What both renderers share moves out of `OpenGLRenderer.cpp`. The pictures with OpenGL stay the same to the byte
+  - `include/ShaderRenderer.h`. What something is drawn with (depth, blending, culling, stencil) is one structure now, `sDrawState`: OpenGL sets it before each drawing, Vulkan
+    can choose its pipeline by it. A renderer only adds clearing, reading, textures and drawing
+  - Compared on Arch Linux with the program before: 209 of 210 pictures of races, battle and split screen are the same (the other one is from before the
+    start and differs between two runs of the old program as well), and all of 60 with `/overdraw`, `/halfpixel`, `/opengles`, `/mirror` and split screen, 36 of the menus and 45
+    of a bonus round. The last two run by the clock, so both programs got an artificial one. Same speed on the Raspberry Pi 4 (16 ms at 1280 x 720)
 - [ ] The game's own picture and the copy to the window, `/pictures`, `/shown` and photos
 - [ ] Memory: buffers and textures in few large blocks, sending through a buffer of its own, waiting for nothing that is still in use
 - [ ] Overlays, texts, particles and polygons: the menus look as with OpenGL

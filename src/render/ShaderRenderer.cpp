@@ -1,0 +1,885 @@
+// ShaderRenderer.cpp -- what the renderers with shaders have in common (ShaderRenderer.h). Port only.
+#include "ShaderRenderer.h"
+#include "ActiveLights.h"
+#include "Camera.h"      // g_screenSize
+#include "DebugHandling.h"
+#include "FloatToInt.h"
+#include "Overlay.h"
+#include "Particles.h"
+#include "RenderGroup.h"
+#include "RenderQuad.h"
+#include "Screenshot.h"
+#include "Terrain2.h"
+#include "TextureImage.h"
+#include "TGAReader.h"
+#include "Textures.h"    // cMaterial
+#include "Times.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+const unsigned int cShaderRenderer::s_layerUnits[4] = { 0, 1, 3, 4 };
+
+cShaderRenderer::cShaderRenderer()
+    : m_state(), m_leastAlpha(0.0f), m_model(), m_shaderLights(), m_numShining(0), m_lightsNumber(0), m_pixelShift(0.0f), m_background(0, 0, 0, 255),
+      m_particles(), m_numParticleVertices(0), m_stencilOps(), m_overdrawMap(0), m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0),
+      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f)
+{
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        m_textures[i].m_owner = this;
+        m_textures[i].m_number = i;
+    }
+}
+
+void cShaderRenderer::Shutdown()
+{
+    m_terrainRevision = 0;
+    m_lightsValid = 0;
+    cNoRenderer::Shutdown();
+}
+
+// `what`: 1 colour, 2 depth, 4 stencil; 8 = black instead of the background's colour, the original draws a rectangle for it.
+int cShaderRenderer::EraseBackSurface(unsigned int what)
+{
+    if ((what & 7) && !(what & 8))
+        SetCurrentViewport(0);              // the whole picture, made by Initialise; as the original
+    const unsigned int parts = (what & 7) | (what & 8 ? 1 : 0);
+    const float part = what & 8 ? 0.0f : 1.0f / 255.0f;
+    const float colour[4] = { (float)m_background.r * part, (float)m_background.g * part, (float)m_background.b * part, 1.0f };
+    if (parts)
+        ClearPicture(parts, colour);
+    if (what & 2)
+        SetZBuffer(1);
+    return 1;
+}
+
+void cShaderRenderer::SavePicture(const char *name)
+{
+    const int width = g_screenSize->w, height = g_screenSize->h;
+    const size_t size = (size_t)width * (size_t)height * 4;
+    unsigned char *const pixels = (unsigned char *)malloc(size);
+    if (pixels == 0)
+        return;
+    int pitch = 0;
+    const unsigned char *const top = ReadPicture(pixels, pitch);
+    for (size_t i = 0; top && i < size; i += 4) {       // to blue, green, red
+        const unsigned char red = pixels[i];
+        pixels[i] = pixels[i + 2];
+        pixels[i + 2] = red;
+    }
+    if (top && name)
+        SaveBitmap(name, top, pitch, width, height);
+    else if (top)
+        SavePhoto(top, pitch, width, height);
+    free(pixels);
+}
+
+// ---- states
+
+void cShaderRenderer::ResetStates()
+{
+    m_state.colourWrite = 1;
+    SetCulling(1);
+    SetZBufferBias(0);
+    m_lighting = 1;
+    SetStencilBuffer(0);
+    SetStencilTestOp(STENCIL_TEST_ALWAYS);
+    SetStencilWrites(0);
+    m_pipeline = RENDER_PIPELINE_0;
+    SetZBuffer(1);
+    SetTransparency(0);
+}
+
+void cShaderRenderer::SetZBuffer(int enable)
+{
+    m_state.depthTest = m_state.depthWrite = enable == 1;
+    if (enable == 1)
+        m_state.depthAlways = 0;
+}
+
+void cShaderRenderer::SetZBufferWriteOnly()
+{
+    m_state.depthWrite = m_state.depthAlways = 1;
+}
+
+// In a mirrored picture the front faces turn the other way.
+void cShaderRenderer::SetCulling(int enable)
+{
+    m_state.cullFront = m_mirrored != 0;
+    m_state.cull = enable != 0;
+}
+
+// Draws nearer to the camera than it is, for things that lie on others.
+void cShaderRenderer::SetZBufferBias(unsigned int bias)
+{
+    m_state.depthBias = bias > 16 ? 16 : (int)bias;
+}
+
+void cShaderRenderer::SetBlend(eBlendFactor source, eBlendFactor there)
+{
+    m_state.blendSource = source;
+    m_state.blendThere = there;
+}
+
+// 0 = solid, but pixels that are more than half transparent are left out. The other modes as in cPS2Renderer::SetTransparency.
+void cShaderRenderer::SetTransparency(int mode)
+{
+    if (m_transparencyOverride != -1)
+        mode = m_transparencyOverride;
+    m_leastAlpha = mode == 0 ? 127.5f / 255.0f : 0.0f;
+    m_state.depthWrite = mode == 0;
+    m_state.blend = mode != 0;
+    switch (mode) {
+    case 1:
+    case 7:
+        SetBlend(BLEND_SOURCE_ALPHA, BLEND_NOT_SOURCE_ALPHA);
+        break;
+    case 2:
+        SetBlend(BLEND_ONE, BLEND_NOT_SOURCE_COLOUR);
+        break;
+    case 3:
+        SetBlend(BLEND_SOURCE_ALPHA, BLEND_ONE);
+        break;
+    case 4:
+        SetBlend(BLEND_ONE, BLEND_ONE);
+        break;
+    case 5:
+        SetBlend(BLEND_ZERO, BLEND_NOT_SOURCE_ALPHA);
+        break;
+    case 6:
+        SetBlend(BLEND_ZERO, BLEND_NOT_SOURCE_COLOUR);
+        break;
+    }
+}
+
+// So far only the parts for overlays, polygons and particles.
+void cShaderRenderer::SetRenderPipeline(eRenderPipeline pipeline)
+{
+    if (pipeline == RENDER_PIPELINE_END_CURRENT) {
+        if (m_pipeline > RENDER_PIPELINE_BEGIN_OVERLAYS || m_pipeline % 2 == 0)
+            return;
+        pipeline = (eRenderPipeline)(m_pipeline + 1);
+    }
+    switch (pipeline) {
+    case RENDER_PIPELINE_3:                 // the shadows' volumes, then RenderShadow
+        BindTexture(0, -1, 0);
+        m_state.colourWrite = 0;
+        m_state.depthWrite = 0;
+        SetCulling(0);
+        m_leastAlpha = 0.0f;
+        if (!m_overdrawMap) {
+            SetStencilBuffer(1);
+            SetStencilTestOp(STENCIL_TEST_ALWAYS);
+            // Counts how many volumes begin in front of what is there and do not end in front of it.
+            for (int back = 0; back < 2; back++) {
+                m_state.stencilOps[back][0] = m_state.stencilOps[back][1] = STENCIL_WRITE_KEEP;
+                m_state.stencilOps[back][2] = back == (m_mirrored != 0) ? STENCIL_WRITE_INCR : STENCIL_WRITE_DECR;
+            }
+        }
+        break;
+    case RENDER_PIPELINE_4:
+        m_state.colourWrite = 1;
+        SetCulling(1);
+        if (!m_overdrawMap) {
+            SetStencilBuffer(0);
+            SetStencilTestOp(STENCIL_TEST_ALWAYS);
+            SetStencilWrites(0);
+        }
+        break;
+    case RENDER_PIPELINE_11:                // shows the overdraw map: only where the count is 0, then 1 (12) and so on
+        m_overdrawMap = 1;
+        m_state.stencilValue = 0;
+        SetStencilBuffer(1);
+        SetStencilTestOp(STENCIL_TEST_EQUAL);
+        SetStencilWrites(0);
+        m_state.cullFront = 0;
+        break;
+    case RENDER_PIPELINE_12:
+        m_state.stencilValue++;
+        CopyStencilOps();
+        break;
+    case RENDER_PIPELINE_13:
+        SetCulling(1);
+        SetStencilTestOp(STENCIL_TEST_ALWAYS);
+        break;
+    case RENDER_PIPELINE_BEGIN_PARTICLES:
+    case RENDER_PIPELINE_BEGIN_POLYGONS:
+        SetCulling(0);
+        m_lighting = 0;
+        SetNoWorldMatrix();
+        CalculateMatrices();
+        break;
+    case RENDER_PIPELINE_END_PARTICLES:
+        DrawParticles();
+        SetCulling(1);
+        m_lighting = 1;
+        break;
+    case RENDER_PIPELINE_END_POLYGONS:
+        SetCulling(1);
+        m_lighting = 1;
+        break;
+    case RENDER_PIPELINE_BEGIN_OVERLAYS:
+        SetZBuffer(0);
+        m_state.cullFront = 0;           // an overlay is not mirrored
+        break;
+    case RENDER_PIPELINE_END_OVERLAYS:
+        SetCulling(1);
+        SetZBuffer(1);
+        break;
+    default:
+        break;
+    }
+    m_pipeline = pipeline;
+}
+
+// The texture that is shown for `texture`: an animated one has others in its place. 0 = none, so a white one.
+const cCardTexture *cShaderRenderer::GetShownTexture(int texture, int sides) const
+{
+    if (texture < 0)
+        return 0;
+    const cCardTexture &shown = m_textures[m_redirection[texture]];
+    return shown.m_sides == sides && shown.m_made ? &shown : 0;
+}
+
+// `addressing` is cTextureBlend's m_b7: the texture repeats to the right (1) and down (2), or mirrored (4, 8); otherwise its edge goes on.
+void cShaderRenderer::BindTexture(unsigned int unit, int texture, int addressing)
+{
+    const int sides = unit == 2 ? 6 : 1;        // the shaders have cubes only there
+    const cCardTexture *const shown = GetShownTexture(texture, sides);
+    const int right = (addressing & 5) == 1 ? 1 : (addressing & 5) == 4 ? 2 : 0;
+    const int down = (addressing & 10) == 2 ? 1 : (addressing & 10) == 8 ? 2 : 0;
+    UseTexture(unit, shown, right, down);
+}
+
+// From the pixels of the game's picture to clip space.
+sMatrix4 cShaderRenderer::FromPixels() const
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
+    const float width = (float)area.w, height = (float)area.h;
+    return { { { 2.0f / width, 0.0f, 0.0f, 0.0f }, { 0.0f, -2.0f / height, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f },
+               { -1.0f - (float)area.x * 2.0f / width, 1.0f + (float)area.y * 2.0f / height, 0.0f, 1.0f } } };
+}
+
+// ---- particles
+
+void cShaderRenderer::SetupParticleRendering(int texture, eTransparencyType mode, float, float)
+{
+    DrawParticles();
+    SetTransparency(mode);
+    BindTexture(0, texture, 0);
+}
+
+void cShaderRenderer::RenderParticle(cParticle &particle)
+{
+    sPoint corner[4];
+    float depth;
+    if (!GetParticleCorners(particle, corner, depth))
+        return;
+    if (m_numParticleVertices == (int)(sizeof(m_particles) / sizeof(m_particles[0])))
+        DrawParticles();
+    // The first and the last corner twice: so all particles are one strip.
+    static const int order[6] = { 0, 0, 1, 2, 3, 3 };
+    const cTextureUV *const uv = particle.m_tex.m_uv;
+    for (int i : order)
+        m_particles[m_numParticleVertices++] = { corner[i].x, corner[i].y, depth, 1.0f, particle.m_tint,
+                                                 cTextureUV(uv[i & 1].u, uv[i >> 1].v) };
+}
+
+void cShaderRenderer::DrawParticles()
+{
+    if (m_numParticleVertices > 0)
+        DrawFlat(m_particles, m_numParticleVertices, FromPixels());
+    m_numParticleVertices = 0;
+}
+
+// ---- shadows
+
+void cShaderRenderer::SetStencilBuffer(int enable)
+{
+    m_state.stencil = enable == 1;
+}
+
+// The same for both sides of the triangles, until RENDER_PIPELINE_3 or this again.
+void cShaderRenderer::CopyStencilOps()
+{
+    for (int (&ops)[3] : m_state.stencilOps)
+        memcpy(ops, m_stencilOps, sizeof(ops));
+}
+
+void cShaderRenderer::SetStencilWrites(int)
+{
+    for (int &op : m_stencilOps)
+        op = STENCIL_WRITE_KEEP;
+    CopyStencilOps();
+}
+
+void cShaderRenderer::SetStencilTestOp(eStencilTestOp op)
+{
+    m_state.stencilTest = op;
+    CopyStencilOps();
+}
+
+// `when`: 0 the stencil test fails, 1 the depth test fails, 2 both pass.
+void cShaderRenderer::SetStencilWriteOp(int when, int op, int value)
+{
+    m_stencilOps[when] = op;
+    if (op == STENCIL_WRITE_REPLACE)
+        m_state.stencilValue = value;
+    CopyStencilOps();
+}
+
+// Darkens what lies in at least one of the volumes.
+void cShaderRenderer::RenderShadow()
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
+    const float left = (float)area.x, top = (float)area.y, right = left + (float)area.w, bottom = top + (float)area.h;
+    const cBGRA colour(255, 255, 255, 48);
+    const cTextureUV uv(0.0f, 0.0f);
+    const sFlatVertex vertices[4] = { { left, top, 0.0f, 1.0f, colour, uv }, { right, top, 0.0f, 1.0f, colour, uv },
+                                      { left, bottom, 0.0f, 1.0f, colour, uv }, { right, bottom, 0.0f, 1.0f, colour, uv } };
+    m_state.colourWrite = 1;
+    SetZBuffer(0);
+    if (!m_overdrawMap) {
+        m_state.stencilValue = 1;
+        SetStencilWrites(0);
+        SetStencilTestOp(STENCIL_TEST_LESSEQUAL);
+    }
+    m_state.blend = 1;
+    SetBlend(BLEND_ZERO, BLEND_NOT_SOURCE_ALPHA);
+    DrawFlat(vertices, 4, FromPixels());
+    SetZBuffer(1);
+}
+
+// ---- overlays and polygons
+
+void cShaderRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends)
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
+    sPoint corner[4];
+    cTextureUV uv[4];
+    if (GetOverlayCorners(props, sPoint((float)area.x, (float)area.y), sPoint((float)area.w, (float)area.h), corner, uv) == 0)
+        return;
+    SetTransparency(props.i44 == 7 && props.colour.a == 255 ? 0 : props.i44);
+    m_state.depthWrite = 0;
+    BindTexture(0, blends.m_blends[0].m_state.m_texture, blends.m_blends[0].m_state.m_b7);
+    sFlatVertex vertices[4];
+    for (int i = 0; i < 4; i++)
+        vertices[i] = { corner[i].x, corner[i].y, 1.0f, 1.0f, props.colour, uv[i] };
+    DrawFlat(vertices, 4, FromPixels());
+}
+
+// A triangle or a rectangle in the world. The game has no polygons of the other kinds: with two textures (1, 3, 5, 7) or in screen space
+// (4 to 7).
+void cShaderRenderer::RenderPolygon(cPolygon &polygon)
+{
+    sFlatVertex vertices[4];
+    int count, texture;
+    if (polygon.m_kind == 0) {
+        const sRenderTri &triangle = (const sRenderTri &)polygon;
+        count = 3;
+        texture = triangle.m_material;
+        for (int i = 0; i < 3; i++) {
+            const sTriVertex &v = triangle.v[i];
+            vertices[i] = { v.pos.x, v.pos.y, v.pos.z, 1.0f, v.colour, v.uv };
+        }
+    } else if (polygon.m_kind == 2) {
+        const sRenderQuad &quad = (const sRenderQuad &)polygon;
+        count = 4;
+        texture = quad.m_material;
+        for (int i = 0; i < 4; i++) {
+            const sQuadVertex &v = quad.v[i];
+            vertices[i] = { v.pos.x, v.pos.y, v.pos.z, 1.0f, v.colour, cTextureUV(v.u, v.v) };
+        }
+    } else {
+        return;
+    }
+    if (!(polygon.m_flags.m_bits & 0x80))
+        SetTransparency(polygon.m_mode);
+    BindTexture(0, texture, 0);
+    CalculateMatrices();
+    DrawFlat(vertices, count, m_worldViewProjection);
+}
+
+// ---- models
+
+void cShaderRenderer::SetProjectionMatrix(float scale, float fovX, float fovY, float nearClip, float farClip, int perspective)
+{
+    cNoRenderer::SetProjectionMatrix(scale, fovX, fovY, nearClip, farClip, perspective);
+    SetCulling(1);          // the picture may be mirrored now
+}
+
+void cShaderRenderer::SetViewMatrix(const Matrix *rotation, const Vector *position)
+{
+    cNoRenderer::SetViewMatrix(rotation, position);
+    m_lightsValid = 0;
+}
+
+// A light also shines right after it was switched on, until the next SetupLights chooses.
+void cShaderRenderer::SwitchShining(int light, int on)
+{
+    if (light < 0)
+        return;
+    if (on)
+        m_shining |= 1u << light;
+    else
+        m_shining &= ~(1u << light);
+    m_lightsValid = 0;
+}
+
+int cShaderRenderer::CreateLight()
+{
+    const int light = cNoRenderer::CreateLight();
+    SwitchShining(light, 1);
+    return light;
+}
+
+void cShaderRenderer::DeleteLight(int light)
+{
+    cNoRenderer::DeleteLight(light);
+    SwitchShining(light, 0);
+}
+
+void cShaderRenderer::SetLight(int light, const sLightSettings &settings)
+{
+    cNoRenderer::SetLight(light, settings);
+    m_lightsValid = 0;
+}
+
+void cShaderRenderer::SwitchLight(int light, int on)
+{
+    cNoRenderer::SwitchLight(light, on);
+    SwitchShining(light, on);
+}
+
+void cShaderRenderer::SetupLights(const Vector *position, float radius, int solidShadow, cActiveLights &active)
+{
+    cNoRenderer::SetupLights(position, radius, solidShadow, active);
+    if (m_shining != active.mask) {
+        m_shining = active.mask;
+        m_lightsValid = 0;
+    }
+}
+
+static sVector4 ToVector4(const sColour &colour, float w)
+{
+    return { colour.r, colour.g, colour.b, w };
+}
+
+// The lights as the shader wants them, in the space of the camera.
+void cShaderRenderer::MakeLights()
+{
+    if (m_lightsValid)
+        return;
+    const float (&v)[4][4] = m_view.m;
+    m_numShining = 0;
+    for (int i = 0; i < MAX_LIGHTS && m_numShining < 8; i++) {
+        if (!(m_shining >> i & 1))
+            continue;
+        const sLightSettings &from = m_lights[i].settings;
+        sShaderLight &light = m_shaderLights[m_numShining++];
+        const Vector &p = from.position;
+        Vector d = from.direction;
+        light.ambient = ToVector4(from.ambient, 0.0f);
+        light.diffuse = ToVector4(from.diffuse, from.attenuation);
+        light.specular = ToVector4(from.specular, 0.0f);
+        light.position = { 0.0f, 0.0f, 0.0f, 0.0f };
+        light.direction = { 0.0f, 0.0f, 0.0f, from.range };
+        light.cone = { 0.0f, 0.0f, 0.0f, 0.0f };
+        if (from.type != LIGHT_DIRECTIONAL)
+            light.position = { p.x * v[0][0] + p.y * v[1][0] + p.z * v[2][0] + v[3][0], p.x * v[0][1] + p.y * v[1][1] + p.z * v[2][1] + v[3][1],
+                               p.x * v[0][2] + p.y * v[1][2] + p.z * v[2][2] + v[3][2], from.type == LIGHT_SPOT ? 2.0f : 1.0f };
+        if (from.type != LIGHT_POINT) {
+            d.Normalise();
+            light.direction = { d.x * v[0][0] + d.y * v[1][0] + d.z * v[2][0], d.x * v[0][1] + d.y * v[1][1] + d.z * v[2][1],
+                                d.x * v[0][2] + d.y * v[1][2] + d.z * v[2][2], from.range };
+        }
+        if (from.type == LIGHT_SPOT)
+            light.cone = { cosf(from.cone.theta * 0.5f), cosf(from.cone.phi * 0.5f), from.cone.falloff, 0.0f };
+    }
+    m_lightsNumber++;
+    m_lightsValid = 1;
+}
+
+void cShaderRenderer::SetMaterialColourOverride(cRGBA colour)
+{
+    const float part = 1.0f / 255.0f;
+    m_colourOverrideOn = 1;
+    m_colourOverride = sColour((float)colour.r * part, (float)colour.g * part, (float)colour.b * part, (float)colour.a * part);
+}
+
+void cShaderRenderer::FinaliseRenderGroup(cRenderGroup &group)
+{
+    if (group.fc->GetFlags() & 4)
+        group.m_flags.m_flag9 = 1;
+    CreateRenderSetup(group);
+}
+
+// As in the DirectX renderer: only a cube texture can show where the normals point.
+void cShaderRenderer::SetTextureCoordModifier(cTextureBlend *blend, eTextureModifier modifier)
+{
+    const int texture = blend->m_state.m_texture;
+    if (texture < 0 || m_textures[texture].m_sides != 6)
+        modifier = TEXTURE_MODIFIER_NONE;
+    cNoRenderer::SetTextureCoordModifier(blend, modifier);
+}
+
+// `vertexGlow`: the colours of the vertices are light of their own. `vertexDiffuse`: they are the colour of the material.
+void cShaderRenderer::ApplyMaterial(cMaterial &material, int vertexGlow, int vertexDiffuse)
+{
+    const cMatPropBlock &props = material.props;
+    sColour ambient = props.m_colour0, diffuse = props.m_colour10, glow = props.m_lightColour;
+    float alpha = 1.0f - material.GetTransparency(), power = props.m_unknown40;
+    if (m_colourOverrideOn) {
+        ambient = diffuse = glow = m_colourOverride;
+        alpha = m_colourOverride.a;
+        power = 0.0f;
+        vertexGlow = 0;
+    }
+    if (vertexGlow)
+        glow = sColour(0.0f, 0.0f, 0.0f, 0.0f);
+    glow.r += ambient.r * m_ambientLight.r;
+    glow.g += ambient.g * m_ambientLight.g;
+    glow.b += ambient.b * m_ambientLight.b;
+    m_model.material = { ToVector4(glow, vertexGlow ? 1.0f : 0.0f), ToVector4(ambient, vertexDiffuse ? 1.0f : 0.0f), ToVector4(diffuse, alpha),
+                         ToVector4(props.m_colour20, power) };
+    SetTransparency(props.m_blendMode);
+    m_model.materialAlpha = alpha;
+}
+
+// Is the triangle seen from behind? `matrix` takes its corners to clip space.
+static int IsFromBehind(const sMatrix4 &matrix, const Vector *const (&corners)[3])
+{
+    float x[3], y[3], w[3];
+    for (int i = 0; i < 3; i++) {
+        const Vector &v = *corners[i];
+        const float (&m)[4][4] = matrix.m;
+        x[i] = v.x * m[0][0] + v.y * m[1][0] + v.z * m[2][0] + m[3][0];
+        y[i] = v.x * m[0][1] + v.y * m[1][1] + v.z * m[2][1] + m[3][1];
+        w[i] = v.x * m[0][3] + v.y * m[1][3] + v.z * m[2][3] + m[3][3];
+    }
+    return x[0] * (y[1] * w[2] - y[2] * w[1]) + x[1] * (y[2] * w[0] - y[0] * w[2]) + x[2] * (y[0] * w[1] - y[1] * w[0]) >= 0.0f;
+}
+
+// The edges of the triangles; not every graphics card has another way to draw them. Lines have no front, so the triangles that are seen from behind are
+// left out here.
+void cShaderRenderer::DrawModelLines(cRenderGroup &group)
+{
+    const cPrimitiveBuffer &primitives = *group.GetPrimitiveBuffer();
+    const ePrimitiveType type = primitives.GetType();
+    const unsigned short *indices = primitives.GetIndices();
+    const int triangles = group.GetNumPrimitives(), both = group.GetFlags().m_flag5;
+    cVertexBuffer &vertices = *group.GetVertexBuffer();
+    sModelDraw draw;
+    draw.shader = m_leastAlpha > 0.0f ? MODEL_HOLES : 0;
+    draw.coordinates = draw.secondFrom = draw.secondIsCube = 0;
+    draw.combine = COMBINE_PLAIN;
+    if (type > 2) {
+        DrawModel(group, draw, 0, 0);
+        return;
+    }
+    const size_t bytes = (size_t)triangles * 6 * sizeof(unsigned short);
+    unsigned short *lines = (unsigned short *)malloc(bytes);
+    if (lines == 0)
+        return;
+    int count = 0;
+    for (int i = 0; i < triangles; i++) {
+        const unsigned short a = indices[type == 0 ? i * 3 : type == 1 ? i : 0];
+        const unsigned short b = indices[type == 0 ? i * 3 + 1 : i + 1], c = indices[type == 0 ? i * 3 + 2 : i + 2];
+        if (a == b || b == c || c == a)         // only there to join two parts of a strip
+            continue;
+        const Vector *const corners[3] = { vertices.GetVector(a), vertices.GetVector(b), vertices.GetVector(c) };
+        const int turned = (type == 1 && i % 2 == 1) != (m_mirrored != 0);      // every other triangle of a strip, all in a mirrored picture
+        if (!both && IsFromBehind(m_worldViewProjection, corners) != turned)
+            continue;
+        const unsigned short edges[6] = { a, b, b, c, c, a };
+        for (unsigned short edge : edges)
+            lines[count++] = edge;
+    }
+    DrawModel(group, draw, lines, count);
+    free(lines);
+}
+
+void cShaderRenderer::MakeMatrices()
+{
+    CalculateMatrices();
+    const float (&m)[4][4] = m_worldView.m;
+    m_model.transform = ToCard(m_worldViewProjection);
+    if (memcmp(&m_model.toCamera, &m_worldView, sizeof(m_worldView)) == 0)
+        return;
+    m_model.toCamera = m_worldView;
+    // How normals turn: the cofactors of the matrix by its determinant.
+    float (&turn)[3][3] = m_model.turnNormal, size = 0.0f;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            const int i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
+            turn[i][j] = m[i1][j1] * m[i2][j2] - m[i1][j2] * m[i2][j1];
+        }
+    for (int j = 0; j < 3; j++)
+        size += m[0][j] * turn[0][j];
+    if (size != 0.0f)
+        for (float (&row)[3] : turn)
+            for (float &value : row)
+                value /= size;
+}
+
+// Can a pixel of the model be more transparent than m_leastAlpha?
+int cShaderRenderer::HasHoles(cRenderGroup &group, const sTexturePass &pass) const
+{
+    if (m_leastAlpha <= 0.0f || pass.blend != TEXTURE_BLEND_MATERIAL || pass.combine == COMBINE_REFLECTION)
+        return 0;
+    const cTextureBlend *const plain = pass.plain >= 0 ? group.m_textureBlends.GetBlend(pass.plain) : 0;
+    const cCardTexture *const texture = GetShownTexture(plain ? plain->m_state.m_texture : -1, 1);
+    if (pass.combine == COMBINE_SECOND || (texture && !texture->m_solid))
+        return 1;
+    if (pass.combine != COMBINE_PLAIN)
+        return 0;
+    const int hasColours = (group.GetVertexBuffer()->GetFlags() & 0x14) != 0;
+    if (m_model.numLights < 0 || m_model.material.ambient.w != 0.0f)
+        return hasColours;          // the vertices say how transparent it is
+    return m_model.material.diffuse.w < 0.51f;
+}
+
+// Sets up the textures and draws the model once.
+void cShaderRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
+{
+    const cTextureBlend *const plain = pass.plain >= 0 ? group.m_textureBlends.GetBlend(pass.plain) : 0;
+    const cTextureBlend *const second = pass.second >= 0 ? group.m_textureBlends.GetBlend(pass.second) : 0;
+    sModelDraw draw;
+    draw.shader = (second || pass.combine >= COMBINE_SECOND ? MODEL_SECOND : 0) | (HasHoles(group, pass) ? MODEL_HOLES : 0);
+    draw.coordinates = plain ? plain->m_state.m_b6 & 0xf : 0;
+    draw.combine = pass.combine;
+    draw.secondFrom = draw.secondIsCube = 0;
+    BindTexture(0, plain ? plain->m_state.m_texture : -1, plain ? plain->m_state.m_b7 : 0);
+    if (second) {
+        const int texture = second->m_state.m_texture;
+        draw.secondIsCube = texture >= 0 && m_textures[texture].m_sides == 6;
+        draw.secondFrom = second->m_state.m_b6 >> 4 == 1 ? 1 : 2;
+        GetTextureTransform(pass.second, draw.secondIsCube, draw.secondTransform);
+        BindTexture(draw.secondIsCube ? 2 : 1, texture, second->m_state.m_b7);
+    }
+    if (pass.blend != TEXTURE_BLEND_MATERIAL) {
+        m_state.blend = 1;
+        if (pass.blend == TEXTURE_BLEND_ADD)
+            SetBlend(BLEND_ONE, BLEND_ONE);
+        else
+            SetBlend(BLEND_ZERO, pass.blend == TEXTURE_BLEND_DARKEN ? BLEND_NOT_SOURCE_COLOUR : BLEND_SOURCE_COLOUR);
+    }
+    DrawModel(group, draw, 0, 0);
+}
+
+// The states change in the order of the DirectX renderer: a solid material writes the depth even if the group's flag 4 is set.
+void cShaderRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
+{
+    const sRenderGroupFlags flags = group.GetFlags();
+    cMaterial &material = *GetMaterial((short)group.f4);
+    if (flags.m_flag5)
+        SetCulling(0);
+    if (flags.m_noZTest)
+        m_state.depthAlways = 1;
+    if (flags.m_flag4)
+        m_state.depthWrite = 0;
+    if (flags.m_flag0)
+        SetZBufferBias(2);
+
+    sTexturePass passes[2];
+    const int count = GetTexturePasses(group.GetMapTypes(), passes);
+    const int hasColours = (group.GetVertexBuffer()->GetFlags() & 0x14) != 0;
+    ForgetTextureTransforms();
+    material.Animate(0);
+    ApplyMaterial(material, flags.m_flag9, passes[0].combine == COMBINE_REFLECTION && hasColours);
+    MakeLights();
+    m_model.numLights = m_lighting && !flags.m_flag6 ? m_numShining : -1;
+    MakeMatrices();
+
+    if (!flags.m_flag2)
+        for (int i = 0; i < count; i++)
+            DrawPass(group, passes[i]);
+    if (flags.m_flag1) {
+        const sColour &light = material.props.m_lightColour;
+        cRGBA colour;
+        colour.r = (unsigned char)FloatToInt(light.r * 255.0f);
+        colour.g = (unsigned char)FloatToInt(light.g * 255.0f);
+        colour.b = (unsigned char)FloatToInt(light.b * 255.0f);
+        colour.a = (unsigned char)FloatToInt((1.0f - material.GetTransparency()) * 255.0f);
+        SetMaterialColourOverride(colour);
+        material.Animate(0);
+        ApplyMaterial(material, 0, 0);
+        BindTexture(0, -1, 0);
+        DrawModelLines(group);
+        RemoveMaterialColourOverride();
+        RemoveTransparencyOverride();
+    }
+
+    if (flags.m_flag5)
+        SetCulling(1);
+    if (flags.m_noZTest)
+        m_state.depthAlways = 0;
+    if (flags.m_flag4)
+        m_state.depthWrite = 1;
+    if (flags.m_flag0)
+        SetZBufferBias(0);
+}
+
+// ---- terrain
+
+void cShaderRenderer::RenderTerrain(cTerrain2 *terrain)
+{
+    cActiveLights lights;
+    SetWorldMatrix(terrain->m_physics->GetRotationMat(), terrain->m_physics->GetPosition());
+    SetupLights(gCurrentCamera->GetPosition(), 1000.0f, 0, lights);
+    SetTransparency(4);
+    SetZBuffer(1);
+    m_state.blend = 0;          // all layers are added up at once
+
+    // White; the weights of the layers darken it.
+    const cRGBA &light = terrain->m_shade.f04;
+    const float part = 1.0f / 255.0f;
+    m_model.material = { { (float)light.r * part, (float)light.g * part, (float)light.b * part, 0.0f },
+                         { 1.0f, 1.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 0.0f, 0.0f } };
+    MakeLights();
+    MakeMatrices();
+    m_model.numLights = m_numShining;
+    UpdateTerrainPoints(*terrain);
+    DrawTerrain(*terrain);
+    SetTransparency(0);
+}
+
+void cShaderRenderer::UpdateTerrainPoints(const cTerrain2 &terrain)
+{
+    if (m_terrainRevision == cTerrain2::s_revision)
+        return;
+    cTimed timed("Sending the terrain");
+    const int count = CountTerrainPoints(terrain);
+    sTerrainPoint *const points = (sTerrainPoint *)malloc((size_t)count * sizeof(sTerrainPoint));
+    if (points == 0)
+        Fatal("Not enough memory for the terrain.");
+    MakeTerrainPoints(terrain, points);
+    SendTerrainPoints(points, count);
+    free(points);
+    m_terrainRevision = cTerrain2::s_revision;
+}
+
+// ---- textures
+
+void cCardTexture::UploadBitmap(cBitmap &bitmap)
+{
+    m_owner->FillTexture(*this, bitmap, 0, 1);
+}
+
+int cShaderRenderer::MakeCardTexture(cCardTexture &texture, int width, int height, int levels, int sides)
+{
+    RemoveTexture(texture.m_number);
+    texture.m_width = (short)width;
+    texture.m_height = (short)height;
+    texture.m_sides = sides;
+    texture.m_solid = 0;
+    texture.SetMipLevels(levels);
+    MakeTexture(texture);
+    texture.m_made = 1;
+    return 1;
+}
+
+int cShaderRenderer::FillTexture(cCardTexture &texture, const cBitmap &bitmap, int side, int levels)
+{
+    cTimed timed("Sending a texture");
+    unsigned char *pixels = (unsigned char *)malloc((size_t)texture.m_width * (size_t)texture.m_height * 4);
+    if (pixels == 0 || !texture.m_made) {
+        free(pixels);
+        return 0;
+    }
+    int solid = 1;
+    for (int level = 0; level < levels; level++) {
+        const int width = texture.m_width >> level, height = texture.m_height >> level;
+        ReadTextureImage(bitmap, width, height, pixels);
+        SendTexture(texture, side, level, pixels);
+        for (int i = 0; i < width * height; i++)
+            solid &= pixels[i * 4 + 3] == 255;
+    }
+    free(pixels);
+    if (!solid)
+        texture.m_solid = 0;
+    else if (levels >= texture.m_mipLevels && texture.m_sides == 1)     // else other parts of it are not known
+        texture.m_solid = 1;
+    return 1;
+}
+
+void cShaderRenderer::DeleteAllTextures()
+{
+    for (int i = 0; i < MAX_TEXTURES; i++)
+        RemoveTexture(i);
+}
+
+// An empty texture for the game to draw into, or for the letters of a font.
+int cShaderRenderer::CreateTexture(eBitmapType type, int texture, int width, int height, int mipLevels, int &hasAlpha, int noSystemCopy)
+{
+    if (!cNoRenderer::CreateTexture(type, texture, width, height, mipLevels, hasAlpha, noSystemCopy))
+        return 0;
+    int levels = 0;
+    for (int size = width < height ? width : height; size >= 4 && (mipLevels == 0 || levels < mipLevels); size >>= 1)
+        levels++;
+    return MakeCardTexture(m_textures[texture], width, height, levels, 1);
+}
+
+int cShaderRenderer::UploadSide(int texture, const cBitmap &bitmap, int side, int sides)
+{
+    m_redirection[texture] = texture;
+    cCardTexture &target = m_textures[texture];
+    if (side == 0) {
+        int width = bitmap.GetWidth(), height = bitmap.GetHeight(), levels = TextureLevels(bitmap);
+        if (levels == 0)
+            return 0;
+        if (sides == 6)
+            width = height = width > height ? width : height;
+        const int most = MostTextureSize(sides);
+        const bool halved = field_4d8 >= 8 && levels > 4;       // the lowest detail of the textures goes without the full size
+        while (levels > 1 && (width > most || height > most || (halved && width == bitmap.GetWidth()))) {
+            width >>= 1;
+            height >>= 1;
+            levels--;
+        }
+        if (width > most || height > most)
+            return 0;
+        MakeCardTexture(target, width, height, levels, sides);
+    }
+    return FillTexture(target, bitmap, side, target.m_mipLevels);
+}
+
+int cShaderRenderer::UploadTexture(int texture, cTGABitmap &bitmap, eMapType, const char *)
+{
+    return UploadSide(texture, bitmap, 0, 1);
+}
+
+int cShaderRenderer::UploadCubeTexture(int texture, cTGABitmap &bitmap, const char *, int side)
+{
+    return UploadSide(texture, bitmap, side, 6);
+}
+
+void cShaderRenderer::RemoveTexture(int texture)
+{
+    if (texture != -1 && m_textures[texture].m_made) {
+        DeleteTexture(m_textures[texture]);
+        m_textures[texture].m_made = 0;
+    }
+}
+
+// The sides are single textures there. A texture smaller than them gets their smaller pictures.
+void cShaderRenderer::CopyDefaultSkyBox()
+{
+    if (field_4dc != 1)
+        return;
+    for (cCardTexture &texture : m_textures) {
+        if (!texture.IsInUse() || !texture.UsesDefaultSkyBox() || !texture.m_made)
+            continue;
+        texture.m_solid = 0;
+        for (int side = 0; side < texture.m_sides; side++) {
+            const int from = texture.m_sides == 6 ? m_envMapTextures[side] : m_envMapFlag;
+            if (from == -1 || !m_textures[from].m_made)
+                continue;
+            const cCardTexture &source = m_textures[from];
+            int first = 0;
+            while (first < source.m_mipLevels - 1 && source.m_width >> first > texture.m_width)
+                first++;
+            CopyTexture(texture, side, source, first);
+        }
+    }
+}
