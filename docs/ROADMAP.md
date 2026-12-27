@@ -318,7 +318,7 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] An option that says where they are: `--game PATH` or `--game=PATH`, a folder or a file in it, also with spaces and letters outside ASCII. It becomes the current folder, so
   the files of the test options and `crash.txt` go there too. The table of the archive was read before the program had started, from the wrong folder; now with the first block
 - [ ] One of about 140 short races on the Arch box, with 8 of them started at once, did not end within 20 seconds (`--game=PATH`, `/renderer none /fast 5 /steps 300`), and its
-  states were not all written. 129 more under the same conditions were all the same and ended. Cause not known; seen once, on 2026-12-27
+  states were not all written. 129 more under the same conditions, and later 840 with 21 to 30 of them at once, were all the same and ended. Cause not known; seen once, on 2026-12-27
 - [x] Saves and settings in a folder of choice: `--data PATH` or `RECOMPLAUNCHER_DATA`, the option first. Photos and the log of a crash (`logs/crash.log`) go there too, and on Linux
   a trace of all files shows nothing outside it but the shader cache of the graphics driver. `LR2.cfg` (the size of the screen) was read before the program had started: from the
   wrong folder, and with `--game` it left the list of the game's files empty. Now it comes after both folders are known
