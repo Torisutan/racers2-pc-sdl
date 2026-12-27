@@ -31,7 +31,7 @@ $name = "racers2-$Version-Windows-$Processor"
 $content = Join-Path $build "content"
 if (Test-Path $content) { Remove-Item -Recurse -Force $content }
 $null = New-Item -ItemType Directory "$content/licenses"
-Copy-Item $program $content
+Copy-Item $program, "$source/recomplauncher.json" $content       # the latter tells RecompLauncher how to start the game
 Copy-Item "$source/LICENSE" "$content/licenses/racers2.txt"
 Copy-Item "$source/third_party/LICENSES.txt" "$content/licenses/third_party.txt"
 Copy-Item "$build/vcpkg_installed/$Processor-windows-static/share/sdl3/copyright" "$content/licenses/SDL3.txt"

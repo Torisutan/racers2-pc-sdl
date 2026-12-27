@@ -2,6 +2,7 @@
 # tools/packagetest.sh FILE -- a package for Linux (.AppImage) or Windows (.zip, in Git Bash): is it complete, without anything of the game, and does it
 # start unpacked and from another folder?
 set -eu
+source=$(cd "$(dirname "$0")/.." && pwd)
 file=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; mkdir "$work/start"; cd "$work"
 case $file in
@@ -15,6 +16,7 @@ case $file in
     *) echo "What is $file?"; exit 1;;
 esac
 (cd package; find . | sort)
+cmp package/recomplauncher.json "$source/recomplauncher.json"
 for name in $program $licenses/racers2.txt $licenses/third_party.txt $licenses/SDL3.txt $others; do
     [ -s "package/$name" ] || { echo "$name is missing"; exit 1; }
 done
