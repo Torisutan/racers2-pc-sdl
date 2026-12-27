@@ -102,7 +102,7 @@ struct sOpenGL {
 extern sOpenGL gl;
 
 // Builds a program of a vertex and a fragment shader, written for both GLSL 3.30 and GLSL ES 3.00 without their first line. An error is
-// printed, and the result is 0.
-GLuint BuildOpenGLProgram(const char *name, const char *vertexShader, const char *fragmentShader);
+// printed, and the result is 0. `settings` comes before both: lines with #define.
+GLuint BuildOpenGLProgram(const char *name, const char *vertexShader, const char *fragmentShader, const char *settings = "");
 
 #endif // LR2_OPENGL_H

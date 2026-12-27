@@ -32,7 +32,7 @@ Milliseconds for each picture, on average over 1500 pictures; one run each. The 
 
 - **Drawing takes 90 % and more everywhere**, and on the processor more than on the graphics chip. All of the game logic is about 1.4 ms on a Raspberry Pi 4,
   where a step has 33 ms.
-- On the Raspberry Pi 4 a picture of 640x480 takes 27 ms, about 36 a second.
+- On the Raspberry Pi 4 a picture of 640x480 takes 27 ms with `/times`, and another game ran beside it. For the real rate see the end.
 - With 16 cars instead of 6 (Arch) the game logic hardly changes; the objects take 0.44 ms, against 0.13 to 0.52 ms in the races with 6 cars.
 - Loading up to the start of this race: 0.6 s on Arch, 2.7 s on the Raspberry Pi 4 with its files already in memory. The menus are loaded for it as well
   (0.2 s and 1.2 s), as they are before every race started with `/demo`.
@@ -135,3 +135,71 @@ Windows laptop as above, milliseconds for a picture:
 
 Sending them takes 0.08 ms for a picture. With the terrain it was 21.4 ms on the same day. 150 pictures of ten games are the same to the byte, and so is the
 state of the races. The bonus round and the menus follow the clock and were compared by eye.
+
+## The long pictures with DirectX 8, and what is sent (2026-12-27)
+
+On the Windows laptop the first picture of a race takes 120 ms, and three of the next 500 take 12 to 22 ms. Each draw call of 600 pictures was measured, together
+with all settings it was made with. Of about 270,000 calls eleven took more than 2 ms, and each of them was the first with its combination of settings; no known
+combination took longer than about 1 ms. So the driver builds a program for it, 9 to 19 ms each. Eight of the eleven are in the first picture.
+
+Raspberry Pi 4, demo 0, 6 cars, 640x480, now with nothing else running, in milliseconds for a picture (1000 steps, two runs):
+
+| Picture | objects | collected models | waiting for the graphics chip | sending what changes |
+|---|---|---|---|---|
+| 23.3, 23.2 | 4.6, 4.5 | 6.1, 6.1 | 9.6, 9.6 | 0.7, 0.7 |
+
+The shadows on the ground send 36 KB each, 7 for a picture, and use less than half of it. Sending only what is used changed nothing: 22.5 ms before, 22.6 after (three
+runs in turns, 700 steps), and on the Arch computer less than the runs differ among themselves. So it was not kept. For the Wii and the PSP it may be worth another look.
+
+## The Raspberry Pi 4: the real rate, and what a model costs (2026-12-27)
+
+`/times` waits for the graphics chip after each picture. In a real game the processor meanwhile works on the next one, so a picture takes less than the tables above
+say. Measured without it, as the difference between 1300 and 300 steps, twice each:
+
+| | 640x480 | 1280x720 |
+|---|---|---|
+| Raspberry Pi 4 | 15.3, 15.1 ms: 65 a second | 22.9, 23.0 ms: 44 a second |
+| Arch Linux, Ryzen 7 5800X, Radeon | 0.7 ms: 1390 a second | 0.8, 0.7 ms: 1320 a second |
+
+At 1280x720 the graphics chip is the limit, not the processor. With a clock around every function of OpenGL, for a picture of 640x480 of the same race:
+
+| | times | milliseconds |
+|---|---|---|
+| all models, with everything below | 445 | 7.9 |
+| draw calls (`glDrawElements`, with the terrain) | 500 | 6.3 |
+| sending points and indices (`glBufferData`, with the overlays) | 66 | 1.1 |
+| matrices | 984 | 0.44 |
+| material and lights | 183 | 0.17 |
+| textures and their settings | 285 | 0.17 |
+
+A draw call costs the driver 12.5 microseconds, whatever has changed since the last. Matrices, material and lights in one buffer would save 0.6 ms at the very most.
+
+## What is calculated for each pixel (2026-12-27)
+
+The graphics chip of the Raspberry Pi 4 needed 25.6 ms for a picture of 1280x720 (demo 0, 6 cars, 400 steps). Parts of the shader for models left out, to see what
+they cost:
+
+| Without | milliseconds |
+|---|---|
+| (all of it) | 25.5, 25.8 |
+| leaving out transparent pixels (`discard`) | 22.5 |
+| the second texture | 18.0 |
+| both | 16.3 |
+| both, and one colour in place of the texture | 7.9 |
+| light | 23.4 |
+| writing back the depth (`glInvalidateFramebuffer`) | 25.6 |
+
+Few models have a second texture, but the shader looked it up for all, and a cube as well. And where a shader can leave out pixels, this chip only knows after it what
+is hidden. So the shader is now built four times, with and without either, and each model gets the simplest that will do. A model can do without `discard` if its
+texture has no transparent pixel (looked at when it is loaded) and neither material nor points are more than half transparent.
+
+| Raspberry Pi 4 | before | after |
+|---|---|---|
+| chip, 1280x720, demo 0 / 1 / 3 | 25.7 / 17.7 / 19.2 ms | 16.2 / 11.5 / 12.4 ms |
+| pictures a second, demo 0, 640x480 | 65 | 71 |
+| the same, 1280x720 | 44 | 60 |
+| the same, 1920x1080 | not measured | 34 |
+| start up to the race, shaders not in the driver's cache | 3.5 s | 3.7 s |
+
+The state of the races has nothing to do with it. Of 210 pictures on the Arch computer 60 differ from before, by 1 of 255 in at most 5 pixels each: the driver
+rounds in another order in a shorter shader.
