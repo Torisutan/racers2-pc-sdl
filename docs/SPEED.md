@@ -278,3 +278,16 @@ With OpenGL, 60 pictures into the race, the same on Arch Linux and the Raspberry
 
 The terrain's points are 19 MB more. The system does not count these for the game on the Raspberry Pi. Of the 115 MB it counts at that moment 53 are two libraries of the
 graphics driver (LLVM and Gallium), 42 what the game and the driver have asked for, 2 the game's program.
+
+## Loading (2026-12-27)
+
+Start of demo 0 with 6 cars, OpenGL at 1280x720, the files read before and so in the memory of the system, milliseconds:
+
+| | Raspberry Pi 4 | Arch Linux |
+|---|---|---|
+| menus | 1278 | 154 |
+| world | 352 | 55 |
+| track | 1139 | 152 |
+| of world and track: textures, with reading them | 594 | 84 |
+| other reading | 303 | 72 |
+| sending the terrain | 107 | not listed |
