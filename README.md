@@ -69,7 +69,7 @@ Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERG
 
 ## Status
 
-Early. There are no releases yet.
+Early. Finished packages, once there are any, are under [Releases](https://github.com/Torisutan/racers2-pc-sdl/releases).
 
 - The whole game runs on 32-bit Windows, 64-bit Windows and Linux. Tested by programs and pictures more than by playing: demo races, a race driven
   by a script, the menus, both builders and the movies. Saving, bonus games and two players have hardly been tested.

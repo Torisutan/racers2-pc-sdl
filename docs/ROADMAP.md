@@ -81,6 +81,9 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
+- The first release (step 12a): the pull requests merged up to the one with the release notes, and a version number. Proposed: `v0.1.0-beta.1`, a pre-release, because hardly anybody
+  has played it yet. The tag makes the draft; publishing it is up to the user
+- RecompLauncher itself: add an unpacked package under Settings, Developers, "Add a build", pick the folder of the game and press Play
 - The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
   strength of the rumble
@@ -315,7 +318,7 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] An option that says where they are: `--game PATH` or `--game=PATH`, a folder or a file in it, also with spaces and letters outside ASCII. It becomes the current folder, so
   the files of the test options and `crash.txt` go there too. The table of the archive was read before the program had started, from the wrong folder; now with the first block
 - [ ] One of about 140 short races on the Arch box, with 8 of them started at once, did not end within 20 seconds (`--game=PATH`, `/renderer none /fast 5 /steps 300`), and its
-  states were not all written. 129 more under the same conditions were all the same and ended. Cause not known; seen once, on 2026-12-27
+  states were not all written. 129 more under the same conditions, and later 840 with 21 to 30 of them at once, were all the same and ended. Cause not known; seen once, on 2026-12-27
 - [x] Saves and settings in a folder of choice: `--data PATH` or `RECOMPLAUNCHER_DATA`, the option first. Photos and the log of a crash (`logs/crash.log`) go there too, and on Linux
   a trace of all files shows nothing outside it but the shader cache of the graphics driver. `LR2.cfg` (the size of the screen) was read before the program had started: from the
   wrong folder, and with `--game` it left the list of the game's files empty. Now it comes after both folders are known
@@ -329,10 +332,11 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] `recomplauncher.json` in the top folder and in every package: how to recognise the game data of the user, start, saves, settings, exit codes. Checked
   against the schema of the launcher and against the options the game knows (`tools/launchertest.py`), and started the way the launcher does it (`tools/launcherstart.py`)
 - [x] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
-- [ ] Each package tried on its system from an empty folder, with the launcher and without it
-- [ ] With the first release: status and notes in `.recomp.json`, and "There are no releases yet" in the README
-- [ ] The "Get it on RecompLauncher" badge in the README, together with the first release: before it there is nothing to get
-- [ ] The release as a draft with notes on what works and what does not. The user publishes it, and lists it on the site of the launcher if wanted
+- [x] Each package of GitHub tried on its system from an empty folder: races the same as with our own builds with every renderer; through the menus into the character builder; beside
+  the game's files; and started as the launcher does it. On Windows x64 and x86, on a PC with Linux and on a Raspberry Pi. The launcher itself: see "Waiting for the user"
+- [ ] After the first release: the status "released" in `.recomp.json`
+- [ ] The "Get it on RecompLauncher" badge in the README, after the first release: before it there is nothing to get
+- [ ] The release as a draft with notes on what works and what does not (`docs/RELEASE_NOTES.md`). Needs the version number, see "Waiting for the user". The user publishes it, and lists it on the site of the launcher if wanted
 
 ## Vulkan (step 12)
 

@@ -10,4 +10,23 @@ LEGO Racers 2 (PC, 2001) for the systems of today. **You need your own copy of t
 Unpack the zip into the folder of the installed game, the one with `GAMEDATA.GTC`, or put the AppImage there and make it executable. It can also be somewhere else:
 `racers2 --game "C:\Games\LEGO Racers 2"`. The game itself is not changed.
 
+With [RecompLauncher](https://recomplauncher.com) you pick the folder of the installed game once and press Play.
+
+Windows may warn about a program it does not know, because the files are not signed.
+
+## What works
+
+- The whole game with one player and two on one screen, the menus, both builders, the movies, sound and music. It has been tested by programs and pictures much more than by playing
+- Pictures with Vulkan or OpenGL, also in wide sizes the original did not have. The races run bit for bit like those of the original code
+- Races over the local network, up to 8 players, also between Windows and Linux
+
+## What does not work yet, or is hardly tested
+
+- Races over the internet: the entry is in the menu but has no function
+- Saving, bonus games and two players on one screen have hardly been tested, and nobody has tried real controllers and steering wheels yet
+- Saved games go into the same folder as those of the original, `Documents\Games\LEGO Racers 2`. Make a copy of yours first, or use another folder with `--data`
+
+What is different from the original is in [docs/DIVERGENCES.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/DIVERGENCES.md). Please report faults as an issue. After a
+crash on Windows there is a `crash.txt` in the folder of the game, which helps.
+
 The files with `symbols` in the name are only for finding the cause of a crash.
