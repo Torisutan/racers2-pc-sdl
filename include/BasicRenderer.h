@@ -115,19 +115,23 @@ struct sTexturePass {
     eTextureBlendMode blend;
 };
 
-// Some parts of the terrain that have the same textures, as one strip of triangles.
 struct sTerrainPoint {
     Vector        position, normal;
     unsigned char weights[4];    // how much of each layer is seen, 0 to 240
     cTextureUV    uv;
 };
+// Parts of the terrain that have the same textures, as one strip of triangles.
 struct sTerrainStrip {
-    enum { MAX_GRIDS = 32, MAX_POINTS = MAX_GRIDS * 17 * 17, MAX_INDICES = MAX_GRIDS * 16 * (16 * 5 + 4) };
-    sTerrainPoint  points[MAX_POINTS];
-    unsigned short indices[MAX_INDICES];
-    int            numPoints, numIndices;
-    int            numLayers;
-    int            textures[4];  // of the layers. All of them repeat
+    int first, numIndices;       // in sTerrainPicture::indices
+    int numLayers;
+    int textures[4];             // of the layers. All of them repeat
+};
+// What is in sight of it, or some of that.
+struct sTerrainPicture {
+    enum { MAX_GRIDS = 96, MAX_INDICES = MAX_GRIDS * 16 * (16 * 5 + 4) };
+    unsigned int  indices[MAX_INDICES];      // into the points MakeTerrainPoints makes
+    sTerrainStrip strips[MAX_GRIDS];
+    int           numIndices, numStrips;
 };
 
 struct cBasicRenderer : cRenderer {
@@ -223,9 +227,14 @@ protected:
     // For each part of the terrain, how detailed it is drawn, -1 = out of sight. RenderTerrain must call it, whatever it draws:
     // GetTerrainGeometry takes the same detail for the shadows. Returns how many parts are in sight.
     int ChooseTerrainDetail(cTerrain2 &terrain);
-    // Calls DrawTerrainStrip for everything that is in sight. Each layer is added to what is there: texture * weight * light.
+    // The points never change, so a renderer makes them once for each cTerrain2::s_revision and keeps them on the graphics card. They are
+    // those of all parts in all details; what is on an edge is there twice, see AddTerrainGrid.
+    int  CountTerrainPoints(const cTerrain2 &terrain) const;
+    void MakeTerrainPoints(const cTerrain2 &terrain, sTerrainPoint *points) const;
+    // Calls DrawTerrainPicture, perhaps several times, for everything that is in sight. Each layer is added to what is there:
+    // texture * weight * light.
     void DrawTerrain(cTerrain2 &terrain);
-    virtual void DrawTerrainStrip(const sTerrainStrip & /*strip*/) {}
+    virtual void DrawTerrainPicture(const sTerrainPicture & /*picture*/) {}
 
     // Where a particle is on the screen, in pixels: top left, top right, bottom left, bottom right, before it is turned. depth: 0 to 1.
     // 0 = nothing of it is seen. CalculateMatrices first, without a world matrix.
@@ -238,7 +247,8 @@ protected:
     // Turns the direction something is seen in (1, 9: the surroundings) into the place in the texture.
     void GetTextureTransform(int mapType, int isCube, sMatrix4 &matrix) const;
 
-    void AddTerrainGrid(const cTerrain2 &terrain, const sGridInfo &grid);
+    int  CountTerrainPoints(const cTerrain2 &terrain, int level) const;             // of one part
+    void AddTerrainGrid(const cTerrain2 &terrain, const sGridInfo &grid, sTerrainStrip &strip);
 
     struct sLight { int inUse, on; sLightSettings settings; };
     struct sViewport { int inUse; cRect area; };
@@ -249,7 +259,7 @@ protected:
     sMatrix4  m_surroundings;                                                // directions seen by the camera to those of a cube texture
     sMatrix4  m_textureTransforms[10];                                       // for each kind of texture, SetMapTypeTransform
     int       m_texturesMoved;
-    sTerrainStrip m_strip;
+    sTerrainPicture m_terrainPicture;
     float     m_nearClip;
     float     m_particleScale;                                               // pixels for the size 1 at the distance 1
     int       m_mirrored;

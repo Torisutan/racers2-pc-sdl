@@ -187,6 +187,7 @@ struct cTerrain2 : cObject, cAtomPhysics {
     int            m_numGridBufsA;                // +0x4ae8 per-grid heap buffers @grid+0x98 (stride 0x20 walk)
     int            m_numGridBufsB;                // +0x4aec per-grid heap buffers @grid+0x90
 
+    static unsigned int s_revision;               // port: another number, never 0, for each terrain that is made. Its points stay as they are
     cTerrain2(sInitTerrain2 &init);               // 0x004c81e0
     void  InitialiseObject();                     // 0x004c84c0 (PS2 0x00306b70, vtable slot 4)
     // [inferred] InitialiseObject 0x004c89c4 and 0x004c8a87.
