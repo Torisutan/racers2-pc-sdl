@@ -9,6 +9,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include "Application.h"
 #include "PlaceText.h"
 #include "CmdLine.h"
 #include "Bodyparts.h"
@@ -1981,6 +1982,52 @@ static void TestVulkanMemory()
     }
 }
 
+// A name that is too long is cut, one that fits is not.
+static void TestPlayerNames()
+{
+    struct { sPlayerName name; unsigned short after; } text = { sPlayerName("123456789"), 77 };
+    CHECK(text.name.name[8] == '9' && text.name.name[9] == 0);
+    const unsigned short letters[] = { 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 0 };
+    text.name = sPlayerName(letters);
+    CHECK(text.name.name[0] == 'a' && text.name.name[8] == 'i' && text.name.name[9] == 0 && text.after == 77);
+    text.name = sPlayerName("");
+    CHECK(text.name.name[0] == 0);
+    text.name = sPlayerName("ab");
+    CHECK(text.name.name[1] == 'b' && text.name.name[2] == 0);
+}
+
+// Everything for the user goes into the folder that was chosen, however long its path is, also when the game's folder is another one.
+static void TestDataFolder()
+{
+    char program[] = "racers2", data[] = "--data", folder[] = "gametest.tmp/123456789 123456789 123456789 123456789 123456789 123456789/123456789 123456789 123456789 123456789/Demo";
+    char *arguments[] = { program, data, folder };
+    CmdLine_Set(3, arguments);
+    CHECK(CmdLine_GetDataFolder() == folder && !CmdLine_HasArg("demo") && CmdLine_GetGameFolder() == 0);
+    CmdLine_Set(1, arguments);
+    CHECK(CmdLine_GetDataFolder() == 0);
+    CHECK(PlatformSetDataFolder(folder));
+
+    sDirectoryName path;
+    cGameManager::GetLR2DirectoryPath(path, 1);
+    CHECK(strcmp(path.path, DATA_FOLDER) == 0);
+    int value = 0;
+    CHECK(cGameManager::WriteSetting("Test", "Number", 47) && cGameManager::ReadSetting("Test", "Number", &value) && value == 47);
+    gTheGameManager.SetUpPhotoDirectory();
+    const unsigned char pixels[4 * 2 * 2] = {};
+    SavePhoto(pixels, 8, 2, 2);
+    const sAppGraphicsSettings old = cApplication::GetApp()->GetGraphicsSettings();
+    cApplication::GetApp()->SetGraphicsSettings(sAppGraphicsSettings(1234, 567, 32), 1);
+    cApplication::GetApp()->SetGraphicsSettings(old, 0);
+    cApplication::GetApp()->LoadConfigFile();
+    CHECK(cApplication::GetApp()->GetGraphicsSettings().width == 1234 && cApplication::GetApp()->GetGraphicsSettings().height == 567);
+    cApplication::GetApp()->SetGraphicsSettings(old, 0);
+    for (const char *name : { "/settings.ini", "/Photos/Photo000.bmp", "/Saved Games" }) {
+        char inside[256];
+        snprintf(inside, sizeof(inside), "%s%s", folder, name);
+        CHECK(PlatformPathExists(inside));
+    }
+}
+
 // The folder of the game keeps its spelling, and nothing in it counts as an option.
 static void TestGameFolder()
 {
@@ -2024,6 +2071,8 @@ int main(int argc, char **argv)
         TestPlaceTexts();
         TestVulkanMemory();
         TestGameFolder();
+        TestDataFolder();
+        TestPlayerNames();
     }
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);

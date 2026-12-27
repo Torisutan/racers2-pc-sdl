@@ -28,6 +28,15 @@ int  PlatformCreateFolder(const char *path);          // 1 also if it is there a
 
 int  PlatformCurrentFolder(char *path, int size);     // where paths without a folder begin, for messages. 0 if it is not known or does not fit
 
+// A folder that takes everything the program writes for the user: saved games, settings, photos, the log of a crash. It is made if it is missing. A path
+// with DATA_FOLDER at its start then lies in it. So the folder may have a long path, for which the fixed buffers of the game have no room.
+#define DATA_FOLDER "<data>"
+int  PlatformSetDataFolder(const char *path);         // in the system's own spelling. 0 = it cannot be used
+int  PlatformHasDataFolder();
+int  PlatformDataFolder(char *path, int size);        // in the system's own spelling. 0 if there is none or it does not fit
+
+const char *PlatformEnvironment(const char *name);    // a variable of the environment, 0 if it is not there
+
 // The folder for the user's documents, without a slash at the end. 0 if there is none or it does not fit.
 int  PlatformDocumentsFolder(char *path, int size);
 

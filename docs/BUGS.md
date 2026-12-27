@@ -110,6 +110,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   - When a message ends the race, the cameras move once more with the cars that have just been deleted.
   - A letter above 255 typed into the chat, for example the euro sign, reads behind the font's table of 256 letters. It becomes a "?" now.
 
+- **A player's name that is too long is written past its end.** `sPlayerName` (0x0040af10, 0x0040af30) has room for 9 letters and copies up to the end of the text, whatever its
+  length. The names of the retail files are short enough; with a changed or missing text file memory was overwritten. Longer names are cut now.
+
 ## Open
 
 - **The force feedback vibrates ten times slower than asked for** (0x004ed030, 0x004ed250): the length of one vibration is taken times 10000 instead of

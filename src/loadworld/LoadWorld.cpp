@@ -134,7 +134,7 @@ void cLegoRacer2Application::CharacterTyped(unsigned int character) const
 // Seed the default 640x480x32 display config, install the vtable, then load the config file.
 cLegoRacer2Application::cLegoRacer2Application()
 {
-    LoadConfigFile();
+    m_graphicsSettings = sAppGraphicsSettings(0x280, 0x1e0, 0x10);     // port: LoadConfigFile() comes in GameMain, when the folders are known
 }
 
 // The menu/session state object the WM_CHAR path consults, already named in src/menu/Menu.cpp.

@@ -1256,6 +1256,10 @@ void cGameManager::SetUpPhotoDirectory()
 // -- "<My Documents>\Games\LEGO Racers 2", creating each level on the way when makeDirs is set.
 void cGameManager::GetLR2DirectoryPath(sDirectoryName &dir, int makeDirs)
 {
+    if (PlatformHasDataFolder()) {
+        strcpy(dir.path, DATA_FOLDER);
+        return;
+    }
     // What is added below and by the callers has to fit as well. The original wrote past the end.
     if (!PlatformDocumentsFolder(dir.path, sizeof(dir.path) - 64))
         strcpy(dir.path, ".");

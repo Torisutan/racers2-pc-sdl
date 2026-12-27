@@ -274,20 +274,23 @@ sPlayerName::sPlayerName()
 // string (incl. the terminator), sign-extending each char to a wide char.
 sPlayerName::sPlayerName(const char *s)
 {
-    unsigned short *d = name;
+    // Port: not more than fits. The original wrote behind the end.
+    const int last = (int)(sizeof(name) / sizeof(name[0])) - 1;
+    int i = 0;
     do {
-        *d++ = (unsigned short)*s;
-    } while (*s++);
+        name[i] = (unsigned short)(i < last ? s[i] : 0);
+    } while (name[i++]);
 }
 
 // sPlayerName::sPlayerName(const unsigned short*)  (OG FUN_0040af30; PS2 0x325020) -- wide->wide copy
 // (incl. the terminator).
 sPlayerName::sPlayerName(const unsigned short *s)
 {
+    const int last = (int)(sizeof(name) / sizeof(name[0])) - 1;        // port, as above
     int i = 0;
     do {
-        name[i] = s[i];
-    } while (s[i++]);
+        name[i] = i < last ? s[i] : (unsigned short)0;
+    } while (name[i++]);
 }
 
 // ===================== cBestTimes =====================

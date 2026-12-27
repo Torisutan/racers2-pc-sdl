@@ -1,5 +1,6 @@
-// CrashLog.cpp -- port: writes crash.txt with the call stack when the game crashes.
+// CrashLog.cpp -- port: writes the call stack into a file when the game crashes.
 #include "CrashLog.h"
+#include "PlatformFile.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
@@ -9,9 +10,11 @@
 
 #pragma comment(lib, "dbghelp.lib")
 
+static wchar_t sPath[1100] = L"crash.txt";       // found out before anything has gone wrong
+
 static void WriteCrashLog(EXCEPTION_POINTERS *info)
 {
-    FILE *file = fopen("crash.txt", "w");
+    FILE *file = _wfopen(sPath, L"w");
     if (file == 0)
         return;
 
@@ -79,6 +82,10 @@ static void OnInvalidParameter(const wchar_t *, const wchar_t *, const wchar_t *
 
 void InstallCrashLog()
 {
+    char folder[1024];
+    wchar_t wide[1024];
+    if (PlatformDataFolder(folder, sizeof(folder)) && MultiByteToWideChar(CP_UTF8, 0, folder, -1, wide, 1024) > 0 && PlatformCreateFolder(DATA_FOLDER "/logs"))
+        swprintf(sPath, sizeof(sPath) / sizeof(sPath[0]), L"%ls\\logs\\crash.log", wide);
     SetUnhandledExceptionFilter(ExceptionFilter);
     signal(SIGABRT, OnAbort);
     _set_purecall_handler(OnPureCall);

@@ -22,6 +22,7 @@
 #endif
 
 const int MAX_PATH_LENGTH = 1024;
+static char sDataFolder[MAX_PATH_LENGTH];       // without a slash at the end; empty if none was chosen
 
 // 0 if it does not fit.
 static int CopyPath(char *result, const char *path, size_t size)
@@ -83,7 +84,13 @@ static void CorrectCase(char *path)
 // The system's spelling of a path of the game. 0 if it is too long.
 static int GetSystemPath(const char *path, char *result)
 {
-    if (!CopyPath(result, path, MAX_PATH_LENGTH))
+    const size_t marker = sizeof(DATA_FOLDER) - 1;
+    if (sDataFolder[0] && strncmp(path, DATA_FOLDER, marker) == 0) {
+        const size_t length = strlen(sDataFolder);
+        memcpy(result, sDataFolder, length);
+        if (!CopyPath(result + length, path + marker, MAX_PATH_LENGTH - length))
+            return 0;
+    } else if (!CopyPath(result, path, MAX_PATH_LENGTH))
         return 0;
 #ifndef SDL_PLATFORM_WINDOWS
     for (char *p = result; *p; p++)
@@ -167,6 +174,7 @@ int PlatformUseFolder(const char *path)
     SDL_PathInfo info;
     if (!CopyPath(folder, path, sizeof(folder)) || !SDL_GetPathInfo(folder, &info))
         return 0;
+    MARK_AS_SET(&info, sizeof(info));
     if (info.type != SDL_PATHTYPE_DIRECTORY) {
         char *name = folder;
         for (char *p = folder; *p; p++)
@@ -201,6 +209,45 @@ int PlatformCurrentFolder(char *path, int size)
     return fits;
 }
 
+static void RemoveLastSlash(char *path)
+{
+    const size_t length = strlen(path);
+    if (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))
+        path[length - 1] = 0;
+}
+
+int PlatformSetDataFolder(const char *path)
+{
+    // The current folder may change later, so what is kept is the whole path, which the system gives for the current folder.
+    char before[MAX_PATH_LENGTH], folder[MAX_PATH_LENGTH];
+    if (!*path || !SDL_CreateDirectory(path) || !PlatformCurrentFolder(before, sizeof(before)) || !PlatformUseFolder(path))
+        return 0;
+    const bool known = PlatformCurrentFolder(folder, sizeof(folder)) != 0;
+    if (!PlatformUseFolder(before) || !known)
+        return 0;
+    RemoveLastSlash(folder);
+    return CopyPath(sDataFolder, folder, sizeof(sDataFolder));
+}
+
+int PlatformHasDataFolder()
+{
+    return sDataFolder[0] != 0;
+}
+
+int PlatformDataFolder(char *path, int size)
+{
+    return sDataFolder[0] && size > 0 && CopyPath(path, sDataFolder, (size_t)size);
+}
+
+const char *PlatformEnvironment(const char *name)
+{
+    const char *value = SDL_getenv(name);
+    if (value == 0)
+        return 0;
+    MARK_STRING_AS_SET(value);
+    return value;
+}
+
 int PlatformDocumentsFolder(char *path, int size)
 {
     const char *folder = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
@@ -211,8 +258,6 @@ int PlatformDocumentsFolder(char *path, int size)
     MARK_STRING_AS_SET(folder);
     if (!CopyPath(path, folder, (size_t)size))
         return 0;
-    size_t length = strlen(path);
-    if (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))
-        path[length - 1] = 0;
+    RemoveLastSlash(path);
     return 1;
 }
