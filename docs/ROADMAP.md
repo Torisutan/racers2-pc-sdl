@@ -186,8 +186,9 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
 - [x] A race on the Raspberry Pi 4 (aarch64) with its graphics chip, OpenGL ES 3.1: three races are the same as on Windows (1001, 311 and 1001
   steps), the pictures look right. One picture for each step of demo 3 as fast as it can, without a screen: 102 per second at 640x480,
   49 at 1280x720, 24 at 1920x1080
-- [ ] Faster at large sizes on weak graphics chips such as that of the Raspberry Pi 4: time grows with the number of pixels, so look at what
-  is calculated for each pixel first
+- [x] Faster at large sizes on weak graphics chips such as that of the Raspberry Pi 4: each model looked up a second texture it did not have, and could leave out
+  pixels, so the chip could not skip hidden ones. Now there are four shaders for models. In a race with 6 cars 60 pictures a second instead of 44 at 1280x720
+- [ ] More of the same: about half of what the chip still does at 1280x720 is textures and light for each pixel ([SPEED.md](SPEED.md)). What is drawn several times over?
 
 ## Better picture (step 9)
 

@@ -19,11 +19,11 @@ const char *sOpenGL::Load()
     return 0;
 }
 
-static GLuint BuildShader(const char *name, GLenum kind, const char *source)
+static GLuint BuildShader(const char *name, GLenum kind, const char *settings, const char *source)
 {
-    const char *parts[] = { gl.isES ? "#version 300 es\n" : "#version 330 core\n", source };
+    const char *parts[] = { gl.isES ? "#version 300 es\n" : "#version 330 core\n", settings, source };
     const GLuint shader = gl.CreateShader(kind);
-    gl.ShaderSource(shader, 2, parts, 0);
+    gl.ShaderSource(shader, 3, parts, 0);
     gl.CompileShader(shader);
     GLint ok = 0;
     gl.GetShaderiv(shader, GL_COMPILE_STATUS, &ok);
@@ -36,10 +36,10 @@ static GLuint BuildShader(const char *name, GLenum kind, const char *source)
     return 0;
 }
 
-GLuint BuildOpenGLProgram(const char *name, const char *vertexShader, const char *fragmentShader)
+GLuint BuildOpenGLProgram(const char *name, const char *vertexShader, const char *fragmentShader, const char *settings)
 {
-    const GLuint vertex = BuildShader(name, GL_VERTEX_SHADER, vertexShader);
-    const GLuint fragment = BuildShader(name, GL_FRAGMENT_SHADER, fragmentShader);
+    const GLuint vertex = BuildShader(name, GL_VERTEX_SHADER, settings, vertexShader);
+    const GLuint fragment = BuildShader(name, GL_FRAGMENT_SHADER, settings, fragmentShader);
     GLuint program = 0;
     if (vertex && fragment) {
         program = gl.CreateProgram();

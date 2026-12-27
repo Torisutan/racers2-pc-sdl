@@ -173,3 +173,33 @@ At 1280x720 the graphics chip is the limit, not the processor. With a clock arou
 | textures and their settings | 285 | 0.17 |
 
 A draw call costs the driver 12.5 microseconds, whatever has changed since the last. Matrices, material and lights in one buffer would save 0.6 ms at the very most.
+
+## What is calculated for each pixel (2026-12-27)
+
+The graphics chip of the Raspberry Pi 4 needed 25.6 ms for a picture of 1280x720 (demo 0, 6 cars, 400 steps). Parts of the shader for models left out, to see what
+they cost:
+
+| Without | milliseconds |
+|---|---|
+| (all of it) | 25.5, 25.8 |
+| leaving out transparent pixels (`discard`) | 22.5 |
+| the second texture | 18.0 |
+| both | 16.3 |
+| both, and one colour in place of the texture | 7.9 |
+| light | 23.4 |
+| writing back the depth (`glInvalidateFramebuffer`) | 25.6 |
+
+Few models have a second texture, but the shader looked it up for all, and a cube as well. And where a shader can leave out pixels, this chip only knows after it what
+is hidden. So the shader is now built four times, with and without either, and each model gets the simplest that will do. A model can do without `discard` if its
+texture has no transparent pixel (looked at when it is loaded) and neither material nor points are more than half transparent.
+
+| Raspberry Pi 4 | before | after |
+|---|---|---|
+| chip, 1280x720, demo 0 / 1 / 3 | 25.7 / 17.7 / 19.2 ms | 16.2 / 11.5 / 12.4 ms |
+| pictures a second, demo 0, 640x480 | 65 | 71 |
+| the same, 1280x720 | 44 | 60 |
+| the same, 1920x1080 | not measured | 34 |
+| start up to the race, shaders not in the driver's cache | 3.5 s | 3.7 s |
+
+The state of the races has nothing to do with it. Of 210 pictures on the Arch computer 60 differ from before, by 1 of 255 in at most 5 pixels each: the driver
+rounds in another order in a shorter shader.
