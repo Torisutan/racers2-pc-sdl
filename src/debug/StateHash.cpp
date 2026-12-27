@@ -10,6 +10,7 @@
 #include "Random.h"
 #include "Renderer.h"
 #include "Texture.h"
+#include "Times.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,8 +168,10 @@ void StateHash_Step(unsigned int step)
         steps = CmdLine_HasArg("/steps") ? CmdLine_GetArgInt("/steps") : 0;
     }
     // On a busy computer many steps may pass before the next picture is drawn. If none is drawn at all, it ends with code 3.
-    if (state == 3 && (*PicturesLeft().next == 0 || (int)step >= steps + 600))
+    if (state == 3 && (*PicturesLeft().next == 0 || (int)step >= steps + 600)) {
+        Times_Write();
         _Exit(*PicturesLeft().next ? 3 : 0);
+    }
     if (state != 1)
         return;
 
@@ -203,8 +206,10 @@ void StateHash_Step(unsigned int step)
     fflush(file);
     if (steps && sRacing && (int)step >= steps) {
         fclose(file);
-        if (*PicturesLeft().next == 0)
+        if (*PicturesLeft().next == 0) {
+            Times_Write();
             _Exit(0);
+        }
         state = 3;
     }
 }

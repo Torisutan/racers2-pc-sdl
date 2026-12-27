@@ -268,11 +268,13 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
 
 The state of every race stays the same bit for bit. Nothing is changed before it is measured.
 
-- [ ] Measure where the time goes: game logic, drawing, sound and loading, each on its own, on a PC and on the Raspberry Pi 4. A switch of the
-  game that writes the times down, and the figures in the documentation, so that later changes can be compared
-- [ ] Game logic: what takes the longest according to the measurement. The Wii and the PSP are far slower than a Raspberry Pi 4
-- [ ] Drawing: fewer changes of state and fewer calls for each picture, in the OpenGL renderer first. For the number of pixels see "Faster at large
-  sizes" under step 8
+- [x] Measure where the time goes: `/times FILE`, figures and how to compare in [SPEED.md](SPEED.md). Drawing takes 90 % and more on every
+  machine; all of the game logic is 1.4 of the 33 ms that a step has on a Raspberry Pi 4
+- [ ] Drawing with OpenGL, the part of the processor: 14.5 of 27 ms on a Raspberry Pi 4 ("objects" and "collected models"). First which functions and
+  how many calls, then fewer changes of state and fewer calls. For the graphics chip (9.7 ms there) see "Faster at large sizes" under step 8
+- [ ] DirectX 8 hands over the objects seven times slower than OpenGL on the same PC (14.6 against 1.9 ms). Is that so in retail, and what waits there?
+- [ ] Single pictures take far longer than the others (78 ms on a Raspberry Pi 4, up to 193 ms on a laptop): what is made or loaded in them
+- [ ] Game logic: small on all computers of today, but the Wii and the PSP are far slower than a Raspberry Pi 4
 - [ ] Loading a race
 - [ ] Memory: how much the game needs at most, and what for. The Wii has 88 MB in all, the first PSP 32 MB
 

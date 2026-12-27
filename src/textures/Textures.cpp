@@ -11,6 +11,7 @@
 #include "FMemcpy.h"         // fmemcpy (owner-approved inline-asm copy)
 #include "MathsConstants.h"
 #include "File.h"            // cFile, FileExists
+#include "Times.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -577,6 +578,7 @@ void cRenderer::SetDefaultEnvironmentMap(const cModelResources &res, int flag)
 // Load (or share) a texture by file name; the extension selects a still image, an .IFL list or an .AVI movie.
 int cRenderer::LoadTexture(const char *name, int mapType, int c, int d, int e)
 {
+    cTimed timed("Textures");
     char fileName[140];
     int len = (int)strlen(name);
     int load = delayedFlag != 1;

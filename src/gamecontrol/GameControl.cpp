@@ -2,6 +2,7 @@
 // See include/GameControl.h for layout/anchors. Backend: TBD (sweep the batch).
 
 #include "StateHash.h"
+#include "Times.h"
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
 #include "CmdLine.h"          // CmdLine_HasArg
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
@@ -137,6 +138,7 @@ void cGameManager::SetDefaultPlayerNames()
 // zeroed controller poll, then quiet the sound system (fade @slot7(-1) + stop @slot20(0)). Body-confirmed == PC.
 void cGameManager::DestroyWorld()
 {
+    cTimed timed("Unloading the world");
     m_textBoxMgr->EndAllTextBoxes();
     // The world is a cObject-derived game object: slot 7 ShutDownObject, then the slot-0 deleting dtor.
     cObject *w = (cObject *)m_world;
@@ -251,6 +253,7 @@ void cGameManager::DestroyInGameManagers()
 // tear down the race sub-object @+0x7c. Body-confirmed == PS2 DestroyTrack.
 void cGameManager::DestroyTrack()
 {
+    cTimed timed("Unloading the track");
     if (m_raceMgr != 0)
         m_raceMgr->RemoveSoundsThatNeedLoadingLastCosOfThePoxyPCSoundEngineGrrrrrrr();
     CachePlayerExpressions(0);
@@ -872,6 +875,7 @@ void cGameManager::DestroyCameras()
 // case, so the FALL-THROUGH is the NON-ZERO ("Explore") arm and the source tests non-zero first.
 void cGameManager::LoadFoyer()
 {
+    cTimed timed("Loading the foyer");
     if (m_foyerMgr->m_pending != 0)
         m_world->LoadLayerMask(String24("Explore"), 1);
     else
@@ -953,6 +957,7 @@ struct cLayerMask;   // pointer-only 3rd parameter of the named-object lookup be
 //     unlike the AI-supervisor store at +0x68 two statements earlier, which IS guarded.
 void cGameManager::LoadTrack()
 {
+    cTimed timed("Loading the track");
     cRandomWrapper *random = cRandomWrapper::GetRandomWrapper();
     random->SetNetSeed(0, random->a0.m_state);
     random->SetNetSeed(1, random->b0.m_state);
@@ -1366,6 +1371,7 @@ void cGameManager::CreateInGameManagers(float from, float to)
 // everything the world needs: the ever-present things, the cameras, the in-game managers and the world itself.
 void cGameManager::LoadWorld()
 {
+    cTimed timed("Loading the world");
     gpRenderer->SetVideoRAMScheme((eVideoRAMScheme)gpGameData->m_i218);
     gpRenderer->SetLoadingState(0);
     cLoadingScreensManager *loading = gTheGameManager.m_loadingScreensMgr;

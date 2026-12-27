@@ -20,6 +20,7 @@
 #include "TGAReader.h"
 #include "Texture.h"
 #include "TextureImage.h"
+#include "Times.h"
 #include "Textures.h"    // cMaterial
 #include <math.h>
 #include <stddef.h>
@@ -603,6 +604,11 @@ int cOpenGLRenderer::DisplayBackSurface()
     char name[32];
     if (StateHash_PictureDue(name))
         SavePicture(name);
+
+    if (gTimesActive) {     // otherwise its time would be lost in whichever call has to wait for it
+        cTimed timed("Waiting for the graphics chip");
+        gl.Finish();
+    }
 
     // As large as the window allows without a change of shape; what is left stays black.
     const int width = g_screenSize->w, height = g_screenSize->h;
