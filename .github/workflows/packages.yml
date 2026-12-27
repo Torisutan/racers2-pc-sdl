@@ -52,3 +52,39 @@ jobs:
           name: linux-${{ matrix.name }}
           path: packages/*
           if-no-files-found: error
+
+  windows:
+    name: Windows ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [x64, x86]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'test' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Version of vcpkg
+        run: |
+          baseline=$(sed -n 's/.*"builtin-baseline": "\([0-9a-f]*\)".*/\1/p' vcpkg.json)
+          git -C "$VCPKG_INSTALLATION_ROOT" cat-file -e "$baseline^{commit}" 2> /dev/null || git -C "$VCPKG_INSTALLATION_ROOT" fetch -q origin "$baseline"
+          echo "VCPKG_ROOT=$VCPKG_INSTALLATION_ROOT" >> "$GITHUB_ENV"
+      - name: Build
+        shell: pwsh
+        run: ./tools/package.ps1 $env:VERSION packages ${{ matrix.name }}
+      - name: Test
+        run: |
+          build/package-${{ matrix.name }}/RelWithDebInfo/retailtest.exe -reference tools/retailtest/reference.txt
+          build/package-${{ matrix.name }}/RelWithDebInfo/nettest.exe
+          bash tools/packagetest.sh "packages/racers2-$VERSION-Windows-${{ matrix.name }}.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.name }}
+          path: packages/*
+          if-no-files-found: error
