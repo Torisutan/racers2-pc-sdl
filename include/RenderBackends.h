@@ -16,6 +16,8 @@ cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
 
 // Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list. 0 = there is none with that name.
 int SelectRenderer();
+// gpRenderer could not start: ends it and takes the next one of the list, if the player did not ask for this one. 0 = there is none.
+int SelectNextRenderer();
 
 // For the renderers: opens the game's window as the command line wants it ("/windowx", "/windowy", "/background"). 0 = failed.
 int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing drawing);
@@ -26,5 +28,6 @@ int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing d
 #endif
 void        SetStartError(const char *format, ...);
 const char *GetStartError();
+void        ClearStartError();
 
 #endif // LR2_RENDERBACKENDS_H

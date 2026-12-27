@@ -207,6 +207,10 @@ int cVulkanDevice::ChooseCard()
         SetStartError("The computer has no graphics card with Vulkan 1.1.");        // the first reason stays
         return 0;
     }
+    if (best == 1 && !wanted && !CmdLine_HasArg("/renderer")) {     // OpenGL may well have a real one
+        SetStartError("Only the processor draws with Vulkan here.");
+        return 0;
+    }
     vk.GetPhysicalDeviceMemoryProperties(m_card, &m_memory);
     if (CmdLine_HasArg("/checkvulkan"))
         fprintf(stderr, "Vulkan version: %u.%u, %s\n", VK_API_VERSION_MAJOR(m_properties.apiVersion), VK_API_VERSION_MINOR(m_properties.apiVersion),

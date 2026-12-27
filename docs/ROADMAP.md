@@ -13,7 +13,7 @@
 | 9. Better picture: widescreen, high frame rates | done (see below) |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options, speed | |
-| 12. Vulkan | in progress (see below) |
+| 12. Vulkan | done (see below) |
 | 12a. The first release, with support for RecompLauncher and recomp.fyi. Only when the steps before it are done and tested (see below) | |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
 
@@ -408,7 +408,10 @@ Decided beforehand:
   - Tested with `/losecard N`: after each loss the pictures of races are the same to the byte as without, on Windows (both cards), Arch Linux and the Raspberry Pi 4; also menus, a bonus round
     and movies on Arch Linux. Not tested: a driver that really restarts, a computer that really sleeps
   - A window without height, minimised and back, 3 times in a race on Windows: no error, no message, the same race. That worked before
-- [ ] Vulkan as the default on Linux and 64-bit Windows, and OpenGL by itself where Vulkan does not start
+- [x] Vulkan as the default on Linux and 64-bit Windows, and OpenGL by itself where Vulkan does not start
+  - Tried on 64-bit Windows, Arch Linux and the Raspberry Pi 4: no Vulkan library, no driver or no such graphics card, and only the processor to draw. OpenGL draws the same picture then as with
+    `/renderer opengl`. With `/renderer vulkan` the game says what is missing instead
+  - `/opengles` and `/checkopengl` choose OpenGL by themselves
 
 ## Multiplayer (step 10)
 

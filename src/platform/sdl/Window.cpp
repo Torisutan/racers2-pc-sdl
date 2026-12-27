@@ -118,7 +118,7 @@ static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, in
 int PlatformOpenWindow(const sPlatformWindow &window)
 {
 #ifdef SDL_PLATFORM_WINDOWS
-    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.drawing == DRAWING_OPENGL ? CS_OWNDC : 0)), 0);
+    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.drawing == DRAWING_DIRECTX ? 0 : CS_OWNDC)), 0);
 #endif
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
     if (window.background) {

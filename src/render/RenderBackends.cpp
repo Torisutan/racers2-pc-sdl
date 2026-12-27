@@ -16,23 +16,25 @@ sScreenSize *g_screenSize = 0;   // 0x0065307c; made by the renderer
 static const struct {
     const char *name;
     cRenderer *(*get)();
+    int hasNext;                 // the next one is tried if it does not start
 } sRenderers[] = {               // the first is the default
 #ifdef LR2_DIRECTX
-    { "directx8", GetDirectX8Renderer },
+    { "directx8", GetDirectX8Renderer, 0 },
 #endif
-    { "opengl", GetOpenGLRenderer },
-    { "vulkan", GetVulkanRenderer },
-    { "none", GetNoRenderer },
+    { "vulkan", GetVulkanRenderer, 1 },
+    { "opengl", GetOpenGLRenderer, 0 },
+    { "none", GetNoRenderer, 0 },
 };
 
 int SelectRenderer()
 {
-    if (!CmdLine_HasArg("/renderer")) {
+    char name[32] = "opengl";       // these two only mean something there
+    if (!CmdLine_HasArg("/renderer") && !CmdLine_HasArg("/opengles") && !CmdLine_HasArg("/checkopengl")) {
         gpRenderer = sRenderers[0].get();
         return 1;
     }
-    char name[32] = "";
-    CmdLine_GetArgValue("/renderer", name, sizeof(name));
+    if (CmdLine_HasArg("/renderer"))
+        CmdLine_GetArgValue("/renderer", name, sizeof(name));
     for (const auto &renderer : sRenderers) {
         if (strcmp(name, renderer.name) == 0) {
             gpRenderer = renderer.get();
@@ -40,6 +42,23 @@ int SelectRenderer()
         }
     }
     SetStartError("This version has no renderer with the name \"%s\".", name);
+    return 0;
+}
+
+int SelectNextRenderer()
+{
+    if (CmdLine_HasArg("/renderer"))
+        return 0;
+    for (size_t i = 0; i + 1 < sizeof(sRenderers) / sizeof(sRenderers[0]); i++) {
+        if (!sRenderers[i].hasNext || gpRenderer != sRenderers[i].get())
+            continue;
+        fprintf(stderr, "%s\nThe game tries the renderer \"%s\" instead of \"%s\".\n", GetStartError(), sRenderers[i + 1].name, sRenderers[i].name);
+        ClearStartError();              // it says nothing about the next one
+        gpRenderer->ShutdownGeneric();
+        PlatformCloseWindow();
+        gpRenderer = sRenderers[i + 1].get();
+        return 1;
+    }
     return 0;
 }
 
@@ -79,6 +98,11 @@ void SetStartError(const char *format, ...)
     va_start(arguments, format);
     vsnprintf(sStartError, sizeof(sStartError), format, arguments);
     va_end(arguments);
+}
+
+void ClearStartError()
+{
+    sStartError[0] = 0;
 }
 
 const char *GetStartError()

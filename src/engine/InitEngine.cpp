@@ -27,6 +27,7 @@
 #include "ObjectList.h"         // ShutDownAllObjects
 #include "SoundInterface.h"     // ShutdownSoundSystem
 #include "InitEngine.h"
+#include "RenderBackends.h"      // SelectNextRenderer
 
 
 
@@ -34,8 +35,9 @@
 // interface (fed the physics FPS and the app's input-physics tick rate). Returns 1 on success.
 int InitialiseEngine()
 {
-    if (gpRenderer->InitialiseGeneric() == 0)
-        return 0;
+    while (gpRenderer->InitialiseGeneric() == 0)
+        if (!SelectNextRenderer())      // port
+            return 0;
     if (g_inputManager->Initialise() == 0)
         return 0;
     g_controlInterface->Initialise((unsigned int)cAtomPhysics::PhysicsFPS, (unsigned int)cApplication::GetApp()->GetInputPhysicsTicks());
