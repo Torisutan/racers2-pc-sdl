@@ -29,7 +29,7 @@ static const unsigned long long LOGARITHMS_SUM = 0xe7c4a33ee90b0996ull;
 // The folder for saved games, with a path that is much longer than the names of the game may be, and from a current folder that changes later.
 static void TestDataFolder(const char *start)
 {
-    char path[1024], text[8] = "", number[8];
+    char path[1024], text[8] = "", number[16];
     CHECK(!PlatformHasDataFolder() && !PlatformDataFolder(path, sizeof(path)) && !PlatformPathExists(DATA_FOLDER));
     CHECK(!PlatformSetDataFolder("") && !PlatformHasDataFolder());
     strcpy(path, "platformtest.tmp/data \xc3\xa4");
