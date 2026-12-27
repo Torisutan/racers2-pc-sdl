@@ -63,9 +63,14 @@ int cVulkanMemory::AddBlock(const VkMemoryRequirements &needs)
                 return -1;
             vk.GetBufferMemoryRequirements(m_device.m_device, block.buffer, &whole);
         }
-        if (m_device.Allocate(whole, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, block.memory, &block.type) &&
+        const VkMemoryPropertyFlags writable = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        if (m_device.Allocate(whole, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_usage ? writable : 0, block.memory, &block.type) &&
             (!m_usage || vk.BindBufferMemory(m_device.m_device, block.buffer, block.memory, 0) == VK_SUCCESS)) {
             block.size = size;
+            void *place = 0;
+            if (m_usage && (m_device.m_memory.memoryTypes[block.type].propertyFlags & writable) == writable &&
+                vk.MapMemory(m_device.m_device, block.memory, 0, VK_WHOLE_SIZE, 0, &place) == VK_SUCCESS)
+                block.data = (unsigned char *)place;        // until the memory is freed
             break;
         }
         vk.DestroyBuffer(m_device.m_device, block.buffer, 0);
@@ -101,6 +106,12 @@ int cVulkanMemory::TakeForBuffer(VkDeviceSize size, sVulkanPart &part)
     needs.alignment = 16;
     needs.memoryTypeBits = ~0u;
     return Take(needs, part);
+}
+
+unsigned char *cVulkanMemory::GetData(const sVulkanPart &part) const
+{
+    unsigned char *const data = m_blocks[(size_t)part.block].data;
+    return data ? data + part.offset : 0;
 }
 
 void cVulkanMemory::Free(sVulkanPart &part)
@@ -310,20 +321,27 @@ void cVulkanSender::CopyImage(const sSide &from, const sSide &to)
     ChangeSide(to, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
-void cVulkanSender::SendBuffer(VkBuffer buffer, VkDeviceSize offset, const void *data, VkDeviceSize size)
+// Straight into the memory if possible. Thousands of small copies cost the driver of the Raspberry Pi 4 0.1 s when it tidies up after them, seconds later in a race.
+void cVulkanSender::SendBuffer(const cVulkanMemory &memory, const sVulkanPart &part, const void *data, VkDeviceSize size)
 {
+    if (unsigned char *const direct = memory.GetData(part)) {
+        memcpy(direct, data, (size_t)size);
+        return;
+    }
+    const VkBuffer buffer = memory.GetBuffer(part);
+    VkDeviceSize offset = part.offset;
     const unsigned char *from = (const unsigned char *)data;
     while (size > 0) {
-        const VkDeviceSize part = Room(size, 1);
-        if (part == 0)
+        const VkDeviceSize now = Room(size, 1);
+        if (now == 0)
             return;
-        memcpy(m_turns[m_turn].data.data + m_used, from, (size_t)part);
-        const VkBufferCopy copy = { m_used, offset, part };
+        memcpy(m_turns[m_turn].data.data + m_used, from, (size_t)now);
+        const VkBufferCopy copy = { m_used, offset, now };
         vk.CmdCopyBuffer(m_turns[m_turn].commands, m_turns[m_turn].data.buffer, buffer, 1, &copy);
-        m_used += part;
-        from += part;
-        offset += part;
-        size -= part;
+        m_used += now;
+        from += now;
+        offset += now;
+        size -= now;
     }
 }
 

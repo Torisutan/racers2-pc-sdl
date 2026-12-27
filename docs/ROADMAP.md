@@ -398,8 +398,12 @@ Decided beforehand:
     | Raspberry Pi 4 | 70 | 28 | 243 |
   - The state of the race is the same with both everywhere. A bonus round on the Raspberry Pi 4: 73 to 353 pixels once the camera stands still; before that the two runs are not at the
     same moment, as the clock of the test goes on with each question for the time
-- [ ] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
+- [x] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
+  - Vulkan is faster: Raspberry Pi 4 9.0 instead of 13.1 ms for a picture, Windows laptop 1.7 instead of 3.0, Arch Linux 0.67 instead of 0.71 (640 x 480, [SPEED.md](SPEED.md))
+  - Points and indices are written straight into the memory of the graphics card where that is possible. Before, each race on the Raspberry Pi 4 stopped once for 0.1 s
+  - Decided: Vulkan becomes the default where there is no DirectX 8, that is on Linux and 64-bit Windows, once the next box is done. 32-bit Windows stays with DirectX 8
 - [ ] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
+- [ ] Vulkan as the default on Linux and 64-bit Windows, and OpenGL by itself where Vulkan does not start
 
 ## Multiplayer (step 10)
 

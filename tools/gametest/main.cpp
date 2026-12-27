@@ -1845,7 +1845,7 @@ static VKAPI_ATTR void VKAPI_CALL PretendGetNeeds(VkDevice, VkBuffer, VkMemoryRe
 {
     needs->size = sVulkanAsked;         // of the buffer made last
     needs->alignment = 16;
-    needs->memoryTypeBits = 3;
+    needs->memoryTypeBits = 7;
 }
 static VKAPI_ATTR VkResult VKAPI_CALL PretendAllocate(VkDevice, const VkMemoryAllocateInfo *info, const VkAllocationCallbacks *, VkDeviceMemory *memory)
 {
@@ -1935,6 +1935,30 @@ static void TestVulkanMemory()
         CHECK(!memory.TakeForBuffer(1000, none) && none.block == -1 && sVulkanPieces == 1 && sVulkanBuffers == 1);
         sVulkanLeft = 1 << 30;
         memory.Stop();
+        CHECK(sVulkanPieces == 0 && sVulkanBuffers == 0);
+    }
+
+    // Points go straight into memory that both can reach, and only then; textures never.
+    {
+        device.m_memory.memoryTypeCount = 3;
+        device.m_memory.memoryTypes[2].propertyFlags = device.m_memory.memoryTypes[0].propertyFlags | device.m_memory.memoryTypes[1].propertyFlags;
+        cVulkanMemory points(device, 1 << 20, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT), textures(device, 1 << 20, 0);
+        cVulkanSender sender(device);
+        sVulkanPart first, second, texture;
+        VkMemoryRequirements needs = {};
+        needs.size = 100;
+        needs.alignment = 1;
+        needs.memoryTypeBits = 7;
+        static const unsigned char sent[4] = { 1, 2, 3, 4 };
+        CHECK(points.TakeForBuffer(20, first) && points.TakeForBuffer(4, second) && textures.Take(needs, texture));
+        CHECK(points.GetData(first) == sVulkanData && points.GetData(second) == sVulkanData + 32 && textures.GetData(texture) == 0);
+        sender.SendBuffer(points, second, sent, sizeof(sent));
+        CHECK(memcmp(sVulkanData + 32, sent, sizeof(sent)) == 0);
+        points.Stop();
+        textures.Stop();
+        device.m_memory.memoryTypeCount = 2;
+        CHECK(points.TakeForBuffer(20, first) && points.GetData(first) == 0);
+        points.Stop();
         CHECK(sVulkanPieces == 0 && sVulkanBuffers == 0);
     }
 
