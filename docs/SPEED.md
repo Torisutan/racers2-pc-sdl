@@ -291,3 +291,25 @@ Start of demo 0 with 6 cars, OpenGL at 1280x720, the files read before and so in
 | of world and track: textures, with reading them | 594 | 84 |
 | other reading | 303 | 72 |
 | sending the terrain | 107 | not listed |
+
+## Vulkan against OpenGL (2026-12-27)
+
+Real pictures, without `/times`: the time of a long run of demo 0 with 6 cars less that of a short one, divided by the pictures between them. The renderers in turns,
+averages in milliseconds for a picture:
+
+| | Size | Runs each | DirectX 8 | OpenGL | Vulkan |
+|---|---|---|---|---|---|
+| Raspberry Pi 4 | 640x480 | 3 | | 13.1 | 9.0 |
+| | 1280x720 | 3 | | 16.4 | 14.3 |
+| Arch Linux, Radeon | 640x480 | 5 | | 0.71 | 0.67 |
+| | 1920x1080 | 5 | | 0.73 | 0.68 |
+| Windows laptop, Intel UHD | 640x480 | 2 | 3.2 | 3.0 | 1.7 |
+| the same, GeForce MX130 | 640x480 | 2 | not measured | not measured | 1.9 |
+
+The two runs on Windows are up to 1.2 ms apart, so those figures are rough. On the Raspberry Pi 4 the processor needs less time, 4.2 instead of 7.4 ms for the
+collected models; the graphics chip needs as long as before.
+
+At first each race with Vulkan stopped once on the Raspberry Pi 4, for 112 to 117 ms, in one of the pictures 109 to 151 (four runs). At the end of loading each model
+was sent with a small copy of its own. `strace` showed the driver giving back thousands of pieces of memory about then: the same trap as with OpenGL above. Now
+points and indices are written straight into the memory of the graphics card if the processor can reach it, without any copy. The longest picture of four runs is
+21 ms.

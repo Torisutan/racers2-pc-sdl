@@ -23,6 +23,7 @@ struct cVulkanMemory {
     int      Take(const VkMemoryRequirements &needs, sVulkanPart &part);     // 0 = there is none left
     int      TakeForBuffer(VkDeviceSize size, sVulkanPart &part);
     void     Free(sVulkanPart &part);          // the graphics card must not use it any more
+    unsigned char *GetData(const sVulkanPart &part) const;       // of points and indices: where this program can write to it, 0 = it cannot
     VkDeviceMemory GetMemory(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].memory; }
     VkBuffer       GetBuffer(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].buffer; }
 
@@ -33,6 +34,7 @@ private:
         VkBuffer          buffer;       // over all of it
         VkDeviceSize      size;
         uint32_t          type;
+        unsigned char    *data;         // 0 = only the graphics card can reach it
         std::vector<sGap> gaps;         // in order, never two that touch
     };
     int  TakeFrom(int block, const VkMemoryRequirements &needs, sVulkanPart &part);
@@ -67,7 +69,7 @@ struct cVulkanSender {
     void SendImage(VkImage image, int side, int level, int width, int height, const unsigned char *pixels);        // four bytes each
     struct sSide { VkImage image; int side, level, width, height; };
     void CopyImage(const sSide &from, const sSide &to);         // to the nearest pixels
-    void SendBuffer(VkBuffer buffer, VkDeviceSize offset, const void *data, VkDeviceSize size);
+    void SendBuffer(const cVulkanMemory &memory, const sVulkanPart &part, const void *data, VkDeviceSize size);     // nothing uses the part yet
     void Send();
 
 private:

@@ -162,12 +162,12 @@ int cVulkanRenderer::OpenOutput()
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
-    m_sender.SendBuffer(m_pointMemory.GetBuffer(m_missing), m_missing.offset, &missing, sizeof(missing));
+    m_sender.SendBuffer(m_pointMemory, m_missing, &missing, sizeof(missing));
     static const unsigned short corners[6] = { 0, 1, 2, 1, 3, 2 };
     static unsigned short indices[MAX_SHADOW_VERTICES / 4 * 6];
     for (int i = 0; i < MAX_SHADOW_VERTICES / 4 * 6; i++)
         indices[i] = (unsigned short)(i / 6 * 4 + corners[i % 6]);
-    m_sender.SendBuffer(m_pointMemory.GetBuffer(m_volumeIndices), m_volumeIndices.offset, indices, sizeof(indices));
+    m_sender.SendBuffer(m_pointMemory, m_volumeIndices, indices, sizeof(indices));
     for (unsigned int unit = 0; unit < NUM_UNITS; unit++)
         UseTexture(unit, 0, 0, 0);
     ResetStates();
@@ -651,7 +651,7 @@ cVulkanStream::sPlace cVulkanRenderer::GetCopy(sVulkanCopy &copy, unsigned revis
             Retire(copy.part);
             if (size == 0 || !m_pointMemory.TakeForBuffer(size, copy.part))
                 return place;
-            m_sender.SendBuffer(m_pointMemory.GetBuffer(copy.part), copy.part.offset, data, size);
+            m_sender.SendBuffer(m_pointMemory, copy.part, data, size);
             copy.revision = revision;
         }
         place.buffer = m_pointMemory.GetBuffer(copy.part);
@@ -854,7 +854,7 @@ void cVulkanRenderer::SendTerrainPoints(const sTerrainPoint *points, int count)
     Retire(m_terrainPoints);
     const VkDeviceSize size = (VkDeviceSize)count * sizeof(sTerrainPoint);
     if (size > 0 && m_pointMemory.TakeForBuffer(size, m_terrainPoints))
-        m_sender.SendBuffer(m_pointMemory.GetBuffer(m_terrainPoints), m_terrainPoints.offset, points, size);
+        m_sender.SendBuffer(m_pointMemory, m_terrainPoints, points, size);
 }
 
 int cVulkanRenderer::MostTextureSize(int sides) const
