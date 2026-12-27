@@ -1,11 +1,13 @@
 // Times.cpp -- see Times.h. Not in the original.
 //
 // The file has one table for the races and one for all else, which is the start, the menus and the loading. Each line is a part of the
-// line above it with less indentation; what no part accounts for is the difference. The longest time shows what makes a race stutter.
+// line above it with less indentation; what no part accounts for is the difference. The longest pictures come last, each with its parts:
+// they show what makes a race stutter.
 #include "Times.h"
 #include "CmdLine.h"
 #include "PlatformTime.h"
 #include "Random.h"
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,6 +17,13 @@ struct sTimedPart {
     const char         *name;
     int                 parent;         // -1: none
     unsigned long long  count, sum, longest;
+    unsigned long long  inPicture;      // since the last picture began
+};
+
+struct sLongPicture {
+    unsigned int                    number;
+    unsigned long long              time;
+    std::vector<unsigned long long> parts;      // as in sTimedPhase
 };
 
 struct sTimedPhase {
@@ -22,6 +31,7 @@ struct sTimedPhase {
     std::vector<sTimedPart> parts;
     unsigned long long      time;
     unsigned int            steps, pictures;
+    std::vector<sLongPicture> longest;          // the longest first
 };
 
 struct sRunning {
@@ -37,7 +47,7 @@ static bool FindFileName()
 }
 
 struct cTimes {
-    sTimedPhase           phases[2] = { { "Start, menus and loading", {}, 0, 0, 0 }, { "Races", {}, 0, 0, 0 } };
+    sTimedPhase           phases[2] = { { "Start, menus and loading", {}, 0, 0, 0, {} }, { "Races", {}, 0, 0, 0, {} } };
     int                   phase = 0;
     std::vector<sRunning> running;
     unsigned long long    phaseStart = PlatformTicks();
@@ -46,6 +56,8 @@ struct cTimes {
     ~cTimes() { Write(); }
     void Write();
     void WritePart(FILE *file, const sTimedPhase &from, int parent, int depth) const;
+    void EndPicture();
+    void WriteLongPart(FILE *file, const sTimedPhase &from, const sLongPicture &picture, int parent, int depth) const;
 };
 
 static cTimes &Times()
@@ -65,7 +77,7 @@ void Times_Start(const char *name)
     while (part < (int)parts.size() && (parts[(size_t)part].parent != parent || strcmp(parts[(size_t)part].name, name) != 0))
         part++;
     if (part == (int)parts.size())
-        parts.push_back({ name, parent, 0, 0, 0 });
+        parts.push_back({ name, parent, 0, 0, 0, 0 });
     times.running.push_back({ part, PlatformTicks() });
 }
 
@@ -78,9 +90,32 @@ void Times_Stop()
     const unsigned long long time = now - last.start;
     part.count++;
     part.sum += time;
+    part.inPicture += time;
     if (time > part.longest)
         part.longest = time;
     times.running.pop_back();
+}
+
+// Keeps the last picture if it is one of the longest.
+void cTimes::EndPicture()
+{
+    const size_t most = 12;
+    sTimedPhase &now = phases[phase];
+    sLongPicture picture = { now.pictures, 0, {} };
+    for (sTimedPart &part : now.parts) {
+        if (part.parent == -1)
+            picture.time += part.inPicture;
+        picture.parts.push_back(part.inPicture);
+        part.inPicture = 0;
+    }
+    size_t place = now.longest.size();
+    while (place > 0 && now.longest[place - 1].time < picture.time)
+        place--;
+    if (place == most)
+        return;
+    now.longest.insert(now.longest.begin() + (std::ptrdiff_t)place, picture);
+    if (now.longest.size() > most)
+        now.longest.pop_back();
 }
 
 void Times_Picture()
@@ -93,6 +128,7 @@ void Times_Picture()
     if (!gTimesActive)
         return;
     cTimes &times = Times();
+    times.EndPicture();
     const int phase = cRandomWrapper::GetRandomWrapper()->m_randomEnabled ? 1 : 0;      // on only while a track runs
     if (phase != times.phase) {
         const unsigned long long now = PlatformTicks();
@@ -136,6 +172,16 @@ void cTimes::WritePart(FILE *file, const sTimedPhase &from, int parent, int dept
     }
 }
 
+void cTimes::WriteLongPart(FILE *file, const sTimedPhase &from, const sLongPicture &picture, int parent, int depth) const
+{
+    for (size_t i = 0; i < picture.parts.size(); i++) {
+        if (from.parts[i].parent != parent || Milliseconds(picture.parts[i]) < 0.1)
+            continue;
+        fprintf(file, "%10.1f  %*s%s\n", Milliseconds(picture.parts[i]), depth * 2, "", from.parts[i].name);
+        WriteLongPart(file, from, picture, (int)i, depth + 1);
+    }
+}
+
 void cTimes::Write()
 {
     if (written)
@@ -152,6 +198,10 @@ void cTimes::Write()
         fprintf(file, "%10s %8s %10s %10s  (milliseconds)\n", "all", "times", "each", "longest");
         WritePart(file, from, -1, 0);
         fprintf(file, "\n");
+    }
+    for (const sLongPicture &picture : phases[1].longest) {
+        fprintf(file, "Picture %u of the races\n", picture.number);
+        WriteLongPart(file, phases[1], picture, -1, 0);
     }
     fclose(file);
 }

@@ -27,6 +27,8 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <vector>
 
 // A rectangle over the whole picture. In a texture of a movie the first row is the top one, and the bytes are blue, green, red.
 static const char sMovieVertexShader[] = R"(
@@ -216,6 +218,14 @@ struct sShaderLight {
 struct sCardBuffer {
     GLuint   object;
     unsigned revision;          // of what it holds
+    size_t   offset;            // where that begins
+    int      shared;            // 0: `object` belongs to it alone, else its number in m_sharedBuffers + 1
+};
+
+// Everything that is loaded for a race in one: a small buffer costs the driver several pieces of memory of at least 4 KB.
+struct sSharedBuffer {
+    GLuint object;
+    int    users;
 };
 
 // Where the parts of the vertices of a model are, for OpenGL. Kept with each buffer, as setting it costs more than drawing.
@@ -261,7 +271,7 @@ struct cOpenGLRenderer : cNoRenderer {
           m_volumePoints(0), m_volumeIndices(0), m_stencilOps(), m_stencilTest(GL_ALWAYS), m_stencilRef(0), m_overdrawMap(0), m_pixelShift(0.0f),
           m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_whiteCube(0),
           m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0), m_terrainRevision(0),
-          m_lineBuffer(0), m_vertexCopies(), m_indexCopies(),
+          m_lineBuffer(0), m_vertexCopies(), m_indexCopies(), m_sharedBuffers(),
           m_shining(0), m_numShining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f) {}
 
     void Shutdown() override;
@@ -344,6 +354,11 @@ private:
     sMatrix4 FromPixels() const;
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void BindModel(cRenderGroup &group, int coordinates);
+    void BindPoints(cMemoryVertexBuffer &vertices, int coordinates);
+    void SendIndices(const cMemoryPrimitiveBuffer &indices);
+    void SendEverything();
+    void Release(sCardBuffer &copy);
+    void SendAlone(sCardBuffer &copy, const void *data, int bytes, GLenum usage);
     void DrawModel(cRenderGroup &group);
     void DrawModelLines(cRenderGroup &group);
     void ForgetUnusedCopies(int all);
@@ -386,6 +401,7 @@ private:
     GLuint m_lineBuffer;
     sCardVertices m_vertexCopies[MAX_BUFFERS];
     sCardBuffer m_indexCopies[MAX_BUFFERS];
+    std::vector<sSharedBuffer> m_sharedBuffers;         // those without users are free
     unsigned m_shining;                                 // the lights that are on for what is drawn
     int    m_numShining, m_lightsValid;                 // of what the shader has
     int    m_lighting;
@@ -1325,32 +1341,55 @@ void cOpenGLRenderer::ApplyMaterial(cMaterial &material, int vertexGlow, int ver
     m_modelMaterialAlpha.Set(alpha);
 }
 
-// The vertices and indices of a group, sent to the graphics card if they have changed.
-void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
+void cOpenGLRenderer::Release(sCardBuffer &copy)
 {
-    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
-    cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
-    sCardVertices &vertexCopy = m_vertexCopies[&vertices - m_vertexBuffers];
-    sCardBuffer &indexCopy = m_indexCopies[&indices - m_primitiveBuffers];
-
-    if (vertexCopy.object == 0) {
-        gl.GenBuffers(1, &vertexCopy.object);
-        gl.GenVertexArrays(1, &vertexCopy.layout);
+    if (copy.shared) {
+        sSharedBuffer &shared = m_sharedBuffers[(size_t)copy.shared - 1];
+        if (--shared.users == 0)
+            glState.DeleteBuffer(shared.object);
+        copy.object = 0;
+    } else {
+        glState.DeleteBuffer(copy.object);
     }
+    copy.revision = 0;
+    copy.offset = 0;
+    copy.shared = 0;
+}
+
+// Into a buffer of its own.
+void cOpenGLRenderer::SendAlone(sCardBuffer &copy, const void *data, int bytes, GLenum usage)
+{
+    if (copy.shared)
+        Release(copy);
+    if (copy.object == 0)
+        gl.GenBuffers(1, &copy.object);
+    glState.BindVertexBuffer(copy.object);      // OpenGL takes indices there as well, and that belongs to no layout
+    gl.BufferData(GL_ARRAY_BUFFER, bytes, data, usage);
+}
+
+// Sends the vertices to the graphics card if they have changed, and makes their layout the current one.
+void cOpenGLRenderer::BindPoints(cMemoryVertexBuffer &vertices, int coordinates)
+{
+    sCardVertices &vertexCopy = m_vertexCopies[&vertices - m_vertexBuffers];
+    if (vertexCopy.layout == 0)
+        gl.GenVertexArrays(1, &vertexCopy.layout);
     glState.BindVertexArray(vertexCopy.layout);
     const int flags = vertices.GetFlags(), size = vertices.GetVertexSize();
     if (vertexCopy.revision != vertices.m_revision) {
-        glState.BindVertexBuffer(vertexCopy.object);
-        gl.BufferData(GL_ARRAY_BUFFER, vertices.GetNumVertices() * size, vertices.GetVertexOffset(0), vertices.m_modifiable ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+        cTimed timed("Sending points");
+        if (vertexCopy.shared || vertexCopy.object == 0)
+            vertexCopy.size = 0;        // the layout is for another buffer
+        SendAlone(vertexCopy, vertices.GetVertexOffset(0), vertices.GetNumVertices() * size, vertices.m_modifiable ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
         vertexCopy.revision = vertices.m_revision;
     }
     const int numCoordinates = (flags & 8) ? vertices.GetNumTextureCoords() : 0;
-    const bool hasNormal = (flags & 2) != 0, hasColour = (flags & 0x14) != 0, hasPlace = coordinates < numCoordinates;
     if (vertexCopy.flags != flags || vertexCopy.size != size || vertexCopy.numCoordinates != numCoordinates || vertexCopy.coordinates != coordinates) {
+        const bool hasNormal = (flags & 2) != 0, hasColour = (flags & 0x14) != 0, hasPlace = coordinates < numCoordinates;
         glState.BindVertexBuffer(vertexCopy.object);
-        const auto Attribute = [size](GLuint index, bool there, GLint count, GLenum type, GLboolean normalised, int offset) {
+        const size_t begin = vertexCopy.offset;
+        const auto Attribute = [size, begin](GLuint index, bool there, GLint count, GLenum type, GLboolean normalised, int offset) {
             if (there) {
-                gl.VertexAttribPointer(index, count, type, normalised, size, (const void *)(size_t)offset);
+                gl.VertexAttribPointer(index, count, type, normalised, size, (const void *)(begin + (size_t)offset));
                 gl.EnableVertexAttribArray(index);
             } else {
                 gl.DisableVertexAttribArray(index);
@@ -1366,31 +1405,107 @@ void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
         vertexCopy.numCoordinates = numCoordinates;
         vertexCopy.coordinates = coordinates;
     }
+}
+
+void cOpenGLRenderer::SendIndices(const cMemoryPrimitiveBuffer &indices)
+{
+    sCardBuffer &copy = m_indexCopies[&indices - m_primitiveBuffers];
+    if (copy.revision == indices.m_revision)
+        return;
+    cTimed timed("Sending indices");
+    SendAlone(copy, indices.GetIndices(), indices.GetNumIndices() * (int)sizeof(unsigned short), GL_STATIC_DRAW);
+    copy.revision = indices.m_revision;
+}
+
+void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
+{
+    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
+    const cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
+    SendIndices(indices);
+    BindPoints(vertices, coordinates);
+
+    sCardVertices &vertexCopy = m_vertexCopies[&vertices - m_vertexBuffers];
     // What stands for the parts that vertices do not have. Models with them may have changed it.
-    if (!hasNormal)
+    if (!(vertexCopy.flags & 2))
         gl.VertexAttrib4f(1, 0.0f, 0.0f, 0.0f, 0.0f);
-    if (!hasColour)
+    if (!(vertexCopy.flags & 0x14))
         gl.VertexAttrib4f(2, 1.0f, 1.0f, 1.0f, 1.0f);
-    if (!hasPlace)
+    if (coordinates >= vertexCopy.numCoordinates)
         gl.VertexAttrib4f(3, 0.0f, 0.0f, 0.0f, 0.0f);
 
-    if (indexCopy.object == 0)
-        gl.GenBuffers(1, &indexCopy.object);
-    if (vertexCopy.indices != indexCopy.object || indexCopy.revision != indices.m_revision) {
-        gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexCopy.object);
-        vertexCopy.indices = indexCopy.object;
+    const GLuint object = m_indexCopies[&indices - m_primitiveBuffers].object;
+    if (vertexCopy.indices != object) {
+        gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, object);
+        vertexCopy.indices = object;
     }
-    if (indexCopy.revision != indices.m_revision) {
-        gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, indices.GetNumIndices() * (int)sizeof(unsigned short), indices.GetIndices(), GL_STATIC_DRAW);
-        indexCopy.revision = indices.m_revision;
+}
+
+// Everything that is loaded and does not change, so that no picture of a race has to wait for it when it comes into sight.
+void cOpenGLRenderer::SendEverything()
+{
+    cTimed timed("Sending everything");
+    // First how much it is, then all of it into one buffer.
+    char *all = 0;
+    size_t size = 0;
+    sSharedBuffer shared = { 0, 0 };
+    size_t number = 0;
+    while (number < m_sharedBuffers.size() && m_sharedBuffers[number].users != 0)
+        number++;
+    const auto Add = [&](sCardBuffer &copy, unsigned revision, const void *data, int bytes) {
+        if (copy.revision == revision || bytes == 0)
+            return false;
+        if (all) {
+            Release(copy);
+            memcpy(all + size, data, (size_t)bytes);
+            copy.object = shared.object;
+            copy.revision = revision;
+            copy.offset = size;
+            copy.shared = (int)number + 1;
+            shared.users++;
+        }
+        size += ((size_t)bytes + 15) & ~(size_t)15;
+        return true;
+    };
+    const auto AddAll = [&]() {
+        size = 0;
+        for (int i = 0; i < MAX_BUFFERS; i++) {
+            cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
+            const cMemoryPrimitiveBuffer &indices = m_primitiveBuffers[i];
+            if (vertices.m_inUse && !vertices.m_modifiable
+                && Add(m_vertexCopies[i], vertices.m_revision, vertices.GetVertexOffset(0), vertices.GetNumVertices() * vertices.GetVertexSize()))
+                m_vertexCopies[i].size = 0;
+            if (indices.m_inUse)
+                Add(m_indexCopies[i], indices.m_revision, indices.GetIndices(), indices.GetNumIndices() * (int)sizeof(unsigned short));
+        }
+    };
+    AddAll();
+    if (size > 0)
+        all = (char *)calloc(size, 1);
+    if (all) {              // else each is sent when it comes into sight
+        gl.GenBuffers(1, &shared.object);
+        AddAll();
+        glState.BindVertexBuffer(shared.object);
+        gl.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)size, all, GL_STATIC_DRAW);
+        free(all);
+        if (number == m_sharedBuffers.size())
+            m_sharedBuffers.push_back(shared);
+        else
+            m_sharedBuffers[number] = shared;
+        for (int i = 0; i < MAX_BUFFERS; i++)
+            if (m_vertexCopies[i].shared == (int)number + 1)
+                BindPoints(m_vertexBuffers[i], 0);          // makes the layout; most have only these coordinates
     }
+    if (terrainShadowList->count > 0 && m_terrainRevision != cTerrain2::s_revision)
+        SendTerrainPoints(**ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0)));
+    CheckErrors("loading");
 }
 
 void cOpenGLRenderer::DrawModel(cRenderGroup &group)
 {
     static const GLenum types[6] = { GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN, GL_LINES, GL_LINE_STRIP, GL_POINTS };
     const ePrimitiveType type = group.GetPrimitiveBuffer()->GetType();
-    gl.DrawElements(types[type], group.GetNumIndices(type), GL_UNSIGNED_SHORT, 0);
+    const sCardBuffer &copy = m_indexCopies[static_cast<const cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer()) - m_primitiveBuffers];
+    gl.DrawElements(types[type], group.GetNumIndices(type), GL_UNSIGNED_SHORT, (const void *)copy.offset);
 }
 
 // Is the triangle seen from behind? `matrix` takes its corners to clip space.
@@ -1594,6 +1709,7 @@ void cOpenGLRenderer::RenderTerrain(cTerrain2 *terrain)
 
 void cOpenGLRenderer::SendTerrainPoints(const cTerrain2 &terrain)
 {
+    cTimed timed("Sending the terrain");
     const size_t size = (size_t)CountTerrainPoints(terrain) * sizeof(sTerrainPoint);
     sTerrainPoint *const points = (sTerrainPoint *)malloc(size);
     if (points == 0)
@@ -1632,13 +1748,11 @@ void cOpenGLRenderer::ForgetUnusedCopies(int all)
         sCardVertices &vertices = m_vertexCopies[i];
         if (all || !m_vertexBuffers[i].m_inUse) {
             glState.DeleteVertexArray(vertices.layout);
-            glState.DeleteBuffer(vertices.object);
+            Release(vertices);
             vertices = sCardVertices();
         }
-        if (all || !m_primitiveBuffers[i].m_inUse) {
-            glState.DeleteBuffer(m_indexCopies[i].object);
-            m_indexCopies[i] = sCardBuffer();
-        }
+        if (all || !m_primitiveBuffers[i].m_inUse)
+            Release(m_indexCopies[i]);
         vertices.indices = 0;       // its number may be given to another buffer now
     }
 }
@@ -1672,6 +1786,7 @@ void cOpenGLTexture::Delete()
 
 int cOpenGLTexture::Fill(const cBitmap &bitmap, int side, int levels)
 {
+    cTimed timed("Sending a texture");
     unsigned char *pixels = (unsigned char *)malloc((size_t)m_width * (size_t)m_height * 4);
     if (pixels == 0 || m_object == 0) {
         free(pixels);
@@ -1755,9 +1870,11 @@ int cOpenGLRenderer::ReadTexture(int texture, int side, int level, unsigned char
 // 2 = a level is loaded.
 int cOpenGLRenderer::SetLoadingState(int state)
 {
-    if (state == 2)
-        CopyDefaultSkyBox();
     ForgetUnusedCopies(0);
+    if (state == 2) {
+        CopyDefaultSkyBox();
+        SendEverything();
+    }
     return 1;
 }
 

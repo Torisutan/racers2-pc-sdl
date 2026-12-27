@@ -75,3 +75,23 @@ The price: 19 MB on the graphics card, and the first picture of a race takes 6 m
 
 The marks that say which edges have a less detailed neighbour (`sMapGrid::edge`) are never set for the least detailed level; the file of world 0 has rubbish there.
 The original does not read them.
+
+## What makes a race stutter (2026-12-27)
+
+`/times` now lists the twelve longest pictures of the races, each with its parts, and the renderer names what it sends to the graphics card. On a Raspberry Pi 4
+the longest were the first (238 ms), the second (128) and number 228 (79): every model, and the terrain, was sent when it came into sight for the first time. Now
+all that is loaded and does not change is sent at the end of loading, which takes 0.16 s longer for it there.
+
+Pictures above 80 ms among the first 250 of a race on the Raspberry Pi, milliseconds:
+
+| | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| when it comes into sight | 234, 127 | 250, 148 | 181, 87 |
+| at the end of loading, a buffer for each | 120, 117 | 130, 124 | 104 |
+| at the end of loading, one buffer for all | 80 | none | 82 |
+
+Another game ran beside the runs of the last row at times. The second row is a trap: 2735 small buffers made the driver allocate about 9000 pieces of memory
+(`strace`), and it gave most of them back two seconds later, in the middle of the race, for which it took twice 90 ms. With one buffer for everything there are
+fewer pieces than before the change.
+
+The Windows laptop, OpenGL, one run each of 1500 pictures: the longest 28 instead of 46 ms, all others but two below 11 ms, 6.4 instead of 7.6 ms for a picture.
