@@ -170,7 +170,7 @@ struct cPS2PrimitiveBuffer : cPrimitiveBuffer {
         m_directAccess = 0;
         m_directAccessEnabled = 0;
         m_unknown5 = 0;
-        m_unknown6 = 0;
+        m_refilled = 0;
     }
     ~cPS2PrimitiveBuffer() { Delete(); }
     int IsFree() const { return !m_allocated; } // [inferred inline query], as sPCVertexStorage::IsFree
@@ -189,7 +189,7 @@ struct cPS2PrimitiveBuffer : cPrimitiveBuffer {
     unsigned int m_unknown3 : 1;
     unsigned int m_modifiable : 1;         // bit 4
     unsigned int m_unknown5 : 1;
-    unsigned int m_unknown6 : 1;
+    unsigned int m_refilled : 1;           // port: written from the start each time, see CreateHardwareBuffer
 };
 LR2_CHECK(sizeof(cPS2PrimitiveBuffer) == 0x30);
 

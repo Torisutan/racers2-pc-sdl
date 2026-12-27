@@ -18,7 +18,9 @@ int cPS2PrimitiveBuffer::CreateHardwareBuffer()
     if (m_d3dBuffer != 0)
         return 1;
     IDirect3DDevice8 *device = gMDRenderer.pDevice;
-    device->CreateIndexBuffer((unsigned int)(numIndices * 2), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_d3dBuffer);
+    // Port: a dynamic buffer can be thrown away when it is locked. Otherwise the lock waits until the graphics card has drawn with it.
+    const DWord usage = D3DUSAGE_WRITEONLY | (m_refilled ? (DWord)D3DUSAGE_DYNAMIC : 0);
+    device->CreateIndexBuffer((unsigned int)(numIndices * 2), usage, D3DFMT_INDEX16, D3DPOOL_DEFAULT, &m_d3dBuffer);
     return 1;
 }
 

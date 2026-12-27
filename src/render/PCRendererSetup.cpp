@@ -169,7 +169,8 @@ int cPS2Renderer::CreateDynamicBuffers()
 {
     pDevice->CreateVertexBuffer(2048 * sizeof(sParticleVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
                                 D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_SPECULAR | D3DFVF_TEX1, D3DPOOL_DEFAULT, &particleVB);
-    pDevice->CreateVertexBuffer((size_t)field_c7edc * sizeof(sTerrainVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
+    // Port: four times as many, for each layer its own (RenderTerrain).
+    pDevice->CreateVertexBuffer((size_t)field_c7edc * 4 * sizeof(sTerrainVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
                                 D3DFVF_XYZ | D3DFVF_NORMAL | D3DFVF_DIFFUSE | D3DFVF_TEX1, D3DPOOL_DEFAULT, &terrainVB0);
     if (UsingHardwareTransformation() == 0)
         pDevice->CreateVertexBuffer((size_t)field_c7edc * sizeof(sTerrainScreenVertex), vertexBufferUsage | D3DUSAGE_DYNAMIC,
@@ -690,7 +691,7 @@ int cPS2PrimitiveBuffer::Open(int first, int count, int)
     if (m_directAccessEnabled == 1) {
         m_savedIndexBase = indexBase;
         BYTE *data;
-        if (m_d3dBuffer->Lock((unsigned int)first, (unsigned int)(count * 2), &data, 0) != D3D_OK)
+        if (m_d3dBuffer->Lock((unsigned int)first, (unsigned int)(count * 2), &data, m_refilled && first == 0 ? D3DLOCK_DISCARD : 0) != D3D_OK)
             return 0;
         indexBase = (unsigned short *)data - m_openFirst;
     }

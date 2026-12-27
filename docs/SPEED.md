@@ -95,3 +95,23 @@ Another game ran beside the runs of the last row at times. The second row is a t
 fewer pieces than before the change.
 
 The Windows laptop, OpenGL, one run each of 1500 pictures: the longest 28 instead of 46 ms, all others but two below 11 ms, 6.4 instead of 7.6 ms for a picture.
+
+## The terrain with DirectX 8 (2026-12-27)
+
+The original draws a strip of terrain once for each of its up to four textures and changes the colours of the points in between. It locks the same points it has
+just drawn (`IDirect3DVertexBuffer8::Lock` without `D3DLOCK_DISCARD`), so the processor waits until the graphics card is done with them, 37 times for a picture.
+Its indices are locked in the same way for each strip. Now the points for all textures are written in one go, one behind the other, and both buffers are thrown
+away when they are locked.
+
+Windows laptop, 640x480, demo 0, 6 cars, the first 1000 steps, in milliseconds for a picture (after: two runs):
+
+| | before | after |
+|---|---|---|
+| **Picture** | **21.4** | **7.6, 7.3** |
+| - objects | 15.7 | 1.3, 1.2 |
+| - - the terrain | 15.0 | |
+| - - - waiting for the layers | 9.9 | none |
+| - collected models | 4.6 | 5.3, 5.1 |
+
+88 pictures of eight games (five worlds, a battle, a split screen, 16 cars) are the same to the byte, and so is the state of the races. Only computers that let
+the graphics card transform the points take this way; the other one is as before.
