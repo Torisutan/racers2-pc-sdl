@@ -1117,6 +1117,8 @@ int cTerrain2::DataFileExists()
 // STATIC MEMBER, not a free function. Collapsed 2026-07-30 (alias closure).
 #include "MemorySystem.h"   // cMemorySystem::GetMemorySys 0x004a3ed0 / ::FreeMemory 0x004a4150
 
+unsigned int cTerrain2::s_revision = 1;
+
 // cTerrain2::ShutDownObject()  (OG 0x004c8fe0, 0x22a bytes; PS2 0x307840, vtable slot 7) — free every terrain
 // resource: base ShutDownObject, remove from the renderer shadow list, delete the occlusion determiner, tear
 // down the collision object/shell, clear the two mip-record arrays (@+0x258 fwd / @+0x49c4 back, stride 0x48),
@@ -1611,6 +1613,7 @@ static inline void SetDifference(Vector &result, const Vector &a, const Vector &
 void cTerrain2::InitialiseObject()
 {
     if (!m_State.flag23) {
+        s_revision++;
         sFileName name;
         cObject::m_renderObject = new cRenderTerrain(this);
         m_groupMaterial = gpRenderer->LoadMaterial(m_shade, 1);

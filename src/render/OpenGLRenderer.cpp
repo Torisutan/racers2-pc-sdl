@@ -9,6 +9,7 @@
 #include "MovieFile.h"
 #include "NoRenderer.h"
 #include "Overlay.h"
+#include "DebugHandling.h"
 #include "OpenGLState.h"
 #include "Particles.h"
 #include "PlatformWindow.h"
@@ -259,7 +260,7 @@ struct cOpenGLRenderer : cNoRenderer {
           m_flatProgram(0), m_flatVertices(0), m_flatBuffer(0), m_particles(), m_numParticleVertices(0), m_volumeVertices(0),
           m_volumePoints(0), m_volumeIndices(0), m_stencilOps(), m_stencilTest(GL_ALWAYS), m_stencilRef(0), m_overdrawMap(0), m_pixelShift(0.0f),
           m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_whiteCube(0),
-          m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0),
+          m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0), m_terrainRevision(0),
           m_lineBuffer(0), m_vertexCopies(), m_indexCopies(),
           m_shining(0), m_numShining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f) {}
 
@@ -318,7 +319,8 @@ protected:
     int OpenOutput() override;
     int ResizeOutput() override;
     void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override;
-    void DrawTerrainStrip(const sTerrainStrip &strip) override;
+    void DrawTerrainPicture(const sTerrainPicture &picture) override;
+    void SendTerrainPoints(const cTerrain2 &terrain);
 
 private:
     void SavePicture(const char *name);     // 0 = as a photo
@@ -380,6 +382,7 @@ private:
     cOpenGLUniform<1>  m_modelNumLights, m_modelLeastAlpha, m_modelSecondFrom, m_modelIsCube, m_modelCombine, m_modelMaterialAlpha;
     GLuint m_whiteCube;
     GLuint m_terrainVertices, m_terrainPoints, m_terrainIndices;
+    unsigned m_terrainRevision;                         // of what is in m_terrainPoints, 0 = nothing
     GLuint m_lineBuffer;
     sCardVertices m_vertexCopies[MAX_BUFFERS];
     sCardBuffer m_indexCopies[MAX_BUFFERS];
@@ -1161,6 +1164,7 @@ int cOpenGLRenderer::PrepareModels()
     gl.GenVertexArrays(1, &m_terrainVertices);
     glState.BindVertexArray(m_terrainVertices);
     gl.GenBuffers(1, &m_terrainPoints);
+    m_terrainRevision = 0;
     gl.GenBuffers(1, &m_terrainIndices);
     gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_terrainIndices);
     glState.BindVertexBuffer(m_terrainPoints);
@@ -1580,28 +1584,44 @@ void cOpenGLRenderer::RenderTerrain(cTerrain2 *terrain)
     m_modelCombine.Set(COMBINE_PLAIN);
     m_modelLeastAlpha.Set(0.0f);
     glState.BindVertexArray(m_terrainVertices);
+    if (m_terrainRevision != cTerrain2::s_revision)
+        SendTerrainPoints(*terrain);
     DrawTerrain(*terrain);
     static const float noLayer[4] = {};
     m_modelLayer.SetVectors(noLayer, 1);
     SetTransparency(0);
 }
 
-void cOpenGLRenderer::DrawTerrainStrip(const sTerrainStrip &strip)
+void cOpenGLRenderer::SendTerrainPoints(const cTerrain2 &terrain)
 {
-    if (strip.numIndices == 0)
-        return;
+    const size_t size = (size_t)CountTerrainPoints(terrain) * sizeof(sTerrainPoint);
+    sTerrainPoint *const points = (sTerrainPoint *)malloc(size);
+    if (points == 0)
+        Fatal("Not enough memory for the terrain.");
+    MakeTerrainPoints(terrain, points);
     glState.BindVertexBuffer(m_terrainPoints);
-    gl.BufferData(GL_ARRAY_BUFFER, strip.numPoints * (int)sizeof(sTerrainPoint), strip.points, GL_STREAM_DRAW);
-    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, strip.numIndices * (int)sizeof(unsigned short), strip.indices, GL_STREAM_DRAW);
-    glState.Disable(GL_BLEND);
-    for (int layer = 0; layer < strip.numLayers; layer++) {
-        if (layer == 1)
-            glState.Enable(GL_BLEND);
-        float which[4] = {};
-        which[layer] = 1.0f;
-        m_modelLayer.SetVectors(which, 1);
-        BindTexture(0, strip.textures[layer], 3);
-        gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_SHORT, 0);
+    gl.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)size, points, GL_STATIC_DRAW);
+    free(points);
+    m_terrainRevision = cTerrain2::s_revision;
+}
+
+void cOpenGLRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
+{
+    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, picture.numIndices * (int)sizeof(unsigned int), picture.indices, GL_STREAM_DRAW);
+    for (int i = 0; i < picture.numStrips; i++) {
+        const sTerrainStrip &strip = picture.strips[i];
+        if (strip.numIndices == 0)
+            continue;
+        glState.Disable(GL_BLEND);
+        for (int layer = 0; layer < strip.numLayers; layer++) {
+            if (layer == 1)
+                glState.Enable(GL_BLEND);
+            float which[4] = {};
+            which[layer] = 1.0f;
+            m_modelLayer.SetVectors(which, 1);
+            BindTexture(0, strip.textures[layer], 3);
+            gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_INT, (const void *)((size_t)strip.first * sizeof(unsigned int)));
+        }
     }
 }
 

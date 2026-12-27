@@ -55,3 +55,23 @@ Old and new program in turns, three times each, the first 500 steps of the race 
 On the Windows laptop the collected models take 2.3 instead of 2.7 ms, one run each, but the whole picture 8.7 ms as before.
 
 On the Raspberry Pi 4 another game used the graphics chip meanwhile, so there are no figures yet; the collected models took 16 % less time.
+
+## The terrain stays on the graphics card (2026-12-27)
+
+A track has 1024 parts of terrain in four details, of which 40 to 60 are in sight. The renderer calculated their points for each picture and sent them. They
+never change, but for the heights on an edge where the neighbour is less detailed: those are one of two rows the game has ready. Now all points are made once
+for a track, the edges with both rows, and a picture only sends the indices of what is in sight.
+
+"Objects", which has the terrain in it, old and new program in turns, three times each, in milliseconds for a picture:
+
+| | before | after |
+|---|---|---|
+| Arch Linux PC | 0.29 | 0.18 |
+| Raspberry Pi 4 (another game ran beside it) | 5.6 | 4.3 |
+| Windows laptop (one run each) | 1.9 | 1.1 |
+
+The price: 19 MB on the graphics card, and the first picture of a race takes 6 ms longer on the PC and 100 ms on the Raspberry Pi. All 210 pictures on the PC and
+39 on the Raspberry Pi are the same to the byte.
+
+The marks that say which edges have a less detailed neighbour (`sMapGrid::edge`) are never set for the least detailed level; the file of world 0 has rubbish there.
+The original does not read them.
