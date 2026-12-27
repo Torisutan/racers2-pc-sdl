@@ -229,3 +229,17 @@ The terrain was drawn once for each of its textures, each time added to what was
 
 In 210 pictures nearly all differences are 1 of 255, since the sum is rounded once and not after each texture. Six single pixels differ by more: where two triangles
 of the terrain were exactly as far away, the later textures were added twice, a bright dot. It is gone.
+
+## What kind of draw calls a picture has (2026-12-27)
+
+Average of the first 300 pictures, 6 cars, models only:
+
+| | demo 0 | demo 1 | demo 2 | demo 3 |
+|---|---|---|---|---|
+| draw calls | 450 | 78 | 379 | 135 |
+| with at most 12 triangles | 290 | 45 | 211 | 83 |
+| the same settings as the one directly before | 216 | 24 | 175 | 54 |
+| and the same part of a model | 133 | 15 | 60 | 29 |
+| triangles | 21300 | 10600 | 22500 | 4300 |
+
+At 12.5 microseconds for each on the Raspberry Pi 4, joining all with the same settings would save 2.7 ms at most in demo 0, less the copying of their points.
