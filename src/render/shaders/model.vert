@@ -1,6 +1,6 @@
 #version 450
 // Models, with the light of Direct3D: worked out for each vertex, in the space of the camera. The normals are not made one long again.
-// SECOND: 1 with a second texture.
+// SECOND: 1 with a second texture. TERRAIN: 1 for the terrain, whose vertices have the weights of its four textures in place of a colour.
 layout(constant_id = 0) const bool lit = false;         // else the vertices have their final colour
 layout(constant_id = 1) const int secondFrom = 0;       // the second texture shows: 0 nothing (there is none), 1 where the normal points, 2 what is mirrored
 layout(location = 0) in vec3 position;
@@ -21,8 +21,12 @@ layout(set = 2, binding = 0) uniform Values {           // see sModelBlock
 layout(set = 2, binding = 1) uniform Lights {
     vec4 lights[48];                                    // six for each light, see sShaderLight
 };
+#if TERRAIN
+layout(location = 4) out vec3 layerShade[4];            // the light times the weight
+#else
 layout(location = 0) out vec4 shade;
 layout(location = 1) out vec3 gloss;
+#endif
 layout(location = 2) out vec2 place;
 #if SECOND
 layout(location = 3) out vec3 secondPlace;
@@ -44,10 +48,12 @@ void main()
         secondPlace = (secondTransform * vec4(direction, 1.0)).xyz;
     }
 #endif
+#if !TERRAIN
     gloss = vec3(0.0);
     shade = vertexColour.bgra;
     if (!lit)
         return;
+#endif
     vec3 shine = vec3(0.0);
     vec3 seen = (toCamera * vec4(position, 1.0)).xyz;
     vec3 facing = turnNormal * normal;
@@ -82,6 +88,11 @@ void main()
                 shine += material[3].rgb * specular.rgb * (pow(mirrored, material[3].w) * strength);
         }
     }
+#if TERRAIN
+    for (int i = 0; i < 4; i++)
+        layerShade[i] = clamp(colour * vertexColour[i], 0.0, 1.0);
+#else
     shade = clamp(vec4(colour, surface.a), 0.0, 1.0);
     gloss = clamp(shine, 0.0, 1.0);
+#endif
 }

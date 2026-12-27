@@ -16,11 +16,13 @@ FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 SHADERS = [
     ('sFlatVertexCode', 'flat.vert', []),
     ('sFlatFragmentCode', 'flat.frag', []),
-    ('sModelVertexCode0', 'model.vert', ['-DSECOND=0']),
-    ('sModelVertexCode1', 'model.vert', ['-DSECOND=1']),
+    ('sModelVertexCode0', 'model.vert', ['-DSECOND=0', '-DTERRAIN=0']),
+    ('sModelVertexCode1', 'model.vert', ['-DSECOND=1', '-DTERRAIN=0']),
     ('sModelFragmentCode0', 'model.frag', ['-DSECOND=0']),
     ('sModelFragmentCode1', 'model.frag', ['-DSECOND=1']),
     ('sModelFragmentCode2', 'model.frag', ['-DSECOND=2']),
+    ('sTerrainVertexCode', 'model.vert', ['-DSECOND=0', '-DTERRAIN=1']),
+    ('sTerrainFragmentCode', 'terrain.frag', []),
 ]
 
 
