@@ -1,0 +1,90 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "LEGO Racers 2",
+  "repo": "Torisutan/racers2-pc-sdl",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "The folder of your installed LEGO Racers 2 (PC, 2001)",
+      "help": "The folder with GAMEDATA.GTC. Install the game from your CD first if you have not yet.",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "GAMEDATA.GTC" }
+    }
+  ],
+  "start": {
+    "program": ["racers2.exe", "racers2-Linux.AppImage"],
+    "args": ["--game={input:game}", "--data={data}"],
+    "opens": "game"
+  },
+  "saves": ["{data}/Saved Games", "{data}/settings.ini"],
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{data}/settings.ini" }] }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window",
+      "help": "The size of the full screen picture is chosen in the game's menu.",
+      "group": "Picture",
+      "in": "args",
+      "choices": [
+        { "label": "Full screen", "args": [] },
+        { "label": "1280 x 720", "args": ["/windowed", "/width", "1280", "/height", "720"] },
+        { "label": "1600 x 900", "args": ["/windowed", "/width", "1600", "/height", "900"] },
+        { "label": "1920 x 1080", "args": ["/windowed", "/width", "1920", "/height", "1080"] }
+      ]
+    },
+    {
+      "id": "vsync",
+      "label": "V-Sync",
+      "help": "Waits for the screen, so the picture does not tear.",
+      "group": "Picture",
+      "choices": [
+        { "label": "On", "set": { "Rendering/VSync": "1" } },
+        { "label": "Off", "set": { "Rendering/VSync": "0" } }
+      ],
+      "defaults": { "Rendering/VSync": "1" }
+    },
+    {
+      "id": "framerate",
+      "label": "Frame Rate Limit",
+      "help": "The speed of the game does not depend on it.",
+      "group": "Picture",
+      "choices": [
+        { "label": "None", "set": { "Rendering/FrameRate": "0" } },
+        { "label": "30", "set": { "Rendering/FrameRate": "30" } },
+        { "label": "60", "set": { "Rendering/FrameRate": "60" } },
+        { "label": "120", "set": { "Rendering/FrameRate": "120" } },
+        { "label": "144", "set": { "Rendering/FrameRate": "144" } }
+      ],
+      "defaults": { "Rendering/FrameRate": "0" }
+    },
+    {
+      "id": "renderer",
+      "label": "Graphics",
+      "help": "Automatic takes the first one that works on your PC.",
+      "group": "Picture",
+      "advanced": true,
+      "in": "args",
+      "choices": [
+        { "label": "Automatic", "args": [] },
+        { "label": "Vulkan", "args": ["/renderer", "vulkan"] },
+        { "label": "OpenGL", "args": ["/renderer", "opengl"] }
+      ]
+    }
+  ],
+  "folders": {
+    "logs": [{ "path": "{data}/logs" }],
+    "photos": [{ "path": "{data}/Photos" }]
+  },
+  "actions": [
+    { "id": "photos", "label": "Open Photos Folder", "open": "photos" }
+  ],
+  "exit_codes": { "1": "ok" },
+  "system": {
+    "windows": { "graphics": { "opengl": "3.3" } },
+    "linux": { "glibc": "2.34", "graphics": { "opengl": "3.3" } }
+  }
+}
