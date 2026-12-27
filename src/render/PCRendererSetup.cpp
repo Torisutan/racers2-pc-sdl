@@ -834,7 +834,7 @@ int cPS2Renderer::Initialise()
     cApplication::GetApp()->RenderingOptions();
 
     vertexBufferUsage = g_screenSize->writeOnlyVBs == 1 ? D3DUSAGE_WRITEONLY : 0;
-    if (!OpenRendererWindow(Width, Height, windowed == 0, 0))
+    if (!OpenRendererWindow(Width, Height, windowed == 0, DRAWING_DIRECTX))
         return 0;
     FPUSaveState();
     FPUSetLowPrecisionMode();

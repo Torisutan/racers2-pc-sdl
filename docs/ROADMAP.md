@@ -13,7 +13,7 @@
 | 9. Better picture: widescreen, high frame rates | done (see below) |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options, speed | |
-| 12. Vulkan | next (see below) |
+| 12. Vulkan | in progress (see below) |
 | 12a. The first release, with support for RecompLauncher and recomp.fyi. Only when the steps before it are done and tested (see below) | |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
 
@@ -333,7 +333,11 @@ Decided beforehand:
 - What both renderers calculate in the same way (materials, lights, passes, what stands for what) moves to `cBasicRenderer` and is not written twice.
 - OpenGL stays the default where there is no DirectX 8 until Vulkan has proved to be better.
 
-- [ ] Loading the library, choosing a graphics card, a window with an empty picture in the background colour that can change its size; `/checkvulkan` with the validation layers
+- [x] Loading the library, choosing a graphics card, a window with an empty picture in the background colour that can change its size; `/checkvulkan` with the validation layers
+  - `/graphicscard N` takes another card than the fastest kind. `/checkvulkan` does not start without the validation layer, so that a check that checks nothing cannot look like a good one
+  - Seen: Intel UHD and GeForce MX130 (Windows), RX 9060 XT and Mesa's Vulkan on the processor (Arch), V3D (Raspberry Pi 4): no message of the layer, also while the size of the
+    window changes, and the race runs as with "none". The driver of the Raspberry Pi has no pictures for SDL's invisible screen, it needs a window (weston without a screen is enough)
+  - The Vulkan SDK has the layer only for 64-bit programs; the 32-bit program ran without it
 - [ ] What both renderers share moves out of `OpenGLRenderer.cpp`. The pictures with OpenGL stay the same to the byte
 - [ ] The game's own picture and the copy to the window, `/pictures`, `/shown` and photos
 - [ ] Memory: buffers and textures in few large blocks, sending through a buffer of its own, waiting for nothing that is still in use

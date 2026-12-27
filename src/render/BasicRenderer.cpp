@@ -6,7 +6,9 @@
 #include "FPUControl.h"
 #include "MemorySystem.h"
 #include "Particles.h"
+#include "PlatformWindow.h"
 #include "PortableMaths.h"
+#include "RenderBackends.h"
 #include "RenderGroup.h"
 #include "Terrain2.h"
 #include "TerrainOcclusion.h"
@@ -191,6 +193,58 @@ void cBasicRenderer::Shutdown()
     FPURestoreState();
     delete g_screenSize;
     g_screenSize = 0;
+}
+
+int cBasicRenderer::OpenPictureWindow(ePlatformDrawing drawing)
+{
+    if (!OpenRendererWindow(m_sizeIsOpen ? 0 : g_screenSize->w, m_sizeIsOpen ? 0 : g_screenSize->h, g_screenSize->fullScreen, drawing))
+        return 0;
+    if (!g_screenSize->fullScreen || m_sizeIsOpen) {
+        int width, height;
+        PlatformWindowSize(width, height);
+        if (g_screenSize->fullScreen && height * 5 > width * 4)     // a higher screen shows no more, but black bars
+            height = width * 3 / 4;
+        if (width > 0 && height > 0)
+            SetScreenMode(g_screenSize, width, height, 32, g_screenSize->fullScreen);
+    }
+    return 1;
+}
+
+void cBasicRenderer::FitWindowToPicture() const
+{
+    if (g_screenSize->fullScreen)
+        return;
+    int windowWidth, windowHeight;
+    PlatformWindowSize(windowWidth, windowHeight);
+    if (g_screenSize->w != windowWidth || g_screenSize->h != windowHeight)
+        PlatformSetWindowSize(g_screenSize->w, g_screenSize->h);
+}
+
+void cBasicRenderer::GetWindowScreen(int &width, int &height, int &roomWidth, int &roomHeight) const
+{
+    PlatformScreenSize(width, height, roomWidth, roomHeight);
+    if (g_screenSize->fullScreen) {     // the window has all of its pixels
+        PlatformWindowSize(width, height);
+        roomWidth = width, roomHeight = height;
+    }
+}
+
+int cBasicRenderer::PlacePicture(cRect &area) const
+{
+    const int width = g_screenSize->w, height = g_screenSize->h;
+    int windowWidth, windowHeight;
+    PlatformWindowSize(windowWidth, windowHeight);
+    if (windowWidth <= 0 || windowHeight <= 0)
+        return 0;
+    area = cRect(0, 0, windowWidth, windowHeight);
+    if (windowWidth * height > windowHeight * width)
+        area.w = (windowHeight * width + height / 2) / height;
+    else
+        area.h = (windowWidth * height + width / 2) / width;
+    area.x = (windowWidth - area.w) / 2;
+    area.y = (windowHeight - area.h) / 2;
+    PlatformSetPictureArea(area.x, area.y, area.w, area.h);
+    return 1;
 }
 
 // The sizes for the menu: the ones of the original, common heights in the shape of a wide screen, the screen itself, and what is set now, so

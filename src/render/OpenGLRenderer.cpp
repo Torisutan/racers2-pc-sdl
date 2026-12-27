@@ -396,7 +396,7 @@ struct cOpenGLRenderer : cNoRenderer {
 protected:
     int OpenOutput() override;
     int ResizeOutput() override;
-    void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override;
+    void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override { GetWindowScreen(width, height, roomWidth, roomHeight); }
     void DrawTerrainPicture(const sTerrainPicture &picture) override;
     void SendTerrainPoints(const cTerrain2 &terrain);
 
@@ -479,24 +479,10 @@ private:
     cOpenGLTexture m_textures[MAX_TEXTURES];
 };
 
-void cOpenGLRenderer::GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const
-{
-    PlatformScreenSize(width, height, roomWidth, roomHeight);
-    if (g_screenSize->fullScreen) {     // the window has all of its pixels
-        PlatformWindowSize(width, height);
-        roomWidth = width, roomHeight = height;
-    }
-}
-
 int cOpenGLRenderer::ResizeOutput()
 {
     const int width = g_screenSize->w, height = g_screenSize->h;
-    if (!g_screenSize->fullScreen) {
-        int windowWidth, windowHeight;
-        PlatformWindowSize(windowWidth, windowHeight);
-        if (width != windowWidth || height != windowHeight)
-            PlatformSetWindowSize(width, height);
-    }
+    FitWindowToPicture();
     GLint most = 0, mostDepth = 0;
     gl.GetIntegerv(GL_MAX_TEXTURE_SIZE, &most);
     gl.GetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &mostDepth);
@@ -514,7 +500,7 @@ int cOpenGLRenderer::ResizeOutput()
 
 int cOpenGLRenderer::OpenOutput()
 {
-    if (!OpenRendererWindow(m_sizeIsOpen ? 0 : g_screenSize->w, m_sizeIsOpen ? 0 : g_screenSize->h, g_screenSize->fullScreen, 1))
+    if (!OpenPictureWindow(DRAWING_OPENGL))
         return 0;
     if (const char *missing = gl.Load()) {
         SetStartError("The graphics driver has no %s.", missing);
@@ -525,14 +511,6 @@ int cOpenGLRenderer::OpenOutput()
     if (m_checking)
         fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
     PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between"));     // not for tests, they need not take as long
-    if (!g_screenSize->fullScreen || m_sizeIsOpen) {
-        int width, height;
-        PlatformWindowSize(width, height);
-        if (g_screenSize->fullScreen && height * 5 > width * 4)     // a higher screen shows no more, but black bars
-            height = width * 3 / 4;
-        if (width > 0 && height > 0)
-            SetScreenMode(g_screenSize, width, height, 32, g_screenSize->fullScreen);
-    }
 
     gl.GenTextures(1, &m_frameColour);
     glState.OpenTexture(GL_TEXTURE_2D, m_frameColour);
@@ -706,25 +684,16 @@ int cOpenGLRenderer::DisplayBackSurface()
         gl.Finish();
     }
 
-    // As large as the window allows without a change of shape; what is left stays black.
     const int width = g_screenSize->w, height = g_screenSize->h;
-    int windowWidth, windowHeight;
-    PlatformWindowSize(windowWidth, windowHeight);
-    if (windowWidth > 0 && windowHeight > 0) {          // it is not while it is minimised
-        int shownWidth = windowWidth, shownHeight = windowHeight;
-        if (windowWidth * height > windowHeight * width)
-            shownWidth = (windowHeight * width + height / 2) / height;
-        else
-            shownHeight = (windowWidth * height + width / 2) / width;
-        const int x = (windowWidth - shownWidth) / 2, y = (windowHeight - shownHeight) / 2;
-        PlatformSetPictureArea(x, y, shownWidth, shownHeight);
+    cRect area;
+    if (PlacePicture(area)) {
         gl.BindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
         gl.BindFramebuffer(GL_READ_FRAMEBUFFER, m_frame);
         gl.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-        gl.Clear(GL_COLOR_BUFFER_BIT);
-        gl.BlitFramebuffer(0, 0, width, height, x, y, x + shownWidth, y + shownHeight, GL_COLOR_BUFFER_BIT,
-                           shownWidth == width && shownHeight == height ? GL_NEAREST : GL_LINEAR);
+        gl.Clear(GL_COLOR_BUFFER_BIT);         // what is beside it stays black
+        gl.BlitFramebuffer(0, 0, width, height, area.x, area.y, area.x + area.w, area.y + area.h, GL_COLOR_BUFFER_BIT,
+                           area.w == width && area.h == height ? GL_NEAREST : GL_LINEAR);
         PlatformShowPicture();
         gl.BindFramebuffer(GL_FRAMEBUFFER, m_frame);
     }

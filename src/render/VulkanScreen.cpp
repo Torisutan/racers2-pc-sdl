@@ -1,0 +1,291 @@
+// VulkanScreen.cpp -- sends commands to the graphics card and shows pictures in the window (VulkanScreen.h). Port only.
+#include "VulkanScreen.h"
+#include "PlatformWindow.h"
+#include "RenderBackends.h"
+
+static const uint64_t FOREVER = UINT64_MAX;
+// How long to wait for a picture of the window. Some systems give none while the window is hidden, and the game must go on.
+static const uint64_t PATIENCE = 100000000;     // a tenth of a second, in nanoseconds
+
+cVulkanScreen::cVulkanScreen(cVulkanDevice &device)
+    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_vSync(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
+      m_windowHeight(0), m_outdated(0)
+{
+}
+
+int cVulkanScreen::Start(int vSync)
+{
+    m_vSync = vSync;
+    m_current = m_drawing = 0;
+    const VkDevice device = m_device.m_device;
+    for (sPicture &picture : m_pictures) {
+        VkCommandPoolCreateInfo pool = {};
+        pool.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+        pool.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+        pool.queueFamilyIndex = m_device.m_family;
+        VkFenceCreateInfo fence = {};
+        fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+        fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;         // nothing to wait for the first time
+        VkSemaphoreCreateInfo semaphore = {};
+        semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        VkCommandBufferAllocateInfo commands = {};
+        commands.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+        commands.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+        commands.commandBufferCount = 1;
+        int good = m_device.Check(vk.CreateCommandPool(device, &pool, 0, &picture.pool), "vkCreateCommandPool");
+        commands.commandPool = picture.pool;
+        good = good && m_device.Check(vk.AllocateCommandBuffers(device, &commands, &picture.commands), "vkAllocateCommandBuffers") &&
+               m_device.Check(vk.CreateFence(device, &fence, 0, &picture.done), "vkCreateFence") &&
+               m_device.Check(vk.CreateSemaphore(device, &semaphore, 0, &picture.available), "vkCreateSemaphore");
+        if (!good) {
+            SetStartError("The graphics card has no memory left for Vulkan.");
+            return 0;
+        }
+    }
+    Resize();
+    if (m_device.IsLost()) {
+        SetStartError("Vulkan cannot show pictures in the window.");
+        return 0;
+    }
+    return 1;
+}
+
+void cVulkanScreen::Stop()
+{
+    if (m_device.m_device == VK_NULL_HANDLE)
+        return;
+    vk.DeviceWaitIdle(m_device.m_device);
+    DeleteWindowPictures();
+    for (sPicture &picture : m_pictures) {
+        vk.DestroySemaphore(m_device.m_device, picture.available, 0);
+        vk.DestroyFence(m_device.m_device, picture.done, 0);
+        vk.DestroyCommandPool(m_device.m_device, picture.pool, 0);
+        picture = sPicture();
+    }
+}
+
+void cVulkanScreen::DeleteWindowPictures()
+{
+    for (VkSemaphore semaphore : m_drawn)
+        vk.DestroySemaphore(m_device.m_device, semaphore, 0);
+    m_drawn.clear();
+    m_windowPictures.clear();
+    vk.DestroySwapchainKHR(m_device.m_device, m_swapchain, 0);
+    m_swapchain = VK_NULL_HANDLE;
+    m_width = m_height = 0;
+}
+
+// Colours are shown as they are, as with DirectX 8 and OpenGL: no format that calculates with them (SRGB).
+static VkSurfaceFormatKHR ChooseFormat(const std::vector<VkSurfaceFormatKHR> &formats)
+{
+    for (const VkSurfaceFormatKHR &format : formats)
+        if ((format.format == VK_FORMAT_B8G8R8A8_UNORM || format.format == VK_FORMAT_R8G8B8A8_UNORM || format.format == VK_FORMAT_A8B8G8R8_UNORM_PACK32) &&
+            format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
+            return format;
+    return formats[0];
+}
+
+static VkPresentModeKHR ChooseMode(const std::vector<VkPresentModeKHR> &modes, int vSync)
+{
+    if (!vSync) {
+        for (const VkPresentModeKHR wanted : { VK_PRESENT_MODE_IMMEDIATE_KHR, VK_PRESENT_MODE_MAILBOX_KHR })
+            for (const VkPresentModeKHR mode : modes)
+                if (mode == wanted)
+                    return mode;
+    }
+    return VK_PRESENT_MODE_FIFO_KHR;        // always there
+}
+
+int cVulkanScreen::Resize()
+{
+    const VkPhysicalDevice card = m_device.m_card;
+    const VkDevice device = m_device.m_device;
+    PlatformWindowSize(m_windowWidth, m_windowHeight);
+    m_outdated = 1;                         // until all is done
+
+    VkSurfaceCapabilitiesKHR limits;
+    if (!m_device.Check(vk.GetPhysicalDeviceSurfaceCapabilitiesKHR(card, m_device.m_surface, &limits), "vkGetPhysicalDeviceSurfaceCapabilitiesKHR"))
+        return 0;
+    VkExtent2D size = limits.currentExtent;
+    if (size.width == UINT32_MAX) {         // the window gets the size of the pictures (Wayland)
+        size.width = (uint32_t)(m_windowWidth > 0 ? m_windowWidth : 0);
+        size.height = (uint32_t)(m_windowHeight > 0 ? m_windowHeight : 0);
+        if (size.width > limits.maxImageExtent.width)
+            size.width = limits.maxImageExtent.width;
+        if (size.height > limits.maxImageExtent.height)
+            size.height = limits.maxImageExtent.height;
+    }
+    if (size.width == 0 || size.height == 0)        // minimised
+        return 0;
+
+    uint32_t numFormats = 0, numModes = 0;
+    if (!m_device.Check(vk.GetPhysicalDeviceSurfaceFormatsKHR(card, m_device.m_surface, &numFormats, 0), "vkGetPhysicalDeviceSurfaceFormatsKHR") ||
+        !m_device.Check(vk.GetPhysicalDeviceSurfacePresentModesKHR(card, m_device.m_surface, &numModes, 0), "vkGetPhysicalDeviceSurfacePresentModesKHR"))
+        return 0;
+    std::vector<VkSurfaceFormatKHR> formats(numFormats);
+    std::vector<VkPresentModeKHR> modes(numModes);
+    if (!m_device.Check(numFormats ? VK_SUCCESS : VK_ERROR_FORMAT_NOT_SUPPORTED, "choosing the colours of the window") ||
+        !m_device.Check(vk.GetPhysicalDeviceSurfaceFormatsKHR(card, m_device.m_surface, &numFormats, formats.data()), "vkGetPhysicalDeviceSurfaceFormatsKHR") ||
+        !m_device.Check(vk.GetPhysicalDeviceSurfacePresentModesKHR(card, m_device.m_surface, &numModes, modes.data()), "vkGetPhysicalDeviceSurfacePresentModesKHR") ||
+        !m_device.Check(limits.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT ? VK_SUCCESS : VK_ERROR_FEATURE_NOT_PRESENT, "copying to the window"))
+        return 0;
+
+    const VkSurfaceFormatKHR format = ChooseFormat(formats);
+    VkSwapchainCreateInfoKHR info = {};
+    info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+    info.surface = m_device.m_surface;
+    info.minImageCount = limits.minImageCount + 1;          // one more, so that there is always one to draw
+    if (limits.maxImageCount != 0 && info.minImageCount > limits.maxImageCount)
+        info.minImageCount = limits.maxImageCount;
+    info.imageFormat = format.format;
+    info.imageColorSpace = format.colorSpace;
+    info.imageExtent = size;
+    info.imageArrayLayers = 1;
+    info.imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    info.preTransform = limits.currentTransform;
+    info.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    if (!(limits.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR))      // then the first there is
+        info.compositeAlpha = (VkCompositeAlphaFlagBitsKHR)(limits.supportedCompositeAlpha & (~limits.supportedCompositeAlpha + 1));
+    info.presentMode = ChooseMode(modes, m_vSync);
+    info.clipped = VK_TRUE;
+    info.oldSwapchain = m_swapchain;
+    VkSwapchainKHR swapchain = VK_NULL_HANDLE;
+    const VkResult made = vk.CreateSwapchainKHR(device, &info, 0, &swapchain);
+    vk.DeviceWaitIdle(device);              // the old ones may still be in use
+    DeleteWindowPictures();
+    if (made == VK_ERROR_OUT_OF_DATE_KHR)   // the window has changed since the first lines of this function
+        return 0;
+    if (!m_device.Check(made, "vkCreateSwapchainKHR"))
+        return 0;
+    m_swapchain = swapchain;
+    m_width = (int)size.width;
+    m_height = (int)size.height;
+
+    uint32_t count = 0;
+    if (!m_device.Check(vk.GetSwapchainImagesKHR(device, m_swapchain, &count, 0), "vkGetSwapchainImagesKHR"))
+        return 0;
+    m_windowPictures.resize(count);
+    if (!m_device.Check(vk.GetSwapchainImagesKHR(device, m_swapchain, &count, m_windowPictures.data()), "vkGetSwapchainImagesKHR"))
+        return 0;
+    for (uint32_t i = 0; i < count; i++) {
+        VkSemaphoreCreateInfo semaphore = {};
+        semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        VkSemaphore drawn = VK_NULL_HANDLE;
+        if (!m_device.Check(vk.CreateSemaphore(device, &semaphore, 0, &drawn), "vkCreateSemaphore"))
+            return 0;
+        m_drawn.push_back(drawn);
+    }
+    m_outdated = 0;
+    return 1;
+}
+
+VkCommandBuffer cVulkanScreen::Commands()
+{
+    if (m_device.IsLost())
+        return VK_NULL_HANDLE;
+    sPicture &picture = m_pictures[m_current];
+    if (m_drawing)
+        return picture.commands;
+    VkCommandBufferBeginInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    if (!m_device.Check(vk.WaitForFences(m_device.m_device, 1, &picture.done, VK_TRUE, FOREVER), "vkWaitForFences") ||
+        !m_device.Check(vk.ResetCommandPool(m_device.m_device, picture.pool, 0), "vkResetCommandPool") ||
+        !m_device.Check(vk.BeginCommandBuffer(picture.commands, &info), "vkBeginCommandBuffer"))
+        return VK_NULL_HANDLE;
+    m_drawing = 1;
+    return picture.commands;
+}
+
+int cVulkanScreen::NextWindowPicture(uint32_t &number)
+{
+    int width, height;
+    PlatformWindowSize(width, height);
+    if (width != m_windowWidth || height != m_windowHeight)     // not every system says so itself
+        m_outdated = 1;
+    for (int i = 0; i < 2; i++) {
+        if (m_outdated && !Resize())
+            return 0;
+        const VkResult result = vk.AcquireNextImageKHR(m_device.m_device, m_swapchain, PATIENCE, m_pictures[m_current].available, VK_NULL_HANDLE, &number);
+        if (result == VK_SUCCESS)
+            return 1;
+        m_outdated = result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR;
+        if (result == VK_SUBOPTIMAL_KHR)    // it is ours and can be shown; new ones after it
+            return 1;
+        if (!m_outdated) {                  // no time left, or an error
+            m_device.Check(result, "vkAcquireNextImageKHR");
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static void ChangeLayout(VkCommandBuffer commands, VkImage image, VkImageLayout from, VkImageLayout to, VkPipelineStageFlags after, VkAccessFlags written,
+                         VkPipelineStageFlags before, VkAccessFlags used)
+{
+    VkImageMemoryBarrier barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.srcAccessMask = written;
+    barrier.dstAccessMask = used;
+    barrier.oldLayout = from;
+    barrier.newLayout = to;
+    barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = image;
+    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+    vk.CmdPipelineBarrier(commands, after, before, 0, 0, 0, 0, 0, 1, &barrier);
+}
+
+void cVulkanScreen::Show(const VkClearColorValue &colour)
+{
+    const VkCommandBuffer commands = Commands();
+    if (commands == VK_NULL_HANDLE)
+        return;
+    sPicture &picture = m_pictures[m_current];
+    uint32_t number = 0;
+    const int shown = NextWindowPicture(number);
+    if (m_device.IsLost())
+        return;
+    if (shown) {
+        const VkImage image = m_windowPictures[number];
+        const VkImageSubresourceRange whole = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+        ChangeLayout(commands, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+                     VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+        vk.CmdClearColorImage(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &colour, 1, &whole);
+        ChangeLayout(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+    }
+
+    const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;      // nothing before it needs the picture of the window
+    VkSubmitInfo submit = {};
+    submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &commands;
+    if (shown) {
+        submit.waitSemaphoreCount = submit.signalSemaphoreCount = 1;
+        submit.pWaitSemaphores = &picture.available;
+        submit.pWaitDstStageMask = &stage;
+        submit.pSignalSemaphores = &m_drawn[number];
+    }
+    if (!m_device.Check(vk.EndCommandBuffer(commands), "vkEndCommandBuffer") ||
+        !m_device.Check(vk.ResetFences(m_device.m_device, 1, &picture.done), "vkResetFences") ||
+        !m_device.Check(vk.QueueSubmit(m_device.m_queue, 1, &submit, picture.done), "vkQueueSubmit"))
+        return;
+    m_drawing = 0;
+    m_current = (m_current + 1) % PICTURES;
+
+    if (shown) {
+        VkPresentInfoKHR present = {};
+        present.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+        present.waitSemaphoreCount = 1;
+        present.pWaitSemaphores = &m_drawn[number];
+        present.swapchainCount = 1;
+        present.pSwapchains = &m_swapchain;
+        present.pImageIndices = &number;
+        const VkResult result = vk.QueuePresentKHR(m_device.m_queue, &present);
+        if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
+            m_outdated = 1;
+        else
+            m_device.Check(result, "vkQueuePresentKHR");
+    }
+}

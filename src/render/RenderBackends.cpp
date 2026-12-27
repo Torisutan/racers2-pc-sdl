@@ -21,6 +21,7 @@ static const struct {
     { "directx8", GetDirectX8Renderer },
 #endif
     { "opengl", GetOpenGLRenderer },
+    { "vulkan", GetVulkanRenderer },
     { "none", GetNoRenderer },
 };
 
@@ -42,7 +43,7 @@ int SelectRenderer()
     return 0;
 }
 
-int OpenRendererWindow(int width, int height, int fullScreen, int openGL)
+int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing drawing)
 {
     sPlatformWindow window = {};
     window.id = APPLICATION_ID;
@@ -55,10 +56,12 @@ int OpenRendererWindow(int width, int height, int fullScreen, int openGL)
     window.height = height;
     window.fullScreen = fullScreen;
     window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
-    window.openGL = openGL;
-    window.onlyOpenGLES = openGL && CmdLine_HasArg("/opengles");
+    window.drawing = drawing;
+    window.onlyOpenGLES = drawing == DRAWING_OPENGL && CmdLine_HasArg("/opengles");
     if (!PlatformOpenWindow(window)) {
-        SetStartError(openGL ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened." : "The window could not be opened.");
+        SetStartError(drawing == DRAWING_OPENGL   ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened."
+                      : drawing == DRAWING_VULKAN ? "No window with Vulkan could be opened."
+                                                  : "The window could not be opened.");
         return 0;
     }
     if (fullScreen)
