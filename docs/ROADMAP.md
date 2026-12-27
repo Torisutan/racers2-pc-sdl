@@ -349,7 +349,14 @@ Decided beforehand:
   - Clearing costs nothing if it is the first thing in a picture, which is what chips that draw in tiles want
   - Checked with four coloured corners painted into it: at the right place at every size of the window, the rest black, the right way up in the window and in the saved picture.
     Changing the size in the menu works as with OpenGL
-- [ ] Memory: buffers and textures in few large blocks, sending through a buffer of its own, waiting for nothing that is still in use
+- [x] Memory: buffers and textures in few large blocks, sending through a buffer of its own, waiting for nothing that is still in use
+  - `include/VulkanMemory.h`: blocks of 32 MB for textures and 8 MB for points, two buffers of 4 MB for sending, and memory for what changes with every picture.
+    What the game deletes is kept until the pictures that may use it are done
+  - Tested without a picture: `/texturesums` reads every texture back from the graphics card. All sizes of all textures are the same as with OpenGL in the five demo races,
+    a battle and with two players (Arch), four of these on the Raspberry Pi 4, one on Intel UHD and GeForce MX130 (Windows). No message of the layer, its check for missing waits included
+  - 13 races after each other in one program: the memory stays the same, 79 MB with Vulkan and 144 MB with OpenGL (Arch; Vulkan draws nothing yet, so this will grow)
+  - `gametest` takes and gives back 20 000 pieces at random with functions that stand in for the driver, and lets the memory run out
+  - The surroundings for models and the points of the terrain are now updated in the shared class when a level is loaded, before only with OpenGL
 - [ ] Overlays, texts, particles and polygons: the menus look as with OpenGL
 - [ ] Models: the shaders of OpenGL, one pipeline for each combination of settings, made while loading and kept in a file
 - [ ] Terrain, sky, reflections

@@ -27,6 +27,7 @@
 #include "Localisation.h"
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
+#include "VulkanMemory.h"
 #include "NetworkControl.h"
 #include "NetworkManager.h"
 #include "Overlay.h"
@@ -1811,6 +1812,150 @@ static void TestPlaceTexts()
     CHECK(IsMade(u"You came 8th", 12, u"You came 1", 11) && IsMade(u"You came 8th", 12, u"", 1));
 }
 
+// ---- memory for Vulkan, without a graphics card: these take the place of its functions
+
+static int sVulkanBuffers, sVulkanPieces, sMostPieces;
+static VkDeviceSize sVulkanLeft, sVulkanAsked;
+static uint64_t sVulkanNumber;
+alignas(16) static unsigned char sVulkanData[8 << 20];
+
+// Vulkan's own names are pointers in 64-bit programs and numbers in 32-bit ones.
+template <class cName> static cName MakeVulkanName()
+{
+    static_assert(sizeof(cName) == sizeof(uint64_t), "as wide as a number");
+    cName name;
+    sVulkanNumber++;
+    memcpy(&name, &sVulkanNumber, sizeof(name));
+    return name;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL PretendCreateBuffer(VkDevice, const VkBufferCreateInfo *info, const VkAllocationCallbacks *, VkBuffer *buffer)
+{
+    sVulkanBuffers++;
+    sVulkanAsked = info->size;
+    *buffer = MakeVulkanName<VkBuffer>();
+    return VK_SUCCESS;
+}
+static VKAPI_ATTR void VKAPI_CALL PretendDestroyBuffer(VkDevice, VkBuffer buffer, const VkAllocationCallbacks *)
+{
+    if (buffer != VK_NULL_HANDLE)
+        sVulkanBuffers--;
+}
+static VKAPI_ATTR void VKAPI_CALL PretendGetNeeds(VkDevice, VkBuffer, VkMemoryRequirements *needs)
+{
+    needs->size = sVulkanAsked;         // of the buffer made last
+    needs->alignment = 16;
+    needs->memoryTypeBits = 3;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL PretendAllocate(VkDevice, const VkMemoryAllocateInfo *info, const VkAllocationCallbacks *, VkDeviceMemory *memory)
+{
+    if (info->allocationSize > sVulkanLeft)
+        return VK_ERROR_OUT_OF_DEVICE_MEMORY;
+    if (++sVulkanPieces > sMostPieces)
+        sMostPieces = sVulkanPieces;
+    *memory = MakeVulkanName<VkDeviceMemory>();
+    return VK_SUCCESS;
+}
+static VKAPI_ATTR void VKAPI_CALL PretendFree(VkDevice, VkDeviceMemory memory, const VkAllocationCallbacks *)
+{
+    if (memory != VK_NULL_HANDLE)
+        sVulkanPieces--;
+}
+static VKAPI_ATTR VkResult VKAPI_CALL PretendBind(VkDevice, VkBuffer, VkDeviceMemory, VkDeviceSize) { return VK_SUCCESS; }
+static VKAPI_ATTR VkResult VKAPI_CALL PretendMap(VkDevice, VkDeviceMemory, VkDeviceSize, VkDeviceSize, VkMemoryMapFlags, void **data)
+{
+    *data = sVulkanData;
+    return VK_SUCCESS;
+}
+
+static void TestVulkanMemory()
+{
+    vk.CreateBuffer = PretendCreateBuffer;
+    vk.DestroyBuffer = PretendDestroyBuffer;
+    vk.GetBufferMemoryRequirements = PretendGetNeeds;
+    vk.AllocateMemory = PretendAllocate;
+    vk.FreeMemory = PretendFree;
+    vk.BindBufferMemory = PretendBind;
+    vk.MapMemory = PretendMap;
+    sVulkanLeft = 1 << 30;
+    cVulkanDevice device;
+    device.m_memory.memoryTypeCount = 2;
+    device.m_memory.memoryTypes[0].propertyFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+    device.m_memory.memoryTypes[1].propertyFlags = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+
+    // Taking and giving back at random: no two pieces overlap, and in the end everything is given back.
+    for (const VkBufferUsageFlags usage : { (VkBufferUsageFlags)0, (VkBufferUsageFlags)VK_BUFFER_USAGE_VERTEX_BUFFER_BIT }) {
+        const VkDeviceSize BLOCK = 1 << 20;
+        cVulkanMemory memory(device, BLOCK, usage);
+        std::vector<sVulkanPart> parts;
+        uint32_t random = 12345;
+        const auto Random = [&random](uint32_t below) {
+            random = random * 1103515245u + 12345u;
+            return (random >> 16) % below;
+        };
+        bool good = true;
+        VkDeviceSize taken = 0;
+        sMostPieces = 0;
+        for (int i = 0; i < 20000; i++) {
+            if (parts.size() < 40 || (parts.size() < 400 && Random(2))) {
+                VkMemoryRequirements needs = {};
+                needs.size = i % 1000 == 7 ? BLOCK + Random(5000) : 1 + Random(1u << (4 + Random(13)));
+                needs.alignment = (VkDeviceSize)1 << Random(13);
+                needs.memoryTypeBits = 1;
+                sVulkanPart part;
+                good = good && memory.Take(needs, part) && part.block >= 0 && part.size == needs.size && part.offset % needs.alignment == 0;
+                for (const sVulkanPart &other : parts)
+                    good = good && (other.block != part.block || part.offset >= other.offset + other.size || other.offset >= part.offset + part.size);
+                taken += part.size;
+                parts.push_back(part);
+            } else {
+                const size_t which = Random((uint32_t)parts.size());
+                taken -= parts[which].size;
+                memory.Free(parts[which]);
+                good = good && parts[which].block == -1;
+                parts[which] = parts.back();
+                parts.pop_back();
+            }
+        }
+        CHECK(good && taken > 0);
+        CHECK(sMostPieces < 40);        // for 400 textures
+        for (sVulkanPart &part : parts)
+            memory.Free(part);
+        CHECK(sVulkanPieces == 0 && sVulkanBuffers == 0);
+        memory.Stop();
+    }
+
+    // No memory left: a smaller block will do, and a failure leaves nothing behind.
+    {
+        cVulkanMemory memory(device, 1 << 20, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT);
+        sVulkanPart part, none;
+        sVulkanLeft = 5000;
+        CHECK(memory.TakeForBuffer(1000, part) && part.offset == 0 && part.size == 1008);
+        sVulkanLeft = 0;
+        CHECK(!memory.TakeForBuffer(1000, none) && none.block == -1 && sVulkanPieces == 1 && sVulkanBuffers == 1);
+        sVulkanLeft = 1 << 30;
+        memory.Stop();
+        CHECK(sVulkanPieces == 0 && sVulkanBuffers == 0);
+    }
+
+    // What changes with every picture: the same places again in the next but one.
+    {
+        cVulkanStream stream(device);
+        cVulkanStream::sPlace first, second, large, again;
+        stream.Begin(0);
+        CHECK(stream.Take(100, 4, first) == sVulkanData + first.offset && first.offset == 0);
+        CHECK(stream.Take(100, 64, second) && second.buffer == first.buffer && second.offset == 128);
+        CHECK(stream.Take(3 << 20, 4, large) && large.buffer != first.buffer && large.offset == 0);
+        stream.Begin(1);
+        CHECK(stream.Take(100, 4, again) && again.buffer != first.buffer && again.buffer != large.buffer);
+        stream.Begin(0);
+        CHECK(stream.Take(100, 4, again) && again.buffer == first.buffer && again.offset == 0);
+        CHECK(stream.Take(3 << 20, 4, again) && again.buffer == large.buffer && sVulkanBuffers == 3);
+        stream.Stop();
+        CHECK(sVulkanPieces == 0 && sVulkanBuffers == 0);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
@@ -1831,6 +1976,7 @@ int main(int argc, char **argv)
         TestMovieButtons();
         TestNewControllers();
         TestPlaceTexts();
+        TestVulkanMemory();
     }
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);

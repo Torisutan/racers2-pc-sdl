@@ -964,8 +964,6 @@ void cOpenGLRenderer::SendEverything()
             if (m_vertexCopies[i].shared == (int)number + 1)
                 BindPoints(m_vertexBuffers[i], 0);          // makes the layout; most have only these coordinates
     }
-    if (terrainShadowList->count > 0)
-        UpdateTerrainPoints(**ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0)));
     CheckErrors("loading");
 }
 
@@ -1118,15 +1116,12 @@ int cOpenGLRenderer::ReadTexture(int texture, int side, int level, unsigned char
     return 1;
 }
 
-// 2 = a level is loaded.
 int cOpenGLRenderer::SetLoadingState(int state)
 {
     ForgetUnusedCopies(0);
-    if (state == 2) {
-        CopyDefaultSkyBox();
+    if (state == 2)
         SendEverything();
-    }
-    return 1;
+    return cShaderRenderer::SetLoadingState(state);
 }
 
 cRenderer *GetOpenGLRenderer()

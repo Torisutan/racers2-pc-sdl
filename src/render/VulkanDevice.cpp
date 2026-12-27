@@ -244,7 +244,8 @@ int cVulkanDevice::StartDevice()
     return 1;
 }
 
-int cVulkanDevice::Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory) const
+int cVulkanDevice::Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory,
+                            uint32_t *type) const
 {
     for (const VkMemoryPropertyFlags flags : { wanted | wished, wanted, (VkMemoryPropertyFlags)0 })
         for (uint32_t i = 0; i < m_memory.memoryTypeCount; i++) {
@@ -256,11 +257,49 @@ int cVulkanDevice::Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyF
             info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
             info.allocationSize = needs.size;
             info.memoryTypeIndex = i;
-            if (vk.AllocateMemory(m_device, &info, 0, &memory) == VK_SUCCESS)
+            if (vk.AllocateMemory(m_device, &info, 0, &memory) == VK_SUCCESS) {
+                if (type)
+                    *type = i;
                 return 1;
+            }
             memory = VK_NULL_HANDLE;
         }
     return 0;
+}
+
+int cVulkanDevice::MakeCommands(VkCommandPool &pool, VkCommandBuffer &commands, VkFence &done)
+{
+    VkCommandPoolCreateInfo poolInfo = {};
+    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+    poolInfo.queueFamilyIndex = m_family;
+    VkFenceCreateInfo fence = {};
+    fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;         // nothing to wait for the first time
+    if (!Check(vk.CreateCommandPool(m_device, &poolInfo, 0, &pool), "vkCreateCommandPool"))
+        return 0;
+    VkCommandBufferAllocateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    info.commandPool = pool;
+    info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    info.commandBufferCount = 1;
+    return Check(vk.AllocateCommandBuffers(m_device, &info, &commands), "vkAllocateCommandBuffers") &&
+           Check(vk.CreateFence(m_device, &fence, 0, &done), "vkCreateFence");
+}
+
+int cVulkanDevice::BeginCommands(VkCommandPool pool, VkCommandBuffer commands, VkFence done)
+{
+    VkCommandBufferBeginInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    return Check(vk.WaitForFences(m_device, 1, &done, VK_TRUE, UINT64_MAX), "vkWaitForFences") &&
+           Check(vk.ResetCommandPool(m_device, pool, 0), "vkResetCommandPool") && Check(vk.BeginCommandBuffer(commands, &info), "vkBeginCommandBuffer");
+}
+
+int cVulkanDevice::Submit(const VkSubmitInfo &submit, VkFence done)
+{
+    return Check(vk.EndCommandBuffer(submit.pCommandBuffers[0]), "vkEndCommandBuffer") && Check(vk.ResetFences(m_device, 1, &done), "vkResetFences") &&
+           Check(vk.QueueSubmit(m_queue, 1, &submit, done), "vkQueueSubmit");
 }
 
 void cVulkanDevice::Stop()

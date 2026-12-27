@@ -39,6 +39,17 @@ void cShaderRenderer::Shutdown()
     cNoRenderer::Shutdown();
 }
 
+// 2 = a level is loaded.
+int cShaderRenderer::SetLoadingState(int state)
+{
+    if (state == 2) {
+        CopyDefaultSkyBox();
+        if (terrainShadowList->count > 0)
+            UpdateTerrainPoints(**ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0)));
+    }
+    return 1;
+}
+
 // `what`: 1 colour, 2 depth, 4 stencil; 8 = black instead of the background's colour, the original draws a rectangle for it.
 int cShaderRenderer::EraseBackSurface(unsigned int what)
 {

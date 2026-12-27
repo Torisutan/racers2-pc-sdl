@@ -15,7 +15,13 @@ struct cVulkanDevice {
     int  WaitIdle() { return Check(vk.DeviceWaitIdle(m_device), "vkDeviceWaitIdle"); }       // until everything that was sent is done
 
     // Memory of its own for something. `wished`: it would be good to have this as well. 0 = there is none
-    int  Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory) const;
+    int  Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory,
+                  uint32_t *type = 0) const;
+
+    // A buffer for commands, with a fence that says when the graphics card has done them. 0 = failed
+    int  MakeCommands(VkCommandPool &pool, VkCommandBuffer &commands, VkFence &done);
+    int  BeginCommands(VkCommandPool pool, VkCommandBuffer commands, VkFence done);     // waits for those that were in it before
+    int  Submit(const VkSubmitInfo &submit, VkFence done);                              // its one command buffer is finished here
 
     VkInstance       m_instance;
     VkSurfaceKHR     m_surface;         // the window
