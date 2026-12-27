@@ -5,6 +5,7 @@
 // Port only.
 #include "ShaderRenderer.h"
 #include "VulkanDevice.h"
+#include <atomic>
 #include <vector>
 
 enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL, VULKAN_TERRAIN };
@@ -40,6 +41,8 @@ struct sModelBlock {
     float          unused[2];
 };
 
+// Making a pipeline can take longer than a picture may (75 ms on a Raspberry Pi 4). So a thread makes all that the game is known to use
+// (VulkanLooks.h) from the start on. One that is not known, or not made yet when it is needed, is made while drawing.
 struct cVulkanPipelines {
     explicit cVulkanPipelines(cVulkanDevice &device);
     int  Start(VkRenderPass pass);          // 0 = failed
@@ -64,14 +67,19 @@ private:
         sVulkanLook look;
         VkPipeline  pipeline;
     };
-    VkPipeline     Make(const sVulkanLook &look);
+    VkPipeline     Make(const sVulkanLook &look, VkResult &result) const;
+    static void    MakeKnown(void *pipelines);      // the thread
     VkShaderModule MakeShader(const uint32_t *code, size_t size);
 
     cVulkanDevice         &m_device;
     VkRenderPass           m_pass;
     VkShaderModule         m_flatVertex, m_flatFragment, m_modelVertex[2], m_modelFragment[3];     // by sVulkanLook::second
     VkShaderModule         m_terrainVertex, m_terrainFragment;
-    std::vector<sPipeline> m_pipelines;
+    std::vector<sPipeline> m_pipelines;             // made while drawing
+
+    std::vector<std::atomic<VkPipeline>> m_known;   // like the list in VulkanLooks.h; VK_NULL_HANDLE = not made yet
+    std::atomic<int>        m_stop;                 // the thread shall end
+    struct cPlatformThread *m_thread;
 };
 
 #endif // LR2_VULKANPIPELINES_H
