@@ -1,41 +1,56 @@
 // VulkanPipelines.cpp -- shaders and settings for Vulkan (VulkanPipelines.h). Port only.
 #include "VulkanPipelines.h"
 #include "shaders/VulkanShaders.h"
+#include <initializer_list>
 #include <stddef.h>
 #include <string.h>
 
+static_assert(sizeof(sModelBlock) == 256 && sizeof(sShaderLight) == 96, "as in the shaders");
+
 cVulkanPipelines::cVulkanPipelines(cVulkanDevice &device)
-    : m_textureSet(VK_NULL_HANDLE), m_flatLayout(VK_NULL_HANDLE), m_device(device), m_pass(VK_NULL_HANDLE), m_flatVertex(VK_NULL_HANDLE),
-      m_flatFragment(VK_NULL_HANDLE)
+    : m_layout(VK_NULL_HANDLE), m_textureSet(VK_NULL_HANDLE), m_valuesSet(VK_NULL_HANDLE), m_device(device), m_pass(VK_NULL_HANDLE),
+      m_flatVertex(VK_NULL_HANDLE), m_flatFragment(VK_NULL_HANDLE), m_modelVertex(), m_modelFragment()
 {
 }
 
 int cVulkanPipelines::Start(VkRenderPass pass)
 {
+    const VkDevice device = m_device.m_device;
     m_pass = pass;
     m_flatVertex = MakeShader(sFlatVertexCode, sizeof(sFlatVertexCode));
     m_flatFragment = MakeShader(sFlatFragmentCode, sizeof(sFlatFragmentCode));
+    m_modelVertex[0] = MakeShader(sModelVertexCode0, sizeof(sModelVertexCode0));
+    m_modelVertex[1] = MakeShader(sModelVertexCode1, sizeof(sModelVertexCode1));
+    m_modelFragment[0] = MakeShader(sModelFragmentCode0, sizeof(sModelFragmentCode0));
+    m_modelFragment[1] = MakeShader(sModelFragmentCode1, sizeof(sModelFragmentCode1));
+    m_modelFragment[2] = MakeShader(sModelFragmentCode2, sizeof(sModelFragmentCode2));
 
-    VkDescriptorSetLayoutBinding texture = {};
-    texture.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-    texture.descriptorCount = 1;
-    texture.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    const VkDescriptorSetLayoutBinding texture = { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, 0 };
+    const VkDescriptorSetLayoutBinding values[2] = {
+        { 0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0 },
+        { 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 1, VK_SHADER_STAGE_VERTEX_BIT, 0 }
+    };
     VkDescriptorSetLayoutCreateInfo set = {};
     set.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     set.bindingCount = 1;
     set.pBindings = &texture;
-    if (!m_device.Check(vk.CreateDescriptorSetLayout(m_device.m_device, &set, 0, &m_textureSet), "vkCreateDescriptorSetLayout"))
+    if (!m_device.Check(vk.CreateDescriptorSetLayout(device, &set, 0, &m_textureSet), "vkCreateDescriptorSetLayout"))
+        return 0;
+    set.bindingCount = 2;
+    set.pBindings = values;
+    if (!m_device.Check(vk.CreateDescriptorSetLayout(device, &set, 0, &m_valuesSet), "vkCreateDescriptorSetLayout"))
         return 0;
 
-    const VkPushConstantRange values[2] = { { VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(sFlatValues::transform) },
-                                            { VK_SHADER_STAGE_FRAGMENT_BIT, offsetof(sFlatValues, leastAlpha), sizeof(sFlatValues::leastAlpha) } };
+    const VkDescriptorSetLayout sets[3] = { m_textureSet, m_textureSet, m_valuesSet };
+    const VkPushConstantRange pushed[2] = { { VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(sPushed::transform) },
+                                            { VK_SHADER_STAGE_FRAGMENT_BIT, offsetof(sPushed, leastAlpha), sizeof(sPushed::leastAlpha) } };
     VkPipelineLayoutCreateInfo layout = {};
     layout.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    layout.setLayoutCount = 1;
-    layout.pSetLayouts = &m_textureSet;
+    layout.setLayoutCount = 3;
+    layout.pSetLayouts = sets;
     layout.pushConstantRangeCount = 2;
-    layout.pPushConstantRanges = values;
-    return m_device.Check(vk.CreatePipelineLayout(m_device.m_device, &layout, 0, &m_flatLayout), "vkCreatePipelineLayout") && !m_device.IsLost();
+    layout.pPushConstantRanges = pushed;
+    return m_device.Check(vk.CreatePipelineLayout(device, &layout, 0, &m_layout), "vkCreatePipelineLayout") && !m_device.IsLost();
 }
 
 void cVulkanPipelines::Stop()
@@ -46,13 +61,16 @@ void cVulkanPipelines::Stop()
     for (const sPipeline &made : m_pipelines)
         vk.DestroyPipeline(device, made.pipeline, 0);
     m_pipelines.clear();
-    vk.DestroyPipelineLayout(device, m_flatLayout, 0);
+    vk.DestroyPipelineLayout(device, m_layout, 0);
     vk.DestroyDescriptorSetLayout(device, m_textureSet, 0);
-    vk.DestroyShaderModule(device, m_flatVertex, 0);
-    vk.DestroyShaderModule(device, m_flatFragment, 0);
-    m_flatLayout = VK_NULL_HANDLE;
-    m_textureSet = VK_NULL_HANDLE;
-    m_flatVertex = m_flatFragment = VK_NULL_HANDLE;
+    vk.DestroyDescriptorSetLayout(device, m_valuesSet, 0);
+    m_layout = VK_NULL_HANDLE;
+    m_textureSet = m_valuesSet = VK_NULL_HANDLE;
+    for (VkShaderModule *const shader : { &m_flatVertex, &m_flatFragment, &m_modelVertex[0], &m_modelVertex[1], &m_modelFragment[0], &m_modelFragment[1],
+                                          &m_modelFragment[2] }) {
+        vk.DestroyShaderModule(device, *shader, 0);
+        *shader = VK_NULL_HANDLE;
+    }
 }
 
 VkShaderModule cVulkanPipelines::MakeShader(const uint32_t *code, size_t size)
@@ -66,9 +84,10 @@ VkShaderModule cVulkanPipelines::MakeShader(const uint32_t *code, size_t size)
     return shader;
 }
 
-VkPipeline cVulkanPipelines::Get(eVulkanShader shader, const sDrawState &wanted)
+VkPipeline cVulkanPipelines::Get(const sVulkanLook &wanted)
 {
-    sDrawState state = wanted;              // without what makes no difference, so that there are fewer
+    sVulkanLook look = wanted;              // without what makes no difference, so that there are fewer
+    sDrawState &state = look.state;
     state.depthBias = state.stencilValue = 0;
     if (!state.depthTest)
         state.depthAlways = state.depthWrite = 0;
@@ -81,43 +100,58 @@ VkPipeline cVulkanPipelines::Get(eVulkanShader shader, const sDrawState &wanted)
         memset(state.stencilOps, 0, sizeof(state.stencilOps));
     }
     for (const sPipeline &made : m_pipelines)
-        if (made.shader == shader && memcmp(&made.state, &state, sizeof(state)) == 0)
+        if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
-    const sPipeline made = { shader, state, Make(shader, state) };
+    const sPipeline made = { look, Make(look) };
     if (made.pipeline != VK_NULL_HANDLE)
         m_pipelines.push_back(made);
     return made.pipeline;
 }
 
-VkPipeline cVulkanPipelines::Make(eVulkanShader shader, const sDrawState &state)
+VkPipeline cVulkanPipelines::Make(const sVulkanLook &look)
 {
-    const VkBool32 holes = shader == VULKAN_FLAT_HOLES;
-    const VkSpecializationMapEntry constant = { 0, 0, sizeof(holes) };
-    const VkSpecializationInfo constants = { 1, &constant, sizeof(holes), &holes };
+    const sDrawState &state = look.state;
+    const bool model = look.shader == VULKAN_MODEL;
+    const uint32_t vertexValues[2] = { (uint32_t)look.lit, (uint32_t)look.secondFrom }, pixelValues[2] = { (uint32_t)look.holes, (uint32_t)look.combine };
+    const VkSpecializationMapEntry constants[2] = { { 0, 0, sizeof(uint32_t) }, { 1, sizeof(uint32_t), sizeof(uint32_t) } };
+    const VkSpecializationInfo vertexConstants = { 2, constants, sizeof(vertexValues), vertexValues };
+    const VkSpecializationInfo pixelConstants = { 2, constants, sizeof(pixelValues), pixelValues };       // what a shader does not have is left out
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (VkPipelineShaderStageCreateInfo &stage : stages) {
         stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         stage.pName = "main";
     }
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    stages[0].module = m_flatVertex;
+    stages[0].module = model ? m_modelVertex[look.second != 0] : m_flatVertex;
+    stages[0].pSpecializationInfo = &vertexConstants;
     stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    stages[1].module = m_flatFragment;
-    stages[1].pSpecializationInfo = &constants;
+    stages[1].module = model ? m_modelFragment[look.second] : m_flatFragment;
+    stages[1].pSpecializationInfo = &pixelConstants;
 
-    const VkVertexInputBindingDescription vertex = { 0, sizeof(sFlatVertex), VK_VERTEX_INPUT_RATE_VERTEX };
-    const VkVertexInputAttributeDescription parts[3] = { { 0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(sFlatVertex, x) },
-                                                         { 1, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(sFlatVertex, colour) },
-                                                         { 2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(sFlatVertex, uv) } };
+    // The second buffer has what stands for the parts that vertices do not have, the same for all of them (sVulkanMissing).
+    const VkVertexInputBindingDescription buffers[2] = { { 0, model ? (uint32_t)look.size : (uint32_t)sizeof(sFlatVertex), VK_VERTEX_INPUT_RATE_VERTEX },
+                                                         { 1, sizeof(sVulkanMissing), VK_VERTEX_INPUT_RATE_INSTANCE } };
+    const auto Part = [](uint32_t location, VkFormat format, int offset, size_t missing) {
+        return VkVertexInputAttributeDescription{ location, offset < 0 ? 1u : 0u, format, offset < 0 ? (uint32_t)missing : (uint32_t)offset };
+    };
+    const VkVertexInputAttributeDescription modelParts[4] = {
+        Part(0, VK_FORMAT_R32G32B32_SFLOAT, look.position, 0),
+        Part(1, VK_FORMAT_R32G32B32_SFLOAT, look.normal, offsetof(sVulkanMissing, normal)),
+        Part(2, VK_FORMAT_R8G8B8A8_UNORM, look.colour, offsetof(sVulkanMissing, colour)),
+        Part(3, VK_FORMAT_R32G32_SFLOAT, look.place, offsetof(sVulkanMissing, normal))
+    };
+    const VkVertexInputAttributeDescription flatParts[3] = { { 0, 0, VK_FORMAT_R32G32B32A32_SFLOAT, offsetof(sFlatVertex, x) },
+                                                             { 1, 0, VK_FORMAT_R8G8B8A8_UNORM, offsetof(sFlatVertex, colour) },
+                                                             { 2, 0, VK_FORMAT_R32G32_SFLOAT, offsetof(sFlatVertex, uv) } };
     VkPipelineVertexInputStateCreateInfo vertices = {};
     vertices.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-    vertices.vertexBindingDescriptionCount = 1;
-    vertices.pVertexBindingDescriptions = &vertex;
-    vertices.vertexAttributeDescriptionCount = 3;
-    vertices.pVertexAttributeDescriptions = parts;
+    vertices.vertexBindingDescriptionCount = model ? 2 : 1;
+    vertices.pVertexBindingDescriptions = buffers;
+    vertices.vertexAttributeDescriptionCount = model ? 4 : 3;
+    vertices.pVertexAttributeDescriptions = model ? modelParts : flatParts;
     VkPipelineInputAssemblyStateCreateInfo shape = {};
     shape.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-    shape.topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    shape.topology = (VkPrimitiveTopology)look.shape;
 
     VkPipelineViewportStateCreateInfo viewport = {};
     viewport.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -183,7 +217,7 @@ VkPipeline cVulkanPipelines::Make(eVulkanShader shader, const sDrawState &state)
     info.pDepthStencilState = &depth;
     info.pColorBlendState = &colour;
     info.pDynamicState = &dynamic;
-    info.layout = m_flatLayout;
+    info.layout = m_layout;
     info.renderPass = m_pass;
     VkPipeline pipeline = VK_NULL_HANDLE;
     m_device.Check(vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline), "vkCreateGraphicsPipelines");
