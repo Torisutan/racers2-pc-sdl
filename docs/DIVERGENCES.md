@@ -56,7 +56,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |
-| Folder of the game | The current folder | The same, or the one given with `--game` | no |
+| Folder of the game | The current folder | The same, or the one given with `--game`. If none of the game's three files is there: the folder of the program or of its AppImage | no |
 | Sound | DirectSound | Own mixer, always 44100 Hz stereo; a new volume is reached within 6 ms instead of at once; when all sounds together are too loud, they get quieter for up to half a second. The quality "3D" is calculated after measurements of DirectSound on Windows 11 (within 0.15 dB); sound cards of that time with 3D sound of their own may have sounded different. | no |
 | Music | After a pause it goes on up to a buffer further on, and it can repeat old parts when the computer is too busy | It goes on exactly where it was; a computer that is too busy gives a short silence | no |
 | CD player and race commentary | There, but never started | Removed | no |
