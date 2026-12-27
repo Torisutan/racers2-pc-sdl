@@ -8,14 +8,14 @@
 #include <atomic>
 #include <vector>
 
-enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL, VULKAN_TERRAIN };
+enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL, VULKAN_TERRAIN, VULKAN_VOLUME };
 
 // What a pipeline is made for. Only of type int, so that two can be compared as memory.
 struct sVulkanLook {
     int shader;             // eVulkanShader
     int holes;              // what is more transparent than the least alpha is left out
     int shape;              // VkPrimitiveTopology
-    // For models and terrain:
+    // For models and terrain; volumes of shadows only have the size and the position:
     int second;             // the second texture: 0 none, 1 flat, 2 a cube
     int secondFrom;         // see sModelDraw
     int combine;            // eTextureCombine; for terrain the number of its textures
@@ -74,7 +74,7 @@ private:
     cVulkanDevice         &m_device;
     VkRenderPass           m_pass;
     VkShaderModule         m_flatVertex, m_flatFragment, m_modelVertex[2], m_modelFragment[3];     // by sVulkanLook::second
-    VkShaderModule         m_terrainVertex, m_terrainFragment;
+    VkShaderModule         m_terrainVertex, m_terrainFragment, m_volumeVertex;
     std::vector<sPipeline> m_pipelines;             // made while drawing
 
     std::vector<std::atomic<VkPipeline>> m_known;   // like the list in VulkanLooks.h; VK_NULL_HANDLE = not made yet
