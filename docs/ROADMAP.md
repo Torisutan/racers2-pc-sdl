@@ -270,8 +270,12 @@ The state of every race stays the same bit for bit. Nothing is changed before it
 
 - [x] Measure where the time goes: `/times FILE`, figures and how to compare in [SPEED.md](SPEED.md). Drawing takes 90 % and more on every
   machine; all of the game logic is 1.4 of the 33 ms that a step has on a Raspberry Pi 4
-- [ ] Drawing with OpenGL, the part of the processor: 14.5 of 27 ms on a Raspberry Pi 4 ("objects" and "collected models"). First which functions and
-  how many calls, then fewer changes of state and fewer calls. For the graphics chip (9.7 ms there) see "Faster at large sizes" under step 8
+- [x] Drawing with OpenGL, the part of the processor: nothing is set twice, and the layout of the vertices only once (`include/OpenGLState.h`). A picture
+  takes 0.99 instead of 1.35 ms on a PC, and is the same to the byte
+- [ ] The figures of the Raspberry Pi 4 again when nothing else runs on it (`flatout` did), before what follows is judged there
+- [ ] The terrain is put together and sent again for each picture, a quarter of what the processor does for the drawing on a PC. Its points do not change
+- [ ] Each model sends its material and matrices one by one, and the lights lie among them: 8.4 ms for the models on a Raspberry Pi 4. Uniform buffers could
+  help; measure there
 - [ ] DirectX 8 hands over the objects seven times slower than OpenGL on the same PC (14.6 against 1.9 ms). Is that so in retail, and what waits there?
 - [ ] Single pictures take far longer than the others (78 ms on a Raspberry Pi 4, up to 193 ms on a laptop): what is made or loaded in them
 - [ ] Game logic: small on all computers of today, but the Wii and the PSP are far slower than a Raspberry Pi 4

@@ -36,3 +36,22 @@ Milliseconds for each picture, on average over 1500 pictures; one run each. The 
 - With 16 cars instead of 6 (Arch) the game logic hardly changes; the objects take 0.44 ms, against 0.13 to 0.52 ms in the races with 6 cars.
 - Loading up to the start of this race: 0.6 s on Arch, 2.7 s on the Raspberry Pi 4 with its files already in memory. The menus are loaded for it as well
   (0.2 s and 1.2 s), as they are before every race started with `/demo`.
+
+## OpenGL sets nothing twice (2026-12-27)
+
+A picture has about 530 models, and for each the renderer made about 30 calls, most of which set what was set already. Now `glState` and `cOpenGLUniform`
+(`include/OpenGLState.h`) remember what OpenGL is set to, and the layout of the vertices is set once for each buffer (vertex array objects). Every picture is the
+same to the byte: 210 of ten games on the PC, also with 16 cars and a split screen, 38 of a bonus game, 39 on the Raspberry Pi.
+
+Old and new program in turns, three times each, the first 500 steps of the race above, on Arch Linux:
+
+| | before | after |
+|---|---|---|
+| **Picture** | **1.35** | **0.99** |
+| - objects | 0.30 | 0.23 |
+| - collected models | 0.59 | 0.34 |
+| - waiting for the graphics chip | 0.25 | 0.24 |
+
+On the Windows laptop the collected models take 2.3 instead of 2.7 ms, one run each, but the whole picture 8.7 ms as before.
+
+On the Raspberry Pi 4 another game used the graphics chip meanwhile, so there are no figures yet; the collected models took 16 % less time.

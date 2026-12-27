@@ -9,7 +9,7 @@
 #include "MovieFile.h"
 #include "NoRenderer.h"
 #include "Overlay.h"
-#include "OpenGL.h"
+#include "OpenGLState.h"
 #include "Particles.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
@@ -217,6 +217,13 @@ struct sCardBuffer {
     unsigned revision;          // of what it holds
 };
 
+// Where the parts of the vertices of a model are, for OpenGL. Kept with each buffer, as setting it costs more than drawing.
+struct sCardVertices : sCardBuffer {
+    GLuint layout;              // the vertex array object
+    GLuint indices;             // the index buffer in it, 0 = none or not known
+    int    flags, size, numCoordinates, coordinates;    // what `layout` was made for; `size` 0 = nothing yet
+};
+
 struct sFlatVertex {
     float      x, y, z, w;
     cBGRA      colour;
@@ -249,13 +256,11 @@ struct cOpenGLRenderer : cNoRenderer {
     cOpenGLRenderer()
         : m_frame(0), m_frameColour(0), m_frameDepth(0), m_noVertices(0), m_movieProgram(0), m_movieTexture(0), m_movieWidth(0),
           m_movieHeight(0), m_moviePixels(0), m_background(0, 0, 0, 255), m_checking(0), m_copyFrame(0), m_white(0), m_samplers(),
-          m_flatProgram(0), m_flatTransform(-1), m_flatLeastAlpha(-1), m_flatVertices(0), m_flatBuffer(0), m_particles(), m_numParticleVertices(0), m_volumeVertices(0),
+          m_flatProgram(0), m_flatVertices(0), m_flatBuffer(0), m_particles(), m_numParticleVertices(0), m_volumeVertices(0),
           m_volumePoints(0), m_volumeIndices(0), m_stencilOps(), m_stencilTest(GL_ALWAYS), m_stencilRef(0), m_overdrawMap(0), m_pixelShift(0.0f),
-          m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_modelTransform(-1),
-          m_modelToCamera(-1), m_modelTurnNormal(-1), m_modelMaterial(-1), m_modelLights(-1), m_modelNumLights(-1), m_modelLeastAlpha(-1),
-          m_modelSecondFrom(-1), m_modelSecondTransform(-1), m_modelIsCube(-1), m_modelCombine(-1), m_modelMaterialAlpha(-1), m_modelLayer(-1), m_whiteCube(0),
+          m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0), m_leastAlpha(0.0f), m_modelProgram(0), m_whiteCube(0),
           m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0),
-          m_modelVertices(0), m_lineBuffer(0), m_format(0), m_formatRevision(0), m_formatCoordinates(-1), m_vertexCopies(), m_indexCopies(),
+          m_lineBuffer(0), m_vertexCopies(), m_indexCopies(),
           m_shining(0), m_numShining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f) {}
 
     void Shutdown() override;
@@ -352,7 +357,8 @@ private:
     GLuint m_white;                                     // in place of a texture that is not there
     GLuint m_samplers[9];                               // how a texture goes on at its edges, see BindTexture
     GLuint m_flatProgram;
-    GLint  m_flatTransform, m_flatLeastAlpha;
+    cOpenGLUniform<16> m_flatTransform;
+    cOpenGLUniform<1>  m_flatLeastAlpha;
     GLuint m_flatVertices, m_flatBuffer;
     sFlatVertex m_particles[512 * 6];                   // with the same texture and transparency
     int    m_numParticleVertices;
@@ -367,15 +373,16 @@ private:
     float  m_leastAlpha;
 
     GLuint m_modelProgram;
-    GLint  m_modelTransform, m_modelToCamera, m_modelTurnNormal, m_modelMaterial, m_modelLights, m_modelNumLights, m_modelLeastAlpha;
-    GLint  m_modelSecondFrom, m_modelSecondTransform, m_modelIsCube, m_modelCombine, m_modelMaterialAlpha, m_modelLayer;
+    cOpenGLUniform<16> m_modelTransform, m_modelToCamera, m_modelSecondTransform, m_modelMaterial;
+    cOpenGLUniform<9>  m_modelTurnNormal;
+    cOpenGLUniform<8 * 6 * 4> m_modelLights;
+    cOpenGLUniform<4>  m_modelLayer;
+    cOpenGLUniform<1>  m_modelNumLights, m_modelLeastAlpha, m_modelSecondFrom, m_modelIsCube, m_modelCombine, m_modelMaterialAlpha;
     GLuint m_whiteCube;
     GLuint m_terrainVertices, m_terrainPoints, m_terrainIndices;
-    GLuint m_modelVertices, m_lineBuffer;
-    const cMemoryVertexBuffer *m_format;                // what m_modelVertices is set to
-    unsigned m_formatRevision;
-    int    m_formatCoordinates;
-    sCardBuffer m_vertexCopies[MAX_BUFFERS], m_indexCopies[MAX_BUFFERS];
+    GLuint m_lineBuffer;
+    sCardVertices m_vertexCopies[MAX_BUFFERS];
+    sCardBuffer m_indexCopies[MAX_BUFFERS];
     unsigned m_shining;                                 // the lights that are on for what is drawn
     int    m_numShining, m_lightsValid;                 // of what the shader has
     int    m_lighting;
@@ -407,8 +414,7 @@ int cOpenGLRenderer::ResizeOutput()
     gl.GetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &mostDepth);
     if (width < 1 || height < 1 || width > most || height > most || width > mostDepth || height > mostDepth)
         return 0;
-    gl.ActiveTexture(GL_TEXTURE0);
-    gl.BindTexture(GL_TEXTURE_2D, m_frameColour);
+    glState.OpenTexture(GL_TEXTURE_2D, m_frameColour);
     gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
     gl.BindRenderbuffer(GL_RENDERBUFFER, m_frameDepth);
     gl.RenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, width, height);
@@ -426,6 +432,7 @@ int cOpenGLRenderer::OpenOutput()
         SetStartError("The graphics driver has no %s.", missing);
         return 0;
     }
+    glState.Forget();
     m_checking = CmdLine_HasArg("/checkopengl");
     if (m_checking)
         fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
@@ -440,7 +447,7 @@ int cOpenGLRenderer::OpenOutput()
     }
 
     gl.GenTextures(1, &m_frameColour);
-    gl.BindTexture(GL_TEXTURE_2D, m_frameColour);
+    glState.OpenTexture(GL_TEXTURE_2D, m_frameColour);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -459,7 +466,7 @@ int cOpenGLRenderer::OpenOutput()
         SetStartError("The graphics driver does not accept the shaders of the game.");
         return 0;
     }
-    gl.UseProgram(m_movieProgram);
+    glState.UseProgram(m_movieProgram);
     gl.Uniform1i(gl.GetUniformLocation(m_movieProgram, "picture"), 0);
 
     m_flatProgram = BuildOpenGLProgram("flat", sFlatVertexShader, sFlatFragmentShader);
@@ -467,14 +474,14 @@ int cOpenGLRenderer::OpenOutput()
         SetStartError("The graphics driver does not accept the shaders of the game.");
         return 0;
     }
-    gl.UseProgram(m_flatProgram);
+    glState.UseProgram(m_flatProgram);
     gl.Uniform1i(gl.GetUniformLocation(m_flatProgram, "picture"), 0);
-    m_flatTransform = gl.GetUniformLocation(m_flatProgram, "transform");
-    m_flatLeastAlpha = gl.GetUniformLocation(m_flatProgram, "leastAlpha");
+    m_flatTransform.Find(m_flatProgram, "transform");
+    m_flatLeastAlpha.Find(m_flatProgram, "leastAlpha");
     gl.GenVertexArrays(1, &m_flatVertices);
-    gl.BindVertexArray(m_flatVertices);
+    glState.BindVertexArray(m_flatVertices);
     gl.GenBuffers(1, &m_flatBuffer);
-    gl.BindBuffer(GL_ARRAY_BUFFER, m_flatBuffer);
+    glState.BindVertexBuffer(m_flatBuffer);
     gl.VertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(sFlatVertex), (const void *)offsetof(sFlatVertex, x));
     gl.VertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(sFlatVertex), (const void *)offsetof(sFlatVertex, colour));
     gl.VertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(sFlatVertex), (const void *)offsetof(sFlatVertex, uv));
@@ -490,11 +497,11 @@ int cOpenGLRenderer::OpenOutput()
 
     static const unsigned char white[4] = { 255, 255, 255, 255 };
     gl.GenTextures(1, &m_white);
-    gl.BindTexture(GL_TEXTURE_2D, m_white);
+    glState.OpenTexture(GL_TEXTURE_2D, m_white);
     gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
     gl.GenTextures(1, &m_whiteCube);
-    gl.BindTexture(GL_TEXTURE_CUBE_MAP, m_whiteCube);
+    glState.OpenTexture(GL_TEXTURE_CUBE_MAP, m_whiteCube);
     for (GLenum side = 0; side < 6; side++)
         gl.TexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + side, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
     gl.TexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAX_LEVEL, 0);
@@ -520,31 +527,29 @@ void cOpenGLRenderer::Shutdown()
     for (cOpenGLTexture &texture : m_textures)
         texture.Delete();
     gl.DeleteFramebuffers(1, &m_copyFrame);
-    gl.DeleteTextures(1, &m_white);
-    gl.DeleteTextures(1, &m_whiteCube);
+    glState.DeleteTexture(m_white);
+    glState.DeleteTexture(m_whiteCube);
     gl.DeleteSamplers(9, m_samplers);
-    gl.DeleteBuffers(1, &m_flatBuffer);
-    gl.DeleteVertexArrays(1, &m_flatVertices);
+    glState.DeleteBuffer(m_flatBuffer);
+    glState.DeleteVertexArray(m_flatVertices);
     ForgetUnusedCopies(1);
-    gl.DeleteBuffers(1, &m_lineBuffer);
-    gl.DeleteBuffers(1, &m_volumePoints);
-    gl.DeleteBuffers(1, &m_volumeIndices);
-    gl.DeleteVertexArrays(1, &m_volumeVertices);
-    gl.DeleteBuffers(1, &m_terrainPoints);
-    gl.DeleteBuffers(1, &m_terrainIndices);
-    gl.DeleteVertexArrays(1, &m_terrainVertices);
-    gl.DeleteVertexArrays(1, &m_modelVertices);
+    glState.DeleteBuffer(m_lineBuffer);
+    glState.DeleteBuffer(m_volumePoints);
+    glState.DeleteBuffer(m_volumeIndices);
+    glState.DeleteVertexArray(m_volumeVertices);
+    glState.DeleteBuffer(m_terrainPoints);
+    glState.DeleteBuffer(m_terrainIndices);
+    glState.DeleteVertexArray(m_terrainVertices);
     gl.DeleteProgram(m_modelProgram);
     gl.DeleteProgram(m_flatProgram);
     gl.DeleteProgram(m_movieProgram);
-    gl.DeleteVertexArrays(1, &m_noVertices);
+    glState.DeleteVertexArray(m_noVertices);
     gl.DeleteFramebuffers(1, &m_frame);
     gl.DeleteRenderbuffers(1, &m_frameDepth);
-    gl.DeleteTextures(1, &m_frameColour);
+    glState.DeleteTexture(m_frameColour);
     CheckErrors("end");
-    m_modelProgram = m_modelVertices = m_lineBuffer = m_terrainVertices = m_terrainPoints = m_terrainIndices = 0;
+    m_modelProgram = m_lineBuffer = m_terrainVertices = m_terrainPoints = m_terrainIndices = 0;
     m_volumeVertices = m_volumePoints = m_volumeIndices = 0;
-    m_format = 0;
     m_flatProgram = m_flatVertices = m_flatBuffer = m_white = m_whiteCube = 0;
     m_movieProgram = m_noVertices = m_copyFrame = m_frame = m_frameDepth = m_frameColour = 0;
     cNoRenderer::Shutdown();
@@ -584,7 +589,7 @@ int cOpenGLRenderer::EraseBackSurface(unsigned int what)
     }
     if (what & 2) {
         parts |= GL_DEPTH_BUFFER_BIT;
-        gl.DepthMask(GL_TRUE);
+        glState.DepthMask(GL_TRUE);
         gl.ClearDepthf(1.0f);
     }
     if (what & 4) {
@@ -669,9 +674,8 @@ int cOpenGLRenderer::BeginMovie(int width, int height)
         return 0;
     m_movieWidth = width;
     m_movieHeight = height;
-    gl.ActiveTexture(GL_TEXTURE0);
     gl.GenTextures(1, &m_movieTexture);
-    gl.BindTexture(GL_TEXTURE_2D, m_movieTexture);
+    glState.OpenTexture(GL_TEXTURE_2D, m_movieTexture);
     gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -683,7 +687,7 @@ int cOpenGLRenderer::BeginMovie(int width, int height)
 void cOpenGLRenderer::EndMovie()
 {
     if (m_movieTexture)
-        gl.DeleteTextures(1, &m_movieTexture);
+        glState.DeleteTexture(m_movieTexture);
     m_movieTexture = 0;
     free(m_moviePixels);
     m_moviePixels = 0;
@@ -697,17 +701,16 @@ void cOpenGLRenderer::ShowMoviePicture(const sMoviePicture &picture)
     cMovieFile::ToPixels(picture, m_moviePixels, m_movieWidth * 4);
     gl.BindFramebuffer(GL_FRAMEBUFFER, m_frame);
     gl.Viewport(0, 0, g_screenSize->w, g_screenSize->h);
-    gl.Disable(GL_BLEND);
-    gl.Disable(GL_CULL_FACE);
-    gl.Disable(GL_DEPTH_TEST);
-    gl.Disable(GL_STENCIL_TEST);
+    glState.Disable(GL_BLEND);
+    glState.Disable(GL_CULL_FACE);
+    glState.Disable(GL_DEPTH_TEST);
+    glState.Disable(GL_STENCIL_TEST);
     gl.ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
-    gl.ActiveTexture(GL_TEXTURE0);
-    gl.BindSampler(0, 0);
-    gl.BindTexture(GL_TEXTURE_2D, m_movieTexture);
+    glState.BindSampler(0, 0);
+    glState.OpenTexture(GL_TEXTURE_2D, m_movieTexture);
     gl.TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m_movieWidth, m_movieHeight, GL_RGBA, GL_UNSIGNED_BYTE, m_moviePixels);
-    gl.UseProgram(m_movieProgram);
-    gl.BindVertexArray(m_noVertices);
+    glState.UseProgram(m_movieProgram);
+    glState.BindVertexArray(m_noVertices);
     gl.DrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     FinishRendering();
     DisplayBackSurface();
@@ -725,9 +728,9 @@ void cOpenGLRenderer::ResetStates()
     SetStencilBuffer(0);
     SetStencilTestOp(STENCIL_TEST_ALWAYS);
     SetStencilWrites(0);
-    gl.Disable(GL_DITHER);
+    glState.Disable(GL_DITHER);
     if (!gl.isES)
-        gl.Enable(LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS);
+        glState.Enable(LR2_GL_TEXTURE_CUBE_MAP_SEAMLESS);
     m_pipeline = RENDER_PIPELINE_0;
     SetZBuffer(1);
     SetTransparency(0);
@@ -748,29 +751,29 @@ void cOpenGLRenderer::ApplyViewport()
 void cOpenGLRenderer::SetZBuffer(int enable)
 {
     if (enable == 1) {
-        gl.Enable(GL_DEPTH_TEST);
-        gl.DepthMask(GL_TRUE);
-        gl.DepthFunc(GL_LEQUAL);
+        glState.Enable(GL_DEPTH_TEST);
+        glState.DepthMask(GL_TRUE);
+        glState.DepthFunc(GL_LEQUAL);
     } else {
-        gl.Disable(GL_DEPTH_TEST);
-        gl.DepthMask(GL_FALSE);
+        glState.Disable(GL_DEPTH_TEST);
+        glState.DepthMask(GL_FALSE);
     }
 }
 
 void cOpenGLRenderer::SetZBufferWriteOnly()
 {
-    gl.DepthMask(GL_TRUE);
-    gl.DepthFunc(GL_ALWAYS);
+    glState.DepthMask(GL_TRUE);
+    glState.DepthFunc(GL_ALWAYS);
 }
 
 // In a mirrored picture the front faces turn the other way.
 void cOpenGLRenderer::SetCulling(int enable)
 {
-    gl.CullFace(m_mirrored ? GL_FRONT : GL_BACK);
+    glState.CullFace(m_mirrored ? GL_FRONT : GL_BACK);
     if (enable)
-        gl.Enable(GL_CULL_FACE);
+        glState.Enable(GL_CULL_FACE);
     else
-        gl.Disable(GL_CULL_FACE);
+        glState.Disable(GL_CULL_FACE);
 }
 
 // Draws nearer to the camera than it is, for things that lie on others: `bias` of 65536 parts of the depth, which has 24 bits.
@@ -778,11 +781,11 @@ void cOpenGLRenderer::SetZBufferBias(unsigned int bias)
 {
     if (bias > 16)
         bias = 16;
-    gl.PolygonOffset(0.0f, (float)bias * -256.0f);
+    glState.PolygonOffset(0.0f, (float)bias * -256.0f);
     if (bias)
-        gl.Enable(GL_POLYGON_OFFSET_FILL);
+        glState.Enable(GL_POLYGON_OFFSET_FILL);
     else
-        gl.Disable(GL_POLYGON_OFFSET_FILL);
+        glState.Disable(GL_POLYGON_OFFSET_FILL);
 }
 
 // 0 = solid, but pixels that are more than half transparent are left out. The other modes as in cPS2Renderer::SetTransparency.
@@ -791,31 +794,31 @@ void cOpenGLRenderer::SetTransparency(int mode)
     if (m_transparencyOverride != -1)
         mode = m_transparencyOverride;
     m_leastAlpha = mode == 0 ? 127.5f / 255.0f : 0.0f;
-    gl.DepthMask(mode == 0 ? GL_TRUE : GL_FALSE);
+    glState.DepthMask(mode == 0 ? GL_TRUE : GL_FALSE);
     if (mode == 0) {
-        gl.Disable(GL_BLEND);
+        glState.Disable(GL_BLEND);
         return;
     }
-    gl.Enable(GL_BLEND);
+    glState.Enable(GL_BLEND);
     switch (mode) {
     case 1:
     case 7:
-        gl.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glState.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         break;
     case 2:
-        gl.BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
+        glState.BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_COLOR);
         break;
     case 3:
-        gl.BlendFunc(GL_SRC_ALPHA, GL_ONE);
+        glState.BlendFunc(GL_SRC_ALPHA, GL_ONE);
         break;
     case 4:
-        gl.BlendFunc(GL_ONE, GL_ONE);
+        glState.BlendFunc(GL_ONE, GL_ONE);
         break;
     case 5:
-        gl.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
+        glState.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
         break;
     case 6:
-        gl.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
+        glState.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_COLOR);
         break;
     }
 }
@@ -832,7 +835,7 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
     case RENDER_PIPELINE_3:                 // the shadows' volumes, then RenderShadow
         BindTexture(0, -1, 0);
         gl.ColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
-        gl.DepthMask(GL_FALSE);
+        glState.DepthMask(GL_FALSE);
         SetCulling(0);
         m_leastAlpha = 0.0f;
         if (!m_overdrawMap) {
@@ -859,7 +862,7 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
         SetStencilBuffer(1);
         SetStencilTestOp(STENCIL_TEST_EQUAL);
         SetStencilWrites(0);
-        gl.CullFace(GL_BACK);
+        glState.CullFace(GL_BACK);
         break;
     case RENDER_PIPELINE_12:
         m_stencilRef++;
@@ -887,7 +890,7 @@ void cOpenGLRenderer::SetRenderPipeline(eRenderPipeline pipeline)
         break;
     case RENDER_PIPELINE_BEGIN_OVERLAYS:
         SetZBuffer(0);
-        gl.CullFace(GL_BACK);           // an overlay is not mirrored
+        glState.CullFace(GL_BACK);           // an overlay is not mirrored
         break;
     case RENDER_PIPELINE_END_OVERLAYS:
         SetCulling(1);
@@ -911,12 +914,11 @@ void cOpenGLRenderer::BindTexture(unsigned int unit, int texture, int addressing
     }
     const int right = (addressing & 5) == 1 ? 1 : (addressing & 5) == 4 ? 2 : 0;
     const int down = (addressing & 10) == 2 ? 1 : (addressing & 10) == 8 ? 2 : 0;
-    gl.ActiveTexture(GL_TEXTURE0 + unit);
     if (sides == 6)
-        gl.BindTexture(GL_TEXTURE_CUBE_MAP, object ? object : m_whiteCube);
+        glState.BindTexture(unit, GL_TEXTURE_CUBE_MAP, object ? object : m_whiteCube);
     else
-        gl.BindTexture(GL_TEXTURE_2D, object ? object : m_white);
-    gl.BindSampler(unit, m_samplers[down * 3 + right]);
+        glState.BindTexture(unit, GL_TEXTURE_2D, object ? object : m_white);
+    glState.BindSampler(unit, m_samplers[down * 3 + right]);
 }
 
 // In the clip space of Direct3D the nearest depth is 0, in that of OpenGL it is -1.
@@ -937,11 +939,11 @@ sMatrix4 cOpenGLRenderer::ToOpenGL(const sMatrix4 &toClipSpace) const
 void cOpenGLRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace)
 {
     const sMatrix4 matrix = ToOpenGL(toClipSpace);
-    gl.UseProgram(m_flatProgram);
-    gl.UniformMatrix4fv(m_flatTransform, 1, GL_FALSE, matrix.m[0]);
-    gl.Uniform1f(m_flatLeastAlpha, m_leastAlpha);
-    gl.BindVertexArray(m_flatVertices);
-    gl.BindBuffer(GL_ARRAY_BUFFER, m_flatBuffer);
+    glState.UseProgram(m_flatProgram);
+    m_flatTransform.SetMatrix4(matrix.m[0]);
+    m_flatLeastAlpha.Set(m_leastAlpha);
+    glState.BindVertexArray(m_flatVertices);
+    glState.BindVertexBuffer(m_flatBuffer);
     gl.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(sFlatVertex)), vertices, GL_STREAM_DRAW);
     gl.DrawArrays(GL_TRIANGLE_STRIP, 0, count);
 }
@@ -996,7 +998,7 @@ void cOpenGLRenderer::PrepareShadows()
     for (int i = 0; i < MAX_SHADOW_VERTICES / 4 * 6; i++)
         indices[i] = (unsigned short)(i / 6 * 4 + corners[i % 6]);
     gl.GenVertexArrays(1, &m_volumeVertices);
-    gl.BindVertexArray(m_volumeVertices);
+    glState.BindVertexArray(m_volumeVertices);
     gl.GenBuffers(1, &m_volumePoints);
     gl.EnableVertexAttribArray(0);
     gl.GenBuffers(1, &m_volumeIndices);
@@ -1007,9 +1009,9 @@ void cOpenGLRenderer::PrepareShadows()
 void cOpenGLRenderer::SetStencilBuffer(int enable)
 {
     if (enable == 1)
-        gl.Enable(GL_STENCIL_TEST);
+        glState.Enable(GL_STENCIL_TEST);
     else
-        gl.Disable(GL_STENCIL_TEST);
+        glState.Disable(GL_STENCIL_TEST);
 }
 
 void cOpenGLRenderer::SendStencil()
@@ -1047,11 +1049,11 @@ void cOpenGLRenderer::RenderShadowVolume(int numVertices)
 {
     cVertexBuffer &vertices = *GetShadowBuffer();
     CalculateMatrices();
-    gl.UseProgram(m_flatProgram);
-    gl.UniformMatrix4fv(m_flatTransform, 1, GL_FALSE, ToOpenGL(m_worldViewProjection).m[0]);
-    gl.Uniform1f(m_flatLeastAlpha, 0.0f);
-    gl.BindVertexArray(m_volumeVertices);
-    gl.BindBuffer(GL_ARRAY_BUFFER, m_volumePoints);
+    glState.UseProgram(m_flatProgram);
+    m_flatTransform.SetMatrix4(ToOpenGL(m_worldViewProjection).m[0]);
+    m_flatLeastAlpha.Set(0.0f);
+    glState.BindVertexArray(m_volumeVertices);
+    glState.BindVertexBuffer(m_volumePoints);
     gl.BufferData(GL_ARRAY_BUFFER, numVertices * vertices.GetVertexSize(), vertices.GetVertexOffset(0), GL_STREAM_DRAW);
     gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, vertices.GetVertexSize(), (const void *)(size_t)vertices.GetVectorOffset());
     gl.DrawElements(GL_TRIANGLES, numVertices / 4 * 6, GL_UNSIGNED_SHORT, 0);
@@ -1073,8 +1075,8 @@ void cOpenGLRenderer::RenderShadow()
         SetStencilWrites(0);
         SetStencilTestOp(STENCIL_TEST_LESSEQUAL);
     }
-    gl.Enable(GL_BLEND);
-    gl.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
+    glState.Enable(GL_BLEND);
+    glState.BlendFunc(GL_ZERO, GL_ONE_MINUS_SRC_ALPHA);
     DrawFlat(vertices, 4, FromPixels());
     SetZBuffer(1);
 }
@@ -1089,7 +1091,7 @@ void cOpenGLRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends
     if (GetOverlayCorners(props, sPoint((float)area.x, (float)area.y), sPoint((float)area.w, (float)area.h), corner, uv) == 0)
         return;
     SetTransparency(props.i44 == 7 && props.colour.a == 255 ? 0 : props.i44);
-    gl.DepthMask(GL_FALSE);
+    glState.DepthMask(GL_FALSE);
     BindTexture(0, blends.m_blends[0].m_state.m_texture, blends.m_blends[0].m_state.m_b7);
     sFlatVertex vertices[4];
     for (int i = 0; i < 4; i++)
@@ -1137,39 +1139,37 @@ int cOpenGLRenderer::PrepareModels()
     m_modelProgram = BuildOpenGLProgram("model", sModelVertexShader, sModelFragmentShader);
     if (m_modelProgram == 0)
         return 0;
-    gl.UseProgram(m_modelProgram);
+    glState.UseProgram(m_modelProgram);
     gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "picture"), 0);
     gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "second"), 1);
     gl.Uniform1i(gl.GetUniformLocation(m_modelProgram, "secondCube"), 2);
-    m_modelSecondFrom = gl.GetUniformLocation(m_modelProgram, "secondFrom");
-    m_modelSecondTransform = gl.GetUniformLocation(m_modelProgram, "secondTransform");
-    m_modelIsCube = gl.GetUniformLocation(m_modelProgram, "isCube");
-    m_modelCombine = gl.GetUniformLocation(m_modelProgram, "combine");
-    m_modelMaterialAlpha = gl.GetUniformLocation(m_modelProgram, "materialAlpha");
-    m_modelLayer = gl.GetUniformLocation(m_modelProgram, "layer");
-    m_modelTransform = gl.GetUniformLocation(m_modelProgram, "transform");
-    m_modelToCamera = gl.GetUniformLocation(m_modelProgram, "toCamera");
-    m_modelTurnNormal = gl.GetUniformLocation(m_modelProgram, "turnNormal");
-    m_modelMaterial = gl.GetUniformLocation(m_modelProgram, "material");
-    m_modelLights = gl.GetUniformLocation(m_modelProgram, "lights");
-    m_modelNumLights = gl.GetUniformLocation(m_modelProgram, "numLights");
-    m_modelLeastAlpha = gl.GetUniformLocation(m_modelProgram, "leastAlpha");
-    gl.GenVertexArrays(1, &m_modelVertices);
+    m_modelSecondFrom.Find(m_modelProgram, "secondFrom");
+    m_modelSecondTransform.Find(m_modelProgram, "secondTransform");
+    m_modelIsCube.Find(m_modelProgram, "isCube");
+    m_modelCombine.Find(m_modelProgram, "combine");
+    m_modelMaterialAlpha.Find(m_modelProgram, "materialAlpha");
+    m_modelLayer.Find(m_modelProgram, "layer");
+    m_modelTransform.Find(m_modelProgram, "transform");
+    m_modelToCamera.Find(m_modelProgram, "toCamera");
+    m_modelTurnNormal.Find(m_modelProgram, "turnNormal");
+    m_modelMaterial.Find(m_modelProgram, "material");
+    m_modelLights.Find(m_modelProgram, "lights");
+    m_modelNumLights.Find(m_modelProgram, "numLights");
+    m_modelLeastAlpha.Find(m_modelProgram, "leastAlpha");
     gl.GenBuffers(1, &m_lineBuffer);
 
     gl.GenVertexArrays(1, &m_terrainVertices);
-    gl.BindVertexArray(m_terrainVertices);
+    glState.BindVertexArray(m_terrainVertices);
     gl.GenBuffers(1, &m_terrainPoints);
     gl.GenBuffers(1, &m_terrainIndices);
     gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_terrainIndices);
-    gl.BindBuffer(GL_ARRAY_BUFFER, m_terrainPoints);
+    glState.BindVertexBuffer(m_terrainPoints);
     gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, position));
     gl.VertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, normal));
     gl.VertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, weights));
     gl.VertexAttribPointer(3, 2, GL_FLOAT, GL_FALSE, sizeof(sTerrainPoint), (const void *)offsetof(sTerrainPoint, uv));
     for (GLuint i = 0; i < 4; i++)
         gl.EnableVertexAttribArray(i);
-    m_format = 0;
     m_lightsValid = 0;
     return 1;
 }
@@ -1270,7 +1270,7 @@ void cOpenGLRenderer::SendLights()
             light.cone = { cosf(from.cone.theta * 0.5f), cosf(from.cone.phi * 0.5f), from.cone.falloff, 0.0f };
     }
     if (m_numShining > 0)
-        gl.Uniform4fv(m_modelLights, m_numShining * 6, &lights[0].position.x);
+        m_modelLights.SetVectors(&lights[0].position.x, m_numShining * 6);
     m_lightsValid = 1;
 }
 
@@ -1316,9 +1316,9 @@ void cOpenGLRenderer::ApplyMaterial(cMaterial &material, int vertexGlow, int ver
     glow.b += ambient.b * m_ambientLight.b;
     const sModelMaterial values = { ToVector4(glow, vertexGlow ? 1.0f : 0.0f), ToVector4(ambient, vertexDiffuse ? 1.0f : 0.0f), ToVector4(diffuse, alpha),
                                     ToVector4(props.m_colour20, power) };
-    gl.Uniform4fv(m_modelMaterial, 4, &values.glow.x);
+    m_modelMaterial.SetVectors(&values.glow.x, 4);
     SetTransparency(props.m_blendMode);
-    gl.Uniform1f(m_modelMaterialAlpha, alpha);
+    m_modelMaterialAlpha.Set(alpha);
 }
 
 // The vertices and indices of a group, sent to the graphics card if they have changed.
@@ -1326,19 +1326,24 @@ void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
 {
     cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
     cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
-    sCardBuffer &vertexCopy = m_vertexCopies[&vertices - m_vertexBuffers], &indexCopy = m_indexCopies[&indices - m_primitiveBuffers];
+    sCardVertices &vertexCopy = m_vertexCopies[&vertices - m_vertexBuffers];
+    sCardBuffer &indexCopy = m_indexCopies[&indices - m_primitiveBuffers];
 
-    gl.BindVertexArray(m_modelVertices);
-    if (vertexCopy.object == 0)
+    if (vertexCopy.object == 0) {
         gl.GenBuffers(1, &vertexCopy.object);
-    gl.BindBuffer(GL_ARRAY_BUFFER, vertexCopy.object);
+        gl.GenVertexArrays(1, &vertexCopy.layout);
+    }
+    glState.BindVertexArray(vertexCopy.layout);
+    const int flags = vertices.GetFlags(), size = vertices.GetVertexSize();
     if (vertexCopy.revision != vertices.m_revision) {
-        gl.BufferData(GL_ARRAY_BUFFER, vertices.GetNumVertices() * vertices.GetVertexSize(), vertices.GetVertexOffset(0),
-                      vertices.m_modifiable ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
+        glState.BindVertexBuffer(vertexCopy.object);
+        gl.BufferData(GL_ARRAY_BUFFER, vertices.GetNumVertices() * size, vertices.GetVertexOffset(0), vertices.m_modifiable ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW);
         vertexCopy.revision = vertices.m_revision;
     }
-    if (m_format != &vertices || m_formatRevision != vertices.m_revision || m_formatCoordinates != coordinates) {
-        const int flags = vertices.GetFlags(), size = vertices.GetVertexSize();
+    const int numCoordinates = (flags & 8) ? vertices.GetNumTextureCoords() : 0;
+    const bool hasNormal = (flags & 2) != 0, hasColour = (flags & 0x14) != 0, hasPlace = coordinates < numCoordinates;
+    if (vertexCopy.flags != flags || vertexCopy.size != size || vertexCopy.numCoordinates != numCoordinates || vertexCopy.coordinates != coordinates) {
+        glState.BindVertexBuffer(vertexCopy.object);
         const auto Attribute = [size](GLuint index, bool there, GLint count, GLenum type, GLboolean normalised, int offset) {
             if (there) {
                 gl.VertexAttribPointer(index, count, type, normalised, size, (const void *)(size_t)offset);
@@ -1347,24 +1352,30 @@ void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
                 gl.DisableVertexAttribArray(index);
             }
         };
-        const bool hasPlace = (flags & 8) && coordinates < vertices.GetNumTextureCoords();
         Attribute(0, true, 3, GL_FLOAT, GL_FALSE, vertices.GetVectorOffset());
-        Attribute(1, (flags & 2) != 0, 3, GL_FLOAT, GL_FALSE, (flags & 2) ? vertices.GetNormalOffset() : 0);
-        Attribute(2, (flags & 0x14) != 0, 4, GL_UNSIGNED_BYTE, GL_TRUE, (flags & 0x14) ? vertices.GetColourOffset() : 0);
+        Attribute(1, hasNormal, 3, GL_FLOAT, GL_FALSE, hasNormal ? vertices.GetNormalOffset() : 0);
+        Attribute(2, hasColour, 4, GL_UNSIGNED_BYTE, GL_TRUE, hasColour ? vertices.GetColourOffset() : 0);
         Attribute(3, hasPlace, 2, GL_FLOAT, GL_FALSE,
                   hasPlace ? vertices.GetTextureCoordsOffset() + coordinates * (int)sizeof(cTextureUV) : 0);
-        m_format = &vertices;
-        m_formatRevision = vertices.m_revision;
-        m_formatCoordinates = coordinates;
+        vertexCopy.flags = flags;
+        vertexCopy.size = size;
+        vertexCopy.numCoordinates = numCoordinates;
+        vertexCopy.coordinates = coordinates;
     }
-    // What stands for the parts that vertices do not have.
-    gl.VertexAttrib4f(1, 0.0f, 0.0f, 0.0f, 0.0f);
-    gl.VertexAttrib4f(2, 1.0f, 1.0f, 1.0f, 1.0f);
-    gl.VertexAttrib4f(3, 0.0f, 0.0f, 0.0f, 0.0f);
+    // What stands for the parts that vertices do not have. Models with them may have changed it.
+    if (!hasNormal)
+        gl.VertexAttrib4f(1, 0.0f, 0.0f, 0.0f, 0.0f);
+    if (!hasColour)
+        gl.VertexAttrib4f(2, 1.0f, 1.0f, 1.0f, 1.0f);
+    if (!hasPlace)
+        gl.VertexAttrib4f(3, 0.0f, 0.0f, 0.0f, 0.0f);
 
     if (indexCopy.object == 0)
         gl.GenBuffers(1, &indexCopy.object);
-    gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexCopy.object);
+    if (vertexCopy.indices != indexCopy.object || indexCopy.revision != indices.m_revision) {
+        gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, indexCopy.object);
+        vertexCopy.indices = indexCopy.object;
+    }
     if (indexCopy.revision != indices.m_revision) {
         gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, indices.GetNumIndices() * (int)sizeof(unsigned short), indices.GetIndices(), GL_STATIC_DRAW);
         indexCopy.revision = indices.m_revision;
@@ -1424,6 +1435,7 @@ void cOpenGLRenderer::DrawModelLines(cRenderGroup &group)
             lines[count++] = edge;
     }
     gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_lineBuffer);
+    m_vertexCopies[static_cast<cMemoryVertexBuffer *>(&vertices) - m_vertexBuffers].indices = 0;
     gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(unsigned short)), lines, GL_STREAM_DRAW);
     gl.DrawElements(GL_LINES, count, GL_UNSIGNED_SHORT, 0);
     free(lines);
@@ -1433,6 +1445,9 @@ void cOpenGLRenderer::SendMatrices()
 {
     CalculateMatrices();
     const float (&m)[4][4] = m_worldView.m;
+    m_modelTransform.SetMatrix4(ToOpenGL(m_worldViewProjection).m[0]);
+    if (!m_modelToCamera.SetMatrix4(m[0]))
+        return;
     // How normals turn: the cofactors of the matrix by its determinant.
     float turn[3][3], size = 0.0f;
     for (int i = 0; i < 3; i++)
@@ -1446,9 +1461,7 @@ void cOpenGLRenderer::SendMatrices()
         for (float (&row)[3] : turn)
             for (float &value : row)
                 value /= size;
-    gl.UniformMatrix4fv(m_modelTransform, 1, GL_FALSE, ToOpenGL(m_worldViewProjection).m[0]);
-    gl.UniformMatrix4fv(m_modelToCamera, 1, GL_FALSE, m[0]);
-    gl.UniformMatrix3fv(m_modelTurnNormal, 1, GL_FALSE, turn[0]);
+    m_modelTurnNormal.SetMatrix3(turn[0]);
 }
 
 // Sets up the textures and draws the model once.
@@ -1465,20 +1478,20 @@ void cOpenGLRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
         cube = texture >= 0 && m_textures[texture].m_sides == 6;
         from = second->m_state.m_b6 >> 4 == 1 ? 1 : 2;
         GetTextureTransform(pass.second, cube, matrix);
-        gl.UniformMatrix4fv(m_modelSecondTransform, 1, GL_FALSE, matrix.m[0]);
+        m_modelSecondTransform.SetMatrix4(matrix.m[0]);
         BindTexture(cube ? 2 : 1, texture, second->m_state.m_b7);
     }
-    gl.Uniform1i(m_modelSecondFrom, from);
-    gl.Uniform1i(m_modelIsCube, cube);
-    gl.Uniform1i(m_modelCombine, pass.combine);
+    m_modelSecondFrom.Set(from);
+    m_modelIsCube.Set(cube);
+    m_modelCombine.Set(pass.combine);
     if (pass.blend != TEXTURE_BLEND_MATERIAL) {
-        gl.Enable(GL_BLEND);
+        glState.Enable(GL_BLEND);
         if (pass.blend == TEXTURE_BLEND_ADD)
-            gl.BlendFunc(GL_ONE, GL_ONE);
+            glState.BlendFunc(GL_ONE, GL_ONE);
         else
-            gl.BlendFunc(GL_ZERO, pass.blend == TEXTURE_BLEND_DARKEN ? GL_ONE_MINUS_SRC_COLOR : GL_SRC_COLOR);
+            glState.BlendFunc(GL_ZERO, pass.blend == TEXTURE_BLEND_DARKEN ? GL_ONE_MINUS_SRC_COLOR : GL_SRC_COLOR);
     }
-    gl.Uniform1f(m_modelLeastAlpha, pass.blend == TEXTURE_BLEND_MATERIAL && pass.combine != COMBINE_REFLECTION ? m_leastAlpha : 0.0f);
+    m_modelLeastAlpha.Set(pass.blend == TEXTURE_BLEND_MATERIAL && pass.combine != COMBINE_REFLECTION ? m_leastAlpha : 0.0f);
     DrawModel(group);
 }
 
@@ -1490,21 +1503,21 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
     if (flags.m_flag5)
         SetCulling(0);
     if (flags.m_noZTest)
-        gl.DepthFunc(GL_ALWAYS);
+        glState.DepthFunc(GL_ALWAYS);
     if (flags.m_flag4)
-        gl.DepthMask(GL_FALSE);
+        glState.DepthMask(GL_FALSE);
     if (flags.m_flag0)
         SetZBufferBias(2);
 
     sTexturePass passes[2];
     const int count = GetTexturePasses(group.GetMapTypes(), passes);
     const int hasColours = (group.GetVertexBuffer()->GetFlags() & 0x14) != 0;
-    gl.UseProgram(m_modelProgram);
+    glState.UseProgram(m_modelProgram);
     ForgetTextureTransforms();
     material.Animate(0);
     ApplyMaterial(material, flags.m_flag9, passes[0].combine == COMBINE_REFLECTION && hasColours);
     SendLights();
-    gl.Uniform1i(m_modelNumLights, m_lighting && !flags.m_flag6 ? m_numShining : -1);
+    m_modelNumLights.Set(m_lighting && !flags.m_flag6 ? m_numShining : -1);
 
     SendMatrices();
 
@@ -1523,10 +1536,10 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
         ApplyMaterial(material, 0, 0);
         BindTexture(0, -1, 0);
         BindModel(group, 0);
-        gl.Uniform1i(m_modelSecondFrom, 0);
-        gl.Uniform1i(m_modelIsCube, 0);
-        gl.Uniform1i(m_modelCombine, COMBINE_PLAIN);
-        gl.Uniform1f(m_modelLeastAlpha, m_leastAlpha);
+        m_modelSecondFrom.Set(0);
+        m_modelIsCube.Set(0);
+        m_modelCombine.Set(COMBINE_PLAIN);
+        m_modelLeastAlpha.Set(m_leastAlpha);
         DrawModelLines(group);
         RemoveMaterialColourOverride();
         RemoveTransparencyOverride();
@@ -1535,9 +1548,9 @@ void cOpenGLRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
     if (flags.m_flag5)
         SetCulling(1);
     if (flags.m_noZTest)
-        gl.DepthFunc(GL_LEQUAL);
+        glState.DepthFunc(GL_LEQUAL);
     if (flags.m_flag4)
-        gl.DepthMask(GL_TRUE);
+        glState.DepthMask(GL_TRUE);
     if (flags.m_flag0)
         SetZBufferBias(0);
 }
@@ -1557,18 +1570,19 @@ void cOpenGLRenderer::RenderTerrain(cTerrain2 *terrain)
     const float part = 1.0f / 255.0f;
     const sModelMaterial material = { { (float)light.r * part, (float)light.g * part, (float)light.b * part, 0.0f },
                                       { 1.0f, 1.0f, 1.0f, 0.0f }, { 1.0f, 1.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 0.0f, 0.0f } };
-    gl.UseProgram(m_modelProgram);
-    gl.Uniform4fv(m_modelMaterial, 4, &material.glow.x);
+    glState.UseProgram(m_modelProgram);
+    m_modelMaterial.SetVectors(&material.glow.x, 4);
     SendLights();
     SendMatrices();
-    gl.Uniform1i(m_modelNumLights, m_numShining);
-    gl.Uniform1i(m_modelSecondFrom, 0);
-    gl.Uniform1i(m_modelIsCube, 0);
-    gl.Uniform1i(m_modelCombine, COMBINE_PLAIN);
-    gl.Uniform1f(m_modelLeastAlpha, 0.0f);
-    gl.BindVertexArray(m_terrainVertices);
+    m_modelNumLights.Set(m_numShining);
+    m_modelSecondFrom.Set(0);
+    m_modelIsCube.Set(0);
+    m_modelCombine.Set(COMBINE_PLAIN);
+    m_modelLeastAlpha.Set(0.0f);
+    glState.BindVertexArray(m_terrainVertices);
     DrawTerrain(*terrain);
-    gl.Uniform4f(m_modelLayer, 0.0f, 0.0f, 0.0f, 0.0f);
+    static const float noLayer[4] = {};
+    m_modelLayer.SetVectors(noLayer, 1);
     SetTransparency(0);
 }
 
@@ -1576,14 +1590,16 @@ void cOpenGLRenderer::DrawTerrainStrip(const sTerrainStrip &strip)
 {
     if (strip.numIndices == 0)
         return;
-    gl.BindBuffer(GL_ARRAY_BUFFER, m_terrainPoints);
+    glState.BindVertexBuffer(m_terrainPoints);
     gl.BufferData(GL_ARRAY_BUFFER, strip.numPoints * (int)sizeof(sTerrainPoint), strip.points, GL_STREAM_DRAW);
     gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, strip.numIndices * (int)sizeof(unsigned short), strip.indices, GL_STREAM_DRAW);
-    gl.Disable(GL_BLEND);
+    glState.Disable(GL_BLEND);
     for (int layer = 0; layer < strip.numLayers; layer++) {
         if (layer == 1)
-            gl.Enable(GL_BLEND);
-        gl.Uniform4f(m_modelLayer, layer == 0 ? 1.0f : 0.0f, layer == 1 ? 1.0f : 0.0f, layer == 2 ? 1.0f : 0.0f, layer == 3 ? 1.0f : 0.0f);
+            glState.Enable(GL_BLEND);
+        float which[4] = {};
+        which[layer] = 1.0f;
+        m_modelLayer.SetVectors(which, 1);
         BindTexture(0, strip.textures[layer], 3);
         gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_SHORT, 0);
     }
@@ -1592,18 +1608,19 @@ void cOpenGLRenderer::DrawTerrainStrip(const sTerrainStrip &strip)
 // Copies of vertices and indices the game has given back, or all.
 void cOpenGLRenderer::ForgetUnusedCopies(int all)
 {
-    const auto Forget = [](sCardBuffer &copy) {
-        if (copy.object)
-            gl.DeleteBuffers(1, &copy.object);
-        copy = sCardBuffer();
-    };
     for (int i = 0; i < MAX_BUFFERS; i++) {
-        if (all || !m_vertexBuffers[i].m_inUse)
-            Forget(m_vertexCopies[i]);
-        if (all || !m_primitiveBuffers[i].m_inUse)
-            Forget(m_indexCopies[i]);
+        sCardVertices &vertices = m_vertexCopies[i];
+        if (all || !m_vertexBuffers[i].m_inUse) {
+            glState.DeleteVertexArray(vertices.layout);
+            glState.DeleteBuffer(vertices.object);
+            vertices = sCardVertices();
+        }
+        if (all || !m_primitiveBuffers[i].m_inUse) {
+            glState.DeleteBuffer(m_indexCopies[i].object);
+            m_indexCopies[i] = sCardBuffer();
+        }
+        vertices.indices = 0;       // its number may be given to another buffer now
     }
-    m_format = 0;
 }
 
 // ---- textures
@@ -1616,8 +1633,7 @@ int cOpenGLTexture::Create(int width, int height, int levels, int sides)
     m_sides = sides;
     SetMipLevels(levels);
     gl.GenTextures(1, &m_object);
-    gl.ActiveTexture(GL_TEXTURE0);
-    gl.BindTexture(Target(), m_object);
+    glState.OpenTexture(Target(), m_object);
     for (int side = 0; side < sides; side++)
         for (int level = 0; level < levels; level++)
             gl.TexImage2D(Side(side), level, GL_RGBA8, width >> level, height >> level, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0);
@@ -1630,7 +1646,7 @@ int cOpenGLTexture::Create(int width, int height, int levels, int sides)
 void cOpenGLTexture::Delete()
 {
     if (m_object)
-        gl.DeleteTextures(1, &m_object);
+        glState.DeleteTexture(m_object);
     m_object = 0;
 }
 
@@ -1641,8 +1657,7 @@ int cOpenGLTexture::Fill(const cBitmap &bitmap, int side, int levels)
         free(pixels);
         return 0;
     }
-    gl.ActiveTexture(GL_TEXTURE0);
-    gl.BindTexture(Target(), m_object);
+    glState.OpenTexture(Target(), m_object);
     for (int level = 0; level < levels; level++) {
         const int width = m_width >> level, height = m_height >> level;
         ReadTextureImage(bitmap, width, height, pixels);

@@ -183,6 +183,7 @@ set(LR2_SOURCES
     src/render/BasicRenderer.cpp
     src/render/NoRenderer.cpp
     src/render/OpenGL.cpp
+    src/render/OpenGLState.cpp
     src/render/TextureImage.cpp
     src/render/OpenGLRenderer.cpp
     src/render/PCRendererSetup.cpp
