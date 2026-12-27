@@ -302,7 +302,10 @@ The state of every race stays the same bit for bit. Nothing is changed before it
 - [x] Memory: how much the game needs at most, and what for ([SPEED.md](SPEED.md)). Without a picture 26 MB in a race with 6 cars, a quarter of it sounds. The Wii has 88 MB
   in all, the first PSP 32 MB. The original's block of 50 MB, which only the Windows program uses, is not asked for elsewhere any more.
   The 1.2 MB of menus is only what is loaded when one quits from there: after 20 times menu and race the game holds no more than after a few
-- [ ] Memory with OpenGL: 126 MB on a Raspberry Pi 4 and 35 MB without a picture. How much of the rest is textures, how much the driver? Too much for a Wii
+- [x] Memory with OpenGL: the textures of a race are 34 to 49 MB, all uncompressed, and the terrain's points 19 MB, both on the graphics card. Of the 126 MB the system
+  counts on a Raspberry Pi 4, 53 are libraries of the graphics driver ([SPEED.md](SPEED.md)). Nothing to do on such computers
+- [ ] For a Wii or PSP, with step 13: packed textures (half a byte for a pixel without transparency, so an eighth) and smaller points of the terrain. Three cubes for
+  reflections are 10.5 MB of the textures
 
 ## The first release (step 12a)
 

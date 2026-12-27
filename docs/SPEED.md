@@ -265,3 +265,16 @@ counts only when something is written to it, but a Wii has no such thing. It is 
 The program itself is 6 MB more, code and fixed data. What the system counts at most: 35 MB without a picture, 126 MB with OpenGL on a Raspberry Pi 4.
 
 Menu and demo race 20 times in turns: 57.46 MB after the first time, 57.49 MB after the last, still with the block. So nothing of note gets lost.
+
+With OpenGL, 60 pictures into the race, the same on Arch Linux and the Raspberry Pi 4. On the graphics card:
+
+| Textures, MB | demo 0 | demo 1 | demo 2 | demo 3 | demo 4 |
+|---|---|---|---|---|---|
+| no pixel transparent | 24.3 | 22.4 | 22.7 | 20.8 | 21.4 |
+| with transparency | 14.2 | 11.9 | 12.3 | 12.3 | 10.8 |
+| cubes for reflections | 10.5 | 10.5 | 10.5 | 10.5 | 2.1 |
+| the whole | 48.9 | 44.8 | 45.5 | 43.7 | 34.4 |
+| of that the smaller sizes | 11.3 | 10.3 | 10.2 | 10.0 | 7.7 |
+
+The terrain's points are 19 MB more. The system does not count these for the game on the Raspberry Pi. Of the 115 MB it counts at that moment 53 are two libraries of the
+graphics driver (LLVM and Gallium), 42 what the game and the driver have asked for, 2 the game's program.
