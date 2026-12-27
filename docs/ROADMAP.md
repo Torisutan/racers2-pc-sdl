@@ -259,7 +259,10 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   is never called). It works in all menus, the builders and the entry of names; the pointer shows from the first movement on, until a key is used
   - It reads the mouse itself and not as controller 3, which would have been recorded and sent over the network like a player
   - `/menukeys` files can move and click it (`src/debug/KeyScript.cpp`)
-- [ ] The pause menu of a race has no pointer: the original makes it only for the menus before a race, and frees its texture then
+- [x] The pointer also in the pause menu and in the menu after a race: the original makes it only for the menus before a race, and frees its
+  texture then. Now its texture loads with the race as well, and each menu in a race begins and ends the pointer
+  - A click also closes the message after loading or saving, which took only a key
+  - `/pausekeys` drives these menus in tests, and `/keys` works in battles and bonus games, too
 
 ## Speed (step 11)
 
