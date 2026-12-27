@@ -34,6 +34,10 @@ static DWord s_layerGreys[16] = {
     0xff808080, 0xff909090, 0xffa0a0a0, 0xffb0b0b0, 0xffc0c0c0, 0xffd0d0d0, 0xffe0e0e0, 0xfff0f0f0
 };
 
+// Port: the points of a strip, before they are copied for each layer.
+enum { MAX_STRIP_VERTICES = 0x2420 };
+static sTerrainVertex s_stripVertices[MAX_STRIP_VERTICES];
+
 // [inferred] The weight of a layer out of a point, as a grey level or as an alpha value.
 static inline void SetLayerColour(sTerrainVertex *vertex, const sHMapPoint *point, int shift)
 {
@@ -194,13 +198,32 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                     sGridInfo **end = &batch[count];
                     if (field_c7ee8->Open(0, numIndices, 1) == 1) {
                         BindTextureHandle(0, stageTexPool[textures[batch[0]->terrainLayers[0]] + 1]);
-                        if (terrainVB0->Lock(0, (size_t)batchVertices * sizeof(sTerrainVertex), &data, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK) == 0) {
-                            vertex = (sTerrainVertex *)data;
+                        // Port: the points for all layers at once, one layer behind the other. The original locks them again for each layer
+                        // and changes the colour, for which the processor waits until the graphics card has drawn the layer before.
+                        const int copies = UsingHardwareTransformation() == 1 && numLayers > 1 ? numLayers : 1;
+                        if (terrainVB0->Lock(0, (size_t)(batchVertices * copies) * sizeof(sTerrainVertex), &data, D3DLOCK_DISCARD | D3DLOCK_NOSYSLOCK) == 0) {
+                            vertex = copies > 1 ? s_stripVertices : (sTerrainVertex *)data;
                             for (sGridInfo **g = batch; g < end; g++) {
                                 sGridInfo *info = *g;
                                 s_originX = (float)(info->originX - halfX);
                                 s_originZ = (float)(info->originZ - halfZ);
                                 AddTerrainGrid(vertex, &info->mip[info->mipLevel], info->mipLevel, indices, vertices, info->GetKind());
+                            }
+                            if (copies > 1) {
+                                sTerrainVertex *out = (sTerrainVertex *)data;
+                                memcpy(out, s_stripVertices, (size_t)batchVertices * sizeof(sTerrainVertex));
+                                out += batchVertices;
+                                for (int layer = 1; layer < numLayers; layer++) {
+                                    const sTerrainVertex *from = s_stripVertices;
+                                    for (sGridInfo **g = batch; g < end; g++) {
+                                        const sMapGrid *mip = &(*g)->mip[(*g)->mipLevel];
+                                        const sHMapPoint *point = mip->points;
+                                        for (const sTerrainVertex *last = from + mip->height * mip->width; from < last; from++, point++, out++) {
+                                            *out = *from;
+                                            SetLayerColour(out, point, layer * 4);
+                                        }
+                                    }
+                                }
                             }
                             terrainVB0->Unlock();
                         }
@@ -212,21 +235,11 @@ void cPS2Renderer::RenderTerrain(cTerrain2 *terrain)
                                 GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                 SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
                                 for (int layer = 1; layer < numLayers; layer++) {
-                                    int shift = layer * 4;
                                     BindTextureHandle(0, stageTexPool[textures[batch[0]->terrainLayers[layer]] + 1]);
-                                    if (terrainVB0->Lock(0, (size_t)batchVertices * sizeof(sTerrainVertex), &data, D3DLOCK_NOSYSLOCK) == 0) {
-                                        vertex = (sTerrainVertex *)data;
-                                        for (sGridInfo **g = batch; g < end; g++) {
-                                            sMapGrid *mip = &(*g)->mip[(*g)->mipLevel];
-                                            sHMapPoint *point = mip->points;
-                                            sTerrainVertex *last = vertex + mip->height * mip->width;
-                                            for (; vertex < last; vertex++, point++)
-                                                SetLayerColour(vertex, point, shift);
-                                        }
-                                        terrainVB0->Unlock();
-                                        GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
-                                    }
+                                    GetDevice()->SetIndices((IDirect3DIndexBuffer8 *)field_c7ee8->GetHardwareBuffer(), (unsigned int)(layer * batchVertices));
+                                    GetDevice()->DrawIndexedPrimitive(D3DPT_TRIANGLESTRIP, 0, (unsigned int)vertices, 0, (unsigned int)primitives);
                                 }
+                                GetDevice()->SetIndices((IDirect3DIndexBuffer8 *)field_c7ee8->GetHardwareBuffer(), 0);
                             } else {
                                 GetDevice()->ProcessVertices(0, 0, (unsigned int)vertices, terrainVB1, 0);
                                 SetStreamSource(terrainVB1, sizeof(sTerrainScreenVertex), 0x144);
@@ -561,11 +574,17 @@ void cPS2Renderer::FUN_004ec2c0(int mode)
         shade.f00 = UsingHardwareTransformation() == 1 ? 4 : 3;
         props.Convert(shade);
         field_c7ed8 = LoadMaterial(&props, 0);
-        field_c7edc = 0x2420;
+        field_c7edc = MAX_STRIP_VERTICES;
         field_c7ee8 = CreatePrimitiveBuffer(PRIMITIVE_TYPE_1, 19040);
+        field_c7ee8->m_refilled = 1;            // port
+        if (field_c7ee8->m_d3dBuffer != 0) {
+            field_c7ee8->ReleaseHardwareBuffer();
+            field_c7ee8->CreateHardwareBuffer();
+        }
         field_c7ee8->SetDirectAccess(1);
     } else {
         field_c7ee8->SetDirectAccess(0);
         field_c7ee8->Delete();
+        field_c7ee8->m_refilled = 0;
     }
 }

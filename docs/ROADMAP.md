@@ -280,10 +280,13 @@ The state of every race stays the same bit for bit. Nothing is changed before it
 - [ ] The terrain's points take 19 MB on the graphics card, 36 bytes each. Half of that is possible; needed for small systems at the latest
 - [ ] Each model sends its material and matrices one by one, and the lights lie among them: 8.4 ms for the models on a Raspberry Pi 4. Uniform buffers could
   help; measure there
-- [ ] DirectX 8 hands over the objects seven times slower than OpenGL on the same PC (14.6 against 1.9 ms). Is that so in retail, and what waits there?
+- [x] DirectX 8 needed 21 ms for a picture on the Windows laptop, as retail does: for each layer of the terrain the processor waited until the graphics card had
+  drawn the one before. Now all layers are written at once, and a picture takes 7.6 ms and is the same to the byte
+- [ ] DirectX 8: about 9 times for a picture the points of a model are read back from the graphics card (1.9 ms), and 5 times written while it may still draw
+  with them (1.2 ms). Which models, and can they be kept in memory as in `cMemoryVertexBuffer`?
 - [ ] The first two pictures of a race still take 40 to 60 ms on a Raspberry Pi 4, 20 ms of it for models that are sent already. Probably the driver, which builds
   its shaders when something is drawn for the first time
-- [ ] Single pictures of up to 193 ms on the Windows laptop, with OpenGL and DirectX 8: look at the list of `/times` there
+- [ ] The first picture of a race takes 150 ms with DirectX 8 on the Windows laptop, 105 of them for the collected models. All others are below 50 ms now
 - [ ] Changing models are sent about 20 times for a picture (`Sending points`) and indices 11 times: which are they, and have they really changed?
 - [ ] Game logic: small on all computers of today, but the Wii and the PSP are far slower than a Raspberry Pi 4
 - [ ] Loading a race

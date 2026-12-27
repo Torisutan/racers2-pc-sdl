@@ -69,6 +69,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 - `/racers N` takes up to 16 cars in a race, retail has 8 at most. Without the option everything is as in retail. The 9th and further
   cars have calculated starting places, other people of the world as drivers and the weapon chances of the 8 places spread over all. A network race has up to 8 players and the computer drives the rest. Still 8 at most in a battle.
   The display shows places from 10 on with two of the original digits, and the results have words for them in all languages.
+- DirectX 8: the terrain's points are written once for all textures and not once for each, into a buffer four times as large, and its indices into a dynamic
+  buffer. The picture is the same; the original waits for the graphics card up to 40 times for each ([SPEED.md](SPEED.md)).
 
 ## Fixed bugs of the original
 
