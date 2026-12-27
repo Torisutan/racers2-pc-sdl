@@ -1,0 +1,54 @@
+# Builds the packages of a release and keeps them with the run. None of them has game data.
+name: Packages
+
+on:
+  pull_request:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x64, runner: ubuntu-latest }
+          - { name: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04       # its C library is old enough for the systems of today
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'test' }}
+    steps:
+      - name: Tools and headers
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends ca-certificates curl git g++ make ninja-build pkg-config python3-pip squashfs-tools \
+            libasound2-dev libdbus-1-dev libdecor-0-dev libdrm-dev libegl1-mesa-dev libgbm-dev libgl1-mesa-dev libgles2-mesa-dev libibus-1.0-dev libpipewire-0.3-dev \
+            libpulse-dev libudev-dev libusb-1.0-0-dev libwayland-dev libx11-dev libxcursor-dev libxext-dev libxfixes-dev libxi-dev libxkbcommon-dev libxrandr-dev libxss-dev \
+            libxtst-dev wayland-protocols
+          pip3 install -q 'cmake==3.31.*'
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: bash tools/appimage.sh "$VERSION" packages
+      - name: Test
+        run: |
+          build/appimage/game/retailtest -reference tools/retailtest/reference.txt
+          build/appimage/game/nettest
+          bash tools/packagetest.sh packages/*.AppImage
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.name }}
+          path: packages/*
+          if-no-files-found: error
