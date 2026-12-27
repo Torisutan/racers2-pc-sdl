@@ -328,8 +328,9 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] Started by a double click on Linux the current folder is mostly the home folder: then the game's files are also looked for beside the AppImage or the program
 - [x] `recomplauncher.json` in the top folder and in every package: how to recognise the game data of the user, start, saves, settings, exit codes. Checked
   against the schema of the launcher and against the options the game knows (`tools/launchertest.py`), and started the way the launcher does it (`tools/launcherstart.py`)
-- [ ] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
+- [x] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
 - [ ] Each package tried on its system from an empty folder, with the launcher and without it
+- [ ] With the first release: status and notes in `.recomp.json`, and "There are no releases yet" in the README
 - [ ] The "Get it on RecompLauncher" badge in the README, together with the first release: before it there is nothing to get
 - [ ] The release as a draft with notes on what works and what does not. The user publishes it, and lists it on the site of the launcher if wanted
 
