@@ -9,6 +9,7 @@
 #include "Lighting.h"
 #include "Point.h"
 #include "PrimitiveBuffer.h"
+#include "PlatformWindow.h"
 #include "Renderer.h"
 #include "Texture.h"
 #include "TextureBlends.h"
@@ -209,7 +210,7 @@ struct cBasicRenderer : cRenderer {
 
 protected:
     // Called by Initialise when g_screenSize has the wanted size of the picture, before anything is loaded. A renderer with a window opens
-    // it here (OpenRendererWindow) and gets ready to draw. 0 = failed, with the reason in SetStartError.
+    // it here (OpenPictureWindow) and gets ready to draw. 0 = failed, with the reason in SetStartError.
     virtual int OpenOutput() { return 1; }
     // g_screenSize has changed: a renderer with a picture needs a new one. 0 = failed; then it is called again with the old size.
     virtual int ResizeOutput() { return 1; }
@@ -217,6 +218,13 @@ protected:
     virtual void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const { width = roomWidth = 1600, height = roomHeight = 1200; }
     // Nobody has chosen a size yet, so OpenOutput may put one into g_screenSize that suits the screen.
     int m_sizeIsOpen;
+
+    // For renderers that draw a picture of their own and copy it to a window of any size.
+    int  OpenPictureWindow(ePlatformDrawing drawing);       // with the size for OpenOutput. 0 = failed
+    void FitWindowToPicture() const;                        // for ResizeOutput
+    void GetWindowScreen(int &width, int &height, int &roomWidth, int &roomHeight) const;       // for GetScreen
+    // Where the picture is in the window: as large as it allows without a change of shape. 0 = the window has no size now (minimised).
+    int  PlacePicture(cRect &area) const;
 
 private:
     enum { MAX_PICTURE_SIZES = 12 };

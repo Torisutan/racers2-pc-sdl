@@ -1,0 +1,261 @@
+// VulkanDevice.cpp -- starts Vulkan and chooses the graphics card (VulkanDevice.h). Port only.
+#include "VulkanDevice.h"
+#include "CmdLine.h"
+#include "PlatformVulkan.h"
+#include "RenderBackends.h"
+#include <stdio.h>
+#include <string.h>
+#include <vector>
+
+static const char *const CHECKING_LAYER = "VK_LAYER_KHRONOS_validation";
+static const char *const PORTABILITY_SUBSET = "VK_KHR_portability_subset";      // only vulkan_beta.h has the name
+
+static VKAPI_ATTR VkBool32 VKAPI_CALL PrintMessage(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT,
+                                                   const VkDebugUtilsMessengerCallbackDataEXT *data, void *)
+{
+    fprintf(stderr, "Vulkan: %s, %s\n", severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT ? "error" : "warning", data->pMessage);
+    return VK_FALSE;        // the call goes on
+}
+
+static bool HasExtension(const std::vector<VkExtensionProperties> &extensions, const char *name)
+{
+    for (const VkExtensionProperties &extension : extensions)
+        if (strcmp(extension.extensionName, name) == 0)
+            return true;
+    return false;
+}
+
+static bool HasCheckingLayer()
+{
+    uint32_t count = 0;
+    if (vk.EnumerateInstanceLayerProperties(&count, 0) != VK_SUCCESS)
+        return false;
+    std::vector<VkLayerProperties> layers(count);
+    if (count == 0 || vk.EnumerateInstanceLayerProperties(&count, layers.data()) < VK_SUCCESS)
+        return false;
+    for (const VkLayerProperties &layer : layers)
+        if (strcmp(layer.layerName, CHECKING_LAYER) == 0)
+            return true;
+    return false;
+}
+
+cVulkanDevice::cVulkanDevice()
+    : m_instance(VK_NULL_HANDLE), m_surface(VK_NULL_HANDLE), m_card(VK_NULL_HANDLE), m_properties(), m_device(VK_NULL_HANDLE), m_family(0),
+      m_queue(VK_NULL_HANDLE), m_messenger(VK_NULL_HANDLE), m_lost(0)
+{
+}
+
+int cVulkanDevice::Check(VkResult result, const char *what)
+{
+    if (result >= VK_SUCCESS)
+        return 1;
+    if (!m_lost)
+        fprintf(stderr, "Vulkan: error, %s failed with %d\n", what, (int)result);
+    m_lost = 1;
+    return 0;
+}
+
+int cVulkanDevice::Start()
+{
+    m_lost = 0;
+    if (const char *missing = vk.LoadStart()) {
+        SetStartError("The graphics driver has no %s.", missing);
+        return 0;
+    }
+    return StartInstance() && ChooseCard() && StartDevice();
+}
+
+int cVulkanDevice::StartInstance()
+{
+    uint32_t count = 0;
+    std::vector<VkExtensionProperties> available;
+    if (vk.EnumerateInstanceExtensionProperties(0, &count, 0) == VK_SUCCESS && count > 0) {
+        available.resize(count);
+        if (vk.EnumerateInstanceExtensionProperties(0, &count, available.data()) < VK_SUCCESS)
+            available.clear();
+    }
+
+    unsigned int needed = 0;
+    const char *const *names = PlatformVulkanExtensions(needed);
+    std::vector<const char *> extensions(names, names + needed);
+    VkInstanceCreateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    if (HasExtension(available, VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {       // else the loader keeps quiet about MoltenVK
+        extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+        info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+    }
+
+    VkDebugUtilsMessengerCreateInfoEXT messages = {};
+    messages.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+    messages.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+    messages.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT;
+    messages.pfnUserCallback = PrintMessage;
+    const bool checking = CmdLine_HasArg("/checkvulkan") != 0;
+    if (checking) {
+        if (!HasCheckingLayer()) {          // a check that checks nothing must not look like a good one
+            SetStartError("/checkvulkan needs %s, which is not installed.", CHECKING_LAYER);
+            return 0;
+        }
+        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);        // the layer has it, if nobody else does
+        info.enabledLayerCount = 1;
+        info.ppEnabledLayerNames = &CHECKING_LAYER;
+        info.pNext = &messages;             // for making and deleting the instance itself
+    }
+
+    VkApplicationInfo program = {};
+    program.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    program.pApplicationName = "racers2";
+    program.apiVersion = VK_API_VERSION_1_1;
+    info.pApplicationInfo = &program;
+    info.enabledExtensionCount = (uint32_t)extensions.size();
+    info.ppEnabledExtensionNames = extensions.data();
+    const VkResult result = vk.CreateInstance(&info, 0, &m_instance);
+    if (result != VK_SUCCESS) {
+        m_instance = VK_NULL_HANDLE;
+        SetStartError("Vulkan 1.1 could not be started (%d).", (int)result);
+        return 0;
+    }
+    if (const char *missing = vk.LoadInstance(m_instance)) {
+        SetStartError("The graphics driver has no %s.", missing);
+        return 0;
+    }
+    if (checking) {
+        const PFN_vkCreateDebugUtilsMessengerEXT create =
+            reinterpret_cast<PFN_vkCreateDebugUtilsMessengerEXT>(vk.GetInstanceProcAddr(m_instance, "vkCreateDebugUtilsMessengerEXT"));
+        if (create == 0 || create(m_instance, &messages, 0, &m_messenger) != VK_SUCCESS) {
+            SetStartError("/checkvulkan gets no messages from the graphics driver.");
+            return 0;
+        }
+    }
+    if (!PlatformVulkanSurface(m_instance, m_surface)) {
+        SetStartError("Vulkan cannot draw in the window.");
+        return 0;
+    }
+    return 1;
+}
+
+// A queue that both draws and shows pictures in the window. Every graphics card for a PC has one.
+int cVulkanDevice::FindFamily(VkPhysicalDevice card, unsigned int &family) const
+{
+    uint32_t count = 0;
+    vk.GetPhysicalDeviceQueueFamilyProperties(card, &count, 0);
+    std::vector<VkQueueFamilyProperties> families(count);
+    vk.GetPhysicalDeviceQueueFamilyProperties(card, &count, families.data());
+    for (uint32_t i = 0; i < count; i++) {
+        VkBool32 shows = VK_FALSE;
+        if ((families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT) && vk.GetPhysicalDeviceSurfaceSupportKHR(card, i, m_surface, &shows) == VK_SUCCESS && shows) {
+            family = i;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static std::vector<VkExtensionProperties> GetExtensions(VkPhysicalDevice card)
+{
+    uint32_t count = 0;
+    std::vector<VkExtensionProperties> extensions;
+    if (vk.EnumerateDeviceExtensionProperties(card, 0, &count, 0) == VK_SUCCESS && count > 0) {
+        extensions.resize(count);
+        if (vk.EnumerateDeviceExtensionProperties(card, 0, &count, extensions.data()) < VK_SUCCESS)
+            extensions.clear();
+    }
+    return extensions;
+}
+
+// The fastest kind first. A processor that draws is the last resort.
+static int RateCard(VkPhysicalDeviceType type)
+{
+    switch (type) {
+    case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return 4;
+    case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return 3;
+    case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: return 2;
+    default: return 1;
+    }
+}
+
+// "/graphicscard 1" takes the first of the computer's list, whether it is the fastest or not.
+int cVulkanDevice::ChooseCard()
+{
+    uint32_t count = 0;
+    std::vector<VkPhysicalDevice> cards;
+    if (vk.EnumeratePhysicalDevices(m_instance, &count, 0) == VK_SUCCESS && count > 0) {
+        cards.resize(count);
+        if (vk.EnumeratePhysicalDevices(m_instance, &count, cards.data()) < VK_SUCCESS)
+            cards.clear();
+    }
+    const int wanted = CmdLine_HasArg("/graphicscard") ? CmdLine_GetArgInt("/graphicscard") : 0;
+    int best = 0;
+    for (size_t i = 0; i < cards.size(); i++) {
+        VkPhysicalDeviceProperties properties;
+        vk.GetPhysicalDeviceProperties(cards[i], &properties);
+        unsigned int family = 0;
+        const int rating = RateCard(properties.deviceType);
+        if (rating <= best || (wanted != 0 && wanted != (int)i + 1) || properties.apiVersion < VK_API_VERSION_1_1 ||
+            !HasExtension(GetExtensions(cards[i]), VK_KHR_SWAPCHAIN_EXTENSION_NAME) || !FindFamily(cards[i], family))
+            continue;
+        best = rating;
+        m_card = cards[i];
+        m_properties = properties;
+        m_family = family;
+    }
+    if (best == 0) {
+        if (wanted)
+            SetStartError("The computer has no graphics card %d with Vulkan 1.1.", wanted);
+        SetStartError("The computer has no graphics card with Vulkan 1.1.");        // the first reason stays
+        return 0;
+    }
+    if (CmdLine_HasArg("/checkvulkan"))
+        fprintf(stderr, "Vulkan version: %u.%u, %s\n", VK_API_VERSION_MAJOR(m_properties.apiVersion), VK_API_VERSION_MINOR(m_properties.apiVersion),
+                m_properties.deviceName);
+    return 1;
+}
+
+int cVulkanDevice::StartDevice()
+{
+    std::vector<const char *> extensions(1, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+    if (HasExtension(GetExtensions(m_card), PORTABILITY_SUBSET))        // whoever has it wants it to be named
+        extensions.push_back(PORTABILITY_SUBSET);
+
+    const float priority = 1.0f;
+    VkDeviceQueueCreateInfo queue = {};
+    queue.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queue.queueFamilyIndex = m_family;
+    queue.queueCount = 1;
+    queue.pQueuePriorities = &priority;
+    VkDeviceCreateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    info.queueCreateInfoCount = 1;
+    info.pQueueCreateInfos = &queue;
+    info.enabledExtensionCount = (uint32_t)extensions.size();
+    info.ppEnabledExtensionNames = extensions.data();
+    const VkResult result = vk.CreateDevice(m_card, &info, 0, &m_device);
+    if (result != VK_SUCCESS) {
+        m_device = VK_NULL_HANDLE;
+        SetStartError("The graphics card \"%s\" could not be started with Vulkan (%d).", m_properties.deviceName, (int)result);
+        return 0;
+    }
+    if (const char *missing = vk.LoadDevice(m_device)) {
+        SetStartError("The graphics driver has no %s.", missing);
+        return 0;
+    }
+    vk.GetDeviceQueue(m_device, m_family, 0, &m_queue);
+    return 1;
+}
+
+void cVulkanDevice::Stop()
+{
+    if (m_device != VK_NULL_HANDLE)
+        vk.DestroyDevice(m_device, 0);
+    if (m_surface != VK_NULL_HANDLE)
+        vk.DestroySurfaceKHR(m_instance, m_surface, 0);
+    if (m_messenger != VK_NULL_HANDLE) {
+        const PFN_vkDestroyDebugUtilsMessengerEXT destroy =
+            reinterpret_cast<PFN_vkDestroyDebugUtilsMessengerEXT>(vk.GetInstanceProcAddr(m_instance, "vkDestroyDebugUtilsMessengerEXT"));
+        if (destroy)
+            destroy(m_instance, m_messenger, 0);
+    }
+    if (m_instance != VK_NULL_HANDLE)
+        vk.DestroyInstance(m_instance, 0);
+    *this = cVulkanDevice();
+}

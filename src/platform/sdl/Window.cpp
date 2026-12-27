@@ -1,9 +1,11 @@
 // Window.cpp -- PlatformWindow.h with SDL3. Port only.
 #include "PlatformInput.h"
 #include "PlatformSound.h"
+#include "PlatformVulkan.h"
 #include "PlatformWindow.h"
 #include "Icon.h"
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_vulkan.h>
 #ifdef SDL_PLATFORM_WINDOWS
 #include <windows.h>
 #include <objbase.h>
@@ -73,7 +75,8 @@ int PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] cons
 // Makes the window, still hidden, and what OpenGL needs; `es` = OpenGL ES 3. 0 = failed, and nothing is left of it.
 static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, int height, bool ownFullScreen, bool es)
 {
-    if (window.openGL) {                // the renderer has its own buffer for depth and stencil
+    const bool openGL = window.drawing == DRAWING_OPENGL;
+    if (openGL) {                       // the renderer has its own buffer for depth and stencil
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, es ? 0 : 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, es ? SDL_GL_CONTEXT_PROFILE_ES : SDL_GL_CONTEXT_PROFILE_CORE);
@@ -88,11 +91,12 @@ static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, in
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, width);
     SDL_SetNumberProperty(properties, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, height);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
-    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, window.openGL != 0);
-    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, window.openGL == 0);      // DirectX 8 draws
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, openGL);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, window.drawing == DRAWING_VULKAN);
+    SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, window.drawing == DRAWING_DIRECTX);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_BORDERLESS_BOOLEAN, ownFullScreen);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_ALWAYS_ON_TOP_BOOLEAN, ownFullScreen);
-    if (window.openGL) {                // it fits the picture into any size. SDL gets full screen out of the way for other programs
+    if (window.drawing != DRAWING_DIRECTX) {        // it fits the picture into any size. SDL gets full screen out of the way for other programs
         SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, window.fullScreen != 0);
         SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, window.fullScreen != 0);
         SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, window.fullScreen == 0);
@@ -101,7 +105,7 @@ static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, in
     SDL_DestroyProperties(properties);
     if (sWindow == 0)
         return 0;
-    if (window.openGL) {
+    if (openGL) {
         sOpenGL = SDL_GL_CreateContext(sWindow);
         if (sOpenGL == 0) {
             PlatformCloseWindow();
@@ -114,7 +118,7 @@ static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, in
 int PlatformOpenWindow(const sPlatformWindow &window)
 {
 #ifdef SDL_PLATFORM_WINDOWS
-    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.openGL ? CS_OWNDC : 0)), 0);
+    SDL_RegisterApp(window.id, (Uint32)(CS_HREDRAW | CS_VREDRAW | (window.drawing == DRAWING_OPENGL ? CS_OWNDC : 0)), 0);
 #endif
     SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
     if (window.background) {
@@ -128,7 +132,7 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     int y = window.y ? window.y : (int)SDL_WINDOWPOS_UNDEFINED;
     int width = window.width;
     int height = window.height;
-    const bool ownFullScreen = window.fullScreen && !window.openGL;      // DirectX 8 changes the mode of the screen itself
+    const bool ownFullScreen = window.fullScreen && window.drawing == DRAWING_DIRECTX;      // it changes the mode of the screen itself
     if (ownFullScreen) {
         SDL_Rect screen;
         if (!SDL_GetDisplayBounds(SDL_GetPrimaryDisplay(), &screen))
@@ -149,7 +153,7 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     }
     // Some systems choose the kind of window by the kind of OpenGL, so a second try begins with the window.
     if ((window.onlyOpenGLES || !MakeWindow(window, x, y, width, height, ownFullScreen, false)) &&
-        (!window.openGL || !MakeWindow(window, x, y, width, height, ownFullScreen, true)))
+        (window.drawing != DRAWING_OPENGL || !MakeWindow(window, x, y, width, height, ownFullScreen, true)))
         return 0;
 
 #ifdef SDL_PLATFORM_WINDOWS
@@ -159,7 +163,7 @@ int PlatformOpenWindow(const sPlatformWindow &window)
 #endif
     SetIcon();
     SDL_ShowWindow(sWindow);
-    if (window.openGL && window.fullScreen)
+    if (window.drawing != DRAWING_DIRECTX && window.fullScreen)
         SDL_SyncWindow(sWindow);        // some systems take a while to give it the size of the screen
 #ifdef SDL_PLATFORM_WINDOWS
     if (window.background)
@@ -276,6 +280,22 @@ void PlatformSetVSync(int on)
 void PlatformShowPicture()
 {
     SDL_GL_SwapWindow(sWindow);
+}
+
+PFN_vkGetInstanceProcAddr PlatformVulkanFunctions()
+{
+    return reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr());
+}
+
+const char *const *PlatformVulkanExtensions(unsigned int &count)
+{
+    count = 0;
+    return SDL_Vulkan_GetInstanceExtensions(&count);
+}
+
+int PlatformVulkanSurface(VkInstance instance, VkSurfaceKHR &surface)
+{
+    return sWindow != 0 && SDL_Vulkan_CreateSurface(sWindow, instance, 0, &surface);
 }
 
 ePlatformEvent PlatformNextEvent(unsigned int &character)

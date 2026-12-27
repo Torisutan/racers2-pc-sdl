@@ -3,10 +3,13 @@
 
 // The renderers of this build. The game only knows cRenderer (Renderer.h). Another one needs a class of its own, usually on top of
 // cBasicRenderer (BasicRenderer.h), and a line in RenderBackends.cpp.
+#include "PlatformWindow.h"
+
 struct cRenderer;
 
 cRenderer *GetNoRenderer();         // draws nothing and opens no window (NoRenderer.cpp)
 cRenderer *GetOpenGLRenderer();     // OpenGL 3.3 (OpenGLRenderer.cpp)
+cRenderer *GetVulkanRenderer();     // Vulkan 1.1 (VulkanRenderer.cpp)
 #ifdef LR2_DIRECTX
 cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
 #endif
@@ -15,7 +18,7 @@ cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
 int SelectRenderer();
 
 // For the renderers: opens the game's window as the command line wants it ("/windowx", "/windowy", "/background"). 0 = failed.
-int OpenRendererWindow(int width, int height, int fullScreen, int openGL);
+int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing drawing);
 
 // Why the game cannot start, for a message to the player: the first reason given stays. Takes what printf takes.
 #ifdef __GNUC__
