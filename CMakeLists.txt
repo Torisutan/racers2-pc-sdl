@@ -44,6 +44,22 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
 endif()
 
 include(cmake/Sources.cmake)
+
+# The compiled shaders for Vulkan are in the repository, so that building needs no Vulkan SDK. Do they belong to the text?
+file(GLOB LR2_SHADERS CONFIGURE_DEPENDS src/render/shaders/*.vert src/render/shaders/*.frag)
+list(SORT LR2_SHADERS)
+set(LR2_SHADER_TEXT "")
+foreach(shader IN LISTS LR2_SHADERS)
+    file(READ "${shader}" text)
+    string(APPEND LR2_SHADER_TEXT "${text}")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LR2_SHADERS} src/render/shaders/VulkanShaders.h)
+string(REPLACE "\r\n" "\n" LR2_SHADER_TEXT "${LR2_SHADER_TEXT}")
+string(SHA256 LR2_SHADER_CHECKSUM "${LR2_SHADER_TEXT}")
+file(STRINGS src/render/shaders/VulkanShaders.h LR2_SHADER_LINE REGEX "^// checksum: ")
+if(NOT LR2_SHADER_LINE STREQUAL "// checksum: ${LR2_SHADER_CHECKSUM}")
+    message(FATAL_ERROR "The shaders in src/render/shaders have changed. Start tools/shaders.py, which compiles them.")
+endif()
 file(GLOB LR2_HEADERS CONFIGURE_DEPENDS include/*.h)
 # The objects are shared by the game and tools/retailtest.
 add_library(racers2_settings INTERFACE)
