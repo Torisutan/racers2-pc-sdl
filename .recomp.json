@@ -15,5 +15,5 @@
   ],
   "launchers": [{ "path": "recomplauncher.json", "in": "repo", "format": "RecompLauncher" }],
   "help": ["Playing it from start to finish", "Controllers and steering wheels", "Races between several players"],
-  "notes": "The whole game runs on Windows with 32 and 64 bits and on Linux, also on ARM with 64 bits. Tested by programs more than by playing. There are no releases yet."
+  "notes": "The whole game runs on Windows with 32 and 64 bits and on Linux, also on ARM with 64 bits. Tested by programs more than by playing."
 }
