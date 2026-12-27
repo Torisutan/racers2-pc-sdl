@@ -424,21 +424,16 @@ int cControlInterface::PollInputDevices(int force)
 {
     const cControlLock lock(this);
     unsigned int frame = (unsigned int)GetRealTimeInputFrame();
-    int newData;
-    unsigned int first;
-    unsigned int last;
-    int numFrames;
+    int newData = 0;
+    unsigned int first = 0;
+    unsigned int last = 0;
+    int numFrames = 0;
     if (frame > (unsigned int)field4 || field4 == -1) {
         newData = 1;
         last = frame;
-        if (field4 == -1)
-            first = 0;
-        else
+        if (field4 != -1)
             first = (unsigned int)(field4 + 1);
         numFrames = (int)(frame - first + 1);
-    } else {
-        newData = 0;
-        numFrames = 0;
     }
     field4 = (int)frame;
     int i;

@@ -37,7 +37,7 @@ if [ ! -d "sdl-$sdl" ]; then
     mv sdl-$sdl.new sdl-$sdl
 fi
 
-cmake -G Ninja -S "$source" -B game -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_PREFIX_PATH="$work/sdl-$sdl" -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+cmake -G Ninja -S "$source" -B game -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -DCMAKE_PREFIX_PATH="$work/sdl-$sdl" -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
 cmake --build game --target racers2 retailtest nettest platformtest
 
 rm -rf racers2.AppDir; mkdir -p racers2.AppDir/usr/bin racers2.AppDir/usr/share/licenses
