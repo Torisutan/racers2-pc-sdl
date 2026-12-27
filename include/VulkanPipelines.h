@@ -7,35 +7,67 @@
 #include "VulkanDevice.h"
 #include <vector>
 
-enum eVulkanShader { VULKAN_FLAT, VULKAN_FLAT_HOLES };      // HOLES: what is more transparent than the least alpha is left out
+enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL };
+
+// What a pipeline is made for. Only of type int, so that two can be compared as memory.
+struct sVulkanLook {
+    int shader;             // eVulkanShader
+    int holes;              // what is more transparent than the least alpha is left out
+    int shape;              // VkPrimitiveTopology
+    // For models:
+    int second;             // the second texture: 0 none, 1 flat, 2 a cube
+    int secondFrom;         // see sModelDraw
+    int combine;
+    int lit;                // else the vertices have their final colour
+    int size;               // of a vertex
+    int position, normal, colour, place;    // where they are in it, -1 = nowhere
+    sDrawState state;
+};
+
+// What stands for the parts that the vertices of a model do not have: no normal, no place on the texture, white.
+struct sVulkanMissing {
+    float         normal[3];
+    unsigned char colour[4];
+};
+
+// The block "Values" of the shaders for models.
+struct sModelBlock {
+    sMatrix4       toCamera, secondTransform;
+    float          turnNormal[3][4];
+    sModelMaterial material;
+    float          materialAlpha;
+    int            numLights;
+    float          unused[2];
+};
 
 struct cVulkanPipelines {
     explicit cVulkanPipelines(cVulkanDevice &device);
     int  Start(VkRenderPass pass);          // 0 = failed
     void Stop();                            // nothing may be in use by the graphics card any more
 
-    // Everything in `state` but the depth bias and the stencil value: those are set while drawing. VK_NULL_HANDLE = failed
-    VkPipeline Get(eVulkanShader shader, const sDrawState &state);
+    // Everything in its state but the depth bias and the stencil value: those are set while drawing. VK_NULL_HANDLE = failed
+    VkPipeline Get(const sVulkanLook &wanted);
 
-    struct sFlatValues {                    // the push constants of the shader
+    struct sPushed {                        // the push constants
         float transform[4][4];
         float leastAlpha;
     };
-    VkDescriptorSetLayout m_textureSet;     // one texture with its sampler, for the shader for pixels
-    VkPipelineLayout      m_flatLayout;
+    // The same for all shaders, so that nothing has to be set again after another pipeline. Sets: 0 texture, 1 second texture, 2 values and lights
+    VkPipelineLayout      m_layout;
+    VkDescriptorSetLayout m_textureSet;     // one texture with its sampler
+    VkDescriptorSetLayout m_valuesSet;      // sModelBlock and the lights, each with an offset
 
 private:
     struct sPipeline {
-        eVulkanShader shader;
-        sDrawState    state;
-        VkPipeline    pipeline;
+        sVulkanLook look;
+        VkPipeline  pipeline;
     };
-    VkPipeline     Make(eVulkanShader shader, const sDrawState &state);
+    VkPipeline     Make(const sVulkanLook &look);
     VkShaderModule MakeShader(const uint32_t *code, size_t size);
 
     cVulkanDevice         &m_device;
     VkRenderPass           m_pass;
-    VkShaderModule         m_flatVertex, m_flatFragment;
+    VkShaderModule         m_flatVertex, m_flatFragment, m_modelVertex[2], m_modelFragment[3];     // by sVulkanLook::second
     std::vector<sPipeline> m_pipelines;
 };
 

@@ -38,6 +38,7 @@
     F(BindImageMemory) \
     F(CmdBeginRenderPass) \
     F(CmdBindDescriptorSets) \
+    F(CmdBindIndexBuffer) \
     F(CmdBindPipeline) \
     F(CmdBindVertexBuffers) \
     F(CmdBlitImage) \
@@ -47,6 +48,7 @@
     F(CmdCopyBufferToImage) \
     F(CmdCopyImageToBuffer) \
     F(CmdDraw) \
+    F(CmdDrawIndexed) \
     F(CmdEndRenderPass) \
     F(CmdPipelineBarrier) \
     F(CmdPushConstants) \

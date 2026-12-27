@@ -1,9 +1,10 @@
-// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. So far it draws texts, overlays, particles and
-// polygons; the steps to the whole picture are in docs/ROADMAP.md.
+// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. So far it draws models, texts, overlays, particles
+// and polygons; the steps to the whole picture are in docs/ROADMAP.md.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
+#include "RenderGroup.h"
 #include "ShaderRenderer.h"
 #include "StateHash.h"
 #include "Times.h"
@@ -23,6 +24,16 @@ struct sVulkanTexture {
     sVulkanTexture() : image(VK_NULL_HANDLE), view(VK_NULL_HANDLE), sets() {}
 };
 
+// The vertices or indices of a model for the graphics card.
+struct sVulkanCopy {
+    unsigned revision;                  // of what it holds
+    sVulkanPart part;                   // it stays there, or:
+    uint64_t picture;                   // it is only there for this picture, as it changes often
+    cVulkanStream::sPlace place;
+
+    sVulkanCopy() : revision(0), picture(0), place() {}
+};
+
 // What the game does not need any more, but a picture that is still being drawn may.
 struct sVulkanOld {
     uint64_t       picture;
@@ -34,9 +45,10 @@ struct cVulkanRenderer : cShaderRenderer {
     cVulkanRenderer()
         : m_window(m_device), m_picture(m_device), m_imageMemory(m_device, 32 << 20, 0),
           m_pointMemory(m_device, 8 << 20, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
-          m_sender(m_device), m_stream(m_device), m_pipelines(m_device), m_begun(0), m_samplers(), m_shown(), m_sent() {}
+          m_sender(m_device), m_stream(m_device), m_pipelines(m_device), m_begun(0), m_samplers(), m_shown(), m_sent(), m_block(), m_blockPlace(), m_lightsPlace(), m_sentLights(0) {}
 
     void Shutdown() override;
+    int  SetLoadingState(int state) override;
     int  DisplayBackSurface() override;
     int  ReadTexture(int texture, int side, int level, unsigned char *pixels) override;
 
@@ -57,9 +69,7 @@ protected:
 
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
-
-    // Not yet.
-    void DrawModel(cRenderGroup &, const sModelDraw &, const unsigned short *, int) override {}
+    void DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices) override;
 
 private:
     VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
@@ -70,13 +80,23 @@ private:
     int  MakeWhite();
     int  MakeSamplers();
     VkDescriptorSet GetSet(sVulkanTexture &texture, int sampler);
-    VkCommandBuffer PrepareDrawing(eVulkanShader shader);       // VK_NULL_HANDLE = nothing can be drawn
+    int  MakeSets(VkDescriptorSetLayout layout, VkDescriptorType type, uint32_t each, uint32_t many, std::vector<VkDescriptorSet> &sets);
+    VkCommandBuffer PrepareDrawing(sVulkanLook &look);          // with m_state. VK_NULL_HANDLE = nothing can be drawn
+    void BindSet(VkCommandBuffer commands, uint32_t number, VkDescriptorSet set);
+    void PushValues(VkCommandBuffer commands, const sMatrix4 &transform);
+    int  BindBlock(VkCommandBuffer commands, const sModelDraw &draw);
+    void Retire(sVulkanPart &part);     // free it when no picture uses it any more
+    // `lasting`: to stay on the graphics card. The buffer is VK_NULL_HANDLE if there is no memory left
+    cVulkanStream::sPlace GetCopy(sVulkanCopy &copy, unsigned revision, const void *data, size_t size, bool lasting);
+    void ForgetUnusedCopies(int all);
+    void SendEverything();
 
     enum { WHITE = MAX_TEXTURES, WHITE_CUBE, NUM_IMAGES, NUM_UNITS = 5 };
     // What the commands for this picture have set so far.
     struct sSent {
         VkPipeline      pipeline;
-        VkDescriptorSet texture;
+        VkDescriptorSet sets[3];
+        uint32_t        offsets[2];     // of the values and lights
         VkViewport      viewport;
         int             depthBias, stencilValue;
     };
@@ -96,6 +116,14 @@ private:
     std::vector<VkDescriptorSet>  m_freeSets;
     VkDescriptorSet m_shown[NUM_UNITS];         // the textures for what is drawn next
     sSent          m_sent;
+    sVulkanCopy    m_vertexCopies[MAX_BUFFERS], m_indexCopies[MAX_BUFFERS];
+    sVulkanPart    m_missing;                   // sVulkanMissing
+    sModelBlock    m_block;                     // the last one of this picture
+    cVulkanStream::sPlace m_blockPlace, m_lightsPlace;          // without a buffer: nothing in this picture yet
+    unsigned       m_sentLights;                // m_lightsNumber of those
+    struct sBlockSet { VkBuffer buffer; VkDescriptorSet set; };
+    std::vector<sBlockSet> m_blockSets;         // for each buffer of m_stream
+    std::vector<unsigned short> m_fan;
     sVulkanPart    m_terrainPoints;
 };
 
@@ -116,6 +144,14 @@ int cVulkanRenderer::OpenOutput()
         SetStartError("The graphics driver does not accept the shaders of the game.");
         return 0;
     }
+    static const sVulkanMissing missing = { { 0.0f, 0.0f, 0.0f }, { 255, 255, 255, 255 } };
+    if (!m_pointMemory.TakeForBuffer(sizeof(missing), m_missing)) {
+        SetStartError("The graphics card has no memory left for Vulkan.");
+        return 0;
+    }
+    m_sender.SendBuffer(m_pointMemory.GetBuffer(m_missing), m_missing.offset, &missing, sizeof(missing));
+    for (unsigned int unit = 0; unit < NUM_UNITS; unit++)
+        UseTexture(unit, 0, 0, 0);
     ResetStates();
     EraseBackSurface(7);
     return 1;
@@ -131,7 +167,9 @@ int cVulkanRenderer::ResizeOutput()
 
 void cVulkanRenderer::Shutdown()
 {
+    memset(m_shown, 0, sizeof(m_shown));        // nothing takes the place of a texture any more
     DeleteAllTextures();
+    ForgetUnusedCopies(1);
     for (const int number : { WHITE, WHITE_CUBE }) {
         cCardTexture white;
         white.m_number = number;
@@ -152,8 +190,10 @@ void cVulkanRenderer::Shutdown()
         vk.DestroySampler(m_device.m_device, sampler, 0);
         sampler = VK_NULL_HANDLE;
     }
-    memset(m_shown, 0, sizeof(m_shown));
     m_pointMemory.Free(m_terrainPoints);
+    m_pointMemory.Free(m_missing);
+    m_blockSets.clear();
+    m_blockPlace = m_lightsPlace = cVulkanStream::sPlace();
     m_imageMemory.Stop();
     m_pointMemory.Stop();
     m_device.Stop();
@@ -167,6 +207,7 @@ VkCommandBuffer cVulkanRenderer::Commands()
         m_begun = m_window.Number();
         m_sent = sSent();
         m_sent.depthBias = m_sent.stencilValue = -1;
+        m_blockPlace = m_lightsPlace = cVulkanStream::sPlace();
         m_stream.Begin(m_window.Turn());
         DeleteOld(m_window.Done());
     }
@@ -305,8 +346,13 @@ void cVulkanRenderer::DeleteTexture(cCardTexture &texture)
     old.picture = m_window.Number();
     old.texture = m_images[texture.m_number];
     m_images[texture.m_number] = sVulkanTexture();
-    if (old.texture.image != VK_NULL_HANDLE)
-        m_old.push_back(old);
+    if (old.texture.image == VK_NULL_HANDLE)
+        return;
+    m_old.push_back(old);
+    for (const VkDescriptorSet set : old.texture.sets)      // it may still be set for what is drawn next
+        for (unsigned int unit = 0; unit < NUM_UNITS; unit++)
+            if (set != VK_NULL_HANDLE && m_shown[unit] == set)
+                UseTexture(unit, 0, 0, 0);
 }
 
 void cVulkanRenderer::SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels)
@@ -396,35 +442,40 @@ int cVulkanRenderer::MakeSamplers()
     return 1;
 }
 
+// Many sets from a pool of their own. Each has `each` parts of this type.
+int cVulkanRenderer::MakeSets(VkDescriptorSetLayout layout, VkDescriptorType type, uint32_t each, uint32_t many, std::vector<VkDescriptorSet> &sets)
+{
+    const VkDescriptorPoolSize size = { type, each * many };
+    VkDescriptorPoolCreateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+    info.maxSets = many;
+    info.poolSizeCount = 1;
+    info.pPoolSizes = &size;
+    VkDescriptorPool pool = VK_NULL_HANDLE;
+    if (!m_device.Check(vk.CreateDescriptorPool(m_device.m_device, &info, 0, &pool), "vkCreateDescriptorPool"))
+        return 0;
+    m_setPools.push_back(pool);
+    const std::vector<VkDescriptorSetLayout> layouts(many, layout);
+    std::vector<VkDescriptorSet> made(many);
+    VkDescriptorSetAllocateInfo wanted = {};
+    wanted.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+    wanted.descriptorPool = pool;
+    wanted.descriptorSetCount = many;
+    wanted.pSetLayouts = layouts.data();
+    if (!m_device.Check(vk.AllocateDescriptorSets(m_device.m_device, &wanted, made.data()), "vkAllocateDescriptorSets"))
+        return 0;
+    sets.swap(made);
+    return 1;
+}
+
 // VK_NULL_HANDLE = the graphics card is lost
 VkDescriptorSet cVulkanRenderer::GetSet(sVulkanTexture &texture, int sampler)
 {
     VkDescriptorSet &set = texture.sets[sampler];
     if (set != VK_NULL_HANDLE || m_device.IsLost())
         return set;
-    if (m_freeSets.empty()) {           // a pool more
-        const uint32_t MANY = 256;
-        const VkDescriptorPoolSize size = { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MANY };
-        VkDescriptorPoolCreateInfo info = {};
-        info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-        info.maxSets = MANY;
-        info.poolSizeCount = 1;
-        info.pPoolSizes = &size;
-        VkDescriptorPool pool = VK_NULL_HANDLE;
-        if (!m_device.Check(vk.CreateDescriptorPool(m_device.m_device, &info, 0, &pool), "vkCreateDescriptorPool"))
-            return VK_NULL_HANDLE;
-        m_setPools.push_back(pool);
-        const std::vector<VkDescriptorSetLayout> layouts(MANY, m_pipelines.m_textureSet);
-        std::vector<VkDescriptorSet> sets(MANY);
-        VkDescriptorSetAllocateInfo wanted = {};
-        wanted.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
-        wanted.descriptorPool = pool;
-        wanted.descriptorSetCount = MANY;
-        wanted.pSetLayouts = layouts.data();
-        if (!m_device.Check(vk.AllocateDescriptorSets(m_device.m_device, &wanted, sets.data()), "vkAllocateDescriptorSets"))
-            return VK_NULL_HANDLE;
-        m_freeSets.swap(sets);
-    }
+    if (m_freeSets.empty() && !MakeSets(m_pipelines.m_textureSet, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, 256, m_freeSets))
+        return VK_NULL_HANDLE;
     set = m_freeSets.back();
     m_freeSets.pop_back();
     const VkDescriptorImageInfo image = { m_samplers[sampler], texture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
@@ -446,13 +497,14 @@ void cVulkanRenderer::UseTexture(unsigned int unit, const cCardTexture *shown, i
 
 // ---- drawing
 
-VkCommandBuffer cVulkanRenderer::PrepareDrawing(eVulkanShader shader)
+VkCommandBuffer cVulkanRenderer::PrepareDrawing(sVulkanLook &look)
 {
     const VkCommandBuffer commands = Commands();
     const cRect &area = m_viewports[m_currentViewport].area;
     if (commands == VK_NULL_HANDLE || area.w <= 0 || area.h <= 0)
         return VK_NULL_HANDLE;
-    const VkPipeline pipeline = m_pipelines.Get(shader, m_state);
+    look.state = m_state;
+    const VkPipeline pipeline = m_pipelines.Get(look);
     if (pipeline == VK_NULL_HANDLE)
         return VK_NULL_HANDLE;
     m_picture.Begin(commands);
@@ -476,9 +528,28 @@ VkCommandBuffer cVulkanRenderer::PrepareDrawing(eVulkanShader shader)
     return commands;
 }
 
+void cVulkanRenderer::BindSet(VkCommandBuffer commands, uint32_t number, VkDescriptorSet set)
+{
+    if (m_sent.sets[number] == set)
+        return;
+    vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelines.m_layout, number, 1, &set, 0, 0);
+    m_sent.sets[number] = set;
+}
+
+void cVulkanRenderer::PushValues(VkCommandBuffer commands, const sMatrix4 &transform)
+{
+    vk.CmdPushConstants(commands, m_pipelines.m_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(transform.m), transform.m);
+    if (m_leastAlpha > 0.0f)
+        vk.CmdPushConstants(commands, m_pipelines.m_layout, VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(transform.m), sizeof(m_leastAlpha), &m_leastAlpha);
+}
+
 void cVulkanRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace)
 {
-    const VkCommandBuffer commands = PrepareDrawing(m_leastAlpha > 0.0f ? VULKAN_FLAT_HOLES : VULKAN_FLAT);
+    sVulkanLook look = {};
+    look.shader = VULKAN_FLAT;
+    look.holes = m_leastAlpha > 0.0f;
+    look.shape = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    const VkCommandBuffer commands = PrepareDrawing(look);
     if (commands == VK_NULL_HANDLE || m_shown[0] == VK_NULL_HANDLE)
         return;
     const size_t size = (size_t)count * sizeof(sFlatVertex);
@@ -488,27 +559,234 @@ void cVulkanRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMa
         return;
     memcpy(room, vertices, size);
     vk.CmdBindVertexBuffers(commands, 0, 1, &place.buffer, &place.offset);
-    if (m_shown[0] != m_sent.texture)
-        vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelines.m_flatLayout, 0, 1, &m_shown[0], 0, 0);
-    m_sent.texture = m_shown[0];
-    const sMatrix4 matrix = ToCard(toClipSpace);
-    vk.CmdPushConstants(commands, m_pipelines.m_flatLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(matrix.m), matrix.m);
-    if (m_leastAlpha > 0.0f)
-        vk.CmdPushConstants(commands, m_pipelines.m_flatLayout, VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(matrix.m), sizeof(m_leastAlpha), &m_leastAlpha);
+    BindSet(commands, 0, m_shown[0]);
+    PushValues(commands, ToCard(toClipSpace));
     vk.CmdDraw(commands, (uint32_t)count, 1, 0, 0);
+}
+
+// ---- models
+
+void cVulkanRenderer::Retire(sVulkanPart &part)
+{
+    if (part.block < 0)
+        return;
+    sVulkanOld old = {};
+    old.picture = m_window.Number();
+    old.points = part;
+    m_old.push_back(old);
+    part = sVulkanPart();
+}
+
+cVulkanStream::sPlace cVulkanRenderer::GetCopy(sVulkanCopy &copy, unsigned revision, const void *data, size_t size, bool lasting)
+{
+    cVulkanStream::sPlace place = {};
+    if (lasting) {
+        if (copy.part.block < 0 || copy.revision != revision) {     // never into the old one, a picture may still use it
+            cTimed timed("Sending points");
+            Retire(copy.part);
+            if (size == 0 || !m_pointMemory.TakeForBuffer(size, copy.part))
+                return place;
+            m_sender.SendBuffer(m_pointMemory.GetBuffer(copy.part), copy.part.offset, data, size);
+            copy.revision = revision;
+        }
+        place.buffer = m_pointMemory.GetBuffer(copy.part);
+        place.offset = copy.part.offset;
+        return place;
+    }
+    Retire(copy.part);
+    if (copy.picture != m_begun || copy.revision != revision) {
+        void *const room = size ? m_stream.Take(size, 4, copy.place) : 0;
+        copy.picture = room ? m_begun : 0;
+        if (room == 0)
+            return place;
+        memcpy(room, data, size);
+        copy.revision = revision;
+    }
+    return copy.place;
+}
+
+// Copies of vertices and indices the game has given back, or all.
+void cVulkanRenderer::ForgetUnusedCopies(int all)
+{
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        if (all || !m_vertexBuffers[i].m_inUse) {
+            Retire(m_vertexCopies[i].part);
+            m_vertexCopies[i] = sVulkanCopy();
+        }
+        if (all || !m_primitiveBuffers[i].m_inUse) {
+            Retire(m_indexCopies[i].part);
+            m_indexCopies[i] = sVulkanCopy();
+        }
+    }
+}
+
+// Everything that is loaded and does not change, so that no picture of a race has to wait for it when it comes into sight.
+void cVulkanRenderer::SendEverything()
+{
+    cTimed timed("Sending everything");
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
+        const cMemoryPrimitiveBuffer &indices = m_primitiveBuffers[i];
+        if (vertices.m_inUse && !vertices.m_modifiable)
+            GetCopy(m_vertexCopies[i], vertices.m_revision, vertices.GetVertexOffset(0), (size_t)vertices.GetNumVertices() * (size_t)vertices.GetVertexSize(), true);
+        if (indices.m_inUse)
+            GetCopy(m_indexCopies[i], indices.m_revision, indices.GetIndices(), (size_t)indices.GetNumIndices() * sizeof(unsigned short), true);
+    }
+}
+
+int cVulkanRenderer::SetLoadingState(int state)
+{
+    ForgetUnusedCopies(0);
+    if (state == 2)
+        SendEverything();
+    return cShaderRenderer::SetLoadingState(state);
+}
+
+// Material, matrices and lights. 0 = no memory left
+int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw)
+{
+    sModelBlock block = {};
+    block.toCamera = m_model.toCamera;
+    if (draw.secondFrom)
+        block.secondTransform = draw.secondTransform;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+            block.turnNormal[i][j] = m_model.turnNormal[i][j];
+    block.material = m_model.material;
+    block.materialAlpha = m_model.materialAlpha;
+    block.numLights = m_model.numLights;
+
+    const VkDeviceSize alignment = m_device.m_properties.limits.minUniformBufferOffsetAlignment;
+    const bool newBlock = m_blockPlace.buffer == VK_NULL_HANDLE || memcmp(&block, &m_block, sizeof(block)) != 0;
+    const bool newLights = m_model.numLights > 0 && (m_lightsPlace.buffer == VK_NULL_HANDLE || m_sentLights != m_lightsNumber);
+    if (newBlock || newLights) {
+        // Both are in the same buffer, so that there is one set for each buffer.
+        const VkDeviceSize blockRoom = (sizeof(sModelBlock) + alignment - 1) / alignment * alignment;
+        cVulkanStream::sPlace place;
+        unsigned char *room = (unsigned char *)m_stream.Take((newBlock ? blockRoom : 0) + (newLights ? sizeof(m_shaderLights) : 0), alignment, place);
+        if (room == 0)
+            return 0;
+        const bool otherBuffer = (!newBlock && place.buffer != m_blockPlace.buffer) ||
+                                 (!newLights && m_model.numLights > 0 && place.buffer != m_lightsPlace.buffer);
+        if (otherBuffer) {
+            m_blockPlace.buffer = m_lightsPlace.buffer = VK_NULL_HANDLE;
+            return BindBlock(commands, draw);
+        }
+        if (newBlock) {
+            memcpy(room, &block, sizeof(block));
+            m_block = block;
+            m_blockPlace = place;
+            room += blockRoom;
+            place.offset += blockRoom;
+        }
+        if (newLights) {
+            memcpy(room, m_shaderLights, sizeof(m_shaderLights));
+            m_lightsPlace = place;
+            m_sentLights = m_lightsNumber;
+        }
+    }
+
+    size_t number = 0;
+    while (number < m_blockSets.size() && m_blockSets[number].buffer != m_blockPlace.buffer)
+        number++;
+    if (number == m_blockSets.size()) {
+        std::vector<VkDescriptorSet> made;
+        if (!MakeSets(m_pipelines.m_valuesSet, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, 2, 1, made))
+            return 0;
+        const VkDescriptorBufferInfo parts[2] = { { m_blockPlace.buffer, 0, sizeof(sModelBlock) }, { m_blockPlace.buffer, 0, sizeof(m_shaderLights) } };
+        VkWriteDescriptorSet writes[2] = {};
+        for (uint32_t i = 0; i < 2; i++) {
+            writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[i].dstSet = made[0];
+            writes[i].dstBinding = i;
+            writes[i].descriptorCount = 1;
+            writes[i].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC;
+            writes[i].pBufferInfo = &parts[i];
+        }
+        vk.UpdateDescriptorSets(m_device.m_device, 2, writes, 0, 0);
+        m_blockSets.push_back({ m_blockPlace.buffer, made[0] });
+    }
+    const VkDescriptorSet set = m_blockSets[number].set;
+    const uint32_t offsets[2] = { (uint32_t)m_blockPlace.offset, m_lightsPlace.buffer == m_blockPlace.buffer ? (uint32_t)m_lightsPlace.offset : 0 };
+    if (set != m_sent.sets[2] || memcmp(offsets, m_sent.offsets, sizeof(offsets)) != 0) {
+        vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelines.m_layout, 2, 1, &set, 2, offsets);
+        m_sent.sets[2] = set;
+        memcpy(m_sent.offsets, offsets, sizeof(offsets));
+    }
+    return 1;
+}
+
+void cVulkanRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices)
+{
+    static const VkPrimitiveTopology shapes[6] = { VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
+                                                   VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
+                                                   VK_PRIMITIVE_TOPOLOGY_LINE_STRIP, VK_PRIMITIVE_TOPOLOGY_POINT_LIST };
+    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
+    const cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
+    const ePrimitiveType type = indices.GetType();
+    int count = lines ? numLineIndices : group.GetNumIndices(type);
+    if (count <= 0)
+        return;
+    if (!lines && type == PRIMITIVE_TYPE_2) {       // a fan; macOS has none
+        const unsigned short *const from = indices.GetIndices();
+        m_fan.clear();
+        for (int i = 2; i < count; i++)
+            m_fan.insert(m_fan.end(), { from[0], from[i - 1], from[i] });
+        lines = m_fan.data();
+        count = (int)m_fan.size();
+        if (count == 0)
+            return;
+    }
+
+    const int flags = vertices.GetFlags(), numCoordinates = (flags & 8) ? vertices.GetNumTextureCoords() : 0;
+    sVulkanLook look = {};
+    look.shader = VULKAN_MODEL;
+    look.holes = (draw.shader & MODEL_HOLES) != 0;
+    look.shape = lines && numLineIndices > 0 ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : shapes[type];
+    look.second = !(draw.shader & MODEL_SECOND) ? 0 : draw.secondIsCube ? 2 : 1;
+    look.secondFrom = look.second ? draw.secondFrom : 0;
+    look.combine = draw.combine;
+    look.lit = m_model.numLights >= 0;
+    look.size = vertices.GetVertexSize();
+    look.position = vertices.GetVectorOffset();
+    look.normal = (flags & 2) ? vertices.GetNormalOffset() : -1;
+    look.colour = (flags & 0x14) ? vertices.GetColourOffset() : -1;
+    look.place = draw.coordinates < numCoordinates ? vertices.GetTextureCoordsOffset() + draw.coordinates * (int)sizeof(cTextureUV) : -1;
+    const VkCommandBuffer commands = PrepareDrawing(look);
+    const VkDescriptorSet second = m_shown[draw.secondIsCube ? 2 : 1];
+    if (commands == VK_NULL_HANDLE || m_shown[0] == VK_NULL_HANDLE || second == VK_NULL_HANDLE)
+        return;
+
+    const cVulkanStream::sPlace points = GetCopy(m_vertexCopies[&vertices - m_vertexBuffers], vertices.m_revision, vertices.GetVertexOffset(0),
+                                                 (size_t)vertices.GetNumVertices() * (size_t)look.size, !vertices.m_modifiable);
+    cVulkanStream::sPlace order = {};
+    if (lines) {
+        void *const room = m_stream.Take((size_t)count * sizeof(unsigned short), 4, order);
+        if (room == 0)
+            return;
+        memcpy(room, lines, (size_t)count * sizeof(unsigned short));
+    } else {
+        order = GetCopy(m_indexCopies[&indices - m_primitiveBuffers], indices.m_revision, indices.GetIndices(),
+                        (size_t)indices.GetNumIndices() * sizeof(unsigned short), true);
+    }
+    if (points.buffer == VK_NULL_HANDLE || order.buffer == VK_NULL_HANDLE || !BindBlock(commands, draw))
+        return;
+    const VkBuffer buffers[2] = { points.buffer, m_pointMemory.GetBuffer(m_missing) };
+    const VkDeviceSize offsets[2] = { points.offset, m_missing.offset };
+    vk.CmdBindVertexBuffers(commands, 0, 2, buffers, offsets);
+    vk.CmdBindIndexBuffer(commands, order.buffer, order.offset, VK_INDEX_TYPE_UINT16);
+    BindSet(commands, 0, m_shown[0]);
+    if (look.second)
+        BindSet(commands, 1, second);
+    PushValues(commands, m_model.transform);
+    vk.CmdDrawIndexed(commands, (uint32_t)count, 1, 0, 0, 0);
 }
 
 // ---- terrain
 
 void cVulkanRenderer::SendTerrainPoints(const sTerrainPoint *points, int count)
 {
-    if (m_terrainPoints.block >= 0) {
-        sVulkanOld old = {};
-        old.picture = m_window.Number();
-        old.points = m_terrainPoints;
-        m_old.push_back(old);
-        m_terrainPoints = sVulkanPart();
-    }
+    Retire(m_terrainPoints);
     const VkDeviceSize size = (VkDeviceSize)count * sizeof(sTerrainPoint);
     if (size > 0 && m_pointMemory.TakeForBuffer(size, m_terrainPoints))
         m_sender.SendBuffer(m_pointMemory.GetBuffer(m_terrainPoints), m_terrainPoints.offset, points, size);

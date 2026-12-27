@@ -12,10 +12,15 @@ import sys
 import tempfile
 
 FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'render', 'shaders')
-# name in the program, file
+# name in the program, file, settings
 SHADERS = [
-    ('sFlatVertexCode', 'flat.vert'),
-    ('sFlatFragmentCode', 'flat.frag'),
+    ('sFlatVertexCode', 'flat.vert', []),
+    ('sFlatFragmentCode', 'flat.frag', []),
+    ('sModelVertexCode0', 'model.vert', ['-DSECOND=0']),
+    ('sModelVertexCode1', 'model.vert', ['-DSECOND=1']),
+    ('sModelFragmentCode0', 'model.frag', ['-DSECOND=0']),
+    ('sModelFragmentCode1', 'model.frag', ['-DSECOND=1']),
+    ('sModelFragmentCode2', 'model.frag', ['-DSECOND=2']),
 ]
 
 
@@ -29,10 +34,10 @@ def checksum():
     return hashlib.sha256(text.encode('ascii')).hexdigest()
 
 
-def compile_shader(file, folder):
+def compile_shader(file, settings, folder):
     out = os.path.join(folder, 'shader.spv')
     source = os.path.join(FOLDER, file)
-    subprocess.run(['glslangValidator', '--target-env', 'vulkan1.1', '-g0', '-o', out, source], check=True, stdout=sys.stderr)
+    subprocess.run(['glslangValidator', '--target-env', 'vulkan1.1', '-g0', *settings, '-o', out, source], check=True, stdout=sys.stderr)
     subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', out], check=True)
     words = array.array('I')
     with open(out, 'rb') as compiled:
@@ -46,9 +51,9 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         lines = ['// Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.',
                  '// checksum: ' + checksum(), '#include <stdint.h>']
-        for name, file in SHADERS:
-            words = compile_shader(file, folder)
-            lines += ['', '// ' + file, 'static const uint32_t %s[] = {' % name]
+        for name, file, settings in SHADERS:
+            words = compile_shader(file, settings, folder)
+            lines += ['', ' '.join(['//', file] + settings), 'static const uint32_t %s[] = {' % name]
             for i in range(0, len(words), 10):
                 lines.append('    ' + ' '.join('0x%08x,' % word for word in words[i:i + 10]))
             lines.append('};')

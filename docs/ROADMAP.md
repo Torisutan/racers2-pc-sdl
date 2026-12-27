@@ -364,8 +364,14 @@ Decided beforehand:
   - Compared: 6 menus on Arch Linux and the Raspberry Pi 4, one without moving parts on Intel UHD and GeForce MX130 (Windows). No colour differs by more than 2 of 255, but for up to 3 pixels in a picture. They
     lie at the edges of pictures without soft edges, where what is less than half opaque is left out: there a rounding decides. The driver and the heads in the builder,
     the map, sun rays and sparks are there, too; what is made of models is still missing
-- [ ] Models: the shaders of OpenGL, one pipeline for each combination of settings, made while loading and kept in a file
-- [ ] Terrain, sky, reflections
+- [x] Models: the shaders of OpenGL, one pipeline for each combination of settings. With them come the sky, the sea and reflections
+  - What does not change while something is drawn (light or not, how textures are combined, which parts its vertices have) is fixed in the pipeline, so the graphics chip
+    has fewer decisions to take for each pixel
+  - Vertices and indices that never change are sent while loading, the others anew for each picture
+  - Compared with OpenGL on Arch Linux: 36 pictures of the menus with the builder have at most a few pixels that differ visibly, where a rounding decides. In a bonus round
+    everything but the terrain looks the same. No message of the layer (Radeon, Mesa's Vulkan on the processor, Raspberry Pi 4). 13 races after each other: 86 MB and no more
+- [ ] Terrain
+- [ ] Pipelines made while loading and kept in a file: now each is made when it is first needed, which can hold up a picture
 - [ ] Shadows with the stencil buffer
 - [ ] Movies
 - [ ] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4
