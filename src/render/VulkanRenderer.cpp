@@ -1,7 +1,9 @@
 // VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "DebugHandling.h"
 #include "MovieFile.h"
+#include "PlatformTime.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "RenderGroup.h"
@@ -16,6 +18,7 @@
 #include <algorithm>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <vector>
 
@@ -49,7 +52,10 @@ struct cVulkanRenderer : cShaderRenderer {
     cVulkanRenderer()
         : m_window(m_device), m_picture(m_device), m_imageMemory(m_device, 32 << 20, 0),
           m_pointMemory(m_device, 8 << 20, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
-          m_sender(m_device), m_stream(m_device), m_pipelines(m_device), m_begun(0), m_samplers(), m_shown(), m_sent(), m_block(), m_blockPlace(), m_lightsPlace(), m_sentLights(0) {}
+          m_sender(m_device), m_stream(m_device), m_pipelines(m_device), m_begun(0), m_samplers(), m_shown(), m_sent(), m_block(), m_blockPlace(), m_lightsPlace(), m_sentLights(0), m_restarts(0),
+          m_goodPictures(0), m_restartTime(0)
+    {
+    }
 
     void Shutdown() override;
     int  SetLoadingState(int state) override;
@@ -58,6 +64,7 @@ struct cVulkanRenderer : cShaderRenderer {
 
 protected:
     int  OpenOutput() override;
+    int  CanLoseTextures() const override { return 1; }
     int  ResizeOutput() override;
     void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override { GetWindowScreen(width, height, roomWidth, roomHeight); }
     void ClearPicture(unsigned int what, const float (&colour)[4]) override;
@@ -81,6 +88,10 @@ protected:
     void DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices) override;
 
 private:
+    int  StartOutput();         // all but the window. 0 = failed
+    void StopOutput();
+    void ShowPicture();
+    void Restart();
     VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
     int  Finish();                      // sends all and waits until it is done. 0 = failed
     void DeleteOld(uint64_t done);
@@ -137,18 +148,31 @@ private:
     cCardTexture   m_movie;                     // its picture; no width = there is none
     std::vector<unsigned char> m_moviePixels;
     sVulkanPart    m_volumeIndices;             // for the rectangles of a shadow's volume
+    int            m_restarts;                  // so many times without 100 pictures in between
+    int            m_goodPictures;              // since the last one
+    unsigned int   m_restartTime;
 };
 
 int cVulkanRenderer::OpenOutput()
 {
-    if (!OpenPictureWindow(DRAWING_VULKAN) || !m_device.Start() ||
+    if (!OpenPictureWindow(DRAWING_VULKAN) || !StartOutput())
+        return 0;
+    FitWindowToPicture();
+    ResetStates();
+    EraseBackSurface(7);
+    return 1;
+}
+
+int cVulkanRenderer::StartOutput()
+{
+    if (!m_device.Start() ||
         !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
     if (!m_sender.Start()) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
-    if (!m_picture.Start() || !ResizeOutput()) {
+    if (!m_picture.Start() || !m_picture.Resize(g_screenSize->w, g_screenSize->h)) {
         SetStartError("Vulkan cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
     }
@@ -170,8 +194,6 @@ int cVulkanRenderer::OpenOutput()
     m_sender.SendBuffer(m_pointMemory, m_volumeIndices, indices, sizeof(indices));
     for (unsigned int unit = 0; unit < NUM_UNITS; unit++)
         UseTexture(unit, 0, 0, 0);
-    ResetStates();
-    EraseBackSurface(7);
     return 1;
 }
 
@@ -180,18 +202,30 @@ int cVulkanRenderer::ResizeOutput()
     FitWindowToPicture();
     if (g_screenSize->w == m_picture.m_width && g_screenSize->h == m_picture.m_height)
         return 1;
-    return Finish() && m_device.WaitIdle() && m_picture.Resize(g_screenSize->w, g_screenSize->h);
+    return (Finish() && m_device.WaitIdle() && m_picture.Resize(g_screenSize->w, g_screenSize->h)) || m_device.IsLost();       // Restart makes it as large
 }
 
 void cVulkanRenderer::Shutdown()
 {
     memset(m_shown, 0, sizeof(m_shown));        // nothing takes the place of a texture any more
     DeleteAllTextures();
+    StopOutput();
+    cShaderRenderer::Shutdown();
+}
+
+// The textures count as made still, so that Restart knows which there were.
+void cVulkanRenderer::StopOutput()
+{
+    if (m_device.m_device == VK_NULL_HANDLE) {  // it did not get far
+        m_device.Stop();
+        return;
+    }
+    memset(m_shown, 0, sizeof(m_shown));
     ForgetUnusedCopies(1);
-    for (const int number : { WHITE, WHITE_CUBE, MOVIE }) {
-        cCardTexture own;
-        own.m_number = number;
-        DeleteTexture(own);
+    for (int number = 0; number < NUM_IMAGES; number++) {
+        cCardTexture made;
+        made.m_number = number;
+        DeleteTexture(made);
     }
     m_window.Stop();                    // waits until the graphics card is done
     m_picture.Stop();
@@ -216,7 +250,36 @@ void cVulkanRenderer::Shutdown()
     m_imageMemory.Stop();
     m_pointMemory.Stop();
     m_device.Stop();
-    cShaderRenderer::Shutdown();
+}
+
+// The driver was restarted, the graphics card is gone or has no memory left: everything is made anew. The game goes on without a picture if that
+// fails, and it is tried again a second later.
+void cVulkanRenderer::Restart()
+{
+    if (m_goodPictures >= 100)
+        m_restarts = 0;
+    else if (m_restarts > 0 && PlatformMilliseconds() - m_restartTime < 1000)
+        return;
+    if (m_restarts == 10)
+        Fatal("The graphics card does not work with Vulkan any more.");
+    m_restarts++;
+    m_goodPictures = 0;
+    const VkPhysicalDeviceProperties properties = m_device.m_properties;
+    StopOutput();
+    if (StartOutput()) {
+        const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+        ClearPicture(7, black);
+        SendTexturesAgain();
+        SendEverything();
+        if (!m_moviePixels.empty())
+            MakeTexture(m_movie);
+        fprintf(stderr, "Vulkan: started again\n");
+    } else {
+        StopOutput();
+        m_device.m_properties = properties;     // MostTextureSize is asked all the same
+        m_device.Check(VK_ERROR_DEVICE_LOST, "starting again");
+    }
+    m_restartTime = PlatformMilliseconds();
 }
 
 VkCommandBuffer cVulkanRenderer::Commands()
@@ -270,9 +333,19 @@ int cVulkanRenderer::DisplayBackSurface()
     char name[32];
     if (StateHash_PictureDue(name))
         SavePicture(name);
+    ShowPicture();
+    if (m_device.IsLost())
+        Restart();
+    else if (m_goodPictures < 100)
+        m_goodPictures++;
+    return 1;
+}
+
+void cVulkanRenderer::ShowPicture()
+{
     const VkCommandBuffer commands = Commands();
     if (commands == VK_NULL_HANDLE)
-        return 1;
+        return;
     m_picture.End(commands);
     cRect area(0, 0, 0, 0);         // stays empty while the window is minimised
     PlacePicture(area);
@@ -282,7 +355,6 @@ int cVulkanRenderer::DisplayBackSurface()
         cTimed timed("Waiting for the graphics chip");
         m_device.WaitIdle();
     }
-    return 1;
 }
 
 int cVulkanRenderer::ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels)

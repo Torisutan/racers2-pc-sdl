@@ -402,7 +402,12 @@ Decided beforehand:
   - Vulkan is faster: Raspberry Pi 4 9.0 instead of 13.1 ms for a picture, Windows laptop 1.7 instead of 3.0, Arch Linux 0.67 instead of 0.71 (640 x 480, [SPEED.md](SPEED.md))
   - Points and indices are written straight into the memory of the graphics card where that is possible. Before, each race on the Raspberry Pi 4 stopped once for 0.1 s
   - Decided: Vulkan becomes the default where there is no DirectX 8, that is on Linux and 64-bit Windows, once the next box is done. 32-bit Windows stays with DirectX 8
-- [ ] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
+- [x] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
+  - Before, the last picture stayed for good while the game went on. Now Vulkan starts again from nothing: files are read again, points and terrain come from the game's memory, only the
+    letters of the fonts are kept as a copy. If that fails, the game goes on without a picture and tries again each second, ten times in a row at most
+  - Tested with `/losecard N`: after each loss the pictures of races are the same to the byte as without, on Windows (both cards), Arch Linux and the Raspberry Pi 4; also menus, a bonus round
+    and movies on Arch Linux. Not tested: a driver that really restarts, a computer that really sleeps
+  - A window without height, minimised and back, 3 times in a race on Windows: no error, no message, the same race. That worked before
 - [ ] Vulkan as the default on Linux and 64-bit Windows, and OpenGL by itself where Vulkan does not start
 
 ## Multiplayer (step 10)

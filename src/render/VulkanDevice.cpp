@@ -41,7 +41,7 @@ static bool HasCheckingLayer()
 
 cVulkanDevice::cVulkanDevice()
     : m_instance(VK_NULL_HANDLE), m_surface(VK_NULL_HANDLE), m_card(VK_NULL_HANDLE), m_properties(), m_memory(), m_device(VK_NULL_HANDLE), m_family(0),
-      m_queue(VK_NULL_HANDLE), m_messenger(VK_NULL_HANDLE), m_lost(0)
+      m_queue(VK_NULL_HANDLE), m_messenger(VK_NULL_HANDLE), m_lost(0), m_loseEvery(0)
 {
 }
 
@@ -58,6 +58,7 @@ int cVulkanDevice::Check(VkResult result, const char *what)
 int cVulkanDevice::Start()
 {
     m_lost = 0;
+    m_loseEvery = CmdLine_HasArg("/losecard") ? CmdLine_GetArgInt("/losecard") : 0;
     if (const char *missing = vk.LoadStart()) {
         SetStartError("The graphics driver has no %s.", missing);
         return 0;
@@ -299,6 +300,9 @@ int cVulkanDevice::BeginCommands(VkCommandPool pool, VkCommandBuffer commands, V
 
 int cVulkanDevice::Submit(const VkSubmitInfo &submit, VkFence done)
 {
+    static int number;          // goes on when Vulkan starts again
+    if (m_loseEvery > 0 && ++number % m_loseEvery == 0)
+        return Check(VK_ERROR_DEVICE_LOST, "/losecard");
     return Check(vk.EndCommandBuffer(submit.pCommandBuffers[0]), "vkEndCommandBuffer") && Check(vk.ResetFences(m_device, 1, &done), "vkResetFences") &&
            Check(vk.QueueSubmit(m_queue, 1, &submit, done), "vkQueueSubmit");
 }
