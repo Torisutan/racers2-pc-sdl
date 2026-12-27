@@ -203,3 +203,29 @@ texture has no transparent pixel (looked at when it is loaded) and neither mater
 
 The state of the races has nothing to do with it. Of 210 pictures on the Arch computer 60 differ from before, by 1 of 255 in at most 5 pixels each: the driver
 rounds in another order in a shorter shader.
+
+## What is drawn several times over (2026-12-27)
+
+The same race with one part left out at a time, 1280x720, 250 steps, only while nothing else ran on the Raspberry Pi:
+
+| Without | chip, milliseconds |
+|---|---|
+| (all of it) | 17.2 |
+| the terrain | 8.2 |
+| only the terrain's second to fourth texture | 10.1 |
+| models | 11.6 |
+| blended models | 14.5 |
+| shadows; overlays; particles; the copy to the window | 17.3; 17.0; 17.2; 17.9 |
+| terrain and models | 1.9 |
+
+The terrain was drawn once for each of its textures, each time added to what was there. Now it is drawn once, with one of four shaders for one to four textures.
+
+| Raspberry Pi 4 | before | after |
+|---|---|---|
+| chip, 1280x720, demo 0 / 1 / 3 | 17.3 / 11.7 / 12.3 ms | 12.7 / 8.0 / 8.8 ms |
+| pictures a second, demo 0, 640x480 | 71 | 70 |
+| the same, 1280x720 | 60 | 63 |
+| the same, 1920x1080 | 34 | 44 |
+
+In 210 pictures nearly all differences are 1 of 255, since the sum is rounded once and not after each texture. Six single pixels differ by more: where two triangles
+of the terrain were exactly as far away, the later textures were added twice, a bright dot. It is gone.

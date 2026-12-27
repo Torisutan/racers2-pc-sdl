@@ -51,6 +51,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Tornado hanging behind a car | Drawn behind the direction of the driver, which is up to 1.5 degrees off while the car turns | Behind the direction of the car; it differs by less than 0.1 units |
 | Compressed textures | DirectX keeps some of them compressed, with a small loss | With OpenGL none are | no |
 | Picture with OpenGL | - | The default where there is no DirectX 8. It is sharper: with DirectX they are half a pixel off, so that each pixel is the mean of four. In full screen the screen keeps its mode, and the picture its shape, with black bars. The window can be made larger or smaller | no |
+| Terrain with OpenGL | Drawn again for each of its up to four textures. Where two triangles are exactly as far away, a single pixel can be too bright | Drawn once, the shader adds up the textures; colours differ by 1 of 255 at most places | no |
 | Error messages | Stay in front of all windows | Ordinary message box | no |
 | Windows messages | One, then the next only if there is none; may delay the game | All waiting ones before each picture | no |
 | Command line | The first 256 characters are searched | All of it | no |

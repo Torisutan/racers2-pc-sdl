@@ -188,7 +188,10 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   49 at 1280x720, 24 at 1920x1080
 - [x] Faster at large sizes on weak graphics chips such as that of the Raspberry Pi 4: each model looked up a second texture it did not have, and could leave out
   pixels, so the chip could not skip hidden ones. Now there are four shaders for models. In a race with 6 cars 60 pictures a second instead of 44 at 1280x720
-- [ ] More of the same: about half of what the chip still does at 1280x720 is textures and light for each pixel ([SPEED.md](SPEED.md)). What is drawn several times over?
+- [x] More of the same: the terrain was drawn again for each of its up to four textures, which was 7 of the 17 ms at 1280x720. Now the shader adds them up at
+  once: 44 pictures a second instead of 34 at 1920x1080, 63 instead of 60 at 1280x720, where the processor is the limit now ([SPEED.md](SPEED.md))
+- [ ] Bonus round with OpenGL: digits of "TIME LEFT" are only half there (the 1 and a 0). The same with DirectX 8 and in retail?
+- [ ] Raspberry Pi 4: the processor's part of a picture, mostly the driver's work for about 500 draw calls. Could models that are the same be drawn together?
 
 ## Better picture (step 9)
 
