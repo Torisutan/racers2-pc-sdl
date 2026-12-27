@@ -49,6 +49,8 @@ int cVulkanMemory::AddBlock(const VkMemoryRequirements &needs)
 {
     sBlock block = {};
     VkMemoryRequirements whole = needs;
+    if (m_device.IsLost())
+        return -1;
     for (const VkDeviceSize size : { m_blockSize, needs.size }) {       // the second if there is not that much, or if it needs more
         if (size < needs.size)
             continue;
@@ -150,6 +152,8 @@ int sVulkanMapped::Make(const cVulkanDevice &device, VkDeviceSize bytes, VkBuffe
     info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
     VkMemoryRequirements needs = {};
     void *place = 0;
+    if (device.IsLost())
+        return 0;
     if (vk.CreateBuffer(device.m_device, &info, 0, &buffer) != VK_SUCCESS) {
         buffer = VK_NULL_HANDLE;
         return 0;

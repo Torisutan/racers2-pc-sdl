@@ -5,6 +5,7 @@
 // materials and lights, and how often a model is drawn. They only draw, and keep the copies on the graphics card. Port only.
 #include "NoRenderer.h"
 #include "RenderEnums.h"
+#include <vector>
 
 struct cMaterial;
 struct cShaderRenderer;
@@ -84,6 +85,7 @@ struct cCardTexture : cTexture {
     int m_made;                 // the graphics card has it
     int m_sides;                // 6 = a cube, else 1
     int m_solid;                // no pixel is transparent
+    std::vector<unsigned char> m_drawn;         // what UploadBitmap put into it, if the renderer keeps that
 
     cCardTexture() : m_owner(0), m_number(0), m_made(0), m_sides(1), m_solid(0)
     {
@@ -113,6 +115,8 @@ struct cShaderRenderer : cNoRenderer {
     int  UploadCubeTexture(int texture, cTGABitmap &bitmap, const char *name, int side) override;
     void RemoveTexture(int texture) override;
     int  FillTexture(cCardTexture &texture, const cBitmap &bitmap, int side, int levels);
+    // Can the graphics card forget everything? Then what comes from no file is kept.
+    virtual int CanLoseTextures() const { return 0; }
 
     void SetProjectionMatrix(float scale, float fovX, float fovY, float nearClip, float farClip, int perspective) override;
     void SetViewMatrix(const Matrix *rotation, const Vector *position) override;
@@ -177,6 +181,7 @@ protected:
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
     void DeleteAllTextures();
+    void SendTexturesAgain();                   // the graphics card has none of them any more, nor the terrain
     const cCardTexture *GetShownTexture(int texture, int sides) const;
     void BindTexture(unsigned int unit, int texture, int addressing);
     void SetCulling(int enable);

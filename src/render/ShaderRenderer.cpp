@@ -790,6 +790,10 @@ void cShaderRenderer::UpdateTerrainPoints(const cTerrain2 &terrain)
 void cCardTexture::UploadBitmap(cBitmap &bitmap)
 {
     m_owner->FillTexture(*this, bitmap, 0, 1);
+    if (m_owner->CanLoseTextures()) {
+        m_drawn.resize((size_t)m_width * (size_t)m_height * 4);
+        ReadTextureImage(bitmap, m_width, m_height, m_drawn.data());
+    }
 }
 
 int cShaderRenderer::MakeCardTexture(cCardTexture &texture, int width, int height, int levels, int sides)
@@ -827,6 +831,29 @@ int cShaderRenderer::FillTexture(cCardTexture &texture, const cBitmap &bitmap, i
     else if (levels >= texture.m_mipLevels && texture.m_sides == 1)     // else other parts of it are not known
         texture.m_solid = 1;
     return 1;
+}
+
+// From their files or, for the letters of the fonts, from the copy.
+void cShaderRenderer::SendTexturesAgain()
+{
+    int redirection[MAX_TEXTURES];              // loading a texture resets it
+    static_assert(sizeof(redirection) == sizeof(m_redirection), "all of them");
+    memcpy(redirection, m_redirection, sizeof(redirection));
+    for (cCardTexture &texture : m_textures) {
+        if (!texture.m_made)
+            continue;
+        if (texture.m_drawn.empty() && texture.IsInUse() && texture.m_name[0]) {
+            texture.m_made = 0;                 // it stays white if there is no such file any more
+            texture.Load();
+            continue;
+        }
+        MakeTexture(texture);
+        if (!texture.m_drawn.empty())
+            SendTexture(texture, 0, 0, texture.m_drawn.data());
+    }
+    memcpy(m_redirection, redirection, sizeof(redirection));
+    CopyDefaultSkyBox();
+    m_terrainRevision = 0;                      // it is sent when it is drawn
 }
 
 void cShaderRenderer::DeleteAllTextures()
@@ -885,6 +912,7 @@ void cShaderRenderer::RemoveTexture(int texture)
     if (texture != -1 && m_textures[texture].m_made) {
         DeleteTexture(m_textures[texture]);
         m_textures[texture].m_made = 0;
+        std::vector<unsigned char>().swap(m_textures[texture].m_drawn);
     }
 }
 

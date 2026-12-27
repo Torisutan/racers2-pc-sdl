@@ -40,6 +40,7 @@ private:
 
     VkDebugUtilsMessengerEXT m_messenger;       // "/checkvulkan"
     int m_lost;
+    int m_loseEvery;            // "/losecard N": each Nth Submit fails
 };
 
 #endif // LR2_VULKANDEVICE_H
