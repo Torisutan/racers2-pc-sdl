@@ -221,12 +221,46 @@ int PlatformWindowInFront()
     return (flags & SDL_WINDOW_INPUT_FOCUS) != 0 && (flags & SDL_WINDOW_MINIMIZED) == 0;
 }
 
+static bool sCursorOff, sCursorOffHere;
+
+static void ApplyCursor()
+{
+    if (sCursorOff || sCursorOffHere)
+        SDL_HideCursor();
+    else
+        SDL_ShowCursor();
+}
+
 void PlatformShowCursor(int show)
 {
-    if (show)
-        SDL_ShowCursor();
-    else
-        SDL_HideCursor();
+    sCursorOff = show == 0;
+    ApplyCursor();
+}
+
+void PlatformHideCursorHere(int hide)
+{
+    sCursorOffHere = hide != 0;
+    ApplyCursor();
+}
+
+static struct { float x, y, width, height; } sPicture = { 0.0f, 0.0f, 1.0f, 1.0f };
+
+void PlatformSetPictureArea(int x, int y, int width, int height)
+{
+    int windowWidth, windowHeight;
+    PlatformWindowSize(windowWidth, windowHeight);
+    if (windowWidth <= 0 || windowHeight <= 0 || width <= 0 || height <= 0)
+        return;
+    sPicture.x = (float)x / (float)windowWidth;
+    sPicture.y = (float)y / (float)windowHeight;
+    sPicture.width = (float)width / (float)windowWidth;
+    sPicture.height = (float)height / (float)windowHeight;
+}
+
+void PlatformWindowToPicture(float &x, float &y)
+{
+    x = (x - sPicture.x) / sPicture.width;
+    y = (y - sPicture.y) / sPicture.height;
 }
 
 void (*PlatformOpenGLFunction(const char *name))()

@@ -83,6 +83,7 @@ from them. DirectInput is gone.
 
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
   strength of the rumble
+- Trying the mouse in the menus, also in full screen with DirectX 8, where the pointer has to be under the hand at every size
 - Trying a wheel or joystick with force feedback, best on Windows: does it pull back to the middle and not away from it, more so at high speed, and do
   bumps push it
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
@@ -254,8 +255,11 @@ High frame rates (the game calculates in fixed steps, the picture is to be drawn
   16 jolts, and the calculations are the same with and without a wheel. Not tried with a real wheel, and on Windows with none at all
   - A race with `/demo N` has no forces: the computer drives all cars there. It needs `/drive 0`
   - SDL 3.4 forgets the name of each device it opens this way, 11 to 17 bytes each time a wheel is plugged in
-- [ ] Mouse in the menus: `cMouseControl` is there and complete, but switched off (`cSecondaryControls::SetControllerActive(3)` is never
-  called). Needs a mouse device for `cInputManager`
+- [x] Mouse in the menus: `cMouseControl`, its pointer and the places that ask it were complete, but switched off (`cSecondaryControls::SetControllerActive(3)`
+  is never called). It works in all menus, the builders and the entry of names; the pointer shows from the first movement on, until a key is used
+  - It reads the mouse itself and not as controller 3, which would have been recorded and sent over the network like a player
+  - `/menukeys` files can move and click it (`src/debug/KeyScript.cpp`)
+- [ ] The pause menu of a race has no pointer: the original makes it only for the menus before a race, and frees its texture then
 
 ## Speed (step 11)
 

@@ -18,6 +18,18 @@ void PlatformReadKeys(unsigned char (&pressed)[PLATFORM_KEYS]);
 // For tests: lets SDL report that a key was pressed (down = 1) or let go, as if it came from the keyboard. For the main thread. 0 = failed.
 int  PlatformSendKey(int key, int down);
 
+// The mouse, since the last call. Unlike the rest only for the main thread. While the window does not have the focus, nothing arrives.
+struct sPlatformMouse {
+    int          moved;
+    float        x, y;              // where it is in the window: 0 and 0 at the top left, 1 and 1 at the bottom right
+    unsigned int buttons;           // bit 0 the left, 1 the right, 2 the middle one: held down or pressed since then, however shortly
+};
+void PlatformReadMouse(sPlatformMouse &mouse);
+
+// For tests, as PlatformSendKey: moves it to a place in the window, presses a button (0 is the left one) or lets go of it.
+int  PlatformSendMouse(float x, float y);
+int  PlatformSendMouseButton(int button, int down);
+
 // A controller. axes are -1..1 and 0 at rest: 0 and 1 the left stick or the directional buttons (right and down are positive), 2 and
 // 3 the right stick. One without a known layout (a wheel for example) has its own first axes instead, up to six.
 enum { PLATFORM_CONTROLLERS = 2, PLATFORM_CONTROLLER_AXES = 6 };
