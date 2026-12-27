@@ -57,6 +57,8 @@ struct cPS2VertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     int Setup(unsigned flags, int vertices, int uvCount, int dynamic); // PC 0x4e9560 [inferred overload]
     int AttachStorage(sPCVertexStorage *, unsigned flags, int vertices, int uvCount, int dynamic); // PC 0x4e96a0 [inferred]
     void GetStreamInfo(struct sStreamInfo *info); // PC 0x4dd8d0 [inferred]
+    bool IsKeptInMemory() const;                       // port: see VertexBuffers.cpp
+    int  PlaceOnCard();                                // port: the first point in the storage's buffer, sent if it is not there
     ~cPS2VertexBuffer() { Delete(); }
     virtual void Delete();
     virtual int Open(int, int, int, int);
@@ -177,6 +179,8 @@ struct cPS2PrimitiveBuffer : cPrimitiveBuffer {
     int CreateHardwareBuffer();         // PC 0x004e9ef0 [inferred]
     void ReleaseHardwareBuffer();       // PC 0x004e9f20 [inferred]
     void Upload();                      // PC 0x004e9f40 [inferred]
+    void SendAgain();                   // port: after a change
+    bool IsWrittenOnCard() const;       // port
 
     IDirect3DIndexBuffer8 *m_d3dBuffer;    // +0x18
     unsigned short *m_savedIndexBase;      // +0x1c

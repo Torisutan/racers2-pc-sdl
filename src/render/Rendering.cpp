@@ -1577,7 +1577,7 @@ D3DPRIMITIVETYPE gD3DPrimitiveTypes[6] = {
 inline void cPS2VertexBuffer::GetStreamInfo(sStreamInfo *info)
 {
     info->buffer = m_storage->buffer;
-    info->firstVertex = m_storageFirst;
+    info->firstVertex = IsKeptInMemory() ? PlaceOnCard() : m_storageFirst;      // port: the first
     info->stride = GetVertexSize();
     info->fvf = m_storage->fvf;
 }
