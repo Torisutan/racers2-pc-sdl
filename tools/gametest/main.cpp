@@ -1646,6 +1646,7 @@ static void TestGameSounds()
 {
     uint32_t sum = 2166136261u;
     cFileCat *files = cFileCat::GetFileCat();
+    files->Initialise(0);
     int sounds = 0;
     for (int i = 0; i < files->field24; i++) {
         const char *name = files->field20[i].name.path;
@@ -1980,6 +1981,27 @@ static void TestVulkanMemory()
     }
 }
 
+// The folder of the game keeps its spelling, and nothing in it counts as an option.
+static void TestGameFolder()
+{
+    char program[] = "racers2", option[] = "--game", folder[] = "/home/Me/windowed/Demo 3", joined[] = "--game=C:\\My Games\\/Multi", other[] = "--gamepad",
+         steps[] = "/Steps", number[] = "12";
+    char *apart[] = { program, option, folder, steps, number }, *together[] = { program, steps, number, joined }, *last[] = { program, steps, number, option },
+         *without[] = { program, other, steps, number };
+    char text[8];
+    CmdLine_Set(5, apart);
+    CHECK(CmdLine_GetGameFolder() == folder && !CmdLine_HasArg("/windowed") && !CmdLine_HasArg("demo") && CmdLine_GetArgInt("/steps") == 12);
+    CmdLine_Set(4, together);
+    CHECK(strcmp(CmdLine_GetGameFolder(), "C:\\My Games\\/Multi") == 0 && !CmdLine_HasArg("/multi") && CmdLine_GetArgInt("/steps") == 12);
+    CHECK(CmdLine_GetArgValue("/steps", text, sizeof(text)) && strcmp(text, "12") == 0);
+    CmdLine_Set(4, last);
+    CHECK(CmdLine_GetGameFolder() && CmdLine_GetGameFolder()[0] == 0 && CmdLine_GetArgInt("/steps") == 12);
+    CmdLine_Set(4, without);
+    CHECK(CmdLine_GetGameFolder() == 0 && CmdLine_HasArg("--gamepad") && CmdLine_GetArgInt("/steps") == 12);
+    CmdLine_Set(1, without);
+    CHECK(CmdLine_GetGameFolder() == 0 && !CmdLine_HasArg("/steps"));
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
@@ -2001,6 +2023,7 @@ int main(int argc, char **argv)
         TestNewControllers();
         TestPlaceTexts();
         TestVulkanMemory();
+        TestGameFolder();
     }
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);

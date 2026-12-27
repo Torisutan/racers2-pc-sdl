@@ -161,6 +161,35 @@ int PlatformParentFolder()
 #endif
 }
 
+int PlatformUseFolder(const char *path)
+{
+    char folder[MAX_PATH_LENGTH];
+    SDL_PathInfo info;
+    if (!CopyPath(folder, path, sizeof(folder)) || !SDL_GetPathInfo(folder, &info))
+        return 0;
+    if (info.type != SDL_PATHTYPE_DIRECTORY) {
+        char *name = folder;
+        for (char *p = folder; *p; p++)
+#ifdef SDL_PLATFORM_WINDOWS
+            if (*p == '\\' || *p == '/' || *p == ':')
+#else
+            if (*p == '/')
+#endif
+                name = p + 1;
+        if (name == folder)
+            return 1;           // a file in the current folder
+        *name = 0;
+    }
+#ifdef SDL_PLATFORM_WINDOWS
+    wchar_t *wide = (wchar_t *)SDL_iconv_string("UTF-16LE", "UTF-8", folder, SDL_strlen(folder) + 1);
+    const bool done = wide && _wchdir(wide) == 0;
+    SDL_free(wide);
+    return done;
+#else
+    return chdir(folder) == 0;
+#endif
+}
+
 int PlatformCurrentFolder(char *path, int size)
 {
     char *folder = SDL_GetCurrentDirectory();

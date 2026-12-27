@@ -23,6 +23,7 @@ int  PlatformFileSize(cPlatformFile *file);                                   //
 
 int  PlatformPathExists(const char *path);            // a file or a folder
 int  PlatformParentFolder();                          // makes the parent of the current folder the current one
+int  PlatformUseFolder(const char *path);             // makes this folder, or that of this file, the current one. In the system's own spelling
 int  PlatformCreateFolder(const char *path);          // 1 also if it is there already
 
 int  PlatformCurrentFolder(char *path, int size);     // where paths without a folder begin, for messages. 0 if it is not known or does not fit

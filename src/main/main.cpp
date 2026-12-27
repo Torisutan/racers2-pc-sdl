@@ -73,6 +73,12 @@ int GameMain(int argc, char **argv)
     if (cMemorySystem::MemorySystemOK == 0)
         return 0;
     cApplication::GetApp()->PerformPreEngineInit();
+    if (const char *folder = CmdLine_GetGameFolder()) {
+        if (!PlatformUseFolder(folder)) {
+            SetStartError(*folder ? "There is no folder %s" : "A folder has to follow --game.%s", folder);
+            return ShowStartError();
+        }
+    }
     if (CmdLine_HasArg("/backlevel"))
         PlatformParentFolder();
     if (!CheckGameFiles())

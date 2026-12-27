@@ -88,7 +88,7 @@ int CheckGameFiles()
         strcpy(folder, ".");
     if (damaged == nullptr) {
         SetStartError("The data of the game are missing in the folder\n%s\n\nMissing: %s\n\nThey do not come with this program. Copy GAMEDATA.GTC, FILELIST.INF, COMPRESS.INF "
-                      "and the folder \"game data\" from the folder of your installed LEGO Racers 2 to there.", folder, missing.c_str());
+                      "and the folder \"game data\" from the folder of your installed LEGO Racers 2 to there, or start the game with --game and that folder.", folder, missing.c_str());
     } else {
         SetStartError("%s is damaged or not complete in the folder\n%s\n\nCopy GAMEDATA.GTC, FILELIST.INF and COMPRESS.INF from the folder of your installed "
                       "LEGO Racers 2 again.", damaged, folder);

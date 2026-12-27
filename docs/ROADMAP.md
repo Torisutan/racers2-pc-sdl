@@ -311,7 +311,10 @@ Wanted by the user, after a really solid base. For all systems covered by then, 
 The rules of the launcher are in https://github.com/elripalda/RecompLauncher (`docs/ADD-SUPPORT.md`, `docs/DEVELOPERS.md`), those of recomp.fyi at
 https://recomp.fyi/spec. Read both again before starting, as they may have changed.
 
-- [ ] An option that says where they are, such as `--game PATH`. Without it all stays as it is
+- [x] An option that says where they are: `--game PATH` or `--game=PATH`, a folder or a file in it, also with spaces and letters outside ASCII. It becomes the current folder, so
+  the files of the test options and `crash.txt` go there too. The table of the archive was read before the program had started, from the wrong folder; now with the first block
+- [ ] One of about 140 short races on the Arch box, with 8 of them started at once, did not end within 20 seconds (`--game=PATH`, `/renderer none /fast 5 /steps 300`), and its
+  states were not all written. 129 more under the same conditions were all the same and ended. Cause not known; seen once, on 2026-12-27
 - [ ] Saves and settings in a folder of choice: an option or `RECOMPLAUNCHER_DATA`, and nothing outside it then. Without it all stays as it is
 - [ ] Packages, built by GitHub Actions for a tag such as `v1.0.0`: a zip for each Windows, an AppImage for each Linux that also runs unpacked, with system and processor in the
   name. Never with game data; the licences of the libraries go with them
