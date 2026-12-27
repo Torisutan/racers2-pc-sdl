@@ -318,8 +318,9 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] Saves and settings in a folder of choice: `--data PATH` or `RECOMPLAUNCHER_DATA`, the option first. Photos and the log of a crash (`logs/crash.log`) go there too, and on Linux
   a trace of all files shows nothing outside it but the shader cache of the graphics driver. `LR2.cfg` (the size of the screen) was read before the program had started: from the
   wrong folder, and with `--game` it left the list of the game's files empty. Now it comes after both folders are known
-- [ ] Packages for Linux: an AppImage for x86-64 and one for aarch64, which also run unpacked, with system and processor in the name (`tools/appimage.sh`), built by GitHub Actions
-  for each pull request and each tag such as `v1.0.0`. Never with game data; the licences of the libraries go with them
+- [x] Packages for Linux: an AppImage for x86-64 and one for aarch64, which also run unpacked, with system and processor in the name (`tools/appimage.sh`), built by GitHub Actions
+  for each pull request and each tag such as `v1.0.0`. Never with game data; the licences of the libraries go with them. 4 MB each; SDL is part of the program. Races with them are the
+  same as with our own builds on Arch and on the Raspberry Pi, as a file and unpacked, with OpenGL and Vulkan
 - [ ] Packages for Windows: a zip for x64 and one for x86, without a need for Microsoft's runtime library to be installed. The DirectX 8 SDK cannot be on GitHub's computers, so
   the x86 one draws with Vulkan or OpenGL unless it is built by hand
 - [ ] For a tag GitHub Actions puts all packages into a draft of a release
