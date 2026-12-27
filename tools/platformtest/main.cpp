@@ -71,6 +71,19 @@ static void TestFiles()
     CHECK(!PlatformDocumentsFolder(folder, 3));
     CHECK(PlatformCurrentFolder(folder, sizeof(folder)) && PlatformPathExists(folder));
     CHECK(!PlatformCurrentFolder(folder, 1) && !PlatformCurrentFolder(folder, 0));
+
+    // Another folder, by its name and by that of a file in it, with letters that are not in ASCII.
+    char inside[1024], back[1024];
+    const char name[] = "platformtest.tmp/Spi\xc3\xa4le \xe2\x82\xac";
+    CHECK(PlatformCreateFolder("platformtest.tmp") && PlatformCreateFolder(name));
+    CHECK(PlatformUseFolder(name) && PlatformCurrentFolder(inside, sizeof(inside)) && strstr(inside, "Spi\xc3\xa4le \xe2\x82\xac"));
+    file = PlatformOpenFile("inside.txt", FILE_MODE_WRITE);
+    CHECK(file && PlatformCloseFile(file));
+    CHECK(PlatformUseFolder("inside.txt") && PlatformCurrentFolder(back, sizeof(back)) && strcmp(back, inside) == 0);
+    CHECK(!PlatformUseFolder("missing") && !PlatformUseFolder("") && PlatformUseFolder(folder));
+    snprintf(back, sizeof(back), "%s/inside.txt", name);
+    CHECK(PlatformPathExists(back) && PlatformUseFolder(back) && PlatformCurrentFolder(back, sizeof(back)) && strcmp(back, inside) == 0);
+    CHECK(PlatformUseFolder(folder));
 }
 
 static void SetText(const char *text)

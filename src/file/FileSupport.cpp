@@ -46,6 +46,7 @@ public:
 
     cCompressedArchive();               // FUN_004a4820  [inferred]
     ~cCompressedArchive();              // FUN_004a48e0  [inferred]
+    void Load();                        // port
     void DecodeBlock(int index);        // FUN_004a4930  [inferred]  __thiscall
 };
 
@@ -185,8 +186,8 @@ extern "C" int FileExists_Internal(const char *name)
 }
 
 // cCompressedArchive::cCompressedArchive  (OG FUN_004a4820, 0xb3 bytes)
-// Init the cache to empty; if the file service is ready (state >= 2), load the whole COMPRESS.INF
-// chunk table into high memory and allocate the 0x20080-byte block buffer.
+// Init the cache to empty. The original loaded the table here too, before the program had started. The port does it with the first block, since the
+// folder of the game may only be chosen by then.
 cCompressedArchive::cCompressedArchive()
 {
     curBlock   = -1;
@@ -195,6 +196,14 @@ cCompressedArchive::cCompressedArchive()
     chunks     = 0;
     buffer     = 0;
 
+    // The destructor and open files need these two, which therefore have to be there first.
+    cMemorySystem::GetMemorySys();
+    cFileCat::GetFileCat();
+}
+
+// If the file service is ready (state >= 2), load the whole COMPRESS.INF chunk table into high memory and allocate the 0x20080-byte block buffer.
+void cCompressedArchive::Load()
+{
     if (cFile::UserFunc_GetFileSysMode() >= 2) {
         cFile f(gCompressInfName, kFileRead, 0);
         blockCount = (unsigned int)f.Size() / 20;
@@ -232,6 +241,8 @@ cCompressedArchive::~cCompressedArchive()
 // to the buffer tail and LZ-decode them front-ward. Caches the new block index + stream position.
 void cCompressedArchive::DecodeBlock(int index)
 {
+    if (buffer == 0)
+        Load();
     if (curBlock != index) {
         curBlock = index;
         if (curPos != chunks[index].offset) {

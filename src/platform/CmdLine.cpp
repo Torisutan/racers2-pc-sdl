@@ -9,8 +9,25 @@
 #include <stdlib.h>
 
 static const char *gCommandLine = "";      // in lower case
+static const char *sGameFolder;            // as it was written
 
-// Port. An argument with a space in it gets its quotes back.
+// If `argv[i]` is the option `name`, `value` is what it is given. Returns how many arguments that takes.
+static int TakePath(const char *name, int argc, char **argv, int i, const char *&value)
+{
+    const size_t length = strlen(name);
+    if (strncmp(argv[i], name, length) != 0)
+        return 0;
+    if (argv[i][length] == '=') {
+        value = argv[i] + length + 1;
+        return 1;
+    }
+    if (argv[i][length] != 0)
+        return 0;
+    value = i + 1 < argc ? argv[i + 1] : "";
+    return i + 1 < argc ? 2 : 1;
+}
+
+// Port. An argument with a space in it gets its quotes back. `argv` has to stay.
 void CmdLine_Set(int argc, char **argv)
 {
     size_t size = 1;
@@ -21,9 +38,15 @@ void CmdLine_Set(int argc, char **argv)
     if (out == 0)
         return;
     gCommandLine = out;
+    sGameFolder = 0;
     for (i = 1; i < argc; i++) {
+        const int taken = TakePath("--game", argc, argv, i, sGameFolder);
+        if (taken) {
+            i += taken - 1;
+            continue;
+        }
         bool quoted = argv[i][0] == 0 || strchr(argv[i], ' ') != 0;
-        if (i > 1)
+        if (out != gCommandLine)
             *out++ = ' ';
         if (quoted)
             *out++ = '"';
@@ -33,6 +56,11 @@ void CmdLine_Set(int argc, char **argv)
             *out++ = '"';
     }
     *out = 0;
+}
+
+const char *CmdLine_GetGameFolder()
+{
+    return sGameFolder;
 }
 
 // FUN_004b49e0 -- case-insensitive substring search: find `needle` in `haystack`, returning a pointer
