@@ -243,3 +243,25 @@ Average of the first 300 pictures, 6 cars, models only:
 | triangles | 21300 | 10600 | 22500 | 4300 |
 
 At 12.5 microseconds for each on the Raspberry Pi 4, joining all with the same settings would save 2.7 ms at most in demo 0, less the copying of their points.
+
+## Memory (2026-12-27)
+
+At most 73 to 78 MB asked for in a race with 6 cars without a picture (demo 0 to 4, 64-bit, `/renderer none`). 52.4 MB of that was the one block from which the original
+takes all its memory. Only the Windows program uses it; elsewhere each request goes to the system, and the block lay unused. On Linux that cost nothing, since a page
+counts only when something is written to it, but a Wii has no such thing. It is not asked for any more. What remains, demo 0:
+
+| | MB |
+|---|---|
+| sounds | 6.6 |
+| points and indices of models | 4.5 |
+| terrain | 3.9 |
+| shapes for collisions | 2.2 |
+| controllers | 1.1 |
+| list of the files in the archives | 0.8 |
+| animations | 0.6 |
+| everything else | 6.2 |
+| the whole | 25.8 |
+
+The program itself is 6 MB more, code and fixed data. What the system counts at most: 35 MB without a picture, 126 MB with OpenGL on a Raspberry Pi 4.
+
+Menu and demo race 20 times in turns: 57.46 MB after the first time, 57.49 MB after the last, still with the block. So nothing of note gets lost.

@@ -38,6 +38,16 @@ extern void *GetSystemMemory(unsigned size, unsigned align);   // 0x004e7b90 [de
 void     *gpHeapStart;             // 0x00578c64  (PS2 .sbss 0x003A279C)
 unsigned  gHeapSize;               // 0x00578c68  (PS2 .sbss 0x003A27A0)
 
+// Port: outside Windows each request gets a block of its own from the system. There a program that replaces operator new replaces it for
+// every library it loads, and the graphics driver, which works in several threads, would take its memory from the one block of the game.
+// The sanitizers (LR2_SANITIZE in CMakeLists.txt) need it too: inside the one block they could not see it if something writes past its end
+// or reads what was never set. The one block, 50 MB, is not asked for then.
+#if defined(LR2_SEPARATE_BLOCKS) || !defined(_WIN32)
+static const bool separateBlocks = true;
+#else
+static const bool separateBlocks = false;
+#endif
+
 // cMemorySystem::cMemorySystem  (OG FUN_004a3f80, 0x004a3f80, 177 bytes)
 // Allocate the engine heap (size from cApplication::memGetHeapSize, retrying smaller on
 // failure), initialize the single free block, wire the free-list globals, then reserve and
@@ -48,6 +58,12 @@ cMemorySystem::cMemorySystem()
     inFunction = 0;
     engineShutdown = 0;
     gpCurr = 0;
+    if (separateBlocks) {
+        heapStart = heapEnd = 0;
+        heapSize = freeSpace = blockCount = 0;
+        MemorySystemOK = 1;
+        return;
+    }
 
     unsigned size = cApplication::GetApp()->memGetHeapSize();   // slot 19 (+0x4c)
     heapStart = 0;
@@ -86,6 +102,8 @@ void cMemorySystem::ReadAllMemory()
 {
     char *start = (char *)heapStart;
     unsigned int size = heapSize;
+    if (size == 0)      // port: there is no such block
+        return;
     for (int pass = 0; pass < 2; pass++) {
         char *p = start + 1;
         for (unsigned int i = 1; i < size; i++) {
@@ -113,15 +131,7 @@ cMemorySystem *cMemorySystem::GetMemorySys()
     return pMemSys;
 }
 
-// Port: outside Windows each request gets a block of its own from the system. There a program that replaces operator new replaces it for
-// every library it loads, and the graphics driver, which works in several threads, would take its memory from the one block of the game.
-// The sanitizers (LR2_SANITIZE in CMakeLists.txt) need it too: inside the one block they could not see it if something writes past its end
-// or reads what was never set.
-#if defined(LR2_SEPARATE_BLOCKS) || !defined(_WIN32)
-static const bool separateBlocks = true;
-#else
-static const bool separateBlocks = false;
-
+#if !defined(LR2_SEPARATE_BLOCKS) && defined(_WIN32)
 // ::operator new  (OG FUN_004a4190, 0x004a4190, 23 bytes)
 void *operator new(size_t size)
 {
