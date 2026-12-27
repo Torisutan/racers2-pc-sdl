@@ -31,37 +31,59 @@
 #define LR2_VULKAN_DEVICE_FUNCTIONS(F) \
     F(AcquireNextImageKHR) \
     F(AllocateCommandBuffers) \
+    F(AllocateDescriptorSets) \
     F(AllocateMemory) \
     F(BeginCommandBuffer) \
     F(BindBufferMemory) \
     F(BindImageMemory) \
     F(CmdBeginRenderPass) \
+    F(CmdBindDescriptorSets) \
+    F(CmdBindPipeline) \
+    F(CmdBindVertexBuffers) \
     F(CmdBlitImage) \
     F(CmdClearAttachments) \
     F(CmdClearColorImage) \
     F(CmdCopyBuffer) \
     F(CmdCopyBufferToImage) \
     F(CmdCopyImageToBuffer) \
+    F(CmdDraw) \
     F(CmdEndRenderPass) \
     F(CmdPipelineBarrier) \
+    F(CmdPushConstants) \
+    F(CmdSetDepthBias) \
+    F(CmdSetScissor) \
+    F(CmdSetStencilReference) \
+    F(CmdSetViewport) \
     F(CreateBuffer) \
     F(CreateCommandPool) \
+    F(CreateDescriptorPool) \
+    F(CreateDescriptorSetLayout) \
     F(CreateFence) \
     F(CreateFramebuffer) \
+    F(CreateGraphicsPipelines) \
     F(CreateImage) \
     F(CreateImageView) \
+    F(CreatePipelineLayout) \
     F(CreateRenderPass) \
+    F(CreateSampler) \
     F(CreateSemaphore) \
+    F(CreateShaderModule) \
     F(CreateSwapchainKHR) \
     F(DestroyBuffer) \
     F(DestroyCommandPool) \
+    F(DestroyDescriptorPool) \
+    F(DestroyDescriptorSetLayout) \
     F(DestroyDevice) \
     F(DestroyFence) \
     F(DestroyFramebuffer) \
     F(DestroyImage) \
     F(DestroyImageView) \
+    F(DestroyPipeline) \
+    F(DestroyPipelineLayout) \
     F(DestroyRenderPass) \
+    F(DestroySampler) \
     F(DestroySemaphore) \
+    F(DestroyShaderModule) \
     F(DestroySwapchainKHR) \
     F(DeviceWaitIdle) \
     F(EndCommandBuffer) \
@@ -75,6 +97,7 @@
     F(QueueSubmit) \
     F(ResetCommandPool) \
     F(ResetFences) \
+    F(UpdateDescriptorSets) \
     F(WaitForFences)
 
 struct sVulkan {

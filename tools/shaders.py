@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Compiles the shaders in src/render/shaders for Vulkan and writes them to VulkanShaders.h beside them.
+
+Only needed after changing one of them. Wants glslangValidator and spirv-val (Vulkan SDK, or the packages glslang and spirv-tools). CMake checks
+whether the header belongs to the shaders, by the checksum in it.
+"""
+import array
+import hashlib
+import os
+import subprocess
+import sys
+import tempfile
+
+FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'render', 'shaders')
+# name in the program, file
+SHADERS = [
+    ('sFlatVertexCode', 'flat.vert'),
+    ('sFlatFragmentCode', 'flat.frag'),
+]
+
+
+def checksum():
+    """Of all shaders in the order of their names, with the line ends of Unix. CMakeLists.txt does the same."""
+    text = ''
+    for name in sorted(os.listdir(FOLDER)):
+        if name.endswith(('.vert', '.frag')):
+            with open(os.path.join(FOLDER, name), encoding='ascii') as file:
+                text += file.read()
+    return hashlib.sha256(text.encode('ascii')).hexdigest()
+
+
+def compile_shader(file, folder):
+    out = os.path.join(folder, 'shader.spv')
+    source = os.path.join(FOLDER, file)
+    subprocess.run(['glslangValidator', '--target-env', 'vulkan1.1', '-g0', '-o', out, source], check=True, stdout=sys.stderr)
+    subprocess.run(['spirv-val', '--target-env', 'vulkan1.1', out], check=True)
+    words = array.array('I')
+    with open(out, 'rb') as compiled:
+        words.frombytes(compiled.read())
+    if words[0] != 0x07230203:
+        words.byteswap()
+    return words
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        lines = ['// Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.',
+                 '// checksum: ' + checksum(), '#include <stdint.h>']
+        for name, file in SHADERS:
+            words = compile_shader(file, folder)
+            lines += ['', '// ' + file, 'static const uint32_t %s[] = {' % name]
+            for i in range(0, len(words), 10):
+                lines.append('    ' + ' '.join('0x%08x,' % word for word in words[i:i + 10]))
+            lines.append('};')
+    with open(os.path.join(FOLDER, 'VulkanShaders.h'), 'w', encoding='ascii', newline='\n') as file:
+        file.write('\n'.join(lines) + '\n')
+
+
+main()

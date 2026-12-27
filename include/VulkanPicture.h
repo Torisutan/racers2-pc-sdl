@@ -13,6 +13,7 @@ struct cVulkanPicture {
     // What: 1 colour, 2 depth, 4 stencil. If nothing is drawn in `commands` yet, it costs nothing.
     void Clear(VkCommandBuffer commands, unsigned int what, const float (&colour)[4]);
     void Begin(VkCommandBuffer commands);   // before each drawing
+    VkRenderPass GetPass() const { return m_passes[0]; }        // for pipelines
     void End(VkCommandBuffer commands);     // before anything else than drawing. The colour can be copied then (TRANSFER_SRC_OPTIMAL)
 
     VkImage m_colour;
