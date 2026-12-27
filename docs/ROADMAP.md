@@ -387,7 +387,17 @@ Decided beforehand:
     OpenGL have as well where the side of a car and the edge of its shadow have the same depth. The overdraw map is the same too
 - [x] Movies: a texture that is sent anew for each picture. On Arch Linux the pictures are the same as with OpenGL, bit for bit;
   on the Raspberry Pi 4 they differ by 1 of 255 at most
-- [ ] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4
+- [x] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4
+  - Ten races each (five levels, two driven, battle, split screen, 16 cars), 640 x 480. Pixels that differ by more than 2 of 255, out of 307 200:
+
+    | | Pictures | On average | At most |
+    |---|---|---|---|
+    | Arch Linux, Radeon | 130, and 81 of menus and a bonus round | 23 | 200 |
+    | Windows, Intel UHD | 70 | 13 | 137 |
+    | Windows, GeForce MX130 (three races) | 21 | 37 | 227 |
+    | Raspberry Pi 4 | 70 | 28 | 243 |
+  - The state of the race is the same with both everywhere. A bonus round on the Raspberry Pi 4: 73 to 353 pixels once the camera stands still; before that the two runs are not at the
+    same moment, as the clock of the test goes on with each question for the time
 - [ ] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
 - [ ] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
 
