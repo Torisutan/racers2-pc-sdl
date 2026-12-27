@@ -192,7 +192,8 @@ Tested on Linux without a screen (Xvfb and the software renderer of Mesa), and a
   once: 44 pictures a second instead of 34 at 1920x1080, 63 instead of 60 at 1280x720, where the processor is the limit now ([SPEED.md](SPEED.md))
 - [x] Bonus round: wrong characters in "TIME LEFT", only in 64-bit programs. The display read the time at a fixed place of 32-bit programs (`cHUD::UpdateBonusTimer`).
   The time itself was right. Two more such places were right by chance and use the real types now; a search through all sources found no others
-- [ ] Raspberry Pi 4: the processor's part of a picture, mostly the driver's work for about 500 draw calls. Could models that are the same be drawn together?
+- [x] Raspberry Pi 4: the processor's part of a picture, mostly the driver's work for about 500 draw calls. Joining models with the same settings would save at most
+  215 of them, 2.7 of 14 ms, but each drawing would have to be held back. Left as it is: with Vulkan (step 12) a draw call should cost much less. Measure again then ([SPEED.md](SPEED.md))
 
 ## Better picture (step 9)
 
@@ -298,8 +299,10 @@ The state of every race stays the same bit for bit. Nothing is changed before it
   there is room for; to send only what is used was tried and gains nothing measurable, neither on a PC nor on a Raspberry Pi 4. All of it takes 0.7 of 23 ms there
 - [ ] Game logic: small on all computers of today, but the Wii and the PSP are far slower than a Raspberry Pi 4
 - [ ] Loading a race
-- [ ] Memory: how much the game needs at most, and what for. The Wii has 88 MB in all, the first PSP 32 MB.
-  1.2 MB of the menus is not given back when one quits (`LoadLanguageStrings`, `cScrollingMenu::BeginBuild`, `cBodypartManager`): does it grow with each visit?
+- [x] Memory: how much the game needs at most, and what for ([SPEED.md](SPEED.md)). Without a picture 26 MB in a race with 6 cars, a quarter of it sounds. The Wii has 88 MB
+  in all, the first PSP 32 MB. The original's block of 50 MB, which only the Windows program uses, is not asked for elsewhere any more.
+  The 1.2 MB of menus is only what is loaded when one quits from there: after 20 times menu and race the game holds no more than after a few
+- [ ] Memory with OpenGL: 126 MB on a Raspberry Pi 4 and 35 MB without a picture. How much of the rest is textures, how much the driver? Too much for a Wii
 
 ## The first release (step 12a)
 
