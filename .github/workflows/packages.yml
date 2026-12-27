@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   launcher:
-    name: recomplauncher.json
+    name: recomplauncher.json and .recomp.json
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -27,7 +27,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q jsonschema
           curl -sSfL --retry 3 -o "$RUNNER_TEMP/schema.json" https://recomplauncher.com/schema/recomplauncher.json
-          "$RUNNER_TEMP/venv/bin/python" tools/launchertest.py "$RUNNER_TEMP/schema.json"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/recomp.json" https://recomp.fyi/schema/v1.json
+          "$RUNNER_TEMP/venv/bin/python" tools/launchertest.py "$RUNNER_TEMP/schema.json" "$RUNNER_TEMP/recomp.json"
 
   linux:
     name: Linux ${{ matrix.name }}
