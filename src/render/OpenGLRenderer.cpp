@@ -84,6 +84,7 @@ void main()
 
 // SECOND: with a second texture. HOLES: what is more transparent than leastAlpha is left out. Each model gets the simplest shader that will do:
 // a graphics chip that draws in tiles looks up both textures for each pixel otherwise, and cannot leave out what will be hidden.
+// LAYERS: 0 for models; 1 to 4 for the terrain, whose textures are added up at once: drawing it again for each layer costs such a chip far more.
 // Models, with the light of Direct3D: worked out for each vertex, in the space of the camera. The normals are not made one long again.
 static const char sModelVertexShader[] = R"(
 invariant gl_Position;
@@ -102,9 +103,12 @@ uniform int  secondFrom;        // the second texture shows: 0 nothing (there is
 uniform mat4 secondTransform;
 out highp vec3 secondPlace;
 #endif
-uniform vec4 layer;             // for the terrain, which of the four numbers in vertexColour its light is multiplied with; else 0
+#if LAYERS
+out vec3 layerShade[LAYERS];    // the light times one of the four numbers in vertexColour
+#else
 out vec4 shade;
 out vec3 gloss;
+#endif
 out highp vec2 place;
 void main()
 {
@@ -121,10 +125,13 @@ void main()
         secondPlace = (secondTransform * vec4(direction, 1.0)).xyz;
     }
 #endif
+    vec3 shine = vec3(0.0);
+#if !LAYERS
     gloss = vec3(0.0);
     shade = vertexColour.bgra;
     if (numLights < 0)
         return;
+#endif
     vec3 seen = (toCamera * vec4(position, 1.0)).xyz;
     vec3 facing = turnNormal * normal;
     vec4 surface = mix(material[2], vertexColour.bgra, material[1].w);
@@ -153,20 +160,42 @@ void main()
         float towards = dot(facing, toLight);
         if (towards > 0.0) {
             colour += surface.rgb * diffuse.rgb * (towards * strength);
-            float shine = dot(facing, normalize(toLight - normalize(seen)));
-            if (material[3].w != 0.0 && shine > 0.0)
-                gloss += material[3].rgb * specular.rgb * (pow(shine, material[3].w) * strength);
+            float mirrored = dot(facing, normalize(toLight - normalize(seen)));
+            if (material[3].w != 0.0 && mirrored > 0.0)
+                shine += material[3].rgb * specular.rgb * (pow(mirrored, material[3].w) * strength);
         }
     }
-    if (layer != vec4(0.0))
-        colour *= dot(layer, vertexColour);
+#if LAYERS
+    for (int i = 0; i < LAYERS; i++)
+        layerShade[i] = clamp(colour * vertexColour[i], 0.0, 1.0);
+#else
     shade = clamp(vec4(colour, surface.a), 0.0, 1.0);
-    gloss = clamp(gloss, 0.0, 1.0);
+    gloss = clamp(shine, 0.0, 1.0);
+#endif
 }
 )";
 static const char sModelFragmentShader[] = R"(
 precision mediump float;
 uniform sampler2D picture;
+#if LAYERS
+uniform sampler2D picture1, picture2, picture3;
+in vec3 layerShade[LAYERS];
+in highp vec2 place;
+out vec4 colour;
+void main()
+{
+    colour = vec4(texture(picture, place).rgb * layerShade[0], 1.0);
+#if LAYERS > 1
+    colour.rgb += texture(picture1, place).rgb * layerShade[1];
+#endif
+#if LAYERS > 2
+    colour.rgb += texture(picture2, place).rgb * layerShade[2];
+#endif
+#if LAYERS > 3
+    colour.rgb += texture(picture3, place).rgb * layerShade[3];
+#endif
+}
+#else
 #if SECOND
 uniform sampler2D second;
 uniform samplerCube secondCube;
@@ -209,6 +238,7 @@ void main()
 #endif
     colour.rgb += gloss;
 }
+#endif
 )";
 
 struct sVector4 {
@@ -281,17 +311,16 @@ struct cOpenGLTexture : cTexture {
     void UploadBitmap(cBitmap &bitmap) override { Fill(bitmap, 0, 1); }
 };
 
-// One of the four shaders for models with what it has been sent.
+// One of the shaders for models and terrain with what it has been sent.
 struct sModelShader {
     GLuint program;
     cOpenGLUniform<16> transform, toCamera, secondTransform, material;
     cOpenGLUniform<9>  turnNormal;
-    cOpenGLUniform<4>  layer;
     cOpenGLUniform<1>  numLights, leastAlpha, secondFrom, isCube, combine, materialAlpha;
     GLint    lights;
     unsigned lightsNumber;      // of the lights it has, see m_lightsNumber
 };
-enum { MODEL_SECOND = 1, MODEL_HOLES = 2, NUM_MODEL_SHADERS = 4 };
+enum { MODEL_SECOND = 1, MODEL_HOLES = 2, MODEL_TERRAIN = 4, NUM_MODEL_SHADERS = 8 };     // MODEL_TERRAIN with one layer, then with two ...
 
 // What each of them needs for the model that is drawn next.
 struct sModelValues {
@@ -1199,26 +1228,32 @@ void cOpenGLRenderer::RenderPolygon(cPolygon &polygon)
 
 // ---- models
 
+static const unsigned int sLayerUnits[4] = { 0, 1, 3, 4 };       // of the textures of the terrain; 2 is for cubes, see BindTexture
+
 int cOpenGLRenderer::PrepareModels()
 {
     static_assert(sizeof(sModelMaterial) == 4 * 4 * sizeof(float) && sizeof(sShaderLight) == 6 * 4 * sizeof(float), "as in the shader");
-    static const char *const settings[NUM_MODEL_SHADERS] = { "#define SECOND 0\n#define HOLES 0\n", "#define SECOND 1\n#define HOLES 0\n",
-                                                             "#define SECOND 0\n#define HOLES 1\n", "#define SECOND 1\n#define HOLES 1\n" };
     for (int kind = 0; kind < NUM_MODEL_SHADERS; kind++) {
+        const int layers = kind < MODEL_TERRAIN ? 0 : kind - MODEL_TERRAIN + 1;
+        char settings[64];
+        snprintf(settings, sizeof(settings), "#define SECOND %d\n#define HOLES %d\n#define LAYERS %d\n", !layers && (kind & MODEL_SECOND) ? 1 : 0,
+                 !layers && (kind & MODEL_HOLES) ? 1 : 0, layers);
         sModelShader &shader = m_modelShaders[kind];
-        const GLuint program = shader.program = BuildOpenGLProgram("model", sModelVertexShader, sModelFragmentShader, settings[kind]);
+        const GLuint program = shader.program = BuildOpenGLProgram(layers ? "terrain" : "model", sModelVertexShader, sModelFragmentShader, settings);
         if (program == 0)
             return 0;
         glState.UseProgram(program);
         gl.Uniform1i(gl.GetUniformLocation(program, "picture"), 0);
         gl.Uniform1i(gl.GetUniformLocation(program, "second"), 1);          // what a shader does not have is left out
         gl.Uniform1i(gl.GetUniformLocation(program, "secondCube"), 2);
+        gl.Uniform1i(gl.GetUniformLocation(program, "picture1"), (GLint)sLayerUnits[1]);
+        gl.Uniform1i(gl.GetUniformLocation(program, "picture2"), (GLint)sLayerUnits[2]);
+        gl.Uniform1i(gl.GetUniformLocation(program, "picture3"), (GLint)sLayerUnits[3]);
         shader.secondFrom.Find(program, "secondFrom");
         shader.secondTransform.Find(program, "secondTransform");
         shader.isCube.Find(program, "isCube");
         shader.combine.Find(program, "combine");
         shader.materialAlpha.Find(program, "materialAlpha");
-        shader.layer.Find(program, "layer");
         shader.transform.Find(program, "transform");
         shader.toCamera.Find(program, "toCamera");
         shader.turnNormal.Find(program, "turnNormal");
@@ -1779,14 +1814,10 @@ void cOpenGLRenderer::RenderTerrain(cTerrain2 *terrain)
     SendLights();
     SendMatrices();
     m_model.numLights = m_numShining;
-    sModelShader &shader = UseModelShader(0);
-    shader.combine.Set(COMBINE_PLAIN);
     glState.BindVertexArray(m_terrainVertices);
     if (m_terrainRevision != cTerrain2::s_revision)
         SendTerrainPoints(*terrain);
     DrawTerrain(*terrain);
-    static const float noLayer[4] = {};
-    shader.layer.SetVectors(noLayer, 1);
     SetTransparency(0);
 }
 
@@ -1806,21 +1837,16 @@ void cOpenGLRenderer::SendTerrainPoints(const cTerrain2 &terrain)
 
 void cOpenGLRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
 {
+    glState.Disable(GL_BLEND);
     gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, picture.numIndices * (int)sizeof(unsigned int), picture.indices, GL_STREAM_DRAW);
     for (int i = 0; i < picture.numStrips; i++) {
         const sTerrainStrip &strip = picture.strips[i];
-        if (strip.numIndices == 0)
+        if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
-        glState.Disable(GL_BLEND);
-        for (int layer = 0; layer < strip.numLayers; layer++) {
-            if (layer == 1)
-                glState.Enable(GL_BLEND);
-            float which[4] = {};
-            which[layer] = 1.0f;
-            m_modelShaders[0].layer.SetVectors(which, 1);       // RenderTerrain uses this one
-            BindTexture(0, strip.textures[layer], 3);
-            gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_INT, (const void *)((size_t)strip.first * sizeof(unsigned int)));
-        }
+        UseModelShader(MODEL_TERRAIN + strip.numLayers - 1);
+        for (int layer = 0; layer < strip.numLayers; layer++)
+            BindTexture(sLayerUnits[layer], strip.textures[layer], 3);
+        gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_INT, (const void *)((size_t)strip.first * sizeof(unsigned int)));
     }
 }
 

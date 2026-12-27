@@ -10,7 +10,7 @@
 
 class cOpenGLState {
 public:
-    enum { UNITS = 3 };
+    enum { UNITS = 5 };
 
     cOpenGLState() { Forget(); }
     void Forget();
