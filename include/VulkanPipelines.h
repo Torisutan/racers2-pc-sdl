@@ -7,17 +7,17 @@
 #include "VulkanDevice.h"
 #include <vector>
 
-enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL };
+enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL, VULKAN_TERRAIN };
 
 // What a pipeline is made for. Only of type int, so that two can be compared as memory.
 struct sVulkanLook {
     int shader;             // eVulkanShader
     int holes;              // what is more transparent than the least alpha is left out
     int shape;              // VkPrimitiveTopology
-    // For models:
+    // For models and terrain:
     int second;             // the second texture: 0 none, 1 flat, 2 a cube
     int secondFrom;         // see sModelDraw
-    int combine;
+    int combine;            // eTextureCombine; for terrain the number of its textures
     int lit;                // else the vertices have their final colour
     int size;               // of a vertex
     int position, normal, colour, place;    // where they are in it, -1 = nowhere
@@ -52,7 +52,9 @@ struct cVulkanPipelines {
         float transform[4][4];
         float leastAlpha;
     };
-    // The same for all shaders, so that nothing has to be set again after another pipeline. Sets: 0 texture, 1 second texture, 2 values and lights
+    // The same for all shaders, so that nothing has to be set again after another pipeline. Sets: 0 texture, 1 second texture,
+    // 2 values and lights, 3 and 4 more textures of the terrain
+    enum { NUM_SETS = 5, VALUES_SET = 2 };
     VkPipelineLayout      m_layout;
     VkDescriptorSetLayout m_textureSet;     // one texture with its sampler
     VkDescriptorSetLayout m_valuesSet;      // sModelBlock and the lights, each with an offset
@@ -68,6 +70,7 @@ private:
     cVulkanDevice         &m_device;
     VkRenderPass           m_pass;
     VkShaderModule         m_flatVertex, m_flatFragment, m_modelVertex[2], m_modelFragment[3];     // by sVulkanLook::second
+    VkShaderModule         m_terrainVertex, m_terrainFragment;
     std::vector<sPipeline> m_pipelines;
 };
 

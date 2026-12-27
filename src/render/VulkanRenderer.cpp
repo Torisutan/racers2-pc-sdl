@@ -1,5 +1,5 @@
-// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. So far it draws models, texts, overlays, particles
-// and polygons; the steps to the whole picture are in docs/ROADMAP.md.
+// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. Shadows and movies are still missing;
+// the steps to the whole picture are in docs/ROADMAP.md.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
 #include "PlatformWindow.h"
@@ -7,11 +7,13 @@
 #include "RenderGroup.h"
 #include "ShaderRenderer.h"
 #include "StateHash.h"
+#include "Terrain2.h"
 #include "Times.h"
 #include "VulkanMemory.h"
 #include "VulkanPicture.h"
 #include "VulkanPipelines.h"
 #include "VulkanScreen.h"
+#include <stddef.h>
 #include <string.h>
 #include <vector>
 
@@ -66,6 +68,7 @@ protected:
     void SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels) override;
     void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;
     void SendTerrainPoints(const sTerrainPoint *points, int count) override;
+    void DrawTerrainPicture(const sTerrainPicture &picture) override;
 
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
@@ -95,7 +98,7 @@ private:
     // What the commands for this picture have set so far.
     struct sSent {
         VkPipeline      pipeline;
-        VkDescriptorSet sets[3];
+        VkDescriptorSet sets[cVulkanPipelines::NUM_SETS];
         uint32_t        offsets[2];     // of the values and lights
         VkViewport      viewport;
         int             depthBias, stencilValue;
@@ -708,9 +711,9 @@ int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw)
     }
     const VkDescriptorSet set = m_blockSets[number].set;
     const uint32_t offsets[2] = { (uint32_t)m_blockPlace.offset, m_lightsPlace.buffer == m_blockPlace.buffer ? (uint32_t)m_lightsPlace.offset : 0 };
-    if (set != m_sent.sets[2] || memcmp(offsets, m_sent.offsets, sizeof(offsets)) != 0) {
-        vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelines.m_layout, 2, 1, &set, 2, offsets);
-        m_sent.sets[2] = set;
+    if (set != m_sent.sets[cVulkanPipelines::VALUES_SET] || memcmp(offsets, m_sent.offsets, sizeof(offsets)) != 0) {
+        vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelines.m_layout, cVulkanPipelines::VALUES_SET, 1, &set, 2, offsets);
+        m_sent.sets[cVulkanPipelines::VALUES_SET] = set;
         memcpy(m_sent.offsets, offsets, sizeof(offsets));
     }
     return 1;
@@ -805,6 +808,54 @@ sMatrix4 cVulkanRenderer::ToCard(const sMatrix4 &toClipSpace) const
     for (float (&row)[4] : matrix.m)
         row[1] = -row[1];
     return matrix;
+}
+
+void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
+{
+    const size_t size = (size_t)picture.numIndices * sizeof(unsigned int);
+    if (m_terrainPoints.block < 0 || size == 0)
+        return;
+    sVulkanLook look = {};
+    look.shader = VULKAN_TERRAIN;
+    look.shape = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    look.size = (int)sizeof(sTerrainPoint);
+    look.position = (int)offsetof(sTerrainPoint, position);
+    look.normal = (int)offsetof(sTerrainPoint, normal);
+    look.colour = (int)offsetof(sTerrainPoint, weights);
+    look.place = (int)offsetof(sTerrainPoint, uv);
+    const sModelDraw draw = {};
+    cVulkanStream::sPlace order = {};
+    for (int i = 0; i < picture.numStrips; i++) {
+        const sTerrainStrip &strip = picture.strips[i];
+        if (strip.numIndices == 0 || strip.numLayers == 0)
+            continue;
+        look.combine = strip.numLayers;
+        const VkCommandBuffer commands = PrepareDrawing(look);
+        if (commands == VK_NULL_HANDLE)
+            return;
+        if (order.buffer == VK_NULL_HANDLE) {               // the first one
+            void *const room = m_stream.Take(size, 4, order);
+            if (room == 0 || !BindBlock(commands, draw))
+                return;
+            memcpy(room, picture.indices, size);
+            const VkBuffer buffers[2] = { m_pointMemory.GetBuffer(m_terrainPoints), m_pointMemory.GetBuffer(m_missing) };
+            const VkDeviceSize offsets[2] = { m_terrainPoints.offset, m_missing.offset };
+            vk.CmdBindVertexBuffers(commands, 0, 2, buffers, offsets);
+            vk.CmdBindIndexBuffer(commands, order.buffer, order.offset, VK_INDEX_TYPE_UINT32);
+            PushValues(commands, m_model.transform);
+        }
+        for (int layer = 0; layer < strip.numLayers; layer++) {
+            const unsigned int unit = s_layerUnits[layer];
+            BindTexture(unit, strip.textures[layer], 3);
+            if (m_shown[unit] == VK_NULL_HANDLE)
+                return;
+            BindSet(commands, unit, m_shown[unit]);         // the units are numbered like the sets
+        }
+        for (int layer = strip.numLayers; layer < 4; layer++)       // there must be something, though it is not looked at
+            if (m_sent.sets[s_layerUnits[layer]] == VK_NULL_HANDLE)
+                BindSet(commands, s_layerUnits[layer], m_shown[s_layerUnits[0]]);
+        vk.CmdDrawIndexed(commands, (uint32_t)strip.numIndices, 1, (uint32_t)strip.first, 0, 0);
+    }
 }
 
 cRenderer *GetVulkanRenderer()

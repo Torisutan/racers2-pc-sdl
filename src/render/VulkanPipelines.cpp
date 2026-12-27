@@ -9,7 +9,8 @@ static_assert(sizeof(sModelBlock) == 256 && sizeof(sShaderLight) == 96, "as in t
 
 cVulkanPipelines::cVulkanPipelines(cVulkanDevice &device)
     : m_layout(VK_NULL_HANDLE), m_textureSet(VK_NULL_HANDLE), m_valuesSet(VK_NULL_HANDLE), m_device(device), m_pass(VK_NULL_HANDLE),
-      m_flatVertex(VK_NULL_HANDLE), m_flatFragment(VK_NULL_HANDLE), m_modelVertex(), m_modelFragment()
+      m_flatVertex(VK_NULL_HANDLE), m_flatFragment(VK_NULL_HANDLE), m_modelVertex(), m_modelFragment(),
+      m_terrainVertex(VK_NULL_HANDLE), m_terrainFragment(VK_NULL_HANDLE)
 {
 }
 
@@ -24,6 +25,8 @@ int cVulkanPipelines::Start(VkRenderPass pass)
     m_modelFragment[0] = MakeShader(sModelFragmentCode0, sizeof(sModelFragmentCode0));
     m_modelFragment[1] = MakeShader(sModelFragmentCode1, sizeof(sModelFragmentCode1));
     m_modelFragment[2] = MakeShader(sModelFragmentCode2, sizeof(sModelFragmentCode2));
+    m_terrainVertex = MakeShader(sTerrainVertexCode, sizeof(sTerrainVertexCode));
+    m_terrainFragment = MakeShader(sTerrainFragmentCode, sizeof(sTerrainFragmentCode));
 
     const VkDescriptorSetLayoutBinding texture = { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, 0 };
     const VkDescriptorSetLayoutBinding values[2] = {
@@ -41,12 +44,12 @@ int cVulkanPipelines::Start(VkRenderPass pass)
     if (!m_device.Check(vk.CreateDescriptorSetLayout(device, &set, 0, &m_valuesSet), "vkCreateDescriptorSetLayout"))
         return 0;
 
-    const VkDescriptorSetLayout sets[3] = { m_textureSet, m_textureSet, m_valuesSet };
+    const VkDescriptorSetLayout sets[NUM_SETS] = { m_textureSet, m_textureSet, m_valuesSet, m_textureSet, m_textureSet };
     const VkPushConstantRange pushed[2] = { { VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(sPushed::transform) },
                                             { VK_SHADER_STAGE_FRAGMENT_BIT, offsetof(sPushed, leastAlpha), sizeof(sPushed::leastAlpha) } };
     VkPipelineLayoutCreateInfo layout = {};
     layout.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    layout.setLayoutCount = 3;
+    layout.setLayoutCount = NUM_SETS;
     layout.pSetLayouts = sets;
     layout.pushConstantRangeCount = 2;
     layout.pPushConstantRanges = pushed;
@@ -67,7 +70,7 @@ void cVulkanPipelines::Stop()
     m_layout = VK_NULL_HANDLE;
     m_textureSet = m_valuesSet = VK_NULL_HANDLE;
     for (VkShaderModule *const shader : { &m_flatVertex, &m_flatFragment, &m_modelVertex[0], &m_modelVertex[1], &m_modelFragment[0], &m_modelFragment[1],
-                                          &m_modelFragment[2] }) {
+                                          &m_modelFragment[2], &m_terrainVertex, &m_terrainFragment }) {
         vk.DestroyShaderModule(device, *shader, 0);
         *shader = VK_NULL_HANDLE;
     }
@@ -111,7 +114,7 @@ VkPipeline cVulkanPipelines::Get(const sVulkanLook &wanted)
 VkPipeline cVulkanPipelines::Make(const sVulkanLook &look)
 {
     const sDrawState &state = look.state;
-    const bool model = look.shader == VULKAN_MODEL;
+    const bool model = look.shader != VULKAN_FLAT, terrain = look.shader == VULKAN_TERRAIN;
     const uint32_t vertexValues[2] = { (uint32_t)look.lit, (uint32_t)look.secondFrom }, pixelValues[2] = { (uint32_t)look.holes, (uint32_t)look.combine };
     const VkSpecializationMapEntry constants[2] = { { 0, 0, sizeof(uint32_t) }, { 1, sizeof(uint32_t), sizeof(uint32_t) } };
     const VkSpecializationInfo vertexConstants = { 2, constants, sizeof(vertexValues), vertexValues };
@@ -122,10 +125,10 @@ VkPipeline cVulkanPipelines::Make(const sVulkanLook &look)
         stage.pName = "main";
     }
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
-    stages[0].module = model ? m_modelVertex[look.second != 0] : m_flatVertex;
+    stages[0].module = terrain ? m_terrainVertex : model ? m_modelVertex[look.second != 0] : m_flatVertex;
     stages[0].pSpecializationInfo = &vertexConstants;
     stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    stages[1].module = model ? m_modelFragment[look.second] : m_flatFragment;
+    stages[1].module = terrain ? m_terrainFragment : model ? m_modelFragment[look.second] : m_flatFragment;
     stages[1].pSpecializationInfo = &pixelConstants;
 
     // The second buffer has what stands for the parts that vertices do not have, the same for all of them (sVulkanMissing).

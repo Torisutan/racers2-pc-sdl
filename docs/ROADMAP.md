@@ -370,7 +370,11 @@ Decided beforehand:
   - Vertices and indices that never change are sent while loading, the others anew for each picture
   - Compared with OpenGL on Arch Linux: 36 pictures of the menus with the builder have at most a few pixels that differ visibly, where a rounding decides. In a bonus round
     everything but the terrain looks the same. No message of the layer (Radeon, Mesa's Vulkan on the processor, Raspberry Pi 4). 13 races after each other: 86 MB and no more
-- [ ] Terrain
+- [x] Terrain
+  - Its up to four textures are added up in one go, as with OpenGL. With the light that makes five sets of descriptors. Vulkan promises only four, but the graphics cards
+    here have more; one with fewer is not chosen
+  - Compared with OpenGL on Arch Linux: 130 pictures of 10 races, a battle and split screen among them. In a picture with 307 200 pixels 30 differ by more than 2 of 255 on
+    average, 200 at most, scattered along edges. No message of the layer (Radeon; Raspberry Pi 4 with one race)
 - [ ] Pipelines made while loading and kept in a file: now each is made when it is first needed, which can hold up a picture
 - [ ] Shadows with the stencil buffer
 - [ ] Movies

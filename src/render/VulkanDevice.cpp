@@ -192,6 +192,7 @@ int cVulkanDevice::ChooseCard()
         unsigned int family = 0;
         const int rating = RateCard(properties.deviceType);
         if (rating <= best || (wanted != 0 && wanted != (int)i + 1) || properties.apiVersion < VK_API_VERSION_1_1 ||
+            properties.limits.maxBoundDescriptorSets < 5 ||      // see cVulkanPipelines; the least is 4, but all for PCs have more
             !HasExtension(GetExtensions(cards[i]), VK_KHR_SWAPCHAIN_EXTENSION_NAME) || !FindFamily(cards[i], family))
             continue;
         best = rating;
