@@ -1,4 +1,4 @@
-// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. Shadows and movies are still missing;
+// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. Movies are still missing;
 // the steps to the whole picture are in docs/ROADMAP.md.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
@@ -69,6 +69,7 @@ protected:
     void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;
     void SendTerrainPoints(const sTerrainPoint *points, int count) override;
     void DrawTerrainPicture(const sTerrainPicture &picture) override;
+    void RenderShadowVolume(int numVertices) override;
 
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
@@ -128,6 +129,7 @@ private:
     std::vector<sBlockSet> m_blockSets;         // for each buffer of m_stream
     std::vector<unsigned short> m_fan;
     sVulkanPart    m_terrainPoints;
+    sVulkanPart    m_volumeIndices;             // for the rectangles of a shadow's volume
 };
 
 int cVulkanRenderer::OpenOutput()
@@ -148,11 +150,17 @@ int cVulkanRenderer::OpenOutput()
         return 0;
     }
     static const sVulkanMissing missing = { { 0.0f, 0.0f, 0.0f }, { 255, 255, 255, 255 } };
-    if (!m_pointMemory.TakeForBuffer(sizeof(missing), m_missing)) {
+    if (!m_pointMemory.TakeForBuffer(sizeof(missing), m_missing) ||
+        !m_pointMemory.TakeForBuffer(MAX_SHADOW_VERTICES / 4 * 6 * sizeof(unsigned short), m_volumeIndices)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
     m_sender.SendBuffer(m_pointMemory.GetBuffer(m_missing), m_missing.offset, &missing, sizeof(missing));
+    static const unsigned short corners[6] = { 0, 1, 2, 1, 3, 2 };
+    static unsigned short indices[MAX_SHADOW_VERTICES / 4 * 6];
+    for (int i = 0; i < MAX_SHADOW_VERTICES / 4 * 6; i++)
+        indices[i] = (unsigned short)(i / 6 * 4 + corners[i % 6]);
+    m_sender.SendBuffer(m_pointMemory.GetBuffer(m_volumeIndices), m_volumeIndices.offset, indices, sizeof(indices));
     for (unsigned int unit = 0; unit < NUM_UNITS; unit++)
         UseTexture(unit, 0, 0, 0);
     ResetStates();
@@ -195,6 +203,7 @@ void cVulkanRenderer::Shutdown()
     }
     m_pointMemory.Free(m_terrainPoints);
     m_pointMemory.Free(m_missing);
+    m_pointMemory.Free(m_volumeIndices);
     m_blockSets.clear();
     m_blockPlace = m_lightsPlace = cVulkanStream::sPlace();
     m_imageMemory.Stop();
@@ -856,6 +865,31 @@ void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
                 BindSet(commands, s_layerUnits[layer], m_shown[s_layerUnits[0]]);
         vk.CmdDrawIndexed(commands, (uint32_t)strip.numIndices, 1, (uint32_t)strip.first, 0, 0);
     }
+}
+
+// The volume that lies in the shadow of an object, as rectangles in the shadow buffer. Nothing of it is seen, see RENDER_PIPELINE_3.
+void cVulkanRenderer::RenderShadowVolume(int numVertices)
+{
+    cVertexBuffer &vertices = *GetShadowBuffer();
+    const size_t size = (size_t)numVertices * (size_t)vertices.GetVertexSize();
+    if (numVertices < 4)
+        return;
+    CalculateMatrices();
+    sVulkanLook look = {};
+    look.shader = VULKAN_VOLUME;
+    look.shape = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    look.size = vertices.GetVertexSize();
+    look.position = vertices.GetVectorOffset();
+    const VkCommandBuffer commands = PrepareDrawing(look);
+    cVulkanStream::sPlace place;
+    void *const room = commands != VK_NULL_HANDLE ? m_stream.Take(size, 4, place) : 0;
+    if (room == 0)
+        return;
+    memcpy(room, vertices.GetVertexOffset(0), size);
+    vk.CmdBindVertexBuffers(commands, 0, 1, &place.buffer, &place.offset);
+    vk.CmdBindIndexBuffer(commands, m_pointMemory.GetBuffer(m_volumeIndices), m_volumeIndices.offset, VK_INDEX_TYPE_UINT16);
+    PushValues(commands, ToCard(m_worldViewProjection));
+    vk.CmdDrawIndexed(commands, (uint32_t)(numVertices / 4 * 6), 1, 0, 0, 0);
 }
 
 cRenderer *GetVulkanRenderer()

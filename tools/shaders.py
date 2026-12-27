@@ -23,6 +23,7 @@ SHADERS = [
     ('sModelFragmentCode2', 'model.frag', ['-DSECOND=2']),
     ('sTerrainVertexCode', 'model.vert', ['-DSECOND=0', '-DTERRAIN=1']),
     ('sTerrainFragmentCode', 'terrain.frag', []),
+    ('sVolumeVertexCode', 'volume.vert', []),
 ]
 
 

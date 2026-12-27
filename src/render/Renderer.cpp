@@ -100,7 +100,7 @@ inline void cRenderer::InitialiseTextures()
 int cRenderer::InitialiseGeneric()
 {
     m_detailLevel = CmdLine_HasArg("/graphicsdetail") ? CmdLine_GetArgInt("/graphicsdetail") : 8;     // port: the option
-    field_4d4 = 8;
+    field_4d4 = CmdLine_HasArg("/effectsdetail") ? CmdLine_GetArgInt("/effectsdetail") : 8;           // port: the option
     field_4d8 = 3;
     InitialiseTextures();
 
@@ -768,6 +768,8 @@ void cRenderer::SetOptions(int detailLevel, int option4d4, int option4d8)
 {
     if (CmdLine_HasArg("/graphicsdetail"))      // port: for tests
         detailLevel = CmdLine_GetArgInt("/graphicsdetail");
+    if (CmdLine_HasArg("/effectsdetail"))
+        option4d4 = CmdLine_GetArgInt("/effectsdetail");
     m_detailLevel = detailLevel;
     field_4d4 = option4d4;
     field_4d8 = option4d8;

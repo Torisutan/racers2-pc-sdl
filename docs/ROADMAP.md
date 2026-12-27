@@ -381,7 +381,10 @@ Decided beforehand:
   - No file of our own: the drivers keep what they made themselves. The thread takes 0.8 s at the first start and 5 ms from then on (Raspberry Pi 4), 154 and 7 ms (Intel UHD),
     57 and 4 ms (GeForce MX130), 0.1 s and 1 ms (Radeon)
   - `/checkvulkan` prints one that is not in the list, `tools/vulkanlooks.py` adds it. To be done again after shadows and movies
-- [ ] Shadows with the stencil buffer
+- [x] Shadows with the stencil buffer
+  - They need the highest detail in both sliders of the graphics menu. `/effectsdetail N` sets the second one for tests, as `/graphicsdetail N` the first
+  - Compared with OpenGL: 130 race pictures on Arch Linux with 70 different pixels on average, 1702 at most, six on the Raspberry Pi 4. The most are the stripes that DirectX and
+    OpenGL have as well where the side of a car and the edge of its shadow have the same depth. The overdraw map is the same too
 - [ ] Movies
 - [ ] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4
 - [ ] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
