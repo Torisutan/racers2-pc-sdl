@@ -324,7 +324,7 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
   same as with our own builds on Arch and on the Raspberry Pi, as a file and unpacked, with OpenGL and Vulkan
 - [x] Packages for Windows: a zip for x64 and one for x86, a good 2 MB each, without a need for Microsoft's runtime library to be installed (`tools/package.ps1`). The DirectX 8 SDK
   cannot be on GitHub's computers, so the x86 one draws with Vulkan or OpenGL. Built by hand with `LR2_DX8_SDK` it has DirectX 8 too
-- [ ] For a tag GitHub Actions puts all packages into a draft of a release
+- [x] For a tag such as `v1.0.0` GitHub Actions puts all packages into a draft of a release (`tools/release.sh`), with the text in `docs/RELEASE_NOTES.md`. Only the user publishes it
 - [ ] Started by a double click on Linux the current folder is mostly the home folder: then the game's files should also be looked for beside the AppImage or the program
 - [ ] `recomplauncher.json` in the top folder and in every package: how to recognise the game data of the user, start, saves, settings, exit codes. Checked
   against the schema of the launcher
