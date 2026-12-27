@@ -272,14 +272,15 @@ The state of every race stays the same bit for bit. Nothing is changed before it
   machine; all of the game logic is 1.4 of the 33 ms that a step has on a Raspberry Pi 4
 - [x] Drawing with OpenGL, the part of the processor: nothing is set twice, and the layout of the vertices only once (`include/OpenGLState.h`). A picture
   takes 0.99 instead of 1.35 ms on a PC, and is the same to the byte
-- [x] The figures of the Raspberry Pi 4 with nothing else running: 22.5 to 23.3 ms for a picture, 43 a second; 9.6 of it is waiting for the graphics chip
+- [x] The figures of the Raspberry Pi 4 with nothing else running, without `/times`: 65 pictures a second at 640x480, 44 at 1280x720, where the graphics chip is
+  the limit
 - [x] The terrain was put together and sent again for each picture. Its points now stay on the graphics card (`MakeTerrainPoints`), only the indices of what is in
   sight are sent. "Objects" takes 0.18 instead of 0.29 ms on a PC, 4.3 instead of 5.6 ms on a Raspberry Pi 4; every picture is the same to the byte
 - [x] The terrain and all models are sent to the graphics card at the end of loading (`SendEverything`), no longer when they come into sight. The start of a race
   stops a Raspberry Pi 4 for about 55 instead of 235 ms. `/times` lists the twelve longest pictures of the races with their parts
 - [ ] The terrain's points take 19 MB on the graphics card, 36 bytes each. Half of that is possible; needed for small systems at the latest
-- [ ] Each model sends its material and matrices one by one, and the lights lie among them: 8.4 ms for the models on a Raspberry Pi 4. Uniform buffers could
-  help; measure there
+- [x] Each model sends its material and matrices one by one. On a Raspberry Pi 4 that takes 0.65 ms of a picture, the 500 draw calls themselves 6.3 ms, all of it
+  in the driver. So uniform buffers would gain next to nothing; only fewer draw calls would
 - [x] DirectX 8 needed 21 ms for a picture on the Windows laptop, as retail does: for each layer of the terrain the processor waited until the graphics card had
   drawn the one before. Now all layers are written at once, and a picture takes 7.6 ms and is the same to the byte
 - [x] DirectX 8: points and indices that change were changed where the graphics card draws from, and the shadows' points even read back from there, which

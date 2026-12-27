@@ -32,7 +32,7 @@ Milliseconds for each picture, on average over 1500 pictures; one run each. The 
 
 - **Drawing takes 90 % and more everywhere**, and on the processor more than on the graphics chip. All of the game logic is about 1.4 ms on a Raspberry Pi 4,
   where a step has 33 ms.
-- On the Raspberry Pi 4 a picture of 640x480 takes 27 ms, about 36 a second.
+- On the Raspberry Pi 4 a picture of 640x480 takes 27 ms with `/times`, and another game ran beside it. For the real rate see the end.
 - With 16 cars instead of 6 (Arch) the game logic hardly changes; the objects take 0.44 ms, against 0.13 to 0.52 ms in the races with 6 cars.
 - Loading up to the start of this race: 0.6 s on Arch, 2.7 s on the Raspberry Pi 4 with its files already in memory. The menus are loaded for it as well
   (0.2 s and 1.2 s), as they are before every race started with `/demo`.
@@ -150,3 +150,26 @@ Raspberry Pi 4, demo 0, 6 cars, 640x480, now with nothing else running, in milli
 
 The shadows on the ground send 36 KB each, 7 for a picture, and use less than half of it. Sending only what is used changed nothing: 22.5 ms before, 22.6 after (three
 runs in turns, 700 steps), and on the Arch computer less than the runs differ among themselves. So it was not kept. For the Wii and the PSP it may be worth another look.
+
+## The Raspberry Pi 4: the real rate, and what a model costs (2026-12-27)
+
+`/times` waits for the graphics chip after each picture. In a real game the processor meanwhile works on the next one, so a picture takes less than the tables above
+say. Measured without it, as the difference between 1300 and 300 steps, twice each:
+
+| | 640x480 | 1280x720 |
+|---|---|---|
+| Raspberry Pi 4 | 15.3, 15.1 ms: 65 a second | 22.9, 23.0 ms: 44 a second |
+| Arch Linux, Ryzen 7 5800X, Radeon | 0.7 ms: 1390 a second | 0.8, 0.7 ms: 1320 a second |
+
+At 1280x720 the graphics chip is the limit, not the processor. With a clock around every function of OpenGL, for a picture of 640x480 of the same race:
+
+| | times | milliseconds |
+|---|---|---|
+| all models, with everything below | 445 | 7.9 |
+| draw calls (`glDrawElements`, with the terrain) | 500 | 6.3 |
+| sending points and indices (`glBufferData`, with the overlays) | 66 | 1.1 |
+| matrices | 984 | 0.44 |
+| material and lights | 183 | 0.17 |
+| textures and their settings | 285 | 0.17 |
+
+A draw call costs the driver 12.5 microseconds, whatever has changed since the last. Matrices, material and lights in one buffer would save 0.6 ms at the very most.
