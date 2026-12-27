@@ -1,7 +1,7 @@
-// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only. Movies are still missing;
-// the steps to the whole picture are in docs/ROADMAP.md.
+// VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "MovieFile.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "RenderGroup.h"
@@ -13,7 +13,9 @@
 #include "VulkanPicture.h"
 #include "VulkanPipelines.h"
 #include "VulkanScreen.h"
+#include <algorithm>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 #include <vector>
 
@@ -70,6 +72,9 @@ protected:
     void SendTerrainPoints(const sTerrainPoint *points, int count) override;
     void DrawTerrainPicture(const sTerrainPicture &picture) override;
     void RenderShadowVolume(int numVertices) override;
+    int  BeginMovie(int width, int height) override;
+    void ShowMoviePicture(const sMoviePicture &picture) override;
+    void EndMovie() override;
 
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
@@ -95,7 +100,7 @@ private:
     void ForgetUnusedCopies(int all);
     void SendEverything();
 
-    enum { WHITE = MAX_TEXTURES, WHITE_CUBE, NUM_IMAGES, NUM_UNITS = 5 };
+    enum { WHITE = MAX_TEXTURES, WHITE_CUBE, MOVIE, NUM_IMAGES, NUM_UNITS = 5 };
     // What the commands for this picture have set so far.
     struct sSent {
         VkPipeline      pipeline;
@@ -129,6 +134,8 @@ private:
     std::vector<sBlockSet> m_blockSets;         // for each buffer of m_stream
     std::vector<unsigned short> m_fan;
     sVulkanPart    m_terrainPoints;
+    cCardTexture   m_movie;                     // its picture; no width = there is none
+    std::vector<unsigned char> m_moviePixels;
     sVulkanPart    m_volumeIndices;             // for the rectangles of a shadow's volume
 };
 
@@ -181,10 +188,10 @@ void cVulkanRenderer::Shutdown()
     memset(m_shown, 0, sizeof(m_shown));        // nothing takes the place of a texture any more
     DeleteAllTextures();
     ForgetUnusedCopies(1);
-    for (const int number : { WHITE, WHITE_CUBE }) {
-        cCardTexture white;
-        white.m_number = number;
-        DeleteTexture(white);
+    for (const int number : { WHITE, WHITE_CUBE, MOVIE }) {
+        cCardTexture own;
+        own.m_number = number;
+        DeleteTexture(own);
     }
     m_window.Stop();                    // waits until the graphics card is done
     m_picture.Stop();
@@ -311,6 +318,52 @@ unsigned char *cVulkanRenderer::ReadPicture(unsigned char *pixels, int &pitch)
     return ReadImage(m_picture.m_colour, 0, 0, m_picture.m_width, m_picture.m_height, pixels) ? pixels : 0;
 }
 
+// ---- movies
+
+int cVulkanRenderer::BeginMovie(int width, int height)
+{
+    EndMovie();
+    const int most = (int)std::min<uint32_t>(m_device.m_properties.limits.maxImageDimension2D, INT16_MAX);      // a texture has its size as short
+    if (width <= 0 || height <= 0 || width > most || height > most)
+        return 0;
+    m_movie.m_number = MOVIE;
+    m_movie.m_width = (short)width;
+    m_movie.m_height = (short)height;
+    m_movie.m_mipLevels = 1;
+    MakeTexture(m_movie);
+    if (m_images[MOVIE].image == VK_NULL_HANDLE)
+        return 0;
+    m_moviePixels.resize((size_t)width * (size_t)height * 4);
+    return 1;
+}
+
+void cVulkanRenderer::EndMovie()
+{
+    if (!m_moviePixels.empty())
+        DeleteTexture(m_movie);
+    std::vector<unsigned char>().swap(m_moviePixels);
+    ResetStates();
+}
+
+void cVulkanRenderer::ShowMoviePicture(const sMoviePicture &picture)
+{
+    if (m_moviePixels.empty() || picture.width != m_movie.m_width || picture.height != m_movie.m_height)
+        return;
+    cMovieFile::ToPixels(picture, m_moviePixels.data(), picture.width * 4);
+    SendTexture(m_movie, 0, 0, m_moviePixels.data());
+    const cBGRA white(255, 255, 255, 255);
+    const sFlatVertex vertices[4] = { { -1.0f, 1.0f, 0.0f, 1.0f, white, cTextureUV(0.0f, 0.0f) }, { 1.0f, 1.0f, 0.0f, 1.0f, white, cTextureUV(1.0f, 0.0f) },
+                                      { -1.0f, -1.0f, 0.0f, 1.0f, white, cTextureUV(0.0f, 1.0f) }, { 1.0f, -1.0f, 0.0f, 1.0f, white, cTextureUV(1.0f, 1.0f) } };
+    const sMatrix4 same = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } } };
+    SetCurrentViewport(0);              // the whole picture
+    m_state = sDrawState();
+    m_state.colourWrite = 1;
+    m_leastAlpha = 0.0f;
+    UseTexture(0, &m_movie, 0, 0);
+    DrawFlat(vertices, 4, same);
+    DisplayBackSurface();
+}
+
 // ---- textures
 
 // Where there is no memory left, the texture stays without an image and is shown white.
@@ -322,7 +375,7 @@ void cVulkanRenderer::MakeTexture(cCardTexture &texture)
     info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     info.flags = texture.m_sides == 6 ? (VkImageCreateFlags)VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
     info.imageType = VK_IMAGE_TYPE_2D;
-    info.format = VK_FORMAT_R8G8B8A8_UNORM;
+    info.format = texture.m_number == MOVIE ? VK_FORMAT_B8G8R8A8_UNORM : VK_FORMAT_R8G8B8A8_UNORM;
     info.extent = { (uint32_t)texture.m_width, (uint32_t)texture.m_height, 1 };
     info.mipLevels = texture.m_mipLevels;
     info.arrayLayers = (uint32_t)texture.m_sides;
