@@ -9,8 +9,8 @@ case $file in
         "$file" --appimage-extract > /dev/null; mv squashfs-root package
         program=AppRun licenses=usr/share/licenses others="usr/bin/racers2 racers2.desktop racers2.png .DirIcon" foreign='exe|dll';;
     *.zip)
+        mkdir package; (cd package; cmake -E tar xf "$file")
         export MSYS_NO_PATHCONV=1       # options such as /background are not paths
-        unzip -q "$file" -d package
         program=racers2.exe licenses=licenses others= foreign='dll|pdb|lib';;
     *) echo "What is $file?"; exit 1;;
 esac
