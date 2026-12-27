@@ -3,12 +3,11 @@
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 
-static const uint64_t FOREVER = UINT64_MAX;
 // How long to wait for a picture of the window. Some systems give none while the window is hidden, and the game must go on.
 static const uint64_t PATIENCE = 100000000;     // a tenth of a second, in nanoseconds
 
 cVulkanScreen::cVulkanScreen(cVulkanDevice &device)
-    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_vSync(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
+    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_number(1), m_done(0), m_vSync(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
       m_windowHeight(0), m_outdated(0)
 {
 }
@@ -17,26 +16,14 @@ int cVulkanScreen::Start(int vSync)
 {
     m_vSync = vSync;
     m_current = m_drawing = 0;
+    m_number = 1;
+    m_done = 0;
     const VkDevice device = m_device.m_device;
     for (sPicture &picture : m_pictures) {
-        VkCommandPoolCreateInfo pool = {};
-        pool.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-        pool.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
-        pool.queueFamilyIndex = m_device.m_family;
-        VkFenceCreateInfo fence = {};
-        fence.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
-        fence.flags = VK_FENCE_CREATE_SIGNALED_BIT;         // nothing to wait for the first time
         VkSemaphoreCreateInfo semaphore = {};
         semaphore.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-        VkCommandBufferAllocateInfo commands = {};
-        commands.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-        commands.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-        commands.commandBufferCount = 1;
-        int good = m_device.Check(vk.CreateCommandPool(device, &pool, 0, &picture.pool), "vkCreateCommandPool");
-        commands.commandPool = picture.pool;
-        good = good && m_device.Check(vk.AllocateCommandBuffers(device, &commands, &picture.commands), "vkAllocateCommandBuffers") &&
-               m_device.Check(vk.CreateFence(device, &fence, 0, &picture.done), "vkCreateFence") &&
-               m_device.Check(vk.CreateSemaphore(device, &semaphore, 0, &picture.available), "vkCreateSemaphore");
+        const int good = m_device.MakeCommands(picture.pool, picture.commands, picture.done) &&
+                         m_device.Check(vk.CreateSemaphore(device, &semaphore, 0, &picture.available), "vkCreateSemaphore");
         if (!good) {
             SetStartError("The graphics card has no memory left for Vulkan.");
             return 0;
@@ -187,13 +174,9 @@ VkCommandBuffer cVulkanScreen::Commands()
     sPicture &picture = m_pictures[m_current];
     if (m_drawing)
         return picture.commands;
-    VkCommandBufferBeginInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    if (!m_device.Check(vk.WaitForFences(m_device.m_device, 1, &picture.done, VK_TRUE, FOREVER), "vkWaitForFences") ||
-        !m_device.Check(vk.ResetCommandPool(m_device.m_device, picture.pool, 0), "vkResetCommandPool") ||
-        !m_device.Check(vk.BeginCommandBuffer(picture.commands, &info), "vkBeginCommandBuffer"))
+    if (!m_device.BeginCommands(picture.pool, picture.commands, picture.done))
         return VK_NULL_HANDLE;
+    m_done = picture.number;            // the pictures are done in their order
     m_drawing = 1;
     return picture.commands;
 }
@@ -224,10 +207,9 @@ int cVulkanScreen::NextWindowPicture(uint32_t &number)
 int cVulkanScreen::Send(const VkSubmitInfo &submit)
 {
     sPicture &picture = m_pictures[m_current];
-    if (!m_device.Check(vk.EndCommandBuffer(picture.commands), "vkEndCommandBuffer") ||
-        !m_device.Check(vk.ResetFences(m_device.m_device, 1, &picture.done), "vkResetFences") ||
-        !m_device.Check(vk.QueueSubmit(m_device.m_queue, 1, &submit, picture.done), "vkQueueSubmit"))
+    if (!m_device.Submit(submit, picture.done))
         return 0;
+    picture.number = m_number++;
     m_drawing = 0;
     m_current = (m_current + 1) % PICTURES;
     return 1;
@@ -243,7 +225,10 @@ int cVulkanScreen::Finish()
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit.commandBufferCount = 1;
     submit.pCommandBuffers = &commands;
-    return Send(submit) && m_device.Check(vk.WaitForFences(m_device.m_device, 1, &done, VK_TRUE, FOREVER), "vkWaitForFences");
+    if (!Send(submit) || !m_device.Check(vk.WaitForFences(m_device.m_device, 1, &done, VK_TRUE, UINT64_MAX), "vkWaitForFences"))
+        return 0;
+    m_done = m_number - 1;
+    return 1;
 }
 
 void cVulkanScreen::Show(VkImage picture, int width, int height, const sPlace &place)

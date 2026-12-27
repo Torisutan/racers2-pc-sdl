@@ -11,6 +11,10 @@ struct cVulkanScreen {
     void Stop();                // waits until the graphics card is done
 
     VkCommandBuffer Commands(); // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
+    // The pictures are counted, from 1: the one that is being drawn, the last one the graphics card is done with, and whose turn it is.
+    uint64_t Number() const { return m_number; }
+    uint64_t Done() const { return m_done; }
+    int      Turn() const { return m_current; }
     // Sends the commands and shows a picture (in TRANSFER_SRC_OPTIMAL) at x, y in the window, enlarged or reduced. What is beside it is black.
     struct sPlace { int x, y, width, height; };
     void Show(VkImage picture, int width, int height, const sPlace &place);
@@ -23,6 +27,7 @@ private:
         VkCommandBuffer commands;
         VkFence         done;           // by the graphics card
         VkSemaphore     available;      // the picture of the window
+        uint64_t        number;
     };
 
     int  Resize();              // 0 = nothing can be shown now
@@ -34,6 +39,7 @@ private:
     sPicture       m_pictures[PICTURES];
     int            m_current;
     int            m_drawing;           // Commands has been called for the current picture
+    uint64_t       m_number, m_done;
     int            m_vSync;
 
     VkSwapchainKHR           m_swapchain;

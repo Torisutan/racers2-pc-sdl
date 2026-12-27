@@ -102,6 +102,7 @@ struct cShaderRenderer : cNoRenderer {
     cShaderRenderer();
 
     void Shutdown() override;
+    int  SetLoadingState(int state) override;
     void SetBackgroundColour(cRGBA colour) override { m_background = colour; }
     int  EraseBackSurface(unsigned int what) override;
     void SaveScreenshot() override { SavePicture(0); }
@@ -176,12 +177,9 @@ protected:
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
     void DeleteAllTextures();
-    // The level's surroundings go into the textures that stand for them in models which are the same in every level.
-    void CopyDefaultSkyBox();
     const cCardTexture *GetShownTexture(int texture, int sides) const;
     void BindTexture(unsigned int unit, int texture, int addressing);
     void SetCulling(int enable);
-    void UpdateTerrainPoints(const cTerrain2 &terrain);
     sMatrix4 ShiftPixels(const sMatrix4 &toClipSpace) const;        // for ToCard: "/halfpixel"
     static const unsigned int s_layerUnits[4];      // of the textures of the terrain; 2 is for cubes
 
@@ -194,6 +192,9 @@ protected:
     cCardTexture  m_textures[MAX_TEXTURES];
 
 private:
+    void UpdateTerrainPoints(const cTerrain2 &terrain);
+    // The level's surroundings go into the textures that stand for them in models which are the same in every level.
+    void CopyDefaultSkyBox();
     int  UploadSide(int texture, const cBitmap &bitmap, int side, int sides);
     int  MakeCardTexture(cCardTexture &texture, int width, int height, int levels, int sides);
     int  HasHoles(cRenderGroup &group, const sTexturePass &pass) const;

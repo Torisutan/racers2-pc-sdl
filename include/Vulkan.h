@@ -39,6 +39,8 @@
     F(CmdBlitImage) \
     F(CmdClearAttachments) \
     F(CmdClearColorImage) \
+    F(CmdCopyBuffer) \
+    F(CmdCopyBufferToImage) \
     F(CmdCopyImageToBuffer) \
     F(CmdEndRenderPass) \
     F(CmdPipelineBarrier) \
@@ -73,7 +75,6 @@
     F(QueueSubmit) \
     F(ResetCommandPool) \
     F(ResetFences) \
-    F(UnmapMemory) \
     F(WaitForFences)
 
 struct sVulkan {
