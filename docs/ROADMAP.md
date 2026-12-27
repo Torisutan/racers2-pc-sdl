@@ -345,7 +345,10 @@ Decided beforehand:
   - Compared on Arch Linux with the program before: 209 of 210 pictures of races, battle and split screen are the same (the other one is from before the
     start and differs between two runs of the old program as well), and all of 60 with `/overdraw`, `/halfpixel`, `/opengles`, `/mirror` and split screen, 36 of the menus and 45
     of a bonus round. The last two run by the clock, so both programs got an artificial one. Same speed on the Raspberry Pi 4 (16 ms at 1280 x 720)
-- [ ] The game's own picture and the copy to the window, `/pictures`, `/shown` and photos
+- [x] The game's own picture and the copy to the window, `/pictures`, `/shown` and photos
+  - Clearing costs nothing if it is the first thing in a picture, which is what chips that draw in tiles want
+  - Checked with four coloured corners painted into it: at the right place at every size of the window, the rest black, the right way up in the window and in the saved picture.
+    Changing the size in the menu works as with OpenGL
 - [ ] Memory: buffers and textures in few large blocks, sending through a buffer of its own, waiting for nothing that is still in use
 - [ ] Overlays, texts, particles and polygons: the menus look as with OpenGL
 - [ ] Models: the shaders of OpenGL, one pipeline for each combination of settings, made while loading and kept in a file

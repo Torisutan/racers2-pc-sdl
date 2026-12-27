@@ -182,6 +182,7 @@ protected:
     void BindTexture(unsigned int unit, int texture, int addressing);
     void SetCulling(int enable);
     void UpdateTerrainPoints(const cTerrain2 &terrain);
+    sMatrix4 ShiftPixels(const sMatrix4 &toClipSpace) const;        // for ToCard: "/halfpixel"
     static const unsigned int s_layerUnits[4];      // of the textures of the terrain; 2 is for cubes
 
     sDrawState    m_state;
@@ -190,7 +191,6 @@ protected:
     sShaderLight  m_shaderLights[8];
     int           m_numShining;                 // so many of them
     unsigned      m_lightsNumber;               // goes up when they change
-    float         m_pixelShift;                 // "/halfpixel"
     cCardTexture  m_textures[MAX_TEXTURES];
 
 private:
@@ -208,6 +208,7 @@ private:
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void DrawModelLines(cRenderGroup &group);
 
+    float       m_pixelShift;                   // "/halfpixel"
     cRGBA       m_background;
     sFlatVertex m_particles[512 * 6];           // with the same texture and transparency
     int         m_numParticleVertices;

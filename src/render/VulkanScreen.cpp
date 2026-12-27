@@ -221,39 +221,79 @@ int cVulkanScreen::NextWindowPicture(uint32_t &number)
     return 0;
 }
 
-static void ChangeLayout(VkCommandBuffer commands, VkImage image, VkImageLayout from, VkImageLayout to, VkPipelineStageFlags after, VkAccessFlags written,
-                         VkPipelineStageFlags before, VkAccessFlags used)
+int cVulkanScreen::Send(const VkSubmitInfo &submit)
 {
-    VkImageMemoryBarrier barrier = {};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcAccessMask = written;
-    barrier.dstAccessMask = used;
-    barrier.oldLayout = from;
-    barrier.newLayout = to;
-    barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = image;
-    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-    vk.CmdPipelineBarrier(commands, after, before, 0, 0, 0, 0, 0, 1, &barrier);
+    sPicture &picture = m_pictures[m_current];
+    if (!m_device.Check(vk.EndCommandBuffer(picture.commands), "vkEndCommandBuffer") ||
+        !m_device.Check(vk.ResetFences(m_device.m_device, 1, &picture.done), "vkResetFences") ||
+        !m_device.Check(vk.QueueSubmit(m_device.m_queue, 1, &submit, picture.done), "vkQueueSubmit"))
+        return 0;
+    m_drawing = 0;
+    m_current = (m_current + 1) % PICTURES;
+    return 1;
 }
 
-void cVulkanScreen::Show(const VkClearColorValue &colour)
+int cVulkanScreen::Finish()
+{
+    const VkCommandBuffer commands = Commands();
+    if (commands == VK_NULL_HANDLE)
+        return 0;
+    const VkFence done = m_pictures[m_current].done;
+    VkSubmitInfo submit = {};
+    submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &commands;
+    return Send(submit) && m_device.Check(vk.WaitForFences(m_device.m_device, 1, &done, VK_TRUE, FOREVER), "vkWaitForFences");
+}
+
+void cVulkanScreen::Show(VkImage picture, int width, int height, const sPlace &place)
 {
     const VkCommandBuffer commands = Commands();
     if (commands == VK_NULL_HANDLE)
         return;
-    sPicture &picture = m_pictures[m_current];
+    const VkSemaphore available = m_pictures[m_current].available;
     uint32_t number = 0;
-    const int shown = NextWindowPicture(number);
+    const int shown = place.width > 0 && place.height > 0 && NextWindowPicture(number);
     if (m_device.IsLost())
         return;
     if (shown) {
         const VkImage image = m_windowPictures[number];
         const VkImageSubresourceRange whole = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-        ChangeLayout(commands, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
-                     VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
-        vk.CmdClearColorImage(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &colour, 1, &whole);
-        ChangeLayout(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_TRANSFER_BIT,
-                     VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0);
+        const VkClearColorValue black = { { 0.0f, 0.0f, 0.0f, 1.0f } };
+        // The window may have another size by now than when `place` was calculated.
+        const int right = place.x + place.width < m_width ? place.x + place.width : m_width;
+        const int bottom = place.y + place.height < m_height ? place.y + place.height : m_height;
+        const bool same = right - place.x == width && bottom - place.y == height;
+        VkImageMemoryBarrier barrier = {};
+        barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barrier.image = image;
+        barrier.subresourceRange = whole;
+        const auto Wait = [commands, &barrier](VkPipelineStageFlags before) {
+            vk.CmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, before, 0, 0, 0, 0, 0, 1, &barrier);
+        };
+        Wait(VK_PIPELINE_STAGE_TRANSFER_BIT);
+        barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        if (place.x > 0 || place.y > 0 || right < m_width || bottom < m_height) {
+            vk.CmdClearColorImage(commands, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &whole);
+            Wait(VK_PIPELINE_STAGE_TRANSFER_BIT);
+        }
+        if (place.x < right && place.y < bottom) {
+            VkImageBlit copy = {};
+            copy.srcSubresource = copy.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+            copy.srcOffsets[1] = { width, height, 1 };
+            copy.dstOffsets[0] = { place.x, place.y, 0 };
+            copy.dstOffsets[1] = { right, bottom, 1 };
+            vk.CmdBlitImage(commands, picture, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy,
+                            same ? VK_FILTER_NEAREST : VK_FILTER_LINEAR);
+        }
+        barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+        barrier.dstAccessMask = 0;
+        Wait(VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT);
     }
 
     const VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;      // nothing before it needs the picture of the window
@@ -263,29 +303,23 @@ void cVulkanScreen::Show(const VkClearColorValue &colour)
     submit.pCommandBuffers = &commands;
     if (shown) {
         submit.waitSemaphoreCount = submit.signalSemaphoreCount = 1;
-        submit.pWaitSemaphores = &picture.available;
+        submit.pWaitSemaphores = &available;
         submit.pWaitDstStageMask = &stage;
         submit.pSignalSemaphores = &m_drawn[number];
     }
-    if (!m_device.Check(vk.EndCommandBuffer(commands), "vkEndCommandBuffer") ||
-        !m_device.Check(vk.ResetFences(m_device.m_device, 1, &picture.done), "vkResetFences") ||
-        !m_device.Check(vk.QueueSubmit(m_device.m_queue, 1, &submit, picture.done), "vkQueueSubmit"))
+    if (!Send(submit) || !shown)
         return;
-    m_drawing = 0;
-    m_current = (m_current + 1) % PICTURES;
 
-    if (shown) {
-        VkPresentInfoKHR present = {};
-        present.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-        present.waitSemaphoreCount = 1;
-        present.pWaitSemaphores = &m_drawn[number];
-        present.swapchainCount = 1;
-        present.pSwapchains = &m_swapchain;
-        present.pImageIndices = &number;
-        const VkResult result = vk.QueuePresentKHR(m_device.m_queue, &present);
-        if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
-            m_outdated = 1;
-        else
-            m_device.Check(result, "vkQueuePresentKHR");
-    }
+    VkPresentInfoKHR present = {};
+    present.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    present.waitSemaphoreCount = 1;
+    present.pWaitSemaphores = &m_drawn[number];
+    present.swapchainCount = 1;
+    present.pSwapchains = &m_swapchain;
+    present.pImageIndices = &number;
+    const VkResult result = vk.QueuePresentKHR(m_device.m_queue, &present);
+    if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
+        m_outdated = 1;
+    else
+        m_device.Check(result, "vkQueuePresentKHR");
 }

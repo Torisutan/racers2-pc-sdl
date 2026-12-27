@@ -12,11 +12,16 @@ struct cVulkanDevice {
     // Whether a call worked. If not, it is printed, and nothing more must be drawn: IsLost.
     int  Check(VkResult result, const char *what);
     int  IsLost() const { return m_lost; }
+    int  WaitIdle() { return Check(vk.DeviceWaitIdle(m_device), "vkDeviceWaitIdle"); }       // until everything that was sent is done
+
+    // Memory of its own for something. `wished`: it would be good to have this as well. 0 = there is none
+    int  Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory) const;
 
     VkInstance       m_instance;
     VkSurfaceKHR     m_surface;         // the window
     VkPhysicalDevice m_card;
     VkPhysicalDeviceProperties m_properties;
+    VkPhysicalDeviceMemoryProperties m_memory;
     VkDevice         m_device;
     unsigned int     m_family;          // of the queue
     VkQueue          m_queue;           // draws and shows

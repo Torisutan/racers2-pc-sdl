@@ -40,7 +40,7 @@ static bool HasCheckingLayer()
 }
 
 cVulkanDevice::cVulkanDevice()
-    : m_instance(VK_NULL_HANDLE), m_surface(VK_NULL_HANDLE), m_card(VK_NULL_HANDLE), m_properties(), m_device(VK_NULL_HANDLE), m_family(0),
+    : m_instance(VK_NULL_HANDLE), m_surface(VK_NULL_HANDLE), m_card(VK_NULL_HANDLE), m_properties(), m_memory(), m_device(VK_NULL_HANDLE), m_family(0),
       m_queue(VK_NULL_HANDLE), m_messenger(VK_NULL_HANDLE), m_lost(0)
 {
 }
@@ -205,6 +205,7 @@ int cVulkanDevice::ChooseCard()
         SetStartError("The computer has no graphics card with Vulkan 1.1.");        // the first reason stays
         return 0;
     }
+    vk.GetPhysicalDeviceMemoryProperties(m_card, &m_memory);
     if (CmdLine_HasArg("/checkvulkan"))
         fprintf(stderr, "Vulkan version: %u.%u, %s\n", VK_API_VERSION_MAJOR(m_properties.apiVersion), VK_API_VERSION_MINOR(m_properties.apiVersion),
                 m_properties.deviceName);
@@ -241,6 +242,25 @@ int cVulkanDevice::StartDevice()
     }
     vk.GetDeviceQueue(m_device, m_family, 0, &m_queue);
     return 1;
+}
+
+int cVulkanDevice::Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory) const
+{
+    for (const VkMemoryPropertyFlags flags : { wanted | wished, wanted, (VkMemoryPropertyFlags)0 })
+        for (uint32_t i = 0; i < m_memory.memoryTypeCount; i++) {
+            if (!(needs.memoryTypeBits >> i & 1) || (m_memory.memoryTypes[i].propertyFlags & flags) != flags)
+                continue;
+            if (flags == 0 && (wanted & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))       // it could not be used
+                return 0;
+            VkMemoryAllocateInfo info = {};
+            info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+            info.allocationSize = needs.size;
+            info.memoryTypeIndex = i;
+            if (vk.AllocateMemory(m_device, &info, 0, &memory) == VK_SUCCESS)
+                return 1;
+            memory = VK_NULL_HANDLE;
+        }
+    return 0;
 }
 
 void cVulkanDevice::Stop()
