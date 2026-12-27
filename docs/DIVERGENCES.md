@@ -23,6 +23,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | File that another program holds | Waits for ever until it is free | Gives up after two seconds, as if the file were missing | no |
 | World file that ends too early or has no layer manager | Reads past the end of the data | Ends with a message | no |
 | Folder for saved games | Documents, by a path in the system's code page | The same folder, by a path in UTF-8; the game's folder if the path is too long (the original wrote past the end of its buffer) | no |
+| Folder of choice for saved games, settings, photos and the log of a crash | - | `--data FOLDER`, or the variable `RECOMPLAUNCHER_DATA` that RecompLauncher sets | no |
 | Settings | Language in the registry; rendering options in the registry, read only when `/options` opened their dialog | `settings.ini` in the folder for saved games, read at every start; no dialog. What the registry holds is not taken over | no |
 | Picture in a window | The window with its borders is as large as the screen mode, so the picture is smaller (620x437 of 640x480) | The picture has the full size | no |
 | Window with a scaled desktop (125 % and so on) | Enlarged and blurred by Windows | Not enlarged | no |
@@ -60,7 +61,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Music | After a pause it goes on up to a buffer further on, and it can repeat old parts when the computer is too busy | It goes on exactly where it was; a computer that is too busy gives a short silence | no |
 | CD player and race commentary | There, but never started | Removed | no |
 | Missing or damaged game data | Crash | A message says which file and in which folder | no |
-| Crash | Message only | Also writes `crash.txt` with the call stack | no |
+| Crash | Message only | On Windows also writes the call stack: `crash.txt`, or `logs\crash.log` in the folder after `--data` | no |
 
 - The game over the network: retail cannot reach it. What the port does in another way is said in each section of `docs/NETWORK.md`. Besides: the look-back key of a car
   that has finished does not turn the disc weapon around in a network race, because only the own computer knows that key.
@@ -83,6 +84,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
 | Deleted memory is used when a race or the game ends | `cLegoCar::ShutDownObject` 0x004425a0, `cThrusterMobile::ShutDownObject` 0x004520d0, `cParticleManager::FreeParticle` 0x004bd590, `ShutDownEngine` 0x004f6360 | no |
+| A name of a player with more than 9 letters is written past its end | `sPlayerName::sPlayerName` 0x0040af10, 0x0040af30 | no |
 | `/highqualitysound` and `/lowqualitysound` do nothing | `cSecondaryManager::SetSoundQuality` 0x00427970 | no |
 | No sharp shadows on mirrored tracks | `cPS2Renderer::RenderShadow` 0x004e00d0 | no |
 | Input thread and main thread use the same data without a lock | `cControlInterface` 0x004b7f60 and others | no |

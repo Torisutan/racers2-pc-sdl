@@ -26,6 +26,32 @@ static const unsigned long long MATHS_SUM = 0x50096fd599385c2dull;
 static const unsigned long long LOGARITHMS_SUM = 0xe7c4a33ee90b0996ull;
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); failed = 1; } } while (0)
 
+// The folder for saved games, with a path that is much longer than the names of the game may be, and from a current folder that changes later.
+static void TestDataFolder(const char *start)
+{
+    char path[1024], text[8] = "", number[8];
+    CHECK(!PlatformHasDataFolder() && !PlatformDataFolder(path, sizeof(path)) && !PlatformPathExists(DATA_FOLDER));
+    CHECK(!PlatformSetDataFolder("") && !PlatformHasDataFolder());
+    strcpy(path, "platformtest.tmp/data \xc3\xa4");
+    for (int i = 0; i < 5; i++) {
+        snprintf(number, sizeof(number), "/%d", i);
+        strcat(path, number);
+        strcat(path, "2345678901234567");
+    }
+    CHECK(PlatformSetDataFolder(path) && PlatformHasDataFolder() && PlatformDataFolder(path, sizeof(path)) && strlen(path) > 110 && !PlatformDataFolder(path, 5));
+    char now[1024];
+    CHECK(PlatformCurrentFolder(now, sizeof(now)) && strcmp(now, start) == 0);
+    CHECK(PlatformParentFolder() && PlatformPathExists(DATA_FOLDER) && PlatformCreateFolder(DATA_FOLDER "\\Saved Games"));
+    cPlatformFile *file = PlatformOpenFile(DATA_FOLDER "\\Saved Games\\game.sav", FILE_MODE_WRITE);
+    CHECK(PlatformWriteFile(file, "abc", 3) == 3 && PlatformCloseFile(file));
+    CHECK(PlatformUseFolder(start) && PlatformDataFolder(path, sizeof(path)));
+    strcat(path, "/saved games/GAME.SAV");
+    file = PlatformOpenFile(path, FILE_MODE_READ);
+    CHECK(PlatformReadFile(file, text, 3) == 3 && strcmp(text, "abc") == 0 && PlatformCloseFile(file));
+    CHECK(!PlatformSetDataFolder("platformtest.tmp/Saved Games/Game.Sav") && PlatformHasDataFolder());      // that is a file
+    CHECK(PlatformEnvironment("PATH") && !PlatformEnvironment("LR2_THIS_IS_NOT_THERE"));
+}
+
 static void TestFiles()
 {
     char data[16] = "";
@@ -71,6 +97,8 @@ static void TestFiles()
     CHECK(!PlatformDocumentsFolder(folder, 3));
     CHECK(PlatformCurrentFolder(folder, sizeof(folder)) && PlatformPathExists(folder));
     CHECK(!PlatformCurrentFolder(folder, 1) && !PlatformCurrentFolder(folder, 0));
+
+    TestDataFolder(folder);
 
     // Another folder, by its name and by that of a file in it, with letters that are not in ASCII.
     char inside[1024], back[1024];

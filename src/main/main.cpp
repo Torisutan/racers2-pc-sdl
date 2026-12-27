@@ -52,6 +52,22 @@ static int ShowStartError()
     return 1;
 }
 
+// Everything the program writes for the user goes into the folder after "--data", or into that of RecompLauncher if it starts the program. Without
+// them it goes to the documents, as in the original.
+static int UseDataFolder()
+{
+    const char *folder = CmdLine_GetDataFolder();
+    if (folder == 0) {
+        folder = PlatformEnvironment("RECOMPLAUNCHER_DATA");
+        if (folder == 0 || *folder == 0)
+            return 1;
+    }
+    if (PlatformSetDataFolder(folder))
+        return 1;
+    SetStartError(*folder ? "The folder %s for saved games and settings cannot be used." : "A folder has to follow --data.%s", folder);
+    return 0;
+}
+
 // PS2 main.cpp's main. A second copy only brings the window of the first one to the front. F10 saves a photo of the
 // screen. (OG 0x004c3040)
 int GameMain(int argc, char **argv)
@@ -64,6 +80,8 @@ int GameMain(int argc, char **argv)
         SetStartError("The game is already running, but it has no window yet.\nIf none appears, end it in the task manager and start it again.");
         return ShowStartError();
     }
+    if (!UseDataFolder())
+        return ShowStartError();
     InstallCrashLog();
     if (!SelectRenderer())
         return ShowStartError();
@@ -83,6 +101,7 @@ int GameMain(int argc, char **argv)
         PlatformParentFolder();
     if (!CheckGameFiles())
         return ShowStartError();
+    cApplication::GetApp()->LoadConfigFile();       // port: not before main, since it also loads the list of the game's files
     if (InitialiseEngine() == 0) {
         PlatformCloseWindow();          // it may cover the screen
         return ShowStartError();

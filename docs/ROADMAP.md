@@ -315,7 +315,9 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
   the files of the test options and `crash.txt` go there too. The table of the archive was read before the program had started, from the wrong folder; now with the first block
 - [ ] One of about 140 short races on the Arch box, with 8 of them started at once, did not end within 20 seconds (`--game=PATH`, `/renderer none /fast 5 /steps 300`), and its
   states were not all written. 129 more under the same conditions were all the same and ended. Cause not known; seen once, on 2026-12-27
-- [ ] Saves and settings in a folder of choice: an option or `RECOMPLAUNCHER_DATA`, and nothing outside it then. Without it all stays as it is
+- [x] Saves and settings in a folder of choice: `--data PATH` or `RECOMPLAUNCHER_DATA`, the option first. Photos and the log of a crash (`logs/crash.log`) go there too, and on Linux
+  a trace of all files shows nothing outside it but the shader cache of the graphics driver. `LR2.cfg` (the size of the screen) was read before the program had started: from the
+  wrong folder, and with `--game` it left the list of the game's files empty. Now it comes after both folders are known
 - [ ] Packages, built by GitHub Actions for a tag such as `v1.0.0`: a zip for each Windows, an AppImage for each Linux that also runs unpacked, with system and processor in the
   name. Never with game data; the licences of the libraries go with them
 - [ ] `recomplauncher.json` in the top folder and in every package: how to recognise the game data of the user, start, saves, settings, exit codes. Checked

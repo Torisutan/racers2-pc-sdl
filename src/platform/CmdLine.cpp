@@ -10,6 +10,7 @@
 
 static const char *gCommandLine = "";      // in lower case
 static const char *sGameFolder;            // as it was written
+static const char *sDataFolder;
 
 // If `argv[i]` is the option `name`, `value` is what it is given. Returns how many arguments that takes.
 static int TakePath(const char *name, int argc, char **argv, int i, const char *&value)
@@ -38,9 +39,11 @@ void CmdLine_Set(int argc, char **argv)
     if (out == 0)
         return;
     gCommandLine = out;
-    sGameFolder = 0;
+    sGameFolder = sDataFolder = 0;
     for (i = 1; i < argc; i++) {
-        const int taken = TakePath("--game", argc, argv, i, sGameFolder);
+        int taken = TakePath("--game", argc, argv, i, sGameFolder);
+        if (!taken)
+            taken = TakePath("--data", argc, argv, i, sDataFolder);
         if (taken) {
             i += taken - 1;
             continue;
@@ -61,6 +64,11 @@ void CmdLine_Set(int argc, char **argv)
 const char *CmdLine_GetGameFolder()
 {
     return sGameFolder;
+}
+
+const char *CmdLine_GetDataFolder()
+{
+    return sDataFolder;
 }
 
 // FUN_004b49e0 -- case-insensitive substring search: find `needle` in `haystack`, returning a pointer
