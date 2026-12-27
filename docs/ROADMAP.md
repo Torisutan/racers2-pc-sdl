@@ -385,7 +385,8 @@ Decided beforehand:
   - They need the highest detail in both sliders of the graphics menu. `/effectsdetail N` sets the second one for tests, as `/graphicsdetail N` the first
   - Compared with OpenGL: 130 race pictures on Arch Linux with 70 different pixels on average, 1702 at most, six on the Raspberry Pi 4. The most are the stripes that DirectX and
     OpenGL have as well where the side of a car and the edge of its shadow have the same depth. The overdraw map is the same too
-- [ ] Movies
+- [x] Movies: a texture that is sent anew for each picture. On Arch Linux the pictures are the same as with OpenGL, bit for bit;
+  on the Raspberry Pi 4 they differ by 1 of 255 at most
 - [ ] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4
 - [ ] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
 - [ ] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
