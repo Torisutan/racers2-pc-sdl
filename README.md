@@ -35,6 +35,8 @@ Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a 
 and with Vulkan 1.1 everywhere else, or with OpenGL (3.3, or OpenGL ES 3) where Vulkan does not start. `/renderer vulkan`, `/renderer opengl` and, on 32-bit
 Windows, `/renderer directx8` choose one.
 
+If the current folder has none of the game's files, it looks in the folder of the program, or of the AppImage. So a double click is enough if it is in the folder of the game.
+
 The program can also be in another folder than the game: `racers2 --game "C:\Games\LEGO Racers 2"`, or `--game=` and the folder. The path may be that of a file in the folder too.
 
 Saved games, settings and photos are in `Documents\Games\LEGO Racers 2`. `racers2 --data FOLDER` puts all of them, and the log of a crash, into another folder instead. The

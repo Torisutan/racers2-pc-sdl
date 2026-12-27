@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+static const char *const GAME_FILES[] = { "GAMEDATA.GTC", "FILELIST.INF", "COMPRESS.INF" };
 static const int BLOCK_SIZE = 0x20000;
 static const int BLOCK_ENTRY_SIZE = 20;     // place in the file, two sizes of which the second one is that in the file, and two numbers without a use
 
@@ -72,10 +73,27 @@ static const char *FindDamagedFile()
     return nullptr;
 }
 
+static bool HasGameFiles()
+{
+    for (const char *name : GAME_FILES)
+        if (PlatformPathExists(name))
+            return true;
+    return false;
+}
+
+void LookForGameFiles()
+{
+    char before[1024], program[1024];
+    if (HasGameFiles() || !PlatformCurrentFolder(before, sizeof(before)) || !PlatformProgramFolder(program, sizeof(program)) || !PlatformUseFolder(program))
+        return;
+    if (!HasGameFiles())
+        PlatformUseFolder(before);
+}
+
 int CheckGameFiles()
 {
     std::string missing;
-    for (const char *name : { "GAMEDATA.GTC", "FILELIST.INF", "COMPRESS.INF" }) {
+    for (const char *name : GAME_FILES) {
         if (!PlatformPathExists(name))
             missing += std::string(missing.empty() ? "" : ", ") + name;
     }
@@ -88,7 +106,7 @@ int CheckGameFiles()
         strcpy(folder, ".");
     if (damaged == nullptr) {
         SetStartError("The data of the game are missing in the folder\n%s\n\nMissing: %s\n\nThey do not come with this program. Copy GAMEDATA.GTC, FILELIST.INF, COMPRESS.INF "
-                      "and the folder \"game data\" from the folder of your installed LEGO Racers 2 to there, or start the game with --game and that folder.", folder, missing.c_str());
+                      "and the folder \"game data\" from the folder of your installed LEGO Racers 2 to there or into the folder of this program, or start the game with --game and that folder.", folder, missing.c_str());
     } else {
         SetStartError("%s is damaged or not complete in the folder\n%s\n\nCopy GAMEDATA.GTC, FILELIST.INF and COMPRESS.INF from the folder of your installed "
                       "LEGO Racers 2 again.", damaged, folder);

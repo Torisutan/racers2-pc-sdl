@@ -168,6 +168,20 @@ int PlatformParentFolder()
 #endif
 }
 
+// Behind the last slash
+static char *FindName(char *path)
+{
+    char *name = path;
+    for (char *p = path; *p; p++)
+#ifdef SDL_PLATFORM_WINDOWS
+        if (*p == '\\' || *p == '/' || *p == ':')
+#else
+        if (*p == '/')
+#endif
+            name = p + 1;
+    return name;
+}
+
 int PlatformUseFolder(const char *path)
 {
     char folder[MAX_PATH_LENGTH];
@@ -176,14 +190,7 @@ int PlatformUseFolder(const char *path)
         return 0;
     MARK_AS_SET(&info, sizeof(info));
     if (info.type != SDL_PATHTYPE_DIRECTORY) {
-        char *name = folder;
-        for (char *p = folder; *p; p++)
-#ifdef SDL_PLATFORM_WINDOWS
-            if (*p == '\\' || *p == '/' || *p == ':')
-#else
-            if (*p == '/')
-#endif
-                name = p + 1;
+        char *name = FindName(folder);
         if (name == folder)
             return 1;           // a file in the current folder
         *name = 0;
@@ -214,6 +221,26 @@ static void RemoveLastSlash(char *path)
     const size_t length = strlen(path);
     if (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))
         path[length - 1] = 0;
+}
+
+int PlatformProgramFolder(char *path, int size)
+{
+    const char *base = SDL_GetBasePath();
+    if (base == 0 || size <= 0)
+        return 0;
+    MARK_STRING_AS_SET(base);
+#ifdef SDL_PLATFORM_LINUX
+    // An AppImage is unpacked or mounted somewhere below /tmp. Programs started by another AppImage have its variables too, hence the look at APPDIR.
+    const char *image = PlatformEnvironment("APPIMAGE"), *inside = PlatformEnvironment("APPDIR");
+    const size_t length = inside ? strlen(inside) : 0;
+    if (image && length > 1 && strncmp(base, inside, length) == 0 && (base[length] == '/' || inside[length - 1] == '/')) {
+        if (!CopyPath(path, image, (size_t)size))
+            return 0;
+        *FindName(path) = 0;
+        return *path != 0;
+    }
+#endif
+    return CopyPath(path, base, (size_t)size);
 }
 
 int PlatformSetDataFolder(const char *path)

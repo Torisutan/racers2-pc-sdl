@@ -26,4 +26,14 @@ env -u APPIMAGE SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 20 ../pack
 cat ../output.txt
 [ $result = 1 ] && grep -q "Missing: GAMEDATA.GTC" ../output.txt || { echo "It ended with $result"; exit 1; }
 [ -z "$(ls -A)" ] || { echo "It wrote something into the current folder:"; ls -A; exit 1; }
+
+# A double click may start it anywhere. Then it has to find the game beside the program or the AppImage: here one empty file, so it misses only the others.
+mkdir "$work/beside"
+case $file in
+    *.AppImage) cp "$file" "$work/beside/game.AppImage"; beside=$work/beside; program=$beside/game.AppImage;;
+    *) beside=$work/package; program=$beside/$program;;
+esac
+: > "$beside/GAMEDATA.GTC"; result=0
+APPIMAGE_EXTRACT_AND_RUN=1 SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout 20 "$program" /renderer none /background > ../output.txt 2>&1 || result=$?
+[ $result = 1 ] && grep -q "Missing: FILELIST.INF, COMPRESS.INF" ../output.txt || { cat ../output.txt; echo "It does not look beside the program, $result"; exit 1; }
 echo "package: ok"

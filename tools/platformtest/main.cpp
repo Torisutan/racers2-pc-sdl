@@ -52,7 +52,7 @@ static void TestDataFolder(const char *start)
     CHECK(PlatformEnvironment("PATH") && !PlatformEnvironment("LR2_THIS_IS_NOT_THERE"));
 }
 
-static void TestFiles()
+static void TestFiles(const char *program)
 {
     char data[16] = "";
     CHECK(PlatformCreateFolder("platformtest.tmp\\Saved Games"));
@@ -99,6 +99,18 @@ static void TestFiles()
     CHECK(!PlatformCurrentFolder(folder, 1) && !PlatformCurrentFolder(folder, 0));
 
     TestDataFolder(folder);
+
+    // The folder of the program has a file with the program's name, whatever that is. Windows also starts it without the ".exe".
+    char own[1024], inFolder[1024], withEnding[1024];
+    const char *ownName = program;
+    for (const char *p = program; *p; p++)
+        if (*p == '/' || *p == '\\')
+            ownName = p + 1;
+    CHECK(PlatformProgramFolder(own, sizeof(own)) && !PlatformProgramFolder(inFolder, 2) && !PlatformProgramFolder(inFolder, 0));
+    snprintf(inFolder, sizeof(inFolder), "%s", ownName);
+    snprintf(withEnding, sizeof(withEnding), "%s.exe", ownName);
+    CHECK(PlatformUseFolder(own) && (PlatformPathExists(inFolder) || PlatformPathExists(withEnding)));
+    CHECK(PlatformUseFolder(folder));
 
     // Another folder, by its name and by that of a file in it, with letters that are not in ASCII.
     char inside[1024], back[1024];
@@ -788,10 +800,10 @@ static void TestSound()
     SDL_ResetHint(SDL_HINT_AUDIO_DRIVER);
 }
 
-int main()
+int main(int, char **argv)
 {
     CHECK(CRand() == 41 && CRand() == 18467 && CRand() == 6334);        // known from Visual C++
-    TestFiles();
+    TestFiles(argv[0]);
     TestIni();
     TestThreads();
     TestTime();

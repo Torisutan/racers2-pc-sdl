@@ -96,6 +96,8 @@ int GameMain(int argc, char **argv)
             SetStartError(*folder ? "There is no folder %s" : "A folder has to follow --game.%s", folder);
             return ShowStartError();
         }
+    } else if (!CmdLine_HasArg("/backlevel")) {
+        LookForGameFiles();
     }
     if (CmdLine_HasArg("/backlevel"))
         PlatformParentFolder();
