@@ -13,7 +13,7 @@
 | 9. Better picture: widescreen, high frame rates | done (see below) |
 | 10. Multiplayer: over the local network and the internet, through Steam as well if possible (see below) | |
 | 11. More bug fixes and options, speed | |
-| 12. Vulkan | |
+| 12. Vulkan | next (see below) |
 | 12a. The first release, with support for RecompLauncher and recomp.fyi. Only when the steps before it are done and tested (see below) | |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
 
@@ -284,25 +284,26 @@ The state of every race stays the same bit for bit. Nothing is changed before it
   sight are sent. "Objects" takes 0.18 instead of 0.29 ms on a PC, 4.3 instead of 5.6 ms on a Raspberry Pi 4; every picture is the same to the byte
 - [x] The terrain and all models are sent to the graphics card at the end of loading (`SendEverything`), no longer when they come into sight. The start of a race
   stops a Raspberry Pi 4 for about 55 instead of 235 ms. `/times` lists the twelve longest pictures of the races with their parts
-- [ ] The terrain's points take 19 MB on the graphics card, 36 bytes each. Half of that is possible; needed for small systems at the latest
 - [x] Each model sends its material and matrices one by one. On a Raspberry Pi 4 that takes 0.65 ms of a picture, the 500 draw calls themselves 6.3 ms, all of it
   in the driver. So uniform buffers would gain next to nothing; only fewer draw calls would
 - [x] DirectX 8 needed 21 ms for a picture on the Windows laptop, as retail does: for each layer of the terrain the processor waited until the graphics card had
   drawn the one before. Now all layers are written at once, and a picture takes 7.6 ms and is the same to the byte
 - [x] DirectX 8: points and indices that change were changed where the graphics card draws from, and the shadows' points even read back from there, which
   cost half of each picture. Now they are changed in memory and sent to a place that is free: 3 ms for a picture instead of 7.4, the same to the byte
-- [ ] The first two pictures of a race still take 40 to 60 ms on a Raspberry Pi 4, 20 ms of it for models that are sent already. Probably the driver, which builds
-  its shaders when something is drawn for the first time
+- [x] The first two pictures of a race still take 40 to 60 ms on a Raspberry Pi 4, 20 ms of it for models that are sent already. Probably the driver, which builds
+  its shaders when something is drawn for the first time. Left as it is: two pictures at the very start, before anyone can drive
 - [x] The first picture of a race takes 120 ms with DirectX 8 on the Windows laptop and about three later ones 12 to 22 ms: the driver builds a program for each new
   combination of settings, 9 to 19 ms each, about ten times and never twice. Left as it is: most of it falls into the first picture, right after the loading screen
 - [x] Changing models are sent about 20 times for a picture and indices 11 times: two thirds are figures that move, the rest shadows on the ground. Those send all
   there is room for; to send only what is used was tried and gains nothing measurable, neither on a PC nor on a Raspberry Pi 4. All of it takes 0.7 of 23 ms there
-- [ ] Game logic: small on all computers of today, but the Wii and the PSP are far slower than a Raspberry Pi 4
-- [ ] Loading a race
+- [x] Loading: 1.3 s for the menus and 1.5 s for a race on a Raspberry Pi 4, 0.15 and 0.2 s on the Arch computer. No part stands out ([SPEED.md](SPEED.md))
 - [x] Memory: how much the game needs at most, and what for ([SPEED.md](SPEED.md)). Without a picture 26 MB in a race with 6 cars, a quarter of it sounds. The Wii has 88 MB
   in all, the first PSP 32 MB. The original's block of 50 MB, which only the Windows program uses, is not asked for elsewhere any more.
   The 1.2 MB of menus is only what is loaded when one quits from there: after 20 times menu and race the game holds no more than after a few
-- [ ] Memory with OpenGL: 126 MB on a Raspberry Pi 4 and 35 MB without a picture. How much of the rest is textures, how much the driver? Too much for a Wii
+- [x] Memory with OpenGL: the textures of a race are 34 to 49 MB, all uncompressed, and the terrain's points 19 MB, both on the graphics card. Of the 126 MB the system
+  counts on a Raspberry Pi 4, 53 are libraries of the graphics driver ([SPEED.md](SPEED.md)). Nothing to do on such computers
+- [ ] For a Wii or PSP, with step 13: packed textures (half a byte for a pixel without transparency, so an eighth), smaller points of the terrain (19 MB, 36 bytes
+  each; half is possible), and the speed of the game logic, which is small on all computers of today. Three cubes for reflections are 10.5 MB of the textures
 
 ## The first release (step 12a)
 
@@ -319,6 +320,31 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [ ] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
 - [ ] Each package tried on its system from an empty folder, with the launcher and without it
 - [ ] The release as a draft with notes on what works and what does not. The user publishes it, and lists it on the site of the launcher if wanted
+
+## Vulkan (step 12)
+
+A fourth renderer, `/renderer vulkan`, beside DirectX 8, OpenGL and none. It is built on `cBasicRenderer` like the one for OpenGL and shows the same picture.
+
+Decided beforehand:
+- Vulkan 1.1 without extensions but those for the window, so that old drivers and MoltenVK (macOS) can run it. The library is loaded when the game starts, as with OpenGL: the
+  program also starts where there is none.
+- The headers of Khronos go to `third_party/khronos`. The shaders stand in the repository as text and as SPIR-V, so that building needs no Vulkan SDK; a script makes one from
+  the other, and a check says whether they still belong together.
+- What both renderers calculate in the same way (materials, lights, passes, what stands for what) moves to `cBasicRenderer` and is not written twice.
+- OpenGL stays the default where there is no DirectX 8 until Vulkan has proved to be better.
+
+- [ ] Loading the library, choosing a graphics card, a window with an empty picture in the background colour that can change its size; `/checkvulkan` with the validation layers
+- [ ] What both renderers share moves out of `OpenGLRenderer.cpp`. The pictures with OpenGL stay the same to the byte
+- [ ] The game's own picture and the copy to the window, `/pictures`, `/shown` and photos
+- [ ] Memory: buffers and textures in few large blocks, sending through a buffer of its own, waiting for nothing that is still in use
+- [ ] Overlays, texts, particles and polygons: the menus look as with OpenGL
+- [ ] Models: the shaders of OpenGL, one pipeline for each combination of settings, made while loading and kept in a file
+- [ ] Terrain, sky, reflections
+- [ ] Shadows with the stencil buffer
+- [ ] Movies
+- [ ] All pictures of races, battle, split screen and bonus round compared with OpenGL, no message from the validation layers; Windows, Arch Linux, Raspberry Pi 4
+- [ ] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
+- [ ] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
 
 ## Multiplayer (step 10)
 
