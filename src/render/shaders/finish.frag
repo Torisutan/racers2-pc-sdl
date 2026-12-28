@@ -4,12 +4,36 @@
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_EXT_samplerless_texture_functions : require
 #include "colour.glsl"
+#include "exposure.glsl"
 layout(set = 0, binding = 0) uniform texture2D pictures[];
-layout(push_constant) uniform Values {
-    uint light;                 // its place in the table of textures
+layout(push_constant, scalar) uniform Values {
+    sExposures exposures;
+    uint       light;           // its place in the table of textures
+    int        camera;          // -1 = this is no view of a world, like a menu: as it is
 };
 layout(location = 0) out vec4 colour;
+
+// Up to 0.8 every colour stays as it is, so that bricks have the colour of bricks. Above that the brightest of the three comes ever closer to
+// 1, the others keep their proportion to it, and what is very bright turns white. The shape is that of "PBR Neutral" by Khronos, without
+// what that takes away for the reflection of modern materials.
+vec3 Compress(vec3 light)
+{
+    const float start = 0.8, room = 1.0 - start, whitening = 0.15;
+    const float most = max(light.r, max(light.g, light.b));
+    if (most <= start)
+        return light;
+    const float now = 1.0 - room * room / (most + room - start);
+    return mix(vec3(now), light * (now / most), 1.0 / (whitening * (most - now) + 1.0));
+}
+
+// Between 0 and 1, different for neighbours: even areas of it are equally spread (interleaved gradient noise, Jimenez 2014).
+float Noise(vec2 pixel) { return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))); }
+
 void main()
 {
-    colour = vec4(ToSeen(texelFetch(pictures[light], ivec2(gl_FragCoord.xy), 0).rgb), 1.0);
+    vec3 seen = max(texelFetch(pictures[light], ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0));
+    if (camera >= 0)
+        seen = Compress(seen * exposures.values[camera]);
+    // Less than half a step of the 256 up or down: no bands in the sky, and what is exactly one of them stays that.
+    colour = vec4(ToSeen(seen) + (Noise(floor(gl_FragCoord.xy)) - 0.5) * (0.98 / 255.0), 1.0);
 }

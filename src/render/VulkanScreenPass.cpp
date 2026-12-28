@@ -88,7 +88,7 @@ void cVulkanScreenPass::Stop()
     m_layout = VK_NULL_HANDLE;
 }
 
-void cVulkanScreenPass::Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const void *values) const
+void cVulkanScreenPass::Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const std::vector<sPart> &parts) const
 {
     VkRenderingAttachmentInfo colour = {};
     colour.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
@@ -107,9 +107,11 @@ void cVulkanScreenPass::Draw(VkCommandBuffer commands, VkImageView to, int width
     vk.CmdBeginRendering(commands, &drawing);
     vk.CmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipeline);
     vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_layout, 0, 1, &textures, 0, 0);
-    vk.CmdPushConstants(commands, m_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, m_size, values);
     vk.CmdSetViewport(commands, 0, 1, &viewport);
-    vk.CmdSetScissor(commands, 0, 1, &whole);
-    vk.CmdDraw(commands, 3, 1, 0, 0);
+    for (const sPart &part : parts) {
+        vk.CmdPushConstants(commands, m_layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, m_size, part.values);
+        vk.CmdSetScissor(commands, 0, 1, &part.area);
+        vk.CmdDraw(commands, 3, 1, 0, 0);
+    }
     vk.CmdEndRendering(commands);
 }

@@ -1,0 +1,43 @@
+#version 460
+// How bright one camera's part of the picture is, and from that how much of the light its film takes. One group of 8 x 8, each of which looks
+// at 6 x 6 places, so nothing has to be kept in between.
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "exposure.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D pictures[];
+layout(push_constant, scalar) uniform Values {
+    sExposures exposures;
+    uint       light;           // its place in the table of textures
+    uint       camera;
+    ivec4      area;            // left, top, width, height
+    float      step;            // how far it goes towards the new value, 1 = all the way
+    float      fixedAt;         // 0 = it is measured
+};
+shared float brightness[64];
+
+void main()
+{
+    const ivec2 grid = ivec2(48);
+    float sum = 0.0;
+    for (int y = 0; y < 6; y++)
+        for (int x = 0; x < 6; x++) {
+            const ivec2 place = area.xy + (2 * (ivec2(gl_GlobalInvocationID.xy) * 6 + ivec2(x, y)) + 1) * area.zw / (2 * grid);
+            const vec3 seen = min(texelFetch(pictures[light], place, 0).rgb, vec3(1000.0));
+            sum += log2(max(dot(seen, vec3(0.2126, 0.7152, 0.0722)), 0.001));      // black must not count for everything
+        }
+    brightness[gl_LocalInvocationIndex] = sum;
+    barrier();
+    if (gl_LocalInvocationIndex != 0)
+        return;
+    sum = 0.0;
+    for (int i = 0; i < 64; i++)
+        sum += brightness[i];
+    // Only a part of the way to the same brightness everywhere: a world that was meant to be dark stays dark. Never darker:
+    // the light of 2001 ends at white, so nothing would be gained and snow would turn grey.
+    const float middle = exp2(sum / float(grid.x * grid.y));
+    const float wanted = fixedAt > 0.0 ? fixedAt : clamp(pow(0.18 / middle, 0.2), 1.0, 1.25);
+    const float before = exposures.values[camera];
+    exposures.values[camera] = before > 0.0 ? before * pow(wanted / before, step) : wanted;
+}

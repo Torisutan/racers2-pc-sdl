@@ -10,6 +10,7 @@
 #include "ShaderRenderer.h"
 #include "StateHash.h"
 #include "Times.h"
+#include "VulkanComputePass.h"
 #include "VulkanGraph.h"
 #include "VulkanMemory.h"
 #include "VulkanObjects.h"
@@ -18,6 +19,7 @@
 #include "VulkanTextures.h"
 #include "shaders/PassShaders.h"
 #include <algorithm>
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -25,7 +27,8 @@
 struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
         : m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_lightPlace(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_graph(m_device), m_finish(m_device),
+          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_lightPlace(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -75,6 +78,9 @@ private:
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
     void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then
     void DrawWorld(VkCommandBuffer commands);
+    void FindViews(const cScene &scene);
+    void MeasureLight(VkCommandBuffer commands);
+    void FinishLight(VkCommandBuffer commands);
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
     void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
@@ -89,6 +95,11 @@ private:
     cVulkanObjects m_objects;
     cVulkanGraph   m_graph;
     cVulkanScreenPass m_finish;         // from light to m_shown
+    cVulkanComputePass m_measure;       // how bright it is
+    sVulkanMapped  m_exposures;         // exposure.glsl
+    std::vector<VkRect2D> m_views;      // where the picture shows a world, one for each player
+    int            m_newWorld;          // it need not get used to the light slowly
+    unsigned int   m_measured;          // the time of that
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
     int            m_light, m_depth;    // its images: the light that reaches the camera, and how far away it comes from
     int            m_shown;             // the finished picture
@@ -107,6 +118,20 @@ private:
 static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
                       SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
 enum { MOVIE = cBasicRenderer::MAX_TEXTURES };       // its number in the table of textures
+enum { MAX_VIEWS = 4 };
+
+struct sExposureValues {                // exposure.comp
+    VkDeviceAddress exposures;
+    uint32_t        light, camera;
+    VkRect2D        area;
+    float           step, fixedAt;
+};
+struct sFinishValues {                  // finish.frag
+    VkDeviceAddress exposures;
+    uint32_t        light;
+    int32_t         camera;
+};
+static_assert(sizeof(sExposureValues) == 40 && sizeof(sFinishValues) == 16, "as in the shaders");
 
 int cModernRenderer::OpenOutput()
 {
@@ -128,10 +153,17 @@ int cModernRenderer::StartOutput()
         return 0;
     }
     if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT) ||
-        !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(uint32_t), SHOWN_FORMAT)) {
+        !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
+        !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
         return 0;
     }
+    if (!m_exposures.Make(m_device, MAX_VIEWS * sizeof(float), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                          VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)) {
+        SetStartError("The graphics card has no memory left for Vulkan.");
+        return 0;
+    }
+    memset(m_exposures.data, 0, MAX_VIEWS * sizeof(float));
     if (!MakePicture(g_screenSize->w, g_screenSize->h)) {
         SetStartError("Vulkan cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
@@ -145,6 +177,8 @@ void cModernRenderer::StopOutput()
     m_graph.Stop();
     m_width = m_height = m_drawn = 0;
     if (m_device.m_device != VK_NULL_HANDLE) {
+        m_exposures.Delete(m_device);
+        m_measure.Stop();
         m_finish.Stop();
         m_objects.Stop();
         m_textureTable.Stop();
@@ -332,6 +366,7 @@ int cModernRenderer::MakePicture(int width, int height)
     m_graph.Stop();
     m_width = m_height = m_drawn = 0;
     m_objects.Clear();
+    m_views.clear();
     m_textureTable.RemoveView(m_lightPlace);
     m_lightPlace = -1;
     m_light = m_graph.AddImage("light", LIGHT_FORMAT, width, height);
@@ -345,10 +380,8 @@ int cModernRenderer::MakePicture(int width, int height)
             m_graph.AddPass(name, { { from, GRAPH_COPY_FROM }, { next, GRAPH_COPY_TO } }, [this, from, next](VkCommandBuffer commands) { CopyWhole(commands, from, next); });
             last = next;
         }
-    m_graph.AddPass("Finish", { { last, GRAPH_SAMPLED }, { m_shown, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) {
-        const uint32_t light = (uint32_t)m_lightPlace;
-        m_finish.Draw(commands, m_graph.GetView(m_shown), m_width, m_height, m_textureTable.m_set, &light);
-    });
+    m_graph.AddPass("Exposure", { { last, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { MeasureLight(commands); });
+    m_graph.AddPass("Finish", { { last, GRAPH_SAMPLED }, { m_shown, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { FinishLight(commands); });
     m_graph.AddPass("Overlays", { { m_shown, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawOver(commands); });
     if (!m_graph.Make())
         return 0;
@@ -373,6 +406,7 @@ void cModernRenderer::DrawPicture(VkCommandBuffer commands)
         return;
     m_graph.Run(commands);
     m_objects.Clear();
+    m_views.clear();
     m_drawn = 1;
 }
 
@@ -404,13 +438,88 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     }
     m_toPicture.insert(m_toPicture.end(), m_fromPixels.begin(), m_fromPixels.end());
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer());
+    FindViews(scene);
     return 1;
+}
+
+// A camera that shows ground or sky. The cameras of menus and displays do not.
+void cModernRenderer::FindViews(const cScene &scene)
+{
+    for (const sSceneItem &item : scene.m_items) {
+        if (item.layer == SCENE_UNSEEN || item.layer == SCENE_OVERLAYS || (item.kind != SCENE_TERRAIN && item.layer != SCENE_SKY) || item.kind == SCENE_CLEAR)
+            continue;
+        const cRect &area = scene.m_cameras[(size_t)item.camera].area;
+        const int left = std::max(area.x, 0), top = std::max(area.y, 0), right = std::min(area.x + area.w, m_width), bottom = std::min(area.y + area.h, m_height);
+        if (left >= right || top >= bottom)
+            continue;
+        const VkRect2D view = { { left, top }, { (uint32_t)(right - left), (uint32_t)(bottom - top) } };
+        bool known = false;
+        for (const VkRect2D &other : m_views)
+            known = known || memcmp(&other, &view, sizeof(view)) == 0;
+        if (!known && m_views.size() < MAX_VIEWS)
+            m_views.push_back(view);
+    }
+}
+
+// Not in the graph, which only knows images.
+static void WaitForExposures(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAccessFlags2 written, VkPipelineStageFlags2 after, VkAccessFlags2 needed)
+{
+    VkMemoryBarrier2 barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = before;
+    barrier.srcAccessMask = written;
+    barrier.dstStageMask = after;
+    barrier.dstAccessMask = needed;
+    VkDependencyInfo order = {};
+    order.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    order.memoryBarrierCount = 1;
+    order.pMemoryBarriers = &barrier;
+    vk.CmdPipelineBarrier2(commands, &order);
+}
+
+void cModernRenderer::MeasureLight(VkCommandBuffer commands)
+{
+    if (m_views.empty())
+        return;
+    // The eye needs about half a second, whatever the number of pictures.
+    const unsigned int now = PlatformMilliseconds();
+    const float seconds = (float)std::min(now - m_measured, 1000u) / 1000.0f;
+    const float step = m_newWorld ? 1.0f : 1.0f - expf(seconds * -2.0f);
+    m_measured = now;
+    m_newWorld = 0;
+    const float fixedAt = CmdLine_HasArg("/exposure") ? (float)std::max(CmdLine_GetArgInt("/exposure"), 1) / 100.0f : 0.0f;
+    WaitForExposures(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                     VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
+    for (size_t i = 0; i < m_views.size(); i++) {
+        const sExposureValues values = { m_exposures.address, (uint32_t)m_lightPlace, (uint32_t)i, m_views[i], step, fixedAt };
+        m_measure.Run(commands, m_textureTable.m_set, &values, 1, 1);
+    }
+    WaitForExposures(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+                     VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_HOST_READ_BIT);
+}
+
+void cModernRenderer::FinishLight(VkCommandBuffer commands)
+{
+    const VkRect2D whole = { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } };
+    std::vector<sFinishValues> values;
+    std::vector<cVulkanScreenPass::sPart> parts;
+    values.reserve(m_views.size() + 1);         // `parts` points into it
+    if (m_views.empty() || memcmp(&m_views[0], &whole, sizeof(whole)) != 0) {
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1 });
+        parts.push_back({ whole, &values.back() });
+    }
+    for (size_t i = 0; i < m_views.size(); i++) {
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i });
+        parts.push_back({ m_views[i], &values.back() });
+    }
+    m_finish.Draw(commands, m_graph.GetView(m_shown), m_width, m_height, m_textureTable.m_set, parts);
 }
 
 // What is not needed any more leaves the graphics card, and everything that is loaded goes there, so that no picture of a race has to wait for it.
 int cModernRenderer::SetLoadingState(int state)
 {
     FinishScene();
+    m_newWorld = 1;
     if (Commands() != VK_NULL_HANDLE)
         for (size_t i = 0; i < MAX_BUFFERS; i++) {
             cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
@@ -533,9 +642,14 @@ int cModernRenderer::DisplayBackSurface()
     char name[32];
     if (StateHash_PictureDue(name)) {
         WriteScene(name);
-        if (CmdLine_HasArg("/checkvulkan"))
-            fprintf(stderr, "Vulkan objects: %d drawn with %d commands\n", m_objects.m_numDrawn, m_objects.m_numCommands);
         SavePicture(name);
+        if (CmdLine_HasArg("/checkvulkan")) {
+            float exposures[2] = {};            // written by the graphics card
+            if (m_exposures.data)
+                memcpy(exposures, m_exposures.data, sizeof(exposures));
+            fprintf(stderr, "Vulkan objects: %d drawn with %d commands, exposure %.2f %.2f\n", m_objects.m_numDrawn, m_objects.m_numCommands, (double)exposures[0],
+                    (double)exposures[1]);
+        }
     }
     const VkCommandBuffer commands = Commands();
     if (commands != VK_NULL_HANDLE && m_graph.IsMade()) {

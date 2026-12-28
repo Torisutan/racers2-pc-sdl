@@ -35,7 +35,7 @@ MODERN = [
 ]
 # For passes over a whole image: the first is the same for all, the others belong to who draws
 SCREEN = [('sScreenVertexCode', 'screen.vert', [])]
-PASSES = [('sFinishFragmentCode', 'finish.frag', [])]
+PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sExposureComputeCode', 'exposure.comp', [])]
 HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN), ('ScreenShaders.h', 'vulkan1.3', SCREEN),
            ('PassShaders.h', 'vulkan1.3', PASSES)]
 
@@ -44,7 +44,7 @@ def checksum():
     """Of all shaders in the order of their names, with the line ends of Unix. CMakeLists.txt does the same."""
     text = ''
     for name in sorted(os.listdir(FOLDER)):
-        if name.endswith(('.vert', '.frag', '.glsl')):
+        if name.endswith(('.vert', '.frag', '.comp', '.glsl')):
             with open(os.path.join(FOLDER, name), encoding='ascii') as file:
                 text += file.read()
     return hashlib.sha256(text.encode('ascii')).hexdigest()

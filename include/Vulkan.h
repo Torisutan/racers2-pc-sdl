@@ -106,6 +106,7 @@
 // For the modern renderer. 0 without VULKAN_MODERN (VulkanDevice.h).
 #define LR2_VULKAN_MODERN_FUNCTIONS(F) \
     F(CmdBeginRendering) \
+    F(CmdDispatch) \
     F(CmdDrawIndexedIndirect) \
     F(CmdEndRendering) \
     F(CmdPipelineBarrier2) \
@@ -117,6 +118,7 @@
     F(CmdSetStencilOp) \
     F(CmdSetStencilTestEnable) \
     F(CmdWriteTimestamp2) \
+    F(CreateComputePipelines) \
     F(CreateQueryPool) \
     F(DestroyQueryPool) \
     F(GetBufferDeviceAddress) \
