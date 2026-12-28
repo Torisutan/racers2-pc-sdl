@@ -10,7 +10,8 @@ LEGO Racers 2 (PC, 2001) for the systems of today. **You need your own copy of t
 Unpack the zip into the folder of the installed game, the one with `GAMEDATA.GTC`, or put the AppImage there and make it executable. It can also be somewhere else:
 `racers2 --game "C:\Games\LEGO Racers 2"`. The game itself is not changed.
 
-With [RecompLauncher](https://recomplauncher.com) you pick the folder of the installed game once and press Play.
+With [RecompLauncher](https://recomplauncher.com) you pick the folder of the installed game once and press Play. On Linux this needs `v0.1.0-beta.3` or later:
+the older ones named their program wrongly for it.
 
 The game starts in full screen, in the size of your screen and with the best graphics. "Graphics" in the menu changes that and the game remembers it. On a slow computer, such as a Raspberry Pi with a large screen, a lower "Screen Resolution" helps most; `/windowed` opens a window.
 

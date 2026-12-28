@@ -14,7 +14,7 @@
     }
   ],
   "start": {
-    "program": ["racers2.exe", "racers2-Linux.AppImage"],
+    "program": ["racers2.exe", "racers2.AppImage", "AppRun"],
     "args": ["--game={input:game}", "--data={data}"],
     "opens": "game"
   },
