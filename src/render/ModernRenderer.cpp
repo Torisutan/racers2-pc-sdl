@@ -9,6 +9,7 @@
 #include "ShaderRenderer.h"
 #include "StateHash.h"
 #include "Times.h"
+#include "VulkanGraph.h"
 #include "VulkanMemory.h"
 #include "VulkanScreen.h"
 #include <stdio.h>
@@ -16,7 +17,7 @@
 
 struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
-        : m_window(m_device), m_image(VK_NULL_HANDLE), m_memory(VK_NULL_HANDLE), m_view(VK_NULL_HANDLE), m_width(0), m_height(0), m_clearColour(), m_drawn(0),
+        : m_window(m_device), m_graph(m_device), m_light(-1), m_depth(-1), m_shown(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0),
           m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
@@ -52,18 +53,19 @@ private:
     int  StartOutput();         // all but the window. 0 = failed
     void StopOutput();
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
-    void DeletePicture();
-    void DrawPicture(VkCommandBuffer commands);     // it can be copied then (TRANSFER_SRC_OPTIMAL)
+    void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then
+    void DrawWorld(VkCommandBuffer commands);
+    void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
 
     cVulkanDevice  m_device;
     cVulkanScreen  m_window;
-    VkImage        m_image;             // the finished picture
-    VkDeviceMemory m_memory;
-    VkImageView    m_view;
+    cVulkanGraph   m_graph;
+    int            m_light, m_depth;    // its images: the light that reaches the camera, and how far away it comes from
+    int            m_shown;             // the finished picture
     int            m_width, m_height;
     float          m_clearColour[4];
-    int            m_drawn;             // it is in m_image, and has not been shown
+    int            m_drawn;             // it is in m_shown, and has not been shown
     int            m_restarts;          // so many times without 100 pictures in between
     int            m_goodPictures;      // since the last one
     unsigned int   m_restartTime;
@@ -94,7 +96,8 @@ int cModernRenderer::StartOutput()
 void cModernRenderer::StopOutput()
 {
     m_window.Stop();                    // waits until the graphics card is done
-    DeletePicture();
+    m_graph.Stop();
+    m_width = m_height = m_drawn = 0;
     m_device.Stop();
 }
 
@@ -147,56 +150,25 @@ int cModernRenderer::MostTextureSize(int sides) const
 
 // ---- the picture
 
-void cModernRenderer::DeletePicture()
-{
-    if (m_device.m_device != VK_NULL_HANDLE) {
-        vk.DestroyImageView(m_device.m_device, m_view, 0);
-        vk.DestroyImage(m_device.m_device, m_image, 0);
-        vk.FreeMemory(m_device.m_device, m_memory, 0);
-    }
-    m_view = VK_NULL_HANDLE;
-    m_image = VK_NULL_HANDLE;
-    m_memory = VK_NULL_HANDLE;
-    m_width = m_height = 0;
-    m_drawn = 0;
-}
-
 int cModernRenderer::MakePicture(int width, int height)
 {
-    DeletePicture();
-    const VkDevice device = m_device.m_device;
-    const uint32_t most = m_device.m_properties.limits.maxImageDimension2D;
-    if (width <= 0 || height <= 0 || (uint32_t)width > most || (uint32_t)height > most)
+    m_graph.Stop();
+    m_width = m_height = m_drawn = 0;
+    const VkFormat light = VK_FORMAT_R16G16B16A16_SFLOAT;
+    m_light = m_graph.AddImage("light", light, width, height);
+    m_depth = m_graph.AddImage("depth", VK_FORMAT_D32_SFLOAT, width, height);
+    m_shown = m_graph.AddLasting("shown", VK_FORMAT_R8G8B8A8_UNORM, width, height, GRAPH_COPY_FROM);
+    m_graph.AddPass("World", { { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawWorld(commands); });
+    int last = m_light;
+    if (CmdLine_HasArg("/testgraph"))           // some more images, of which never more than two are needed at the same time
+        for (const char *name : { "Test 1", "Test 2", "Test 3", "Test 4", "Test 5" }) {
+            const int next = m_graph.AddImage("test", light, width, height), from = last;
+            m_graph.AddPass(name, { { from, GRAPH_COPY_FROM }, { next, GRAPH_COPY_TO } }, [this, from, next](VkCommandBuffer commands) { CopyWhole(commands, from, next); });
+            last = next;
+        }
+    m_graph.AddPass("Finish", { { last, GRAPH_COPY_FROM }, { m_shown, GRAPH_COPY_TO } }, [this, last](VkCommandBuffer commands) { CopyWhole(commands, last, m_shown); });
+    if (!m_graph.Make())
         return 0;
-    VkImageCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-    info.imageType = VK_IMAGE_TYPE_2D;
-    info.format = VK_FORMAT_R8G8B8A8_UNORM;
-    info.extent = { (uint32_t)width, (uint32_t)height, 1 };
-    info.mipLevels = 1;
-    info.arrayLayers = 1;
-    info.samples = VK_SAMPLE_COUNT_1_BIT;
-    info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    info.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-    info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vk.CreateImage(device, &info, 0, &m_image) != VK_SUCCESS) {
-        m_image = VK_NULL_HANDLE;
-        return 0;
-    }
-    VkMemoryRequirements needs;
-    vk.GetImageMemoryRequirements(device, m_image, &needs);
-    VkImageViewCreateInfo look = {};
-    look.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
-    look.image = m_image;
-    look.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    look.format = info.format;
-    look.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-    if (!m_device.Allocate(needs, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, m_memory) || vk.BindImageMemory(device, m_image, m_memory, 0) != VK_SUCCESS ||
-        vk.CreateImageView(device, &look, 0, &m_view) != VK_SUCCESS) {
-        DeletePicture();
-        return 0;
-    }
     m_width = width;
     m_height = height;
     return 1;
@@ -211,48 +183,44 @@ void cModernRenderer::ClearPicture(unsigned int what, const float (&colour)[4])
 
 void cModernRenderer::DrawPicture(VkCommandBuffer commands)
 {
-    if (m_drawn || m_image == VK_NULL_HANDLE)
+    if (m_drawn)
         return;
-    VkImageMemoryBarrier2 barrier = {};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-    barrier.srcStageMask = VK_PIPELINE_STAGE_2_BLIT_BIT | VK_PIPELINE_STAGE_2_COPY_BIT;         // of the picture before
-    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-    barrier.dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = m_image;
-    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-    VkDependencyInfo order = {};
-    order.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-    order.imageMemoryBarrierCount = 1;
-    order.pImageMemoryBarriers = &barrier;
-    vk.CmdPipelineBarrier2(commands, &order);
+    m_graph.Run(commands);
+    m_drawn = 1;
+}
 
-    VkRenderingAttachmentInfo colour = {};
-    colour.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-    colour.imageView = m_view;
-    colour.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    colour.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    colour.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    memcpy(colour.clearValue.color.float32, m_clearColour, sizeof(m_clearColour));
+void cModernRenderer::DrawWorld(VkCommandBuffer commands)
+{
+    VkRenderingAttachmentInfo light = {}, depth = {};
+    light.sType = depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    light.imageView = m_graph.GetView(m_light);
+    depth.imageView = m_graph.GetView(m_depth);
+    light.imageLayout = depth.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
+    light.loadOp = depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    light.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    memcpy(light.clearValue.color.float32, m_clearColour, sizeof(m_clearColour));
+    if (CmdLine_HasArg("/testgraph"))           // the background of a race is black, and so is an image in which nothing has arrived
+        light.clearValue.color = { { 0.25f, 0.5f, 0.75f, 1.0f } };
+    depth.clearValue.depthStencil = { 1.0f, 0 };
     VkRenderingInfo drawing = {};
     drawing.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
     drawing.renderArea = { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } };
     drawing.layerCount = 1;
     drawing.colorAttachmentCount = 1;
-    drawing.pColorAttachments = &colour;
+    drawing.pColorAttachments = &light;
+    drawing.pDepthAttachment = &depth;
     vk.CmdBeginRendering(commands, &drawing);
     vk.CmdEndRendering(commands);
+}
 
-    barrier.srcStageMask = barrier.dstStageMask;
-    barrier.srcAccessMask = barrier.dstAccessMask;
-    barrier.dstStageMask = VK_PIPELINE_STAGE_2_BLIT_BIT | VK_PIPELINE_STAGE_2_COPY_BIT;
-    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
-    barrier.oldLayout = barrier.newLayout;
-    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-    vk.CmdPipelineBarrier2(commands, &order);
-    m_drawn = 1;
+void cModernRenderer::CopyWhole(VkCommandBuffer commands, int from, int to)
+{
+    VkImageBlit copy = {};
+    copy.srcSubresource = copy.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+    copy.srcOffsets[1] = copy.dstOffsets[1] = { m_width, m_height, 1 };
+    vk.CmdBlitImage(commands, m_graph.GetImage(from), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, m_graph.GetImage(to), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy,
+                    VK_FILTER_NEAREST);
 }
 
 unsigned char *cModernRenderer::ReadPicture(unsigned char *pixels, int &pitch)
@@ -260,13 +228,13 @@ unsigned char *cModernRenderer::ReadPicture(unsigned char *pixels, int &pitch)
     const VkCommandBuffer commands = m_window.Commands();
     const size_t size = (size_t)m_width * (size_t)m_height * 4;
     sVulkanMapped buffer;
-    if (commands == VK_NULL_HANDLE || !buffer.Make(m_device, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
+    if (commands == VK_NULL_HANDLE || !m_graph.IsMade() || !buffer.Make(m_device, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
         return 0;
     DrawPicture(commands);
     VkBufferImageCopy copy = {};
     copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
     copy.imageExtent = { (uint32_t)m_width, (uint32_t)m_height, 1 };
-    vk.CmdCopyImageToBuffer(commands, m_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer.buffer, 1, &copy);
+    vk.CmdCopyImageToBuffer(commands, m_graph.GetImage(m_shown), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer.buffer, 1, &copy);
     VkMemoryBarrier2 barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
     barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
@@ -296,15 +264,16 @@ int cModernRenderer::DisplayBackSurface()
         SavePicture(name);
     }
     const VkCommandBuffer commands = m_window.Commands();
-    if (commands != VK_NULL_HANDLE && m_image != VK_NULL_HANDLE) {
+    if (commands != VK_NULL_HANDLE && m_graph.IsMade()) {
         DrawPicture(commands);
         cRect area(0, 0, 0, 0);         // stays empty while the window is minimised
         PlacePicture(area);
-        m_window.Show(m_image, m_width, m_height, { area.x, area.y, area.w, area.h });
+        m_window.Show(m_graph.GetImage(m_shown), m_width, m_height, { area.x, area.y, area.w, area.h });
         m_drawn = 0;
         if (gTimesActive) {             // otherwise its time would be lost in whichever call has to wait for it
             cTimed timed("Waiting for the graphics chip");
-            m_device.WaitIdle();
+            if (m_device.WaitIdle())
+                m_graph.ReadTimes();
         }
     }
     if (m_device.IsLost())

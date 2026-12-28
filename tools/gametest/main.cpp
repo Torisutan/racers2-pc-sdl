@@ -28,6 +28,7 @@
 #include "Localisation.h"
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
+#include "VulkanGraph.h"
 #include "VulkanMemory.h"
 #include "NetworkControl.h"
 #include "NetworkManager.h"
@@ -2104,6 +2105,49 @@ static void TestGameFolder()
     CHECK(CmdLine_GetGameFolder() == 0 && !CmdLine_HasArg("/steps"));
 }
 
+// ---- which images of a picture share memory
+
+static void TestGraphMemory()
+{
+    // Each only until the next has it: two places are enough. One that is always there gets its own.
+    std::vector<sGraphPlace> chain;
+    for (int i = 0; i < 6; i++)
+        chain.push_back({ 1000, 256, i, i + 1, 0 });
+    CHECK(PlaceInMemory(chain) == 2024 && chain[0].offset == chain[2].offset && chain[1].offset == chain[5].offset);
+    chain.push_back({ 100, 1, 0, 6, 0 });
+    CHECK(PlaceInMemory(chain) == 2124);
+    std::vector<sGraphPlace> none;
+    CHECK(PlaceInMemory(none) == 0);
+
+    unsigned random = 1;
+    const auto Next = [&random](unsigned below) {
+        random = random * 1103515245u + 12345u;
+        return (random >> 16) % below;
+    };
+    int wrong = 0;
+    for (int turn = 0; turn < 2000; turn++) {
+        std::vector<sGraphPlace> places(1 + Next(12));
+        uint64_t apart = 0, end = 0;
+        for (sGraphPlace &place : places) {
+            const int first = (int)Next(10);
+            place = { 1 + Next(5000), (uint64_t)1 << Next(9), first, first + (int)Next(5), 0 };
+            apart += place.size + place.alignment;
+        }
+        const uint64_t all = PlaceInMemory(places);
+        for (size_t i = 0; i < places.size(); i++) {
+            const sGraphPlace &a = places[i];
+            end = a.offset + a.size > end ? a.offset + a.size : end;
+            wrong += a.offset % a.alignment != 0;
+            for (size_t j = 0; j < i; j++) {
+                const sGraphPlace &b = places[j];
+                wrong += a.first <= b.last && b.first <= a.last && a.offset < b.offset + b.size && b.offset < a.offset + a.size;
+            }
+        }
+        wrong += all != end || all > apart;
+    }
+    CHECK(wrong == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && strcmp(argv[1], "/gamesounds") == 0)
@@ -2125,6 +2169,7 @@ int main(int argc, char **argv)
         TestNewControllers();
         TestPlaceTexts();
         TestVulkanMemory();
+        TestGraphMemory();
         TestGameFolder();
         TestDataFolder();
         TestPlayerNames();

@@ -20,6 +20,12 @@ struct sTimedPart {
     unsigned long long  inPicture;      // since the last picture began
 };
 
+struct sCardPart {
+    const char *name;
+    unsigned    count;
+    double      sum, longest;           // milliseconds
+};
+
 struct sLongPicture {
     unsigned int                    number;
     unsigned long long              time;
@@ -32,6 +38,7 @@ struct sTimedPhase {
     unsigned long long      time;
     unsigned int            steps, pictures;
     std::vector<sLongPicture> longest;          // the longest first
+    std::vector<sCardPart>  card;               // in the order they came
 };
 
 struct sRunning {
@@ -47,7 +54,7 @@ static bool FindFileName()
 }
 
 struct cTimes {
-    sTimedPhase           phases[2] = { { "Start, menus and loading", {}, 0, 0, 0, {} }, { "Races", {}, 0, 0, 0, {} } };
+    sTimedPhase           phases[2] = { { "Start, menus and loading", {}, 0, 0, 0, {}, {} }, { "Races", {}, 0, 0, 0, {}, {} } };
     int                   phase = 0;
     std::vector<sRunning> running;
     unsigned long long    phaseStart = PlatformTicks();
@@ -94,6 +101,22 @@ void Times_Stop()
     if (time > part.longest)
         part.longest = time;
     times.running.pop_back();
+}
+
+void Times_Card(const char *name, double milliseconds)
+{
+    if (!gTimesActive)
+        return;
+    std::vector<sCardPart> &card = Times().phases[Times().phase].card;
+    size_t part = 0;
+    while (part < card.size() && strcmp(card[part].name, name) != 0)
+        part++;
+    if (part == card.size())
+        card.push_back({ name, 0, 0.0, 0.0 });
+    card[part].count++;
+    card[part].sum += milliseconds;
+    if (milliseconds > card[part].longest)
+        card[part].longest = milliseconds;
 }
 
 // Keeps the last picture if it is one of the longest.
@@ -197,6 +220,10 @@ void cTimes::Write()
         fprintf(file, "%s: %.0f ms, %u steps, %u pictures\n", from.name, Milliseconds(from.time), from.steps, from.pictures);
         fprintf(file, "%10s %8s %10s %10s  (milliseconds)\n", "all", "times", "each", "longest");
         WritePart(file, from, -1, 0);
+        if (!from.card.empty())
+            fprintf(file, "On the graphics card:\n");
+        for (const sCardPart &part : from.card)
+            fprintf(file, "%10.1f %8u %10.3f %10.3f  %s\n", part.sum, part.count, part.sum / (double)part.count, part.longest, part.name);
         fprintf(file, "\n");
     }
     for (const sLongPicture &picture : phases[1].longest) {
