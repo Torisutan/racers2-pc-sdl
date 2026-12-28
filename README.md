@@ -67,8 +67,9 @@ Server =
 `VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
 speed of the game depends on neither.
 
-`Server` is the name of a server that brings players together over the internet, with `:` and a port if it is not 2310 ([docs/SERVER.md](docs/SERVER.md)). Who opens a network game
-then signs it in there. Without a name, the game asks no server. `/server NAME` comes first.
+`Server` is the name of a server that brings players together over the internet, with `:` and a port if it is not 2310 ([docs/SERVER.md](docs/SERVER.md)). With a name
+there, "Internet" under "2 Player" lists the games that are open there, and a game opened under it is in that list for everybody. "Network" stays in the local network. Without a name, "Internet" is
+grey and the game asks no server. `/server NAME` comes first.
 
 Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 

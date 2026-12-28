@@ -68,6 +68,8 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "SelectCar.h"         // cCarSelect (ctor 0x0042b690)
 #include "NameEntry.h"         // cNameEntry (ctor 0x004243b0)
 #include "ControllerConfig.h"  // cControllerConfig (ctor 0x00415760)
+#include "CmdLine.h"
+#include "NetworkManager.h"
 #include "NetworkMenu.h"       // cLobbyDetailsDisplay (ctor 0x004258d0)
 #include "NetMessages.h"       // CleanNetLetter
 #include "LeagueTracks.h"      // cLeagueTracks (ctor 0x00416b20)
@@ -1114,7 +1116,10 @@ int cMenuManager::SelectMenuItem()
         case 0:
             PushMenu(0x13, -1, 0);
             break;
+        case 1:             // port: "Internet"
         case 2:
+            // A code for friends is only on the command line, and there it is for a game in the local network as well.
+            gpNetworkManager->SetGames(item == 1 ? NET_GAMES_PUBLIC : CmdLine_HasArg("/server") || CmdLine_HasArg("/codefile") ? NET_GAMES_BY_CODE : NET_GAMES_LOCAL);
             PushMenu(0x14, -1, 0);
             break;
         case 5:
@@ -3131,7 +3136,8 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[6]->SetText(0x65, 0, 0.0f);
         m_text[0]->SetText(0x75, 0, 0.0f);
         m_text[1]->SetText(0x76, 0, 0.0f);          // port: "Internet"; retail has the text, but not the line
-        m_optionDisabled[1] = 1;                    // until there are games over the internet
+        if (gTheGameManager.m_networkControl->m_initialised != 7 || !gpNetworkManager->HasServer())
+            m_optionDisabled[1] = 1;                // there is no server in settings.ini
         m_text[2]->SetText(0x77, 0, 0.0f);
         if (gTheGameManager.m_networkControl->m_initialised != 7)
             m_optionDisabled[2] = 1;
@@ -3379,7 +3385,7 @@ void cMenuManager::CreateMenu(int type, int option)
     case 0x14:
         m_menuPos = sPoint(0.5f, 0.5f);
         titleColour = 0;
-        m_text[6]->SetText(0x77, 0, 0.0f);
+        m_text[6]->SetText(gpNetworkManager->GetGames() == NET_GAMES_PUBLIC ? 0x76 : 0x77, 0, 0.0f);     // port: "Internet"
         m_text[0]->SetText(0xb4, 0, 0.0f);
         m_text[1]->SetText(0xb3, 0, 0.0f);
         m_text[5]->SetText(6, 0, 0.0f);

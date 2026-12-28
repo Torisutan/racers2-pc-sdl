@@ -48,7 +48,7 @@ int main(int argc, char **argv)
     printf("Listening on port %ld\n", port);
     fflush(stdout);
     // It says how many games there are, but writes nobody's address down.
-    for (int told = 0, toldRelays = 0;;) {
+    for (int told = 0, toldPublic = 0, toldRelays = 0;;) {
         PlatformWaitForPacket(socket, 1000);
         sPlatformAddress from;
         unsigned char packet[PLATFORM_PACKET_SIZE];
@@ -56,12 +56,13 @@ int main(int argc, char **argv)
         for (int i = 0; i < 1000 && (size = PlatformReceivePacket(socket, from, packet, sizeof(packet))) >= 0; i++)
             server->TakePacket(from, packet, size, Milliseconds());
         server->Update(Milliseconds());
-        const int count = server->GetHostCount(), relays = server->GetRelayCount();
-        if (count != told || relays != toldRelays) {
-            printf("Hosts: %d, relayed guests: %d\n", count, relays);
+        const int count = server->GetHostCount(), publicGames = server->GetPublicCount(), relays = server->GetRelayCount();
+        if (count != told || publicGames != toldPublic || relays != toldRelays) {
+            printf("Hosts: %d, public games: %d, relayed guests: %d\n", count, publicGames, relays);
             fflush(stdout);
         }
         told = count;
+        toldPublic = publicGames;
         toldRelays = relays;
     }
 }

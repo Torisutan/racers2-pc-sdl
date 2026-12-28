@@ -11,6 +11,8 @@
 
 #include "NetServerPackets.h"
 
+// A host can offer its game to everybody. The server then has it in the list that others get with StartListing. Who has chosen a game there goes on with
+// StartAsking and its code.
 struct cNetIntroductionUser {
     virtual void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) = 0;
     virtual void GetRandomBytes(unsigned char *bytes, int size) = 0;        // that nobody can guess
@@ -21,7 +23,7 @@ protected:
 enum eNetIntroduction {
     NET_INTRODUCTION_NONE,
     NET_INTRODUCTION_WAITING,       // the server has not answered yet
-    NET_INTRODUCTION_DONE,          // the host is signed in; the guest knows the host
+    NET_INTRODUCTION_DONE,          // the host is signed in; the guest knows the host, or the list
     NET_INTRODUCTION_UNKNOWN,       // the guest: no game with this code. It goes on asking
     NET_INTRODUCTION_OTHER_NETWORK, // the guest: the host cannot be reached over IPv4, or not over IPv6
     NET_INTRODUCTION_FULL           // the host: the server takes no more
@@ -35,7 +37,9 @@ struct cNetIntroduction {
     // Of all the addresses of the server, the first one of IPv4 and the first one of IPv6 are used, both at the same time.
     void StartHosting(const sPlatformAddress *servers, int count, const unsigned char *secretKey, unsigned int now);
     void StartAsking(const sPlatformAddress *servers, int count, const unsigned char *code, unsigned int now);
+    void StartListing(const sPlatformAddress *servers, int count, unsigned int dataSum, unsigned int now);
     void Stop();
+    void Offer(const sNetListing *game);                        // of the host, each round; 0 = not for everybody (any more)
     // Each round: TakePacket for every packet that has come, then Update. True: it was one of these and for nobody else.
     bool TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
@@ -48,11 +52,14 @@ struct cNetIntroduction {
 
     eNetIntroduction GetState() const;
     bool IsAsking() const { return m_kind == ASKING; }
+    bool IsListing() const { return m_kind == LISTING; }
+    int  GetListedCount() const { return m_listedCount; }       // public games
+    const sNetListed &GetListed(int i) const { return m_listed[i]; }
     int  GetAddresses(sPlatformAddress *addresses) const;       // of the host, MOST_ADDRESSES at most; for the guest
     const unsigned char *GetHostKey() const { return m_hostKey; }       // fits the code; for the guest once there is an address
 
 private:
-    enum eKind { NOTHING, HOSTING, ASKING };
+    enum eKind { NOTHING, HOSTING, ASKING, LISTING };
     struct sLine {                              // to the server over IPv4, or over IPv6
         bool             isUsed;
         sPlatformAddress server;
@@ -70,6 +77,9 @@ private:
         bool             isHostKnown;
         bool             hasRelay;
         unsigned int     relay;                 // its number
+        unsigned int     offeredAt;             // by the host
+        int              listedCount;
+        sNetListed       listed[NET_MOST_LISTED];
     };
     struct sGuest {
         sPlatformAddress address;
@@ -81,6 +91,8 @@ private:
     void Start(eKind kind, const sPlatformAddress *servers, int count);
     void Ask(sLine &line, unsigned int now);
     void AskRelay(const sLine &line);
+    void SendGame(sLine &line, const sNetListing &game, unsigned int now);
+    void TakeGames(sLine &line, const unsigned char *packet, int size);
     void Prove(const sLine &line, const unsigned char *check);
     void TakeFound(sLine &line, const unsigned char *packet, unsigned int now);
     void AddGuest(const sPlatformAddress &address, unsigned int now);
@@ -97,6 +109,11 @@ private:
     bool          m_isReached;
     sGuest        m_guests[MOST_GUESTS];
     int           m_nextGuest;
+    bool          m_isOffered, m_isOfferNew;
+    sNetListing   m_offered;
+    unsigned int  m_dataSum;                    // for the list
+    sNetListed    m_listed[2 * NET_MOST_LISTED];        // from both lines, each game once
+    int           m_listedCount;
 };
 
 #endif // LR2_NETINTRODUCTION_H

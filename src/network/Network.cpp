@@ -23,8 +23,11 @@ static const int            MOST_NETWORKS = 16;
 static const int            MOST_PLACES = 8;       // addresses of one name
 static const int            MOST_PACKETS = 1000;    // in one Update, so that nobody can hold up the game with packets
 static const unsigned int   ASK_AGAIN = 90;
+static const unsigned int   JOIN_PUBLIC = 20000;    // milliseconds: until then a game from the list has to answer
+static const unsigned int   NOT_LISTED = 3000;      // or the server has to know it
 static const size_t         MOST_WAITING = 1000;    // messages without room
 
+static_assert(NET_LISTED_NAME_SIZE == NET_NAME_SIZE, "a game has one name");
 static_assert(NET_LONGEST_MESSAGE <= NET_LONGEST_DATA, "every message of the game fits into one of the session");
 
 // The session with its socket. What happens in it waits here until the manager can take it, because the game answers with calls that the
@@ -62,6 +65,8 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         session.Leave();
         session.StopSearch();
         introduction.Stop();
+        m_isJoiningPublic = false;
+        m_publicEnd = NET_END_NONE;
         m_told = NET_INTRODUCTION_NONE;
         events.clear();
         waiting.clear();
@@ -120,7 +125,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
 
     void SignIn()
     {
-        if (FindServer())
+        if (games != NET_GAMES_LOCAL && FindServer())
             introduction.StartHosting(m_servers, m_serverCount, session.GetSecretKey(), PlatformMilliseconds());
     }
 
@@ -129,6 +134,57 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         if (m_hasCode && !introduction.IsAsking() && FindServer())
             introduction.StartAsking(m_servers, m_serverCount, m_code, PlatformMilliseconds());
     }
+
+    void ListPublic()
+    {
+        if (!introduction.IsListing() && !m_isJoiningPublic && FindServer())
+            introduction.StartListing(m_servers, m_serverCount, session.GetDataSum(), PlatformMilliseconds());
+    }
+
+    // The server introduces us to the host. The local networks are asked as well: a router may not let two players behind it meet from outside.
+    void JoinPublic(const sNetListed &game)
+    {
+        if (game.protocol != NET_PROTOCOL) {
+            m_publicEnd = NET_END_OTHER_VERSION;
+            return;
+        }
+        m_isJoiningPublic = true;
+        m_joiningSince = PlatformMilliseconds();
+        memcpy(m_joining, game.code, sizeof(m_joining));
+        introduction.StartAsking(m_servers, m_serverCount, m_joining, m_joiningSince);
+        session.StartSearch(m_joiningSince);
+    }
+
+    void UpdatePublic()
+    {
+        if (games == NET_GAMES_PUBLIC && session.GetState() == NET_SESSION_HOSTING) {
+            sNetListing own = { session.GetDataSum(), session.GetPlayerCount(), session.GetMostPlayers(), {} };
+            memcpy(own.name, session.GetName(), sizeof(own.name));
+            introduction.Offer(session.IsLocked() ? nullptr : &own);
+        }
+        if (!m_isJoiningPublic)
+            return;
+        const unsigned int now = PlatformMilliseconds();
+        for (int i = 0; i < session.GetGameCount(); i++) {
+            unsigned char code[NET_CODE_SIZE];
+            NetCode(code, session.GetGame(i).key);
+            if (memcmp(code, m_joining, sizeof(code)) != 0)
+                continue;
+            const sNetGame game = session.GetGame(i);
+            Leave();
+            session.Join(game, now);
+            return;
+        }
+        const unsigned int passed = now - m_joiningSince;
+        if (passed >= JOIN_PUBLIC || (passed >= NOT_LISTED && introduction.GetState() == NET_INTRODUCTION_UNKNOWN)) {
+            Leave();
+            m_publicEnd = NET_END_LOST;
+        }
+    }
+
+    bool    HasServer() const { return m_server[0] != 0; }
+    bool    IsJoiningPublic() const { return m_isJoiningPublic; }
+    eNetEnd GetEnd() const { return m_publicEnd != NET_END_NONE ? m_publicEnd : session.GetEnd(); }
 
     // With a code only the game of this host counts, in the local network too.
     bool IsWanted(const sNetGame &game) const
@@ -177,6 +233,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
             if (m_hasCode && IsWanted(session.GetGame(i)))
                 introduction.SetReached();
         }
+        UpdatePublic();
         introduction.Update(PlatformMilliseconds());
         TellIntroduction();
     }
@@ -198,6 +255,8 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
     std::deque<sEvent> waiting;
     sNetGame           listed[NET_MOST_GAMES] = {};     // the games that GetSessions gave out
     int                listedCount = 0;
+    eNetGames          games = NET_GAMES_BY_CODE;
+    sNetListed         listedPublic[NET_MOST_GAMES] = {};       // the same for public ones
 
 private:
     void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override
@@ -244,7 +303,7 @@ private:
             return;
         m_told = state;
         const char *const text = state == NET_INTRODUCTION_WAITING ? "no answer from the server"
-                               : state == NET_INTRODUCTION_DONE ? (introduction.IsAsking() ? "the server knows the game" : "signed in at the server")
+                               : state == NET_INTRODUCTION_DONE ? (introduction.IsListing() ? "the server has sent its list" : introduction.IsAsking() ? "the server knows the game" : "signed in at the server")
                                : state == NET_INTRODUCTION_UNKNOWN ? "the server knows no game with this code"
                                : state == NET_INTRODUCTION_OTHER_NETWORK ? "one of the two has only IPv4 and the other one only IPv6, so it has to go through the server"
                                : state == NET_INTRODUCTION_FULL ? "the server takes no more games" : nullptr;
@@ -276,6 +335,10 @@ private:
     bool             m_hasCode = false;
     unsigned char    m_code[NET_CODE_SIZE] = {};
     eNetIntroduction m_told = NET_INTRODUCTION_NONE;
+    bool             m_isJoiningPublic = false;
+    unsigned int     m_joiningSince = 0;
+    unsigned char    m_joining[NET_CODE_SIZE] = {};
+    eNetEnd          m_publicEnd = NET_END_NONE;        // why a game from the list could not be joined
 };
 
 static const unsigned int NO_FRAME = 0xffffffffu;
@@ -326,7 +389,7 @@ void cNetworkManager::Shutdown()
     m_transport = nullptr;
 }
 
-eNetEnd cNetworkManager::GetEnd() const { return m_transport != nullptr ? m_transport->session.GetEnd() : NET_END_NONE; }
+eNetEnd cNetworkManager::GetEnd() const { return m_transport != nullptr ? m_transport->GetEnd() : NET_END_NONE; }
 
 void cNetworkManager::SearchOnlyAt(const char *name)
 {
@@ -339,6 +402,19 @@ void cNetworkManager::SetServer(const char *name)
     if (m_transport != nullptr)
         m_transport->SetServer(name);
 }
+
+bool cNetworkManager::HasServer() const { return m_transport != nullptr && m_transport->HasServer(); }
+
+void cNetworkManager::SetGames(eNetGames games)
+{
+    CancelSessionEnumeration();
+    if (m_transport == nullptr)
+        return;
+    m_transport->games = games;
+    m_transport->listedCount = 0;
+}
+
+eNetGames cNetworkManager::GetGames() const { return m_transport != nullptr ? m_transport->games : NET_GAMES_BY_CODE; }
 
 int cNetworkManager::SearchForCode(const char *text)
 {
@@ -366,6 +442,10 @@ int cNetworkManager::EnumerateSessions()
 {
     if (m_transport == nullptr || !m_transport->Open(false))
         return 0;
+    if (m_transport->games == NET_GAMES_PUBLIC) {
+        m_transport->ListPublic();
+        return 1;
+    }
     if (!m_transport->session.IsSearching()) {      // retail begins again every 5 seconds, with an empty list
         m_transport->FindPlaceToAsk();
         m_transport->AskForCode();
@@ -376,8 +456,11 @@ int cNetworkManager::EnumerateSessions()
 
 void cNetworkManager::CancelSessionEnumeration()
 {
-    if (m_transport != nullptr)
-        m_transport->session.StopSearch();
+    if (m_transport == nullptr)
+        return;
+    m_transport->session.StopSearch();
+    if (m_transport->introduction.IsListing())
+        m_transport->introduction.Stop();
 }
 
 int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
@@ -388,6 +471,20 @@ int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
         return 1;
     const cNetSession &session = m_transport->session;
     int wanted = 0;
+    if (m_transport->games == NET_GAMES_PUBLIC) {
+        wanted = m_transport->introduction.GetListedCount();
+        for (; count < wanted && count < room && count < NET_MOST_GAMES; count++) {
+            const sNetListed &listed = m_transport->introduction.GetListed(count);
+            memset(&out[count], 0, sizeof(out[count]));
+            static_assert(sizeof(listed.game.name) <= sizeof(out[count].name), "the name of a game with its 0 at the end");
+            memcpy(out[count].name, listed.game.name, sizeof(listed.game.name));
+            out[count].maxPlayers = listed.game.mostPlayers;
+            out[count].currentPlayers = listed.game.players;
+            m_transport->listedPublic[count] = listed;
+        }
+        m_transport->listedCount = count;
+        return count >= wanted;
+    }
     for (int i = 0; i < session.GetGameCount(); i++) {
         const sNetGame &game = session.GetGame(i);
         if (!m_transport->IsWanted(game))
@@ -430,11 +527,15 @@ int cNetworkManager::ConnectToSession(int index)
     if (m_transport == nullptr || index < 0 || index >= m_transport->listedCount)
         return 0;
     const sNetGame game = m_transport->listed[index];
+    const sNetListed publicGame = m_transport->listedPublic[index];
     m_transport->Leave();
     ForgetSession();
     if (!m_transport->Open(false))
         return 0;
-    m_transport->session.Join(game, PlatformMilliseconds());
+    if (m_transport->games == NET_GAMES_PUBLIC)
+        m_transport->JoinPublic(publicGame);
+    else
+        m_transport->session.Join(game, PlatformMilliseconds());
     return 1;
 }
 
@@ -476,6 +577,8 @@ void cNetworkManager::ServerIsReady(int ready)
 
 int cNetworkManager::GetConnectionStatus() const
 {
+    if (m_transport != nullptr && m_transport->IsJoiningPublic())
+        return 1;
     if (m_transport == nullptr || m_transport->session.GetState() == NET_SESSION_NONE)
         return 0;
     return m_transport->session.GetState() == NET_SESSION_JOINING ? 1 : 2;

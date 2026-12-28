@@ -21,6 +21,12 @@ const int NET_COOKIE_ANSWER_SIZE = NET_PACKET_HEADER + NET_COOKIE_SIZE;
 const int NET_FOUND_SIZE = NET_PACKET_HEADER + 1 + NET_KEY_SIZE + NET_ADDRESS_SIZE;
 const int NET_GUEST_SIZE = NET_PACKET_HEADER + NET_ADDRESS_SIZE;
 const int NET_RELAY_SIZE = NET_PACKET_HEADER + 1 + 4;
+const int NET_LISTED_NAME_SIZE = 32;    // of a public game, with the 0 at the end
+const int NET_LISTING_SIZE = 4 + 1 + 1 + NET_LISTED_NAME_SIZE;
+const int NET_GAME_SIZE = NET_PACKET_HEADER + NET_LISTING_SIZE;
+const int NET_LISTED_SIZE = NET_CODE_SIZE + 1 + NET_LISTING_SIZE;
+const int NET_MOST_LISTED = 16;         // in one answer
+const int NET_GAMES_SIZE = NET_PACKET_HEADER + 1 + NET_MOST_LISTED * NET_LISTED_SIZE;       // of a full answer, and of the question
 static_assert(NET_PACKET_HEADER + NET_PACKET_SIZE <= PLATFORM_PACKET_SIZE, "a relayed packet has another one in it");
 
 enum eNetAnswer : unsigned char {
@@ -29,6 +35,20 @@ enum eNetAnswer : unsigned char {
     NET_ANSWER_OTHER_NETWORK = 2,   // the host can only be reached over the other one of IPv4 and IPv6
     NET_ANSWER_SERVER_FULL = 3
 };
+
+// What a host tells everybody about its game.
+struct sNetListing {
+    unsigned int dataSum;               // as in NetSession.h
+    int          players, mostPlayers;
+    char         name[NET_LISTED_NAME_SIZE];
+};
+struct sNetListed {
+    unsigned char code[NET_CODE_SIZE];  // of the host. Its address is only for who asks for this one game
+    unsigned char protocol;
+    sNetListing   game;
+};
+void WriteNetListing(unsigned char *to, const sNetListing &game);
+bool ReadNetListing(sNetListing &game, const unsigned char *from);      // false: there can be no such game
 
 void NetCode(unsigned char *code, const unsigned char *publicKey);
 void WriteNetAddress(unsigned char *to, const sPlatformAddress &address);

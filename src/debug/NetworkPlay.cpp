@@ -88,6 +88,8 @@ static void PlayLobby()
             return;
         ChooseRace();
         network.m_netMode = IsHost() ? 1 : 2;
+        if (CmdLine_HasArg("/public"))
+            gpNetworkManager->SetGames(NET_GAMES_PUBLIC);
         if (IsClient())
             network.StartClient();
         hasBegun = IsClient() || network.StartServer();     // 0: the ports are taken, so again in the next step

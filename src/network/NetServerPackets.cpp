@@ -26,6 +26,24 @@ sPlatformAddress ReadNetAddress(const unsigned char *from)
     return address;
 }
 
+void WriteNetListing(unsigned char *to, const sNetListing &game)
+{
+    WriteNet32(to, game.dataSum);
+    to[4] = (unsigned char)game.players;
+    to[5] = (unsigned char)game.mostPlayers;
+    memcpy(to + 6, game.name, sizeof(game.name));
+}
+
+bool ReadNetListing(sNetListing &game, const unsigned char *from)
+{
+    game.dataSum = ReadNet32(from);
+    game.players = from[4];
+    game.mostPlayers = from[5];
+    memcpy(game.name, from + 6, sizeof(game.name));
+    game.name[NET_LISTED_NAME_SIZE - 1] = 0;
+    return game.players >= 1 && game.players <= game.mostPlayers;
+}
+
 static const char LETTERS[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";       // 5 bits each
 
 void NetCodeToText(char *text, const unsigned char *code)

@@ -10,6 +10,9 @@
 // Anybody can send packets here, also with the address of somebody else. So the server remembers nothing and tells nobody anything before the sender
 // has shown that it gets what is sent to its address, and no answer is larger than the question.
 //
+// A host can also make its game public. Then it is in the list that everybody can ask for: with the code and what the host says about the game, but
+// without the address.
+//
 // Some routers do not let the two through to each other. Then the guest asks for a relay, and the server passes on what they send. It cannot read
 // that; it only knows between whom it goes.
 
@@ -26,6 +29,7 @@ struct cNetServer {
     static const int MOST_HOSTS = 1024;
     static const int MOST_HOSTS_AT_ONE_PLACE = 16;              // behind one IPv4 address or in one IPv6 network
     static const unsigned int REMEMBERED = 60000;               // milliseconds; a host signs in again every 20 seconds
+    static const unsigned int LISTED = 20000;                   // milliseconds; a host says every 5 seconds that its game is still open
     static const int MOST_RELAYS = 256;
     static const int MOST_RELAYS_AT_ONE_PLACE = 16;             // for the guests there
     static const unsigned int RELAY_REMEMBERED = 30000;         // after the last packet of the guest
@@ -36,6 +40,7 @@ struct cNetServer {
     void TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
     int  GetHostCount() const;
+    int  GetPublicCount() const;
     int  GetRelayCount() const;
 
 private:
@@ -50,6 +55,9 @@ private:
         unsigned char    key[NET_KEY_SIZE];
         unsigned char    code[NET_CODE_SIZE];
         sPlace           places[2];             // IPv4, IPv6
+        bool             isPublic;
+        unsigned int     listedAt;
+        sNetListing      game;                  // if it is public
     };
     struct sSender {                            // how much those behind one address may ask for
         unsigned int     askedAt;
@@ -73,6 +81,8 @@ private:
     bool HasCookie(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *cookie);
     sHost *FindHost(const unsigned char *code);
     void TakeAsk(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
+    void TakeGame(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
+    void TakeAskGames(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
     void TakeAskRelay(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
     sRelay *OpenRelay(const sPlatformAddress &host, const sPlatformAddress &guest, const sNetHeader &header, unsigned int now);
     void TakeRelayed(const sPlatformAddress &from, unsigned int number, const unsigned char *packet, int size, unsigned int now);

@@ -1,7 +1,7 @@
 # Games over the internet
 
-A plan of 2026-12-26. Of it there is the server that introduces the players and relays (`tools/server`, packets in docs/NETWORK.md), and the game can use it from the
-command line: the host with `/server NAME /codefile FILE`, which writes the code of the game into the file, the guest with `/server NAME /code CODE`. The local network and `/address` work already, see docs/NETWORK.md.
+The plan of 2026-12-26, and since 2026-12-28 a list of public games, see below. The server introduces the players and relays (`tools/server`, packets in docs/NETWORK.md). Public games are in the
+menu under "Internet"; a game only for friends, with a code, is started from the command line: the host with `/server NAME /codefile FILE`, which writes the code of the game into the file, the guest with `/server NAME /code CODE`. The local network and `/address` work already, see docs/NETWORK.md.
 
 The goal: a player opens a game, friends join it, and nobody sets up a router. On every system, encrypted, without running costs if possible.
 
@@ -63,4 +63,13 @@ right one, have the same answer: the host gives its friends a **code** such as `
 
 Who plays with somebody over the internet shows them the own address; that is so with every direct connection. The server sees the addresses of those who ask it.
 
-To be decided by the user, see docs/ROADMAP.md: whether to do it like this, and whether a computer keeps its code or gets a new one for each game.
+## The list of public games
+
+Decided by the user on 2026-12-28: "Internet" in the menu shows all games that are open at the server, and every game opened there is in that list. It needs no code and no page that retail does not have.
+
+- The host tells the server its name, the number of players and the sum of its race data. The list has that and the code of each game, but no addresses
+- Who chooses a game goes on with its code as above. So only then the two see each other's address, and the key is checked as with a friend's code
+- When the race begins or the host locks the game, it leaves the list
+- Anybody can join a public game; there are no names or passwords to keep somebody out except by locking the game
+
+Still to be decided, for games with a code: whether to do it like this, and whether a computer keeps its code or gets a new one for each game.

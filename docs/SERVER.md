@@ -55,5 +55,9 @@ Both write the server into `settings.ini` (or start with `/server server.example
 Server = server.example.org
 ```
 
+Then "2 Player", "Internet": one opens a game, and the other one finds it in the list.
+
+A game that is not in the list for everybody only works from the command line so far:
+
 - The one who opens the game: `racers2 /codefile code.txt`, then a network game in the menu. The code is in `code.txt`
 - The one who joins: `racers2 /code CODE`, then the list of network games

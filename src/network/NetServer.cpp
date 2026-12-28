@@ -1,5 +1,6 @@
 // NetServer.cpp -- include/NetServer.h. Port only.
 #include "NetServer.h"
+#include <initializer_list>
 #include <string.h>
 
 static const unsigned int PERIOD = 30000;
@@ -9,7 +10,7 @@ static const unsigned int RELAY_SPEED = 100;            // bytes per millisecond
 static const unsigned int RELAY_AT_ONCE = 1000;         // milliseconds: so much may come at once after a pause
 
 static_assert(NET_CHECK_SIZE <= NET_SIGN_IN_SIZE && NET_SIGNED_IN_SIZE <= NET_PROOF_SIZE && NET_COOKIE_ANSWER_SIZE <= NET_ASK_SIZE && NET_FOUND_SIZE <= NET_ASK_SIZE
-              && NET_RELAY_SIZE <= NET_ASK_SIZE,
+              && NET_RELAY_SIZE <= NET_ASK_SIZE && NET_COOKIE_ANSWER_SIZE <= NET_GAMES_SIZE,
               "nobody can be made to get more than somebody else has sent");
 
 // A house has one IPv4 address, or at least one IPv6 network of 64 bits, in which it can choose the rest.
@@ -90,8 +91,9 @@ void cNetServer::TakePacket(const sPlatformAddress &from, const unsigned char *p
     }
     // The form of these packets is the same in all versions of the game; the answer has the version of the question.
     const bool isSignIn = header.kind == NET_PACKET_SIGN_IN && size == NET_SIGN_IN_SIZE, isProof = header.kind == NET_PACKET_PROOF && size == NET_PROOF_SIZE,
-               isAsk = header.kind == NET_PACKET_ASK && size == NET_ASK_SIZE, isAskRelay = header.kind == NET_PACKET_ASK_RELAY && size == NET_ASK_SIZE;
-    if ((!isSignIn && !isProof && !isAsk && !isAskRelay) || IsTooMuch(from, now))
+               isAsk = header.kind == NET_PACKET_ASK && size == NET_ASK_SIZE, isAskRelay = header.kind == NET_PACKET_ASK_RELAY && size == NET_ASK_SIZE,
+               isGame = header.kind == NET_PACKET_GAME && size == NET_GAME_SIZE, isAskGames = header.kind == NET_PACKET_ASK_GAMES && size == NET_GAMES_SIZE;
+    if ((!isSignIn && !isProof && !isAsk && !isAskRelay && !isGame && !isAskGames) || IsTooMuch(from, now))
         return;
     if (isSignIn)
         TakeSignIn(from, header, packet);
@@ -99,6 +101,10 @@ void cNetServer::TakePacket(const sPlatformAddress &from, const unsigned char *p
         TakeProof(from, header, packet, now);
     else if (isAsk)
         TakeAsk(from, header, packet);
+    else if (isGame)
+        TakeGame(from, header, packet, now);
+    else if (isAskGames)
+        TakeAskGames(from, header, packet);
     else
         TakeAskRelay(from, header, packet, now);
 }
@@ -158,6 +164,7 @@ eNetAnswer cNetServer::Remember(const sPlatformAddress &from, const sNetHeader &
         if (unused == 0)
             return NET_ANSWER_SERVER_FULL;
         found = unused;
+        found->isPublic = false;
         memcpy(found->key, key, sizeof(found->key));
         NetCode(found->code, key);
     }
@@ -229,6 +236,47 @@ void cNetServer::TakeAsk(const sPlatformAddress &from, const sNetHeader &header,
         }
     }
     m_user.SendPacket(from, found, sizeof(found));
+}
+
+// It has no answer. The number is the one of the sign in, which nobody else has seen, so the sender is the host.
+void cNetServer::TakeGame(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now)
+{
+    for (sHost &host : m_hosts) {
+        const sPlace &place = host.places[IsNetIPv4(from) ? 0 : 1];
+        if (!place.isUsed || !(place.address == from) || place.number != header.connection || place.protocol != header.protocol)
+            continue;
+        host.isPublic = ReadNetListing(host.game, packet + NET_PACKET_HEADER);
+        host.listedAt = now;
+        return;
+    }
+}
+
+// Those that the guest can join come first, as there may be more games than room.
+void cNetServer::TakeAskGames(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet)
+{
+    if (!HasCookie(from, header, packet + NET_PACKET_HEADER))
+        return;
+    const unsigned int dataSum = ReadNet32(packet + NET_PACKET_HEADER + NET_COOKIE_SIZE);
+    unsigned char answer[NET_GAMES_SIZE] = {};
+    const sNetHeader answerHeader = { header.protocol, NET_PACKET_GAMES, header.connection };
+    WriteNetHeader(answer, answerHeader);
+    int count = 0;
+    for (const bool isForOpen : { true, false }) {
+        for (const sHost &host : m_hosts) {
+            if (!host.isPublic || count == NET_MOST_LISTED)
+                continue;
+            const unsigned char protocol = host.places[host.places[0].isUsed ? 0 : 1].protocol;
+            const bool isOpen = protocol == header.protocol && host.game.dataSum == dataSum && host.game.players < host.game.mostPlayers;
+            if (isOpen != isForOpen)
+                continue;
+            unsigned char *const at = answer + NET_PACKET_HEADER + 1 + count++ * NET_LISTED_SIZE;
+            memcpy(at, host.code, sizeof(host.code));
+            at[NET_CODE_SIZE] = protocol;
+            WriteNetListing(at + NET_CODE_SIZE + 1, host.game);
+        }
+    }
+    answer[NET_PACKET_HEADER] = (unsigned char)count;
+    m_user.SendPacket(from, answer, NET_PACKET_HEADER + 1 + count * NET_LISTED_SIZE);
 }
 
 // The host may also be one that the guest could never reach by itself, because one has only IPv4 and the other one only IPv6.
@@ -332,6 +380,8 @@ void cNetServer::Update(unsigned int now)
             if (place.isUsed && now - place.signedAt > REMEMBERED)
                 place.isUsed = false;
         }
+        if (now - host.listedAt > LISTED || (!host.places[0].isUsed && !host.places[1].isUsed))
+            host.isPublic = false;
     }
     for (sRelay &relay : m_relays) {
         if (relay.isUsed && now - relay.usedAt > RELAY_REMEMBERED)
@@ -344,6 +394,14 @@ int cNetServer::GetRelayCount() const
     int count = 0;
     for (const sRelay &relay : m_relays)
         count += relay.isUsed;
+    return count;
+}
+
+int cNetServer::GetPublicCount() const
+{
+    int count = 0;
+    for (const sHost &host : m_hosts)
+        count += host.isPublic;
     return count;
 }
 
