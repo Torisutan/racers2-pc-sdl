@@ -15,6 +15,9 @@ float cRenderObject::DistanceScalar = 1.0f;   // 0x00549c7c
 // 03.12.2026: a REAL virtual destructor -- the compiler emits the vptr store (??_7cRenderObject).
 cRenderObject::~cRenderObject()
 {
+    // port: the renderer still knows the object drawn last, and a scene asks it before the next one is drawn. The original never looks.
+    if (gpRenderer && gpRenderer->currentObject == this)
+        gpRenderer->currentObject = 0;
 }
 
 unsigned cRenderObject::s_lastNumber = 0;
