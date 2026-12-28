@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <string.h>
 
-cScene::cScene() : m_lastVertices(cBasicRenderer::MAX_BUFFERS), m_lastIndices(cBasicRenderer::MAX_BUFFERS), m_picture(1) {}
+cScene::cScene() : m_sun(-1), m_ambient(0.0f, 0.0f, 0.0f, 0.0f), m_lastVertices(cBasicRenderer::MAX_BUFFERS), m_lastIndices(cBasicRenderer::MAX_BUFFERS), m_picture(1) {}
 
 void cScene::Clear()
 {
@@ -25,6 +25,9 @@ void cScene::Clear()
     m_cameras.clear();
     m_worlds.clear();
     m_lights.clear();
+    m_allLights.clear();
+    m_sun = -1;
+    m_ambient = sColour(0.0f, 0.0f, 0.0f, 0.0f);
     m_strips.clear();
     m_terrainIndices.clear();
     m_flatVertices.clear();
@@ -226,5 +229,72 @@ void cScene::Connect(const cScene &before, unsigned &lastNumber)
             }
         }
         old = oldEnd;
+    }
+}
+
+// ---- lights
+
+static float GetBrightness(const sLightSettings &light)
+{
+    return light.diffuse.r * 0.2126f + light.diffuse.g * 0.7152f + light.diffuse.b * 0.0722f;
+}
+
+void cScene::AddLight(int number, const sLightSettings &settings)
+{
+    if (settings.type == LIGHT_DIRECTIONAL && GetBrightness(settings) > (m_sun < 0 ? 0.0f : GetBrightness(m_allLights[(size_t)m_sun].settings)))
+        m_sun = (int)m_allLights.size();
+    m_allLights.push_back({ number, settings });
+}
+
+// ---- for tests
+
+static void WriteColour(FILE *file, const char *name, const sColour &colour)
+{
+    fprintf(file, ", %s %.3f %.3f %.3f", name, (double)colour.r, (double)colour.g, (double)colour.b);
+}
+
+void cScene::WriteSummary(FILE *file) const
+{
+    static const char *const layers[NUM_SCENE_LAYERS] = { "sky", "world", "shadows", "particles", "polygons", "overlays", "unseen" };
+    static const char *const lights[] = { "point", "spot", "directional" };
+    for (int layer = 0; layer < NUM_SCENE_LAYERS; layer++) {
+        unsigned items = 0, indices = 0;
+        std::vector<unsigned> objects;
+        std::vector<int> textures;
+        for (const sSceneItem &item : m_items) {
+            if (item.layer != layer)
+                continue;
+            items++;
+            for (const sSceneTexture &texture : item.textures)
+                if (texture.number >= 0)
+                    textures.push_back(texture.number);
+            if (item.kind == SCENE_MODEL) {
+                objects.push_back(m_models[(size_t)item.number].object);
+                indices += (unsigned)m_models[(size_t)item.number].count;
+            } else if (item.kind == SCENE_TERRAIN) {
+                indices += (unsigned)m_terrains[(size_t)item.number].numIndices;
+            }
+        }
+        std::sort(objects.begin(), objects.end());
+        std::sort(textures.begin(), textures.end());
+        fprintf(file, "  %s: %u items, %u objects, %u indices, %u textures\n", layers[layer], items,
+                (unsigned)(std::unique(objects.begin(), objects.end()) - objects.begin()), indices,
+                (unsigned)(std::unique(textures.begin(), textures.end()) - textures.begin()));
+    }
+    fprintf(file, "  %u cameras, %u lights", (unsigned)m_cameras.size(), (unsigned)m_allLights.size());
+    WriteColour(file, "ambient", m_ambient);
+    fprintf(file, "\n");
+    for (size_t i = 0; i < m_allLights.size(); i++) {
+        const sLightSettings &light = m_allLights[i].settings;
+        fprintf(file, "  light %d: %s", m_allLights[i].number, (int)i == m_sun ? "sun" : lights[light.type]);
+        if (light.type != LIGHT_DIRECTIONAL)
+            fprintf(file, ", at %.2f %.2f %.2f, range %.2f, attenuation %.4f", (double)light.position.x, (double)light.position.y, (double)light.position.z,
+                    (double)light.range, (double)light.attenuation);
+        if (light.type != LIGHT_POINT)
+            fprintf(file, ", to %.3f %.3f %.3f", (double)light.direction.x, (double)light.direction.y, (double)light.direction.z);
+        WriteColour(file, "diffuse", light.diffuse);
+        WriteColour(file, "ambient", light.ambient);
+        WriteColour(file, "specular", light.specular);
+        fprintf(file, "\n");
     }
 }

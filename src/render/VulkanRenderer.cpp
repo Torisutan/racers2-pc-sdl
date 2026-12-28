@@ -335,8 +335,10 @@ int cVulkanRenderer::DisplayBackSurface()
     CompleteScene();
     FinishScene();
     char name[32];
-    if (StateHash_PictureDue(name))
+    if (StateHash_PictureDue(name)) {
+        WriteScene(name);
         SavePicture(name);
+    }
     ShowPicture();
     if (m_device.IsLost())
         Restart();
