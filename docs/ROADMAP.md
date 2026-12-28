@@ -82,7 +82,7 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
-- The first release (step 12a): the draft of `v0.1.0-beta.2` (full screen, size of the screen and best graphics from the start); playing it and publishing it. The older draft `v0.1.0-beta.1` can go
+- Playing the release `v0.1.0-beta.2`, and listing the game on the site of RecompLauncher if wanted; then the badge in the README gets the address of its page
 - Full screen with DirectX 8 at the size of the screen (32-bit build made by hand): only tried in a window so far
 - RecompLauncher itself: add an unpacked package under Settings, Developers, "Add a build", pick the folder of the game and press Play
 - The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
@@ -335,8 +335,8 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
 - [x] `.recomp.json` in the top folder for recomp.fyi, checked against its schema
 - [x] Each package of GitHub tried on its system from an empty folder: races the same as with our own builds with every renderer; through the menus into the character builder; beside
   the game's files; and started as the launcher does it. On Windows x64 and x86, on a PC with Linux and on a Raspberry Pi. The launcher itself: see "Waiting for the user"
-- [ ] After the first release: the status "released" in `.recomp.json`
-- [ ] The "Get it on RecompLauncher" badge in the README, after the first release: before it there is nothing to get
+- [x] After the first release: the status "released" in `.recomp.json`
+- [x] The "Get it on RecompLauncher" badge in the README. It leads to the start page of the launcher until the game is listed there, then to its own page (see "Waiting for the user")
 - [x] The release `v0.1.0-beta.1` as a draft with notes on what works and what does not (`docs/RELEASE_NOTES.md`), made by the tag. Its files race the same as our own builds. The user publishes it, and lists it on the site of the launcher if wanted
 
 ## Vulkan (step 12)

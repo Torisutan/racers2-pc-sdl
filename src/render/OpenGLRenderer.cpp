@@ -278,7 +278,7 @@ struct cOpenGLRenderer : cShaderRenderer {
     void EndMovie() override;
     int  ReadTexture(int texture, int side, int level, unsigned char *pixels) override;
     void SetCurrentViewport(unsigned int viewport) override;
-    void RenderShadowVolume(int numVertices) override;
+    void DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace) override;
 
 protected:
     int  OpenOutput() override;
@@ -294,9 +294,9 @@ protected:
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
     sMatrix4 ToCard(const sMatrix4 &toClipSpace) const override;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
-    void DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices) override;
+    void DrawModel(const sModelPoints &points, const sModelDraw &draw) override;
     void SendTerrainPoints(const sTerrainPoint *points, int count) override;
-    void DrawTerrainPicture(const sTerrainPicture &picture) override;
+    void DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips) override;
 
 private:
     void CheckErrors(const char *where) const;
@@ -306,7 +306,7 @@ private:
     int  PrepareModels();
     sModelShader &UseModelShader(int kind);
     void PrepareShadows();
-    void BindModel(cRenderGroup &group, int coordinates);
+    void BindModel(const sModelPoints &model, int coordinates);
     void BindPoints(cMemoryVertexBuffer &vertices, int coordinates);
     void SendIndices(const cMemoryPrimitiveBuffer &indices);
     void SendEverything();
@@ -723,18 +723,17 @@ void cOpenGLRenderer::PrepareShadows()
     gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
 }
 
-// The volume that lies in the shadow of an object, as rectangles in the shadow buffer. Nothing of it is seen, see RENDER_PIPELINE_3.
-void cOpenGLRenderer::RenderShadowVolume(int numVertices)
+// The volume that lies in the shadow of an object.
+void cOpenGLRenderer::DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace)
 {
-    cVertexBuffer &vertices = *GetShadowBuffer();
-    CalculateMatrices();
+    cVertexBuffer &buffer = *GetShadowBuffer();
     glState.UseProgram(m_flatProgram);
-    m_flatTransform.SetMatrix4(ToCard(m_worldViewProjection).m[0]);
+    m_flatTransform.SetMatrix4(ToCard(toClipSpace).m[0]);
     m_flatLeastAlpha.Set(0.0f);
     glState.BindVertexArray(m_volumeVertices);
     glState.BindVertexBuffer(m_volumePoints);
-    gl.BufferData(GL_ARRAY_BUFFER, numVertices * vertices.GetVertexSize(), vertices.GetVertexOffset(0), GL_STREAM_DRAW);
-    gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, vertices.GetVertexSize(), (const void *)(size_t)vertices.GetVectorOffset());
+    gl.BufferData(GL_ARRAY_BUFFER, numVertices * buffer.GetVertexSize(), vertices, GL_STREAM_DRAW);
+    gl.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, buffer.GetVertexSize(), (const void *)(size_t)buffer.GetVectorOffset());
     SendState();
     gl.DrawElements(GL_TRIANGLES, numVertices / 4 * 6, GL_UNSIGNED_SHORT, 0);
 }
@@ -886,10 +885,10 @@ void cOpenGLRenderer::SendIndices(const cMemoryPrimitiveBuffer &indices)
     copy.revision = indices.m_revision;
 }
 
-void cOpenGLRenderer::BindModel(cRenderGroup &group, int coordinates)
+void cOpenGLRenderer::BindModel(const sModelPoints &model, int coordinates)
 {
-    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
-    const cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
+    cMemoryVertexBuffer &vertices = *model.vertices;
+    const cMemoryPrimitiveBuffer &indices = *model.indices;
     SendIndices(indices);
     BindPoints(vertices, coordinates);
 
@@ -967,10 +966,10 @@ void cOpenGLRenderer::SendEverything()
     CheckErrors("loading");
 }
 
-void cOpenGLRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices)
+void cOpenGLRenderer::DrawModel(const sModelPoints &model, const sModelDraw &draw)
 {
     static const GLenum types[6] = { GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN, GL_LINES, GL_LINE_STRIP, GL_POINTS };
-    BindModel(group, draw.coordinates);
+    BindModel(model, draw.coordinates);
     sModelShader &shader = UseModelShader(draw.shader);
     if (draw.secondFrom)
         shader.secondTransform.SetMatrix4(draw.secondTransform.m[0]);
@@ -979,16 +978,15 @@ void cOpenGLRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, con
     shader.combine.Set(draw.combine);
     shader.leastAlpha.Set(m_leastAlpha);
     SendState();
-    if (lines) {
+    if (model.lines) {
         gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_lineBuffer);
-        m_vertexCopies[static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer()) - m_vertexBuffers].indices = 0;
-        gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)numLineIndices * sizeof(unsigned short)), lines, GL_STREAM_DRAW);
-        gl.DrawElements(GL_LINES, numLineIndices, GL_UNSIGNED_SHORT, 0);
+        m_vertexCopies[model.vertices - m_vertexBuffers].indices = 0;
+        gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)model.count * sizeof(unsigned short)), model.lines, GL_STREAM_DRAW);
+        gl.DrawElements(GL_LINES, model.count, GL_UNSIGNED_SHORT, 0);
         return;
     }
-    const ePrimitiveType type = group.GetPrimitiveBuffer()->GetType();
-    const sCardBuffer &copy = m_indexCopies[static_cast<const cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer()) - m_primitiveBuffers];
-    gl.DrawElements(types[type], group.GetNumIndices(type), GL_UNSIGNED_SHORT, (const void *)copy.offset);
+    const sCardBuffer &copy = m_indexCopies[model.indices - m_primitiveBuffers];
+    gl.DrawElements(types[model.indices->GetType()], model.count, GL_UNSIGNED_SHORT, (const void *)copy.offset);
 }
 
 // ---- terrain
@@ -999,18 +997,18 @@ void cOpenGLRenderer::SendTerrainPoints(const sTerrainPoint *points, int count)
     gl.BufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)count * sizeof(sTerrainPoint)), points, GL_STATIC_DRAW);
 }
 
-void cOpenGLRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
+void cOpenGLRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips)
 {
     SendState();
     glState.BindVertexArray(m_terrainVertices);
-    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, picture.numIndices * (int)sizeof(unsigned int), picture.indices, GL_STREAM_DRAW);
-    for (int i = 0; i < picture.numStrips; i++) {
-        const sTerrainStrip &strip = picture.strips[i];
+    gl.BufferData(GL_ELEMENT_ARRAY_BUFFER, numIndices * (int)sizeof(unsigned int), indices, GL_STREAM_DRAW);
+    for (int i = 0; i < numStrips; i++) {
+        const sTerrainStrip &strip = strips[i];
         if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
         UseModelShader(MODEL_TERRAIN + strip.numLayers - 1);
         for (int layer = 0; layer < strip.numLayers; layer++)
-            BindTexture(s_layerUnits[layer], strip.textures[layer], 3);
+            UseSeenTexture(s_layerUnits[layer], { strip.textures[layer], 1, 1 });
         gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_INT, (const void *)((size_t)strip.first * sizeof(unsigned int)));
     }
 }

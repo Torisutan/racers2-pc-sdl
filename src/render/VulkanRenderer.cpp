@@ -77,15 +77,16 @@ protected:
     void SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels) override;
     void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;
     void SendTerrainPoints(const sTerrainPoint *points, int count) override;
-    void DrawTerrainPicture(const sTerrainPicture &picture) override;
-    void RenderShadowVolume(int numVertices) override;
+    void DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips) override;
+    void DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace) override;
+    int  CanDrawScene() const override { return 1; }
     int  BeginMovie(int width, int height) override;
     void ShowMoviePicture(const sMoviePicture &picture) override;
     void EndMovie() override;
 
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
-    void DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices) override;
+    void DrawModel(const sModelPoints &points, const sModelDraw &draw) override;
 
 private:
     int  StartOutput();         // all but the window. 0 = failed
@@ -199,6 +200,7 @@ int cVulkanRenderer::StartOutput()
 
 int cVulkanRenderer::ResizeOutput()
 {
+    FinishScene();
     FitWindowToPicture();
     if (g_screenSize->w == m_picture.m_width && g_screenSize->h == m_picture.m_height)
         return 1;
@@ -330,6 +332,7 @@ void cVulkanRenderer::ClearPicture(unsigned int what, const float (&colour)[4])
 
 int cVulkanRenderer::DisplayBackSurface()
 {
+    FinishScene();
     char name[32];
     if (StateHash_PictureDue(name))
         SavePicture(name);
@@ -421,6 +424,7 @@ void cVulkanRenderer::ShowMoviePicture(const sMoviePicture &picture)
 {
     if (m_moviePixels.empty() || picture.width != m_movie.m_width || picture.height != m_movie.m_height)
         return;
+    FinishScene();
     cMovieFile::ToPixels(picture, m_moviePixels.data(), picture.width * 4);
     SendTexture(m_movie, 0, 0, m_moviePixels.data());
     const cBGRA white(255, 255, 255, 255);
@@ -773,6 +777,7 @@ void cVulkanRenderer::SendEverything()
 
 int cVulkanRenderer::SetLoadingState(int state)
 {
+    FinishScene();
     ForgetUnusedCopies(0);
     if (state == 2)
         SendEverything();
@@ -853,19 +858,20 @@ int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw)
     return 1;
 }
 
-void cVulkanRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices)
+void cVulkanRenderer::DrawModel(const sModelPoints &model, const sModelDraw &draw)
 {
     static const VkPrimitiveTopology shapes[6] = { VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
                                                    VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_LINE_LIST,
                                                    VK_PRIMITIVE_TOPOLOGY_LINE_STRIP, VK_PRIMITIVE_TOPOLOGY_POINT_LIST };
-    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
-    const cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
+    cMemoryVertexBuffer &vertices = *model.vertices;
+    const cMemoryPrimitiveBuffer &indices = *model.indices;
     const ePrimitiveType type = indices.GetType();
-    int count = lines ? numLineIndices : group.GetNumIndices(type);
+    const unsigned short *lines = model.lines;
+    int count = model.count;
     if (count <= 0)
         return;
     if (!lines && type == PRIMITIVE_TYPE_2) {       // a fan; macOS has none
-        const unsigned short *const from = indices.GetIndices();
+        const unsigned short *const from = model.order;
         m_fan.clear();
         for (int i = 2; i < count; i++)
             m_fan.insert(m_fan.end(), { from[0], from[i - 1], from[i] });
@@ -879,7 +885,7 @@ void cVulkanRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, con
     sVulkanLook look = {};
     look.shader = VULKAN_MODEL;
     look.holes = (draw.shader & MODEL_HOLES) != 0;
-    look.shape = lines && numLineIndices > 0 ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : shapes[type];
+    look.shape = model.lines ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : shapes[type];
     look.second = !(draw.shader & MODEL_SECOND) ? 0 : draw.secondIsCube ? 2 : 1;
     look.secondFrom = look.second ? draw.secondFrom : 0;
     look.combine = draw.combine;
@@ -894,8 +900,8 @@ void cVulkanRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, con
     if (commands == VK_NULL_HANDLE || m_shown[0] == VK_NULL_HANDLE || second == VK_NULL_HANDLE)
         return;
 
-    const cVulkanStream::sPlace points = GetCopy(m_vertexCopies[&vertices - m_vertexBuffers], vertices.m_revision, vertices.GetVertexOffset(0),
-                                                 (size_t)vertices.GetNumVertices() * (size_t)look.size, !vertices.m_modifiable);
+    const cVulkanStream::sPlace points = GetCopy(m_vertexCopies[&vertices - m_vertexBuffers], model.pointsRevision, model.points,
+                                                 (size_t)vertices.GetNumVertices() * (size_t)look.size, model.lasting);
     cVulkanStream::sPlace order = {};
     if (lines) {
         void *const room = m_stream.Take((size_t)count * sizeof(unsigned short), 4, order);
@@ -903,7 +909,7 @@ void cVulkanRenderer::DrawModel(cRenderGroup &group, const sModelDraw &draw, con
             return;
         memcpy(room, lines, (size_t)count * sizeof(unsigned short));
     } else {
-        order = GetCopy(m_indexCopies[&indices - m_primitiveBuffers], indices.m_revision, indices.GetIndices(),
+        order = GetCopy(m_indexCopies[&indices - m_primitiveBuffers], model.orderRevision, model.order,
                         (size_t)indices.GetNumIndices() * sizeof(unsigned short), true);
     }
     if (points.buffer == VK_NULL_HANDLE || order.buffer == VK_NULL_HANDLE || !BindBlock(commands, draw))
@@ -944,9 +950,9 @@ sMatrix4 cVulkanRenderer::ToCard(const sMatrix4 &toClipSpace) const
     return matrix;
 }
 
-void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
+void cVulkanRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips)
 {
-    const size_t size = (size_t)picture.numIndices * sizeof(unsigned int);
+    const size_t size = (size_t)numIndices * sizeof(unsigned int);
     if (m_terrainPoints.block < 0 || size == 0)
         return;
     sVulkanLook look = {};
@@ -959,8 +965,8 @@ void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
     look.place = (int)offsetof(sTerrainPoint, uv);
     const sModelDraw draw = {};
     cVulkanStream::sPlace order = {};
-    for (int i = 0; i < picture.numStrips; i++) {
-        const sTerrainStrip &strip = picture.strips[i];
+    for (int i = 0; i < numStrips; i++) {
+        const sTerrainStrip &strip = strips[i];
         if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
         look.combine = strip.numLayers;
@@ -971,7 +977,7 @@ void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
             void *const room = m_stream.Take(size, 4, order);
             if (room == 0 || !BindBlock(commands, draw))
                 return;
-            memcpy(room, picture.indices, size);
+            memcpy(room, indices, size);
             const VkBuffer buffers[2] = { m_pointMemory.GetBuffer(m_terrainPoints), m_pointMemory.GetBuffer(m_missing) };
             const VkDeviceSize offsets[2] = { m_terrainPoints.offset, m_missing.offset };
             vk.CmdBindVertexBuffers(commands, 0, 2, buffers, offsets);
@@ -980,7 +986,7 @@ void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
         }
         for (int layer = 0; layer < strip.numLayers; layer++) {
             const unsigned int unit = s_layerUnits[layer];
-            BindTexture(unit, strip.textures[layer], 3);
+            UseSeenTexture(unit, { strip.textures[layer], 1, 1 });
             if (m_shown[unit] == VK_NULL_HANDLE)
                 return;
             BindSet(commands, unit, m_shown[unit]);         // the units are numbered like the sets
@@ -992,28 +998,25 @@ void cVulkanRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
     }
 }
 
-// The volume that lies in the shadow of an object, as rectangles in the shadow buffer. Nothing of it is seen, see RENDER_PIPELINE_3.
-void cVulkanRenderer::RenderShadowVolume(int numVertices)
+// The volume that lies in the shadow of an object.
+void cVulkanRenderer::DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace)
 {
-    cVertexBuffer &vertices = *GetShadowBuffer();
-    const size_t size = (size_t)numVertices * (size_t)vertices.GetVertexSize();
-    if (numVertices < 4)
-        return;
-    CalculateMatrices();
+    cVertexBuffer &buffer = *GetShadowBuffer();
+    const size_t size = (size_t)numVertices * (size_t)buffer.GetVertexSize();
     sVulkanLook look = {};
     look.shader = VULKAN_VOLUME;
     look.shape = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
-    look.size = vertices.GetVertexSize();
-    look.position = vertices.GetVectorOffset();
+    look.size = buffer.GetVertexSize();
+    look.position = buffer.GetVectorOffset();
     const VkCommandBuffer commands = PrepareDrawing(look);
     cVulkanStream::sPlace place;
     void *const room = commands != VK_NULL_HANDLE ? m_stream.Take(size, 4, place) : 0;
     if (room == 0)
         return;
-    memcpy(room, vertices.GetVertexOffset(0), size);
+    memcpy(room, vertices, size);
     vk.CmdBindVertexBuffers(commands, 0, 1, &place.buffer, &place.offset);
     vk.CmdBindIndexBuffer(commands, m_pointMemory.GetBuffer(m_volumeIndices), m_volumeIndices.offset, VK_INDEX_TYPE_UINT16);
-    PushValues(commands, ToCard(m_worldViewProjection));
+    PushValues(commands, ToCard(toClipSpace));
     vk.CmdDrawIndexed(commands, (uint32_t)(numVertices / 4 * 6), 1, 0, 0, 0);
 }
 

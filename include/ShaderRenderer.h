@@ -3,81 +3,14 @@
 
 // What the renderers for graphics cards with shaders have in common (OpenGL, Vulkan): which states something is drawn with, its textures,
 // materials and lights, and how often a model is drawn. They only draw, and keep the copies on the graphics card. Port only.
+#include "DrawValues.h"
 #include "NoRenderer.h"
 #include "RenderEnums.h"
+#include "Scene.h"
 #include <vector>
 
 struct cMaterial;
 struct cShaderRenderer;
-
-enum eBlendFactor { BLEND_ZERO, BLEND_ONE, BLEND_SOURCE_COLOUR, BLEND_NOT_SOURCE_COLOUR, BLEND_SOURCE_ALPHA, BLEND_NOT_SOURCE_ALPHA };
-
-// The states for what is drawn next. Only of type int, so that two can be compared as memory.
-struct sDrawState {
-    int depthTest;              // on; without it the depth is not written either
-    int depthAlways;            // the test lets everything through, else what is not farther
-    int depthWrite;
-    int depthBias;              // 0 to 16: so many 65536th parts of the depth nearer
-    int colourWrite;
-    int blend;                  // colour * blendSource + what is there * blendThere
-    int blendSource, blendThere;        // eBlendFactor
-    int cull;                   // one side of the triangles is not drawn:
-    int cullFront;              // the front, else the back. The front turns like a clock
-    int stencil;                // on
-    int stencilTest;            // eStencilTestOp
-    int stencilValue;           // to compare with and for STENCIL_WRITE_REPLACE
-    int stencilOps[2][3];       // STENCIL_WRITE_...: front, back; if the stencil test fails, if the depth test fails, if both pass
-};
-
-struct sVector4 {
-    float x, y, z, w;
-};
-
-struct sModelMaterial {
-    sVector4 glow;              // what shines without the lights; w = 1: and the colour of the vertices
-    sVector4 ambient;           // w = 1: the colour of the vertices takes the place of `diffuse`
-    sVector4 diffuse;           // w: alpha
-    sVector4 specular;          // w: power, 0 = does not shine
-};
-
-struct sShaderLight {
-    sVector4 position;          // w: 0 directional, 1 point, 2 spot
-    sVector4 direction;         // w: range
-    sVector4 ambient;
-    sVector4 diffuse;           // w: how it gets weaker with the distance
-    sVector4 specular;
-    sVector4 cone;              // cosine of the inner and outer half angle, falloff
-};
-
-// The shaders for models and terrain: SECOND has a second texture, HOLES leaves out what is more transparent than the least alpha. Each model
-// gets the simplest one that will do. TERRAIN: with one layer, then with two ...
-enum { MODEL_SECOND = 1, MODEL_HOLES = 2, MODEL_TERRAIN = 4, NUM_MODEL_SHADERS = 8 };
-
-// What all of them need for the model that is drawn next.
-struct sModelValues {
-    sMatrix4       transform, toCamera;
-    float          turnNormal[3][3];
-    sModelMaterial material;
-    float          materialAlpha;
-    int            numLights;           // -1 = without light: the vertices have their final colour
-};
-
-// One time that a model is drawn.
-struct sModelDraw {
-    int      shader;            // MODEL_SECOND, MODEL_HOLES
-    int      coordinates;       // which of those in the vertices
-    int      combine;           // eTextureCombine
-    int      secondFrom;        // the second texture shows: 0 nothing (there is none), 1 where the normal points, 2 what is mirrored
-    int      secondIsCube;
-    sMatrix4 secondTransform;
-};
-
-// Vertices that have their final colour.
-struct sFlatVertex {
-    float      x, y, z, w;
-    cBGRA      colour;
-    cTextureUV uv;
-};
 
 struct cCardTexture : cTexture {
     cShaderRenderer *m_owner;
@@ -100,7 +33,7 @@ struct cCardTexture : cTexture {
     void UploadBitmap(cBitmap &bitmap) override;
 };
 
-struct cShaderRenderer : cNoRenderer {
+struct cShaderRenderer : cNoRenderer, private cBufferWatcher {
     cShaderRenderer();
 
     void Shutdown() override;
@@ -135,6 +68,7 @@ struct cShaderRenderer : cNoRenderer {
     void SetStencilWrites(int) override;
     void SetStencilTestOp(eStencilTestOp op) override;
     void SetStencilWriteOp(int when, int op, int value) override;
+    void RenderShadowVolume(int numVertices) override;
     void RenderShadow() override;
     void SetMaterialColourOverride(cRGBA colour) override;
     void RemoveMaterialColourOverride() override { m_colourOverrideOn = 0; }
@@ -170,20 +104,28 @@ protected:
     // From the clip space of Direct3D to that of the renderer.
     virtual sMatrix4 ToCard(const sMatrix4 &toClipSpace) const = 0;
 
-    // They draw with m_state, m_leastAlpha and the textures of UseTexture.
+    // They draw with m_state, m_leastAlpha and the textures of UseTexture, into the current viewport.
     virtual void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) = 0;        // a strip of triangles, texture 0
-    // With m_model and m_shaderLights. lines: pairs of vertices to draw in place of the group's own indices, or 0.
-    virtual void DrawModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices) = 0;
+    virtual void DrawModel(const sModelPoints &points, const sModelDraw &draw) = 0;         // with m_model and m_shaderLights
+    // The same. The textures of the strips are those that are seen, -1 = white; they are not set yet.
+    virtual void DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips) = 0;
+    // Rectangles laid out like the shadow buffer. Nothing of them is seen, see RENDER_PIPELINE_3.
+    virtual void DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace) = 0;
     virtual void SendTerrainPoints(const sTerrainPoint *points, int count) = 0;
+
+    // Can it draw a picture from its scene ("/viascene")? Then what it sends to the graphics card has to be there for all of the picture.
+    virtual int  CanDrawScene() const { return 0; }
 
     // ---- what it can use
 
+    // Draws what has been written down so far, if anything. To be called before the picture is shown, read or gets another size.
+    void FinishScene();
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
     void DeleteAllTextures();
     void SendTexturesAgain();                   // the graphics card has none of them any more, nor the terrain
     const cCardTexture *GetShownTexture(int texture, int sides) const;
-    void BindTexture(unsigned int unit, int texture, int addressing);
+    void UseSeenTexture(unsigned int unit, const sSceneTexture &texture);
     void SetCulling(int enable);
     sMatrix4 ShiftPixels(const sMatrix4 &toClipSpace) const;        // for ToCard: "/halfpixel"
     static const unsigned int s_layerUnits[4];      // of the textures of the terrain; 2 is for cubes
@@ -197,6 +139,23 @@ protected:
     cCardTexture  m_textures[MAX_TEXTURES];
 
 private:
+    void BindTexture(unsigned int unit, int texture, int addressing);
+    // They write down what is drawn, or draw it at once.
+    void PutFlat(const sFlatVertex *vertices, int count, int inPixels);
+    void PutModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices);
+    void DrawTerrainPicture(const sTerrainPicture &picture) override;
+    void BeforeOpen(cMemoryVertexBuffer &vertices) override;
+    void BeforeOpen(cMemoryPrimitiveBuffer &indices) override;
+    void BeforeDelete() override;
+    void AddItem(eSceneKind kind, size_t number, int inPixels);
+    eSceneLayer GetLayer() const;
+    int  AddShining();                          // to the scene. -1 = without light
+    void DrawItem(const sSceneItem &item);
+    void DrawSceneModel(const sSceneModel &model);
+    void DrawSceneTerrain(const sSceneTerrain &terrain);
+    void ShineFromScene(int lights);
+    void PlaceLights();
+    void DropScene();
     void UpdateTerrainPoints(const cTerrain2 &terrain);
     // The level's surroundings go into the textures that stand for them in models which are the same in every level.
     void CopyDefaultSkyBox();
@@ -224,7 +183,13 @@ private:
     eRenderPipeline m_pipeline;
     unsigned    m_terrainRevision;              // of the points that were sent, 0 = none
     unsigned    m_shining;                      // the lights that are on for what is drawn
-    int         m_lightsValid;                  // m_shaderLights
+    int         m_lightsValid;                  // m_chosen and m_shaderLights
+    sSceneLights m_chosen;                      // those of m_shaderLights in the world
+    cScene      m_scene;                        // "/viascene": this picture so far
+    int         m_viaScene;
+    sSceneTexture m_units[3];                   // for what is written down next
+    int         m_writtenLights;                // the number of m_chosen in m_scene, or of the last ones drawn from it. -1 = not there
+    unsigned    m_scenePictures, m_layerItems[NUM_SCENE_LAYERS], m_earlyScenes;
     int         m_lighting;
     int         m_colourOverrideOn;
     sColour     m_colourOverride;
