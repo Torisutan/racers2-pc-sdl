@@ -60,6 +60,7 @@ static const struct {
     LR2_NEED(since12, shaderSampledImageArrayNonUniformIndexing),
     LR2_NEED(since12, descriptorBindingPartiallyBound),
     LR2_NEED(since12, descriptorBindingSampledImageUpdateAfterBind),
+    LR2_NEED(since12, descriptorBindingUpdateUnusedWhilePending),
     LR2_NEED(since12, scalarBlockLayout),
     LR2_NEED(since12, bufferDeviceAddress),
     LR2_NEED(since12, timelineSemaphore),
