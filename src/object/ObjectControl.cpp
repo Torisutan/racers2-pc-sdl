@@ -315,8 +315,8 @@ void cObjectList::AddObjectToList(cObject *obj)
             ReallocList(0);
     }
     if (cObjectList::NumOfWorldObjects >= (unsigned)cObjectList::MaxObjects) {
-        if (cApplication::GetApp()->AllowListRealloc())
-            ReallocList(cObjectList::MaxObjects + 0x100);
+        // Port: always. Retail asks AllowListRealloc, which says no, and writes past the end of the list.
+        ReallocList(cObjectList::MaxObjects + 0x100);
     }
     int i = 0;
     if ((int)cObjectList::NumOfWorldObjects > 0) {

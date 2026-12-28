@@ -2,6 +2,7 @@
 // PC vtable 0x005343dc; pickup model bonus_arctic.md2. Backend base.
 
 #include "BonusGames.h"
+#include "BonusGamesCommon.h"    // TimeGateValues
 #include "MobilePhysics.h"
 #include "BonusGamePickups.h"   // cBonusPickup::IgnoreRacerCollision 0x00496430 (plan row 39)
 #include "MathsConstants.h"
@@ -162,6 +163,11 @@ static const float g_pt5_5343d8 = 0.5f;   // 0x005343d8
 int cArcticBonusGame::StateActive(float dt)
 {
     f64 = f64 - dt;
+    if (f64 < TimeGateValues[m_countdownIdx]) {         // port: the beeps of the other bonus games
+        soundRefEC->SetPitch(2.0f);
+        soundRefEC->StartSound();
+        ++m_countdownIdx;
+    }
     if (f64 < 0.0f) {
         f64 = 0.0f;
         field5c = 0;

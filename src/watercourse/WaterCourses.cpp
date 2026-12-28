@@ -472,12 +472,12 @@ void cWaterCourseGrid::UpdateUVCoords(int wave, int grid, int frame, float scale
             const float startBefore = (float)((m_size - 1) * grid) + (float)(frame - 1) * 0.05f;       // port
             for (int row = 0; row < m_size; row++) {
                 float height = m_heights[row];
-                int angle = FloatToInt(((float)row + start) * (256.0f / (PI + PI)));
-                const int angleBefore = FloatToInt(((float)row + startBefore) * (256.0f / (PI + PI)));
+                const unsigned int angle = (unsigned int)FloatToInt(((float)row + start) * (256.0f / (PI + PI)));
+                const unsigned int angleBefore = (unsigned int)FloatToInt(((float)row + startBefore) * (256.0f / (PI + PI)));
                 for (int column = 0; column < m_size; column++) {
-                    float lift = SineLut(((WaveFrequencies[column & 3] * angle) >> 16) & 0xff) * scale;
+                    float lift = SineLut((int)(((unsigned int)WaveFrequencies[column & 3] * angle) >> 16 & 0xff)) * scale;
                     if (gSubFrame != 0.0f) {        // port: between the heights of two steps, as the table is too coarse for less
-                        const float before = SineLut(((WaveFrequencies[column & 3] * angleBefore) >> 16) & 0xff) * scale;
+                        const float before = SineLut((int)(((unsigned int)WaveFrequencies[column & 3] * angleBefore) >> 16 & 0xff)) * scale;
                         lift = InSubFrame(lift, lift - before);
                     }
                     ObjectAt<Vector>(vertex)->y = lift + height;

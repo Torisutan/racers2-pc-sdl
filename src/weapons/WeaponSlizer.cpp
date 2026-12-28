@@ -497,7 +497,7 @@ void cWeaponSlizer::Render()
             int prev = i != 0 ? i - 1 : 0x3f;
             sSlizerTrailPoly &old = m_trailPolys[prev];
             if (old.m_alpha != 0.0f && prev != m_curTrailPoly) {
-                unsigned char c2 = (unsigned char)(poly->m_alpha * 255.0f);
+                unsigned char c2 = (unsigned char)(old.m_alpha * 255.0f);       // port: retail has poly here too
                 cBGRA colour2(c2, c2, c2, c2);
                 GetSubFrameEdges(old, oldEdgeA, oldEdgeB);
                 v[2].pos = oldEdgeA;

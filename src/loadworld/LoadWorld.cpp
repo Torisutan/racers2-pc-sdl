@@ -308,10 +308,13 @@ static size_t RecordSpace(const sWorldRecordHead &head)
 // cLegoWorld::InitialiseObject()  (OG 0x0049ae80, 0x293 bytes; PS2 0x0026a450) -- load the world file in one go, keep
 // the object records this machine wants (no "cAIQuad", no detail objects at detail level 0 and 1) and create the
 // layer manager from its own record. The objects themselves are spawned later, layer by layer (LoadLayerMask).
+static int sRoomForObjects;         // port: of the world's two lists. There is one world at a time
+
 void cLegoWorld::InitialiseObject()
 {
     if (!m_State.flag23) {
-        const size_t listSize = (size_t)cApplication::GetApp()->GetMaxcObjects() * sizeof(cObject *);
+        sRoomForObjects = cApplication::GetApp()->GetMaxcObjects();
+        const size_t listSize = (size_t)sRoomForObjects * sizeof(cObject *);
         m_objects = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(listSize, "cObject Pointer List");
         m_initOrder = (cObject **)cMemorySystem::GetMemorySys()->GetMemoryHigh(listSize, "cObject Pointer sorted List");
     }
@@ -412,6 +415,23 @@ void cLegoWorld::LoadLayerMask(const String24 &name, int on)
     m_layerManager->GetLayerMask(name, mask);
     if (mask.IsLayerOn(0xfd) != on)
         mask.FlipLayer(0xfd);
+
+    // Port: longer lists if these objects need them. Retail writes past the end.
+    int most = m_numObjects;
+    for (int i = 0; i < m_numRecords; i++)
+        most += mask.IsLayerOn(m_records[i]->m_init.GetLayer()) != 0;
+    if (most > sRoomForObjects) {
+        cMemorySystem *memory = cMemorySystem::GetMemorySys();
+        const size_t   listSize = (size_t)most * sizeof(cObject *);
+        cObject      **objects = (cObject **)memory->GetMemoryHigh(listSize, "cObject Pointer List");
+        for (int i = 0; i < m_numObjects; i++)
+            objects[i] = m_objects[i];
+        memory->FreeMemory(m_objects);
+        memory->FreeMemory(m_initOrder);            // filled anew each time
+        m_objects = objects;
+        m_initOrder = (cObject **)memory->GetMemoryHigh(listSize, "cObject Pointer sorted List");
+        sRoomForObjects = most;
+    }
 
     for (int i = 0; i < m_numRecords; i++) {
         sInitCObject *init = &m_records[i]->m_init;

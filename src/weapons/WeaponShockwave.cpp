@@ -619,11 +619,11 @@ int cWeaponShockwave::UpdateObject(float dt)
         }
         m_f6a0 *= 1.01f;
         if (m_shockCount < m_TotalShocks) {
-            if (m_shockCount == 2)
-                m_sound[2]->StartSound();
             m_f6a8 += dt;
             if (m_f6a8 >= m_NextShockTime) {
                 ShockThemCars();
+                if (m_shockCount == 2)          // port: once, retail starts it anew in every step until the next shock
+                    m_sound[2]->StartSound();
                 m_f6a8 -= m_NextShockTime;
             }
         }

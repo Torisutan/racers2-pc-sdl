@@ -1990,8 +1990,20 @@ void cSecondaryManager::SetNewLanguage(int lang)
 {
     char *handle = 0;
     if (m_frontEndLoaded == 0 || (handle = m_languageStrings[lang]) != 0) {
+        // Port: retail replaces names that a player has typed too, also with every saved game it loads.
+        sPlayerName names[2];
+        bool        typed[2];
+        for (int i = 0; i < 2; i++) {
+            unsigned short *str;
+            gTheGameManager.m_localisationMgr->GetString(0x391 + i, str);
+            names[i] = gpGameData->m_names[i];
+            typed[i] = !(names[i] == sPlayerName(str));
+        }
         gOverlayManager.locMgr->LoadLocalisationFile(lang, handle, 0x10);
         (&gTheGameManager)->SetDefaultPlayerNames();
+        for (int i = 0; i < 2; i++)
+            if (typed[i])
+                gpGameData->SetPlayerName(names[i], i);
     }
 }
 

@@ -442,6 +442,8 @@ static void TestMusicPlayer()
 
     // Another file after the end of the first one, then that one again and again.
     static const char NextPath[] = "soundtest.next";
+    file.Close();                                           // Windows does not rename open files
+    player.Stop();
     CHECK(rename(MusicPath, NextPath) == 0);
     WriteMusic(MakeMusic(2, 300, std::vector<unsigned char>(data.begin() + 600, data.begin() + 1500)));
     Values both;

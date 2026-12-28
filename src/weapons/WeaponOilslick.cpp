@@ -133,6 +133,7 @@ void cWeaponOilslick::UseWeapon()
 {
     state = 4;
     f188 = 1;
+    m_decal.SetColour(cBGRA(255, 255, 255, 255));       // port: a slick used again has faded
     m_State.SetSleepingUpdate(0);
     m_State.SetSleepingRender(0);
     if (DropASplat() == 0)
@@ -154,7 +155,7 @@ int cWeaponOilslick::UpdateObject(float dt)
     case 2:
         timer += dt;
         if (timer > m_MaxOilTime - m_FadeDownTime) {
-            unsigned char v = (unsigned char)FloatToInt((1.0f - (timer - m_FadeDownTime) * (1.0f / m_MaxOilTime)) * 255.0f);
+            unsigned char v = (unsigned char)FloatToInt((timer < m_MaxOilTime ? (m_MaxOilTime - timer) / m_FadeDownTime : 0.0f) * 255.0f);   // port: retail stops at half
             cBGRA c;
             c.a = v;
             c.b = v;

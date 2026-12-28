@@ -36,6 +36,8 @@
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "SecondaryControls.h"
+#include "StoryControl.h"
+#include "LegoRacer.h"
 #include "SoundMixer.h"
 
 static int failed;
@@ -1994,6 +1996,59 @@ static void TestPlayerNames()
     CHECK(text.name.name[0] == 0);
     text.name = sPlayerName("ab");
     CHECK(text.name.name[1] == 'b' && text.name.name[2] == 0);
+    CHECK(text.name == sPlayerName("ab") && !(text.name == sPlayerName("a")) && !(text.name == sPlayerName("abc")) && !(text.name == sPlayerName("ac")));
+}
+
+// Somebody with a result, but without a car.
+struct cResultRacer : cLegoRacer {
+    cResultRacer(sInitLegoRacer *init) : cLegoRacer(init) {}
+    void SetPosition(const Vector &, int) override {}
+    void SetOrientation(const Quaternion &, int) override {}
+    void RepairRacer() override {}
+    void HitThePits(float) override {}
+    void TurboBoost(float) override {}
+    void SetDefaultMode() override {}
+    void StopPlayerMoving(int) override {}
+    void KillPlayerMotion() override {}
+    void SetIgnorePlayerInputs(int) override {}
+    void HitRacerWithWeapon(int, float, void *) override {}
+};
+
+// Sam Sanister and the Rocket Racer give their cars to whoever beats them, the others none. An older saved game has it made up for.
+static void TestBossCars()
+{
+    const sRaceData oldRace = *gpRaceData;
+    const cCarLockData oldLock = gpGameData->m_runtimeCarLock;
+    cStoryManager *const oldStory = gTheGameManager.m_storyMgr;
+    sInitLegoRacer init(sInitCObject(cObjectControl(1), String24("Boss test"), String24("")), sRacePlayerRecord());
+    static cResultRacer racer(&init);
+    for (int world = 1; world < 5; world++) {
+        for (int result = 1; result < 3; result++) {
+            std::unique_ptr<cStoryManager> story(new cStoryManager);
+            gTheGameManager.m_storyMgr = story.get();
+            gpGameData->m_runtimeCarLock = cCarLockData();
+            gpRaceData->m_world = world;
+            gpRaceData->m_track = 5;
+            story->m_current.m_scriptSel = 0;
+            story->m_current.m_bossDefeated = 0;
+            racer.m_raceResult = result;
+            story->InformRaceResult(&racer);
+            const int bugatti = world == 2 && result == 1, rocket = world == 4 && result == 1;
+            CHECK(gpGameData->m_runtimeCarLock.IsCarUnlocked(15) == bugatti && gpGameData->m_runtimeCarLock.IsCarUnlocked(37) == rocket);
+            CHECK(story->m_current.m_carLock.IsCarUnlocked(15) == bugatti && story->m_current.m_carLock.IsCarUnlocked(37) == rocket);
+            CHECK(story->m_current.m_bossDefeated == rocket);
+
+            story->m_current.m_field0 = 1;
+            story->m_current.m_magic = 0xb00bface;
+            story->m_current.m_carLock = cCarLockData();        // as the original saved it
+            gpGameData->m_runtimeCarLock = cCarLockData();
+            CHECK(story->SetLoadedStoryData(&story->m_current) == 1);
+            CHECK(gpGameData->m_runtimeCarLock.IsCarUnlocked(37) == rocket && story->m_loaded.m_carLock.IsCarUnlocked(37) == rocket);
+        }
+    }
+    gTheGameManager.m_storyMgr = oldStory;
+    gpGameData->m_runtimeCarLock = oldLock;
+    *gpRaceData = oldRace;
 }
 
 // Everything for the user goes into the folder that was chosen, however long its path is, also when the game's folder is another one.
@@ -2073,6 +2128,7 @@ int main(int argc, char **argv)
         TestGameFolder();
         TestDataFolder();
         TestPlayerNames();
+        TestBossCars();
     }
     puts(failed ? "game: FAILED" : "game: ok");
     fflush(stdout);
