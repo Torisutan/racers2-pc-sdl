@@ -15,7 +15,7 @@ struct sVulkanAbilities {
     int rays;           // ray queries in every shader
     int meshShaders;
     int halfFloats;     // calculates with 16 bits
-    int times;          // of the commands, in the queue that draws
+    unsigned times;     // so many bits has the clock for commands, in the queue that draws. 0 = none
 };
 
 struct cVulkanDevice {

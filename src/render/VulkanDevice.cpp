@@ -329,11 +329,11 @@ void cVulkanDevice::FindAbilities()
     m_abilities.rays = structures.accelerationStructure && queries.rayQuery;
     m_abilities.meshShaders = meshes.meshShader && meshes.taskShader;
     m_abilities.halfFloats = since12.shaderFloat16 != VK_FALSE;
-    m_abilities.times = m_family < count && families[m_family].timestampValidBits > 0;
+    m_abilities.times = m_family < count ? families[m_family].timestampValidBits : 0;
     if (CmdLine_HasArg("/checkvulkan")) {
         const auto Say = [](int can) { return can ? "yes" : "no"; };
         fprintf(stderr, "Vulkan can: rays %s, mesh shaders %s, 16 bit floats %s, times %s\n", Say(m_abilities.rays), Say(m_abilities.meshShaders),
-                Say(m_abilities.halfFloats), Say(m_abilities.times));
+                Say(m_abilities.halfFloats), Say(m_abilities.times != 0));
     }
 }
 

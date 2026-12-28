@@ -103,11 +103,16 @@
     F(UpdateDescriptorSets) \
     F(WaitForFences)
 
-// Of Vulkan 1.3. 0 without VULKAN_MODERN (VulkanDevice.h).
+// For the modern renderer. 0 without VULKAN_MODERN (VulkanDevice.h).
 #define LR2_VULKAN_MODERN_FUNCTIONS(F) \
     F(CmdBeginRendering) \
     F(CmdEndRendering) \
-    F(CmdPipelineBarrier2)
+    F(CmdPipelineBarrier2) \
+    F(CmdResetQueryPool) \
+    F(CmdWriteTimestamp2) \
+    F(CreateQueryPool) \
+    F(DestroyQueryPool) \
+    F(GetQueryPoolResults)
 
 struct sVulkan {
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;

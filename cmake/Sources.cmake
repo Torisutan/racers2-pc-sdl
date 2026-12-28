@@ -194,6 +194,7 @@ set(LR2_SOURCES
     src/render/VulkanPicture.cpp
     src/render/VulkanPipelines.cpp
     src/render/VulkanScreen.cpp
+    src/render/VulkanGraph.cpp
     src/render/ModernRenderer.cpp
     src/render/VulkanRenderer.cpp
     src/render/PCRendererSetup.cpp
