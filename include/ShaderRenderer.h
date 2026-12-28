@@ -125,6 +125,7 @@ protected:
 
     // Draws what has been written down so far, if anything. To be called before the picture is shown, read or gets another size.
     void FinishScene();
+    void CompleteScene();                       // at the end of a picture: adds what no camera has seen
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
     void DeleteAllTextures();
@@ -151,6 +152,8 @@ private:
     void DrawTerrainPicture(const sTerrainPicture &picture) override;
     void AddItem(eSceneKind kind, size_t number, int inPixels);
     eSceneLayer GetLayer() const;
+    void RenderUnseen(cRenderObject &object) override;
+    void AddUnseen(cRenderObject &object);
     int  AddShining();                          // to the scene. -1 = without light
     void DrawItem(const sSceneItem &item);
     void DrawSceneModel(const sSceneModel &model);
@@ -193,6 +196,15 @@ private:
     int         m_viaScene;
     int         m_showBefore;                   // "/scenebefore": everything where it was in the last picture, to test that this is known
     unsigned    m_lastNumber;                   // of a model in the scenes
+    // "/scenewhole": what no camera sees is in the scene too. "/scenebehind" shows it: the world as it is behind the camera.
+    int         m_wholeScene, m_showBehind, m_addingUnseen;
+    struct sUnseen { cRenderObject *object; int camera; };
+    std::vector<sUnseen>  m_unseen;             // of this picture; an object can be here for one camera and be seen by another
+    std::vector<unsigned> m_seen;               // cRenderObject::m_number, sorted
+    // The whole terrain in full detail, made once.
+    std::vector<sTerrainStrip> m_wholeStrips;
+    std::vector<unsigned int>  m_wholeIndices;
+    unsigned                   m_wholeRevision; // of the terrain, 0 = none
     sSceneTexture m_units[3];                   // for what is written down next
     int         m_writtenLights;                // the number of m_chosen in m_scene, or of the last ones drawn from it. -1 = not there
     unsigned    m_scenePictures, m_layerItems[NUM_SCENE_LAYERS], m_earlyScenes, m_sceneModels, m_foundModels, m_bentModels;

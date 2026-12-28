@@ -332,6 +332,7 @@ void cVulkanRenderer::ClearPicture(unsigned int what, const float (&colour)[4])
 
 int cVulkanRenderer::DisplayBackSurface()
 {
+    CompleteScene();
     FinishScene();
     char name[32];
     if (StateHash_PictureDue(name))

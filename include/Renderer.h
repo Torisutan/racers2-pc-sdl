@@ -332,6 +332,9 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     virtual int HasOwnPicture() const { return 0; }
     virtual int IsSizeOfScreen(int /*width*/, int /*height*/) const { return 0; }
 
+    // Port: an object that the camera does not see, called in the place of cRenderObject::Render. For shadows and reflections.
+    virtual void RenderUnseen(cRenderObject & /*object*/) {}
+
     // --- Renderer.cpp / Shadows.cpp ---
     int   InitialiseGeneric();                           // 0x004be0a0 (PS2 0x2f6f80)
     void  InitialiseTextures();                          // [inferred] inline in Renderer.cpp, expanded in InitialiseGeneric

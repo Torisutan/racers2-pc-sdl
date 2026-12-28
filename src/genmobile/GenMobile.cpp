@@ -2,6 +2,7 @@
 // See include/GenMobile.h for layout/anchors. Backend: base.
 
 #include "GenMobile.h"
+#include "Renderer.h"
 #include "InitGeneralMobile.h"
 #include "MathsConstants.h"
 
@@ -162,6 +163,8 @@ void cGeneralMobileFadable::Render()
                 m_renderObject->m_fadeAmount = (m_fadeAmount);
             if (m_fadeAmount < 1.0f)
                 m_renderObject->RenderShadow();
+            if (m_fadeAmount <= 0.0f)
+                gpRenderer->RenderUnseen(*m_renderObject);      // port
         }
     }
 }

@@ -186,8 +186,12 @@ void cObject::CreateRenderObject(const sFileName &file, const Vector *pos, const
 //      not two separate early returns with their own epilogues (contrast 28k/28l).
 void cObject::Render()
 {
-    if (m_renderObject != 0 && IsVisible())
+    if (m_renderObject == 0)
+        return;
+    if (IsVisible())
         m_renderObject->Render();
+    else
+        gpRenderer->RenderUnseen(*m_renderObject);      // port
 }
 
 // ---------------------------------------------------------------------------------------------------

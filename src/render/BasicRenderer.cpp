@@ -865,11 +865,9 @@ void cBasicRenderer::AddTerrainGrid(const cTerrain2 &terrain, const sGridInfo &g
     m_terrainPicture.numIndices += (int)(index - first);
 }
 
-void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
+// Hands over what ChooseTerrainDetail and SetGridMipEdges have left of it, in one or more parts.
+template <class Draw> void cBasicRenderer::CollectTerrain(const cTerrain2 &terrain, Draw draw)
 {
-    if (ChooseTerrainDetail(terrain) == 0)
-        return;
-    SetGridMipEdges(&terrain);
     // m_gridList has the parts with the same textures next to each other.
     sTerrainPicture &picture = m_terrainPicture;
     sTerrainStrip *strip = 0;
@@ -882,7 +880,7 @@ void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
         if (grid.mipLevel < 0)
             continue;
         if (count == sTerrainPicture::MAX_GRIDS) {
-            DrawTerrainPicture(picture);
+            draw(picture);
             picture.numIndices = picture.numStrips = count = 0;
             strip = 0;
         }
@@ -898,7 +896,37 @@ void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
         AddTerrainGrid(terrain, grid, *strip);
     }
     if (picture.numIndices > 0)
-        DrawTerrainPicture(picture);
+        draw(picture);
+}
+
+void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
+{
+    if (ChooseTerrainDetail(terrain) == 0)
+        return;
+    SetGridMipEdges(&terrain);
+    CollectTerrain(terrain, [this](const sTerrainPicture &picture) { DrawTerrainPicture(picture); });
+}
+
+void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, std::vector<sTerrainStrip> &strips, std::vector<unsigned int> &indices)
+{
+    std::vector<signed char> levels((size_t)terrain.m_numGrids);
+    for (int i = 0; i < terrain.m_numGrids; i++) {
+        sGridInfo &grid = terrain.m_grids[i];
+        levels[(size_t)i] = grid.mipLevel;
+        grid.mipLevel = (signed char)(grid.GetKind() < 0 ? -1 : 0);
+    }
+    SetGridMipEdges(&terrain);
+    strips.clear();
+    indices.clear();
+    CollectTerrain(terrain, [&strips, &indices](const sTerrainPicture &picture) {
+        for (int i = 0; i < picture.numStrips; i++) {
+            strips.push_back(picture.strips[i]);
+            strips.back().first += (int)indices.size();
+        }
+        indices.insert(indices.end(), picture.indices, picture.indices + picture.numIndices);
+    });
+    for (int i = 0; i < terrain.m_numGrids; i++)
+        terrain.m_grids[i].mipLevel = levels[(size_t)i];
 }
 
 // ---- textures

@@ -1,6 +1,7 @@
 // Lego Bricks.cpp - cLegoBrickObject. PS2 twin Lego Bricks.cpp / cLegoBrickObject. Backend base.
 
 #include "LegoBricks.h"
+#include "Renderer.h"
 #include "Object.h"         // cObject::IsVisible 0x004aa540 (ORACLE-ATTESTED)
 #include "RenderObject.h"   // cRenderObject::SetPosition 0x004a9d90 + m_model / m_fadeAmount
 #include "Models.h"         // cModel (m_detailLevels / m_detailCount, RenderDirectly 0x004a7510) + cDetailLevel
@@ -40,8 +41,12 @@ static inline void SetWireframe(cModel *model, int on)
 //      integer immediates, which is exactly that encoding.
 void cLegoBrickObject::Render()
 {
-    if (m_renderObject == 0 || !IsVisible())
+    if (m_renderObject == 0)
         return;
+    if (!IsVisible()) {
+        gpRenderer->RenderUnseen(*m_renderObject);      // port
+        return;
+    }
 
     cRenderObject *ro = m_renderObject;
     if (m_stateFlags & 0x100) {

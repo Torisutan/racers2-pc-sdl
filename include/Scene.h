@@ -18,7 +18,9 @@ enum eSceneKind {
     SCENE_VOLUME                // what lies in the shadow of an object. number: m_flats, of which only the places count
 };
 
-enum eSceneLayer { SCENE_SKY, SCENE_WORLD, SCENE_SHADOWS, SCENE_PARTICLES, SCENE_POLYGONS, SCENE_OVERLAYS, NUM_SCENE_LAYERS };
+enum eSceneLayer { SCENE_SKY, SCENE_WORLD, SCENE_SHADOWS, SCENE_PARTICLES, SCENE_POLYGONS, SCENE_OVERLAYS,
+                   SCENE_UNSEEN,        // no camera sees it. Only for shadows, reflections and the like, never drawn itself
+                   NUM_SCENE_LAYERS };
 
 struct sSceneCamera {
     sMatrix4 view, projection;

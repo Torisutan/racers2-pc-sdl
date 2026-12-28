@@ -33,7 +33,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **A. One scene, for both renderers**
-- [ ] A3 What is not in sight: whole terrain and the level's fixed models once at loading; moving ones near the camera. The game's own lists and its random numbers stay untouched
 - [ ] A4 All lights of the level in world space, with kind and range; the sun as the strongest directional one
 - [ ] A5 `/scene FILE` writes a summary (objects, triangles, lights, textures) for tests; same scene, same file
 
@@ -107,4 +106,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 ## Done
 
 - A1 `cScene` (`include/Scene.h`): `cShaderRenderer` writes a picture down, `FinishScene` draws it. `/viascene` does so with Vulkan, the same to the byte (PR 127)
-- A2 `cScene::Connect` finds each model again in the picture before: `number`, `worldBefore`, `pointsBefore`, and `before` of its camera. `/scenebefore` draws everything where it was, to test that. What just came into sight has no place before until A3
+- A2 `cScene::Connect` finds each model again in the picture before: `number`, `worldBefore`, `pointsBefore`, and `before` of its camera. `/scenebefore` draws everything where it was, to test that. What just came into sight has no place before, unless the scene is a whole one
+- A3 `/scenewhole`: layer `SCENE_UNSEEN` has every object no camera sees (hidden, behind, too far), each once; `m_wholeStrips`, `m_wholeIndices` the terrain, made once a level. About 0.3 ms for 800 models. `/scenebehind` shows it. Known: drawing something must not call `PreRenderFunc` or `cMaterial::Animate` a second time, both change what comes later; so an unseen driver stands as last seen
