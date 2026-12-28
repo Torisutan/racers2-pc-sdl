@@ -1,5 +1,7 @@
 # racers2-pc-sdl
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A platform independent port of LEGO Racers 2 (PC, 2001) for modern compilers, with SDL in place of the Windows and DirectX 8 parts.
 
 It grew out of [racers2-pc-decomp](https://github.com/Torisutan/racers2-pc-decomp) (commit c6ce2127, 25.12.2026). That project keeps

@@ -16,6 +16,24 @@
 #include <math.h>
 #include <string.h>
 
+cBasicRenderer *cBasicRenderer::s_watching = 0;
+
+template <class cBuffer> static void TellBeforeOpen(cBuffer &buffer)
+{
+    if (buffer.m_watched == WATCH_ALL) {
+        buffer.m_watched = WATCH_DELETION;
+        cBasicRenderer::s_watching->BeforeOpen(buffer);
+    }
+}
+
+template <class cBuffer> static void TellBeforeDelete(cBuffer &buffer)
+{
+    if (buffer.m_watched != WATCH_NOTHING) {
+        buffer.m_watched = WATCH_NOTHING;
+        cBasicRenderer::s_watching->BeforeDelete();
+    }
+}
+
 // ---- vertices
 
 void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int dynamic)
@@ -32,6 +50,7 @@ void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int 
 
 void cMemoryVertexBuffer::Delete()
 {
+    TellBeforeDelete(*this);
     if (m_inUse) {
         cApplication::GetApp()->eMemUsedWillChange();
         cMemorySystem::GetMemorySys()->FreeMemory(m_data);
@@ -44,6 +63,7 @@ int cMemoryVertexBuffer::Open(int /*first*/, int /*count*/, int write, int /*fla
 {
     if (m_openFor != 0)
         return 0;
+    TellBeforeOpen(*this);
     m_openFor = write == 1 ? 2 : 1;
     return 1;
 }
@@ -113,6 +133,7 @@ void cMemoryPrimitiveBuffer::Create(ePrimitiveType type, int count)
 
 void cMemoryPrimitiveBuffer::Delete()
 {
+    TellBeforeDelete(*this);
     if (m_inUse) {
         cApplication::GetApp()->eMemUsedWillChange();
         cMemorySystem::GetMemorySys()->FreeMemory(indexBase);
@@ -123,6 +144,7 @@ void cMemoryPrimitiveBuffer::Delete()
 
 int cMemoryPrimitiveBuffer::Open(int first, int count, int /*write*/)
 {
+    TellBeforeOpen(*this);
     m_openEnd = count == 0 ? numIndices : first + count;
     return 1;
 }

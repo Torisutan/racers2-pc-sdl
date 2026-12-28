@@ -5,7 +5,7 @@
   "system": "PC (Windows)",
   "type": "port",
   "project": "racers2-pc-sdl",
-  "status": "in-progress",
+  "status": "released",
   "targets": ["Windows", "Linux"],
   "toolchain": "SDL 3",
   "approach": "Built from the decompiled source code; SDL 3 with Vulkan or OpenGL in place of the Windows and DirectX 8 parts, the calculations bit for bit as in the original",

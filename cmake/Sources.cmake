@@ -182,6 +182,7 @@ set(LR2_SOURCES
     src/render/TerrainGeometry.cpp
     src/render/BasicRenderer.cpp
     src/render/NoRenderer.cpp
+    src/render/Scene.cpp
     src/render/ShaderRenderer.cpp
     src/render/OpenGL.cpp
     src/render/OpenGLState.cpp

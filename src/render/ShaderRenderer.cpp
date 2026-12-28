@@ -6,8 +6,10 @@
 #include "DebugHandling.h"
 #include "FloatToInt.h"
 #include "Overlay.h"
+#include "Object.h"
 #include "Particles.h"
 #include "RenderGroup.h"
+#include "RenderObject.h"
 #include "RenderQuad.h"
 #include "Screenshot.h"
 #include "Terrain2.h"
@@ -16,6 +18,7 @@
 #include "Textures.h"    // cMaterial
 #include "Times.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -24,7 +27,8 @@ const unsigned int cShaderRenderer::s_layerUnits[4] = { 0, 1, 3, 4 };
 cShaderRenderer::cShaderRenderer()
     : m_state(), m_leastAlpha(0.0f), m_model(), m_shaderLights(), m_numShining(0), m_lightsNumber(0), m_pixelShift(0.0f), m_background(0, 0, 0, 255),
       m_particles(), m_numParticleVertices(0), m_stencilOps(), m_overdrawMap(0), m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0),
-      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f)
+      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_chosen(), m_viaScene(0), m_units(), m_writtenLights(-1), m_scenePictures(0), m_layerItems(),
+      m_earlyScenes(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f)
 {
     for (int i = 0; i < MAX_TEXTURES; i++) {
         m_textures[i].m_owner = this;
@@ -36,6 +40,14 @@ void cShaderRenderer::Shutdown()
 {
     m_terrainRevision = 0;
     m_lightsValid = 0;
+    if (m_viaScene)
+        printf("Scene: %u pictures with %u things of the sky, %u of the world, %u shadows, %u particles, %u polygons, %u overlays; %u times drawn early\n",
+               m_scenePictures, m_layerItems[SCENE_SKY], m_layerItems[SCENE_WORLD], m_layerItems[SCENE_SHADOWS], m_layerItems[SCENE_PARTICLES],
+               m_layerItems[SCENE_POLYGONS], m_layerItems[SCENE_OVERLAYS], m_earlyScenes);
+    DropScene();
+    m_viaScene = 0;
+    m_scenePictures = m_earlyScenes = 0;
+    memset(m_layerItems, 0, sizeof(m_layerItems));
     cNoRenderer::Shutdown();
 }
 
@@ -58,8 +70,12 @@ int cShaderRenderer::EraseBackSurface(unsigned int what)
     const unsigned int parts = (what & 7) | (what & 8 ? 1 : 0);
     const float part = what & 8 ? 0.0f : 1.0f / 255.0f;
     const float colour[4] = { (float)m_background.r * part, (float)m_background.g * part, (float)m_background.b * part, 1.0f };
-    if (parts)
+    if (parts && m_viaScene) {
+        AddItem(SCENE_CLEAR, m_scene.m_clears.size(), 1);
+        m_scene.m_clears.push_back({ parts, { colour[0], colour[1], colour[2], colour[3] } });
+    } else if (parts) {
         ClearPicture(parts, colour);
+    }
     if (what & 2)
         SetZBuffer(1);
     return 1;
@@ -72,6 +88,7 @@ void cShaderRenderer::SavePicture(const char *name)
     unsigned char *const pixels = (unsigned char *)malloc(size);
     if (pixels == 0)
         return;
+    FinishScene();
     int pitch = 0;
     const unsigned char *const top = ReadPicture(pixels, pitch);
     for (size_t i = 0; top && i < size; i += 4) {       // to blue, green, red
@@ -92,6 +109,11 @@ void cShaderRenderer::ResetStates()
 {
     // A pixel of DirectX 8 has its middle in its corner. The bit less than a half keeps the edges on the same side of the pixels' middles.
     m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
+    m_viaScene = CanDrawScene() && CmdLine_HasArg("/viascene");
+    if (m_viaScene)
+        s_watching = this;
+    for (sSceneTexture &unit : m_units)
+        unit = { -1, 0, 0 };
     m_state.colourWrite = 1;
     SetCulling(1);
     SetZBufferBias(0);
@@ -260,9 +282,18 @@ void cShaderRenderer::BindTexture(unsigned int unit, int texture, int addressing
 {
     const int sides = unit == 2 ? 6 : 1;        // the shaders have cubes only there
     const cCardTexture *const shown = GetShownTexture(texture, sides);
+    const int number = shown ? shown->m_number : -1;
     const int right = (addressing & 5) == 1 ? 1 : (addressing & 5) == 4 ? 2 : 0;
     const int down = (addressing & 10) == 2 ? 1 : (addressing & 10) == 8 ? 2 : 0;
-    UseTexture(unit, shown, right, down);
+    if (m_viaScene)
+        m_units[unit] = { number, right, down };
+    else
+        UseTexture(unit, shown, right, down);
+}
+
+void cShaderRenderer::UseSeenTexture(unsigned int unit, const sSceneTexture &texture)
+{
+    UseTexture(unit, texture.number < 0 ? 0 : &m_textures[texture.number], texture.right, texture.down);
 }
 
 sMatrix4 cShaderRenderer::ShiftPixels(const sMatrix4 &toClipSpace) const
@@ -314,7 +345,7 @@ void cShaderRenderer::RenderParticle(cParticle &particle)
 void cShaderRenderer::DrawParticles()
 {
     if (m_numParticleVertices > 0)
-        DrawFlat(m_particles, m_numParticleVertices, FromPixels());
+        PutFlat(m_particles, m_numParticleVertices, 1);
     m_numParticleVertices = 0;
 }
 
@@ -372,7 +403,7 @@ void cShaderRenderer::RenderShadow()
     }
     m_state.blend = 1;
     SetBlend(BLEND_ZERO, BLEND_NOT_SOURCE_ALPHA);
-    DrawFlat(vertices, 4, FromPixels());
+    PutFlat(vertices, 4, 1);
     SetZBuffer(1);
 }
 
@@ -391,7 +422,7 @@ void cShaderRenderer::RenderOverlay(sOverlayProps &props, cTextureBlends &blends
     sFlatVertex vertices[4];
     for (int i = 0; i < 4; i++)
         vertices[i] = { corner[i].x, corner[i].y, 1.0f, 1.0f, props.colour, uv[i] };
-    DrawFlat(vertices, 4, FromPixels());
+    PutFlat(vertices, 4, 1);
 }
 
 // A triangle or a rectangle in the world. The game has no polygons of the other kinds: with two textures (1, 3, 5, 7) or in screen space
@@ -422,8 +453,7 @@ void cShaderRenderer::RenderPolygon(cPolygon &polygon)
     if (!(polygon.m_flags.m_bits & 0x80))
         SetTransparency(polygon.m_mode);
     BindTexture(0, texture, 0);
-    CalculateMatrices();
-    DrawFlat(vertices, count, m_worldViewProjection);
+    PutFlat(vertices, count, 0);
 }
 
 // ---- models
@@ -496,13 +526,21 @@ void cShaderRenderer::MakeLights()
 {
     if (m_lightsValid)
         return;
+    m_chosen.count = 0;
+    for (int i = 0; i < MAX_LIGHTS && m_chosen.count < sSceneLights::MAX; i++)
+        if (m_shining >> i & 1)
+            m_chosen.lights[m_chosen.count++] = m_lights[i].settings;
+    m_writtenLights = -1;
+    PlaceLights();
+}
+
+void cShaderRenderer::PlaceLights()
+{
     const float (&v)[4][4] = m_view.m;
-    m_numShining = 0;
-    for (int i = 0; i < MAX_LIGHTS && m_numShining < 8; i++) {
-        if (!(m_shining >> i & 1))
-            continue;
-        const sLightSettings &from = m_lights[i].settings;
-        sShaderLight &light = m_shaderLights[m_numShining++];
+    m_numShining = m_chosen.count;
+    for (int i = 0; i < m_numShining; i++) {
+        const sLightSettings &from = m_chosen.lights[i];
+        sShaderLight &light = m_shaderLights[i];
         const Vector &p = from.position;
         Vector d = from.direction;
         light.ambient = ToVector4(from.ambient, 0.0f);
@@ -600,7 +638,7 @@ void cShaderRenderer::DrawModelLines(cRenderGroup &group)
     draw.coordinates = draw.secondFrom = draw.secondIsCube = 0;
     draw.combine = COMBINE_PLAIN;
     if (type > 2) {
-        DrawModel(group, draw, 0, 0);
+        PutModel(group, draw, 0, 0);
         return;
     }
     const size_t bytes = (size_t)triangles * 6 * sizeof(unsigned short);
@@ -621,7 +659,7 @@ void cShaderRenderer::DrawModelLines(cRenderGroup &group)
         for (unsigned short edge : edges)
             lines[count++] = edge;
     }
-    DrawModel(group, draw, lines, count);
+    PutModel(group, draw, lines, count);
     free(lines);
 }
 
@@ -690,7 +728,7 @@ void cShaderRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
         else
             SetBlend(BLEND_ZERO, pass.blend == TEXTURE_BLEND_DARKEN ? BLEND_NOT_SOURCE_COLOUR : BLEND_SOURCE_COLOUR);
     }
-    DrawModel(group, draw, 0, 0);
+    PutModel(group, draw, 0, 0);
 }
 
 // The states change in the order of the DirectX renderer: a solid material writes the depth even if the group's flag 4 is set.
@@ -751,6 +789,7 @@ void cShaderRenderer::ProcessAndRenderGeometry(cRenderGroup &group)
 void cShaderRenderer::RenderTerrain(cTerrain2 *terrain)
 {
     cActiveLights lights;
+    UpdateTerrainPoints(*terrain);          // first, as it may draw what is written down
     SetWorldMatrix(terrain->m_physics->GetRotationMat(), terrain->m_physics->GetPosition());
     SetupLights(gCurrentCamera->GetPosition(), 1000.0f, 0, lights);
     SetTransparency(4);
@@ -765,7 +804,6 @@ void cShaderRenderer::RenderTerrain(cTerrain2 *terrain)
     MakeLights();
     MakeMatrices();
     m_model.numLights = m_numShining;
-    UpdateTerrainPoints(*terrain);
     DrawTerrain(*terrain);
     SetTransparency(0);
 }
@@ -774,6 +812,7 @@ void cShaderRenderer::UpdateTerrainPoints(const cTerrain2 &terrain)
 {
     if (m_terrainRevision == cTerrain2::s_revision)
         return;
+    FinishScene();              // it may have the old one
     cTimed timed("Sending the terrain");
     const int count = CountTerrainPoints(terrain);
     sTerrainPoint *const points = (sTerrainPoint *)malloc((size_t)count * sizeof(sTerrainPoint));
@@ -783,6 +822,265 @@ void cShaderRenderer::UpdateTerrainPoints(const cTerrain2 &terrain)
     SendTerrainPoints(points, count);
     free(points);
     m_terrainRevision = cTerrain2::s_revision;
+}
+
+// ---- the scene
+
+// Each of these takes the values as they are at this moment, just as the graphics card would.
+
+eSceneLayer cShaderRenderer::GetLayer() const
+{
+    switch (m_pipeline) {
+    case RENDER_PIPELINE_3:
+        return SCENE_SHADOWS;
+    case RENDER_PIPELINE_BEGIN_PARTICLES:
+        return SCENE_PARTICLES;
+    case RENDER_PIPELINE_BEGIN_POLYGONS:
+        return SCENE_POLYGONS;
+    case RENDER_PIPELINE_BEGIN_OVERLAYS:
+        return SCENE_OVERLAYS;
+    default:
+        break;
+    }
+    const cObject *const owner = currentObject ? currentObject->m_owner : 0;
+    return owner && owner->m_objType >> 8 == 2 ? SCENE_SKY : SCENE_WORLD;
+}
+
+void cShaderRenderer::AddItem(eSceneKind kind, size_t number, int inPixels)
+{
+    sSceneItem item;
+    item.kind = kind;
+    item.layer = GetLayer();
+    item.number = (int)number;
+    item.camera = m_scene.AddCamera({ m_view, m_projection, m_viewports[m_currentViewport].area });
+    item.world = inPixels ? -1 : m_scene.AddWorld(m_world);
+    item.state = m_state;
+    item.leastAlpha = m_leastAlpha;
+    for (int unit = 0; unit < 3; unit++)
+        item.textures[unit] = m_units[unit];
+    m_scene.m_items.push_back(item);
+    m_layerItems[item.layer]++;
+}
+
+int cShaderRenderer::AddShining()
+{
+    if (m_model.numLights < 0)
+        return -1;
+    if (m_writtenLights < 0)
+        m_writtenLights = m_scene.AddLights(m_chosen);
+    return m_writtenLights;
+}
+
+// A strip of triangles, in pixels or in the world.
+void cShaderRenderer::PutFlat(const sFlatVertex *vertices, int count, int inPixels)
+{
+    if (m_viaScene) {
+        AddItem(SCENE_FLAT, m_scene.m_flats.size(), inPixels);
+        m_scene.m_flats.push_back({ m_scene.m_flatVertices.size(), count });
+        m_scene.m_flatVertices.insert(m_scene.m_flatVertices.end(), vertices, vertices + count);
+        return;
+    }
+    if (!inPixels)
+        CalculateMatrices();
+    DrawFlat(vertices, count, inPixels ? FromPixels() : m_worldViewProjection);
+}
+
+void cShaderRenderer::RenderShadowVolume(int numVertices)
+{
+    cVertexBuffer &buffer = *GetShadowBuffer();
+    if (numVertices < 4)
+        return;
+    if (m_viaScene) {
+        const char *const from = buffer.GetVertexOffset(0);
+        AddItem(SCENE_VOLUME, m_scene.m_flats.size(), 0);
+        m_scene.m_flats.push_back({ m_scene.m_bytes.size(), numVertices });
+        m_scene.m_bytes.insert(m_scene.m_bytes.end(), from, from + (size_t)numVertices * (size_t)buffer.GetVertexSize());
+        return;
+    }
+    CalculateMatrices();
+    DrawVolume(buffer.GetVertexOffset(0), numVertices, m_worldViewProjection);
+}
+
+// lines: pairs of vertices to draw in place of the group's own indices, or 0.
+void cShaderRenderer::PutModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices)
+{
+    cMemoryVertexBuffer &vertices = *static_cast<cMemoryVertexBuffer *>(group.GetVertexBuffer());
+    cMemoryPrimitiveBuffer &indices = *static_cast<cMemoryPrimitiveBuffer *>(group.GetPrimitiveBuffer());
+    const int count = lines ? numLineIndices : group.GetNumIndices(indices.GetType());
+    if (!m_viaScene) {
+        DrawModel({ &vertices, &indices, vertices.GetVertexOffset(0), indices.GetIndices(), vertices.m_revision, indices.m_revision, !vertices.m_modifiable, lines,
+                    count }, draw);
+        return;
+    }
+    if (count <= 0)
+        return;
+    AddItem(SCENE_MODEL, m_scene.m_models.size(), 0);
+    sSceneModel model;
+    model.object = currentObject;
+    model.points = m_scene.AddVertices(vertices, (size_t)(&vertices - m_vertexBuffers));
+    model.order = m_scene.AddIndices(indices, (size_t)(&indices - m_primitiveBuffers));
+    model.lines = lines ? (int)m_scene.m_lines.size() : -1;
+    if (lines)
+        m_scene.m_lines.insert(m_scene.m_lines.end(), lines, lines + count);
+    model.count = count;
+    model.draw = draw;
+    model.material = m_model.material;
+    model.materialAlpha = m_model.materialAlpha;
+    model.lights = AddShining();
+    m_scene.m_models.push_back(model);
+}
+
+void cShaderRenderer::DrawTerrainPicture(const sTerrainPicture &picture)
+{
+    sTerrainStrip strips[sTerrainPicture::MAX_GRIDS];
+    for (int i = 0; i < picture.numStrips; i++) {
+        strips[i] = picture.strips[i];
+        for (int layer = 0; layer < strips[i].numLayers; layer++) {
+            const cCardTexture *const shown = GetShownTexture(strips[i].textures[layer], 1);
+            strips[i].textures[layer] = shown ? shown->m_number : -1;
+        }
+    }
+    if (!m_viaScene) {
+        DrawTerrainStrips(picture.indices, picture.numIndices, strips, picture.numStrips);
+        return;
+    }
+    AddItem(SCENE_TERRAIN, m_scene.m_terrains.size(), 0);
+    sSceneTerrain terrain;
+    m_scene.AddTerrain(picture.indices, picture.numIndices, strips, picture.numStrips, terrain);
+    terrain.material = m_model.material;
+    terrain.materialAlpha = m_model.materialAlpha;
+    terrain.lights = AddShining();
+    m_scene.m_terrains.push_back(terrain);
+}
+
+// The lights for the camera that is set.
+void cShaderRenderer::ShineFromScene(int lights)
+{
+    if (lights < 0) {
+        m_model.numLights = -1;
+        return;
+    }
+    if (lights != m_writtenLights) {
+        m_chosen = m_scene.m_lights[(size_t)lights];
+        m_writtenLights = lights;
+        PlaceLights();
+    }
+    m_model.numLights = m_numShining;
+}
+
+void cShaderRenderer::BeforeOpen(cMemoryVertexBuffer &vertices)
+{
+    m_scene.CopyVertices((size_t)(&vertices - m_vertexBuffers));
+}
+
+void cShaderRenderer::BeforeOpen(cMemoryPrimitiveBuffer &indices)
+{
+    m_scene.CopyIndices((size_t)(&indices - m_primitiveBuffers));
+}
+
+void cShaderRenderer::BeforeDelete()
+{
+    m_earlyScenes++;
+    FinishScene();
+}
+
+void cShaderRenderer::DrawSceneModel(const sSceneModel &model)
+{
+    const sSceneVertices &vertices = m_scene.m_vertices[model.points];
+    const sSceneIndices &indices = m_scene.m_indices[model.order];
+    m_model.material = model.material;
+    m_model.materialAlpha = model.materialAlpha;
+    ShineFromScene(model.lights);
+    MakeMatrices();
+    DrawModel({ vertices.buffer, indices.buffer, vertices.isCopy ? &m_scene.m_bytes[vertices.first] : vertices.buffer->GetVertexOffset(0),
+                indices.isCopy ? &m_scene.m_order[indices.first] : indices.buffer->GetIndices(), vertices.revision, indices.revision,
+                !vertices.buffer->m_modifiable, model.lines < 0 ? 0 : &m_scene.m_lines[(size_t)model.lines], model.count }, model.draw);
+}
+
+void cShaderRenderer::DrawSceneTerrain(const sSceneTerrain &terrain)
+{
+    m_model.material = terrain.material;
+    m_model.materialAlpha = terrain.materialAlpha;
+    ShineFromScene(terrain.lights);
+    MakeMatrices();
+    DrawTerrainStrips(&m_scene.m_terrainIndices[terrain.firstIndex], terrain.numIndices, &m_scene.m_strips[terrain.firstStrip], terrain.numStrips);
+}
+
+// Its camera is set already.
+void cShaderRenderer::DrawItem(const sSceneItem &item)
+{
+    m_state = item.state;
+    m_leastAlpha = item.leastAlpha;
+    if (item.world >= 0) {
+        m_world = m_scene.m_worlds[(size_t)item.world];
+        m_matricesValid = 0;
+        CalculateMatrices();
+    }
+    for (unsigned int unit = 0; unit < 3; unit++)
+        UseSeenTexture(unit, item.textures[unit]);
+    const size_t number = (size_t)item.number;
+    switch (item.kind) {
+    case SCENE_CLEAR:
+        ClearPicture(m_scene.m_clears[number].what, m_scene.m_clears[number].colour);
+        break;
+    case SCENE_MODEL:
+        DrawSceneModel(m_scene.m_models[number]);
+        break;
+    case SCENE_TERRAIN:
+        DrawSceneTerrain(m_scene.m_terrains[number]);
+        break;
+    case SCENE_FLAT:
+        DrawFlat(&m_scene.m_flatVertices[m_scene.m_flats[number].first], m_scene.m_flats[number].count, item.world < 0 ? FromPixels() : m_worldViewProjection);
+        break;
+    case SCENE_VOLUME:
+        DrawVolume(&m_scene.m_bytes[m_scene.m_flats[number].first], m_scene.m_flats[number].count, m_worldViewProjection);
+        break;
+    }
+}
+
+void cShaderRenderer::DropScene()
+{
+    m_scene.Clear();
+    m_writtenLights = -1;
+}
+
+// What the game has set stays as it is, it may go on with this picture.
+void cShaderRenderer::FinishScene()
+{
+    if (m_scene.IsEmpty())
+        return;
+    const sDrawState state = m_state;
+    const float leastAlpha = m_leastAlpha;
+    const sModelValues model = m_model;
+    const sMatrix4 world = m_world, view = m_view, projection = m_projection;
+    cRect &area = m_viewports[m_currentViewport].area;
+    const cRect ownArea = area;
+
+    int camera = -1;
+    m_writtenLights = -1;
+    for (const sSceneItem &item : m_scene.m_items) {
+        if (item.camera != camera) {
+            const sSceneCamera &from = m_scene.m_cameras[(size_t)item.camera];
+            m_view = from.view;
+            m_projection = from.projection;
+            area = from.area;
+            camera = item.camera;
+            m_matricesValid = 0;
+            m_writtenLights = -1;       // they have another place seen from there
+        }
+        DrawItem(item);
+    }
+    m_scenePictures++;
+    DropScene();
+
+    m_state = state;
+    m_leastAlpha = leastAlpha;
+    m_model = model;
+    m_world = world;
+    m_view = view;
+    m_projection = projection;
+    area = ownArea;
+    m_matricesValid = m_lightsValid = 0;
 }
 
 // ---- textures
@@ -910,6 +1208,13 @@ int cShaderRenderer::UploadCubeTexture(int texture, cTGABitmap &bitmap, const ch
 void cShaderRenderer::RemoveTexture(int texture)
 {
     if (texture != -1 && m_textures[texture].m_made) {
+        if (!m_scene.IsEmpty()) {
+            m_earlyScenes++;
+            FinishScene();
+        }
+        for (sSceneTexture &unit : m_units)
+            if (unit.number == texture)
+                unit.number = -1;
         DeleteTexture(m_textures[texture]);
         m_textures[texture].m_made = 0;
         std::vector<unsigned char>().swap(m_textures[texture].m_drawn);

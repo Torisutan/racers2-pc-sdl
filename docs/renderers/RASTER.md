@@ -33,8 +33,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **A. One scene, for both renderers**
-- [ ] A1 `cScene`: during a picture the calls are written down instead of drawn: group, matrix, material, textures, blending, layer (sky, world, overlay). Drawn from that list, the old
-  Vulkan picture comes out the same to the byte. That proves nothing is missing
 - [ ] A2 A lasting number for each object, its matrix of the picture before, and movement for each vertex where models bend (skins, water, flags)
 - [ ] A3 What is not in sight: whole terrain and the level's fixed models once at loading; moving ones near the camera. The game's own lists and its random numbers stay untouched
 - [ ] A4 All lights of the level in world space, with kind and range; the sun as the strongest directional one
@@ -87,6 +85,10 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## Known
 
+- `cBasicRenderer::BeforeOpen` keeps the vertices of a scene as they were: the game changes some between two draws of one picture, and water and animated materials open them
+  "for reading" and write all the same.
+- The game deletes textures and vertices while a picture is begun, but only when nothing except its clearing is written down; that is drawn early then (`m_earlyScenes`).
+- Pictures of Vulkan are the same in each run of the same program; those of OpenGL differ now and then right after loading.
 - The game asks for the sky's surroundings (`CopyDefaultSkyBox`) before it draws; reflections of old materials come from there.
 - Split screen has two cameras: everything that remembers the picture before exists once for each camera.
 - XeGTAO (MIT) is archived since 2024; good to read, nobody repairs it.
@@ -105,4 +107,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 
 ## Done
 
-(nothing yet)
+- A1 `cScene` (`include/Scene.h`): `cShaderRenderer` writes a picture down, `FinishScene` draws it. `/viascene` does so with Vulkan, the same to the byte (PR 127)

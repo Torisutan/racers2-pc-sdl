@@ -15,13 +15,18 @@
 #include "TextureBlends.h"
 #include "VertexBuffer.h"
 
+// m_watched of a buffer: a renderer that has not drawn it yet wants to know when it is about to be opened or deleted, or only the latter
+// (cBasicRenderer::BeforeOpen). For whatever it is opened: water and animated materials write although they open it for reading.
+enum eBufferWatch { WATCH_NOTHING, WATCH_ALL, WATCH_DELETION };
+
 // Vertices in memory. m_revision goes up whenever they have been written: a renderer that keeps a copy elsewhere renews it then.
 struct cMemoryVertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     int      m_inUse;
     unsigned m_revision;
     int      m_openFor;       // 0 closed, 1 reading, 2 writing
+    int      m_watched;       // eBufferWatch
 
-    cMemoryVertexBuffer() : m_inUse(0), m_revision(0), m_openFor(0) { m_modifiable = 0; m_ownsData = 0; }
+    cMemoryVertexBuffer() : m_inUse(0), m_revision(0), m_openFor(0), m_watched(0) { m_modifiable = 0; m_ownsData = 0; }
     ~cMemoryVertexBuffer() {}
     void Create(unsigned flags, int vertices, int uvCount, int dynamic);
 
@@ -72,8 +77,9 @@ struct cMemoryPrimitiveBuffer : cPrimitiveBuffer {
     int      m_inUse;
     unsigned m_revision;
     int      m_openEnd;
+    int      m_watched;
 
-    cMemoryPrimitiveBuffer() : m_inUse(0), m_revision(0), m_openEnd(0) { numIndices = 0; indexBase = nextIndex = 0; }
+    cMemoryPrimitiveBuffer() : m_inUse(0), m_revision(0), m_openEnd(0), m_watched(0) { numIndices = 0; indexBase = nextIndex = 0; }
     void Create(ePrimitiveType type, int count);
 
     void  Delete() override;
@@ -203,6 +209,12 @@ struct cBasicRenderer : cRenderer {
     void GetScreenResolution(int mode, int &width, int &height, int &depth, int &refresh) override;
     int  SetScreenResolution(int width, int height, int depth, int refresh) override;
     int  HasOwnPicture() const override { return 1; }
+
+    // Called for the buffers that are watched. s_watching must be there as long as there are any.
+    virtual void BeforeOpen(cMemoryVertexBuffer & /*vertices*/) {}
+    virtual void BeforeOpen(cMemoryPrimitiveBuffer & /*indices*/) {}
+    virtual void BeforeDelete() {}
+    static cBasicRenderer *s_watching;
 
     int  InitialisePlatformSpecificGeometry(cFile *, cModel *, unsigned int, int, int, int) override { return 0; }
     void DeletePlatformSpecificGeometry(cModel *) override {}

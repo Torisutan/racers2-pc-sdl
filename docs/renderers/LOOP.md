@@ -64,12 +64,12 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- After the release of `v0.1.0-beta.2`: status "released" in `.recomp.json` and the badge of RecompLauncher in the README (ROADMAP, step 12a)
-- then RASTER A1
+- RASTER A2
 
 ## Waiting for the owner
 
 - Later: which renderer starts by default on a fast graphics card, and whether the menu gets an entry for it
+- Listing the game on the site of RecompLauncher; then the badge in the README needs the address of its page
 - Trying it on a card of NVIDIA's RTX series or Intel Arc: there is none here
 
 ## Later
