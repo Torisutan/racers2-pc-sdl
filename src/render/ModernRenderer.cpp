@@ -292,7 +292,7 @@ int cModernRenderer::ReadTexture(int texture, int side, int level, unsigned char
 int cModernRenderer::BeginMovie(int width, int height)
 {
     EndMovie();
-    const int most = std::min(MostTextureSize(1), INT16_MAX);           // a texture has its size as short
+    const int most = std::min(MostTextureSize(1), (int)INT16_MAX);           // a texture has its size as short
     if (width <= 0 || height <= 0 || width > most || height > most)
         return 0;
     m_movie.m_number = MOVIE;

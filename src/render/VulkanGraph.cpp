@@ -31,8 +31,12 @@ static const struct {
 
 static VkImageAspectFlags GetAspects(VkFormat format)
 {
-    return format == VK_FORMAT_D32_SFLOAT_S8_UINT ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT :
-           format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D16_UNORM ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
+    if (format != VK_FORMAT_D32_SFLOAT_S8_UINT && format != VK_FORMAT_D32_SFLOAT && format != VK_FORMAT_D16_UNORM)
+        return VK_IMAGE_ASPECT_COLOR_BIT;
+    VkImageAspectFlags aspects = VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (format == VK_FORMAT_D32_SFLOAT_S8_UINT)
+        aspects |= VK_IMAGE_ASPECT_STENCIL_BIT;
+    return aspects;
 }
 
 // ---- memory
