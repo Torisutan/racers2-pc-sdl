@@ -1,0 +1,108 @@
+# The modern renderer
+
+`/renderer modern`: rasterisation as far as it goes, with rays as help where the card has them. Read [LOOP.md](LOOP.md) first.
+
+## Goal
+
+LEGO Racers 2 as one remembers it, not as it was: real plastic, sun with soft shadows, bounced light, sky, water, haze, no jagged edges. 60 pictures per second at 1920 x 1080 on
+the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one (Intel UHD) with a low level.
+
+## What the game gives
+
+- `cRenderer` is called object after object, like Direct3D 7: set lights, matrix, blending, then `ProcessAndRenderGeometry(cRenderGroup &)`. `cShaderRenderer` turns that into
+  `sDrawState`, `sModelDraw` and `sModelValues`. Roughly 500 calls for a picture, few triangles.
+- **Only what is in sight is drawn**, terrain too (`sTerrainPicture`). Shadows, reflections and bounced light need the rest as well.
+- Lights are chosen for each object (8 at most, `SetupLights`); there are up to 32 at a time (`cBasicRenderer::MAX_LIGHTS`). All work is done for each vertex, colours are not linear.
+- Some models have their light in the colours of the vertices already (`numLights == -1`). Lit again they would be lit twice.
+- A material has glow, ambient, diffuse, specular with a power, and textures of ten kinds (`eMapType`): no roughness, no metal, no normals.
+- The physics has 30 steps a second, pictures come in between with `gSubFrame` (`include/SubFrame.h`). That is where speeds of points on the picture can come from.
+- `VulkanDevice`, `VulkanMemory`, `VulkanScreen`, `VulkanPipelines` exist, for Vulkan 1.1. `/losecard`, `/checkvulkan`, `/pictures`, `/shown` and `/times` have to work here too.
+
+## Decided
+
+| | Why |
+|---|---|
+| Its own class beside `cVulkanRenderer`, both below `cShaderRenderer`; device, memory and screen are shared | The old picture stays as it is |
+| At least Vulkan 1.3: dynamic rendering, synchronization2, descriptor indexing, timeline semaphores | Much less code; Intel UHD of 2019 has it. The Raspberry Pi keeps `/renderer vulkan` |
+| Clustered forward shading after a pass for depth, normals, roughness and movement | Much is transparent here; few triangles, so a visibility buffer would gain nothing |
+| Shaders stay GLSL, compiled by `tools/shaders.py` | It is there and works. Slang (Apache 2) only if it saves a lot |
+| Temporal upscaling with FSR 3.1 from FidelityFX 1.1.4 | MIT, with source and Vulkan. FSR 4 (SDK 2.4) has Vulkan, but only as signed DLLs for Windows |
+| Descriptor heap not yet | An EXT still meant to change; look again before step F |
+| Everything in linear light, 16 bit floats, exposure and tone mapping at the end; menus and overlays after that | Else no light can be right |
+
+## Steps
+
+**A. One scene, for both renderers**
+- [ ] A1 `cScene`: during a picture the calls are written down instead of drawn: group, matrix, material, textures, blending, layer (sky, world, overlay). Drawn from that list, the old
+  Vulkan picture comes out the same to the byte. That proves nothing is missing
+- [ ] A2 A lasting number for each object, its matrix of the picture before, and movement for each vertex where models bend (skins, water, flags)
+- [ ] A3 What is not in sight: whole terrain and the level's fixed models once at loading; moving ones near the camera. The game's own lists and its random numbers stay untouched
+- [ ] A4 All lights of the level in world space, with kind and range; the sun as the strongest directional one
+- [ ] A5 `/scene FILE` writes a summary (objects, triangles, lights, textures) for tests; same scene, same file
+
+**B. The base**
+- [ ] B1 Device with 1.3 and a list of what the card can do; `/renderer modern` shows the cleared picture; falls back to `vulkan` with a message
+- [ ] B2 A small graph of passes that sets barriers and shares memory; time of each pass from the card in `/times`
+- [ ] B3 All textures in one table; one buffer each for objects, materials, lights; drawn indirectly
+- [ ] B4 Opaque, holes, transparent, particles, overlays in linear light, still with the old materials. Side by side with `vulkan`, everything is there
+- [ ] B5 Exposure, tone mapping (compare AgX and Khronos PBR Neutral: the LEGO colours have to stay LEGO colours), dithering
+
+**C. Light and material**
+- [ ] C1 Materials: base colour, roughness, metal, glow, derived by rules from the old ones, and `materials.ini` for exceptions. LEGO bricks: smooth plastic, reflectance about 0.045
+- [ ] C2 Light that is already in the colours of vertices: find out which models, take it as occlusion or glow
+- [ ] C3 Sun with cascaded shadow maps, soft with distance, and short rays on the screen for contact
+- [ ] C4 Clustered lights with range; shadows for the strongest
+- [ ] C5 Sky as light: the level's own sky filtered into probes, plus haze by distance and height in the sky's colour
+- [ ] C6 Occlusion and near bounced light on the screen with visibility bitmasks
+- [ ] C7 Movement, then antialiasing over time; judged on brick edges, fences and particles while driving
+
+**D. Bells and whistles**
+- [ ] D1 FSR 3.1 as upscaler, with "native", "quality", "balanced", "performance"; own TAA stays for comparison
+- [ ] D2 Reflections: on the screen, then rays, then probes
+- [ ] D3 Water and ice: waves, depth, foam at the shore; lava and energy that light their surroundings
+- [ ] D4 Haze lit by sun and lights (froxels); sun rays through it
+- [ ] D5 Bloom, lens flares of the game kept, motion blur and depth of field as options that start off
+- [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
+- [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
+- [ ] D8 HDR screens (HDR10, scRGB)
+
+**E. Bounced light and speed**
+- [ ] E1 Light probes in the world, updated by ray queries. Compare a plain grid (DDGI) with split radiance cascades, against the reference picture
+- [ ] E2 The same without ray hardware: fewer probes, traced on the processor or baked at loading
+- [ ] E3 Levels low, middle, high, highest from measurements; the first start picks one by a short test
+- [ ] E4 Steady pictures: pipelines made in advance, no picture over twice the average in ten races, small delay from key to picture
+
+**F. Newest, only if measurements say so**
+- [ ] F1 Culling on the card, mesh shaders, device generated commands: only if the processor or triangles are the limit
+- [ ] F2 Descriptor heap once it is KHR
+- [ ] F3 Sharper textures made by our own rules (bricks, studs, ground), as a separate pack that needs no game data
+
+## How good it is
+
+`tools/picturediff` (step B4): error against the path traced reference with the same camera, and flicker: the difference between pictures of a standing camera.
+
+| World | ms, RX 9060 XT, 1920 x 1080 | ms, Intel UHD, low, 1280 x 720 | Error against reference |
+|---|---|---|---|
+| (from step B4 on) | | | |
+
+## Known
+
+- The game asks for the sky's surroundings (`CopyDefaultSkyBox`) before it draws; reflections of old materials come from there.
+- Split screen has two cameras: everything that remembers the picture before exists once for each camera.
+- XeGTAO (MIT) is archived since 2024; good to read, nobody repairs it.
+
+## Sources
+
+Read on 2026-12-28 unless noted. "Look" = found, not read yet.
+
+- [Vulkan Roadmap 2026 and descriptor heap](https://www.khronos.org/blog/vulkan-introduces-roadmap-2026-and-new-descriptor-heap-extension): heap is to replace descriptor sets and become KHR later
+- [AMD FSR SDK 2.4](https://gpuopen.com/amd-fsr-sdk/): signed DLLs, Vulkan for upscaling and frame generation, ray regeneration only with DirectX 12
+- [FidelityFX SDK 1.1.4](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/v1.1.4): MIT licence read
+- [Visibility bitmasks](https://arxiv.org/abs/2301.11376): 0.02 ms more than GTAO, no dark halos behind thin things
+- [XeGTAO](https://github.com/GameTechDev/XeGTAO): MIT, 0.56 ms at 1920 x 1080 on an RTX 2060
+- [Split radiance cascades](https://arxiv.org/abs/2607.20384) (October 2026): probes in a sparse hash table; only the summary read, no times in it
+- Look: [Advances in Real-Time Rendering 2026](https://advances.realtimerendering.com/s2026/index.html), [Slang](https://github.com/shader-slang/slang)
+
+## Done
+
+(nothing yet)
