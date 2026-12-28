@@ -46,7 +46,7 @@ endif()
 include(cmake/Sources.cmake)
 
 # The compiled shaders for Vulkan are in the repository, so that building needs no Vulkan SDK. Do they belong to the text?
-file(GLOB LR2_SHADERS CONFIGURE_DEPENDS src/render/shaders/*.vert src/render/shaders/*.frag src/render/shaders/*.glsl)
+file(GLOB LR2_SHADERS CONFIGURE_DEPENDS src/render/shaders/*.vert src/render/shaders/*.frag src/render/shaders/*.comp src/render/shaders/*.glsl)
 list(SORT LR2_SHADERS)
 set(LR2_SHADER_TEXT "")
 foreach(shader IN LISTS LR2_SHADERS)

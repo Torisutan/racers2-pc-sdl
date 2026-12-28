@@ -28,15 +28,13 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 | Shaders stay GLSL, compiled by `tools/shaders.py` | It is there and works. Slang (Apache 2) only if it saves a lot |
 | Temporal upscaling with FSR 3.1 from FidelityFX 1.1.4 | MIT, with source and Vulkan. FSR 4 (SDK 2.4) has Vulkan, but only as signed DLLs for Windows |
 | Descriptor heap not yet | An EXT still meant to change; look again before step F |
+| Own tone curve: nothing changes up to 0.8, above that the shape of Khronos PBR Neutral | Compared with AgX on LEGO colours: brick red C91A09 stays that, AgX makes C34734 of it |
 | Everything in linear light, 16 bit floats, exposure and tone mapping at the end; menus and overlays after that | Else no light can be right |
 
 ## Steps
 
-**B. The base**
-- [ ] B5 Exposure, tone mapping (compare AgX and Khronos PBR Neutral: the LEGO colours have to stay LEGO colours), dithering
-
 **C. Light and material**
-- [ ] C1 Materials: base colour, roughness, metal, glow, derived by rules from the old ones, and `materials.ini` for exceptions. LEGO bricks: smooth plastic, reflectance about 0.045
+- [ ] C1 Once light is brighter than white: let exposure darken again (`exposure.comp`, now 1.0 to 1.25), snow in the Arctic must stay white. Materials: base colour, roughness, metal, glow, derived by rules from the old ones, and `materials.ini` for exceptions. LEGO bricks: smooth plastic, reflectance about 0.045
 - [ ] C2 Light that is already in the colours of vertices: find out which models, take it as occlusion or glow
 - [ ] C3 Sun with cascaded shadow maps, soft with distance, and short rays on the screen for contact
 - [ ] C4 Clustered lights with range; shadows for the strongest
@@ -71,7 +69,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 | World | ms, RX 9060 XT, 1920 x 1080 | ms, Intel UHD, low, 1280 x 720 | Error against reference |
 |---|---|---|---|
-| Sandy Bay, materials of 2001 (B4) | 0.6 (World 0.53, Finish 0.04, Overlays 0.01) | | |
+| Sandy Bay, materials of 2001 (B5) | 0.6 (World 0.53, Exposure 0.01, Finish 0.04, Overlays 0.01) | | |
 
 ## Known
 
@@ -95,6 +93,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - [Visibility bitmasks](https://arxiv.org/abs/2301.11376): 0.02 ms more than GTAO, no dark halos behind thin things
 - [XeGTAO](https://github.com/GameTechDev/XeGTAO): MIT, 0.56 ms at 1920 x 1080 on an RTX 2060
 - [Split radiance cascades](https://arxiv.org/abs/2607.20384) (October 2026): probes in a sparse hash table; only the summary read, no times in it
+- [Khronos PBR Neutral](https://github.com/KhronosGroup/ToneMapping/tree/main/PBR_Neutral) (2026-12-29): the text is CC BY 4.0, its sample code names no licence, so ours is written from the formula, without the 0.04 it takes away
 - Look: [Advances in Real-Time Rendering 2026](https://advances.realtimerendering.com/s2026/index.html), [Slang](https://github.com/shader-slang/slang)
 
 ## Done
@@ -103,8 +102,9 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - A2 `cScene::Connect` finds each model again in the picture before: `number`, `worldBefore`, `pointsBefore`, and `before` of its camera. `/scenebefore` draws everything where it was, to test that. What just came into sight has no place before, unless the scene is a whole one
 - A3 `/scenewhole`: layer `SCENE_UNSEEN` has every object no camera sees (hidden, behind, too far), each once; `m_wholeStrips`, `m_wholeIndices` the terrain, made once a level. About 0.3 ms for 800 models. `/scenebehind` shows it. Known: drawing something must not call `PreRenderFunc` or `cMaterial::Animate` a second time, both change what comes later; so an unseen driver stands as last seen
 - A4, A5 `cScene::m_allLights`, `m_sun` (the brightest directional one), `m_ambient`; `/scene FILE` writes a summary for each of `/pictures`, the same with every compiler. Known: each world has 2 or 3 directional lights and up to 5 others; diffuse goes up to 300 and can be negative (Arctic: a light that darkens), headlights that are off are black. The sun of the lights and the one in the sky are set apart, compare them in C3
-- B1 `src/render/ModernRenderer.cpp` (`cModernRenderer`) on `cVulkanDevice::Start(VULKAN_MODERN)`: `s_needs` in `VulkanDevice.cpp` is what a card must have, `m_abilities` what it may have (rays, mesh shaders, 16 bit floats, times; `/checkvulkan` prints it, to use one it still has to be switched on in `StartDevice`). `m_scene` is always a whole one there. Else `vulkan` stands in, but not with `/checkvulkan`: a check must not go well because something else ran. No movies yet
+- B1 `src/render/ModernRenderer.cpp` (`cModernRenderer`) on `cVulkanDevice::Start(VULKAN_MODERN)`: `s_needs` in `VulkanDevice.cpp` is what a card must have, `m_abilities` what it may have (rays, mesh shaders, 16 bit floats, times; `/checkvulkan` prints it, to use one it still has to be switched on in `StartDevice`). `m_scene` is always a whole one there. Else `vulkan` stands in, but not with `/checkvulkan`: a check must not go well because something else ran.
 - B2 `cVulkanGraph` (`include/VulkanGraph.h`): passes and images are named once for each size of the picture (`cModernRenderer::MakePicture`), waits and shared memory come from that. `/times` has a table "On the graphics card" with each pass. `/testgraph` sends a colour through five more images (17.5 MB in 6.2 MB). A new pass: test it with `VK_LAYER_VALIDATE_SYNC=1`, that is what finds a missing wait
 - B3a `cVulkanTextures` (`include/VulkanTextures.h`): all textures in one set, `GetPlace` says where; shaders see linear light. The game deletes and loads textures while a picture is drawn, so a place is only used again when that picture is done. Test: `/texturesums` the same as with `vulkan`
 - B3b `cVulkanObjects` (`include/VulkanObjects.h`): `DrawWholeScene` turns a scene into tables for cameras, objects, materials (`shaders/scene.glsl` has the same layout) and few indirect commands, sorted by what needs another one (`sDraw::way`). Vertices are fetched by the shader through their address, strips and fans are lists. `/checkvulkan` with `/pictures` prints how many. Shaders of this renderer: list `MODERN` in `tools/shaders.py`.
 - B4 Everything is drawn: passes "World" (linear light, 16 bit floats), "Finish" (`finish.frag`, a `cVulkanScreenPass`), "Overlays" (over the finished picture with the colours of the original, `onScreen`). Only opaque things that follow each other are sorted, the rest keeps the order of the game; shadows are still counted volumes until C3. Known: alpha mixes brighter in linear light, so dark things need more of it (`darkens`); the shine of old materials belongs on the visible colour; glowing things add up more softly than in 2001, bloom (D5) has to make up for it. The brightness is within 5 percent of `vulkan` in worlds, menus, movies, bonus game and battle, and up to 8 percent darker where much glows, as in the arena of Xalax
+- B5 Exposure (`exposure.comp`, a `cVulkanComputePass`): each view of a world is measured at 48 x 48 places and the eye takes half a second, at a new level none. Curve and dithering in `finish.frag`. Menus, movies and displays are left as they are: `FindViews` takes only cameras that show ground or sky. `/exposure 100` holds it still, for comparisons; `/checkvulkan` prints it
