@@ -26,7 +26,8 @@ enum eNetPacketKind {
     NET_PACKET_SIGN_IN = 7, NET_PACKET_CHECK = 8, NET_PACKET_PROOF = 9,     // between a player and the server, see NetServer.h
     NET_PACKET_SIGNED_IN = 10, NET_PACKET_ASK = 11, NET_PACKET_COOKIE = 12, NET_PACKET_FOUND = 13, NET_PACKET_GUEST = 14,
     NET_PACKET_HELLO = 15,                                                  // from the host to a guest, only so that the routers let the guest in
-    NET_PACKET_ASK_RELAY = 16, NET_PACKET_RELAY = 17, NET_PACKET_RELAYED = 18   // through the server, if there is no other way
+    NET_PACKET_ASK_RELAY = 16, NET_PACKET_RELAY = 17, NET_PACKET_RELAYED = 18,  // through the server, if there is no other way
+    NET_PACKET_GAME = 19, NET_PACKET_ASK_GAMES = 20, NET_PACKET_GAMES = 21  // the list of public games at the server
 };
 const int NET_SEALED_HEADER = NET_PACKET_HEADER + 8;                        // of a data or end packet, with its counter
 const int NET_OPEN_SIZE = NET_PACKET_HEADER + NET_HANDSHAKE_SIZE;           // of an open or answer packet

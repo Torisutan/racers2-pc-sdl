@@ -14,8 +14,8 @@ address=$(ip -6 -o address show scope global -temporary -deprecated | awk '$4 ~ 
 . /etc/racers2-dns.conf
 last=${STATE_DIRECTORY:-/var/lib/racers2-dns}/address
 [ ! -f "$last" ] || [ "$(cat "$last")" != "$address" ] || exit 0
-# The password goes through a pipe, so it is not in the list of processes.
-answer=$(printf 'user = "%s:%s"\n' "$USER" "$PASSWORD" | curl -6 -sS --max-time 30 -K - "$URL$address")
+# INWX only answers over IPv4, so the address is always in the URL. The password goes through a pipe, so it is not in the list of processes.
+answer=$(printf 'user = "%s:%s"\n' "$USER" "$PASSWORD" | curl -sS --max-time 30 -K - "$URL$address")
 case $answer in
     good* | nochg*) echo "$address" > "$last"; echo "The name has the new address" ;;
     *) echo "The DynDNS service says: $answer"; exit 1 ;;

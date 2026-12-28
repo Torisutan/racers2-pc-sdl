@@ -12,7 +12,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 |---|---|
 | 0, 1 | `L`, `R` |
 | 2 | version of the protocol, at present 6 |
-| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello, 16 to 18 the relay |
+| 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello, 16 to 18 the relay, 19 to 21 the list of public games |
 | 4–7 | number of the connection, or of the search |
 
 The one who joins chooses the number at random. It tells an old connection from a new one of the same player, and packets of strangers from
@@ -140,11 +140,17 @@ key `LR2 host` and the public key of the host as content.
 | 16 ask for a relay | guest, server | as kind 11 |
 | 17 relay | server, guest | 1 byte answer (0 yes, 1 unknown, 3 no room or no relays here), 4 bytes: number of the relay |
 | 18 relayed | both, server, both | a whole packet between guest and host with its own header. The number of the outer header is that of the relay |
+| 19 game | host, server | the game for the list: 4 bytes sum of the race data, 1 byte players, 1 byte most players, 32 bytes name. The number is that of the last sign in; no answer. All zeros: not in the list any more |
+| 20 ask for the list | guest, server | 16 bytes cookie, 4 bytes sum of the race data, 765 zeros |
+| 21 list | server, guest | 1 byte number of games (at most 16), for each 10 bytes code, 1 byte version of the protocol and the 38 bytes of kind 19 |
 
 - A host signs in again every 20 seconds, over IPv4 and over IPv6 for itself. After 60 seconds without that the server forgets it.
 - Anybody can write a wrong sender on a packet. So the server keeps nothing and tells nobody anything until the sender has shown, with the proof or the cookie, that it
   gets what is sent to its address. No answer is larger than the question. Proofs and cookies are good for 30 to 60 seconds.
 - From one IPv4 address or one IPv6 network (64 bits) come at most 16 hosts and 10 questions a second, 40 at once. There is room for 1024 hosts.
+- The list: a host with a public game sends kind 19 every 5 seconds and whenever something changes; after 20 seconds without it the game leaves the list. A guest asks every 3 seconds.
+  Games that the guest can join (same version, same race data, not full) come first. The list has no addresses: only who asks for the code of one game gets that of its host, and the host then
+  gets the guest's.
 - When the host hears of a guest (kind 14), it sends 10 packets of kind 15 (hello, only the header, number 0) there, one every 200 ms. They open the host's own router
   and may get lost. If one arrives from another port than the server has named, the guest searches there as well.
 - The guest searches (kind 2) at the address once a second and asks the server again every 3 seconds until it has joined. From then on the server is not needed, except for the relay. All of

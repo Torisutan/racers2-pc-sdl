@@ -248,6 +248,7 @@ struct cGameManager : cObject {
     // Evidence: docs/ai/discovery/Secondaries.md s4.
     int  LanguageSetting(int write, int *language);                // 0x0040a540 [inferred name]
     static int ReadSetting(const char *section, const char *name, int *value);    // port: settings.ini; 0 = not there
+    static int ReadSettingText(const char *section, const char *name, char *value, int size);     // 0 = not there, empty or too long
     static int WriteSetting(const char *section, const char *name, int value);    // 0 = failed
     // "<My Documents>\Games\LEGO Racers 2" into dir, creating both levels when makeDirs. NAME + SIGNATURE
     // ORACLE-ATTESTED: LR2.MAP:10478 GetLR2DirectoryPath__12cGameManagerFR14sDirectoryNamei (Game Control.cpp).

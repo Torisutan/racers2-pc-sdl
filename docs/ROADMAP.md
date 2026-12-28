@@ -548,7 +548,11 @@ Steps, each small enough for one branch. The local network has to work properly 
     - If the server stops during a race, the relayed guests are lost; the others do not notice
   - [x] The server as a service that starts by itself, without rights and without files of its own, and the name that follows the changing address of a connection at home
     (`tools/server`, docs/SERVER.md). The units are checked with systemd on the Raspberry Pi, the update of the name against a service made up for the test
-  - [ ] The server on the Raspberry Pi, tried from a connection outside. Installing it, the name and the port in the router wait for the user
+  - [x] The name of the server in `settings.ini`, and "Internet" in the menu: the list of all games open there, without addresses, on the pages of "Network". Tested with keys of the menu only,
+    host and guest in networks that reach each other only through the server
+  - [ ] The page has five lines. With more public games it shows the first five that can be joined
+  - [ ] If the server does not answer, the list is only empty. Retail has no text for that
+  - [ ] The server on the Raspberry Pi, tried from a connection outside. It is installed since 2026-12-28; the name and the port in the router wait for the user
   - [ ] Players with IPv4 only: the server through a provider with IPv4, and the own address from a STUN server. Waits for the user
 - [ ] Steam: see "Waiting for the user"
 - More than 8 cars, players and computer drivers together. Only after everything else of multiplayer works; races with up to 8 stay as they are

@@ -48,5 +48,16 @@ same when the connection gets new addresses.
 
 Try it with one player on another connection with IPv6, for example through the access point of a phone. In the own network a game reaches the server even if the router is closed to the outside.
 
-- The one who opens the game: `racers2 /server server.example.org /codefile code.txt`, then a network game in the menu. The code is in `code.txt`
-- The one who joins: `racers2 /server server.example.org /code CODE`, then the list of network games
+Both write the server into `settings.ini` (or start with `/server server.example.org`):
+
+```
+[Network]
+Server = server.example.org
+```
+
+Then "2 Player", "Internet": one opens a game, and the other one finds it in the list.
+
+A game that is not in the list for everybody only works from the command line so far:
+
+- The one who opens the game: `racers2 /codefile code.txt`, then a network game in the menu. The code is in `code.txt`
+- The one who joins: `racers2 /code CODE`, then the list of network games

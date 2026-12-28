@@ -53,6 +53,12 @@ struct cNetPlayerRecord {
 
 enum eTransmitResult { TRANSMIT_SENT = 2, TRANSMIT_FAILED = 3 };
 
+enum eNetGames {
+    NET_GAMES_BY_CODE,          // in the local networks, and for friends who have the code, if there is a server
+    NET_GAMES_LOCAL,            // only in the local networks
+    NET_GAMES_PUBLIC            // everybody's, from the list of the server
+};
+
 struct cNetworkManager {
     cNetworkManager() = default;
     ~cNetworkManager() { Shutdown(); }
@@ -74,6 +80,9 @@ struct cNetworkManager {
     // The server for games over the internet, a name or an address (docs/INTERNET.md). The host signs in there and has a code, 20 characters with the 0; who knows
     // it finds the game. "" = no server, or no code any more. 0 = that is not a code. After Initialise.
     void SetServer(const char *name);
+    bool HasServer() const;
+    void SetGames(eNetGames games);                             // which ones are searched for and what an own one is, from now on
+    eNetGames GetGames() const;
     int  SearchForCode(const char *code);
     int  GetCode(char *text) const;                             // of the own game; 0 = there is none
     int  EnumerateSessions();                                   // goes on until it is cancelled; 0 = no network

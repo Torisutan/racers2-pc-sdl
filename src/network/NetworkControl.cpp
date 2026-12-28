@@ -66,7 +66,7 @@ void cNetworkControl::InitialiseObject()
     char address[256];
     if (CmdLine_GetArgValue("/address", address, sizeof(address)))
         gpNetworkManager->SearchOnlyAt(address);
-    if (CmdLine_GetArgValue("/server", address, sizeof(address)))
+    if (CmdLine_HasArg("/server") ? CmdLine_GetArgValue("/server", address, sizeof(address)) : cGameManager::ReadSettingText("Network", "Server", address, sizeof(address)))
         gpNetworkManager->SetServer(address);
     if (CmdLine_GetArgValue("/code", address, sizeof(address)) && !gpNetworkManager->SearchForCode(address))
         MyPrintf("Network: %.100s is not a code\n", address);

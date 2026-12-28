@@ -66,6 +66,10 @@ struct cNetSession final : private cNetConnectionUser {
     void Host(const char *name, int mostPlayers);
     void Join(const sNetGame &game, unsigned int now);
     const unsigned char *GetSecretKey() const { return m_secretKey; }       // of the host, NET_KEY_SIZE bytes
+    unsigned int GetDataSum() const { return m_dataSum; }
+    const char  *GetName() const { return m_name; }             // of the host, NET_NAME_SIZE bytes
+    int          GetMostPlayers() const { return m_mostPlayers; }
+    bool         IsLocked() const { return m_isLocked; }
     void Leave();
     void Dismiss(int number);                                   // the host ends the connection of this player
     void SetLocked(bool locked) { m_isLocked = locked; }        // the host is not found then, and nobody can join

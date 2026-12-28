@@ -166,6 +166,13 @@ static void TestIni()
     CHECK(WriteIniNumber(path, "Rendering", "New", 4) && ReadIniNumber(path, "Rendering", "Last", &value) && value == 9
           && ReadIniNumber(path, "Rendering", "New", &value) && value == 4);
     CHECK(!WriteIniNumber("platformtest.tmp\\nothing\\test.ini", "Game", "Language", 1));
+
+    char word[20] = "before";
+    SetText("[Network]\r\nServer =  some.example.org:99 \t\r\nEmpty =\r\n; Other = no\r\nLong = 12345678901234567890\r\nLast=a b");
+    CHECK(!ReadIniText(path, "Network", "Empty", word, sizeof(word)) && !ReadIniText(path, "Network", "Other", word, sizeof(word)));
+    CHECK(!ReadIniText(path, "Network", "Long", word, sizeof(word)) && !ReadIniText(path, "Game", "Server", word, sizeof(word)) && strcmp(word, "before") == 0);
+    CHECK(ReadIniText(path, "network", "server", word, sizeof(word)) && strcmp(word, "some.example.org:99") == 0);
+    CHECK(!ReadIniText(path, "Network", "Server", word, 19) && ReadIniText(path, "Network", "Last", word, 4) && strcmp(word, "a b") == 0);
 }
 
 static cPlatformLock *lock;

@@ -1295,7 +1295,7 @@ static void TestServer()
     CHECK(!server.Give(Place(51, 1), AskPacket(key.Code(), guestNumber, Bytes(16))).empty());
 
     // Every other size and kind, and keys that no host can have.
-    for (int kind = 0; kind < 20; kind++) {
+    for (int kind = 0; kind < 24; kind++) {
         for (size_t size = 0; size < 130; size++) {
             Bytes packet = cHand::Header(kind, guestNumber) + Bytes(130);
             packet.resize(size);
@@ -1303,6 +1303,84 @@ static void TestServer()
             const bool isQuestion = (kind == 11 || kind == 16) && size == 66;
             CHECK(server.Give(away, packet).size() == (isQuestion ? 1u : 0u));
         }
+    }
+}
+
+static Bytes GameBytes(unsigned char dataSum, unsigned char players, const char *name)
+{
+    Bytes game = { 0, 0, 0, dataSum, players, 8 };
+    game.insert(game.end(), name, name + strlen(name));
+    game.resize(38);
+    return game;
+}
+
+// The list of public games.
+static void TestPublicGames()
+{
+    const sPlatformAddress home = { { 0x20010db8, 1, 2, 3 }, 0, 2302 }, away = { { 0x20010db8, 9, 2, 3 }, 0, 2303 }, old = { { 0, 0, 0xffff, 0xc0000207 }, 0, 40000 };
+    const Bytes hostNumber = { 9, 8, 7, 6 }, guestNumber = { 1, 2, 3, 4 };
+    cDice dice(74);
+    cServer server;
+    const cHostKey key(dice);
+    const auto Say = [&](const sPlatformAddress &from, const Bytes &number, const Bytes &game) { CHECK(server.Give(from, cHand::Header(19, number) + game).empty()); };
+    const auto Question = [&](const Bytes &cookie, unsigned char dataSum) { return cHand::Header(20, guestNumber) + cookie + Bytes({ 0, 0, 0, dataSum }) + Bytes(765); };
+    const auto List = [&](const sPlatformAddress &from, unsigned char dataSum) {
+        const Bytes answer = server.Ask(from, Question(Bytes(16), dataSum));
+        CHECK(answer.size() == 24 && answer[3] == 12);
+        Bytes list = server.Ask(from, Question(Bytes(answer.begin() + 8, answer.end()), dataSum));
+        CHECK(list.size() >= 9 && Bytes(list.begin(), list.begin() + 8) == cHand::Header(21, guestNumber));
+        return Bytes(list.begin() + 8, list.end());
+    };
+    const Bytes nothing = { 0 }, game = GameBytes(7, 1, "Game"), listed = Bytes({ 1 }) + key.Code() + Bytes({ NET_PROTOCOL }) + game;
+
+    // Only who has signed in can have a public game, and signing in alone does not make it public.
+    Say(home, hostNumber, game);
+    CHECK(List(away, 7) == nothing);
+    CHECK(SignIn(server, key, home, hostNumber, dice) == 0 && List(away, 7) == nothing);
+    Say(home, guestNumber, game);
+    Say(away, hostNumber, game);
+    CHECK(List(away, 7) == nothing && server.server->GetPublicCount() == 0);
+    Say(home, hostNumber, game);
+    CHECK(List(away, 7) == listed && List(old, 7) == listed && server.server->GetPublicCount() == 1);      // whoever can reach it, perhaps through the relay
+    Say(home, hostNumber, GameBytes(7, 5, "Other"));
+    CHECK(List(away, 7) == Bytes({ 1 }) + key.Code() + Bytes({ NET_PROTOCOL }) + GameBytes(7, 5, "Other"));
+
+    // Closed, impossible, or silent for too long. The host stays signed in.
+    for (const Bytes &end : { Bytes(38), GameBytes(7, 0, "Nobody"), GameBytes(7, 9, "Too many") }) {
+        Say(home, hostNumber, game);
+        CHECK(List(away, 7) == listed);
+        Say(home, hostNumber, end);
+        CHECK(List(away, 7) == nothing);
+    }
+    Say(home, hostNumber, game);
+    server.Wait(20000);
+    CHECK(List(away, 7) == listed);
+    server.Wait(1000);
+    CHECK(List(away, 7) == nothing && server.server->GetHostCount() == 1);
+
+    // A name without an end gets one. Whoever comes to the place of a host that has gone is not public by that.
+    Say(home, hostNumber, GameBytes(7, 1, "0123456789012345678901234567890123456789"));
+    CHECK(List(away, 7).back() == 0);
+    server.Wait(61000);
+    CHECK(SignIn(server, cHostKey(dice), home, hostNumber, dice) == 0 && List(away, 7) == nothing);
+
+    // More than fit: first those that this guest can join.
+    for (unsigned int i = 0; i < 40; i++) {
+        const sPlatformAddress from = { { 0x20010db8, 100 + i, 0, 1 }, 0, 2302 };
+        CHECK(SignIn(server, cHostKey(dice), from, hostNumber, dice) == 0);
+        Say(from, hostNumber, GameBytes((unsigned char)(i % 4 == 0 ? 7 : 6), (unsigned char)(i == 0 ? 8 : 1), "Many"));
+    }
+    for (unsigned char dataSum : { 7, 6, 5 }) {
+        server.Wait(1000);
+        const Bytes list = List(away, dataSum);
+        CHECK(list.size() == 785 && list[0] == 16);
+        int fitting = 0;
+        for (size_t i = 0; list.size() == 785 && i < 16; i++) {
+            const bool isFitting = list[1 + i * 49 + 14] == dataSum && list[1 + i * 49 + 15] < 8;
+            CHECK(!isFitting || fitting == (int)i);
+            fitting += isFitting;
+        }
+        CHECK(fitting == (dataSum == 7 ? 9 : dataSum == 6 ? 16 : 0));
     }
 }
 
@@ -1514,8 +1592,55 @@ static int Introduce(unsigned int seed, const sNetworkQuality &quality, bool isH
     return joined < 0 ? -1 : found + joined;
 }
 
+// From the list into the game, and out of the list again.
+static void TestPublicGame(const sNetworkQuality &quality, unsigned int seed, bool isHostIPv4, bool isGuestIPv4, eRouter router)
+{
+    cInternet internet(seed, quality);
+    const std::unique_ptr<cHome> host(new cHome(internet, isHostIPv4 ? HOME4 : HOME6, router)), guest(new cHome(internet, isGuestIPv4 ? AWAY4 : AWAY6, router));
+    host->session.Host("Everybody's", 8);
+    host->introduction.StartHosting(internet.places + (isHostIPv4 ? 0 : 1), 1, host->session.GetSecretKey(), internet.time);
+    guest->introduction.StartListing(internet.places + (isGuestIPv4 ? 0 : 1), 1, 7, internet.time);
+    const cNetIntroduction &list = guest->introduction;
+    CHECK(internet.StepUntil(30000, [&] { return host->introduction.GetState() == NET_INTRODUCTION_DONE && list.GetState() == NET_INTRODUCTION_DONE; }) >= 0);
+    CHECK(list.IsListing() && list.GetListedCount() == 0);
+    sNetListing game = { 7, 1, 8, "Everybody's" };
+    host->introduction.Offer(&game);
+    CHECK(internet.StepUntil(30000, [&] { return list.GetListedCount() == 1; }) >= 0);
+    const sNetListed listed = list.GetListed(0);
+    CHECK(Bytes(listed.code, listed.code + 10) == CodeOf(*host) && listed.protocol == NET_PROTOCOL && listed.game.dataSum == 7 && listed.game.players == 1 && listed.game.mostPlayers == 8
+          && strcmp(listed.game.name, "Everybody's") == 0);
+    game.players = 2;
+    host->introduction.Offer(&game);
+    CHECK(internet.StepUntil(30000, [&] { return list.GetListedCount() == 1 && list.GetListed(0).game.players == 2; }) >= 0);
+    internet.StepUntil(60000, [] { return false; });
+    CHECK(quality.lost > 0 || list.GetListedCount() == 1);
+
+    guest->session.StartSearch(internet.time);
+    guest->introduction.StartAsking(internet.places + (isGuestIPv4 ? 0 : 1), 1, listed.code, internet.time);
+    CHECK(list.GetListedCount() == 0 && !list.IsListing());
+    CHECK(internet.StepUntil(60000, [&] { return guest->session.GetGameCount() > 0; }) >= 0);
+    if (guest->session.GetGameCount() > 0)
+        guest->session.Join(sNetGame(guest->session.GetGame(0)), internet.time);
+    CHECK(internet.StepUntil(10000, [&] { return guest->session.GetState() == NET_SESSION_JOINED; }) >= 0);
+    guest->introduction.Stop();
+
+    CHECK(internet.StepUntil(30000, [&] { return internet.server->GetPublicCount() == 1; }) >= 0);
+    if (seed % 2 == 0)
+        host->introduction.Offer(0);        // the race begins, and the host stays signed in
+    else
+        host->introduction.Stop();
+    CHECK(internet.StepUntil(quality.lost > 0 ? 40000 : 200, [&] { return internet.server->GetPublicCount() == 0; }) >= 0);
+    CHECK(internet.server->GetHostCount() == 1);
+}
+
 static void TestIntroduction()
 {
+    unsigned int next = 90;
+    for (int i = 0; i < 4; i++) {
+        TestPublicGame({ 0, 0, 20, 60 }, next++, i % 2 == 0, i % 2 == 0, i < 2 ? ROUTER_PORT : ROUTER_OTHER_PORTS);
+        TestPublicGame({ 0, 0, 20, 60 }, next++, i % 2 == 0, i % 2 != 0, ROUTER_PORT);
+        TestPublicGame({ 20, 10, 10, 200 }, next++, i % 2 == 0, i % 2 == 0, ROUTER_PORT);
+    }
     // Each kind of router with each other. Those that only let in known ports do not get along with those that use another port each time, and need the relay.
     const eRouter routers[] = { ROUTER_OPEN, ROUTER_ADDRESS, ROUTER_PORT, ROUTER_OTHER_PORTS };
     for (bool isIPv4 : { true, false }) {
@@ -1902,6 +2027,7 @@ int main()
     TestFormat();
     TestSealing();
     TestServer();
+    TestPublicGames();
     TestFullServer();
     TestCodeText();
     TestRelay();
