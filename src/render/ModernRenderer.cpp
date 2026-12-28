@@ -12,18 +12,20 @@
 #include "VulkanGraph.h"
 #include "VulkanMemory.h"
 #include "VulkanScreen.h"
+#include "VulkanTextures.h"
 #include <stdio.h>
 #include <string.h>
 
 struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
-        : m_window(m_device), m_graph(m_device), m_light(-1), m_depth(-1), m_shown(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0),
+        : m_window(m_device), m_sender(m_device), m_textureTable(m_device, m_sender), m_graph(m_device), m_light(-1), m_depth(-1), m_shown(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0),
           m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
     void Shutdown() override;
     int  DisplayBackSurface() override;
+    int  ReadTexture(int texture, int side, int level, unsigned char *pixels) override;
 
 protected:
     int  OpenOutput() override;
@@ -36,12 +38,13 @@ protected:
     int  CanDrawScene() const override { return 1; }
     int  NeedsWholeScene() const override { return 1; }
 
+    void MakeTexture(cCardTexture &texture) override;
+    void DeleteTexture(cCardTexture &texture) override { m_textureTable.Delete(texture.m_number, m_window.Number()); }
+    void SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels) override;
+    void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;
+
     // Not there yet: see RASTER.md, B3 and B4.
     sMatrix4 ToCard(const sMatrix4 &toClipSpace) const override { return toClipSpace; }
-    void MakeTexture(cCardTexture &) override {}
-    void DeleteTexture(cCardTexture &) override {}
-    void SendTexture(cCardTexture &, int, int, const unsigned char *) override {}
-    void CopyTexture(cCardTexture &, int, const cCardTexture &, int) override {}
     void SendTerrainPoints(const sTerrainPoint *, int) override {}
     void DrawTerrainStrips(const unsigned int *, int, const sTerrainStrip *, int) override {}
     void DrawVolume(const void *, int, const sMatrix4 &) override {}
@@ -57,9 +60,14 @@ private:
     void DrawWorld(VkCommandBuffer commands);
     void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
+    VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
+    int  Finish();                      // sends all and waits until it is done. 0 = failed
+    int  ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels);     // in TRANSFER_SRC_OPTIMAL. The same
 
     cVulkanDevice  m_device;
     cVulkanScreen  m_window;
+    cVulkanSender  m_sender;
+    cVulkanTextures m_textureTable;
     cVulkanGraph   m_graph;
     int            m_light, m_depth;    // its images: the light that reaches the camera, and how far away it comes from
     int            m_shown;             // the finished picture
@@ -86,6 +94,10 @@ int cModernRenderer::StartOutput()
     if (!m_device.Start(VULKAN_MODERN) ||
         !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
+    if (!m_sender.Start() || !m_textureTable.Start(MAX_TEXTURES)) {
+        SetStartError("The graphics card has no memory left for Vulkan.");
+        return 0;
+    }
     if (!MakePicture(g_screenSize->w, g_screenSize->h)) {
         SetStartError("Vulkan cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
@@ -98,6 +110,10 @@ void cModernRenderer::StopOutput()
     m_window.Stop();                    // waits until the graphics card is done
     m_graph.Stop();
     m_width = m_height = m_drawn = 0;
+    if (m_device.m_device != VK_NULL_HANDLE) {
+        m_textureTable.Stop();
+        m_sender.Stop();
+    }
     m_device.Stop();
 }
 
@@ -114,7 +130,7 @@ int cModernRenderer::ResizeOutput()
     FitWindowToPicture();
     if (g_screenSize->w == m_width && g_screenSize->h == m_height)
         return 1;
-    return (m_window.Finish() && m_device.WaitIdle() && MakePicture(g_screenSize->w, g_screenSize->h)) || m_device.IsLost();      // Restart makes it as large
+    return (Finish() && m_device.WaitIdle() && MakePicture(g_screenSize->w, g_screenSize->h)) || m_device.IsLost();      // Restart makes it as large
 }
 
 // The driver was restarted, the graphics card is gone or has no memory left: everything is made anew. The game goes on without a picture if that
@@ -146,6 +162,82 @@ int cModernRenderer::MostTextureSize(int sides) const
 {
     const VkPhysicalDeviceLimits &limits = m_device.m_properties.limits;
     return (int)(sides == 6 ? limits.maxImageDimensionCube : limits.maxImageDimension2D);
+}
+
+VkCommandBuffer cModernRenderer::Commands()
+{
+    const VkCommandBuffer commands = m_window.Commands();
+    if (commands != VK_NULL_HANDLE)
+        m_textureTable.DeleteOld(m_window.Done());
+    return commands;
+}
+
+int cModernRenderer::Finish()
+{
+    m_sender.Send();
+    return Commands() != VK_NULL_HANDLE && m_window.Finish();
+}
+
+// ---- textures
+
+void cModernRenderer::MakeTexture(cCardTexture &texture)
+{
+    m_textureTable.Make(texture.m_number, texture.m_width, texture.m_height, texture.m_mipLevels, texture.m_sides, m_window.Number());
+}
+
+void cModernRenderer::SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels)
+{
+    const VkImage image = m_textureTable.GetImage(texture.m_number);
+    if (image != VK_NULL_HANDLE)
+        m_sender.SendImage(image, side, level, texture.m_width >> level, texture.m_height >> level, pixels);
+}
+
+void cModernRenderer::CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level)
+{
+    const VkImage from = m_textureTable.GetImage(source.m_number), to = m_textureTable.GetImage(texture.m_number);
+    if (from == VK_NULL_HANDLE || to == VK_NULL_HANDLE)
+        return;
+    for (int i = 0; i < texture.m_mipLevels && level + i < source.m_mipLevels; i++)
+        m_sender.CopyImage({ from, 0, level + i, source.m_width >> (level + i), source.m_height >> (level + i) },
+                           { to, side, i, texture.m_width >> i, texture.m_height >> i });
+}
+
+int cModernRenderer::ReadTexture(int texture, int side, int level, unsigned char *pixels)
+{
+    const cCardTexture &source = m_textures[texture];
+    if (m_device.m_device == VK_NULL_HANDLE || side >= source.m_sides || level >= source.m_mipLevels || m_textureTable.GetImage(texture) == VK_NULL_HANDLE)
+        return 0;
+    m_sender.Send();
+    const VkCommandBuffer commands = Commands();
+    if (commands == VK_NULL_HANDLE)
+        return 0;
+    VkImageMemoryBarrier2 barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_READ_BIT;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = m_textureTable.GetImage(texture);
+    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, (uint32_t)level, 1, (uint32_t)side, 1 };
+    VkDependencyInfo order = {};
+    order.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    order.imageMemoryBarrierCount = 1;
+    order.pImageMemoryBarriers = &barrier;
+    vk.CmdPipelineBarrier2(commands, &order);
+    const int good = ReadImage(barrier.image, side, level, source.m_width >> level, source.m_height >> level, pixels);
+    const VkCommandBuffer after = Commands();
+    if (after == VK_NULL_HANDLE)
+        return 0;
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
+    barrier.srcAccessMask = 0;
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    vk.CmdPipelineBarrier2(after, &order);
+    return good;
 }
 
 // ---- the picture
@@ -223,18 +315,17 @@ void cModernRenderer::CopyWhole(VkCommandBuffer commands, int from, int to)
                     VK_FILTER_NEAREST);
 }
 
-unsigned char *cModernRenderer::ReadPicture(unsigned char *pixels, int &pitch)
+int cModernRenderer::ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels)
 {
-    const VkCommandBuffer commands = m_window.Commands();
-    const size_t size = (size_t)m_width * (size_t)m_height * 4;
+    const VkCommandBuffer commands = Commands();
+    const size_t size = (size_t)width * (size_t)height * 4;
     sVulkanMapped buffer;
-    if (commands == VK_NULL_HANDLE || !m_graph.IsMade() || !buffer.Make(m_device, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
+    if (commands == VK_NULL_HANDLE || !buffer.Make(m_device, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
         return 0;
-    DrawPicture(commands);
     VkBufferImageCopy copy = {};
-    copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
-    copy.imageExtent = { (uint32_t)m_width, (uint32_t)m_height, 1 };
-    vk.CmdCopyImageToBuffer(commands, m_graph.GetImage(m_shown), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer.buffer, 1, &copy);
+    copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, (uint32_t)level, (uint32_t)side, 1 };
+    copy.imageExtent = { (uint32_t)width, (uint32_t)height, 1 };
+    vk.CmdCopyImageToBuffer(commands, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buffer.buffer, 1, &copy);
     VkMemoryBarrier2 barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
     barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
@@ -246,12 +337,21 @@ unsigned char *cModernRenderer::ReadPicture(unsigned char *pixels, int &pitch)
     order.memoryBarrierCount = 1;
     order.pMemoryBarriers = &barrier;
     vk.CmdPipelineBarrier2(commands, &order);
-    const int good = m_window.Finish();
+    const int good = Finish();
     if (good)
         memcpy(pixels, buffer.data, size);
     buffer.Delete(m_device);
+    return good;
+}
+
+unsigned char *cModernRenderer::ReadPicture(unsigned char *pixels, int &pitch)
+{
+    const VkCommandBuffer commands = Commands();
+    if (commands == VK_NULL_HANDLE || !m_graph.IsMade())
+        return 0;
+    DrawPicture(commands);
     pitch = m_width * 4;
-    return good ? pixels : 0;
+    return ReadImage(m_graph.GetImage(m_shown), 0, 0, m_width, m_height, pixels) ? pixels : 0;
 }
 
 int cModernRenderer::DisplayBackSurface()
@@ -263,11 +363,12 @@ int cModernRenderer::DisplayBackSurface()
         WriteScene(name);
         SavePicture(name);
     }
-    const VkCommandBuffer commands = m_window.Commands();
+    const VkCommandBuffer commands = Commands();
     if (commands != VK_NULL_HANDLE && m_graph.IsMade()) {
         DrawPicture(commands);
         cRect area(0, 0, 0, 0);         // stays empty while the window is minimised
         PlacePicture(area);
+        m_sender.Send();
         m_window.Show(m_graph.GetImage(m_shown), m_width, m_height, { area.x, area.y, area.w, area.h });
         m_drawn = 0;
         if (gTimesActive) {             // otherwise its time would be lost in whichever call has to wait for it
