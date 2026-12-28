@@ -217,6 +217,7 @@ struct cPS2SoundInterface : cSoundInterface {
     virtual int  GetSoundStatus(int which);                                  // 0x004b0290
     virtual void CdSetStreamingMusic(const sFileName &file, int loop);       // 0x004ef360
     virtual void CdPlayTrack(int track);                                     // 0x004eec50
+    virtual void CdSetNextTrack(int track);
     virtual void CdStopTrack();                                              // 0x004eed90
     virtual void CdPauseTrack(int pause);                                    // 0x004ef2a0
     virtual void CdSetVol(float left, float right);                          // 0x004eedf0

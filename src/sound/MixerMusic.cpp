@@ -32,6 +32,15 @@ void cPS2SoundInterface::CdPlayTrack(int track)
     }
 }
 
+void cPS2SoundInterface::CdSetNextTrack(int track)
+{
+    if (m_noOutput == 0 && m_suspended == 0 && m_useStreamingMusic) {
+        char name[sizeof(m_musicPath) + 16];
+        snprintf(name, sizeof(name), "%s.%d", m_musicPath, track);
+        gMusicPlayer.SetNext(name);
+    }
+}
+
 void cPS2SoundInterface::CdStopTrack()
 {
     gMusicPlayer.Stop();

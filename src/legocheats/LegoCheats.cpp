@@ -277,7 +277,7 @@ void cLegoCheatDetector::ActivateCheat(eLegoCheats cheat)
         case 11:
         case 12:
         case 13:
-            if (cheat != 11 || CmdLine_HasArg("fol")) {   // 0x0053ecc8
+            if (cheat != 11 || CmdLine_HasArg("fol") || cGameManager::HasRestoredContent()) {   // 0x0053ecc8
                 if (activeCheats & (1 << cheat))
                     activeCheats &= ~(1u << cheat);
                 else

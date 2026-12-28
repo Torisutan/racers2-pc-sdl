@@ -790,6 +790,13 @@ void cGameManager::PlayMusic(int type, int track)
     snd->CdSetStreamingMusic(file, 1);
     if (track > 0)
         snd->CdPlayTrack(track);
+    // Port: Sandy Bay has an intro and a tune for driving around that nothing plays.
+    if (type == 2 && track == 1 && gpRaceData->m_world == 0 && HasRestoredContent()) {
+        snd->CdStopTrack();
+        snd->CdSetStreamingMusic(sFileName("game data\\music\\sandybay"), 1);
+        snd->CdPlayTrack(3);
+        snd->CdSetNextTrack(4);
+    }
     float volume = gpGameData->m_soundSetting98;
     snd->CdSetVol(volume, volume);
 }
@@ -1225,6 +1232,17 @@ int cGameManager::ReadSetting(const char *section, const char *name, int *value)
     sDirectoryName path;
     GetSettingsPath(path, 0);
     return ReadIniNumber(path.path, section, name, value);
+}
+
+// What the game was meant to have and does not offer: docs/RESTORED.md. Asked once, so it cannot change in the middle of a game.
+int cGameManager::HasRestoredContent()
+{
+    static int restored = -1;
+    if (restored < 0) {
+        int value = 0;
+        restored = CmdLine_HasArg("/restored") || (ReadSetting("Game", "Restored", &value) && value != 0);
+    }
+    return restored;
 }
 
 int cGameManager::ReadSettingText(const char *section, const char *name, char *value, int size)

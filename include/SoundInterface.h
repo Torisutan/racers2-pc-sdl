@@ -57,6 +57,7 @@ struct cSoundInterface {
     virtual void SetFileRootPath(const char *path) = 0;                      // slot 21 (+0x54)
     virtual void CdSetStreamingMusic(const sFileName &file, int loop) = 0;   // slot 22 (+0x58)
     virtual void CdPlayTrack(int track) = 0;                                 // slot 23 (+0x5c)
+    virtual void CdSetNextTrack(int track) = 0;                              // port: after the end of this one, once
     virtual void CdStopTrack() = 0;                                          // slot 24 (+0x60)
     virtual void CdPauseTrack(int pause) = 0;                                // slot 25 (+0x64)
     virtual void CdSetVol(float left, float right) = 0;                      // slot 26 (+0x68)

@@ -92,6 +92,7 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "Font.h"   // g_legoFontMgr @0x005544c4
 #include "OverlayTextures.h"   // g_overlayTexMgr @0x00554488
 #include "GameControl.h"
+#include "NPC.h"
 #include "ControlInterface.h"   // cControlInterface::ReplayAllowed 0x004b9280
 #include "SoundEffect.h"   // cSoundEffect::StopSound/StartSound (cSecondaryManager::m_sounds entries)   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 
@@ -3663,8 +3664,21 @@ void cMenuManager::CreateMenu(int type, int option)
                 select->AddMiniFig(sCharacterInfo(head + i, face + i, torso + i, legs + i));
             for (i = 0; i < 2; i++)
                 select->AddMiniFig(gpGameData->m_characters[i]);
+            int numFigures = 8 + 2;
+            if (cGameManager::HasRestoredContent()) {       // port: the people of the story, except the aliens, whose parts are of another kind
+                for (const sNPCInfo &person : NPCInfo) {
+                    sCharacterInfo info;
+                    if (person.name[0] != 0)
+                        gTheGameManager.m_bodypartMgr->GetCharacterInfo(person.name, info);
+                    if (person.name[0] != 0 && info.head >= 0 && info.face >= 0 && info.torso >= 0 && info.legs >= 0) {
+                        select->AddMiniFig(info);
+                        numFigures++;
+                    }
+                }
+            }
             int player = (m_activePlayers & 1) == 0;
-            select->SetCurrMiniFig(gpGameData->m_curMiniFig[player]);
+            int current = gpGameData->m_curMiniFig[player];
+            select->SetCurrMiniFig(current < numFigures ? current : 0);
         }
         break;
     }
@@ -3719,6 +3733,12 @@ void cMenuManager::CreateMenu(int type, int option)
                     int unlockable = UnlockableCars[i];
                     if (carLock.IsCarUnlocked(unlockable)) {
                         select->AddCar(cars[unlockable]);
+                        numCars++;
+                    }
+                }
+                if (cGameManager::HasRestoredContent()) {   // port: the seven racers of Xalax and the car of Sandy Bay's bonus game
+                    for (i = 38; i < 46; i++) {
+                        select->AddCar(cars[i]);
                         numCars++;
                     }
                 }

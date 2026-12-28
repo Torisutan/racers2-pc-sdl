@@ -62,6 +62,8 @@ Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2
 ```
 [Game]
 Language = 3
+CarBricks = 36
+Restored = 0
 [Rendering]
 Dithering = 1
 AntiAliasing = 0
@@ -80,6 +82,9 @@ TextureCompression = 1
 [Network]
 Server =
 ```
+
+`CarBricks` is how many bricks a car from the builder may have, 20 as in the original up to 36. `Restored = 1` brings back what the original has but does not offer,
+such as eight more cars, the people of the story as drivers and more bricks ([docs/RESTORED.md](docs/RESTORED.md)).
 
 `VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
 speed of the game depends on neither. `Width` and `Height` are the size of the picture in full screen as chosen in the game's menu, 0 is that of the screen.

@@ -24,6 +24,7 @@ public:
     void Close();
     bool IsOpen() const { return m_file != 0; }
     int  Frequency() const { return m_frequency; }
+    bool IsAtEnd() const { return BlockFrames(m_size - m_done) == 0; }      // the next block is the first one again
     int  Frames() const { return m_frames; }        // until it starts again
     // The next block, left and right after each other. Returns the number of frames, at most MAX_FRAMES; 0 = cannot be read any more.
     int  ReadBlock(short *out);
@@ -46,6 +47,7 @@ public:
     cMusicPlayer &operator=(const cMusicPlayer &) = delete;
 
     bool Play(const char *path);        // from the start, in place of what is playing
+    void SetNext(const char *path);     // instead of repeating this one; if it has another frequency, nothing changes
     void Stop();
     void Pause(bool pause);             // goes on where it was
     void SetVolume(int volume);         // hundredths of a decibel, as cSoundVoice::SetVolume
@@ -66,6 +68,7 @@ private:
     cPlatformSignal *m_signal;          // there is room again, or m_quit
     cPlatformThread *m_thread;
     cMusicFile       m_file;
+    char             m_next[1024];      // also guarded by m_fileLock; "" = none
     short            m_block[cMusicFile::MAX_FRAMES * 2];
 
     short            m_ring[ROOM * 2];

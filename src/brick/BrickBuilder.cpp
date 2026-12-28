@@ -86,7 +86,8 @@ void cBrickManager::InitialiseObject()
     int i;
     for (i = 0; i < 5; i++) {
         if (worldMask & (1 << i))
-            uniqueBlocks->SetWorldMask(i, UniqueBrickNamesGeneric, UniqueBrickNamesWorldSpecific[i], sFileName(""));
+            uniqueBlocks->SetWorldMask(i, UniqueBrickNamesGeneric, UniqueBrickNamesWorldSpecific[i],
+                                       cGameManager::HasRestoredContent() ? UniqueBrickNamesWorldSpecificSpecial[i] : sFileName(""));
     }
 
     numActiveBricks = 0;

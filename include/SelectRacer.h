@@ -25,7 +25,12 @@ struct cMiniFigSelect : cMenuItem {
     // RemoveLights through Return*(T *&, slot), which is why each pointer is paired with its slot id
     // (-1 = nothing borrowed). Names [inferred] except the roles the Return* callees attest.
     int                m_isSubItem;          // +0x48  != 0: no arrow overlays, Update ignores input
-    sCharacterInfo     m_miniFigs[10];       // +0x4c  the selectable characters (AddMiniFig appends)
+#ifdef LR2_LAYOUT_CHECKS
+    enum { MOST_FIGURES = 10 };
+#else
+    enum { MOST_FIGURES = 80 };     // the port: with the people of docs/RESTORED.md
+#endif
+    sCharacterInfo     m_miniFigs[MOST_FIGURES];   // +0x4c  the selectable characters (AddMiniFig appends)
     int                m_numMiniFigs;        // +0xec
     int                m_curr;               // +0xf0  current selection (SetCurrMiniFig / Update)
     cCamera           *m_camera;             // +0xf4

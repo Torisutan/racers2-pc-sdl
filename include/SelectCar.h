@@ -31,7 +31,12 @@ struct cCarSelect : cMenuItem {
     // ---- own fields (03.12.2026 raw cleanup); the exact twin of cMiniFigSelect's tail, with an 80-entry
     // car-pointer array instead of 10 sCharacterInfo records. Names [inferred].
     int                    m_isSubItem;        // +0x48  != 0: no arrow overlays
-    sBrickCreationWrapper *m_cars[80];         // +0x4c  AddCar appends
+#ifdef LR2_LAYOUT_CHECKS
+    enum { MOST_CARS = 80 };
+#else
+    enum { MOST_CARS = 96 };        // the port: with the cars of docs/RESTORED.md there are 86
+#endif
+    sBrickCreationWrapper *m_cars[MOST_CARS];  // +0x4c  AddCar appends
     int                    m_numCars;          // +0x18c
     int                    m_curr;             // +0x190
     cCamera               *m_camera;           // +0x194 borrowed from cSecondaryManager

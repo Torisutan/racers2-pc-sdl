@@ -70,6 +70,10 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   The computer can drive cars in a network race if the host asks for it (`/cars`, `/racers`); retail has the players only.
   Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.
+- A car from the builder may have 36 bricks with its chassis, retail stops at 20 (`cCarBuilderManager::SetBricksLeftText` 0x00469fc0 and others). The car, the saved game and the network
+  message have room for 36, and the Outpost Vehicle has as many. `CarBricks = 20` in `settings.ini` is as retail. More bricks do not make a car stronger, they
+  only fall off in smaller steps. Such a car can be raced without the setting too
+- `Restored = 1` in `settings.ini` or `/restored`: more cars, drivers, bricks and music from the files of the original, [RESTORED.md](RESTORED.md). Off by default
 - `/racers N` takes up to 16 cars in a race, retail has 8 at most. Without the option everything is as in retail. The 9th and further
   cars have calculated starting places, other people of the world as drivers and the weapon chances of the 8 places spread over all. A network race has up to 8 players and the computer drives the rest. Still 8 at most in a battle.
   The display shows places from 10 on with two of the original digits, and the results have words for them in all languages.
