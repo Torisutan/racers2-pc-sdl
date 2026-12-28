@@ -1227,6 +1227,13 @@ int cGameManager::ReadSetting(const char *section, const char *name, int *value)
     return ReadIniNumber(path.path, section, name, value);
 }
 
+int cGameManager::ReadSettingText(const char *section, const char *name, char *value, int size)
+{
+    sDirectoryName path;
+    GetSettingsPath(path, 0);
+    return ReadIniText(path.path, section, name, value, size);
+}
+
 int cGameManager::WriteSetting(const char *section, const char *name, int value)
 {
     sDirectoryName path;

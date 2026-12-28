@@ -78,6 +78,23 @@ int ReadIniNumber(const char *path, const char *section, const char *name, int *
     return 1;
 }
 
+int ReadIniText(const char *path, const char *section, const char *name, char *value, int size)
+{
+    std::string text;
+    size_t start, end;
+    if (!ReadText(path, text) || !FindLine(text, section, name, start, end))
+        return 0;
+    start = text.find('=', start) + 1;
+    while (start < end && isspace((unsigned char)text[start]))
+        start++;
+    while (end > start && isspace((unsigned char)text[end - 1]))
+        end--;
+    if (start == end || size <= 0 || end - start >= (size_t)size)
+        return 0;
+    value[text.copy(value, end - start, start)] = 0;
+    return 1;
+}
+
 int WriteIniNumber(const char *path, const char *section, const char *name, int value)
 {
     std::string text;

@@ -60,10 +60,15 @@ NVidia = 0
 VSync = 1
 TripleBuffer = 0
 FrameRate = 0
+[Network]
+Server =
 ```
 
 `VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
 speed of the game depends on neither.
+
+`Server` is the name of a server that brings players together over the internet, with `:` and a port if it is not 2310 ([docs/SERVER.md](docs/SERVER.md)). Who opens a network game
+then signs it in there. Without a name, the game asks no server. `/server NAME` comes first.
 
 Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 
