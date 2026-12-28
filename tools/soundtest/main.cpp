@@ -440,6 +440,35 @@ static void TestMusicPlayer()
         wrong += whole[i] != expected[i / 2] || whole[i + 1] != expected[i / 2 + 1];
     CHECK(wrong == 0);
 
+    // Another file after the end of the first one, then that one again and again.
+    static const char NextPath[] = "soundtest.next";
+    CHECK(rename(MusicPath, NextPath) == 0);
+    WriteMusic(MakeMusic(2, 300, std::vector<unsigned char>(data.begin() + 600, data.begin() + 1500)));
+    Values both;
+    CHECK(file.Open(MusicPath));
+    for (int i = 0; i < 3; i++) {
+        Values block = ReadBlock(file);
+        both.insert(both.end(), block.begin(), block.end());
+    }
+    CHECK(file.IsAtEnd());
+    file.Close();
+    both.insert(both.end(), expected.begin(), expected.begin() + 100000);
+    CHECK(player.Play(MusicPath));
+    player.SetNext(NextPath);
+    whole.clear();
+    while (whole.size() < 200000) {
+        player.Fill();
+        Values piece = Mix(mixer, 500);
+        whole.insert(whole.end(), piece.begin(), piece.end());
+    }
+    wrong = 0;
+    for (size_t i = 0; i + 3 < whole.size(); i += 4)
+        wrong += whole[i] != both[i / 2] || whole[i + 1] != both[i / 2 + 1];
+    CHECK(wrong == 0);
+    player.Stop();
+    remove(MusicPath);
+    CHECK(rename(NextPath, MusicPath) == 0);
+
     player.SetVolume(-2000);                                // a tenth, reached in small steps
     player.Fill();
     Mix(mixer, 2000);

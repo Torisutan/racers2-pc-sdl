@@ -6,6 +6,7 @@
 #include "PlatformFile.h"
 #include "PlatformThread.h"
 #include "SoundMixer.h"
+#include <stdio.h>
 
 // ---- the file ----
 
@@ -172,7 +173,7 @@ struct cMusicGuard {
 };
 
 cMusicPlayer::cMusicPlayer()
-    : m_fileLock(PlatformCreateLock()), m_lock(PlatformCreateLock()), m_signal(PlatformCreateSignal()), m_thread(0), m_block(), m_ring(),
+    : m_fileLock(PlatformCreateLock()), m_lock(PlatformCreateLock()), m_signal(PlatformCreateSignal()), m_thread(0), m_next(), m_block(), m_ring(),
       m_first(0), m_count(0), m_part(0), m_step(0), m_gain(65536), m_newGain(65536), m_ramp(0), m_playing(false), m_paused(false),
       m_signalled(false), m_quit(false), m_missed(0)
 {
@@ -225,6 +226,13 @@ bool cMusicPlayer::FillBlock()
         if (ROOM - m_count < (unsigned int)cMusicFile::MAX_FRAMES)
             return false;
     }
+    if (m_next[0] != 0 && m_file.IsOpen() && m_file.IsAtEnd()) {
+        const int  frequency = m_file.Frequency();
+        cMusicFile next;
+        if (next.Open(m_next) && next.Frequency() == frequency)
+            m_file.Open(m_next);
+        m_next[0] = 0;
+    }
     const int frames = m_file.ReadBlock(m_block);
     if (frames == 0) {
         m_file.Close();
@@ -250,6 +258,7 @@ bool cMusicPlayer::Play(const char *path)
 {
     {
         const cMusicGuard file(m_fileLock);
+        m_next[0] = 0;
         const bool opened = m_file.Open(path);
         const cMusicGuard guard(m_lock);
         Clear();
@@ -267,9 +276,16 @@ bool cMusicPlayer::Play(const char *path)
     return true;
 }
 
+void cMusicPlayer::SetNext(const char *path)
+{
+    const cMusicGuard file(m_fileLock);
+    snprintf(m_next, sizeof(m_next), "%s", path);
+}
+
 void cMusicPlayer::Stop()
 {
     const cMusicGuard file(m_fileLock);
+    m_next[0] = 0;
     m_file.Close();
     const cMusicGuard guard(m_lock);
     Clear();

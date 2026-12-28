@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "GameControl.h"
 #include "AsciiParser.h"
 #include "Bodyparts.h"
 #include "CharacterInfo.h"
@@ -276,7 +277,7 @@ int cBodypartManager::GetFaceTextureID(int a, int b)
 void cBodypartManager::CacheAllHeadsThatNeedIt()
 {
     for (int i = 0; i < m_numHeads; i++) {
-        if (m_heads[i].m_flags & 1) {
+        if ((m_heads[i].m_flags & 1) || cGameManager::HasRestoredContent()) {
             m_heads[i].m_model = cModel::Read(m_heads[i].m_name.name, 0, 1, 0);
             m_heads[i].m_flags |= 2;
         }
@@ -495,6 +496,12 @@ void cBodypartManager::CacheTorso(int idx, int which, int flag)
     }
 }
 
+// Of n parts the menus need the last nine. Port: all, if one can choose the people of the story.
+static int FirstCached(int n)
+{
+    return cGameManager::HasRestoredContent() ? 0 : n - 9;
+}
+
 // cBodypartManager::CacheAllTheThingsThatNeedCaching()  (OG 0x0044e210, 0x7e bytes; PS2 0x0028d7b0) -- load the flagged
 // head models and the textures of the last nine torsos, legs and faces (expressions 0, 1 and 6).
 void cBodypartManager::CacheAllTheThingsThatNeedCaching()
@@ -503,13 +510,13 @@ void cBodypartManager::CacheAllTheThingsThatNeedCaching()
 
     CacheAllHeadsThatNeedIt();
     n = m_numTorsos;
-    for (i = n - 9; i < n; i++)
+    for (i = FirstCached(n); i < n; i++)
         CacheTorso(i, 0, 1);
     n = m_numLegs;
-    for (i = n - 9; i < n; i++)
+    for (i = FirstCached(n); i < n; i++)
         CacheLegs(i, 1);
     n = m_numFaceRows;
-    for (i = n - 9; i < n; i++) {
+    for (i = FirstCached(n); i < n; i++) {
         CacheFace(i, 0, 1);
         CacheFace(i, 1, 1);
         CacheFace(i, 6, 1);
@@ -523,16 +530,16 @@ void cBodypartManager::TrashAllTheThingsThatNeedTrashing()
     int i, n;
 
     n = m_numFaceRows;
-    for (i = n - 1; i >= n - 9; i--) {
+    for (i = n - 1; i >= FirstCached(n); i--) {
         CacheFace(i, 6, 0);
         CacheFace(i, 1, 0);
         CacheFace(i, 0, 0);
     }
     n = m_numLegs;
-    for (i = n - 1; i >= n - 9; i--)
+    for (i = n - 1; i >= FirstCached(n); i--)
         CacheLegs(i, 0);
     n = m_numTorsos;
-    for (i = n - 1; i >= n - 9; i--)
+    for (i = n - 1; i >= FirstCached(n); i--)
         CacheTorso(i, 0, 0);
     ClearHeadCache();
 }

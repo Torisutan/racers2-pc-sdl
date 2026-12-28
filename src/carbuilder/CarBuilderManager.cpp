@@ -803,6 +803,20 @@ int cCarBuilderManager::GetChooseBrickState()
 }
 
 #include <stdio.h>
+
+// Port: how many bricks a car from the builder may have, with the chassis. In retail 20, though a car, a saved game and a network message hold 36 and
+// the Outpost Vehicle has as many. "CarBricks" in settings.ini, 20 to 36.
+static int GetMostBricks()
+{
+    enum { RETAIL = 20, ROOM = sizeof(sBrickCreationWrapper::m_bricks) / sizeof(sBrickCreationBrick) };
+    static_assert(ROOM == 36, "cBrickManager and cCarDisplay have room for 36");
+    static int most = 0;
+    if (most == 0 && (!cGameManager::ReadSetting("Game", "CarBricks", &most) || most > ROOM))
+        most = ROOM;
+    if (most < RETAIL)
+        most = RETAIL;
+    return most;
+}
 struct cBricksLeftText { void SetText(const char *s, int a, int b); };   // cTextString::SetText (@this+0x88)
 
 // cCarBuilderManager::SetBricksLeftText()  (OG 0x00469fc0, 0x3f bytes) — format the remaining brick count
@@ -811,7 +825,7 @@ struct cBricksLeftText { void SetText(const char *s, int a, int b); };   // cTex
 void cCarBuilderManager::SetBricksLeftText()
 {
     char buf[16];
-    snprintf(buf, sizeof(buf), "x%d", 0x14 - m_brickMgr->numActiveBricks);
+    snprintf(buf, sizeof(buf), "x%d", GetMostBricks() - m_brickMgr->numActiveBricks);
     m_texts[5]->SetText((const unsigned char *)buf, 8, 0.0f);
 }
 
@@ -858,7 +872,7 @@ void cCarBuilderManager::GoBackToScrollingMenu()
     int placed = m_brickMgr->numActiveBricks;
     if ((item.type == 3 && placed > 0) || (item.type >= 2 && item.type <= 8 && placed == 0)) {
         m_menu.MoveUp();
-    } else if (placed < 0x14 || item.type < 3 || item.type > 8) {
+    } else if (placed < GetMostBricks() || item.type < 3 || item.type > 8) {
         m_menu.ShowText();
     } else {
         m_menu.MoveDown(-1);
@@ -885,7 +899,7 @@ void cCarBuilderManager::DisableMenuItems()
     int some = 0;
     if (count == 0)
         none = 1;
-    else if (count > 0 && count < 20)
+    else if (count > 0 && count < GetMostBricks())
         some = 1;
 
     for (int i = 0; i < 6; i++)
@@ -1197,7 +1211,7 @@ int cCarBuilderManager::Update(float dt, cSecondaryControls *controls)
                         } else {
                             sound = 2;
                             m_menu.MoveUp();
-                            if ((m_subState & 4) && m_brickMgr->numActiveBricks == 20) {
+                            if ((m_subState & 4) && m_brickMgr->numActiveBricks == GetMostBricks()) {
                                 m_brickMgr->CycleThruActiveBricks(-1);
                                 m_brickMgr->RemoveCurrentBrick();
                                 m_state = 2;
@@ -1298,7 +1312,7 @@ int cCarBuilderManager::Update(float dt, cSecondaryControls *controls)
                     }
                     m_menu.MoveUp();
                     gTheGameManager.m_npcTextMgr->StartNPCText((eNPCType)0, (eNPCTextType)3, -1.0f, m_player);
-                    if (item.type == 9 && (m_subState & 4) && m_brickMgr->numActiveBricks == 20) {
+                    if (item.type == 9 && (m_subState & 4) && m_brickMgr->numActiveBricks == GetMostBricks()) {
                         m_brickMgr->CycleThruActiveBricks(-1);
                         m_brickMgr->RemoveCurrentBrick();
                         m_state = 2;
@@ -1351,7 +1365,7 @@ int cCarBuilderManager::Update(float dt, cSecondaryControls *controls)
             int id = m_brickMgr->GetCurrentBrickUniqueID();
             if (m_brickMgr->PlaceCurrentBrick()) {
                 sound = 7;
-                if (m_brickMgr->numActiveBricks >= 20) {
+                if (m_brickMgr->numActiveBricks >= GetMostBricks()) {
                     GoBackToScrollingMenu();
                 } else {
                     m_brickMgr->ActivateANewBrick(id, 0);

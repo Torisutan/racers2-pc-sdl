@@ -80,6 +80,8 @@ void cMiniFigSelect::Begin(int item, const sPoint &position, float scale, int is
 // +0xec for the increment (two `mov eax,[ecx+0xec]`).
 void cMiniFigSelect::AddMiniFig(const sCharacterInfo &info)
 {
+    if (m_numMiniFigs >= MOST_FIGURES)
+        return;
     m_miniFigs[m_numMiniFigs] = info;
     m_numMiniFigs += 1;
 }

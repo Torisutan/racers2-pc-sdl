@@ -79,6 +79,8 @@ cCarSelect::cCarSelect()
 // PC reads count once for the store, then re-reads +0x18c for the increment (two `mov eax,[ecx+0x18c]`).
 void cCarSelect::AddCar(sBrickCreationWrapper *car)
 {
+    if (m_numCars >= MOST_CARS)
+        return;
     m_cars[m_numCars] = car;
     m_numCars += 1;
 }

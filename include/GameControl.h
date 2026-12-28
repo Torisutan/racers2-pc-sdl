@@ -269,6 +269,7 @@ struct cGameManager : cObject {
     // (Secondaries.cpp passes &gTheGameManager). Returns 1 when the registry holds the path. Name [inferred].
     // PC-only: keep the screenshots in "<My Documents>\Games\LEGO Racers 2\Photos". Name [inferred].
     void SetUpPhotoDirectory();                                    // 0x0040a760
+    static int HasRestoredContent();   // port: what the original left out, settings.ini or "/restored"
     void StopMusic();                                              // 0x0040a3b0
     void AssignController(cLegoRacer *racer);                      // 0x00409fc0
     void UnassignController(cLegoRacer *racer);                    // 0x00409fe0
