@@ -519,7 +519,9 @@ void cBergAIObject::Recovering()
 // handing the first in-range one to its interaction; if none takes, restore the tracked percept.
 void cBergAIObject::ExaminePerception()
 {
-    if ((unsigned char)m_mobile->m_State.flags13_20 == 3 && m_numTargets != 0) {
+    // Port: 6 is the body of a boss. Retail only has the 3 of a car, so nothing below ever runs.
+    const int kind = (unsigned char)m_mobile->m_State.flags13_20;
+    if ((kind == 3 || (kind == 6 && cGameManager::HasSmartBosses())) && m_numTargets != 0) {
         if (m_numTargets > 1) {
             int swapped;
             do {

@@ -118,6 +118,8 @@ void cDemoManager::StartDemoRace()
         gpRaceData->m_gameMode = CmdLine_GetArgInt("/drive");       // 0 single race, 3 battle, 4 bonus game, 5 time trial
         if (CmdLine_HasArg("/story"))
             gpRaceData->m_storyActive = 1;
+        if (gpRaceData->m_gameMode == 6 && CmdLine_HasArg("/track"))    // 6 a race of the adventure: the track says who is driving
+            gpRaceData->m_track = CmdLine_GetArgInt("/track");
         if (CmdLine_HasArg("/split")) {                             // two players: 1 one above the other, 2 side by side
             gpRaceData->m_mode = 1;
             gpGameData->m_option94 = CmdLine_GetArgInt("/split");

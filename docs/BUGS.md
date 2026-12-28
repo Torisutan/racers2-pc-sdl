@@ -183,6 +183,7 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   the one of z stays 0. Repairing it changes races.
 
 - **The bosses of Mars and the Arctic never steer around obstacles.** The code for it (`MechAI.cpp` 0x0045a740, `BergAI.cpp` 0x00454070) only runs for cars, which they
-  are not. Repairing it changes these races, and how hard they are.
+  are not. Repairing it changes these races, and how hard they are, so the port only does it with `SmartBosses = 1` under `[Game]` in `settings.ini`, or `/smartbosses`.
+  The one of Mars is then two percent faster over two laps. In the Arctic nothing stands in the way of the boss, so nothing changes unless something gets there.
 
 - **A battle in which both cars break in the same step is won by player 2** (`BattleControl.cpp`). There is no text for a draw.

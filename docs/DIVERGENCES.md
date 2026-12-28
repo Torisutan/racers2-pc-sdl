@@ -74,6 +74,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   message have room for 36, and the Outpost Vehicle has as many. `CarBricks = 20` in `settings.ini` is as retail. More bricks do not make a car stronger, they
   only fall off in smaller steps. Such a car can be raced without the setting too
 - `Restored = 1` in `settings.ini` or `/restored`: more cars, drivers, bricks and music from the files of the original, [RESTORED.md](RESTORED.md). Off by default
+- `SmartBosses = 1` in `settings.ini` or `/smartbosses`: the bosses of Mars and the Arctic steer around obstacles and use the checkpoints
+  ([BUGS.md](BUGS.md)). Off by default. It changes only the races against these two
 - `/racers N` takes up to 16 cars in a race, retail has 8 at most. Without the option everything is as in retail. The 9th and further
   cars have calculated starting places, other people of the world as drivers and the weapon chances of the 8 places spread over all. A network race has up to 8 players and the computer drives the rest. Still 8 at most in a battle.
   The display shows places from 10 on with two of the original digits, and the results have words for them in all languages.
@@ -127,6 +129,6 @@ on every track, for the race and the decoration; changes the race on purpose), `
 for the clock, and with OpenGL not for the screen either, for tests), `/statehash FILE` (writes a hash of the state for each
 physics step), `/pictures 300,600` (saves the picture after so many steps as
 `picture_N.bmp`), `/shown 5,80` (saves the 5th and 80th picture since the start, also of menus, as `shown_N.bmp`), `/texturesums FILE` (with `/pictures`: a checksum of each texture that is loaded then), `/times FILE` (writes down where the time goes, docs/SPEED.md), `/steps N` (with `/statehash` or `/times`: ends after N steps of a race), `/detail N` (also lists every body for the first N steps), `/drive N` (with `/demo N`: a game with
-a human driver instead of the demo; 0 or nothing a single race, 3 a battle, 4 a bonus game, 5 a time trial), `/story` (with `/drive`: with golden bricks and upgrades), `/split N` (with `/drive`: two players, 1 one above the other, 2 side by side), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
+a human driver instead of the demo; 0 or nothing a single race, 3 a battle, 4 a bonus game, 5 a time trial, 6 a race of the adventure, with `/track 5` that against the boss), `/story` (with `/drive`: with golden bricks and upgrades), `/split N` (with `/drive`: two players, 1 one above the other, 2 side by side), `/keys FILE` (sends the key presses in FILE at given steps of the race, for tests; the controls are
 then read once for each step and not by the clock), `/menukeys FILE` (the same for the menus and the car builder, counted from the first step of the menu; both also take `STEP mouse X Y`, `STEP press 0` and `STEP release 0`), `/pausekeys FILE` (the same for the pause menu and the menu after a race, counted in pictures of these menus), `/soundfile FILE` (writes the sound of the races into a WAVE file instead
 of playing it, one step of sound for each step of the race, whatever the clock says).
