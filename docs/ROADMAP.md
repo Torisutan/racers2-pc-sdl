@@ -81,8 +81,7 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
-- The first release (step 12a): the pull requests merged up to the one with the release notes, and a version number. Proposed: `v0.1.0-beta.1`, a pre-release, because hardly anybody
-  has played it yet. The tag makes the draft; publishing it is up to the user
+- The first release (step 12a): the draft of `v0.1.0-beta.1` is ready since 2026-12-28; playing it and publishing it
 - RecompLauncher itself: add an unpacked package under Settings, Developers, "Add a build", pick the folder of the game and press Play
 - The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
@@ -336,7 +335,7 @@ https://recomp.fyi/spec. Read both again before starting, as they may have chang
   the game's files; and started as the launcher does it. On Windows x64 and x86, on a PC with Linux and on a Raspberry Pi. The launcher itself: see "Waiting for the user"
 - [ ] After the first release: the status "released" in `.recomp.json`
 - [ ] The "Get it on RecompLauncher" badge in the README, after the first release: before it there is nothing to get
-- [ ] The release as a draft with notes on what works and what does not (`docs/RELEASE_NOTES.md`). Needs the version number, see "Waiting for the user". The user publishes it, and lists it on the site of the launcher if wanted
+- [x] The release `v0.1.0-beta.1` as a draft with notes on what works and what does not (`docs/RELEASE_NOTES.md`), made by the tag. Its files race the same as our own builds. The user publishes it, and lists it on the site of the launcher if wanted
 
 ## Vulkan (step 12)
 
@@ -547,7 +546,9 @@ Steps, each small enough for one branch. The local network has to work properly 
   - [x] The relay in the server, for those who do not get through: the same port, the server cannot read what it passes on, and it has limits for one guest and
     for all together. Tested with the two routers that do not get along, with two and with eight players
     - If the server stops during a race, the relayed guests are lost; the others do not notice
-  - [ ] The server on the Raspberry Pi, tried from a connection outside. Needs the domain and somebody outside, so partly waits for the user
+  - [x] The server as a service that starts by itself, without rights and without files of its own, and the name that follows the changing address of a connection at home
+    (`tools/server`, docs/SERVER.md). The units are checked with systemd on the Raspberry Pi, the update of the name against a service made up for the test
+  - [ ] The server on the Raspberry Pi, tried from a connection outside. Installing it, the name and the port in the router wait for the user
   - [ ] Players with IPv4 only: the server through a provider with IPv4, and the own address from a STUN server. Waits for the user
 - [ ] Steam: see "Waiting for the user"
 - More than 8 cars, players and computer drivers together. Only after everything else of multiplayer works; races with up to 8 stay as they are

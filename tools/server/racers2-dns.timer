@@ -1,0 +1,9 @@
+[Unit]
+Description=LEGO Racers 2: looks every 5 minutes whether the address of the server has changed
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target
