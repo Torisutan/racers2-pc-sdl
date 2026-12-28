@@ -1,0 +1,87 @@
+# The path tracing renderer
+
+`/renderer pathtracing`: every light on the picture comes from followed rays; only menus and overlays are drawn on top. Read [LOOP.md](LOOP.md) first. It builds on `cScene`
+(RASTER steps A) and on the device, passes and materials of the modern renderer (B1 to B3, C1, C2).
+
+## Goal
+
+1. **Reference**: any picture as exact as one waits for. It judges both renderers and is a photo mode.
+2. **Playable**: 60 pictures per second at 1920 x 1080 on a Radeon RX 9060 XT, upscaled from at least half the width, without smearing while driving.
+
+## Decided
+
+| | Why |
+|---|---|
+| Ray queries in compute shaders first, not ray tracing pipelines | One kind of shader, easy to test; few materials, so little to sort. Measure pipelines in step E |
+| Everything of our own, from papers | NVIDIA's NRD, RTXDI and RTXPT may not go into open source; AMD's ray regeneration needs DirectX 12 |
+| First right, then fast | Each shortcut is measured against the reference, else nobody sees what it breaks |
+| Unbiased where it costs little; every bias has a name and a switch | |
+| Without ray query: message and `/renderer modern` | No ray tracing in software |
+
+The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position fetch and cooperative matrices. It has no opacity micromaps, no reordering and no cooperative vectors.
+
+## Steps
+
+**A. Rays**
+- [ ] A1 Acceleration structures: fixed models and terrain once at loading and compacted, moving ones as instances, bending ones refitted, all of it within the picture's time
+- [ ] A2 First hits as a picture: number, normal, texture. The same as the modern renderer's to the pixel, but for edges
+- [ ] A3 Holes in textures; both sides of thin walls; blending modes that only made sense on a screen (add, darken) get a meaning for rays
+- [ ] A4 Memory and time in `/times`; ten races without growth; `/losecard` works
+
+**B. The reference**
+- [ ] B1 Paths with many bounces, sums over pictures while nothing moves: `/reference N` for N samples in each pixel, same seed, same picture
+- [ ] B2 Materials: diffuse and GGX with energy conserved between bounces, clear plastic, metal, glass, water. Test: a white object in white light disappears
+- [ ] B3 Lights: sun with a size, sky by importance, all lamps with range as small spheres, glowing triangles. Sampled directly and by chance, weighted together (MIS)
+- [ ] B4 Tests with known answers: a sphere under one light, an empty box, one sampler against another; the average must agree within its error
+- [ ] B5 Photo mode: keeps adding samples while the game is paused. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
+- [ ] B6 Reference pictures of twenty places, made on demand, not stored in the repository; error measure in `tools/picturediff`
+
+**C. Real time: samples**
+- [ ] C1 One path for each pixel, blue noise over space and time
+- [ ] C2 ReSTIR DI for all lights
+- [ ] C3 ReSTIR GI, then ReSTIR PT with the "enhanced" changes: pairs of neighbours, footprint for reconnecting, duplication maps, direct and bounced light in one reservoir
+- [ ] C4 A radiance cache in a hash table in the world, so that paths end after one or two bounces
+- [ ] C5 Transparent things, particles and smoke along the first ray; water and glass with reflection and refraction as paths of their own
+- [ ] C6 Haze with one scattering, by the same reservoirs
+
+**D. Real time: picture**
+- [ ] D1 Light separated from texture; smoothing over time with movement of the reflected point, then in space with a-trous filters led by variance (SVGF, A-SVGF)
+- [ ] D2 Quick reaction to light that changes (brakes, weapons, lightning)
+- [ ] D3 FSR 3.1, tuned together with the smoothing; both in one pass if it pays
+- [ ] D4 Split screen, menus, builder with the driver, replays; all worlds judged by eye while driving
+- [ ] D5 Levels by samples, bounces, size
+
+**E. Newest, only if measurements say so**
+- [ ] E1 A small neural smoother of our own on cooperative matrices, taught with our reference pictures. Weights may be published only if they come from scenes of our own, not from the game
+- [ ] E2 Ray tracing pipelines and reordering against ray queries
+- [ ] E3 Opacity micromaps when Mesa has them (KHR since Vulkan 1.4.351)
+- [ ] E4 Real studs and rounded edges on bricks near the camera, as geometry for rays
+
+## How good it is
+
+| World | ms, RX 9060 XT, 1920 x 1080 | rays per pixel | Error against reference | Flicker, standing camera |
+|---|---|---|---|---|
+| (from step C1 on) | | | | |
+
+## Known
+
+- ReSTIR carries much state: traced from inside a big shader it costs time to save it. An implementer reports smaller reservoirs (44 bytes) and small shaders as the biggest gains.
+- RTXPT lists crashes on AMD with Vulkan if the top structure holds instances without geometry. Leave such instances out.
+- Q2RTX (GPL 2, archived 2025) may be read but not copied. Its idea for old textures is good: a file with materials beside them, and glow made from the bright parts of light textures.
+- Do not check rays on the processor's Vulkan for speed; for correctness see whether Mesa's lavapipe has ray query (step A1).
+
+## Sources
+
+Read on 2026-12-28 unless noted. "Look" = found, not read yet.
+
+- [ReSTIR PT Enhanced](https://research.nvidia.com/labs/rtr/publication/lin2026restirptenhanced/) (I3D 2026): 2 to 3 times faster than before; only the summary read
+- [Its use in the engine Novum](https://danielq.org/novum/restir-pt-enhanced/) (August 2026): 30 to 70 pictures a second at 2 megapixels on a laptop RTX 4060
+- Licences read: [NRD](https://github.com/NVIDIA-RTX/NRD), [RTXDI](https://github.com/NVIDIA-RTX/RTXDI), [RTXPT](https://github.com/NVIDIA-RTX/RTXPT): not for open source
+- [Open Image Denoise 2.5.1](https://github.com/RenderKit/oidn): Apache 2, AMD through HIP, not steady over time
+- [Opacity micromaps as KHR](https://www.igorslab.de/en/vulkan-1-4-351-opacity-micromaps-ray-tracing/) (May 2026)
+- [Mesa 26.0](https://www.phoronix.com/news/Mesa-26.0-Released): faster rays on Radeon
+- Look: ORCA, a radiance cache ([Advances 2026](https://advances.realtimerendering.com/s2026/index.html)); [vk_dlss_rr](https://github.com/Len3d/vk_dlss_rr) and [lucia-engine](https://github.com/luciaengine/lucia-engine) (neural smoothers with Vulkan)
+
+## Done
+
+(nothing yet)

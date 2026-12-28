@@ -15,6 +15,7 @@
 | 11. More bug fixes and options, speed | |
 | 12. Vulkan | done (see below) |
 | 12a. The first release, with support for RecompLauncher and recomp.fyi. Only when the steps before it are done and tested (see below) | |
+| 12b. A modern renderer and one that traces paths | [docs/renderers/LOOP.md](renderers/LOOP.md) |
 | 13. Other systems: macOS, aarch64, Wii, PSP | last |
 
 ## 64-bit and Linux (step 5)
