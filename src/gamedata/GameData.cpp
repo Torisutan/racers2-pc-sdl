@@ -72,18 +72,11 @@ void cGameManager::InitialiseGameData()
     int language;
     if (LanguageSetting(0, &language))
         m_gameData.m_language = language;
-    m_gameData.m_i210 = 8;
-    m_gameData.m_i214 = 3;
-    int rating = gpTimer()->GetCPURating();
-    if (gpRenderer->UsingHardwareTransformation() == 1)
-        rating += 10;
-    if (rating < 10)
-        rating = 10;
-    else if (rating > 46)
-        rating = 46;
+    // Port: the best graphics, unless settings.ini has something else. Retail takes 8, 3 (some compression of the textures) and for the first
+    // slider what it thinks of the processor, and until a game is loaded or the menu changed it draws with 8, 8 and 3 whatever the sliders show.
+    GraphicsSettings(0);
     m_gameData.m_i218 = 0;
     m_gameData._unk21c = 0;
-    m_gameData.m_numRacersSetting = (rating - 10) / 4 + 1;
     for (i = 0; i < 2; i++) {
         m_gameData.m_curMiniFig[i] = 0;
         m_gameData.m_curCar[i] = 0;

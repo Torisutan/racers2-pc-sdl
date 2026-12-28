@@ -3,6 +3,7 @@
 #include "Application.h"
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "GameControl.h"
 #include "GameMain.h"
 #include "PlatformWindow.h"
 #include "Renderer.h"
@@ -60,6 +61,24 @@ int SelectNextRenderer()
         return 1;
     }
     return 0;
+}
+
+int ReadPictureSize(int &width, int &height)
+{
+    int chosenWidth, chosenHeight;
+    if (!cGameManager::ReadSetting("Rendering", "Width", &chosenWidth) || !cGameManager::ReadSetting("Rendering", "Height", &chosenHeight) ||
+        chosenWidth < 640 || chosenHeight < 480 || chosenWidth > 16384 || chosenHeight > 16384)
+        return 0;
+    width = chosenWidth;
+    height = chosenHeight;
+    return 1;
+}
+
+void KeepPictureSize(int width, int height, int screenWidth, int screenHeight)
+{
+    const bool isWhole = width == screenWidth && height == screenHeight;
+    cGameManager::WriteSetting("Rendering", "Width", isWhole ? 0 : width);
+    cGameManager::WriteSetting("Rendering", "Height", isWhole ? 0 : height);
 }
 
 int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing drawing)

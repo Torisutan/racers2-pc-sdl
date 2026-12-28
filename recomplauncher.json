@@ -26,7 +26,7 @@
     {
       "id": "window",
       "label": "Window",
-      "help": "The size of the full screen picture is chosen in the game's menu.",
+      "help": "Full screen uses the size of the screen. Another one can be chosen in the game's menu.",
       "group": "Picture",
       "in": "args",
       "choices": [

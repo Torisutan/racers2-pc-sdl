@@ -81,7 +81,8 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
-- The first release (step 12a): the draft of `v0.1.0-beta.1` is ready since 2026-12-28; playing it and publishing it
+- The first release (step 12a): the draft of `v0.1.0-beta.2` (full screen, size of the screen and best graphics from the start); playing it and publishing it. The older draft `v0.1.0-beta.1` can go
+- Full screen with DirectX 8 at the size of the screen (32-bit build made by hand): only tried in a window so far
 - RecompLauncher itself: add an unpacked package under Settings, Developers, "Add a build", pick the folder of the game and press Play
 - The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,

@@ -1682,7 +1682,7 @@ void cSecondaryManager::SetUpStuffAfterLoadingGameData()
         gpGameData->SetPlayerName(gpGameData->m_names[i], i);
     SetSoundSettings();
     SetSoundQuality();
-    gpRenderer->SetOptions(gpGameData->m_numRacersSetting, gpGameData->m_i210, gpGameData->m_i214);
+    cGameManager::GraphicsSettings(0);      // port: those of this computer, not those of the saved game
     int language;
     if (gTheGameManager.LanguageSetting(0, &language))
         gpGameData->m_language = language;
@@ -1700,19 +1700,12 @@ int cSecondaryManager::SetScreenResolution(const sScreenResStore &res)
     if (m_frontEndLoaded)
         picture = gTheGameManager.m_overlayTextureMgr->m_tex[0xb2].m_handle;
     gpRenderer->SetLoadingTexture(picture);
-    sAppGraphicsSettings settings = cApplication::GetApp()->GetGraphicsSettings();
-    sAppGraphicsSettings old(settings.width, settings.height, settings.bpp);
+    sAppGraphicsSettings old(g_screenSize->w, g_screenSize->h, g_screenSize->depth);
     int changed = gpRenderer->SetScreenResolution(res.width, res.height, res.depth, 0);
     if (changed == 0 && gpRenderer->SetScreenResolution(old.width, old.height, old.bpp, 0) == 0) {
         RequestExitGame();
     } else {
-        ResetCameraViewport();
-        if (changed) {
-            settings.width = res.width;
-            settings.height = res.height;
-            settings.bpp = res.depth;
-            cApplication::GetApp()->SetGraphicsSettings(settings, 0);
-        }
+        ResetCameraViewport();              // port: the renderer keeps the size in settings.ini, the original in its own file with the next saved game
     }
     return changed;
 }
@@ -2087,7 +2080,8 @@ void cSecondaryManager::FindAndStoreAvailableScreenReses()
         if (memory != 0 && memory <= 24)
             lowMemory = 1;
 
-        if (gpRenderer->HasOwnPicture() || (res.width <= 640 && res.height <= 480) ||
+        const bool isCurrent = res.width == g_screenSize->w && res.height == g_screenSize->h;    // port: also any other size that is set now, or leaving the page would change it
+        if (gpRenderer->HasOwnPicture() || isCurrent || gpRenderer->IsSizeOfScreen(res.width, res.height) || (res.width <= 640 && res.height <= 480) ||
             (res.width == 800 && res.height == 600) ||
             (res.width == 1024 && res.height == 768) ||
             (!lowMemory && res.width == 1280 && res.height == 1024) ||

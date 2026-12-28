@@ -7,6 +7,16 @@ the code byte-identical with the original; this one is free to change it.
 
 You need your own copy of the game. This repository contains no game data and no executables.
 
+![A race in Sandy Bay](docs/images/sandy-bay.jpg)
+
+| | |
+|---|---|
+| ![Dino Island](docs/images/dino-island.jpg) | ![Mars](docs/images/mars.jpg) |
+| ![Arctic](docs/images/arctic.jpg) | ![Xalax](docs/images/xalax.jpg) |
+| ![Two players on one screen](docs/images/two-players.jpg) | ![The main menu](docs/images/menu.jpg) |
+
+Pictures of the port with Vulkan and the best graphics. The game in them belongs to its owners.
+
 - `src/`, `include/`: the game's code
 - `cmake/Sources.cmake`: the source files in the order of the original link, which is the order global objects are constructed in
 
@@ -60,12 +70,21 @@ NVidia = 0
 VSync = 1
 TripleBuffer = 0
 FrameRate = 0
+Width = 0
+Height = 0
+GraphicsDetail = 10
+EffectsDetail = 10
+TextureCompression = 1
 [Network]
 Server =
 ```
 
 `VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
-speed of the game depends on neither.
+speed of the game depends on neither. `Width` and `Height` are the size of the picture in full screen as chosen in the game's menu, 0 is that of the screen.
+`GraphicsDetail` and `EffectsDetail` (1 to 10) and `TextureCompression` (1 to 5) are the sliders of the same page.
+
+The game starts in full screen, in the size of the screen and with the best graphics. What is changed in the menu stays for the next start. The graphics settings in a saved game do
+not count, so one from the original changes nothing.
 
 `Server` is the name of a server that brings players together over the internet, with `:` and a port if it is not 2310 ([docs/SERVER.md](docs/SERVER.md)). With a name
 there, "Internet" under "2 Player" lists the games that are open there, and a game opened under it is in that list for everybody. "Network" stays in the local network. Without a name, "Internet" is
@@ -75,14 +94,14 @@ Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERG
 
 ## Status
 
-Early. Finished packages, once there are any, are under [Releases](https://github.com/Torisutan/racers2-pc-sdl/releases).
+A first test version. Finished packages are under [Releases](https://github.com/Torisutan/racers2-pc-sdl/releases).
 
-- The whole game runs on 32-bit Windows, 64-bit Windows and Linux. Tested by programs and pictures more than by playing: demo races, a race driven
-  by a script, the menus, both builders and the movies. Saving, bonus games and two players have hardly been tested.
+- The whole game runs on Windows (64 and 32 bit) and Linux (PC, and ARM such as a Raspberry Pi 4). It is tested by programs and pictures more than by playing: races of
+  the computer and with a script at the wheel, bonus games, two players on one screen, the menus, both builders and the movies. The races run bit for bit the same on all of them.
+- Races over the local network work, also between these systems. Those over the internet are in the program, but need a server and have not been tried from outside yet.
+- The renderers with OpenGL and Vulkan look the same as the one with DirectX 8.
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
-  implementation.
-- The renderers with OpenGL and Vulkan look the same as the one with DirectX 8. The game over the network is being built. Other
-  systems (macOS, Wii, PSP) come last. It also runs on a Raspberry Pi 4 (aarch64).
+  implementation. Other systems (macOS, Wii, PSP) come last.
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 

@@ -154,12 +154,18 @@ cBasicRenderer::cBasicRenderer()
 
 int cBasicRenderer::Initialise()
 {
-    sAppGraphicsSettings settings = cApplication::GetApp()->GetGraphicsSettings();
-    int width = CmdLine_HasArg("/width") ? CmdLine_GetArgInt("/width") : settings.width;
-    int height = CmdLine_HasArg("/height") ? CmdLine_GetArgInt("/height") : settings.height;
-
-    // The settings start with 640 x 480 and 16 bits, and the original saves them like that. The sizes offered here all have 32 bits.
-    m_sizeIsOpen = settings.width == 640 && settings.height == 480 && settings.bpp == 16 && !CmdLine_HasArg("/width") && !CmdLine_HasArg("/height");
+    // The size of the screen, unless another one was chosen in the menu. What the original has saved is left alone: it could only choose among small ones.
+    const int isFullScreen = CmdLine_HasArg("/windowed") == 0;
+    int width = 640, height = 480;
+    m_sizeIsOpen = !CmdLine_HasArg("/width") && !CmdLine_HasArg("/height");
+    if (isFullScreen && m_sizeIsOpen) {
+        if (ReadPictureSize(width, height))
+            m_sizeIsOpen = 0;
+    }
+    if (CmdLine_HasArg("/width"))
+        width = CmdLine_GetArgInt("/width");
+    if (CmdLine_HasArg("/height"))
+        height = CmdLine_GetArgInt("/height");
 
     g_screenSize = new sScreenSize();
     g_screenSize->ditherEnable = 1;
@@ -167,7 +173,7 @@ int cBasicRenderer::Initialise()
     g_screenSize->largeVertexStorage = 1;
     g_screenSize->hardwareTransformAndLighting = 1;
     g_screenSize->vSync = 1;
-    SetScreenMode(g_screenSize, width, height, 32, CmdLine_HasArg("/windowed") == 0);
+    SetScreenMode(g_screenSize, width, height, 32, isFullScreen);
     cApplication::GetApp()->RenderingOptions();
 
     FPUSaveState();
@@ -292,7 +298,14 @@ int cBasicRenderer::SetScreenResolution(int width, int height, int depth, int /*
 {
     SetScreenMode(g_screenSize, width, height, depth, g_screenSize->fullScreen);
     SetViewport(m_wholeViewport, cRect(0, 0, width, height));
-    return ResizeOutput();
+    if (!ResizeOutput())
+        return 0;
+    if (g_screenSize->fullScreen) {
+        int screenWidth, screenHeight, roomWidth, roomHeight;
+        GetScreen(screenWidth, screenHeight, roomWidth, roomHeight);
+        KeepPictureSize(width, height, screenWidth, screenHeight);
+    }
+    return 1;
 }
 
 cVertexBuffer *cBasicRenderer::CreateVertexBuffer(unsigned flags, int vertices, int uvCount, int dynamic)

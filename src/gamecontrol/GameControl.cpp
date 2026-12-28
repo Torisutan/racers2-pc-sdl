@@ -1250,6 +1250,25 @@ int cGameManager::LanguageSetting(int write, int *language)
     return ReadSetting("Game", "Language", language) && *language >= 0 && *language < 9;
 }
 
+void cGameManager::GraphicsSettings(int write)
+{
+    const struct {
+        const char *name;
+        int        *value, best, most;
+    } options[] = {
+        { "GraphicsDetail", &gpGameData->m_numRacersSetting, 10, 10 },
+        { "EffectsDetail", &gpGameData->m_i210, 10, 10 },
+        { "TextureCompression", &gpGameData->m_i214, 1, 5 },
+    };
+    for (const auto &option : options) {
+        if (write)
+            WriteSetting("Rendering", option.name, *option.value);
+        else if (!ReadSetting("Rendering", option.name, option.value) || *option.value < 1 || *option.value > option.most)
+            *option.value = option.best;
+    }
+    gpRenderer->SetOptions(gpGameData->m_numRacersSetting, gpGameData->m_i210, gpGameData->m_i214);
+}
+
 // cGameManager::SetUpPhotoDirectory() [inferred]  (OG 0x0040a760, 0x67 bytes; PC-only)
 void cGameManager::SetUpPhotoDirectory()
 {

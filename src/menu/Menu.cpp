@@ -4104,7 +4104,7 @@ void cMenuManager::SaveMenuData()
             changed = 1;
             gpGameData->m_i210 = option210;
             gpGameData->m_i214 = option214;
-            gpRenderer->SetOptions(gpGameData->m_numRacersSetting, gpGameData->m_i210, gpGameData->m_i214);
+            cGameManager::GraphicsSettings(1);
         }
         int numReses = gTheGameManager.m_secondaryMgr->m_numScreenReses;
         if (numReses > 1) {
