@@ -1364,13 +1364,14 @@ static void TestPublicGames()
     server.Wait(61000);
     CHECK(SignIn(server, cHostKey(dice), home, hostNumber, dice) == 0 && List(away, 7) == nothing);
 
+    static const unsigned char DATA_SUMS[] = { 7, 6, 5 };
     // More than fit: first those that this guest can join.
     for (unsigned int i = 0; i < 40; i++) {
         const sPlatformAddress from = { { 0x20010db8, 100 + i, 0, 1 }, 0, 2302 };
         CHECK(SignIn(server, cHostKey(dice), from, hostNumber, dice) == 0);
         Say(from, hostNumber, GameBytes((unsigned char)(i % 4 == 0 ? 7 : 6), (unsigned char)(i == 0 ? 8 : 1), "Many"));
     }
-    for (unsigned char dataSum : { 7, 6, 5 }) {
+    for (const unsigned char dataSum : DATA_SUMS) {
         server.Wait(1000);
         const Bytes list = List(away, dataSum);
         CHECK(list.size() == 785 && list[0] == 16);

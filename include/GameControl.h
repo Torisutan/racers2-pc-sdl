@@ -250,6 +250,7 @@ struct cGameManager : cObject {
     static int ReadSetting(const char *section, const char *name, int *value);    // port: settings.ini; 0 = not there
     static int ReadSettingText(const char *section, const char *name, char *value, int size);     // 0 = not there, empty or too long
     static int WriteSetting(const char *section, const char *name, int value);    // 0 = failed
+    static void GraphicsSettings(int write);     // port: the three sliders of the graphics page from settings.ini (or into it) and to the renderer
     // "<My Documents>\Games\LEGO Racers 2" into dir, creating both levels when makeDirs. NAME + SIGNATURE
     // ORACLE-ATTESTED: LR2.MAP:10478 GetLR2DirectoryPath__12cGameManagerFR14sDirectoryNamei (Game Control.cpp).
     // Static here: the application asks for it while the manager is still being constructed.

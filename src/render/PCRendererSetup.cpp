@@ -738,6 +738,8 @@ cRenderer *GetDirectX8Renderer()
 
 // [inferred names] The last member of sScreenSize and two of its inlines. They stand here because one more member or
 // inline in Camera.h changes cLegoMechRacer::SetupFootsteps 0x00446790 or cLegoMiniFig::SetupLegodudeFootsteps 0x00450e70.
+static int sScreenWidth, sScreenHeight;     // port: the size of the screen before the game changed its mode
+
 struct sScreenSettings : sScreenSize {
     // Expanded in PC 0x004ac130: the ten stores, then the pointer or 0 goes to g_screenSize. PS2 has them too.
     sScreenSettings()
@@ -797,11 +799,16 @@ static int MemorySize(size_t bytes)
 // data spells members (cRect, sScreenResStore), Hz follows them [inferred].
 int cPS2Renderer::Initialise()
 {
-    sAppGraphicsSettings settings = cApplication::GetApp()->GetGraphicsSettings();
-    int Width = settings.width;
-    int Height = settings.height;
-    int BPP = settings.bpp;
+    // Port: the size of the screen, or the one chosen in the menu, instead of 640 x 480 in 16 bits and what was saved with a game.
+    int Width = 640;
+    int Height = 480;
+    int BPP = 32;
     int Hz = 60;
+    const bool sizeIsGiven = CmdLine_HasArg("/width") || CmdLine_HasArg("/height");
+    const bool sizeIsChosen = !sizeIsGiven && !CmdLine_HasArg("/windowed") && ReadPictureSize(Width, Height);
+    const bool sizeIsOpen = !sizeIsGiven && !sizeIsChosen;
+    if (sizeIsChosen)
+        Hz = 0;
     deviceOrdinal = -1;
 
     MEMORYSTATUS memory;
@@ -834,7 +841,7 @@ int cPS2Renderer::Initialise()
     cApplication::GetApp()->RenderingOptions();
 
     vertexBufferUsage = g_screenSize->writeOnlyVBs == 1 ? D3DUSAGE_WRITEONLY : 0;
-    if (!OpenRendererWindow(Width, Height, windowed == 0, DRAWING_DIRECTX))
+    if (!OpenRendererWindow(sizeIsOpen ? 0 : Width, sizeIsOpen ? 0 : Height, windowed == 0, DRAWING_DIRECTX))
         return 0;
     FPUSaveState();
     FPUSetLowPrecisionMode();
@@ -856,6 +863,18 @@ int cPS2Renderer::Initialise()
         adapter = deviceOrdinal;
     deviceOrdinal = adapter;
     pCurObject = &adapterInfo[adapter];
+
+    D3DDISPLAYMODE screen;
+    if (pD3D->GetAdapterDisplayMode((UINT)adapter, &screen) == D3D_OK) {
+        sScreenWidth = (int)screen.Width;
+        sScreenHeight = (int)screen.Height;
+        if (sizeIsOpen && windowed == 0) {
+            Width = sScreenWidth;
+            Height = sScreenHeight * 5 > sScreenWidth * 4 ? sScreenWidth * 3 / 4 : sScreenHeight;
+            if (!CmdLine_HasArg("/hz"))
+                Hz = (int)screen.RefreshRate;
+        }
+    }
 
     if (windowed == 1) {
         D3DDISPLAYMODE mode;
@@ -1087,6 +1106,8 @@ void cPS2Renderer::Shutdown()
     }
 }
 
+int cPS2Renderer::IsSizeOfScreen(int width, int height) const { return width == sScreenWidth && height == sScreenHeight; }
+
 // cPS2Renderer::SetScreenResolution(int, int, int, int)  (0x004ad640, slot 93; PS2 0x002253f0, PS2 Renderer Setup.cpp,
 // just returns 1). Full screen only: switch to the display mode, reset the device, show the loading picture while the
 // device objects are made again, and step the video memory scheme down until they fit. 0 when even the last one fails.
@@ -1101,6 +1122,7 @@ int cPS2Renderer::SetScreenResolution(int width, int height, int bitDepth, int r
                 ChooseDepthFormat();
                 SetScreenMode(g_screenSize, (int)displayMode.Width, (int)displayMode.Height, field_808, g_screenSize->fullScreen);
                 SetViewport(defaultViewport, cRect(0, 0, (int)displayMode.Width, (int)displayMode.Height));
+                KeepPictureSize(width, height, sScreenWidth, sScreenHeight);
                 break;
             }
             if (refreshRate == 0)

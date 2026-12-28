@@ -12,6 +12,8 @@ Unpack the zip into the folder of the installed game, the one with `GAMEDATA.GTC
 
 With [RecompLauncher](https://recomplauncher.com) you pick the folder of the installed game once and press Play.
 
+The game starts in full screen, in the size of your screen and with the best graphics. "Graphics" in the menu changes that and the game remembers it. On a slow computer, such as a Raspberry Pi with a large screen, a lower "Screen Resolution" helps most; `/windowed` opens a window.
+
 Windows may warn about a program it does not know, because the files are not signed.
 
 ## What works
@@ -19,10 +21,11 @@ Windows may warn about a program it does not know, because the files are not sig
 - The whole game with one player and two on one screen, the menus, both builders, the movies, sound and music. It has been tested by programs and pictures much more than by playing
 - Pictures with Vulkan or OpenGL, also in wide sizes the original did not have. The races run bit for bit like those of the original code
 - Races over the local network, up to 8 players, also between Windows and Linux
+- Tested on Windows 11 (the 64-bit and the 32-bit program), Arch Linux on a PC and a Raspberry Pi 4
 
 ## What does not work yet, or is hardly tested
 
-- Races over the internet: the entry is in the menu but has no function
+- Races over the internet are not in this release: "Internet" in the menu is grey
 - Saving, bonus games and two players on one screen have hardly been tested, and nobody has tried real controllers and steering wheels yet
 - Saved games go into the same folder as those of the original, `Documents\Games\LEGO Racers 2`. Make a copy of yours first, or use another folder with `--data`
 

@@ -297,6 +297,7 @@ struct cPS2Renderer : cRenderer {
     virtual void SetMapTypeTransform(eMapType, Matrix &, Vector &);   // slot  90  -> PC 0x004e18a0
     virtual int GetNumScreenResolutions();   // slot  91  -> PC 0x004ad5a0
     virtual void GetScreenResolution(int, int &, int &, int &, int &);   // slot  92  -> PC 0x004ad5c0
+    int IsSizeOfScreen(int width, int height) const override;      // port
     virtual int SetScreenResolution(int, int, int, int);   // slot  93  -> PC 0x004ad640
     virtual int UseHighResolutionTextures();   // slot  94  -> PC 0x004dc4c0
     virtual void SetMirrored(int mirrored) { field_80c = mirrored; }   // slot  95  -> PC 0x004ac0f0

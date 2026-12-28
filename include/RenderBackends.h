@@ -20,6 +20,9 @@ int SelectRenderer();
 int SelectNextRenderer();
 
 // For the renderers: opens the game's window as the command line wants it ("/windowx", "/windowy", "/background"). 0 = failed.
+// The size of the full screen picture chosen in the menu, in settings.ini. 0 = none, so that of the screen, which KeepPictureSize writes as 0.
+int ReadPictureSize(int &width, int &height);
+void KeepPictureSize(int width, int height, int screenWidth, int screenHeight);
 int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing drawing);
 
 // Why the game cannot start, for a message to the player: the first reason given stays. Takes what printf takes.

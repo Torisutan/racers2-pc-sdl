@@ -330,6 +330,7 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     // Port: whether the renderer draws a picture of its own that is fitted into the window. Then each size it offers can be used, also in a
     // window. Otherwise the sizes are the modes of the screen, of which the game takes only some.
     virtual int HasOwnPicture() const { return 0; }
+    virtual int IsSizeOfScreen(int /*width*/, int /*height*/) const { return 0; }
 
     // --- Renderer.cpp / Shadows.cpp ---
     int   InitialiseGeneric();                           // 0x004be0a0 (PS2 0x2f6f80)
