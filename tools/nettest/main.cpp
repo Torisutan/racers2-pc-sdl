@@ -1308,9 +1308,12 @@ static void TestServer()
 
 static Bytes GameBytes(unsigned char dataSum, unsigned char players, const char *name)
 {
-    Bytes game = { 0, 0, 0, dataSum, players, 8 };
-    game.insert(game.end(), name, name + strlen(name));
-    game.resize(38);
+    Bytes game(38);
+    game[3] = dataSum;
+    game[4] = players;
+    game[5] = 8;
+    for (size_t i = 0; name[i] && 6 + i < game.size(); i++)
+        game[6 + i] = (unsigned char)name[i];
     return game;
 }
 
