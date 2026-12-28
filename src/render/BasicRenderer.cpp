@@ -30,7 +30,7 @@ template <class cBuffer> static void TellBeforeDelete(cBuffer &buffer)
 {
     if (buffer.m_watched != WATCH_NOTHING) {
         buffer.m_watched = WATCH_NOTHING;
-        cBasicRenderer::s_watching->BeforeDelete();
+        cBasicRenderer::s_watching->BeforeDelete(buffer);
     }
 }
 

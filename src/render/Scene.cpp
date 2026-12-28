@@ -1,5 +1,6 @@
 // Scene.cpp -- everything a picture consists of (Scene.h). Port only.
 #include "Scene.h"
+#include <algorithm>
 #include <string.h>
 
 cScene::cScene() : m_lastVertices(cBasicRenderer::MAX_BUFFERS), m_lastIndices(cBasicRenderer::MAX_BUFFERS), m_picture(1) {}
@@ -7,9 +8,12 @@ cScene::cScene() : m_lastVertices(cBasicRenderer::MAX_BUFFERS), m_lastIndices(cB
 void cScene::Clear()
 {
     for (const sSceneVertices &vertices : m_vertices)
-        vertices.buffer->m_watched = WATCH_NOTHING;
+        if (vertices.buffer)
+            vertices.buffer->m_watched = WATCH_NOTHING;
     for (const sSceneIndices &indices : m_indices)
-        indices.buffer->m_watched = WATCH_NOTHING;
+        if (indices.buffer)
+            indices.buffer->m_watched = WATCH_NOTHING;
+    m_keys.clear();
     m_vertices.clear();         // all of them keep their memory
     m_indices.clear();
     m_order.clear();
@@ -39,7 +43,8 @@ int cScene::AddCamera(const sSceneCamera &camera)
     if (!m_cameras.empty()) {
         const sSceneCamera &last = m_cameras.back();
         if (IsSame(last.view, camera.view) && IsSame(last.projection, camera.projection) && last.area.x == camera.area.x &&
-            last.area.y == camera.area.y && last.area.w == camera.area.w && last.area.h == camera.area.h)
+            last.area.y == camera.area.y && last.area.w == camera.area.w && last.area.h == camera.area.h &&
+            last.viewport == camera.viewport && last.camera == camera.camera)
             return (int)m_cameras.size() - 1;
     }
     m_cameras.push_back(camera);
@@ -64,7 +69,7 @@ size_t cScene::AddVertices(cMemoryVertexBuffer &buffer, size_t number)
     sLast &last = m_lastVertices[number];
     if (last.picture != m_picture || m_vertices[last.place].revision != buffer.m_revision) {
         last = { m_picture, m_vertices.size() };
-        m_vertices.push_back({ &buffer, buffer.m_revision, 0, 0 });
+        m_vertices.push_back({ &buffer, number, buffer.m_revision, 0, 0 });
         buffer.m_watched = WATCH_ALL;
     }
     return last.place;
@@ -75,7 +80,7 @@ size_t cScene::AddIndices(cMemoryPrimitiveBuffer &buffer, size_t number)
     sLast &last = m_lastIndices[number];
     if (last.picture != m_picture || m_indices[last.place].revision != buffer.m_revision) {
         last = { m_picture, m_indices.size() };
-        m_indices.push_back({ &buffer, buffer.m_revision, 0, 0 });
+        m_indices.push_back({ &buffer, number, buffer.m_revision, 0, 0 });
         buffer.m_watched = WATCH_ALL;
     }
     return last.place;
@@ -99,6 +104,31 @@ void cScene::CopyIndices(size_t number)
     m_order.insert(m_order.end(), from, from + indices.buffer->GetNumIndices());
 }
 
+void cScene::ForgetVertices(size_t number)
+{
+    for (sSceneVertices &vertices : m_vertices)
+        if (vertices.number == number)
+            vertices.buffer = 0;
+}
+
+void cScene::ForgetIndices(size_t number)
+{
+    for (sSceneIndices &indices : m_indices)
+        if (indices.number == number)
+            indices.buffer = 0;
+}
+
+// Of several entries for a buffer the newest is the last.
+void cScene::Watch() const
+{
+    for (const sSceneVertices &vertices : m_vertices)
+        if (vertices.buffer)
+            vertices.buffer->m_watched = vertices.isCopy ? WATCH_DELETION : WATCH_ALL;
+    for (const sSceneIndices &indices : m_indices)
+        if (indices.buffer)
+            indices.buffer->m_watched = indices.isCopy ? WATCH_DELETION : WATCH_ALL;
+}
+
 void cScene::AddTerrain(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips, sSceneTerrain &terrain)
 {
     terrain.firstStrip = m_strips.size();
@@ -107,4 +137,94 @@ void cScene::AddTerrain(const unsigned int *indices, int numIndices, const sTerr
     terrain.numIndices = numIndices;
     m_strips.insert(m_strips.end(), strips, strips + numStrips);
     m_terrainIndices.insert(m_terrainIndices.end(), indices, indices + numIndices);
+}
+
+// ---- the picture before
+
+int cScene::sKey::Compare(const sKey &other) const
+{
+    if (object != other.object)
+        return object < other.object ? -1 : 1;
+    if (viewport != other.viewport)
+        return viewport < other.viewport ? -1 : 1;
+    if (points != other.points)
+        return points < other.points ? -1 : 1;
+    if (order != other.order)
+        return order < other.order ? -1 : 1;
+    return way < other.way ? -1 : way > other.way;
+}
+
+void cScene::MakeKeys()
+{
+    m_keys.reserve(m_models.size());
+    for (size_t i = 0; i < m_models.size(); i++) {
+        const sSceneModel &model = m_models[i];
+        const sSceneItem &item = m_items[(size_t)model.item];
+        m_keys.push_back({ model.object, m_cameras[(size_t)item.camera].viewport, m_vertices[model.points].number, m_indices[model.order].number,
+                           model.draw.combine * 8 + model.draw.coordinates * 2 + (model.lines >= 0), (int)i });
+    }
+    std::sort(m_keys.begin(), m_keys.end());
+}
+
+// For sSceneModel::pointsBefore.
+int cScene::FindVertices(const cScene &before, const sSceneModel &now, const sSceneModel &then) const
+{
+    const sSceneVertices &a = m_vertices[now.points], &b = before.m_vertices[then.points];
+    return a.revision != b.revision && b.isCopy && b.buffer ? (int)then.points : -1;
+}
+
+void cScene::Connect(const cScene &before, unsigned &lastNumber)
+{
+    size_t from = 0;
+    for (sSceneCamera &camera : m_cameras) {            // both lists have them in the order they were used
+        camera.before = -1;
+        for (size_t i = from; i < before.m_cameras.size(); i++) {
+            if (before.m_cameras[i].viewport == camera.viewport && before.m_cameras[i].camera == camera.camera) {
+                camera.before = (int)i;
+                from = i + 1;
+                break;
+            }
+        }
+    }
+
+    MakeKeys();
+    const std::vector<sKey> &then = before.m_keys;
+    size_t old = 0;
+    for (size_t first = 0, end; first < m_keys.size(); first = end) {
+        const sKey &key = m_keys[first];
+        for (end = first + 1; end < m_keys.size() && m_keys[end].Compare(key) == 0; end++) {}
+        while (old < then.size() && then[old].Compare(key) < 0)
+            old++;
+        size_t oldEnd = old;
+        while (oldEnd < then.size() && then[oldEnd].Compare(key) == 0)
+            oldEnd++;
+        const bool same = oldEnd - old == end - first;          // else nobody knows which of them is new
+        // An object that shows another of its models now, for example as it has come nearer, is at least known by its place, if all its parts had the same.
+        int world = -1;
+        if (!same && key.object) {
+            auto part = std::lower_bound(then.begin(), then.end(), key.object, [](const sKey &a, unsigned object) { return a.object < object; });
+            for (; part != then.end() && part->object == key.object; ++part) {
+                const int place = before.m_items[(size_t)before.m_models[(size_t)part->model].item].world;
+                if (world >= 0 && place != world && memcmp(&before.m_worlds[(size_t)place], &before.m_worlds[(size_t)world], sizeof(before.m_worlds[0])) != 0) {
+                    world = -1;
+                    break;
+                }
+                world = place;
+            }
+        }
+        for (size_t i = first; i < end; i++) {
+            sSceneModel &model = m_models[(size_t)m_keys[i].model];
+            if (same) {
+                const sSceneModel &last = before.m_models[(size_t)then[old + i - first].model];
+                model.number = last.number;
+                model.worldBefore = before.m_items[(size_t)last.item].world;
+                model.pointsBefore = FindVertices(before, model, last);
+            } else {
+                model.number = ++lastNumber;
+                model.worldBefore = world;
+                model.pointsBefore = -1;
+            }
+        }
+        old = oldEnd;
+    }
 }

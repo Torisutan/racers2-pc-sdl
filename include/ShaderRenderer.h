@@ -85,7 +85,8 @@ struct cShaderRenderer : cNoRenderer {
 
     void BeforeOpen(cMemoryVertexBuffer &vertices) override;
     void BeforeOpen(cMemoryPrimitiveBuffer &indices) override;
-    void BeforeDelete() override;
+    void BeforeDelete(cMemoryVertexBuffer &vertices) override;
+    void BeforeDelete(cMemoryPrimitiveBuffer &indices) override;
 
 protected:
     // ---- what a renderer adds; it calls Shutdown last in its own
@@ -156,7 +157,9 @@ private:
     void DrawSceneTerrain(const sSceneTerrain &terrain);
     void ShineFromScene(int lights);
     void PlaceLights();
-    void DropScene();
+    void DropScenes();
+    const sSceneCamera &GetSceneCamera(int number) const;
+    void FinishEarly();
     void UpdateTerrainPoints(const cTerrain2 &terrain);
     // The level's surroundings go into the textures that stand for them in models which are the same in every level.
     void CopyDefaultSkyBox();
@@ -186,11 +189,13 @@ private:
     unsigned    m_shining;                      // the lights that are on for what is drawn
     int         m_lightsValid;                  // m_chosen and m_shaderLights
     sSceneLights m_chosen;                      // those of m_shaderLights in the world
-    cScene      m_scene;                        // "/viascene": this picture so far
+    cScene      m_scene, m_sceneBefore;         // "/viascene": this picture so far, and the last one
     int         m_viaScene;
+    int         m_showBefore;                   // "/scenebefore": everything where it was in the last picture, to test that this is known
+    unsigned    m_lastNumber;                   // of a model in the scenes
     sSceneTexture m_units[3];                   // for what is written down next
     int         m_writtenLights;                // the number of m_chosen in m_scene, or of the last ones drawn from it. -1 = not there
-    unsigned    m_scenePictures, m_layerItems[NUM_SCENE_LAYERS], m_earlyScenes;
+    unsigned    m_scenePictures, m_layerItems[NUM_SCENE_LAYERS], m_earlyScenes, m_sceneModels, m_foundModels, m_bentModels;
     int         m_lighting;
     int         m_colourOverrideOn;
     sColour     m_colourOverride;

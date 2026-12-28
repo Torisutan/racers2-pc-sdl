@@ -7,6 +7,7 @@
 #include "DrawValues.h"
 #include <vector>
 
+struct cCamera;
 struct cRenderObject;
 
 enum eSceneKind {
@@ -22,6 +23,9 @@ enum eSceneLayer { SCENE_SKY, SCENE_WORLD, SCENE_SHADOWS, SCENE_PARTICLES, SCENE
 struct sSceneCamera {
     sMatrix4 view, projection;
     cRect    area;              // of the picture
+    unsigned viewport;
+    const cCamera *camera;      // whose view it is. Only to tell one from another
+    int      before;            // the same one in the picture before, -1 = there is none
 };
 
 struct sSceneTexture {
@@ -49,7 +53,8 @@ struct sSceneItem {
 
 // The vertices of a model. Most never change, so they are only copied if the game is about to write there before the picture is drawn.
 struct sSceneVertices {
-    cMemoryVertexBuffer *buffer;
+    cMemoryVertexBuffer *buffer;        // 0 = deleted, only for the picture before
+    size_t   number;                    // of the buffer
     unsigned revision;
     int      isCopy;                    // then they are in m_bytes from here
     size_t   first;
@@ -57,13 +62,18 @@ struct sSceneVertices {
 
 struct sSceneIndices {
     cMemoryPrimitiveBuffer *buffer;
+    size_t   number;
     unsigned revision;
     int      isCopy;                    // then they are in m_order from here
     size_t   first;
 };
 
 struct sSceneModel {
-    const cRenderObject          *object;       // 0 = an effect. Only to tell one from another, it may be gone when the picture is drawn
+    unsigned       object;              // cRenderObject::m_number, 0 = an effect
+    int            item;                // in m_items
+    unsigned       number;              // stays the same from picture to picture as long as it is seen
+    int            worldBefore;         // where it was, in m_worlds of the picture before. -1 = it is new
+    int            pointsBefore;        // its vertices then, in m_vertices of the picture before and always a copy. -1 = they have not changed
     size_t         points, order;       // m_vertices, m_indices
     int            lines;               // pairs of vertices from here in m_lines take the place of the indices, -1 = none
     int            count;               // of indices
@@ -105,8 +115,15 @@ struct cScene {
     // The same for vertices and indices. `number`: of the buffer, below MAX_BUFFERS.
     size_t AddVertices(cMemoryVertexBuffer &buffer, size_t number);
     size_t AddIndices(cMemoryPrimitiveBuffer &buffer, size_t number);
+    int    HasVertices(size_t number) const { return m_lastVertices[number].picture == m_picture; }
+    int    HasIndices(size_t number) const { return m_lastIndices[number].picture == m_picture; }
     void   CopyVertices(size_t number);         // before the buffer changes
     void   CopyIndices(size_t number);
+    void   ForgetVertices(size_t number);       // the buffer is deleted
+    void   ForgetIndices(size_t number);
+    void   Watch() const;                       // sets m_watched of all buffers again
+    // Finds everything again that was in the picture before.
+    void   Connect(const cScene &before, unsigned &lastNumber);
     void AddTerrain(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips, sSceneTerrain &terrain);
 
     std::vector<sSceneItem>     m_items;        // in the order they are drawn
@@ -126,6 +143,20 @@ struct cScene {
     std::vector<char>           m_bytes;        // vertices of any kind, to be copied out
 
 private:
+    // What makes two models of two pictures the same one. If several have the same key, their order counts.
+    struct sKey {
+        unsigned object, viewport;
+        size_t   points, order;         // numbers of the buffers
+        int      way;                   // how it is drawn
+        int      model;
+
+        int Compare(const sKey &other) const;
+        bool operator<(const sKey &other) const { const int c = Compare(other); return c ? c < 0 : model < other.model; }
+    };
+    void MakeKeys();
+    int  FindVertices(const cScene &before, const sSceneModel &now, const sSceneModel &then) const;
+
+    std::vector<sKey>  m_keys;                  // sorted, made by Connect
     struct sLast { unsigned picture; size_t place; };
     std::vector<sLast> m_lastVertices, m_lastIndices;       // for each buffer the place of its newest entry, if it is of this picture
     unsigned           m_picture;
