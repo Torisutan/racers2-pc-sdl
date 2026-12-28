@@ -541,32 +541,36 @@ void cShaderRenderer::MakeLights()
     PlaceLights();
 }
 
+sShaderLight GetShaderLight(const sLightSettings &from, const sMatrix4 &view)
+{
+    const float (&v)[4][4] = view.m;
+    sShaderLight light;
+    const Vector &p = from.position;
+    Vector d = from.direction;
+    light.ambient = ToVector4(from.ambient, 0.0f);
+    light.diffuse = ToVector4(from.diffuse, from.attenuation);
+    light.specular = ToVector4(from.specular, 0.0f);
+    light.position = { 0.0f, 0.0f, 0.0f, 0.0f };
+    light.direction = { 0.0f, 0.0f, 0.0f, from.range };
+    light.cone = { 0.0f, 0.0f, 0.0f, 0.0f };
+    if (from.type != LIGHT_DIRECTIONAL)
+        light.position = { p.x * v[0][0] + p.y * v[1][0] + p.z * v[2][0] + v[3][0], p.x * v[0][1] + p.y * v[1][1] + p.z * v[2][1] + v[3][1],
+                           p.x * v[0][2] + p.y * v[1][2] + p.z * v[2][2] + v[3][2], from.type == LIGHT_SPOT ? 2.0f : 1.0f };
+    if (from.type != LIGHT_POINT) {
+        d.Normalise();
+        light.direction = { d.x * v[0][0] + d.y * v[1][0] + d.z * v[2][0], d.x * v[0][1] + d.y * v[1][1] + d.z * v[2][1],
+                            d.x * v[0][2] + d.y * v[1][2] + d.z * v[2][2], from.range };
+    }
+    if (from.type == LIGHT_SPOT)
+        light.cone = { cosf(from.cone.theta * 0.5f), cosf(from.cone.phi * 0.5f), from.cone.falloff, 0.0f };
+    return light;
+}
+
 void cShaderRenderer::PlaceLights()
 {
-    const float (&v)[4][4] = m_view.m;
     m_numShining = m_chosen.count;
-    for (int i = 0; i < m_numShining; i++) {
-        const sLightSettings &from = m_chosen.lights[i];
-        sShaderLight &light = m_shaderLights[i];
-        const Vector &p = from.position;
-        Vector d = from.direction;
-        light.ambient = ToVector4(from.ambient, 0.0f);
-        light.diffuse = ToVector4(from.diffuse, from.attenuation);
-        light.specular = ToVector4(from.specular, 0.0f);
-        light.position = { 0.0f, 0.0f, 0.0f, 0.0f };
-        light.direction = { 0.0f, 0.0f, 0.0f, from.range };
-        light.cone = { 0.0f, 0.0f, 0.0f, 0.0f };
-        if (from.type != LIGHT_DIRECTIONAL)
-            light.position = { p.x * v[0][0] + p.y * v[1][0] + p.z * v[2][0] + v[3][0], p.x * v[0][1] + p.y * v[1][1] + p.z * v[2][1] + v[3][1],
-                               p.x * v[0][2] + p.y * v[1][2] + p.z * v[2][2] + v[3][2], from.type == LIGHT_SPOT ? 2.0f : 1.0f };
-        if (from.type != LIGHT_POINT) {
-            d.Normalise();
-            light.direction = { d.x * v[0][0] + d.y * v[1][0] + d.z * v[2][0], d.x * v[0][1] + d.y * v[1][1] + d.z * v[2][1],
-                                d.x * v[0][2] + d.y * v[1][2] + d.z * v[2][2], from.range };
-        }
-        if (from.type == LIGHT_SPOT)
-            light.cone = { cosf(from.cone.theta * 0.5f), cosf(from.cone.phi * 0.5f), from.cone.falloff, 0.0f };
-    }
+    for (int i = 0; i < m_numShining; i++)
+        m_shaderLights[i] = GetShaderLight(m_chosen.lights[i], m_view);
     m_lightsNumber++;
     m_lightsValid = 1;
 }
@@ -1218,7 +1222,10 @@ void cShaderRenderer::FinishScene()
 
     int camera = -1;
     m_writtenLights = -1;
+    const int whole = DrawWholeScene(m_scene);
     for (const sSceneItem &item : m_scene.m_items) {
+        if (whole)
+            break;
         if (item.camera != camera) {
             const sSceneCamera &from = GetSceneCamera(item.camera);
             m_view = from.view;

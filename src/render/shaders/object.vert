@@ -1,0 +1,84 @@
+#version 460
+// Objects of the modern renderer. They fetch their vertices themselves, as every model has them laid out in another way.
+// The light is still that of Direct3D, worked out for each vertex as in model.vert, but in the world.
+#extension GL_GOOGLE_include_directive : require
+#include "scene.glsl"
+layout(location = 0) out vec4 shade;            // not linear yet
+layout(location = 1) out vec3 gloss;
+layout(location = 2) out vec2 place;
+layout(location = 3) out vec3 secondPlace;
+layout(location = 4) flat out uint material;
+invariant gl_Position;
+
+vec3 ReadVector(Points points, uint at)
+{
+    return uintBitsToFloat(uvec3(points.all[at], points.all[at + 1], points.all[at + 2]));
+}
+
+void main()
+{
+    sObject object = Objects(objects).all[gl_InstanceIndex];
+    sMaterial surface = Materials(materials).all[object.material];
+    sCamera camera = Cameras(cameras).all[object.camera];
+    Points points = Points(object.points);
+    uint first = uint(gl_VertexIndex) * object.size;
+    vec3 position = ReadVector(points, first + object.position);
+    vec3 normal = object.normal == NOTHING ? vec3(0.0) : ReadVector(points, first + object.normal);
+    vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(points.all[first + object.colour]).bgra;
+    place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(points.all[first + object.place], points.all[first + object.place + 1]));
+    material = object.material;
+
+    vec3 seen = object.world * vec4(position, 1.0);
+    gl_Position = camera.toPicture * vec4(seen, 1.0);
+    gl_PointSize = 1.0;
+    mat3 turn = mat3(object.world);
+    mat3 across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));
+    float size = dot(turn[0], across[0]);
+    vec3 facing = across * normal / (size == 0.0 ? 1.0 : size);          // not made one long again, like the original
+    vec3 fromEye = normalize(seen - camera.eye);
+
+    secondPlace = vec3(0.0);
+    if (surface.secondFrom != 0) {
+        vec3 direction = facing;
+        if (surface.secondFrom == 2)
+            direction = 2.0 * dot(-fromEye, facing) * facing + fromEye;
+        secondPlace = surface.secondTransform * vec4(mat3(camera.view) * direction, 1.0);
+    }
+
+    gloss = vec3(0.0);
+    shade = colour;
+    if (object.numLights < 0)
+        return;
+    vec4 own = mix(surface.diffuse, colour, surface.ambient.w);
+    vec3 light = surface.glow.rgb + surface.glow.a * colour.rgb;
+    for (uint i = 0; i < uint(object.numLights); i++) {
+        sLight source = Lights(lights).all[object.firstLight + i];
+        vec3 toLight = -source.direction.xyz;
+        float strength = 1.0;
+        if (source.position.w != 0.0) {
+            toLight = source.position.xyz - seen;
+            float distance = length(toLight);
+            if (distance > source.direction.w)
+                continue;
+            toLight /= distance;
+            strength = 1.0 / (distance * source.diffuse.w);
+            if (source.position.w == 2.0) {
+                float middle = dot(-toLight, source.direction.xyz);
+                if (middle <= source.cone.y)
+                    continue;
+                if (middle <= source.cone.x)
+                    strength *= pow((middle - source.cone.y) / (source.cone.x - source.cone.y), source.cone.z);
+            }
+        }
+        light += surface.ambient.rgb * source.ambient.rgb * strength;
+        float towards = dot(facing, toLight);
+        if (towards > 0.0) {
+            light += own.rgb * source.diffuse.rgb * (towards * strength);
+            float mirrored = dot(facing, normalize(toLight - fromEye));
+            if (surface.specular.w != 0.0 && mirrored > 0.0)
+                gloss += surface.specular.rgb * source.specular.rgb * (pow(mirrored, surface.specular.w) * strength);
+        }
+    }
+    shade = clamp(vec4(light, own.a), 0.0, 1.0);
+    gloss = clamp(gloss, 0.0, 1.0);
+}

@@ -33,7 +33,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **B. The base**
-- [ ] B3b One buffer each for points, objects, materials and lights; drawn indirectly, with the textures by their place in the table
 - [ ] B4 Opaque, holes, transparent, particles, overlays in linear light, still with the old materials. Side by side with `vulkan`, everything is there
 - [ ] B5 Exposure, tone mapping (compare AgX and Khronos PBR Neutral: the LEGO colours have to stay LEGO colours), dithering
 
@@ -108,3 +107,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B1 `src/render/ModernRenderer.cpp` (`cModernRenderer`) on `cVulkanDevice::Start(VULKAN_MODERN)`: `s_needs` in `VulkanDevice.cpp` is what a card must have, `m_abilities` what it may have (rays, mesh shaders, 16 bit floats, times; `/checkvulkan` prints it, to use one it still has to be switched on in `StartDevice`). `m_scene` is always a whole one there. Else `vulkan` stands in, but not with `/checkvulkan`: a check must not go well because something else ran. No movies yet
 - B2 `cVulkanGraph` (`include/VulkanGraph.h`): passes and images are named once for each size of the picture (`cModernRenderer::MakePicture`), waits and shared memory come from that. `/times` has a table "On the graphics card" with each pass. `/testgraph` sends a colour through five more images (17.5 MB in 6.2 MB). A new pass: test it with `VK_LAYER_VALIDATE_SYNC=1`, that is what finds a missing wait
 - B3a `cVulkanTextures` (`include/VulkanTextures.h`): all textures in one set, `GetPlace` says where; shaders see linear light. The game deletes and loads textures while a picture is drawn, so a place is only used again when that picture is done. Test: `/texturesums` the same as with `vulkan`
+- B3b `cVulkanObjects` (`include/VulkanObjects.h`): `DrawWholeScene` turns a scene into tables for cameras, objects, materials (`shaders/scene.glsl` has the same layout) and few indirect commands, sorted by what needs another one (`sDraw::way`). Vertices are fetched by the shader through their address, strips and fans are lists. Only opaque models so far, each with the old light in the world's space; `/checkvulkan` with `/pictures` prints how many. Shaders of this renderer: list `MODERN` in `tools/shaders.py`. The picture is linear and looks dark until B4 turns it into sRGB

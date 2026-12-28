@@ -43,6 +43,9 @@ struct sShaderLight {
     sVector4 cone;              // cosine of the inner and outer half angle, falloff
 };
 
+struct sLightSettings;
+sShaderLight GetShaderLight(const sLightSettings &from, const sMatrix4 &view);        // from the world to where `view` leads (ShaderRenderer.cpp)
+
 // The shaders for models and terrain: SECOND has a second texture, HOLES leaves out what is more transparent than the least alpha. Each model
 // gets the simplest one that will do. TERRAIN: with one layer, then with two ...
 enum { MODEL_SECOND = 1, MODEL_HOLES = 2, MODEL_TERRAIN = 4, NUM_MODEL_SHADERS = 8 };
