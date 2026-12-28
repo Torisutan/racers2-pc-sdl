@@ -257,6 +257,19 @@ void cCarLockData::Merge(const cCarLockData &other)
     bits0 |= other.bits0;
 }
 
+// sPlayerName::operator==(const sPlayerName &) const -- unused in LR2.MAP; the same up to the end of the text.
+int sPlayerName::operator==(const sPlayerName &other) const
+{
+    const int size = (int)(sizeof(name) / sizeof(name[0]));
+    for (int i = 0; i < size; i++) {
+        if (name[i] != other.name[i])
+            return 0;
+        if (name[i] == 0)
+            break;
+    }
+    return 1;
+}
+
 // sPlayerName::sPlayerName()  (OG FUN_0040aef0; PS2 0x324fb0) -- default name "--------" (8 dashes) + null,
 // four 0x2d002d dword stores + a null word. BYTE-IDENTICAL (tick 22i, 9v9, backend sp5). The OG makes a
 // redundant copy of `this` into a 2nd base reg (`mov edx,eax`) for the dword stores while keeping EAX for the

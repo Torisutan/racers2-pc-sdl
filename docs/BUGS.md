@@ -4,6 +4,42 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 
 ## Fixed
 
+- **Nobody gets the car of the Rocket Racer.** Winning against Sam Sanister unlocks the car of that boss for "Choose Car", and
+  `cStoryManager::InformRaceResult` (0x00411b10) has the same for the Rocket Racer and car 37. But it asks for Xalax inside the branch for all other worlds, so
+  that line never runs. The port gives the car, also when a saved game is loaded in which the Rocket Racer is beaten.
+
+- **Names that players typed are lost with every saved game that is loaded**, and with a change of the language. `SetUpStuffAfterLoadingGameData` (0x00429580)
+  sets the loaded names and then the language, and `cSecondaryManager::SetNewLanguage` (0x0042a6b0) always puts "1UP" and "2UP" in their place. The port
+  replaces only names that are still those of the old language.
+
+- **Memory is overwritten when more than 16 weapons are held or in flight.** `cWeaponsManager::WeaponIsActive` (0x00490170) does not look at the size of its
+  list, and the renderer of the weapon pickups lies behind it. The list now holds every weapon there is.
+
+- **Memory is overwritten when a world has more than 1500 objects.** `cObjectList::AddObjectToList` (0x004a3290) can make its list longer, but asks the
+  application whether it may, which says no, and then writes behind the list. `cLegoWorld::LoadLayerMask` (0x0049b190) does not ask at all. Both lists now grow.
+
+- **Oil slicks vanish at half their strength, and come back like that.** `cWeaponOilslick::UpdateObject` (0x00488bb0) divides by the whole life of the slick
+  instead of the time for fading, and nothing makes it solid again when it is used a second time. The boss of Dino Island drops them.
+
+- **The clock of the Arctic's bonus game does not beep** when the time runs out, as those of the others do: `cArcticBonusGame::StateActive` (0x00495850) lacks these lines.
+
+- **The passenger in the taxi is shown as still waiting** on the map of Sandy Bay's bonus game. `cSandyBonusGame::StateDrivingSolo` (0x004988d0) marks the entry
+  behind the last passenger instead of the one who got in.
+
+- **Lap times are missing after a league race** if the race before was on the same track with fewer laps: the clocks keep room for the laps of the first
+  one (`cCheckPointSupervisor::RegisterObject`).
+
+- **The arrow points nowhere in battles and while driving around.** Within 100 units of its target it leaves the edge of the picture and flies to it, even if that is far to the
+  side: `cHUD::UpdateCPArrow` (0x004310a0) takes the direction for one of length 1, which it only is in races.
+
+- **Shockwave stutters**: its sound begins anew in every step for a quarter of a second (`cWeaponShockwave::UpdateObject` 0x0048a2f0).
+
+- **The trail of the slizer fades in steps**, because both ends of each piece get the strength of the same end (`cWeaponSlizer::Render` 0x0048c340).
+
+- **The music's volume jumps back** if it is changed in the pause while a fanfare plays (`cLegoRacer`, `m_CDOrigVolBeforeMute`).
+
+- **The cheat for all cars does not reach "Choose Car"** when it is used in the adventure (`cStoryManager::ActivateCheat` 0x00411eb0), unlike that for the tracks.
+
 - **The game hangs when a music file cannot be opened.** `cStreamingMusic` sets its "worker is busy" state in the
   constructor and only clears it when the file has opened. The next change of track then waits for ever in
   `ReleasePlaybackBuffer` (0x004f1bc0). It now waits only if there is a buffer. Music and commentary files are also opened
@@ -142,3 +178,11 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
     Escape does nothing in the lobby although the help line shows it, and leaves the list of games while the search goes on. The list of players (0x00494cd0) shows
     the first records, not the players who are there, so one is missing after somebody has left. A battle shows the track of the last race. The name of a game is
     copied into 24 letters whatever its length (0x00422d60), but it comes from another computer.
+
+- **The tornado does not pull loose objects in large parts of a world.** The search for them (0x004fb610) stores the lower limit of z in that of x, so
+  the one of z stays 0. Repairing it changes races.
+
+- **The bosses of Mars and the Arctic never steer around obstacles.** The code for it (`MechAI.cpp` 0x0045a740, `BergAI.cpp` 0x00454070) only runs for cars, which they
+  are not. Repairing it changes these races, and how hard they are.
+
+- **A battle in which both cars break in the same step is won by player 2** (`BattleControl.cpp`). There is no text for a draw.

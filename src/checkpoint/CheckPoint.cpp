@@ -92,15 +92,23 @@ cCheckPointObjectInfo *cCheckPointSupervisor::RegisterObject(cGeneralMobile *obj
     rec->m_lap = 0;
     rec->m_numLaps = m_numLaps;
     rec->m_lapPosition = 0;
+    int nx = m_numLaps;
+    int cellY = nx / 2 + 1;
+    if (cellY >= 5)
+        cellY = 5;
+    if (nx >= 9)
+        nx = 9;
+    if (found && rec->m_timer != 0) {           // port: the next race on this track can have more laps
+        rec->m_timer->m_maxLaps = nx;
+        rec->m_timer->m_maxBest = cellY;
+    }
     if (!found) {
         rec->m_i3c = 0;
-        int nx = m_numLaps;
-        int cellY = nx / 2 + 1;
-        if (cellY >= 5)
-            cellY = 5;
-        if (nx >= 9)
-            nx = 9;
-        rec->m_timer = m_lapTimers->GetLapTimer(nx, cellY);
+        rec->m_timer = m_lapTimers->GetLapTimer(9, 5);      // port: room for the most, see above
+        if (rec->m_timer != 0) {
+            rec->m_timer->m_maxLaps = nx;
+            rec->m_timer->m_maxBest = cellY;
+        }
         m_numObjects = m_numObjects + 1;
         if (flag != 0)
             m_numRacers = m_numRacers + 1;

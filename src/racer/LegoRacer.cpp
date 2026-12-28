@@ -904,7 +904,8 @@ int cLegoRacer::UpdateObject(float dt)
         m_CDMutedForFanfare -= dt;
         if (m_CDMutedForFanfare <= 0.0f) {
             m_CDMutedForFanfare = 0.0f;
-            cSoundInterface::GetSoundSystem(1)->CdSetVol(m_CDOrigVolBeforeMute, m_CDOrigVolBeforeMute);
+            const float volume = gpGameData->m_soundSetting98;  // port: retail has m_CDOrigVolBeforeMute, but it can have been changed meanwhile
+            cSoundInterface::GetSoundSystem(1)->CdSetVol(volume, volume);
             m_CDOrigVolBeforeMute = 0.0f;
             m_CDMuteLastRacer = 0;
         }

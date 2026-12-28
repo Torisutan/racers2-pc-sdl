@@ -86,6 +86,13 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 
 | What | Function | Affects the race |
 |---|---|---|
+| Typed names are replaced with "1UP" and "2UP" when a game is loaded or the language changes | `cSecondaryManager::SetNewLanguage` 0x0042a6b0 | no |
+| Room for 16 active weapons and 1500 objects without a check | `WeaponIsActive` 0x00490170, `AddObjectToList` 0x004a3290 | only where retail overwrites memory |
+| Oil slicks, the slizer's trail, the arrow in battles, the taxi's passenger on the map | see BUGS.md | no |
+| No beeps in the Arctic's bonus game, stuttering shockwave, volume after a fanfare | see BUGS.md | no |
+| Lap times missing in a league after the same track with fewer laps | `RegisterObject` | no |
+| The cheat for all cars does not reach "Choose Car" in the adventure | `ActivateCheat` 0x00411eb0 | no |
+| The car of the Rocket Racer is not unlocked by beating them | `cStoryManager::InformRaceResult` 0x00411b10 | no |
 | Hangs when a music file cannot be opened | `cStreamingMusic::ReleasePlaybackBuffer` 0x004f1bc0 | no |
 | Random orientation of a skeleton whose forward and up directions are the same | `cWalkerSkeleton::MoveWalkerSkeleton` 0x004525b0 | yes, in that case; retail's result depends on leftovers on the stack |
 | Deleted memory is used when a race or the game ends | `cLegoCar::ShutDownObject` 0x004425a0, `cThrusterMobile::ShutDownObject` 0x004520d0, `cParticleManager::FreeParticle` 0x004bd590, `ShutDownEngine` 0x004f6360 | no |

@@ -1466,8 +1466,11 @@ int cGameManager::UpdateObject(float /*dt*/)
         if (CmdLine_HasArg("/foyer")) {
             m_gameMode = 3;
         } else {
-            if (CmdLine_HasArg("/track"))
+            if (CmdLine_HasArg("/track")) {
                 gpRaceData->m_track = CmdLine_GetArgInt("/track");
+                if (gpRaceData->m_world == 0 && gpRaceData->m_track == 5 && gpRaceData->m_gameMode != 3)
+                    gpRaceData->m_track = 4;        // port: Sandy Bay has no fifth, and all its layers at once are too much
+            }
             int mode;
             switch (gpRaceData->m_gameMode) {
             default:

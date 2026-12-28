@@ -101,7 +101,12 @@ struct cWeaponsManager : cObject {
     int            m_numWeapons;          // +0x058  every weapon created for this game
     cLegoWeapon   *m_weapons[0x50];       // +0x05c..+0x19b (80 = the fit up to +0x19c)
     int            m_numActive;           // +0x19c
-    sActiveWeapon  m_active[16];          // +0x1a0  (InitialiseObject blanks 16)
+#ifdef LR2_LAYOUT_CHECKS
+    enum { MOST_ACTIVE = 16 };
+#else
+    enum { MOST_ACTIVE = 0x50 };          // the port: every weapon can be active, retail writes past the end
+#endif
+    sActiveWeapon  m_active[MOST_ACTIVE]; // +0x1a0  (InitialiseObject blanks 16)
     cWeaponPickupBandRenderer m_bandRenderer;   // +0x220
     cBonusPickupRenderer      m_bonusRenderer;  // +0x2f8
     int            m_numPickups;          // +0x394

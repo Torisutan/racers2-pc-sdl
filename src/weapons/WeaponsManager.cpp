@@ -512,7 +512,7 @@ void cWeaponsManager::InitialiseObject()
     for (i = 0; i < m_numWeapons; i++) {
         m_weapons[i]->InitialiseObject();
     }
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < MOST_ACTIVE; i++) {
         m_active[i].racer = 0;
         m_active[i].weapon = 0;
     }

@@ -621,7 +621,7 @@ void cSandyBonusGame::StateDrivingSolo(float dt)
                 m_subStateTimer = 0;
                 m_subState = 0;
                 f78 = 1;
-                m_routeState[i] = 2;
+                m_routeState[f1f8] = 2;         // port: retail has i, one past the last passenger
             }
         }
     }

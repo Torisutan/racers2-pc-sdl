@@ -1687,7 +1687,9 @@ void cHUD::UpdateCPArrow(float dt)
             facing = normal.Dot(forward);
         } else {
             limit = 0.65f;
-            facing = forward.Dot(direction);
+            Vector unit = direction;            // port: retail compares with the length still in it
+            unit.Normalise();
+            facing = forward.Dot(unit);
         }
         mode = facing < limit ? 0 : 2;
     }

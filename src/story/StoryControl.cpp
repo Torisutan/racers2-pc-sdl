@@ -469,15 +469,16 @@ void cStoryManager::InformRaceResult(cLegoRacer* racer)
                 if (minWorld != -1)
                     m_current.m_targetJumpPoint = minWorld + 8;
             }
-            int car = -1;
-            if (RaceData()->m_world == 2)
-                car = 0xf;
-            else if (RaceData()->m_world == 4)
-                car = 0x25;
-            if (car >= 0) {
-                m_current.m_carLock.UnlockCar(car);
-                gpGameData->m_runtimeCarLock.Merge(m_current.m_carLock);
-            }
+        }
+        // Port: also for world 4. Retail has this inside the "else", so nobody ever got the car of the Rocket Racer.
+        int car = -1;
+        if (RaceData()->m_world == 2)
+            car = 0xf;
+        else if (RaceData()->m_world == 4)
+            car = 0x25;
+        if (car >= 0) {
+            m_current.m_carLock.UnlockCar(car);
+            gpGameData->m_runtimeCarLock.Merge(m_current.m_carLock);
         }
     } else {
         cGoldenBrickAwards* ga = &m_current.m_goldenBricks;
@@ -559,6 +560,10 @@ int cStoryManager::SetLoadedStoryData(sStoryData* src)
     if (src->m_magic != 0xb00bface)
         return 0;
     m_loaded = *src;
+    if (m_loaded.m_bossDefeated != 0) {         // port: the car for it, which retail forgot
+        m_loaded.m_carLock.UnlockCar(0x25);
+        gpGameData->m_runtimeCarLock.UnlockCar(0x25);
+    }
     return 1;
 }
 
@@ -943,8 +948,10 @@ int cStoryManager::ActivateCheat(int cheat)
         m_current.m_trackLock.UnlockAllBonuses();
         gpGameData->m_runtimeTrackLock.Merge(m_current.m_trackLock);
     }
-    if (cars)
+    if (cars) {
         m_current.m_carLock.UnlockAll();
+        gpGameData->m_runtimeCarLock.Merge(m_current.m_carLock);        // port: as the tracks, else "Choose Car" does not know
+    }
     if (worlds)
         m_current.m_goldenBricks.AwardAllRace();
     if (hidden) {
