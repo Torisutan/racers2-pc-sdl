@@ -25,6 +25,10 @@ struct sMaterial {
     uint   secondFrom;          // see sModelDraw
     uint   secondIsCube;
     uint   picture, pictureSampler, second, secondSampler;      // in the table of textures
+    uint   darkens;             // how what is behind it gets darker: 0 as linear light does, 1 the more like the original the darker its own
+                                // colour is, 2 just like the original
+    uint   numLayers;           // only for the terrain
+    uint   layers[4];           // their textures. All of them repeat
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world

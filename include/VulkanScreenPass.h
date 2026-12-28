@@ -1,0 +1,21 @@
+#ifndef LR2_VULKANSCREENPASS_H
+#define LR2_VULKANSCREENPASS_H
+
+// A pass that works out every pixel of an image from others, which it finds in the table of textures. Port only, for a device with VULKAN_MODERN.
+#include "VulkanDevice.h"
+
+struct cVulkanScreenPass {
+    explicit cVulkanScreenPass(cVulkanDevice &device) : m_device(device), m_layout(VK_NULL_HANDLE), m_pipeline(VK_NULL_HANDLE), m_size(0) {}
+    // `code`: of the fragment shader, `textures`: the layout of the table, `size`: of the values it gets, `format`: of the image. 0 = failed
+    int  Start(const uint32_t *code, size_t codeSize, VkDescriptorSetLayout textures, uint32_t size, VkFormat format);
+    void Stop();
+    void Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const void *values) const;
+
+private:
+    cVulkanDevice   &m_device;
+    VkPipelineLayout m_layout;
+    VkPipeline       m_pipeline;
+    uint32_t         m_size;
+};
+
+#endif // LR2_VULKANSCREENPASS_H

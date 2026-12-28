@@ -17,11 +17,16 @@ struct cVulkanTextures {
     void Stop();                        // nothing may be in use by the graphics card any more
 
     // `picture`: the one that is being drawn. What it or one before uses is only deleted when it is done.
-    void Make(int number, int width, int height, int levels, int sides, uint64_t picture);          // without memory it stays white
+    // Without memory it stays white. `blueFirst`: its bytes are blue, green, red, alpha, else red, green, blue, alpha.
+    void Make(int number, int width, int height, int levels, int sides, uint64_t picture, int blueFirst = 0);
     void Delete(int number, uint64_t picture);
     void DeleteOld(uint64_t done);      // so many pictures are done
 
     VkImage GetImage(int number) const { return m_textures[(size_t)number].image; }                 // VK_NULL_HANDLE = there is none
+    // An image that a pass has drawn, for the shaders of later ones. -1 = there is no place left. Nothing may use it any more when it is removed.
+    int  AddView(VkImageView view);
+    void RemoveView(int place) { if (place >= 0) m_free.push_back(place); }
+
     int     GetPlace(int number, int cube) const;       // white if there is none, or it is of the other kind. number -1 = white
 
     VkDescriptorSetLayout m_layout;
@@ -39,7 +44,8 @@ private:
     struct sOld { uint64_t picture; sTexture texture; };
 
     int  MakeSet();
-    int  MakeOne(int width, int height, int levels, int sides, sTexture &made);
+    void PutView(int place, VkImageView view, int cube, VkImageLayout layout);
+    int  MakeOne(int width, int height, int levels, int sides, int blueFirst, sTexture &made);
     void DeleteOne(sTexture &texture);
 
     cVulkanDevice        &m_device;

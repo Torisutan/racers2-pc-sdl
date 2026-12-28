@@ -29,7 +29,15 @@ static const struct {
       VK_IMAGE_USAGE_TRANSFER_DST_BIT },
 };
 
-static bool IsDepth(VkFormat format) { return format == VK_FORMAT_D32_SFLOAT || format == VK_FORMAT_D16_UNORM; }
+static VkImageAspectFlags GetAspects(VkFormat format)
+{
+    if (format != VK_FORMAT_D32_SFLOAT_S8_UINT && format != VK_FORMAT_D32_SFLOAT && format != VK_FORMAT_D16_UNORM)
+        return VK_IMAGE_ASPECT_COLOR_BIT;
+    VkImageAspectFlags aspects = VK_IMAGE_ASPECT_DEPTH_BIT;
+    if (format == VK_FORMAT_D32_SFLOAT_S8_UINT)
+        aspects |= VK_IMAGE_ASPECT_STENCIL_BIT;
+    return aspects;
+}
 
 // ---- memory
 
@@ -173,7 +181,7 @@ int cVulkanGraph::MakeImages()
         look.image = image.image;
         look.viewType = VK_IMAGE_VIEW_TYPE_2D;
         look.format = image.format;
-        look.subresourceRange = { (VkImageAspectFlags)(IsDepth(image.format) ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT), 0, 1, 0, 1 };
+        look.subresourceRange = { GetAspects(image.format), 0, 1, 0, 1 };
         if (vk.BindImageMemory(device, image.image, m_memory, places[i].offset) != VK_SUCCESS)
             return 0;
         if (seen[i] && vk.CreateImageView(device, &look, 0, &image.view) != VK_SUCCESS) {
@@ -215,7 +223,7 @@ void cVulkanGraph::FindWaits(const std::vector<sGraphPlace> &places)
         barrier.newLayout = s_uses[as].layout;
         barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.image = m_images[image].image;
-        barrier.subresourceRange = { (VkImageAspectFlags)(IsDepth(m_images[image].format) ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT), 0, 1, 0, 1 };
+        barrier.subresourceRange = { GetAspects(m_images[image].format), 0, 1, 0, 1 };
         if (first && !m_images[image].lasting) {
             // Whoever had this memory before must be done with it. The change of the layout writes there too, so it comes after waits.memory.
             barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;

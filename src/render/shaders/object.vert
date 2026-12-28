@@ -1,6 +1,7 @@
 #version 460
 // Objects of the modern renderer. They fetch their vertices themselves, as every model has them laid out in another way.
 // The light is still that of Direct3D, worked out for each vertex as in model.vert, but in the world.
+// TERRAIN: 1 for the terrain, whose vertices have the weights of its textures in place of a colour.
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
 layout(location = 0) out vec4 shade;            // not linear yet
@@ -8,6 +9,9 @@ layout(location = 1) out vec3 gloss;
 layout(location = 2) out vec2 place;
 layout(location = 3) out vec3 secondPlace;
 layout(location = 4) flat out uint material;
+#if TERRAIN
+layout(location = 5) out vec4 weights;
+#endif
 invariant gl_Position;
 
 vec3 ReadVector(Points points, uint at)
@@ -27,6 +31,11 @@ void main()
     vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(points.all[first + object.colour]).bgra;
     place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(points.all[first + object.place], points.all[first + object.place + 1]));
     material = object.material;
+
+#if TERRAIN
+    weights = colour.bgra;
+    colour = vec4(1.0);
+#endif
 
     vec3 seen = object.world * vec4(position, 1.0);
     gl_Position = camera.toPicture * vec4(seen, 1.0);
@@ -79,6 +88,10 @@ void main()
                 gloss += surface.specular.rgb * source.specular.rgb * (pow(mirrored, surface.specular.w) * strength);
         }
     }
+#if TERRAIN
+    shade = vec4(light, 1.0);           // the weights make it darker before it is too bright
+#else
     shade = clamp(vec4(light, own.a), 0.0, 1.0);
+#endif
     gloss = clamp(gloss, 0.0, 1.0);
 }

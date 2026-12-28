@@ -1,9 +1,12 @@
 #version 460
 // Objects of the modern renderer, with the old materials in linear light. The textures are linear when they are read.
+// TERRAIN: 1 for the terrain, whose textures are added up by weight.
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
 #include "scene.glsl"
+#include "colour.glsl"
 layout(constant_id = 0) const bool holes = false;       // what is more transparent than leastAlpha is left out
+layout(constant_id = 1) const bool onScreen = false;    // over the finished picture: with the colours of the original, not linear
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 1) uniform textureCube cubes[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
@@ -12,17 +15,32 @@ layout(location = 1) in vec3 gloss;
 layout(location = 2) in vec2 place;
 layout(location = 3) in vec3 secondPlace;
 layout(location = 4) flat in uint material;
+#if TERRAIN
+layout(location = 5) in vec4 weights;
+#endif
 layout(location = 0) out vec4 colour;
 
-vec3 ToLinear(vec3 seen)
+#if TERRAIN
+void main()
 {
-    return mix(pow((seen + 0.055) / 1.055, vec3(2.4)), seen / 12.92, lessThanEqual(seen, vec3(0.04045)));
+    sMaterial surface = Materials(materials).all[material];
+    vec2 right = dFdx(place), down = dFdy(place);
+    vec3 plain = vec3(0.0), all = vec3(0.0);
+    for (uint i = 0; i < surface.numLayers; i++) {
+        vec3 part = clamp(shade.rgb * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
+        plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
+        all += part;
+    }
+    colour = vec4(plain / max(all, 0.001) * ToLinear(all), 1.0);
 }
+#else
+vec3 FromTexture(vec3 light) { return onScreen ? ToSeen(light) : light; }
+vec3 FromVertex(vec3 seen) { return onScreen ? seen : ToLinear(seen); }
 
 void main()
 {
     sMaterial surface = Materials(materials).all[material];
-    vec4 light = vec4(ToLinear(shade.rgb), shade.a);
+    vec4 light = vec4(FromVertex(shade.rgb), shade.a);
     vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place);
     // Both outside of any condition, as they need to know how the places change from pixel to pixel.
     vec4 flatSecond = texture(sampler2D(pictures[nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second)], samplers[nonuniformEXT(surface.secondSampler)]),
@@ -30,6 +48,8 @@ void main()
     vec4 cubeSecond = texture(samplerCube(cubes[nonuniformEXT(surface.secondIsCube != 0 ? surface.second : 1)], samplers[nonuniformEXT(surface.secondSampler)]),
                               secondPlace);
     vec4 around = surface.secondIsCube != 0 ? cubeSecond : flatSecond;
+    plain.rgb = FromTexture(plain.rgb);
+    around.rgb = FromTexture(around.rgb);
     switch (surface.combine) {
     case 0:
         colour = plain * light;
@@ -52,5 +72,16 @@ void main()
     }
     if (holes && colour.a < surface.leastAlpha)
         discard;
-    colour.rgb += ToLinear(gloss);
+    // The shine of the original lies on the colour one sees, not on its light. That would be much weaker.
+    if (onScreen)
+        colour.rgb += gloss;
+    else if (any(greaterThan(gloss, vec3(0.0))))
+        colour.rgb = ToLinear(ToSeen(colour.rgb) + gloss);
+    if (!onScreen && surface.darkens != 0) {
+        // Black with an alpha of 0.5 leaves half of the numbers of the picture behind it, but only a fifth of its light.
+        float dark = 1.0 - ToLinear(vec3(1.0 - clamp(colour.a, 0.0, 1.0))).r;
+        float own = surface.darkens == 2 ? 0.0 : ToSeen(vec3(max(colour.r, max(colour.g, colour.b)))).r;
+        colour.a = mix(dark, colour.a, own);
+    }
 }
+#endif

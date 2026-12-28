@@ -138,6 +138,8 @@ protected:
     const cCardTexture *GetShownTexture(int texture, int sides) const;
     void UseSeenTexture(unsigned int unit, const sSceneTexture &texture);
     void SetCulling(int enable);
+    sMatrix4 FromPixels() const;
+    void     PutWholePicture(int texture);      // over all of it, for movies
     sMatrix4 ShiftPixels(const sMatrix4 &toClipSpace) const;        // for ToCard: "/halfpixel"
     static const unsigned int s_layerUnits[4];      // of the textures of the terrain; 2 is for cubes
 
@@ -181,7 +183,6 @@ private:
     void DrawParticles();
     void CopyStencilOps();
     void SetBlend(eBlendFactor source, eBlendFactor there);
-    sMatrix4 FromPixels() const;
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void DrawModelLines(cRenderGroup &group);
 

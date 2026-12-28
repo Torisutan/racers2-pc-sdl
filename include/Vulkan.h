@@ -112,6 +112,10 @@
     F(CmdResetQueryPool) \
     F(CmdSetCullMode) \
     F(CmdSetDepthCompareOp) \
+    F(CmdSetDepthTestEnable) \
+    F(CmdSetDepthWriteEnable) \
+    F(CmdSetStencilOp) \
+    F(CmdSetStencilTestEnable) \
     F(CmdWriteTimestamp2) \
     F(CreateQueryPool) \
     F(DestroyQueryPool) \
