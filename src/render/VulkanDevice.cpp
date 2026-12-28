@@ -232,6 +232,11 @@ static int RateCard(VkPhysicalDeviceType type)
     }
 }
 
+static void SetLacking(const char *missing, const char *card)
+{
+    SetStartError("The modern renderer needs %s, which the graphics card \"%s\" does not have.", missing, card);
+}
+
 // "/graphicscard 1" takes the first of the computer's list, whether it is the fastest or not.
 int cVulkanDevice::ChooseCard()
 {
@@ -268,13 +273,16 @@ int cVulkanDevice::ChooseCard()
     }
     if (best == 0) {
         if (missing)
-            SetStartError("The modern renderer needs %s, which the graphics card \"%s\" does not have.", missing, missingFrom);
+            SetLacking(missing, missingFrom);
         if (wanted)
             SetStartError("The computer has no graphics card %d with Vulkan 1.1.", wanted);
         SetStartError("The computer has no graphics card with Vulkan 1.1.");        // the first reason stays
         return 0;
     }
-    if (best == 1 && !wanted && !CmdLine_HasArg("/renderer")) {     // OpenGL may well have a real one
+    // OpenGL may well have a real one. The modern renderer would be far too slow with a processor, also for somebody who asks for it.
+    if (best == 1 && !wanted && (m_level == VULKAN_MODERN || !CmdLine_HasArg("/renderer"))) {
+        if (missing)
+            SetLacking(missing, missingFrom);
         SetStartError("Only the processor draws with Vulkan here.");
         return 0;
     }
