@@ -1044,7 +1044,7 @@ void cShaderRenderer::DrawSceneTerrain(const sSceneTerrain &terrain)
     ShineFromScene(terrain.lights);
     MakeMatrices();
     if (m_showBehind) {
-        std::vector<sTerrainStrip> strips = m_wholeStrips;
+        cSystemVector<sTerrainStrip> strips = m_wholeStrips;
         for (sTerrainStrip &strip : strips)
             for (int layer = 0; layer < strip.numLayers; layer++) {
                 const cCardTexture *const shown = GetShownTexture(strip.textures[layer], 1);
@@ -1151,7 +1151,9 @@ void cShaderRenderer::CompleteScene()
             m_seen.push_back(model.object);
     std::sort(m_seen.begin(), m_seen.end());
     // Each once, for the first camera that did not see it.
-    std::stable_sort(m_unseen.begin(), m_unseen.end(), [](const sUnseen &a, const sUnseen &b) { return a.object->m_number < b.object->m_number; });
+    std::sort(m_unseen.begin(), m_unseen.end(), [](const sUnseen &a, const sUnseen &b) {
+        return a.object->m_number != b.object->m_number ? a.object->m_number < b.object->m_number : a.camera < b.camera;
+    });
 
     const sDrawState state = m_state;
     const float leastAlpha = m_leastAlpha;

@@ -191,7 +191,7 @@ void cScene::Connect(const cScene &before, unsigned &lastNumber)
     }
 
     MakeKeys();
-    const std::vector<sKey> &then = before.m_keys;
+    const cSystemVector<sKey> &then = before.m_keys;
     size_t old = 0;
     for (size_t first = 0, end; first < m_keys.size(); first = end) {
         const sKey &key = m_keys[first];
@@ -259,8 +259,8 @@ void cScene::WriteSummary(FILE *file) const
     static const char *const lights[] = { "point", "spot", "directional" };
     for (int layer = 0; layer < NUM_SCENE_LAYERS; layer++) {
         unsigned items = 0, indices = 0;
-        std::vector<unsigned> objects;
-        std::vector<int> textures;
+        cSystemVector<unsigned> objects;
+        cSystemVector<int> textures;
         for (const sSceneItem &item : m_items) {
             if (item.layer != layer)
                 continue;

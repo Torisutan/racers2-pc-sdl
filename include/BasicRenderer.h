@@ -14,7 +14,7 @@
 #include "Texture.h"
 #include "TextureBlends.h"
 #include "VertexBuffer.h"
-#include <vector>
+#include "SystemVector.h"
 
 // m_watched of a buffer: a renderer that has not drawn it yet wants to know when it is about to be opened or deleted, or only the latter
 // (cBasicRenderer::BeforeOpen). For whatever it is opened: water and animated materials write although they open it for reading.
@@ -257,7 +257,7 @@ protected:
     // texture * weight * light.
     void DrawTerrain(cTerrain2 &terrain);
     // All of the terrain in full detail, whatever is in sight. `textures` of the strips as in cTerrain2::m_textures.
-    void MakeWholeTerrain(cTerrain2 &terrain, std::vector<sTerrainStrip> &strips, std::vector<unsigned int> &indices);
+    void MakeWholeTerrain(cTerrain2 &terrain, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices);
     virtual void DrawTerrainPicture(const sTerrainPicture & /*picture*/) {}
 
     // Where a particle is on the screen, in pixels: top left, top right, bottom left, bottom right, before it is turned. depth: 0 to 1.

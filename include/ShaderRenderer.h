@@ -203,11 +203,11 @@ private:
     int         m_wholeScene, m_showBehind, m_addingUnseen;
     int         m_scenesWritten;                // to the file of "/scene"
     struct sUnseen { cRenderObject *object; int camera; };
-    std::vector<sUnseen>  m_unseen;             // of this picture; an object can be here for one camera and be seen by another
-    std::vector<unsigned> m_seen;               // cRenderObject::m_number, sorted
+    cSystemVector<sUnseen>  m_unseen;             // of this picture; an object can be here for one camera and be seen by another
+    cSystemVector<unsigned> m_seen;               // cRenderObject::m_number, sorted
     // The whole terrain in full detail, made once.
-    std::vector<sTerrainStrip> m_wholeStrips;
-    std::vector<unsigned int>  m_wholeIndices;
+    cSystemVector<sTerrainStrip> m_wholeStrips;
+    cSystemVector<unsigned int>  m_wholeIndices;
     unsigned                   m_wholeRevision; // of the terrain, 0 = none
     sSceneTexture m_units[3];                   // for what is written down next
     int         m_writtenLights;                // the number of m_chosen in m_scene, or of the last ones drawn from it. -1 = not there

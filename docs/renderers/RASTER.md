@@ -85,6 +85,8 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 - The game asks for the sky's surroundings (`CopyDefaultSkyBox`) before it draws; reflections of old materials come from there.
 - Split screen has two cameras: everything that remembers the picture before exists once for each camera.
 - XeGTAO (MIT) is archived since 2024; good to read, nobody repairs it.
+- On Windows `new` takes from the one block of 50 MB the original has for the whole game; a whole scene filled it and 32-bit Windows crashed. What a renderer collects is a
+  `cSystemVector` (`include/SystemVector.h`).
 
 ## Sources
 
