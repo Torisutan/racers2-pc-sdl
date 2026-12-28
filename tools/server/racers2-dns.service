@@ -1,0 +1,14 @@
+[Unit]
+Description=LEGO Racers 2: the address of the server for its name
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/racers2-dns.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/racers2-dns.sh
+StateDirectory=racers2-dns
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

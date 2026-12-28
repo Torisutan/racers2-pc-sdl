@@ -25,6 +25,8 @@ through two firewalls with IPv6 and through two routers with NAT and IPv4 the gu
 and the other one lets in only what comes from the port it knows, they do not find each other, as expected. Then the relay takes over, and the guest is in the race
 after less than 6 seconds, also in a race of eight with seven relayed guests.
 
+How to run the server: [SERVER.md](SERVER.md).
+
 ## The ways compared
 
 | Way | Who gets in | Running costs | Work |

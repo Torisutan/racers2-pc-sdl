@@ -1,0 +1,37 @@
+# The server that introduces players over the internet (docs/SERVER.md). It has no user of its own that lasts, sees no files of the computer and may write none.
+[Unit]
+Description=LEGO Racers 2: introduces players over the internet
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+# port, and kilobytes per second that may be relayed for all players together
+ExecStart=/usr/local/bin/racers2-server 2310 1000
+Restart=always
+RestartSec=10
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=128M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target
