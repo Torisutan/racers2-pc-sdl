@@ -5,6 +5,7 @@
 // shadows, reflections or rays have to know all of it before they begin. Port only.
 #include "BasicRenderer.h"
 #include "DrawValues.h"
+#include <stdio.h>
 #include <vector>
 
 struct cCamera;
@@ -40,6 +41,12 @@ struct sSceneLights {
     enum { MAX = 8 };
     int            count;
     sLightSettings lights[MAX];
+};
+
+// One of all the lights that are on.
+struct sSceneLight {
+    int            number;              // stays the same as long as it is there
+    sLightSettings settings;            // in the world; the colours as the original adds them up, not linear
 };
 
 struct sSceneItem {
@@ -126,6 +133,9 @@ struct cScene {
     void   Watch() const;                       // sets m_watched of all buffers again
     // Finds everything again that was in the picture before.
     void   Connect(const cScene &before, unsigned &lastNumber);
+    // Takes over the lights and finds the sun: the brightest that shines everywhere.
+    void AddLight(int number, const sLightSettings &settings);
+    void WriteSummary(FILE *file) const;        // the same for the same scene, for tests
     void AddTerrain(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips, sSceneTerrain &terrain);
 
     std::vector<sSceneItem>     m_items;        // in the order they are drawn
@@ -135,7 +145,10 @@ struct cScene {
     std::vector<sSceneClear>    m_clears;
     std::vector<sSceneCamera>   m_cameras;
     std::vector<sMatrix4>       m_worlds;
-    std::vector<sSceneLights>   m_lights;
+    std::vector<sSceneLights>   m_lights;       // the few that are chosen for each thing, as in the original
+    std::vector<sSceneLight>    m_allLights;    // only in a whole scene, like the next two
+    int                         m_sun;          // in m_allLights, -1 = there is none
+    sColour                     m_ambient;      // everywhere, from all sides
     std::vector<sTerrainStrip>  m_strips;
     std::vector<unsigned int>   m_terrainIndices;
     std::vector<sFlatVertex>    m_flatVertices;

@@ -30,7 +30,7 @@ const unsigned int cShaderRenderer::s_layerUnits[4] = { 0, 1, 3, 4 };
 cShaderRenderer::cShaderRenderer()
     : m_state(), m_leastAlpha(0.0f), m_model(), m_shaderLights(), m_numShining(0), m_lightsNumber(0), m_pixelShift(0.0f), m_background(0, 0, 0, 255),
       m_particles(), m_numParticleVertices(0), m_stencilOps(), m_overdrawMap(0), m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0),
-      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_chosen(), m_viaScene(0), m_showBefore(0), m_lastNumber(0), m_wholeScene(0), m_showBehind(0), m_addingUnseen(0), m_wholeRevision(0), m_units(), m_writtenLights(-1), m_scenePictures(0), m_layerItems(),
+      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_chosen(), m_viaScene(0), m_showBefore(0), m_lastNumber(0), m_wholeScene(0), m_showBehind(0), m_addingUnseen(0), m_scenesWritten(0), m_wholeRevision(0), m_units(), m_writtenLights(-1), m_scenePictures(0), m_layerItems(),
       m_earlyScenes(0), m_sceneModels(0), m_foundModels(0), m_bentModels(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f)
 {
     for (int i = 0; i < MAX_TEXTURES; i++) {
@@ -115,7 +115,7 @@ void cShaderRenderer::ResetStates()
     m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
     m_showBefore = CmdLine_HasArg("/scenebefore");
     m_showBehind = CmdLine_HasArg("/scenebehind");
-    m_wholeScene = m_showBehind || CmdLine_HasArg("/scenewhole");
+    m_wholeScene = m_showBehind || CmdLine_HasArg("/scenewhole") || CmdLine_HasArg("/scene");
     m_viaScene = CanDrawScene() && (m_showBefore || m_wholeScene || CmdLine_HasArg("/viascene"));
     if (m_viaScene)
         s_watching = this;
@@ -1139,6 +1139,10 @@ void cShaderRenderer::CompleteScene()
         MakeWholeTerrain(**ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0)), m_wholeStrips, m_wholeIndices);
         m_wholeRevision = cTerrain2::s_revision;
     }
+    for (int i = 0; i < MAX_LIGHTS; i++)
+        if (m_lights[i].inUse && m_lights[i].on)
+            m_scene.AddLight(i, m_lights[i].settings);
+    m_scene.m_ambient = m_ambientLight;
     if (m_unseen.empty())
         return;
     m_seen.clear();
@@ -1183,6 +1187,19 @@ void cShaderRenderer::CompleteScene()
     m_view = view;
     m_projection = projection;
     m_matricesValid = m_lightsValid = 0;
+}
+
+void cShaderRenderer::WriteScene(const char *picture)
+{
+    char name[256];
+    if (!CmdLine_GetArgValue("/scene", name, (int)sizeof(name)))
+        return;
+    FILE *const file = fopen(name, m_scenesWritten++ ? "ab" : "wb");
+    if (file == 0)
+        return;
+    fprintf(file, "%s\n  terrain: %u indices, %u strips\n", picture, (unsigned)m_wholeIndices.size(), (unsigned)m_wholeStrips.size());
+    m_sceneBefore.WriteSummary(file);
+    fclose(file);
 }
 
 void cShaderRenderer::FinishScene()

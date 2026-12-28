@@ -32,10 +32,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## Steps
 
-**A. One scene, for both renderers**
-- [ ] A4 All lights of the level in world space, with kind and range; the sun as the strongest directional one
-- [ ] A5 `/scene FILE` writes a summary (objects, triangles, lights, textures) for tests; same scene, same file
-
 **B. The base**
 - [ ] B1 Device with 1.3 and a list of what the card can do; `/renderer modern` shows the cleared picture; falls back to `vulkan` with a message
 - [ ] B2 A small graph of passes that sets barriers and shares memory; time of each pass from the card in `/times`
@@ -108,3 +104,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - A1 `cScene` (`include/Scene.h`): `cShaderRenderer` writes a picture down, `FinishScene` draws it. `/viascene` does so with Vulkan, the same to the byte (PR 127)
 - A2 `cScene::Connect` finds each model again in the picture before: `number`, `worldBefore`, `pointsBefore`, and `before` of its camera. `/scenebefore` draws everything where it was, to test that. What just came into sight has no place before, unless the scene is a whole one
 - A3 `/scenewhole`: layer `SCENE_UNSEEN` has every object no camera sees (hidden, behind, too far), each once; `m_wholeStrips`, `m_wholeIndices` the terrain, made once a level. About 0.3 ms for 800 models. `/scenebehind` shows it. Known: drawing something must not call `PreRenderFunc` or `cMaterial::Animate` a second time, both change what comes later; so an unseen driver stands as last seen
+- A4, A5 `cScene::m_allLights`, `m_sun` (the brightest directional one), `m_ambient`; `/scene FILE` writes a summary for each of `/pictures`, the same with every compiler. Known: each world has 2 or 3 directional lights and up to 5 others; diffuse goes up to 300 and can be negative (Arctic: a light that darkens), headlights that are off are black. The sun of the lights and the one in the sky are set apart, compare them in C3

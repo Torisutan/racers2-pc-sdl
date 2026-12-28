@@ -125,7 +125,8 @@ protected:
 
     // Draws what has been written down so far, if anything. To be called before the picture is shown, read or gets another size.
     void FinishScene();
-    void CompleteScene();                       // at the end of a picture: adds what no camera has seen
+    void CompleteScene();                       // at the end of a picture: adds what no camera has seen, and all lights
+    void WriteScene(const char *picture);       // "/scene FILE": what was in it. Right after FinishScene
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
     void DeleteAllTextures();
@@ -198,6 +199,7 @@ private:
     unsigned    m_lastNumber;                   // of a model in the scenes
     // "/scenewhole": what no camera sees is in the scene too. "/scenebehind" shows it: the world as it is behind the camera.
     int         m_wholeScene, m_showBehind, m_addingUnseen;
+    int         m_scenesWritten;                // to the file of "/scene"
     struct sUnseen { cRenderObject *object; int camera; };
     std::vector<sUnseen>  m_unseen;             // of this picture; an object can be here for one camera and be seen by another
     std::vector<unsigned> m_seen;               // cRenderObject::m_number, sorted
