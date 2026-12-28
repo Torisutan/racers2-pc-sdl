@@ -33,7 +33,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **B. The base**
-- [ ] B4 Opaque, holes, transparent, particles, overlays in linear light, still with the old materials. Side by side with `vulkan`, everything is there
 - [ ] B5 Exposure, tone mapping (compare AgX and Khronos PBR Neutral: the LEGO colours have to stay LEGO colours), dithering
 
 **C. Light and material**
@@ -68,11 +67,11 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## How good it is
 
-`tools/picturediff` (step B4): error against the path traced reference with the same camera, and flicker: the difference between pictures of a standing camera.
+`tools/picturediff` (step PATHTRACING B): error against the path traced reference with the same camera, and flicker: the difference between pictures of a standing camera.
 
 | World | ms, RX 9060 XT, 1920 x 1080 | ms, Intel UHD, low, 1280 x 720 | Error against reference |
 |---|---|---|---|
-| (from step B4 on) | | | |
+| Sandy Bay, materials of 2001 (B4) | 0.6 (World 0.53, Finish 0.04, Overlays 0.01) | | |
 
 ## Known
 
@@ -107,4 +106,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B1 `src/render/ModernRenderer.cpp` (`cModernRenderer`) on `cVulkanDevice::Start(VULKAN_MODERN)`: `s_needs` in `VulkanDevice.cpp` is what a card must have, `m_abilities` what it may have (rays, mesh shaders, 16 bit floats, times; `/checkvulkan` prints it, to use one it still has to be switched on in `StartDevice`). `m_scene` is always a whole one there. Else `vulkan` stands in, but not with `/checkvulkan`: a check must not go well because something else ran. No movies yet
 - B2 `cVulkanGraph` (`include/VulkanGraph.h`): passes and images are named once for each size of the picture (`cModernRenderer::MakePicture`), waits and shared memory come from that. `/times` has a table "On the graphics card" with each pass. `/testgraph` sends a colour through five more images (17.5 MB in 6.2 MB). A new pass: test it with `VK_LAYER_VALIDATE_SYNC=1`, that is what finds a missing wait
 - B3a `cVulkanTextures` (`include/VulkanTextures.h`): all textures in one set, `GetPlace` says where; shaders see linear light. The game deletes and loads textures while a picture is drawn, so a place is only used again when that picture is done. Test: `/texturesums` the same as with `vulkan`
-- B3b `cVulkanObjects` (`include/VulkanObjects.h`): `DrawWholeScene` turns a scene into tables for cameras, objects, materials (`shaders/scene.glsl` has the same layout) and few indirect commands, sorted by what needs another one (`sDraw::way`). Vertices are fetched by the shader through their address, strips and fans are lists. Only opaque models so far, each with the old light in the world's space; `/checkvulkan` with `/pictures` prints how many. Shaders of this renderer: list `MODERN` in `tools/shaders.py`. The picture is linear and looks dark until B4 turns it into sRGB
+- B3b `cVulkanObjects` (`include/VulkanObjects.h`): `DrawWholeScene` turns a scene into tables for cameras, objects, materials (`shaders/scene.glsl` has the same layout) and few indirect commands, sorted by what needs another one (`sDraw::way`). Vertices are fetched by the shader through their address, strips and fans are lists. `/checkvulkan` with `/pictures` prints how many. Shaders of this renderer: list `MODERN` in `tools/shaders.py`.
+- B4 Everything is drawn: passes "World" (linear light, 16 bit floats), "Finish" (`finish.frag`, a `cVulkanScreenPass`), "Overlays" (over the finished picture with the colours of the original, `onScreen`). Only opaque things that follow each other are sorted, the rest keeps the order of the game; shadows are still counted volumes until C3. Known: alpha mixes brighter in linear light, so dark things need more of it (`darkens`); the shine of old materials belongs on the visible colour; glowing things add up more softly than in 2001, bloom (D5) has to make up for it. The brightness is within 5 percent of `vulkan` in worlds, menus, movies, bonus game and battle, and up to 8 percent darker where much glows, as in the arena of Xalax

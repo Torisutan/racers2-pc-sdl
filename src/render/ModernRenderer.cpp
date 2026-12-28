@@ -1,8 +1,9 @@
 // ModernRenderer.cpp -- the renderer with modern light and materials ("/renderer modern"), docs/renderers/RASTER.md. Port only.
-// It draws each picture from its scene, when that is complete. So far it only shows opaque models.
+// It draws each picture from its scene, when that is complete. So far with the materials and the light of 2001.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
 #include "DebugHandling.h"
+#include "MovieFile.h"
 #include "PlatformTime.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
@@ -13,14 +14,18 @@
 #include "VulkanMemory.h"
 #include "VulkanObjects.h"
 #include "VulkanScreen.h"
+#include "VulkanScreenPass.h"
 #include "VulkanTextures.h"
+#include "shaders/PassShaders.h"
+#include <algorithm>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
 struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
         : m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_graph(m_device), m_finish(m_device), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_lightPlace(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -48,8 +53,16 @@ protected:
 
     sMatrix4 ToCard(const sMatrix4 &toClipSpace) const override;
 
-    // Not there yet: see RASTER.md, B4. DrawWholeScene takes the place of the others.
-    void SendTerrainPoints(const sTerrainPoint *, int) override {}
+    void SendTerrainPoints(const sTerrainPoint *points, int count) override
+    {
+        if (Commands() != VK_NULL_HANDLE)
+            m_objects.SetTerrain(points, count);
+    }
+    int  BeginMovie(int width, int height) override;
+    void ShowMoviePicture(const sMoviePicture &picture) override;
+    void EndMovie() override;
+
+    // DrawWholeScene takes their place.
     void DrawTerrainStrips(const unsigned int *, int, const sTerrainStrip *, int) override {}
     void DrawVolume(const void *, int, const sMatrix4 &) override {}
     void UseTexture(unsigned int, const cCardTexture *, int, int) override {}
@@ -62,6 +75,7 @@ private:
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
     void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then
     void DrawWorld(VkCommandBuffer commands);
+    void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
     void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
     VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
@@ -74,19 +88,25 @@ private:
     cVulkanTextures m_textureTable;
     cVulkanObjects m_objects;
     cVulkanGraph   m_graph;
+    cVulkanScreenPass m_finish;         // from light to m_shown
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
     int            m_light, m_depth;    // its images: the light that reaches the camera, and how far away it comes from
     int            m_shown;             // the finished picture
+    int            m_lightPlace;        // of the light in the table of textures
+    cCardTexture   m_movie;             // its picture
+    std::vector<unsigned char> m_moviePixels;       // empty = there is no movie
     int            m_width, m_height;
     float          m_clearColour[4];
-    cSystemVector<sMatrix4> m_toPicture;        // for each camera of the scene
+    cSystemVector<sMatrix4> m_toPicture, m_fromPixels;        // for each camera of the scene
     int            m_drawn;             // it is in m_shown, and has not been shown
     int            m_restarts;          // so many times without 100 pictures in between
     int            m_goodPictures;      // since the last one
     unsigned int   m_restartTime;
 };
 
-static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT;
+static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
+                      SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
+enum { MOVIE = cBasicRenderer::MAX_TEXTURES };       // its number in the table of textures
 
 int cModernRenderer::OpenOutput()
 {
@@ -103,11 +123,12 @@ int cModernRenderer::StartOutput()
     if (!m_device.Start(VULKAN_MODERN) ||
         !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
-    if (!m_sender.Start() || !m_textureTable.Start(MAX_TEXTURES)) {
+    if (!m_sender.Start() || !m_textureTable.Start(MAX_TEXTURES + 1)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT)) {
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT) ||
+        !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(uint32_t), SHOWN_FORMAT)) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
         return 0;
     }
@@ -124,8 +145,10 @@ void cModernRenderer::StopOutput()
     m_graph.Stop();
     m_width = m_height = m_drawn = 0;
     if (m_device.m_device != VK_NULL_HANDLE) {
+        m_finish.Stop();
         m_objects.Stop();
         m_textureTable.Stop();
+        m_lightPlace = -1;
         m_sender.Stop();
     }
     m_begun = 0;
@@ -164,6 +187,8 @@ void cModernRenderer::Restart()
     StopOutput();
     if (StartOutput()) {
         SendTexturesAgain();
+        if (!m_moviePixels.empty())
+            MakeTexture(m_movie);           // the next picture of the movie fills it
         fprintf(stderr, "Vulkan: started again\n");
     } else {
         StopOutput();
@@ -203,7 +228,8 @@ int cModernRenderer::Finish()
 
 void cModernRenderer::MakeTexture(cCardTexture &texture)
 {
-    m_textureTable.Make(texture.m_number, texture.m_width, texture.m_height, texture.m_mipLevels, texture.m_sides, m_window.Number());
+    m_textureTable.Make(texture.m_number, texture.m_width, texture.m_height, texture.m_mipLevels, texture.m_sides, m_window.Number(),
+                        texture.m_number == MOVIE);
 }
 
 void cModernRenderer::SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels)
@@ -261,6 +287,44 @@ int cModernRenderer::ReadTexture(int texture, int side, int level, unsigned char
     return good;
 }
 
+// ---- movies
+
+int cModernRenderer::BeginMovie(int width, int height)
+{
+    EndMovie();
+    const int most = std::min(MostTextureSize(1), INT16_MAX);           // a texture has its size as short
+    if (width <= 0 || height <= 0 || width > most || height > most)
+        return 0;
+    m_movie.m_number = MOVIE;
+    m_movie.m_width = (short)width;
+    m_movie.m_height = (short)height;
+    m_movie.m_mipLevels = 1;
+    MakeTexture(m_movie);
+    if (m_textureTable.GetImage(MOVIE) == VK_NULL_HANDLE)
+        return 0;
+    m_moviePixels.resize((size_t)width * (size_t)height * 4);
+    return 1;
+}
+
+void cModernRenderer::EndMovie()
+{
+    if (!m_moviePixels.empty())
+        DeleteTexture(m_movie);
+    std::vector<unsigned char>().swap(m_moviePixels);
+    ResetStates();
+}
+
+void cModernRenderer::ShowMoviePicture(const sMoviePicture &picture)
+{
+    if (m_moviePixels.empty() || picture.width != m_movie.m_width || picture.height != m_movie.m_height)
+        return;
+    FinishScene();
+    cMovieFile::ToPixels(picture, m_moviePixels.data(), picture.width * 4);
+    SendTexture(m_movie, 0, 0, m_moviePixels.data());
+    PutWholePicture(MOVIE);
+    DisplayBackSurface();
+}
+
 // ---- the picture
 
 int cModernRenderer::MakePicture(int width, int height)
@@ -268,9 +332,11 @@ int cModernRenderer::MakePicture(int width, int height)
     m_graph.Stop();
     m_width = m_height = m_drawn = 0;
     m_objects.Clear();
+    m_textureTable.RemoveView(m_lightPlace);
+    m_lightPlace = -1;
     m_light = m_graph.AddImage("light", LIGHT_FORMAT, width, height);
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
-    m_shown = m_graph.AddLasting("shown", VK_FORMAT_R8G8B8A8_UNORM, width, height, GRAPH_COPY_FROM);
+    m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
     m_graph.AddPass("World", { { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawWorld(commands); });
     int last = m_light;
     if (CmdLine_HasArg("/testgraph"))           // some more images, of which never more than two are needed at the same time
@@ -279,8 +345,15 @@ int cModernRenderer::MakePicture(int width, int height)
             m_graph.AddPass(name, { { from, GRAPH_COPY_FROM }, { next, GRAPH_COPY_TO } }, [this, from, next](VkCommandBuffer commands) { CopyWhole(commands, from, next); });
             last = next;
         }
-    m_graph.AddPass("Finish", { { last, GRAPH_COPY_FROM }, { m_shown, GRAPH_COPY_TO } }, [this, last](VkCommandBuffer commands) { CopyWhole(commands, last, m_shown); });
+    m_graph.AddPass("Finish", { { last, GRAPH_SAMPLED }, { m_shown, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) {
+        const uint32_t light = (uint32_t)m_lightPlace;
+        m_finish.Draw(commands, m_graph.GetView(m_shown), m_width, m_height, m_textureTable.m_set, &light);
+    });
+    m_graph.AddPass("Overlays", { { m_shown, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawOver(commands); });
     if (!m_graph.Make())
+        return 0;
+    m_lightPlace = m_textureTable.AddView(m_graph.GetView(last));
+    if (m_lightPlace < 0)
         return 0;
     m_width = width;
     m_height = height;
@@ -316,6 +389,7 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     if (Commands() == VK_NULL_HANDLE || !m_graph.IsMade() || m_drawn)
         return 1;
     m_toPicture.clear();
+    m_fromPixels.clear();
     for (const sSceneCamera &camera : scene.m_cameras) {
         sMatrix4 both;
         for (int i = 0; i < 4; i++)
@@ -326,8 +400,10 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
             }
         m_viewports[m_currentViewport].area = camera.area;      // for ToCard
         m_toPicture.push_back(ToCard(both));
+        m_fromPixels.push_back(ToCard(FromPixels()));
     }
-    m_objects.Add(scene, m_toPicture);
+    m_toPicture.insert(m_toPicture.end(), m_fromPixels.begin(), m_fromPixels.end());
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer());
     return 1;
 }
 
@@ -360,8 +436,8 @@ void cModernRenderer::DrawWorld(VkCommandBuffer commands)
     light.imageLayout = depth.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
     light.loadOp = depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
     light.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-    memcpy(light.clearValue.color.float32, m_clearColour, sizeof(m_clearColour));
+    depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;           // for the overlays
+    memcpy(light.clearValue.color.float32, m_clearColour, sizeof(m_clearColour));        // hardly ever seen, the scene clears it itself
     if (CmdLine_HasArg("/testgraph"))           // the background of a race is black, and so is an image in which nothing has arrived
         light.clearValue.color = { { 0.25f, 0.5f, 0.75f, 1.0f } };
     depth.clearValue.depthStencil = { 1.0f, 0 };
@@ -371,10 +447,34 @@ void cModernRenderer::DrawWorld(VkCommandBuffer commands)
     drawing.layerCount = 1;
     drawing.colorAttachmentCount = 1;
     drawing.pColorAttachments = &light;
-    drawing.pDepthAttachment = &depth;
+    drawing.pDepthAttachment = drawing.pStencilAttachment = &depth;
     vk.CmdBeginRendering(commands, &drawing);
     if (!CmdLine_HasArg("/testgraph"))
-        m_objects.Draw(commands, m_width, m_height);
+        m_objects.Draw(commands, m_width, m_height, 0);
+    vk.CmdEndRendering(commands);
+}
+
+void cModernRenderer::DrawOver(VkCommandBuffer commands)
+{
+    if (CmdLine_HasArg("/testgraph"))
+        return;
+    VkRenderingAttachmentInfo colour = {}, depth = {};
+    colour.sType = depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    colour.imageView = m_graph.GetView(m_shown);
+    depth.imageView = m_graph.GetView(m_depth);
+    colour.imageLayout = depth.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
+    colour.loadOp = depth.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    colour.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    VkRenderingInfo drawing = {};
+    drawing.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    drawing.renderArea = { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } };
+    drawing.layerCount = 1;
+    drawing.colorAttachmentCount = 1;
+    drawing.pColorAttachments = &colour;
+    drawing.pDepthAttachment = drawing.pStencilAttachment = &depth;
+    vk.CmdBeginRendering(commands, &drawing);
+    m_objects.Draw(commands, m_width, m_height, 1);
     vk.CmdEndRendering(commands);
 }
 

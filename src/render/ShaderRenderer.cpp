@@ -324,6 +324,21 @@ sMatrix4 cShaderRenderer::FromPixels() const
                { -1.0f - (float)area.x * 2.0f / width, 1.0f + (float)area.y * 2.0f / height, 0.0f, 1.0f } } };
 }
 
+void cShaderRenderer::PutWholePicture(int texture)
+{
+    SetCurrentViewport(0);
+    m_state = sDrawState();
+    m_state.colourWrite = 1;
+    m_leastAlpha = 0.0f;
+    m_units[0] = { texture, 0, 0 };
+    const cRect &area = m_viewports[0].area;
+    const float left = (float)area.x, top = (float)area.y, right = left + (float)area.w, bottom = top + (float)area.h;
+    const cBGRA white(255, 255, 255, 255);
+    const sFlatVertex vertices[4] = { { left, top, 0.0f, 1.0f, white, cTextureUV(0.0f, 0.0f) }, { right, top, 0.0f, 1.0f, white, cTextureUV(1.0f, 0.0f) },
+                                      { left, bottom, 0.0f, 1.0f, white, cTextureUV(0.0f, 1.0f) }, { right, bottom, 0.0f, 1.0f, white, cTextureUV(1.0f, 1.0f) } };
+    PutFlat(vertices, 4, 1);
+}
+
 // ---- particles
 
 void cShaderRenderer::SetupParticleRendering(int texture, eTransparencyType mode, float, float)

@@ -1,8 +1,11 @@
 #ifndef LR2_VULKANOBJECTS_H
 #define LR2_VULKANOBJECTS_H
 
-// The objects of a scene on the graphics card: one table each for cameras, objects, materials and lights, vertices that shaders fetch by their
-// address, and few commands that draw many objects at once. Port only, for a device with VULKAN_MODERN.
+// Everything a scene consists of on the graphics card: one table each for cameras, objects, materials and lights, vertices that shaders fetch by
+// their address, and few commands that draw many objects at once. Port only, for a device with VULKAN_MODERN.
+//
+// Models, terrain, flat things and the volumes of shadows are all "objects" here, drawn in the order of the game. Only opaque ones that follow
+// each other are sorted. What lies over the finished picture (menus, displays) is drawn apart from the rest, when that is no longer light.
 #include "Camera.h"
 #include "Scene.h"
 #include "SystemVector.h"
@@ -10,7 +13,8 @@
 
 struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
-    int  Start(VkFormat colour, VkFormat depth);        // of the picture. 0 = failed
+    // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -21,22 +25,36 @@ struct cVulkanObjects {
     void ForgetPoints(size_t number) { Retire(m_keptPoints[number].part); }
     void ForgetOrder(size_t number) { Retire(m_keptOrders[number].part); }
 
-    // To be drawn into this picture, after what was added before. `toPicture`: for each camera, from the world.
-    void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture);
+    // The points of the terrain from now on.
+    void SetTerrain(const sTerrainPoint *points, int count);
+
+    // To be drawn into this picture, after what was added before. `toPicture`: for each camera from the world, then for each from pixels.
+    // `volumes`: how the vertices of the shadows' volumes are laid out.
+    void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes);
     int  IsEmpty() const { return m_steps.empty(); }
-    void Draw(VkCommandBuffer commands, int width, int height) const;   // while the picture is drawn into
+    void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void Clear() { m_steps.clear(); }
 
     int  m_numDrawn, m_numCommands;     // of the last picture: objects, and commands for them
 
 private:
-    enum eShape { TRIANGLES, LINES, POINTS, NUM_SHAPES };
+    enum eShape { TRIANGLES, LINES, POINTS, STRIP, NUM_SHAPES };
     struct sKept { sVulkanPart part; unsigned revision; };
     struct sOld { uint64_t picture; sVulkanPart part; };
-    struct sOrder { VkBuffer buffer; uint32_t first; };         // indices, always 16 bits
-    // One object. `way` has all that needs another command, and is what they are sorted by.
+    struct sOrder { VkBuffer buffer; uint32_t first; };
+    // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
+    struct sLook { int ground, shape, holes, over, colourWrite, blend, blendSource, blendThere; };
+    struct sPipeline { sLook look; VkPipeline pipeline; };
+    // All that needs another command.
+    struct sWay {
+        sLook      look;
+        int        camera, buffer;          // m_cameras, m_buffers
+        sDrawState state;
+    };
+    // One object, or something that is cleared.
     struct sDraw {
-        uint32_t way, object, first, count;
+        int      way;                       // m_ways, -1 = clear
+        uint32_t object, first, count;      // or m_clears
 
         bool operator<(const sDraw &other) const { return way != other.way ? way < other.way : object < other.object; }
     };
@@ -45,22 +63,34 @@ private:
     struct sStep {
         unsigned  clear;                // see sSceneClear, 0 = draw
         float     colour[4];
-        uint32_t  way, count;
+        sWay      way;
+        uint32_t  count;
         VkBuffer  order;
         cVulkanStream::sPlace commands;
         sTables   tables;
         cRect     area;
     };
 
-    int   MakePipelines(VkFormat colour, VkFormat depth);
+    int   MakePipelines();
+    VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
     void  Retire(sVulkanPart &part);
     const sVulkanPart &Keep(sKept &kept, unsigned revision, const void *data, size_t size);
     VkDeviceAddress PlacePoints(const cScene &scene, const sSceneVertices &vertices);          // 0 = there is no memory left
     sOrder PlaceOrder(const cScene &scene, const sSceneIndices &indices);
     void  MakeList(ePrimitiveType type, const unsigned short *indices, size_t count);          // into m_list
-    uint32_t AddMaterial(const sSceneItem &item, const sSceneModel &model);
-    void  AddModel(const cScene &scene, const sSceneItem &item, const sSceneModel &model);
-    void  AddSteps(const cScene &scene, const sTables &tables);        // for m_draws
+    int   MakeOrders();                 // m_strip, m_rectangles
+    struct sCardObject;
+    struct sCardMaterial;
+    void  FindOver(const cScene &scene);
+    uint32_t AddMaterial(const sCardMaterial &material);
+    uint32_t AddModelMaterial(const sSceneItem &item, const sSceneModel &model);
+    void  AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, VkBuffer indices, uint32_t first, uint32_t count);
+    void  AddModel(const cScene &scene, const sSceneItem &item, int over);
+    void  AddTerrain(const cScene &scene, const sSceneItem &item, int over);
+    void  AddFlat(const cScene &scene, const sSceneItem &item, int over, VkDeviceAddress vertices);
+    void  AddVolume(const cScene &scene, const sSceneItem &item, int over, cVertexBuffer &buffer);
+    void  SortDraws();                  // those since m_firstUnsorted
+    void  AddSteps(const cScene &scene);
     template <class T> VkDeviceAddress Send(const cSystemVector<T> &table);
 
     cVulkanDevice         &m_device;
@@ -69,7 +99,11 @@ private:
     cVulkanMemory          m_memory;            // for what stays
     cVulkanStream          m_stream;            // for what changes with every picture
     VkPipelineLayout       m_layout;
-    VkPipeline             m_pipelines[NUM_SHAPES][2];          // the second with holes
+    VkFormat               m_light, m_depth, m_seen;
+    VkShaderModule         m_shaders[4];        // vertices and pixels of objects, then of the ground
+    cSystemVector<sPipeline> m_pipelines;
+    sVulkanPart            m_strip, m_rectangles;       // indices: a list for one long strip, and for one rectangle after the other
+    sVulkanPart            m_terrain;
     cSystemVector<sKept>   m_keptPoints, m_keptOrders;
     cSystemVector<sOld>    m_old;
     uint64_t               m_picture;
@@ -85,7 +119,7 @@ private:
     struct sCardMaterial {
         sModelMaterial material;
         float          secondTransform[4][3], alpha, leastAlpha;
-        uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler;
+        uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, numLayers, layers[4];
     };
     cSystemVector<sCardCamera>     m_cameras;
     cSystemVector<sCardObject>     m_objects;
@@ -95,7 +129,11 @@ private:
     cSystemVector<VkDeviceAddress> m_points;            // for each of cScene::m_vertices
     cSystemVector<sOrder>          m_orders;            // for each of cScene::m_indices
     cSystemVector<VkBuffer>        m_buffers;           // different ones of m_orders
+    cSystemVector<sWay>            m_ways;              // in the order they are first needed
     cSystemVector<sDraw>           m_draws;
+    size_t                         m_firstUnsorted;
+    cSystemVector<char>            m_over;              // for each of cScene::m_items: it lies over the finished picture
+    cSystemVector<cRect>           m_areas;
     cSystemVector<unsigned short>  m_list;
 };
 

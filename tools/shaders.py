@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compiles the shaders in src/render/shaders for Vulkan and writes them to VulkanShaders.h and ModernShaders.h
-beside them.
+"""Compiles the shaders in src/render/shaders for Vulkan and writes them to VulkanShaders.h, ModernShaders.h,
+ScreenShaders.h and PassShaders.h beside them.
 
 Only needed after changing one of them. Wants glslangValidator and spirv-val (Vulkan SDK, or the packages glslang and spirv-tools). CMake checks
 whether the headers belong to the shaders, by the checksum in them.
@@ -28,10 +28,16 @@ OLD = [
 ]
 # The same for the modern renderer
 MODERN = [
-    ('sObjectVertexCode', 'object.vert', []),
-    ('sObjectFragmentCode', 'object.frag', []),
+    ('sObjectVertexCode', 'object.vert', ['-DTERRAIN=0']),
+    ('sObjectFragmentCode', 'object.frag', ['-DTERRAIN=0']),
+    ('sGroundVertexCode', 'object.vert', ['-DTERRAIN=1']),
+    ('sGroundFragmentCode', 'object.frag', ['-DTERRAIN=1']),
 ]
-HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN)]
+# For passes over a whole image: the first is the same for all, the others belong to who draws
+SCREEN = [('sScreenVertexCode', 'screen.vert', [])]
+PASSES = [('sFinishFragmentCode', 'finish.frag', [])]
+HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN), ('ScreenShaders.h', 'vulkan1.3', SCREEN),
+           ('PassShaders.h', 'vulkan1.3', PASSES)]
 
 
 def checksum():

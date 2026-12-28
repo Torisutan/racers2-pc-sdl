@@ -16,7 +16,7 @@ int cVulkanTextures::Start(int textures)
     static const unsigned char white[4] = { 255, 255, 255, 255 };
     for (const int cube : { 0, 1 }) {           // these two get the first places
         const int sides = cube ? 6 : 1;
-        if (!MakeOne(1, 1, 1, sides, m_white[cube]))
+        if (!MakeOne(1, 1, 1, sides, 0, m_white[cube]))
             return 0;
         for (int side = 0; side < sides; side++)
             m_sender.SendImage(m_white[cube].image, side, 0, 1, 1, white);
@@ -101,13 +101,37 @@ void cVulkanTextures::Stop()
     m_memory.Stop();
 }
 
-int cVulkanTextures::MakeOne(int width, int height, int levels, int sides, sTexture &made)
+void cVulkanTextures::PutView(int place, VkImageView view, int cube, VkImageLayout layout)
+{
+    const VkDescriptorImageInfo image = { VK_NULL_HANDLE, view, layout };
+    VkWriteDescriptorSet write = {};
+    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.dstSet = m_set;
+    write.dstBinding = cube ? 1 : 0;
+    write.dstArrayElement = (uint32_t)place;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+    write.pImageInfo = &image;
+    vk.UpdateDescriptorSets(m_device.m_device, 1, &write, 0, 0);
+}
+
+int cVulkanTextures::AddView(VkImageView view)
+{
+    if (m_free.empty())
+        return -1;
+    const int place = m_free.back();
+    m_free.pop_back();
+    PutView(place, view, 0, VK_IMAGE_LAYOUT_READ_ONLY_OPTIMAL);
+    return place;
+}
+
+int cVulkanTextures::MakeOne(int width, int height, int levels, int sides, int blueFirst, sTexture &made)
 {
     const VkDevice device = m_device.m_device;
     if (device == VK_NULL_HANDLE || m_free.empty())
         return 0;
     // The bytes are copied and read back as they are, only the shaders see linear light. The list spares the card to expect anything else.
-    const VkFormat formats[2] = { VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R8G8B8A8_SRGB };
+    const VkFormat formats[2] = { blueFirst ? VK_FORMAT_B8G8R8A8_UNORM : VK_FORMAT_R8G8B8A8_UNORM, blueFirst ? VK_FORMAT_B8G8R8A8_SRGB : VK_FORMAT_R8G8B8A8_SRGB };
     VkImageFormatListCreateInfo list = {};
     list.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO;
     list.viewFormatCount = 2;
@@ -149,16 +173,7 @@ int cVulkanTextures::MakeOne(int width, int height, int levels, int sides, sText
     }
     texture.place = m_free.back();
     m_free.pop_back();
-    const VkDescriptorImageInfo image = { VK_NULL_HANDLE, texture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-    VkWriteDescriptorSet write = {};
-    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-    write.dstSet = m_set;
-    write.dstBinding = sides == 6 ? 1 : 0;
-    write.dstArrayElement = (uint32_t)texture.place;
-    write.descriptorCount = 1;
-    write.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
-    write.pImageInfo = &image;
-    vk.UpdateDescriptorSets(device, 1, &write, 0, 0);
+    PutView(texture.place, texture.view, sides == 6, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     m_sender.NewImage(texture.image, levels, sides);
     made = texture;
     return 1;
@@ -174,11 +189,11 @@ void cVulkanTextures::DeleteOne(sTexture &texture)
     texture = sTexture();
 }
 
-void cVulkanTextures::Make(int number, int width, int height, int levels, int sides, uint64_t picture)
+void cVulkanTextures::Make(int number, int width, int height, int levels, int sides, uint64_t picture, int blueFirst)
 {
     Delete(number, picture);
     if (!m_textures.empty())
-        MakeOne(width, height, levels, sides, m_textures[(size_t)number]);
+        MakeOne(width, height, levels, sides, blueFirst, m_textures[(size_t)number]);
 }
 
 void cVulkanTextures::Delete(int number, uint64_t picture)
