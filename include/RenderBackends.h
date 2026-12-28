@@ -10,13 +10,14 @@ struct cRenderer;
 cRenderer *GetNoRenderer();         // draws nothing and opens no window (NoRenderer.cpp)
 cRenderer *GetOpenGLRenderer();     // OpenGL 3.3 (OpenGLRenderer.cpp)
 cRenderer *GetVulkanRenderer();     // Vulkan 1.1 (VulkanRenderer.cpp)
+cRenderer *GetModernRenderer();     // Vulkan 1.3, does not look like the original (ModernRenderer.cpp)
 #ifdef LR2_DIRECTX
 cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
 #endif
 
 // Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list. 0 = there is none with that name.
 int SelectRenderer();
-// gpRenderer could not start: ends it and takes the next one of the list, if the player did not ask for this one. 0 = there is none.
+// gpRenderer could not start: ends it and takes the one that stands in for it, if the player did not ask for this one. The modern one has one all the same. 0 = there is none.
 int SelectNextRenderer();
 
 // For the renderers: opens the game's window as the command line wants it ("/windowx", "/windowy", "/background"). 0 = failed.

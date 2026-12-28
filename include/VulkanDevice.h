@@ -4,9 +4,23 @@
 // The graphics card as Vulkan sees it. Port only.
 #include "Vulkan.h"
 
+// What a renderer needs from the graphics card.
+enum eVulkanLevel {
+    VULKAN_BASE,        // Vulkan 1.1
+    VULKAN_MODERN       // Vulkan 1.3 and what s_needs in VulkanDevice.cpp lists
+};
+
+// What the card can do beyond that. Only found out with VULKAN_MODERN.
+struct sVulkanAbilities {
+    int rays;           // ray queries in every shader
+    int meshShaders;
+    int halfFloats;     // calculates with 16 bits
+    int times;          // of the commands, in the queue that draws
+};
+
 struct cVulkanDevice {
     cVulkanDevice();
-    int  Start();       // with a window that has Vulkan. 0 = failed, SetStartError has the reason
+    int  Start(eVulkanLevel level = VULKAN_BASE);       // with a window that has Vulkan. 0 = failed, SetStartError has the reason
     void Stop();        // everything made with it must be gone
 
     // Whether a call worked. If not, it is printed, and nothing more must be drawn: IsLost.
@@ -31,6 +45,7 @@ struct cVulkanDevice {
     VkDevice         m_device;
     unsigned int     m_family;          // of the queue
     VkQueue          m_queue;           // draws and shows
+    sVulkanAbilities m_abilities;
 
 private:
     int StartInstance();
@@ -39,6 +54,9 @@ private:
     int FindFamily(VkPhysicalDevice card, unsigned int &family) const;
 
     VkDebugUtilsMessengerEXT m_messenger;       // "/checkvulkan"
+    void FindAbilities();
+
+    eVulkanLevel m_level;
     int m_lost;
     int m_loseEvery;            // "/losecard N": each Nth Submit fails
 };

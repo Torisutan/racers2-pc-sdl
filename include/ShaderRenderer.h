@@ -120,6 +120,8 @@ protected:
 
     // Can it draw a picture from its scene ("/viascene")? Then what it sends to the graphics card has to be there for all of the picture.
     virtual int  CanDrawScene() const { return 0; }
+    // Does it always do so, and needs what no camera sees and all lights as well?
+    virtual int  NeedsWholeScene() const { return 0; }
 
     // ---- what it can use
 

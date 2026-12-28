@@ -16,7 +16,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 - Some models have their light in the colours of the vertices already (`numLights == -1`). Lit again they would be lit twice.
 - A material has glow, ambient, diffuse, specular with a power, and textures of ten kinds (`eMapType`): no roughness, no metal, no normals.
 - The physics has 30 steps a second, pictures come in between with `gSubFrame` (`include/SubFrame.h`). That is where speeds of points on the picture can come from.
-- `VulkanDevice`, `VulkanMemory`, `VulkanScreen`, `VulkanPipelines` exist, for Vulkan 1.1. `/losecard`, `/checkvulkan`, `/pictures`, `/shown` and `/times` have to work here too.
+- `VulkanDevice`, `VulkanMemory`, `VulkanScreen`, `VulkanPipelines` exist, shared by both. `/losecard`, `/checkvulkan`, `/pictures`, `/shown` and `/times` have to work here too.
 
 ## Decided
 
@@ -33,7 +33,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **B. The base**
-- [ ] B1 Device with 1.3 and a list of what the card can do; `/renderer modern` shows the cleared picture; falls back to `vulkan` with a message
 - [ ] B2 A small graph of passes that sets barriers and shares memory; time of each pass from the card in `/times`
 - [ ] B3 All textures in one table; one buffer each for objects, materials, lights; drawn indirectly
 - [ ] B4 Opaque, holes, transparent, particles, overlays in linear light, still with the old materials. Side by side with `vulkan`, everything is there
@@ -105,3 +104,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - A2 `cScene::Connect` finds each model again in the picture before: `number`, `worldBefore`, `pointsBefore`, and `before` of its camera. `/scenebefore` draws everything where it was, to test that. What just came into sight has no place before, unless the scene is a whole one
 - A3 `/scenewhole`: layer `SCENE_UNSEEN` has every object no camera sees (hidden, behind, too far), each once; `m_wholeStrips`, `m_wholeIndices` the terrain, made once a level. About 0.3 ms for 800 models. `/scenebehind` shows it. Known: drawing something must not call `PreRenderFunc` or `cMaterial::Animate` a second time, both change what comes later; so an unseen driver stands as last seen
 - A4, A5 `cScene::m_allLights`, `m_sun` (the brightest directional one), `m_ambient`; `/scene FILE` writes a summary for each of `/pictures`, the same with every compiler. Known: each world has 2 or 3 directional lights and up to 5 others; diffuse goes up to 300 and can be negative (Arctic: a light that darkens), headlights that are off are black. The sun of the lights and the one in the sky are set apart, compare them in C3
+- B1 `src/render/ModernRenderer.cpp` (`cModernRenderer`) on `cVulkanDevice::Start(VULKAN_MODERN)`: `s_needs` in `VulkanDevice.cpp` is what a card must have, `m_abilities` what it may have (rays, mesh shaders, 16 bit floats, times; `/checkvulkan` prints it, to use one it still has to be switched on in `StartDevice`). `m_scene` is always a whole one there. Else `vulkan` stands in, but not with `/checkvulkan`: a check must not go well because something else ran. No movies yet

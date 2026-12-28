@@ -17,14 +17,16 @@ sScreenSize *g_screenSize = 0;   // 0x0065307c; made by the renderer
 static const struct {
     const char *name;
     cRenderer *(*get)();
-    int hasNext;                 // the next one is tried if it does not start
+    const char *next;            // is tried if it does not start. 0 = none
+    int always;                  // even if the player asked for this one: many cards cannot do it
 } sRenderers[] = {               // the first is the default
 #ifdef LR2_DIRECTX
-    { "directx8", GetDirectX8Renderer, 0 },
+    { "directx8", GetDirectX8Renderer, 0, 0 },
 #endif
-    { "vulkan", GetVulkanRenderer, 1 },
-    { "opengl", GetOpenGLRenderer, 0 },
-    { "none", GetNoRenderer, 0 },
+    { "vulkan", GetVulkanRenderer, "opengl", 0 },
+    { "opengl", GetOpenGLRenderer, 0, 0 },
+    { "none", GetNoRenderer, 0, 0 },
+    { "modern", GetModernRenderer, "vulkan", 1 },
 };
 
 int SelectRenderer()
@@ -48,17 +50,25 @@ int SelectRenderer()
 
 int SelectNextRenderer()
 {
-    if (CmdLine_HasArg("/renderer"))
-        return 0;
-    for (size_t i = 0; i + 1 < sizeof(sRenderers) / sizeof(sRenderers[0]); i++) {
-        if (!sRenderers[i].hasNext || gpRenderer != sRenderers[i].get())
+    static int standsIn = 0;            // the player's choice has failed already
+    for (const auto &failed : sRenderers) {
+        if (gpRenderer != failed.get())
             continue;
-        fprintf(stderr, "%s\nThe game tries the renderer \"%s\" instead of \"%s\".\n", GetStartError(), sRenderers[i + 1].name, sRenderers[i].name);
-        ClearStartError();              // it says nothing about the next one
-        gpRenderer->ShutdownGeneric();
-        PlatformCloseWindow();
-        gpRenderer = sRenderers[i + 1].get();
-        return 1;
+        if (failed.next == 0 || (CmdLine_HasArg("/renderer") && !failed.always && !standsIn))
+            return 0;
+        if (failed.always && CmdLine_HasArg("/checkvulkan"))       // a check must not go well because something else was checked
+            return 0;
+        for (const auto &next : sRenderers) {
+            if (strcmp(next.name, failed.next) != 0)
+                continue;
+            fprintf(stderr, "%s\nThe game tries the renderer \"%s\" instead of \"%s\".\n", GetStartError(), next.name, failed.name);
+            ClearStartError();          // it says nothing about the next one
+            gpRenderer->ShutdownGeneric();
+            PlatformCloseWindow();
+            gpRenderer = next.get();
+            standsIn = 1;
+            return 1;
+        }
     }
     return 0;
 }
