@@ -39,3 +39,14 @@ const char *sVulkan::LoadDevice(VkDevice device)
 #undef LR2_LOAD
     return 0;
 }
+
+const char *sVulkan::LoadModern(VkDevice device)
+{
+#define LR2_LOAD(name) \
+    name = reinterpret_cast<PFN_vk##name>(GetDeviceProcAddr(device, "vk" #name)); \
+    if (name == 0) \
+        return "vk" #name;
+    LR2_VULKAN_MODERN_FUNCTIONS(LR2_LOAD)
+#undef LR2_LOAD
+    return 0;
+}

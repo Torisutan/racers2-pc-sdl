@@ -5,8 +5,8 @@
 // shadows, reflections or rays have to know all of it before they begin. Port only.
 #include "BasicRenderer.h"
 #include "DrawValues.h"
+#include "SystemVector.h"
 #include <stdio.h>
-#include <vector>
 
 struct cCamera;
 struct cRenderObject;
@@ -138,24 +138,24 @@ struct cScene {
     void WriteSummary(FILE *file) const;        // the same for the same scene, for tests
     void AddTerrain(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips, sSceneTerrain &terrain);
 
-    std::vector<sSceneItem>     m_items;        // in the order they are drawn
-    std::vector<sSceneModel>    m_models;
-    std::vector<sSceneTerrain>  m_terrains;
-    std::vector<sSceneFlat>     m_flats;
-    std::vector<sSceneClear>    m_clears;
-    std::vector<sSceneCamera>   m_cameras;
-    std::vector<sMatrix4>       m_worlds;
-    std::vector<sSceneLights>   m_lights;       // the few that are chosen for each thing, as in the original
-    std::vector<sSceneLight>    m_allLights;    // only in a whole scene, like the next two
+    cSystemVector<sSceneItem>     m_items;        // in the order they are drawn
+    cSystemVector<sSceneModel>    m_models;
+    cSystemVector<sSceneTerrain>  m_terrains;
+    cSystemVector<sSceneFlat>     m_flats;
+    cSystemVector<sSceneClear>    m_clears;
+    cSystemVector<sSceneCamera>   m_cameras;
+    cSystemVector<sMatrix4>       m_worlds;
+    cSystemVector<sSceneLights>   m_lights;       // the few that are chosen for each thing, as in the original
+    cSystemVector<sSceneLight>    m_allLights;    // only in a whole scene, like the next two
     int                         m_sun;          // in m_allLights, -1 = there is none
     sColour                     m_ambient;      // everywhere, from all sides
-    std::vector<sTerrainStrip>  m_strips;
-    std::vector<unsigned int>   m_terrainIndices;
-    std::vector<sFlatVertex>    m_flatVertices;
-    std::vector<sSceneVertices> m_vertices;
-    std::vector<sSceneIndices>  m_indices;
-    std::vector<unsigned short> m_order, m_lines;
-    std::vector<char>           m_bytes;        // vertices of any kind, to be copied out
+    cSystemVector<sTerrainStrip>  m_strips;
+    cSystemVector<unsigned int>   m_terrainIndices;
+    cSystemVector<sFlatVertex>    m_flatVertices;
+    cSystemVector<sSceneVertices> m_vertices;
+    cSystemVector<sSceneIndices>  m_indices;
+    cSystemVector<unsigned short> m_order, m_lines;
+    cSystemVector<char>           m_bytes;        // vertices of any kind, to be copied out
 
 private:
     // What makes two models of two pictures the same one. If several have the same key, their order counts.
@@ -171,9 +171,9 @@ private:
     void MakeKeys();
     int  FindVertices(const cScene &before, const sSceneModel &now, const sSceneModel &then) const;
 
-    std::vector<sKey>  m_keys;                  // sorted, made by Connect
+    cSystemVector<sKey>  m_keys;                  // sorted, made by Connect
     struct sLast { unsigned picture; size_t place; };
-    std::vector<sLast> m_lastVertices, m_lastIndices;       // for each buffer the place of its newest entry, if it is of this picture
+    cSystemVector<sLast> m_lastVertices, m_lastIndices;       // for each buffer the place of its newest entry, if it is of this picture
     unsigned           m_picture;
 };
 

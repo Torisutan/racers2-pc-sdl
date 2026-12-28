@@ -907,9 +907,9 @@ void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
     CollectTerrain(terrain, [this](const sTerrainPicture &picture) { DrawTerrainPicture(picture); });
 }
 
-void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, std::vector<sTerrainStrip> &strips, std::vector<unsigned int> &indices)
+void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices)
 {
-    std::vector<signed char> levels((size_t)terrain.m_numGrids);
+    cSystemVector<signed char> levels((size_t)terrain.m_numGrids);
     for (int i = 0; i < terrain.m_numGrids; i++) {
         sGridInfo &grid = terrain.m_grids[i];
         levels[(size_t)i] = grid.mipLevel;

@@ -43,7 +43,7 @@ void cShaderRenderer::Shutdown()
 {
     m_terrainRevision = 0;
     m_lightsValid = 0;
-    if (m_viaScene)
+    if (m_viaScene && !NeedsWholeScene())        // else it is not a test
         printf("Scene: %u pictures with %u things of the sky, %u of the world, %u shadows, %u particles, %u polygons, %u overlays, %u unseen; %u times drawn early; "
                "%u of %u models were there before, %u of those were bent\n",
                m_scenePictures, m_layerItems[SCENE_SKY], m_layerItems[SCENE_WORLD], m_layerItems[SCENE_SHADOWS], m_layerItems[SCENE_PARTICLES],
@@ -115,7 +115,7 @@ void cShaderRenderer::ResetStates()
     m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
     m_showBefore = CmdLine_HasArg("/scenebefore");
     m_showBehind = CmdLine_HasArg("/scenebehind");
-    m_wholeScene = m_showBehind || CmdLine_HasArg("/scenewhole") || CmdLine_HasArg("/scene");
+    m_wholeScene = NeedsWholeScene() || m_showBehind || CmdLine_HasArg("/scenewhole") || CmdLine_HasArg("/scene");
     m_viaScene = CanDrawScene() && (m_showBefore || m_wholeScene || CmdLine_HasArg("/viascene"));
     if (m_viaScene)
         s_watching = this;
@@ -1044,7 +1044,7 @@ void cShaderRenderer::DrawSceneTerrain(const sSceneTerrain &terrain)
     ShineFromScene(terrain.lights);
     MakeMatrices();
     if (m_showBehind) {
-        std::vector<sTerrainStrip> strips = m_wholeStrips;
+        cSystemVector<sTerrainStrip> strips = m_wholeStrips;
         for (sTerrainStrip &strip : strips)
             for (int layer = 0; layer < strip.numLayers; layer++) {
                 const cCardTexture *const shown = GetShownTexture(strip.textures[layer], 1);
@@ -1151,7 +1151,9 @@ void cShaderRenderer::CompleteScene()
             m_seen.push_back(model.object);
     std::sort(m_seen.begin(), m_seen.end());
     // Each once, for the first camera that did not see it.
-    std::stable_sort(m_unseen.begin(), m_unseen.end(), [](const sUnseen &a, const sUnseen &b) { return a.object->m_number < b.object->m_number; });
+    std::sort(m_unseen.begin(), m_unseen.end(), [](const sUnseen &a, const sUnseen &b) {
+        return a.object->m_number != b.object->m_number ? a.object->m_number < b.object->m_number : a.camera < b.camera;
+    });
 
     const sDrawState state = m_state;
     const float leastAlpha = m_leastAlpha;
