@@ -17,6 +17,13 @@ case $file in
 esac
 (cd package; find . | sort)
 cmp package/recomplauncher.json "$source/recomplauncher.json"
+# RecompLauncher has to find the program by the names in recomplauncher.json: a path in the package, or for an AppImage what its file name begins with.
+names=$(tr -d '\r\n' < package/recomplauncher.json | sed 's/.*"program": *\[\([^]]*\)\].*/\1/' | tr -d '" ' | tr ',' '\n')
+echo "$names" | grep -qx "$program" || { echo "recomplauncher.json does not name $program"; exit 1; }
+for name in $names; do
+    case $file in *.AppImage) ;; *) continue;; esac
+    case $name in *.AppImage) case $(basename "$file") in "${name%%.*}"*) ;; *) echo "RecompLauncher does not find this file as $name"; exit 1;; esac;; esac
+done
 for name in $program $licenses/racers2.txt $licenses/third_party.txt $licenses/SDL3.txt $others; do
     [ -s "package/$name" ] || { echo "$name is missing"; exit 1; }
 done
