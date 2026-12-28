@@ -38,7 +38,7 @@ struct cRenderObject {
     cRenderObject(struct cObject *owner, const sFileName &name, const Vector *pos, const Quaternion *rot, int ownsModel)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(*rot), m_position(*pos),
           m_forcedMaterial(-1), m_ownsModel((unsigned int)ownsModel & 1), m_shadowable(0), m_shadowRegistered(0), m_sphereClip(1),
-          m_forcedOverride(0), m_flag5(0), m_number(NextNumber()), m_fadeAmount(0.0f), m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)),
+          m_forcedOverride(0), m_flag5(0), m_number(NextNumber() & 0x3ffffffu), m_fadeAmount(0.0f), m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)),
           m_fadeNear(DefaultFadeFront), m_fadeFar(DefaultFadeBack), m_bbox(0), m_activeLights(0xffffffff) {}
     // [inferred] The same for a render object whose place and model come later: cGoldenBrick::InitialiseObject 0x0043b550
     // expands it and builds the name in place (0x0043b5aa). Every store lies before the vtable's, so all are initialisers;
@@ -46,7 +46,7 @@ struct cRenderObject {
     cRenderObject(struct cObject *owner, const char *name, int ownsModel = 0)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(Vector(0.0f, 0.0f, 0.0f), 1.0f),
           m_position(0.0f, 0.0f, 0.0f), m_forcedMaterial(-1), m_ownsModel((unsigned int)ownsModel & 1), m_shadowable(0),
-          m_shadowRegistered(0), m_sphereClip(1), m_forcedOverride(0), m_flag5(0), m_number(NextNumber()), m_fadeAmount(0.0f),
+          m_shadowRegistered(0), m_sphereClip(1), m_forcedOverride(0), m_flag5(0), m_number(NextNumber() & 0x3ffffffu), m_fadeAmount(0.0f),
           m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)), m_fadeNear(DefaultFadeFront),
           m_fadeFar(DefaultFadeBack), m_bbox(0) {}
     // Default fade distances (LR2.MAP Render Object.cpp; were g_fadeNear549c74 / g_fadeFar549c78).
