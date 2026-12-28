@@ -38,7 +38,7 @@ struct cRenderObject {
     cRenderObject(struct cObject *owner, const sFileName &name, const Vector *pos, const Quaternion *rot, int ownsModel)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(*rot), m_position(*pos),
           m_forcedMaterial(-1), m_ownsModel((unsigned int)ownsModel & 1), m_shadowable(0), m_shadowRegistered(0), m_sphereClip(1),
-          m_forcedOverride(0), m_flag5(0), m_fadeAmount(0.0f), m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)),
+          m_forcedOverride(0), m_flag5(0), m_number(NextNumber()), m_fadeAmount(0.0f), m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)),
           m_fadeNear(DefaultFadeFront), m_fadeFar(DefaultFadeBack), m_bbox(0), m_activeLights(0xffffffff) {}
     // [inferred] The same for a render object whose place and model come later: cGoldenBrick::InitialiseObject 0x0043b550
     // expands it and builds the name in place (0x0043b5aa). Every store lies before the vtable's, so all are initialisers;
@@ -46,12 +46,17 @@ struct cRenderObject {
     cRenderObject(struct cObject *owner, const char *name, int ownsModel = 0)
         : m_owner(owner), m_model(0), m_modelName(name), m_orientation(Vector(0.0f, 0.0f, 0.0f), 1.0f),
           m_position(0.0f, 0.0f, 0.0f), m_forcedMaterial(-1), m_ownsModel((unsigned int)ownsModel & 1), m_shadowable(0),
-          m_shadowRegistered(0), m_sphereClip(1), m_forcedOverride(0), m_flag5(0), m_fadeAmount(0.0f),
+          m_shadowRegistered(0), m_sphereClip(1), m_forcedOverride(0), m_flag5(0), m_number(NextNumber()), m_fadeAmount(0.0f),
           m_fadeScale(1.0f / (DefaultFadeBack - DefaultFadeFront)), m_fadeNear(DefaultFadeFront),
           m_fadeFar(DefaultFadeBack), m_bbox(0) {}
     // Default fade distances (LR2.MAP Render Object.cpp; were g_fadeNear549c74 / g_fadeFar549c78).
     static float DefaultFadeFront;   // 0x00549c74 (= 150.0f)
     static float DefaultFadeBack;    // 0x00549c78 (= 200.0f)
+    static unsigned NextNumber()    // the port
+    {
+        s_lastNumber = s_lastNumber % 0x3ffffffu + 1;
+        return s_lastNumber;
+    }
     virtual void Render();      // slot 1  0x004a9bd0 (PS2 Render__13cRenderObjectFv 0x0020d340; vtable 0x00530f9c)
     cObject *m_owner;    // +0x04  owning game object (ctor param 1)
     cModel  *m_model;    // +0x08  the rendered model instance
@@ -69,6 +74,7 @@ struct cRenderObject {
     unsigned int m_sphereClip : 1;        // bit 3  set by the ctor
     unsigned int m_forcedOverride : 1;    // bit 4  SetForcedMaterial / SetForcedTexture
     unsigned int m_flag5 : 1;              // bit 5  cleared by the ctor [role unknown]
+    unsigned int m_number : 26;            // the port, in bits the original leaves free: never 0, and unlike the address no other object has had it. For renderers that remember the picture before
     float    m_depth;              // +0xb8  depth source without a bbox (cModel::Render) [inferred]
     float    m_shadowSignificance; // +0xbc  cached by RenderShadow
     float    m_fadeAmount;         // +0xc0, cObject::IsVisible computes the fade fraction
@@ -77,10 +83,7 @@ struct cRenderObject {
     float    m_fadeFar;            // +0xcc
     struct cBoundingBox *m_bbox;   // +0xd0  world-space box; centre @ +0x64
     cActiveLights m_activeLights;  // +0xd4, RenderDirectly / SetupLights
-#ifndef LR2_LAYOUT_CHECKS
-    unsigned m_number = ++s_lastNumber;     // the port: no other object has had it, unlike the address. For renderers that remember the picture before
-    static unsigned s_lastNumber;
-#endif
+    static unsigned s_lastNumber;  // the port
 
     // 0x004a9d20 (PS2 GetCentreOffset__13cRenderObjectCFv 0x0020d4e0, body-confirmed): the bbox centre,
     // or a function-local zeroed `Centre` when there is no box.
