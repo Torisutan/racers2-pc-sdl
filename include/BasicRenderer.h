@@ -14,6 +14,7 @@
 #include "Texture.h"
 #include "TextureBlends.h"
 #include "VertexBuffer.h"
+#include <vector>
 
 // m_watched of a buffer: a renderer that has not drawn it yet wants to know when it is about to be opened or deleted, or only the latter
 // (cBasicRenderer::BeforeOpen). For whatever it is opened: water and animated materials write although they open it for reading.
@@ -255,6 +256,8 @@ protected:
     // Calls DrawTerrainPicture, perhaps several times, for everything that is in sight. Each layer is added to what is there:
     // texture * weight * light.
     void DrawTerrain(cTerrain2 &terrain);
+    // All of the terrain in full detail, whatever is in sight. `textures` of the strips as in cTerrain2::m_textures.
+    void MakeWholeTerrain(cTerrain2 &terrain, std::vector<sTerrainStrip> &strips, std::vector<unsigned int> &indices);
     virtual void DrawTerrainPicture(const sTerrainPicture & /*picture*/) {}
 
     // Where a particle is on the screen, in pixels: top left, top right, bottom left, bottom right, before it is turned. depth: 0 to 1.
@@ -269,6 +272,7 @@ protected:
     void GetTextureTransform(int mapType, int isCube, sMatrix4 &matrix) const;
 
     int  CountTerrainPoints(const cTerrain2 &terrain, int level) const;             // of one part
+    template <class Draw> void CollectTerrain(const cTerrain2 &terrain, Draw draw);
     void AddTerrainGrid(const cTerrain2 &terrain, const sGridInfo &grid, sTerrainStrip &strip);
 
     struct sLight { int inUse, on; sLightSettings settings; };
