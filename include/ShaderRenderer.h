@@ -33,7 +33,7 @@ struct cCardTexture : cTexture {
     void UploadBitmap(cBitmap &bitmap) override;
 };
 
-struct cShaderRenderer : cNoRenderer, private cBufferWatcher {
+struct cShaderRenderer : cNoRenderer {
     cShaderRenderer();
 
     void Shutdown() override;
@@ -82,6 +82,10 @@ struct cShaderRenderer : cNoRenderer, private cBufferWatcher {
     void SetRenderPipeline(eRenderPipeline pipeline) override;
     void RenderOverlay(sOverlayProps &props, cTextureBlends &blends) override;
     void RenderPolygon(cPolygon &polygon) override;
+
+    void BeforeOpen(cMemoryVertexBuffer &vertices) override;
+    void BeforeOpen(cMemoryPrimitiveBuffer &indices) override;
+    void BeforeDelete() override;
 
 protected:
     // ---- what a renderer adds; it calls Shutdown last in its own
@@ -144,9 +148,6 @@ private:
     void PutFlat(const sFlatVertex *vertices, int count, int inPixels);
     void PutModel(cRenderGroup &group, const sModelDraw &draw, const unsigned short *lines, int numLineIndices);
     void DrawTerrainPicture(const sTerrainPicture &picture) override;
-    void BeforeOpen(cMemoryVertexBuffer &vertices) override;
-    void BeforeOpen(cMemoryPrimitiveBuffer &indices) override;
-    void BeforeDelete() override;
     void AddItem(eSceneKind kind, size_t number, int inPixels);
     eSceneLayer GetLayer() const;
     int  AddShining();                          // to the scene. -1 = without light

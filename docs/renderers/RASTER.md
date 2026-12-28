@@ -85,7 +85,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## Known
 
-- `cBufferWatcher` keeps the vertices of a scene as they were: the game changes some between two draws of one picture, and water and animated materials open them
+- `cBasicRenderer::BeforeOpen` keeps the vertices of a scene as they were: the game changes some between two draws of one picture, and water and animated materials open them
   "for reading" and write all the same.
 - The game deletes textures and vertices while a picture is begun, but only when nothing except its clearing is written down; that is drawn early then (`m_earlyScenes`).
 - Pictures of Vulkan are the same in each run of the same program; those of OpenGL differ now and then right after loading.

@@ -16,21 +16,21 @@
 #include <math.h>
 #include <string.h>
 
-cBufferWatcher *cBufferWatcher::s_watcher = 0;
+cBasicRenderer *cBasicRenderer::s_watching = 0;
 
 template <class cBuffer> static void TellBeforeOpen(cBuffer &buffer)
 {
-    if (buffer.m_watched == cBufferWatcher::WATCH_ALL) {
-        buffer.m_watched = cBufferWatcher::WATCH_DELETION;
-        cBufferWatcher::s_watcher->BeforeOpen(buffer);
+    if (buffer.m_watched == WATCH_ALL) {
+        buffer.m_watched = WATCH_DELETION;
+        cBasicRenderer::s_watching->BeforeOpen(buffer);
     }
 }
 
 template <class cBuffer> static void TellBeforeDelete(cBuffer &buffer)
 {
-    if (buffer.m_watched != cBufferWatcher::WATCH_NOTHING) {
-        buffer.m_watched = cBufferWatcher::WATCH_NOTHING;
-        cBufferWatcher::s_watcher->BeforeDelete();
+    if (buffer.m_watched != WATCH_NOTHING) {
+        buffer.m_watched = WATCH_NOTHING;
+        cBasicRenderer::s_watching->BeforeDelete();
     }
 }
 

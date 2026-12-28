@@ -7,9 +7,9 @@ cScene::cScene() : m_lastVertices(cBasicRenderer::MAX_BUFFERS), m_lastIndices(cB
 void cScene::Clear()
 {
     for (const sSceneVertices &vertices : m_vertices)
-        vertices.buffer->m_watched = cBufferWatcher::WATCH_NOTHING;
+        vertices.buffer->m_watched = WATCH_NOTHING;
     for (const sSceneIndices &indices : m_indices)
-        indices.buffer->m_watched = cBufferWatcher::WATCH_NOTHING;
+        indices.buffer->m_watched = WATCH_NOTHING;
     m_vertices.clear();         // all of them keep their memory
     m_indices.clear();
     m_order.clear();
@@ -65,7 +65,7 @@ size_t cScene::AddVertices(cMemoryVertexBuffer &buffer, size_t number)
     if (last.picture != m_picture || m_vertices[last.place].revision != buffer.m_revision) {
         last = { m_picture, m_vertices.size() };
         m_vertices.push_back({ &buffer, buffer.m_revision, 0, 0 });
-        buffer.m_watched = cBufferWatcher::WATCH_ALL;
+        buffer.m_watched = WATCH_ALL;
     }
     return last.place;
 }
@@ -76,7 +76,7 @@ size_t cScene::AddIndices(cMemoryPrimitiveBuffer &buffer, size_t number)
     if (last.picture != m_picture || m_indices[last.place].revision != buffer.m_revision) {
         last = { m_picture, m_indices.size() };
         m_indices.push_back({ &buffer, buffer.m_revision, 0, 0 });
-        buffer.m_watched = cBufferWatcher::WATCH_ALL;
+        buffer.m_watched = WATCH_ALL;
     }
     return last.place;
 }

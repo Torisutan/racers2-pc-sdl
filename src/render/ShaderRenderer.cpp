@@ -111,7 +111,7 @@ void cShaderRenderer::ResetStates()
     m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
     m_viaScene = CanDrawScene() && CmdLine_HasArg("/viascene");
     if (m_viaScene)
-        s_watcher = this;
+        s_watching = this;
     for (sSceneTexture &unit : m_units)
         unit = { -1, 0, 0 };
     m_state.colourWrite = 1;
