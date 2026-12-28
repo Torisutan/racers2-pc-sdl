@@ -26,6 +26,8 @@ struct cVulkanMemory {
     unsigned char *GetData(const sVulkanPart &part) const;       // of points and indices: where this program can write to it, 0 = it cannot
     VkDeviceMemory GetMemory(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].memory; }
     VkBuffer       GetBuffer(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].buffer; }
+    // For shaders, if `usage` has VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT.
+    VkDeviceAddress GetAddress(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].address + part.offset; }
 
 private:
     struct sGap { VkDeviceSize offset, size; };
@@ -35,6 +37,7 @@ private:
         VkDeviceSize      size;
         uint32_t          type;
         unsigned char    *data;         // 0 = only the graphics card can reach it
+        VkDeviceAddress   address;      // 0 = it has none
         std::vector<sGap> gaps;         // in order, never two that touch
     };
     int  TakeFrom(int block, const VkMemoryRequirements &needs, sVulkanPart &part);
@@ -52,15 +55,17 @@ struct sVulkanMapped {
     VkDeviceMemory memory;
     unsigned char *data;
     VkDeviceSize   size;
+    VkDeviceAddress address;        // for shaders, if `usage` has VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, else 0
 
-    sVulkanMapped() : buffer(VK_NULL_HANDLE), memory(VK_NULL_HANDLE), data(0), size(0) {}
+    sVulkanMapped() : buffer(VK_NULL_HANDLE), memory(VK_NULL_HANDLE), data(0), size(0), address(0) {}
     int  Make(const cVulkanDevice &device, VkDeviceSize bytes, VkBufferUsageFlags usage, VkMemoryPropertyFlags wished);     // 0 = failed
     void Delete(const cVulkanDevice &device);
 };
 
 // Sends textures, points and indices to the graphics card. What is sent is there for everything that is drawn after the next Send.
 struct cVulkanSender {
-    explicit cVulkanSender(cVulkanDevice &device);
+    // `anywhere`: every kind of shader may read it, else it is only drawn. Needs VULKAN_MODERN.
+    explicit cVulkanSender(cVulkanDevice &device, int anywhere = 0);
     int  Start();               // 0 = failed
     void Stop();
 
@@ -85,6 +90,7 @@ private:
     void ChangeSide(const sSide &side, VkImageLayout from, VkImageLayout to);
 
     cVulkanDevice &m_device;
+    const int      m_anywhere;
     sTurn          m_turns[TURNS];
     int            m_turn;
     int            m_open;              // it has commands
@@ -93,17 +99,19 @@ private:
 
 // What changes with every picture: it is written straight into memory that the graphics card reads, and is gone after that picture.
 struct cVulkanStream {
-    explicit cVulkanStream(cVulkanDevice &device) : m_device(device), m_turn(0), m_buffer(0), m_used(0) {}
+    // It is for vertices, indices and values, and for `usage` as well.
+    explicit cVulkanStream(cVulkanDevice &device, VkBufferUsageFlags usage = 0) : m_device(device), m_usage(usage), m_turn(0), m_buffer(0), m_used(0) {}
     void Stop();
     void Begin(int turn);       // the graphics card is done with what was put there in this turn before
 
-    struct sPlace { VkBuffer buffer; VkDeviceSize offset; };
+    struct sPlace { VkBuffer buffer; VkDeviceSize offset; VkDeviceAddress address; };       // the last as in sVulkanMapped
     void *Take(VkDeviceSize size, VkDeviceSize alignment, sPlace &place);       // 0 = there is no memory left
 
 private:
     enum { TURNS = 2, SIZE = 2 << 20 };
 
     cVulkanDevice             &m_device;
+    const VkBufferUsageFlags   m_usage;
     std::vector<sVulkanMapped> m_buffers[TURNS];
     int                        m_turn;
     size_t                     m_buffer;        // the one that is filled

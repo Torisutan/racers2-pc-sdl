@@ -106,12 +106,16 @@
 // For the modern renderer. 0 without VULKAN_MODERN (VulkanDevice.h).
 #define LR2_VULKAN_MODERN_FUNCTIONS(F) \
     F(CmdBeginRendering) \
+    F(CmdDrawIndexedIndirect) \
     F(CmdEndRendering) \
     F(CmdPipelineBarrier2) \
     F(CmdResetQueryPool) \
+    F(CmdSetCullMode) \
+    F(CmdSetDepthCompareOp) \
     F(CmdWriteTimestamp2) \
     F(CreateQueryPool) \
     F(DestroyQueryPool) \
+    F(GetBufferDeviceAddress) \
     F(GetQueryPoolResults)
 
 struct sVulkan {

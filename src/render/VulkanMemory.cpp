@@ -2,6 +2,14 @@
 #include "VulkanMemory.h"
 #include <string.h>
 
+static VkDeviceAddress FindAddress(const cVulkanDevice &device, VkBuffer buffer, VkBufferUsageFlags usage)
+{
+    VkBufferDeviceAddressInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
+    info.buffer = buffer;
+    return (usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) ? vk.GetBufferDeviceAddress(device.m_device, &info) : 0;
+}
+
 // ---- blocks
 
 cVulkanMemory::cVulkanMemory(cVulkanDevice &device, VkDeviceSize blockSize, VkBufferUsageFlags usage)
@@ -66,9 +74,11 @@ int cVulkanMemory::AddBlock(const VkMemoryRequirements &needs)
             vk.GetBufferMemoryRequirements(m_device.m_device, block.buffer, &whole);
         }
         const VkMemoryPropertyFlags writable = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
-        if (m_device.Allocate(whole, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_usage ? writable : 0, block.memory, &block.type) &&
+        if (m_device.Allocate(whole, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, m_usage ? writable : 0, block.memory, &block.type,
+                              (m_usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0) &&
             (!m_usage || vk.BindBufferMemory(m_device.m_device, block.buffer, block.memory, 0) == VK_SUCCESS)) {
             block.size = size;
+            block.address = FindAddress(m_device, block.buffer, m_usage);
             void *place = 0;
             if (m_usage && (m_device.m_memory.memoryTypes[block.type].propertyFlags & writable) == writable &&
                 vk.MapMemory(m_device.m_device, block.memory, 0, VK_WHOLE_SIZE, 0, &place) == VK_SUCCESS)
@@ -159,7 +169,8 @@ int sVulkanMapped::Make(const cVulkanDevice &device, VkDeviceSize bytes, VkBuffe
         return 0;
     }
     vk.GetBufferMemoryRequirements(device.m_device, buffer, &needs);
-    if (!device.Allocate(needs, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, wished, memory) ||
+    if (!device.Allocate(needs, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, wished, memory, 0,
+                         (usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT) != 0) ||
         vk.BindBufferMemory(device.m_device, buffer, memory, 0) != VK_SUCCESS ||
         vk.MapMemory(device.m_device, memory, 0, VK_WHOLE_SIZE, 0, &place) != VK_SUCCESS) {
         Delete(device);
@@ -167,6 +178,7 @@ int sVulkanMapped::Make(const cVulkanDevice &device, VkDeviceSize bytes, VkBuffe
     }
     data = (unsigned char *)place;
     size = bytes;
+    address = FindAddress(device, buffer, usage);
     return 1;
 }
 
@@ -179,7 +191,7 @@ void sVulkanMapped::Delete(const cVulkanDevice &device)
 
 // ---- sending
 
-cVulkanSender::cVulkanSender(cVulkanDevice &device) : m_device(device), m_turns(), m_turn(0), m_open(0), m_used(0)
+cVulkanSender::cVulkanSender(cVulkanDevice &device, int anywhere) : m_device(device), m_anywhere(anywhere), m_turns(), m_turn(0), m_open(0), m_used(0)
 {
 }
 
@@ -224,8 +236,12 @@ void cVulkanSender::Send()
     barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_INDEX_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-    vk.CmdPipelineBarrier(turn.commands, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &barrier, 0, 0, 0,
-                          0);
+    VkPipelineStageFlags users = VK_PIPELINE_STAGE_VERTEX_INPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    if (m_anywhere) {
+        barrier.dstAccessMask |= VK_ACCESS_SHADER_READ_BIT;
+        users |= VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+    }
+    vk.CmdPipelineBarrier(turn.commands, VK_PIPELINE_STAGE_TRANSFER_BIT, users, 0, 1, &barrier, 0, 0, 0, 0);
     VkSubmitInfo submit = {};
     submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submit.commandBufferCount = 1;
@@ -379,12 +395,14 @@ void *cVulkanStream::Take(VkDeviceSize size, VkDeviceSize alignment, sPlace &pla
     if (m_buffer == buffers.size()) {
         sVulkanMapped more;
         if (!more.Make(m_device, size > SIZE ? size : (VkDeviceSize)SIZE,
-                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
+                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | m_usage,
+                       VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
             return 0;
         buffers.push_back(more);
     }
     place.buffer = buffers[m_buffer].buffer;
     place.offset = m_used;
+    place.address = buffers[m_buffer].address ? buffers[m_buffer].address + m_used : 0;
     m_used += size;
     return buffers[m_buffer].data + place.offset;
 }

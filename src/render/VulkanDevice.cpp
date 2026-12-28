@@ -65,6 +65,7 @@ static const struct {
     LR2_NEED(since12, bufferDeviceAddress),
     LR2_NEED(since12, timelineSemaphore),
     LR2_NEED(since13, dynamicRendering),
+    LR2_NEED(since13, shaderDemoteToHelperInvocation),
     LR2_NEED(since13, synchronization2),
 #undef LR2_NEED
 };
@@ -380,7 +381,7 @@ int cVulkanDevice::StartDevice()
 }
 
 int cVulkanDevice::Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyFlags wanted, VkMemoryPropertyFlags wished, VkDeviceMemory &memory,
-                            uint32_t *type) const
+                            uint32_t *type, int addressed) const
 {
     for (const VkMemoryPropertyFlags flags : { wanted | wished, wanted, (VkMemoryPropertyFlags)0 })
         for (uint32_t i = 0; i < m_memory.memoryTypeCount; i++) {
@@ -388,8 +389,12 @@ int cVulkanDevice::Allocate(const VkMemoryRequirements &needs, VkMemoryPropertyF
                 continue;
             if (flags == 0 && (wanted & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))       // it could not be used
                 return 0;
+            VkMemoryAllocateFlagsInfo more = {};
+            more.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO;
+            more.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
             VkMemoryAllocateInfo info = {};
             info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+            info.pNext = addressed ? &more : 0;
             info.allocationSize = needs.size;
             info.memoryTypeIndex = i;
             if (vk.AllocateMemory(m_device, &info, 0, &memory) == VK_SUCCESS) {

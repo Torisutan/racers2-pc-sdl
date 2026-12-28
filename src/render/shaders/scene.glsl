@@ -1,0 +1,42 @@
+// What the shaders of the modern renderer know of a picture, as VulkanObjects.cpp puts it into memory. All of it lies there without gaps.
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#extension GL_EXT_scalar_block_layout : require
+
+struct sCamera {
+    mat4   toPicture;           // from the world
+    mat4x3 view;
+    vec3   eye;                 // in the world
+};
+struct sObject {
+    mat4x3 world;
+    uvec2  points;              // where its vertices are
+    uint   size;                // of a vertex. This and the places in it count in numbers of four bytes, NOTHING = it does not have that
+    uint   position, normal, colour, place;
+    uint   material, camera;
+    uint   firstLight;
+    int    numLights;           // -1 = the vertices have their final colour
+};
+struct sMaterial {
+    vec4   glow, ambient, diffuse, specular;    // see sModelMaterial
+    mat4x3 secondTransform;
+    float  alpha, leastAlpha;
+    uint   combine;             // eTextureCombine
+    uint   secondFrom;          // see sModelDraw
+    uint   secondIsCube;
+    uint   picture, pictureSampler, second, secondSampler;      // in the table of textures
+};
+struct sLight {
+    vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world
+};
+const uint NOTHING = 0xffffffffu;
+
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Objects { sObject all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Materials { sMaterial all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lights { sLight all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Points { uint all[]; };
+
+layout(push_constant, scalar) uniform Places {
+    uvec2 cameras, objects, materials, lights;
+};

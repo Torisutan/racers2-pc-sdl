@@ -122,6 +122,8 @@ protected:
     virtual int  CanDrawScene() const { return 0; }
     // Does it always do so, and needs what no camera sees and all lights as well?
     virtual int  NeedsWholeScene() const { return 0; }
+    // All of it at once, in place of the calls above for each thing. It may change the area of the current viewport. 0 = it does not do that
+    virtual int  DrawWholeScene(const cScene &) { return 0; }
 
     // ---- what it can use
 

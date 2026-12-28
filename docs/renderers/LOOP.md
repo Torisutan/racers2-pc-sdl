@@ -68,7 +68,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- RASTER B3b
+- RASTER B4: terrain, everything transparent, particles, overlays; and the picture in sRGB
 
 ## Waiting for the owner
 
