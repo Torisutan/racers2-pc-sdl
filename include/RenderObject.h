@@ -77,6 +77,10 @@ struct cRenderObject {
     float    m_fadeFar;            // +0xcc
     struct cBoundingBox *m_bbox;   // +0xd0  world-space box; centre @ +0x64
     cActiveLights m_activeLights;  // +0xd4, RenderDirectly / SetupLights
+#ifndef LR2_LAYOUT_CHECKS
+    unsigned m_number = ++s_lastNumber;     // the port: no other object has had it, unlike the address. For renderers that remember the picture before
+    static unsigned s_lastNumber;
+#endif
 
     // 0x004a9d20 (PS2 GetCentreOffset__13cRenderObjectCFv 0x0020d4e0, body-confirmed): the bbox centre,
     // or a function-local zeroed `Centre` when there is no box.

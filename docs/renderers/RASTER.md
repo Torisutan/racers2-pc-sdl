@@ -33,7 +33,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **A. One scene, for both renderers**
-- [ ] A2 A lasting number for each object, its matrix of the picture before, and movement for each vertex where models bend (skins, water, flags)
 - [ ] A3 What is not in sight: whole terrain and the level's fixed models once at loading; moving ones near the camera. The game's own lists and its random numbers stay untouched
 - [ ] A4 All lights of the level in world space, with kind and range; the sun as the strongest directional one
 - [ ] A5 `/scene FILE` writes a summary (objects, triangles, lights, textures) for tests; same scene, same file
@@ -108,3 +107,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 ## Done
 
 - A1 `cScene` (`include/Scene.h`): `cShaderRenderer` writes a picture down, `FinishScene` draws it. `/viascene` does so with Vulkan, the same to the byte (PR 127)
+- A2 `cScene::Connect` finds each model again in the picture before: `number`, `worldBefore`, `pointsBefore`, and `before` of its camera. `/scenebefore` draws everything where it was, to test that. What just came into sight has no place before until A3

@@ -17,6 +17,8 @@ cRenderObject::~cRenderObject()
 {
 }
 
+unsigned cRenderObject::s_lastNumber = 0;
+
 // cRenderObject::~cRenderObject() [scalar deleting destructor]  (OG 0x0043b8a0, 0x1e bytes) — MSVC
 // ??_G thunk: run ~cRenderObject() (RealDtor 0x004a9870), then operator delete(this) iff the
 // deleting flag (hidden 2nd arg, bit0) is set.

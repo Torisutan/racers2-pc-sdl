@@ -213,7 +213,8 @@ struct cBasicRenderer : cRenderer {
     // Called for the buffers that are watched. s_watching must be there as long as there are any.
     virtual void BeforeOpen(cMemoryVertexBuffer & /*vertices*/) {}
     virtual void BeforeOpen(cMemoryPrimitiveBuffer & /*indices*/) {}
-    virtual void BeforeDelete() {}
+    virtual void BeforeDelete(cMemoryVertexBuffer & /*vertices*/) {}
+    virtual void BeforeDelete(cMemoryPrimitiveBuffer & /*indices*/) {}
     static cBasicRenderer *s_watching;
 
     int  InitialisePlatformSpecificGeometry(cFile *, cModel *, unsigned int, int, int, int) override { return 0; }

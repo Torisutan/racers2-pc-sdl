@@ -31,6 +31,9 @@ They say what the next round needs, not what happened; that is in git.
 ## Rules
 
 - **The race stays the same bit for bit.** A renderer reads the game and never changes it. Every step compares the state hash with `/renderer none`.
+- **As fast as possible.** Every step measures the time of a picture before and after, average and longest. The old renderers do not get slower, and an effect that costs much is
+  made cheaper or becomes an option for fast cards. It is not left out for that.
+- **Network games stay stable.** The picture never holds up the race or the network, however long it takes.
 - **The old renderers stay** as they are: DirectX 8, OpenGL and Vulkan show the look of 2001 and run on small computers. Their pictures do not change through this work.
 - Neither new renderer becomes the default, and nothing new appears in the game's menus, without the owner's decision. They are chosen with `/renderer` or in `settings.ini`.
 - **Licences.** The repository is public. Code from outside only under MIT, BSD, Apache 2 or the like, noted in `third_party/LICENSES.txt`. NVIDIA's RTX SDKs (NRD, RTXDI, RTXPT, DLSS) are
@@ -44,6 +47,7 @@ They say what the next round needs, not what happened; that is in git.
 - Builds with GCC, Clang and MSVC, 32 and 64 bit, with the strict settings
 - Same race as "none" on all five tracks; `/checkvulkan` without a message; memory stable over ten races
 - Pictures looked at by eye, not only compared: five worlds, split screen, menus, a bonus round
+- A network race between a computer with this renderer and one with another: same state, no lost connection, also with an artificially slow picture
 - Time per picture entered in the table, on the fast card and, for `modern`, on the slowest supported one
 - A fault found is first repeated by a test
 - The full check of all systems before each merge that touches shared code; for new files alone, the builds and the checks above
@@ -64,7 +68,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- RASTER A2
+- RASTER A3
 
 ## Waiting for the owner
 
