@@ -1245,6 +1245,17 @@ int cGameManager::HasRestoredContent()
     return restored;
 }
 
+// The bosses of Mars and the Arctic look for obstacles, as all other drivers do: docs/BUGS.md. Changes their races, so only on request.
+int cGameManager::HasSmartBosses()
+{
+    static int smart = -1;
+    if (smart < 0) {
+        int value = 0;
+        smart = CmdLine_HasArg("/smartbosses") || (ReadSetting("Game", "SmartBosses", &value) && value != 0);
+    }
+    return smart;
+}
+
 int cGameManager::ReadSettingText(const char *section, const char *name, char *value, int size)
 {
     sDirectoryName path;

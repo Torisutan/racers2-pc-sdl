@@ -440,23 +440,28 @@ static void TestMusicPlayer()
         wrong += whole[i] != expected[i / 2] || whole[i + 1] != expected[i / 2 + 1];
     CHECK(wrong == 0);
 
-    // Another file after the end of the first one, then that one again and again.
+    // Another file after the end of the first one, then that one again and again. The first is longer than the player's room, so the
+    // thread cannot be past its end before it hears of the second.
     static const char NextPath[] = "soundtest.next";
     file.Close();                                           // Windows does not rename open files
     player.Stop();
     CHECK(rename(MusicPath, NextPath) == 0);
     WriteMusic(MakeMusic(2, 300, std::vector<unsigned char>(data.begin() + 600, data.begin() + 1500)));
     Values both;
-    CHECK(file.Open(MusicPath));
-    for (int i = 0; i < 3; i++) {
+    CHECK(file.Open(NextPath));
+    while (!file.IsAtEnd()) {
         Values block = ReadBlock(file);
         both.insert(both.end(), block.begin(), block.end());
     }
-    CHECK(file.IsAtEnd());
+    CHECK(both.size() > 16384 * 2 && both.size() < 90000);
+    CHECK(file.Open(MusicPath));
+    while (both.size() < 100000) {
+        Values block = ReadBlock(file);
+        both.insert(both.end(), block.begin(), block.end());
+    }
     file.Close();
-    both.insert(both.end(), expected.begin(), expected.begin() + 100000);
-    CHECK(player.Play(MusicPath));
-    player.SetNext(NextPath);
+    CHECK(player.Play(NextPath));
+    player.SetNext(MusicPath);
     whole.clear();
     while (whole.size() < 200000) {
         player.Fill();
