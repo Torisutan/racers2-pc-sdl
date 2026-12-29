@@ -71,10 +71,20 @@ vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
 // How much of the sun reaches a place. `shadow`: 1 = none. In a cave its painted light knows it too, and the shadow is never as dark as outside.
 float GetSun(uint sun, float open, float shadow) { return sun == 1 ? max(open * shadow, BOUNCED) : shadow; }
 
-// `open`: see GetOpen. `shaded`: the sun throws shadows; then its light is only in `sun`, and `shadow` (GetSun) counts for its shine.
+// How much of the light from everywhere gets to a surface that faces that way, see sSkyLight. `open`: under a roof the sky does not count.
+vec3 GetSky(vec3 always, vec3 x, vec3 y, vec3 z, vec3 facing, float open)
+{
+    const float size = length(facing);
+    if (size == 0.0)
+        return vec3(1.0);
+    return mix(vec3(1.0), clamp(always + (x * facing.x + y * facing.y + z * facing.z) / size, 0.2, 2.0), open);
+}
+#define SKY_LIGHT(from, facing, open) GetSky(from.sky[0], from.sky[1], from.sky[2], from.sky[3], facing, open)
+
+// `sky`: see GetSky. `open`: see GetOpen. `shaded`: the sun throws shadows; then its light is only in `sun`, and `shadow` (GetSun) counts for its shine.
 // `lamp`: which one has shadows (cone.w), `lampShadow` how much of its light gets here.
 // `painted`: what comes from everywhere is no guess there. `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
-sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool shaded, bool painted, float shadow, float lamp, float lampShadow,
+sLit GetLight(uint first, int count, vec3 around, vec3 sky, vec3 own, float open, bool shaded, bool painted, float shadow, float lamp, float lampShadow,
               vec3 facing, vec3 seen, vec3 eye,
               vec3 base, float unevenness, float roughness, float metal, bool shiny)
 {
@@ -86,6 +96,7 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
     lit.sun = lit.shine = lit.lamps = lit.lamp = vec3(0.0);
     lit.faces = 0.0;
     const vec3 everywhere = lit.around;
+    float left = 1.0;                           // of the light from everywhere, the rest belongs to the sun
     vec3 toLight;
     float strength;
     for (int i = 0; i < count; i++) {
@@ -97,6 +108,7 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
         if (isSun && !painted) {
             lit.faces = smoothstep(0.0, 0.4, towards);
             lit.light -= everywhere * (1.0 - SKY);
+            left = SKY;
             lit.sun += everywhere * (1.0 - SKY) * lit.faces;
         }
         if (towards <= 0.0)
@@ -132,6 +144,8 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
             lit.shine += ToLight(clamp(LIGHT(light).diffuse.rgb * strength, 0.0, MOST)) * mirrored * (wide / (bottom * bottom) * seenPart * towards);
         }
     }
+    lit.light += everywhere * left * (sky - 1.0);
+    lit.around *= sky;
     lit.light = max(lit.light, 0.0);            // there are lights that take some away
     return lit;
 }

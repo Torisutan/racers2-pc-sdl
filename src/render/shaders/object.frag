@@ -25,6 +25,7 @@ layout(location = 6) in vec3 seen;
 layout(location = 10) in float open;
 layout(location = 11) in vec3 sun;
 layout(location = 12) in vec4 lamp;
+layout(location = 13) in vec4 haze;
 #if TERRAIN
 layout(location = 7) in vec4 weights;
 #endif
@@ -75,7 +76,7 @@ void main()
     }
     const vec3 there = ToLinear(dark), more = ToLinear(all) - there;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
-    colour = vec4(plain / max(all, 0.001) * (there + more * shadow), 1.0);
+    colour = vec4(plain / max(all, 0.001) * (there + more * shadow) * haze.a + haze.rgb, 1.0);
 }
 #else
 vec3 FromTexture(vec3 light) { return onScreen ? ToSeen(light) : light; }
@@ -104,7 +105,7 @@ void main()
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
         light = vec4(gloss - lost + (sun + lost * lamp.a) * shadow, clamp(own.a, 0.0, 1.0));
         if (shines) {
-            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,
+            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open), own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,
                                       shines ? GetLamp() : 1.0, facing, seen, camera.eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
@@ -143,11 +144,15 @@ void main()
         colour.rgb += gloss;
     else
         colour.rgb += surface.isClear != 0 ? shine / max(colour.a, 0.05) : shine;
+    if (!onScreen)
+        colour.rgb = colour.rgb * haze.a + haze.rgb;
     if (!onScreen && surface.darkens != 0) {
         // Black with an alpha of 0.5 leaves half of the numbers of the picture behind it, but only a fifth of its light.
         float dark = 1.0 - ToLinear(vec3(1.0 - clamp(colour.a, 0.0, 1.0))).r;
         float own = surface.darkens == 2 ? 0.0 : ToSeen(vec3(max(colour.r, max(colour.g, colour.b)))).r;
         colour.a = mix(dark, colour.a, own);
+        if (surface.darkens == 2)
+            colour.a *= haze.a;
     }
 }
 #endif

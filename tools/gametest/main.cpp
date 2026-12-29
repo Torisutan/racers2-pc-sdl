@@ -29,6 +29,7 @@
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
+#include "SkyLight.h"
 #include "SunShadows.h"
 #include "MemorySystem.h"
 #include "VulkanGraph.h"
@@ -2224,6 +2225,48 @@ static void TestSunShadows()
     CHECK(FindBall(bytes, sizeof(places[0]), 0, middle) < 0.0f);
 }
 
+// A box around the world with one colour on each side
+static sSkyLight LightOfBox(const unsigned char (&sides)[6])
+{
+    cSkyLight sky;
+    for (int side = 0; side < 6; side++) {
+        unsigned char pixels[cSkyLight::SMALL * cSkyLight::SMALL * 4];
+        memset(pixels, sides[side], sizeof(pixels));
+        const int axis = side / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
+        static const float corners[6][2] = { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f } };
+        for (int half = 0; half < 2; half++) {
+            float places[3][3], uv[3][2];
+            for (int i = 0; i < 3; i++) {
+                const float (&corner)[2] = corners[half * 3 + i];
+                uv[i][0] = corner[0];
+                uv[i][1] = corner[1];
+                places[i][axis] = side & 1 ? -5.0f : 5.0f;
+                places[i][u] = corner[0] * 10.0f - 5.0f;
+                places[i][v] = corner[1] * 10.0f - 5.0f;
+            }
+            sky.AddTriangle(places, uv, pixels);
+        }
+    }
+    return sky.Finish();
+}
+
+static void TestSkyLight()
+{
+    // The same all around: from above comes more than from the ground, from the sides the average.
+    const sSkyLight even = LightOfBox({ 200, 200, 200, 200, 200, 200 });
+    for (int colour = 0; colour < 3; colour++) {
+        CHECK(fabsf(even.way[0][colour] - 1.0f) < 0.001f && fabsf(even.way[1][colour]) < 0.01f && fabsf(even.way[3][colour]) < 0.01f);
+        CHECK(fabsf(even.way[2][colour] - 0.65f / 1.35f) < 0.02f);
+    }
+    // Brighter where x is large, and what is below the horizon does not count.
+    const sSkyLight bright = LightOfBox({ 255, 60, 128, 0, 128, 128 }), below = LightOfBox({ 255, 60, 128, 255, 128, 128 });
+    CHECK(bright.way[1][0] > 0.3f && fabsf(bright.way[3][0]) < 0.01f && fabsf(bright.way[0][0] - 1.0f) < 0.001f);
+    CHECK(memcmp(&bright, &below, sizeof(bright)) == 0);
+    CHECK(fabsf(even.horizon[0] - 0.5776f) < 0.001f && even.haze > 0.0f && cSkyLight::Nothing().haze == 0.0f);
+    const sSkyLight night = LightOfBox({ 0, 0, 0, 0, 0, 0 }), nothing = cSkyLight().Finish();
+    CHECK(night.way[0][0] == 1.0f && night.way[2][0] == 0.0f && nothing.way[0][0] == 1.0f && nothing.way[2][0] == 0.0f);
+}
+
 // ---- which images of a picture share memory
 
 static void TestGraphMemory()
@@ -2291,6 +2334,7 @@ int main(int argc, char **argv)
         TestGraphMemory();
         TestMaterialRules();
     TestSunShadows();
+    TestSkyLight();
         TestMemoryInMovies();
         TestGameFolder();
         TestDataFolder();
