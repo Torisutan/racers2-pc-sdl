@@ -195,6 +195,7 @@ set(LR2_SOURCES
     src/render/VulkanPipelines.cpp
     src/render/VulkanScreen.cpp
     src/render/VulkanGraph.cpp
+    src/render/VulkanRays.cpp
     src/render/VulkanObjects.cpp
     src/render/MaterialRules.cpp
     src/render/ScreenRays.cpp

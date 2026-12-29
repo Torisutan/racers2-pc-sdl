@@ -17,15 +17,20 @@ static const uint32_t NOTHING = 0xffffffffu;
 cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures)
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-      m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
+      m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
     static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 196 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
-int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces)
+int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, cVulkanRays *rays)
 {
+    m_rays = rays;
+    if (rays) {
+        m_memory.AddUsage(VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
+        m_stream.AddUsage(VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
+    }
     m_softShadows = softShadows;
     m_hasOcclusion = occlusion;
     m_isSteady = steady;
@@ -50,7 +55,8 @@ void cVulkanObjects::Stop()
     m_keptOrders.clear();
     m_memory.Stop();
     m_stream.Stop();
-    m_strip = m_rectangles = m_terrain = m_wholeTerrain = sVulkanPart();
+    m_strip = m_rectangles = m_terrain = m_wholeTerrain = m_terrainList = sVulkanPart();
+    m_terrainListCount = 0;
     m_terrainParts.clear();
     for (const sPipeline &made : m_pipelines)
         vk.DestroyPipeline(device, made.pipeline, 0);
@@ -388,19 +394,51 @@ void cVulkanObjects::SetTerrain(const sTerrainPoint *points, int count)
     for (int i = 0; i < count; i++)
         m_terrainPlaces.insert(m_terrainPlaces.end(), { points[i].position.x, points[i].position.y, points[i].position.z });
     Retire(m_wholeTerrain);
+    Retire(m_terrainList);
+    m_terrainListCount = 0;
     m_terrainParts.clear();
 }
 
 // In parts, as only few of them are near a camera. Each goes on with the last two points of the one before.
-void cVulkanObjects::SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices)
+void cVulkanObjects::SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices, const cSystemVector<sTerrainStrip> &coarseStrips,
+                                     const cSystemVector<unsigned int> &coarseIndices)
 {
-    enum { PART = 600 };
     Retire(m_wholeTerrain);
+    Retire(m_terrainList);
+    m_terrainListCount = 0;
     m_terrainParts.clear();
-    const size_t size = indices.size() * sizeof(indices[0]);
+    cSystemVector<unsigned int> both = indices;
+    both.insert(both.end(), coarseIndices.begin(), coarseIndices.end());
+    const size_t size = both.size() * sizeof(both[0]);
     if (size == 0 || !m_memory.TakeForBuffer(size, m_wholeTerrain))
         return;
-    m_sender.SendBuffer(m_memory, m_wholeTerrain, indices.data(), size);
+    m_sender.SendBuffer(m_memory, m_wholeTerrain, both.data(), size);
+    if (m_rays) {
+        cSystemVector<uint32_t> list;
+        for (const sTerrainStrip &strip : strips)
+            for (int i = 0; i + 2 < strip.numIndices; i++) {
+                const unsigned int *const corners = &indices[(size_t)(strip.first + i)];
+                if (corners[0] == corners[1] || corners[1] == corners[2] || corners[0] == corners[2])
+                    continue;                   // it only leads to the next part
+                list.push_back(corners[0]);
+                list.push_back(corners[1 + i % 2]);
+                list.push_back(corners[2 - i % 2]);
+            }
+        const size_t bytes = list.size() * sizeof(list[0]);
+        if (bytes > 0 && m_memory.TakeForBuffer(bytes, m_terrainList)) {
+            m_sender.SendBuffer(m_memory, m_terrainList, list.data(), bytes);
+            m_terrainListCount = (uint32_t)list.size();
+            m_terrainNumber++;
+        }
+    }
+    AddTerrainParts(strips, indices, 0, NEAR_TILES);
+    AddTerrainParts(coarseStrips, coarseIndices, (uint32_t)indices.size(), WIDE_TILES);
+}
+
+// `start`: where `indices` are in m_wholeTerrain
+void cVulkanObjects::AddTerrainParts(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices, uint32_t start, int tiles)
+{
+    enum { PART = 600 };
     cSystemVector<float> places;
     for (const sTerrainStrip &strip : strips)
         for (int first = 0; first + 2 < strip.numIndices; first += PART - 2) {
@@ -411,7 +449,7 @@ void cVulkanObjects::SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips,
                 if (point + 2 < m_terrainPlaces.size())
                     places.insert(places.end(), m_terrainPlaces.begin() + (ptrdiff_t)point, m_terrainPlaces.begin() + (ptrdiff_t)point + 3);
             }
-            sTerrainPart part = { (uint32_t)(strip.first + first), (uint32_t)count, {} };
+            sTerrainPart part = { start + (uint32_t)(strip.first + first), (uint32_t)count, {}, tiles };
             part.ball.radius = FindBall((const unsigned char *)places.data(), 3 * sizeof(float), places.size() / 3, part.ball.middle);
             m_terrainParts.push_back(part);
         }
@@ -461,8 +499,8 @@ cVulkanObjects::sOrder cVulkanObjects::PlaceOrder(const cScene &scene, const sSc
         Keep(kept, indices.revision, m_list.data(), m_list.size() * sizeof(m_list[0]));
     }
     if (kept.part.block < 0)
-        return { VK_NULL_HANDLE, 0 };
-    return { m_memory.GetBuffer(kept.part), (uint32_t)(kept.part.offset / sizeof(unsigned short)) };
+        return { VK_NULL_HANDLE, 0, 0 };
+    return { m_memory.GetBuffer(kept.part), (uint32_t)(kept.part.offset / sizeof(unsigned short)), m_memory.GetAddress(kept.part) };
 }
 
 // ---- a scene
@@ -486,8 +524,7 @@ static void CopyRows(float (&to)[4][3], const sMatrix4 &from)
             to[row][i] = from.m[row][i];
 }
 
-// Where the camera is: the place that `view` moves to 0, 0, 0.
-static void FindEye(const sMatrix4 &view, float (&eye)[3])
+void cVulkanObjects::FindEye(const sMatrix4 &view, float (&eye)[3])
 {
     const float (&m)[4][4] = view.m;
     float across[3][3], size = 0.0f;
@@ -754,7 +791,7 @@ int cVulkanObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, 
     const sBall &ball = m_balls[model.points];
     if (ball.radius < 0.0f)
         return 0;
-    sCaster caster = { 0, look.holes, GetBuffer(order.buffer), (uint32_t)m_objects.size(), order.first, count, {} };
+    sCaster caster = { 0, look.holes, GetBuffer(order.buffer), (uint32_t)m_objects.size(), order.first, count, {}, ALL_TILES };
     MoveBall(object.world, ball.middle, ball.radius, caster.ball.middle, caster.ball.radius);
     bool reaches = false;
     for (size_t i = m_firstTile; i < m_sun->m_tiles.size() && !reaches; i++)
@@ -765,10 +802,8 @@ int cVulkanObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, 
     return 1;
 }
 
-void cVulkanObjects::AddTerrainCasters(const cScene &scene)
+cVulkanObjects::sCardObject cVulkanObjects::GetWholeTerrain(const cScene &scene) const
 {
-    if (m_terrainParts.empty() || m_wholeTerrain.block < 0 || m_terrain.block < 0 || scene.m_terrains.empty())
-        return;
     sCardObject object = {};
     object.moved = NOTHING;
     for (const sSceneItem &item : scene.m_items)
@@ -781,13 +816,56 @@ void cVulkanObjects::AddTerrainCasters(const cScene &scene)
     object.position = offsetof(sTerrainPoint, position) / 4;
     object.normal = object.colour = object.place = NOTHING;
     object.numLights = -1;
+    return object;
+}
+
+int cVulkanObjects::AddForRays(const cScene &scene, const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count)
+{
+    const sDrawState &state = item.state;
+    if ((item.layer != SCENE_WORLD && item.layer != SCENE_UNSEEN) || m_numRayCameras == 0 || look.shape != TRIANGLES || !state.depthTest || !state.colourWrite ||
+        (item.layer == SCENE_WORLD && !m_rayCameras[(size_t)item.camera]))
+        return 0;
+    if (m_numRayCameras > 1) {          // each camera has drawn it
+        const sRayKey key = { model.object, model.points, model.order, item.world, model.source, model.count, item.camera };
+        for (const sRayKey &other : m_rayKeys)
+            if (other.camera != key.camera && other.object == key.object && other.points == key.points && other.order == key.order && other.world == key.world &&
+                other.source == key.source && other.count == key.count)
+                return 0;
+        m_rayKeys.push_back(key);
+    }
+    const sSceneVertices &vertices = scene.m_vertices[model.points];
+    const sSceneIndices &indices = scene.m_indices[model.order];
+    cMemoryVertexBuffer &buffer = *vertices.buffer;
+    const sRayMesh mesh = { vertices.number, indices.number, vertices.revision, indices.revision, count, m_points[model.points] + (VkDeviceAddress)buffer.GetVectorOffset(), order.address,
+                            (uint32_t)buffer.GetVertexSize(), (uint32_t)buffer.GetNumVertices(), VK_INDEX_TYPE_UINT16 };
+    m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), state.blend || !state.depthWrite ? RAY_CLEAR : look.holes ? RAY_HOLES : RAY_SOLID);
+    return 1;
+}
+
+void cVulkanObjects::AddTerrainForRays(const cScene &scene)
+{
+    static_assert((int)cVulkanRays::MAX_MESHES > (int)cBasicRenderer::MAX_BUFFERS, "the last number is that of the terrain");
+    if (m_terrain.block < 0 || m_terrainList.block < 0 || m_terrainListCount == 0 || scene.m_terrains.empty())
+        return;
+    const sCardObject object = GetWholeTerrain(scene);
+    const sRayMesh mesh = { cVulkanRays::MAX_MESHES - 1, 0, m_terrainNumber, 0, m_terrainListCount, m_memory.GetAddress(m_terrain) + offsetof(sTerrainPoint, position),
+                            m_memory.GetAddress(m_terrainList), (uint32_t)sizeof(sTerrainPoint), (uint32_t)(m_terrainPlaces.size() / 3), VK_INDEX_TYPE_UINT32 };
+    m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), RAY_SOLID);
+    m_objects.push_back(object);
+}
+
+void cVulkanObjects::AddTerrainCasters(const cScene &scene)
+{
+    if (m_terrainParts.empty() || m_wholeTerrain.block < 0 || m_terrain.block < 0 || scene.m_terrains.empty())
+        return;
+    const sCardObject object = GetWholeTerrain(scene);
     const VkBuffer indices = m_memory.GetBuffer(m_wholeTerrain);
     const int buffer = GetBuffer(indices);
     const uint32_t first = (uint32_t)(m_wholeTerrain.offset / sizeof(unsigned int));
     for (const sTerrainPart &part : m_terrainParts) {
         if (part.ball.radius < 0.0f)
             continue;
-        sCaster caster = { 1, 0, buffer, (uint32_t)m_objects.size(), first + part.first, part.count, part.ball };
+        sCaster caster = { 1, 0, buffer, (uint32_t)m_objects.size(), first + part.first, part.count, part.ball, part.tiles };
         for (int i = 0; i < 3; i++)         // it is moved, but never turned
             caster.ball.middle[i] += object.world[3][i];
         m_casters.push_back(caster);
@@ -845,7 +923,7 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
         if (room == 0)
             return;
         memcpy(room, &scene.m_lines[(size_t)model.lines], size);
-        order = { place.buffer, (uint32_t)(place.offset / sizeof(unsigned short)) };
+        order = { place.buffer, (uint32_t)(place.offset / sizeof(unsigned short)), 0 };
         count = (uint32_t)model.count;
         look.shape = LINES;
     }
@@ -873,10 +951,11 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
     }
     look.shines = !over && object.numLights >= 0 && Shines(item, model);
     const int throws = m_throwsShadows && AddCaster(item, model, object, look, order, count);
-    if (item.layer != SCENE_UNSEEN || (throws && look.holes))       // else nobody asks for it
+    const int followed = m_rays && AddForRays(scene, item, model, object, look, order, count);
+    if (item.layer != SCENE_UNSEEN || followed || (throws && look.holes))       // else nobody asks for it
         object.material = AddModelMaterial(item, model);
     if (item.layer == SCENE_UNSEEN) {
-        if (throws)
+        if (throws || followed)
             m_objects.push_back(object);
         return;
     }
@@ -1026,11 +1105,12 @@ void cVulkanObjects::AddShadowSteps(const cSunShadows &sun, const sTables &table
     std::sort(m_casters.begin(), m_casters.end());
     for (size_t number = m_firstTile; number < sun.m_tiles.size(); number++) {
         const sShadowTile &tile = sun.m_tiles[number];
+        const bool wide = tile.IsWide();
         m_commands.clear();
         const size_t firstStep = m_shadowSteps.size();
         const sCaster *last = 0;
         for (const sCaster &caster : m_casters) {
-            if (!cSunShadows::Reaches(tile, caster.ball.middle, caster.ball.radius))
+            if (caster.tiles == (wide ? NEAR_TILES : WIDE_TILES) || !cSunShadows::Reaches(tile, caster.ball.middle, caster.ball.radius))
                 continue;
             if (last == 0 || !last->IsLike(caster)) {
                 sShadowStep step = {};
@@ -1137,6 +1217,10 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_surfaces = &surfaces;
     const size_t numCameras = scene.m_cameras.size();
     m_throwsShadows = false;
+    m_rayScene = 0;
+    m_numRayCameras = 0;
+    m_rayCameras.clear();
+    m_rayKeys.clear();
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
     for (size_t i = 0; i < toPicture.size(); i++) {
@@ -1161,6 +1245,10 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
             if (views.known[number])
                 camera.movement = (uint32_t)number;
         }
+        if (i < numCameras) {
+            m_rayCameras.push_back(shadows[i].rays >= 0);
+            m_numRayCameras += shadows[i].rays >= 0;
+        }
         if (i < numCameras && shadows[i].first >= 0) {
             camera.firstTile = (uint32_t)shadows[i].first;
             camera.numTiles = cSunShadows::TILES;
@@ -1182,7 +1270,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     FindOver(scene);
     for (size_t i = 0; i < scene.m_items.size(); i++) {
         const sSceneItem &item = scene.m_items[i];
-        if (item.layer == SCENE_UNSEEN ? !m_throwsShadows || item.kind != SCENE_MODEL : m_throwsShadows && IsOldShadow(scene, item, surfaces))
+        if (item.layer == SCENE_UNSEEN ? (!m_throwsShadows && !(m_rays && m_numRayCameras > 0)) || item.kind != SCENE_MODEL : m_throwsShadows && IsOldShadow(scene, item, surfaces))
             continue;
         switch (item.kind) {
         case SCENE_CLEAR:
@@ -1206,6 +1294,10 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     }
     if (m_throwsShadows)
         AddTerrainCasters(scene);
+    if (m_rays && m_numRayCameras > 0) {
+        AddTerrainForRays(scene);
+        m_rayScene = m_rays->Finish(m_stream);
+    }
     m_movements = Send(views.movements);
     const sTables tables = SendTables(sun);
     AddShadowSteps(sun, tables);

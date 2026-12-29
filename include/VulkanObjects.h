@@ -13,6 +13,7 @@
 #include "SkyLight.h"
 #include "SunShadows.h"
 #include "SystemVector.h"
+#include "VulkanRays.h"
 #include "VulkanTextures.h"
 
 const VkFormat MOVEMENT_FORMAT = VK_FORMAT_R16G16_SFLOAT;       // of the image with what moves, moved.glsl
@@ -31,7 +32,8 @@ struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
     // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
     // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces);
+    // `rays`: gets the whole world of each scene, started before this. 0 = nobody follows rays
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, cVulkanRays *rays);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -44,8 +46,9 @@ struct cVulkanObjects {
 
     // The points of the terrain from now on.
     void SetTerrain(const sTerrainPoint *points, int count);
-    // All of it as strips of triangles, for the shadows. After its points.
-    void SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices);
+    // All of it as strips of triangles, for the shadows, and once more with fewer of them for those far away. After its points.
+    void SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices, const cSystemVector<sTerrainStrip> &coarseStrips,
+                         const cSystemVector<unsigned int> &coarseIndices);
 
     // To be drawn into this picture, after what was added before. `toPicture`: for each camera from the world, then for each from pixels.
     // `volumes`: how the vertices of the shadows' volumes are laid out. `surfaces`: for each texture.
@@ -58,6 +61,8 @@ struct cVulkanObjects {
     VkDeviceAddress GetMovements() const { return m_movements; }        // of what was added last
     // The depth of what is solid in views with occlusion, into a picture of half the size
     void DrawSolid(VkCommandBuffer commands, int width, int height);
+    VkDeviceAddress GetRayScene() const { return m_rayScene; }          // of what was added last, 0 = it has none
+    static void FindEye(const sMatrix4 &view, float (&eye)[3]);         // where a camera is: the place that `view` moves to 0, 0, 0
     int  IsEmpty() const { return m_steps.empty(); }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
@@ -70,7 +75,7 @@ private:
     enum eShape { TRIANGLES, LINES, POINTS, STRIP, NUM_SHAPES };
     struct sKept { sVulkanPart part; unsigned revision; };
     struct sOld { uint64_t picture; sVulkanPart part; };
-    struct sOrder { VkBuffer buffer; uint32_t first; };
+    struct sOrder { VkBuffer buffer; uint32_t first; VkDeviceAddress address; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
     struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
@@ -107,10 +112,12 @@ private:
     struct sBall { float middle[3], radius; };          // radius < 0 = there is nothing
     struct sKeptBall { const cMemoryVertexBuffer *buffer; unsigned revision; sBall ball; };
     // Something that throws a shadow.
+    enum { ALL_TILES, NEAR_TILES, WIDE_TILES };     // see sShadowTile::IsWide
     struct sCaster {
         int      ground, holes, buffer;     // what needs another command
         uint32_t object, first, count;
         sBall    ball;                      // in the world
+        int      tiles;
 
         bool IsLike(const sCaster &other) const { return ground == other.ground && holes == other.holes && buffer == other.buffer; }
         bool operator<(const sCaster &other) const
@@ -129,7 +136,7 @@ private:
         sTables     tables;
     };
     struct sLightSet { int chosen; uint32_t lamps, first; int32_t count; };     // `chosen`: in cScene::m_lights, `lamps`: bits for m_allLights
-    struct sTerrainPart { uint32_t first, count; sBall ball; };
+    struct sTerrainPart { uint32_t first, count; sBall ball; int tiles; };
 
     int   MakePipelines();
     // All lamps that reach a ball, and what shines everywhere of those the game has chosen. `ball` 0 = all
@@ -159,6 +166,11 @@ private:
     int   GetBuffer(VkBuffer indices);              // its number in m_buffers
     int   AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
     void  AddTerrainCasters(const cScene &scene);
+    void  AddTerrainParts(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices, uint32_t start, int tiles);
+    sCardObject GetWholeTerrain(const cScene &scene) const;     // without anything for its colours
+    // What rays may meet, with the number the next object gets. 0 = nobody asks for it
+    int   AddForRays(const cScene &scene, const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
+    void  AddTerrainForRays(const cScene &scene);
     void  AddShadowSteps(const cSunShadows &sun, const sTables &tables);
     void  AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, VkBuffer indices, uint32_t first, uint32_t count);
     void  AddModel(const cScene &scene, const sSceneItem &item, int over);
@@ -175,6 +187,11 @@ private:
     const cVulkanTextures &m_textures;
     cVulkanMemory          m_memory;            // for what stays
     cVulkanStream          m_stream;            // for what changes with every picture
+    cVulkanRays           *m_rays;              // 0 = nobody follows any
+    VkDeviceAddress        m_rayScene;
+    sVulkanPart            m_terrainList;       // all of it as a list of triangles, for them
+    uint32_t               m_terrainListCount;
+    unsigned               m_terrainNumber;     // another one for each terrain
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
     int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces;       // what the shaders are made for
@@ -208,6 +225,10 @@ private:
         float          roughness, metal, shines;
         uint32_t       isClear, sun;
     };
+    cSystemVector<char>            m_rayCameras;        // for each: it shows the world
+    struct sRayKey { unsigned object; size_t points, order; int world, source, count, camera; };
+    cSystemVector<sRayKey>         m_rayKeys;           // what is in m_rays, if there is more than one of them
+    int                            m_numRayCameras;
     cSystemVector<sCardCamera>     m_cameras;
     cSystemVector<sCardObject>     m_objects;
     cSystemVector<sCardMaterial>   m_materials;

@@ -1,0 +1,51 @@
+#version 460
+// For "/checkrays": is the first thing a ray from the camera meets as far away as what was drawn there?
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_samplerless_texture_functions : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#extension GL_EXT_ray_query : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D pictures[];
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Counts { uint same, missed, extra, nearer, farther, nothing; };
+layout(push_constant, scalar) uniform Values {
+    uvec2 scene, counts;
+    vec3  middle, right, down;  // sScreenRays
+    vec2  nearness;
+    vec3  eye;
+    ivec4 area;                 // left, top, width, height
+    uint  depths;               // its place in the table of textures
+};
+
+void main()
+{
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, area.zw)))
+        return;
+    const vec2 at = (vec2(pixel) + 0.5) / vec2(area.zw) * 2.0 - 1.0;
+    const vec3 way = middle + right * at.x + down * at.y;       // so long that 1 / nearness is how often it goes to a place
+    const float depth = texelFetch(pictures[depths], area.xy + pixel, 0).r;
+    const float drawn = 1.0 / (nearness.x * depth + nearness.y), start = 1.0 / nearness.y;
+    rayQueryEXT ray;
+    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsNoneEXT, 1 | 2, eye, start, way, 1.0e9);
+    while (rayQueryProceedEXT(ray))         // things with holes count where they were drawn, else the ray goes on
+        if (abs(rayQueryGetIntersectionTEXT(ray, false) - drawn) <= 0.002 * drawn)
+            rayQueryConfirmIntersectionEXT(ray);
+    const bool hit = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
+    const float found = hit ? rayQueryGetIntersectionTEXT(ray, true) : 0.0;
+    Counts sums = Counts(counts);
+    if (depth >= 1.0 && hit)
+        atomicAdd(sums.extra, 1);
+    else if (depth >= 1.0)
+        atomicAdd(sums.nothing, 1);
+    else if (!hit)
+        atomicAdd(sums.missed, 1);
+    else if (abs(found - drawn) <= 0.002 * drawn)
+        atomicAdd(sums.same, 1);
+    else if (found < drawn)
+        atomicAdd(sums.nearer, 1);
+    else
+        atomicAdd(sums.farther, 1);
+}

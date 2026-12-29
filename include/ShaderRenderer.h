@@ -158,6 +158,8 @@ protected:
     // The whole terrain in full detail, made once.
     cSystemVector<sTerrainStrip> m_wholeStrips;
     cSystemVector<unsigned int>  m_wholeIndices;
+    cSystemVector<sTerrainStrip> m_coarseStrips;    // the same with fewer triangles, for shadows far away
+    cSystemVector<unsigned int>  m_coarseIndices;
     unsigned                   m_wholeRevision; // of the terrain, 0 = none
 
 private:

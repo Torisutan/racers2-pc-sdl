@@ -1158,7 +1158,9 @@ void cShaderRenderer::CompleteScene()
     if (!m_wholeScene || m_scene.IsEmpty())
         return;
     if (terrainShadowList->count > 0 && m_wholeRevision != cTerrain2::s_revision) {
-        MakeWholeTerrain(**ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0)), m_wholeStrips, m_wholeIndices);
+        cTerrain2 &terrain = **ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0));
+        MakeWholeTerrain(terrain, 0, m_wholeStrips, m_wholeIndices);
+        MakeWholeTerrain(terrain, 2, m_coarseStrips, m_coarseIndices);
         m_wholeRevision = cTerrain2::s_revision;
     }
     for (int i = 0; i < MAX_LIGHTS; i++)
