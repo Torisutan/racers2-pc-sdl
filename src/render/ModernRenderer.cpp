@@ -3,6 +3,7 @@
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
 #include "DebugHandling.h"
+#include "Fsr.h"
 #include "MaterialRules.h"
 #include "MovieFile.h"
 #include "PlatformTime.h"
@@ -36,7 +37,7 @@ struct cModernRenderer : cShaderRenderer {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_enlarge(m_device), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
@@ -89,7 +90,11 @@ private:
     // It costs a chip in the processor a sixth of the picture.
     int  HasOcclusion() const { return !m_followsRays && !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
-    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias")); }
+    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias") || HasFsr()); }
+    // "/fsr": FSR 3.1 makes smooth edges and all the pixels of the screen, also with "/upscale", instead of steady.frag and enlarge.frag. It flickers less, but
+    // costs more than it saves as long as the world is drawn so fast.
+    int  WantsFsr() const { return !m_followsRays && CmdLine_HasArg("/fsr") && !CmdLine_HasArg("/noantialias") && !ChecksRays(); }
+    int  HasFsr() const { return WantsFsr() && cFsr::CanUse(m_device); }
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     int  WantsRays() const { return m_followsRays || CmdLine_HasArg("/rays") || ChecksRays(); }
@@ -113,6 +118,7 @@ private:
     float GetPart() const { return m_views.empty() ? 1.0f : m_part; }
     int  DrawnWidth() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).w; }
     int  DrawnHeight() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).h; }
+    unsigned CountPlaces() const { return (unsigned)lroundf(8.0f / (GetPart() * GetPart())); }      // eight for each pixel of the screen, see FindPixelPlace
     int  StartOutput();         // all but the window. 0 = failed
     void StopOutput();
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
@@ -128,6 +134,8 @@ private:
     void DrawMoved(VkCommandBuffer commands);
     void DrawSteady(VkCommandBuffer commands);
     void Enlarge(VkCommandBuffer commands);
+    void FindFsrViews();                // those that FSR draws. None if it has no memory: then all is just enlarged
+    void DrawFsr(VkCommandBuffer commands);
     void CheckRays(VkCommandBuffer commands);
     void TellRays() const;
     void TellMemory() const;            // for "/times"
@@ -159,6 +167,9 @@ private:
     cVulkanScreenPass m_enclose, m_smooth;      // how free each place is, see sWorldViews
     cVulkanScreenPass m_stay;           // smooth edges from many pictures (steady.frag)
     cVulkanScreenPass m_enlarge;        // from the pixels that were drawn to those of the screen
+    cFsr              m_fsr;            // or both at once
+    int               m_usesFsr;        // HasFsr, for this size of the picture
+    std::vector<cFsr::sView> m_fsrViews;
     float             m_part;           // GetWantedPart
     cVulkanRays       m_rays;           // only with cVulkanDevice::m_hasRays
     cVulkanComputePass m_checkRays;
@@ -196,10 +207,11 @@ private:
     int            m_solid, m_raw, m_free;      // of half the size: the depth of what is solid, how free it is, and the same smoothed
     int            m_rawPlace;
     int            m_moved;             // what has moved itself, and to where
-    int            m_steady, m_last;    // the light with smooth edges, and the same of the picture before. They change places with every picture
+    int            m_steady, m_last;    // the light with smooth edges, and the same of the picture before. They change places with every picture. With FSR
+                                        // there is no m_steady, and m_last is m_light of the picture before
     int            m_large;             // the light in the size of the screen. -1 = it is drawn in that
     int            m_depthPlace, m_movedPlace, m_lightNowPlace, m_lastPlace;    // of m_depth, m_moved, m_light and m_last. m_lightPlace is that of m_steady
-    int            m_smallPlace;        // of what is enlarged: m_lightPlace is that of m_large then
+    int            m_smallPlace;        // of what is enlarged: m_lightPlace is that of m_large then. With FSR it is m_lightNowPlace
     int            m_hasLast;           // there is a view of a world in m_last
     unsigned int   m_numPictures;       // with such a view
     sWorldViews    m_worldViews;         // for each of its rays
@@ -316,6 +328,8 @@ int cModernRenderer::StartOutput()
     } else if (WantsRays()) {
         fprintf(stderr, "The graphics card \"%s\" cannot follow rays.\n", m_device.m_properties.deviceName);
     }
+    if (WantsFsr() && !HasFsr())
+        fprintf(stderr, "The graphics card \"%s\" cannot use FSR 3.1.\n", m_device.m_properties.deviceName);
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
     if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), m_device.m_hasRays ? &m_rays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
@@ -324,6 +338,7 @@ int cModernRenderer::StartOutput()
         !m_smooth.Start(sSmoothFragmentCode, sizeof(sSmoothFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free) ||
         !m_stay.Start(sSteadyFragmentCode, sizeof(sSteadyFragmentCode), m_textureTable.m_layout, sizeof(sSteadyValues), LIGHT_FORMAT) ||
         !m_enlarge.Start(sEnlargeFragmentCode, sizeof(sEnlargeFragmentCode), m_textureTable.m_layout, sizeof(sEnlargeValues), LIGHT_FORMAT, { IsLarge() ? 0u : 1u }) ||
+        (HasFsr() && !m_fsr.Start(m_textureTable.m_layout)) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
         return 0;
@@ -354,6 +369,7 @@ void cModernRenderer::StopOutput()
         m_smooth.Stop();
         m_stay.Stop();
         m_enlarge.Stop();
+        m_fsr.Stop();
         m_checkRays.Stop();
         m_findHits.Stop();
         m_showHits.Stop();
@@ -583,7 +599,8 @@ int cModernRenderer::MakePicture(int width, int height)
     ClearViews();
     m_sun.m_tiles.clear();
     m_shadowSize = IsLarge() ? 4096 : 2048;
-    m_light = m_graph.AddImage("light", LIGHT_FORMAT, width, height);
+    m_usesFsr = HasFsr();
+    m_light = m_usesFsr ? m_graph.AddLasting("light", LIGHT_FORMAT, width, height, GRAPH_SAMPLED) : m_graph.AddImage("light", LIGHT_FORMAT, width, height);
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
     m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
     m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
@@ -594,9 +611,10 @@ int cModernRenderer::MakePicture(int width, int height)
     m_solid = m_raw = m_free = m_moved = m_steady = m_last = m_large = -1;
     if (HasSteady()) {
         m_moved = m_graph.AddImage("moved", MOVEMENT_FORMAT, width, height);
-        m_steady = m_graph.AddLasting("steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
-        m_last = m_graph.AddLasting("last steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
-        m_graph.WillSwap(m_steady, m_last);
+        if (!m_usesFsr)
+            m_steady = m_graph.AddLasting("steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
+        m_last = m_graph.AddLasting(m_usesFsr ? "last light" : "last steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
+        m_graph.WillSwap(m_usesFsr ? m_light : m_steady, m_last);
     }
     std::vector<cVulkanGraph::sUse> used = { { m_shadowMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } };
     if (HasOcclusion()) {
@@ -635,17 +653,21 @@ int cModernRenderer::MakePicture(int width, int height)
     if (checks)
         m_graph.AddPass("Check rays", { { m_depth, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { CheckRays(commands); });
     int last = m_light;
+    if (m_moved >= 0)
+        m_graph.AddPass("Moved", { { m_depth, GRAPH_DEPTH_TEST }, { m_moved, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawMoved(commands); });
     if (m_steady >= 0) {
         last = m_steady;
-        m_graph.AddPass("Moved", { { m_depth, GRAPH_DEPTH_TEST }, { m_moved, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawMoved(commands); });
         m_graph.AddPass("Steady", { { m_light, GRAPH_SAMPLED }, { m_depth, GRAPH_SAMPLED }, { m_moved, GRAPH_SAMPLED }, { m_last, GRAPH_SAMPLED }, { m_steady, GRAPH_COLOUR } },
                         [this](VkCommandBuffer commands) { DrawSteady(commands); });
     }
     const int small = last;
-    if (m_part < 1.0f) {
+    if (m_part < 1.0f || m_usesFsr) {
         last = m_large = m_graph.AddImage("large", LIGHT_FORMAT, width, height);
         m_graph.AddPass("Enlarge", { { small, GRAPH_SAMPLED }, { m_large, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { Enlarge(commands); });
     }
+    if (m_usesFsr)
+        m_graph.AddPass("FSR 3.1", { { m_light, GRAPH_SAMPLED }, { m_depth, GRAPH_SAMPLED }, { m_moved, GRAPH_SAMPLED }, { m_large, GRAPH_STORAGE } },
+                        [this](VkCommandBuffer commands) { DrawFsr(commands); });
     if (CmdLine_HasArg("/testgraph"))           // some more images, of which never more than two are needed at the same time
         for (const char *name : { "Test 1", "Test 2", "Test 3", "Test 4", "Test 5" }) {
             const int next = m_graph.AddImage("test", LIGHT_FORMAT, width, height), from = last;
@@ -655,13 +677,16 @@ int cModernRenderer::MakePicture(int width, int height)
     m_graph.AddPass("Exposure", { { last, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { MeasureLight(commands); });
     m_graph.AddPass("Finish", { { last, GRAPH_SAMPLED }, { m_shown, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { FinishLight(commands); });
     m_graph.AddPass("Overlays", { { m_shown, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawOver(commands); });
+    m_fsr.SetOutput(VK_NULL_HANDLE);
     if (!m_graph.Make())
         return 0;
+    if (m_usesFsr)
+        m_fsr.SetOutput(m_graph.GetView(m_large));
     m_lightPlace = m_textureTable.AddView(m_graph.GetView(last));
     m_shadowPlace = m_textureTable.AddView(m_graph.GetView(m_shadowMap));
     if (m_lightPlace < 0 || m_shadowPlace < 0)
         return 0;
-    if (m_large >= 0) {
+    if (m_large >= 0 && !m_usesFsr) {
         m_smallPlace = m_textureTable.AddView(m_graph.GetView(small));
         if (m_smallPlace < 0)
             return 0;
@@ -678,7 +703,7 @@ int cModernRenderer::MakePicture(int width, int height)
         if (m_depthPlace < 0)
             return 0;
     }
-    if (m_steady >= 0) {
+    if (m_moved >= 0) {
         m_depthPlace = m_textureTable.AddView(m_graph.GetDepthView(m_depth));
         m_movedPlace = m_textureTable.AddView(m_graph.GetView(m_moved));
         m_lightNowPlace = m_textureTable.AddView(m_graph.GetView(m_light));
@@ -717,12 +742,13 @@ void cModernRenderer::DrawPicture(VkCommandBuffer commands)
     m_showsPaths = 0;
     if (WantsReference() || StandsStill())
         FollowPaths();
+    FindFsrViews();
     m_graph.Run(commands);
-    if (m_steady >= 0) {
+    if (m_last >= 0) {
         m_hasLast = !m_enclosedViews.empty();
         m_numPictures += m_hasLast ? 1u : 0u;
-        m_graph.Swap(m_steady, m_last);
-        std::swap(m_large >= 0 ? m_smallPlace : m_lightPlace, m_lastPlace);
+        m_graph.Swap(m_usesFsr ? m_light : m_steady, m_last);
+        std::swap(m_usesFsr ? m_lightNowPlace : m_large >= 0 ? m_smallPlace : m_lightPlace, m_lastPlace);
     }
     m_objects.Clear();
     m_views.clear();
@@ -1017,7 +1043,7 @@ void cModernRenderer::FinishLight(VkCommandBuffer commands)
         parts.push_back({ whole, &values.back() });
     }
     for (size_t i = 0; i < m_views.size(); i++) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_steady >= 0 ? 0.5f : 0.0f, 0.0f });
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f });
         parts.push_back({ m_views[i], &values.back() });
     }
     m_finish.Draw(commands, m_graph.GetView(m_shown), m_width, m_height, m_textureTable.m_set, parts);
@@ -1082,11 +1108,11 @@ void cModernRenderer::FindWorldViews(const cScene &scene)
         m_worldViews.movements.push_back(movement);
         m_worldViews.known.push_back(known);
     }
-    if (m_steady < 0)
+    if (m_moved < 0)
         return;
-    // Eight places for each pixel of the screen. The sky has a camera of its own, but the same part of the picture.
+    // The sky has a camera of its own, but the same part of the picture.
     float place[2];
-    FindPixelPlace(m_numPictures % (unsigned)lroundf(8.0f / (GetPart() * GetPart())), place);
+    FindPixelPlace(m_numPictures % CountPlaces(), place);
     for (size_t i = 0; i < scene.m_cameras.size(); i++)
         for (size_t j = 0; j < scene.m_cameras.size(); j++) {
             const cRect &area = scene.m_cameras[i].area, &world = scene.m_cameras[j].area;
@@ -1157,19 +1183,41 @@ float cModernRenderer::GetWantedPart() const
     return 1.0f;
 }
 
+void cModernRenderer::FindFsrViews()
+{
+    m_fsrViews.clear();
+    if (!m_usesFsr)
+        return;
+    float place[2];
+    FindPixelPlace(m_numPictures % CountPlaces(), place);
+    for (size_t i = 0; i < m_steadyViews.size(); i++)
+        m_fsrViews.push_back({ m_steadyViews[i], m_seenViews[i], m_worldViews.rays[i], { place[0], place[1] }, (float)CountPlaces(), m_worldViews.known[i] ? (int)i : -1 });
+    if (!m_fsr.Prepare(m_fsrViews))
+        m_fsrViews.clear();
+}
+
+void cModernRenderer::DrawFsr(VkCommandBuffer commands)
+{
+    if (!m_fsrViews.empty())
+        m_fsr.Draw(commands, m_textureTable.m_set, m_fsrViews, { m_objects.GetMovements(), m_lightNowPlace, m_depthPlace, m_movedPlace });
+}
+
 void cModernRenderer::Enlarge(VkCommandBuffer commands)
 {
+    if (!m_fsrViews.empty() && m_fsrViews[0].to.extent.width == (uint32_t)m_width && m_fsrViews[0].to.extent.height == (uint32_t)m_height)
+        return;                         // nothing of it would be seen
+    const uint32_t small = (uint32_t)(m_usesFsr ? m_lightNowPlace : m_smallPlace);
     std::vector<sEnlargeValues> values;
     std::vector<cVulkanScreenPass::sPart> parts;
     values.reserve(m_seenViews.size() + 1);     // `parts` points into it
-    values.push_back({ { 0, 0, DrawnWidth(), DrawnHeight() }, { 0, 0, m_width, m_height }, (uint32_t)m_smallPlace });
+    values.push_back({ { 0, 0, DrawnWidth(), DrawnHeight() }, { 0, 0, m_width, m_height }, small });
     parts.push_back({ { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } }, &values.back() });
     for (size_t i = 0; i < m_seenViews.size(); i++) {
         const VkRect2D &from = m_steadyViews[i], &to = m_seenViews[i];
         if (to.extent.width == (uint32_t)m_width && to.extent.height == (uint32_t)m_height)
             break;                      // the first one is the same
         values.push_back({ { from.offset.x, from.offset.y, (int32_t)from.extent.width, (int32_t)from.extent.height },
-                           { to.offset.x, to.offset.y, (int32_t)to.extent.width, (int32_t)to.extent.height }, (uint32_t)m_smallPlace });
+                           { to.offset.x, to.offset.y, (int32_t)to.extent.width, (int32_t)to.extent.height }, small });
         parts.push_back({ to, &values.back() });
     }
     m_enlarge.Draw(commands, m_graph.GetView(m_large), m_width, m_height, m_textureTable.m_set, parts);

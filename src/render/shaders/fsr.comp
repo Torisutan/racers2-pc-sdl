@@ -1,0 +1,198 @@
+#version 460
+// AMD FidelityFX Super Resolution 3.1 (third_party/fidelityfx): from a world drawn with fewer pixels to all pixels of the screen, with what the pictures before have
+// shown. The passes are AMD's. This file only says where they find their images (Fsr.cpp) and gives them the light, the depth and the movement of this renderer.
+// PASS: 0 = inputs, 1 = pyramid of brightness, 2 = pyramid of what changes its light, 3 = what changes its light, 4 = what can be trusted, 5 = what flickers, 6 = the picture.
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_samplerless_texture_functions : require
+#include "movement.glsl"
+#include "moved.glsl"
+
+// Like AMD's own list (CMakeCompileFSR3UpscalerShaders.txt), without half floats and wave operations, which not every card has.
+#define FFX_GPU 1
+#define FFX_GLSL 1
+#define FFX_SPD_NO_WAVE_OPERATIONS 1
+#define FFX_FSR3UPSCALER_OPTION_UPSAMPLE_SAMPLERS_USE_DATA_HALF 0
+#define FFX_FSR3UPSCALER_OPTION_ACCUMULATE_SAMPLERS_USE_DATA_HALF 0
+#define FFX_FSR3UPSCALER_OPTION_REPROJECT_SAMPLERS_USE_DATA_HALF 0
+#define FFX_FSR3UPSCALER_OPTION_POSTPROCESSLOCKSTATUS_SAMPLERS_USE_DATA_HALF 0
+#define FFX_FSR3UPSCALER_OPTION_UPSAMPLE_USE_LANCZOS_TYPE 2
+#define FFX_FSR3UPSCALER_OPTION_REPROJECT_USE_LANCZOS_TYPE 0
+#define FFX_FSR3UPSCALER_OPTION_HDR_COLOR_INPUT 1
+#define FFX_FSR3UPSCALER_OPTION_LOW_RESOLUTION_MOTION_VECTORS 1
+#define FFX_FSR3UPSCALER_OPTION_JITTERED_MOTION_VECTORS 0
+#define FFX_FSR3UPSCALER_OPTION_INVERTED_DEPTH 0
+#define FFX_FSR3UPSCALER_OPTION_APPLY_SHARPENING 0
+
+// The same numbers for all passes, eFsrBinding in Fsr.cpp.
+#define FSR3UPSCALER_BIND_CB_FSR3UPSCALER 0
+#if PASS == 0
+#define FSR3UPSCALER_BIND_UAV_DILATED_MOTION_VECTORS 20
+#define FSR3UPSCALER_BIND_UAV_DILATED_DEPTH 21
+#define FSR3UPSCALER_BIND_UAV_RECONSTRUCTED_PREV_NEAREST_DEPTH 22
+#define FSR3UPSCALER_BIND_UAV_CURRENT_LUMA 25
+#define FSR3UPSCALER_BIND_UAV_FARTHEST_DEPTH 26
+#elif PASS == 1 || PASS == 2
+#define FSR3UPSCALER_BIND_CB_SPD 1
+#define FSR3UPSCALER_BIND_SRV_CURRENT_LUMA 7
+#define FSR3UPSCALER_BIND_UAV_SPD_GLOBAL_ATOMIC 31
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_0 32
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_1 33
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_2 34
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_3 35
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_4 36
+#define FSR3UPSCALER_BIND_UAV_SPD_MIPS_LEVEL_5 37
+#if PASS == 1
+#define FSR3UPSCALER_BIND_SRV_FARTHEST_DEPTH 9
+#define FSR3UPSCALER_BIND_UAV_FARTHEST_DEPTH_MIP1 27
+#define FSR3UPSCALER_BIND_UAV_FRAME_INFO 30
+#else
+#define FSR3UPSCALER_BIND_SRV_DILATED_MOTION_VECTORS 2
+#define FSR3UPSCALER_BIND_SRV_PREVIOUS_LUMA 8
+#define FSR3UPSCALER_BIND_SRV_INPUT_EXPOSURE 13
+#endif
+#elif PASS == 3
+#define FSR3UPSCALER_BIND_SRV_SPD_MIPS 14
+#define FSR3UPSCALER_BIND_UAV_SHADING_CHANGE 24
+#elif PASS == 4
+#define FSR3UPSCALER_BIND_SRV_DILATED_MOTION_VECTORS 2
+#define FSR3UPSCALER_BIND_SRV_DILATED_DEPTH 3
+#define FSR3UPSCALER_BIND_SRV_RECONSTRUCTED_PREV_NEAREST_DEPTH 4
+#define FSR3UPSCALER_BIND_SRV_ACCUMULATION 5
+#define FSR3UPSCALER_BIND_SRV_SHADING_CHANGE 6
+#define FSR3UPSCALER_BIND_SRV_CURRENT_LUMA 7
+#define FSR3UPSCALER_BIND_SRV_INPUT_EXPOSURE 13
+#define FSR3UPSCALER_BIND_UAV_ACCUMULATION 23
+#define FSR3UPSCALER_BIND_UAV_DILATED_REACTIVE_MASKS 38
+#define FSR3UPSCALER_BIND_UAV_NEW_LOCKS 39
+#elif PASS == 5
+#define FSR3UPSCALER_BIND_SRV_DILATED_MOTION_VECTORS 2
+#define FSR3UPSCALER_BIND_SRV_CURRENT_LUMA 7
+#define FSR3UPSCALER_BIND_SRV_FARTHEST_DEPTH_MIP1 10
+#define FSR3UPSCALER_BIND_SRV_LUMA_HISTORY 11
+#define FSR3UPSCALER_BIND_SRV_FRAME_INFO 13
+#define FSR3UPSCALER_BIND_SRV_INPUT_EXPOSURE 13
+#define FSR3UPSCALER_BIND_SRV_DILATED_REACTIVE_MASKS 15
+#define FSR3UPSCALER_BIND_UAV_LUMA_INSTABILITY 26
+#else
+#define FSR3UPSCALER_BIND_SRV_DILATED_MOTION_VECTORS 2
+#define FSR3UPSCALER_BIND_SRV_CURRENT_LUMA 7
+#define FSR3UPSCALER_BIND_SRV_LUMA_INSTABILITY 9
+#define FSR3UPSCALER_BIND_SRV_FARTHEST_DEPTH_MIP1 10
+#define FSR3UPSCALER_BIND_SRV_INTERNAL_UPSCALED 12
+#define FSR3UPSCALER_BIND_SRV_INPUT_EXPOSURE 13
+#define FSR3UPSCALER_BIND_SRV_DILATED_REACTIVE_MASKS 15
+#define FSR3UPSCALER_BIND_UAV_INTERNAL_UPSCALED 29
+#define FSR3UPSCALER_BIND_UAV_NEW_LOCKS 39
+#endif
+#include "fsr3upscaler/ffx_fsr3upscaler_callbacks_glsl.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_common.h"
+
+// ---- what AMD's files get from this renderer
+
+layout(set = 1, binding = 0) uniform texture2D pictures[];
+layout(push_constant, scalar) uniform Values {
+    uvec2 movements;
+    ivec4 area;                 // of this camera in the images of the world: left, top, width, height
+    ivec2 to;                   // left and top on the screen
+    int   camera;               // in movements. -1 = there is nothing before it
+    uint  light, depth, moved;  // in the table of textures
+};
+
+ivec2 Inside(ivec2 pixel) { return clamp(pixel, ivec2(0), area.zw - 1) + area.xy; }
+
+// What is no number, or endless, would stay for ever and spread from picture to picture.
+vec3 LoadInputColor(ivec2 pixel)
+{
+    const vec3 seen = texelFetch(pictures[light], Inside(pixel), 0).rgb;
+    return any(isnan(seen)) ? vec3(0.0) : clamp(seen, 0.0, 1000.0);
+}
+
+#if PASS == 0
+float LoadInputDepth(ivec2 pixel) { return texelFetch(pictures[depth], Inside(pixel), 0).r; }
+
+// From here to where it was in the last picture, where that goes from 0 to 1. Like steady.frag.
+vec2 LoadInputMotionVector(ivec2 pixel)
+{
+    const vec2 NOWHERE = vec2(10.0);        // nothing is known there
+    if (camera < 0)
+        return vec2(0.0);
+    const vec2 way = texelFetch(pictures[moved], Inside(pixel), 0).rg;
+    if (way.x == UNKNOWN)
+        return NOWHERE;
+    if (way.x != STANDS)
+        return way * 0.5;
+    const float far = LoadInputDepth(pixel);
+    const vec2 at = (vec2(pixel) + 0.5) / vec2(area.zw) * 2.0 - 1.0;
+    const vec3 old = far >= 1.0 ? Movements(movements).all[camera].sky * vec3(at, 1.0) : (Movements(movements).all[camera].toBefore * vec4(at, far - 1.0, 1.0)).xyw;
+    return old.z > 0.0 ? (old.xy / old.z - at) * 0.5 : NOWHERE;
+}
+#endif
+
+#if PASS == 4
+// Masks for glass and particles. There are none.
+float LoadReactiveMask(ivec2 pixel) { return 0.0; }
+ivec2 GetTransparencyAndCompositionMaskResourceDimensions() { return ivec2(1); }
+float SampleTransparencyAndCompositionMask(vec2 at) { return 0.0; }
+#endif
+
+#if PASS == 5
+// AMD's own line says rgba8, but its image has 16 bit floats.
+layout(set = 0, binding = 28, rgba16f) writeonly uniform image2D lumaHistory;
+void StoreLumaHistory(ivec2 pixel, vec4 history) { imageStore(lumaHistory, pixel, history); }
+#endif
+
+#if PASS == 6
+layout(set = 0, binding = 40, rgba16f) writeonly uniform image2D large;
+void StoreUpscaledOutput(ivec2 pixel, vec3 seen)
+{
+    if (all(lessThan(pixel, UpscaleSize())))        // the last groups reach further, where another camera may be
+        imageStore(large, pixel + to, vec4(seen, 1.0));
+}
+#endif
+
+// ---- the passes
+
+#if PASS == 0
+#include "fsr3upscaler/ffx_fsr3upscaler_prepare_inputs.h"
+#elif PASS == 1
+#include "fsr3upscaler/ffx_fsr3upscaler_luma_pyramid.h"
+#elif PASS == 2
+#include "fsr3upscaler/ffx_fsr3upscaler_shading_change_pyramid.h"
+#elif PASS == 3
+#include "fsr3upscaler/ffx_fsr3upscaler_shading_change.h"
+#elif PASS == 4
+#include "fsr3upscaler/ffx_fsr3upscaler_prepare_reactivity.h"
+#elif PASS == 5
+#include "fsr3upscaler/ffx_fsr3upscaler_luma_instability.h"
+#else
+#include "fsr3upscaler/ffx_fsr3upscaler_sample.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_upsample.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_reproject.h"
+#include "fsr3upscaler/ffx_fsr3upscaler_accumulate.h"
+#endif
+
+#if PASS == 1 || PASS == 2
+layout(local_size_x = 256) in;
+#else
+layout(local_size_x = 8, local_size_y = 8) in;
+#endif
+
+void main()
+{
+#if PASS == 0
+    PrepareInputs(ivec2(gl_GlobalInvocationID.xy));
+#elif PASS == 1
+    ComputeAutoExposure(gl_WorkGroupID, gl_LocalInvocationIndex);
+#elif PASS == 2
+    ComputeShadingChangePyramid(gl_WorkGroupID, gl_LocalInvocationIndex);
+#elif PASS == 3
+    ShadingChange(ivec2(gl_GlobalInvocationID.xy));
+#elif PASS == 4
+    PrepareReactivity(ivec2(gl_GlobalInvocationID.xy));
+#elif PASS == 5
+    LumaInstability(ivec2(gl_GlobalInvocationID.xy));
+#else
+    Accumulate(ivec2(gl_GlobalInvocationID.xy));
+#endif
+}

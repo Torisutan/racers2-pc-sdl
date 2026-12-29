@@ -27,7 +27,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 | At least Vulkan 1.3: dynamic rendering, synchronization2, descriptor indexing, timeline semaphores | Much less code; Intel UHD of 2019 has it. The Raspberry Pi keeps `/renderer vulkan` |
 | Forward shading after a pass for depth, normals, roughness and movement; each thing has a list of the lamps that reach it (no clusters: no track has more than five lamps) | Much is transparent here; few triangles, so a visibility buffer would gain nothing |
 | Shaders stay GLSL, compiled by `tools/shaders.py` | It is there and works. Slang (Apache 2) only if it saves a lot |
-| Temporal upscaling with FSR 3.1 from FidelityFX 1.1.4 | MIT, with source and Vulkan. FSR 4 (SDK 2.4) has Vulkan, but only as signed DLLs for Windows |
+| Our own upscaling with `/upscale`, FSR 3.1 from FidelityFX 1.1.4 only with `/fsr` | FSR flickers less, but costs more than the fewer pixels save as long as the world is this cheap (D1b). It is MIT, with source and Vulkan. FSR 4 (SDK 2.4) has Vulkan, but only as signed DLLs for Windows |
 | Descriptor heap not yet | An EXT still meant to change; look again before step F |
 | Own tone curve: nothing changes up to 0.8, above that the shape of Khronos PBR Neutral | Compared with AgX on LEGO colours: brick red C91A09 stays that, AgX makes C34734 of it |
 | Everything in linear light, 16 bit floats, exposure and tone mapping at the end; menus and overlays after that | Else no light can be right |
@@ -35,8 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D1b FSR 3.1 in place of "Steady" and "Enlarge" when `/upscale` is there, also for `native`; own TAA stays for comparison. Its shaders: FidelityFX 1.1.4, `sdk/include/FidelityFX/gpu/fsr3upscaler` and `sdk/src/backends/vk/shaders/fsr3upscaler`.
-  Measure error and flicker at edges against a picture drawn 4 x 4 as large, as in C7
 - [ ] D2 Reflections: on the screen, then rays, then probes. Metal mirrors only an even light until then
 - [ ] D3 Water and ice: waves, depth, foam at the shore; lava and energy that light their surroundings (as lamps in `cScene::m_allLights`, then they reach everything and throw shadows by themselves)
 - [ ] D4 Haze lit by sun and lights (froxels); sun rays through it
@@ -48,7 +46,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 **E. Bounced light and speed**
 - [ ] E1 Light probes in the world, updated by ray queries. Compare a plain grid (DDGI) with split radiance cascades, against the reference picture
 - [ ] E2 The same without ray hardware: fewer probes, traced on the processor or baked at loading
-- [ ] E3 Levels low, middle, high, highest from measurements; the first start picks one by a short test
+- [ ] E3 Levels low, middle, high, highest from measurements (is `/fsr` worth its time by then?); the first start picks one by a short test
 - [ ] E4 Steady pictures: pipelines made in advance, no picture over twice the average in ten races, small delay from key to picture
 
 **F. Newest, only if measurements say so**
@@ -123,3 +121,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - D1a Fewer pixels: `/upscale quality`, `balanced`, `performance` (1/1.5, 1/1.7, 1/2 each way, as in FSR; `GetWantedPart`). The images stay as large as the screen and the world is drawn into their corner (`GetDrawnArea`), only in pictures that show one: menus and the car builder keep every pixel, and nothing is made anew.
   Pass "Enlarge" (`enlarge.frag`) after "Steady"; textures are as much finer as pixels are missing, and there are 8 places in each pixel of the screen (`FindPixelPlace`). What lies over a world never needed its depth. RX 9060 XT, 1920 x 1080, all passes: Sandy Bay 1.20 ms, quality 0.86, performance 0.71; Xalax 1.78, 1.21, 0.95.
   1280 x 720, Sandy Bay: Intel UHD 16.6 ms, quality 12.9, performance 11.2 (it enlarges with one lookup: the curve cost 1.7 ms, that 0.75); GeForce MX130 about 11, 7.7, 6.3
+- D1b FSR 3.1: `/fsr`, also with `/upscale`, takes the place of "Steady" and "Enlarge". `cFsr` (`include/Fsr.h`) has the images, sets and order, `fsr.comp` is a wrapper around AMD's files, which are unchanged: it reads light, depth and movement straight from our images, so split screen and the
+  movement of the camera need no pass of their own. Near light (C8) takes the light of the picture before as it is then. Known: AMD's header says rgba8 for an image that has 16 bit floats (`lumaHistory`); the first brightness has to count at once (`INFO`); a chip with fewer than 21 writable images for a shader (Intel UHD: 16) cannot.
+  Against pictures 4 x 4 as large, 960 x 540, five worlds, driving with `/fast 1`. Error (FLIP) and flicker (wrong change from picture to picture, of 255): every pixel, "Steady" 0.040, 1.69; FSR 0.042, 1.75. Quality 0.050, 2.52; FSR 0.050, 2.29. Performance 0.063, 3.15; FSR 0.059, 2.70, and visibly sharper.
+  All passes, Sandy Bay: RX 9060 XT, 1920 x 1080: every pixel 1.20 ms; quality 0.87, FSR 1.52; performance 0.72, FSR 1.32. GeForce MX130, 1280 x 720: 12.0; FSR quality 16.9; performance 6.9, FSR 10.9 (once each). AMD's faster curve for looking back saves 0.1 ms on the RX and loses the lead in error. Half floats were not tried

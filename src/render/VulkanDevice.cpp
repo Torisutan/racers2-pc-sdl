@@ -332,6 +332,7 @@ void cVulkanDevice::FindAbilities()
     m_abilities.rays = structures.accelerationStructure && queries.rayQuery;
     m_abilities.meshShaders = meshes.meshShader && meshes.taskShader;
     m_abilities.halfFloats = since12.shaderFloat16 != VK_FALSE;
+    m_abilities.storageFormats = features.features.shaderStorageImageExtendedFormats != VK_FALSE;
     m_abilities.times = m_family < count ? families[m_family].timestampValidBits : 0;
     if (CmdLine_HasArg("/checkvulkan")) {
         const auto Say = [](int can) { return can ? "yes" : "no"; };
@@ -362,6 +363,7 @@ int cVulkanDevice::StartDevice()
     if (m_level == VULKAN_MODERN) {
         for (const auto &need : s_needs)
             need.get(features) = VK_TRUE;
+        features.base.features.shaderStorageImageExtendedFormats = m_abilities.storageFormats ? VK_TRUE : VK_FALSE;
         info.pNext = &features.base;
     }
     m_hasRays = m_hasRays && m_level == VULKAN_MODERN && m_abilities.rays;
