@@ -31,7 +31,7 @@ struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
     // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
     // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady);
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -177,7 +177,7 @@ private:
     cVulkanStream          m_stream;            // for what changes with every picture
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
-    int                    m_softShadows, m_hasOcclusion, m_isSteady;       // what the shaders are made for
+    int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces;       // what the shaders are made for
     VkShaderModule         m_shaders[10];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved
     VkPipeline             m_shadowPipelines[2][2];     // ground, holes
     cSystemVector<sPipeline> m_pipelines;

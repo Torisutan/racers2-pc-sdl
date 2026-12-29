@@ -84,6 +84,8 @@ private:
     int  HasOcclusion() const { return !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
     int  HasSteady() const { return !CmdLine_HasArg("/noantialias") && (IsLarge() || CmdLine_HasArg("/antialias")); }
+    // The light one thing throws onto the next, which is taken from the picture before.
+    int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
     int  StartOutput();         // all but the window. 0 = failed
     void StopOutput();
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
@@ -186,8 +188,8 @@ struct sExposureValues {                // exposure.comp
     VkRect2D        area;
     float           step, fixedAt;
 };
-struct sOcclusionValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, raw; };     // rays.glsl
-static_assert(sizeof(sOcclusionValues) == 84, "as in the shader");
+struct sOcclusionValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, raw, movements[2]; int32_t camera; uint32_t before; };     // rays.glsl
+static_assert(sizeof(sOcclusionValues) == 100, "as in the shader");
 struct sSteadyValues {                  // steady.frag
     VkDeviceAddress movements;
     int32_t         area[4], camera;
@@ -220,10 +222,12 @@ int cModernRenderer::StartOutput()
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady()) ||
+    const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces()) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
-        !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), VK_FORMAT_R8_UNORM) ||
-        !m_smooth.Start(sSmoothFragmentCode, sizeof(sSmoothFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), VK_FORMAT_R8_UNORM) ||
+        !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free,
+                         { 2, 4, HasBounces() ? 1u : 0u }) ||
+        !m_smooth.Start(sSmoothFragmentCode, sizeof(sSmoothFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free) ||
         !m_stay.Start(sSteadyFragmentCode, sizeof(sSteadyFragmentCode), m_textureTable.m_layout, sizeof(sSteadyValues), LIGHT_FORMAT) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
@@ -475,27 +479,33 @@ int cModernRenderer::MakePicture(int width, int height)
     m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
     m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
     m_graph.AddPass("Sun shadows", { { m_shadowMap, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSunShadows(commands); });
-    m_solid = m_raw = m_free = -1;
+    m_solid = m_raw = m_free = m_moved = m_steady = m_last = -1;
+    if (HasSteady()) {
+        m_moved = m_graph.AddImage("moved", MOVEMENT_FORMAT, width, height);
+        m_steady = m_graph.AddLasting("steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
+        m_last = m_graph.AddLasting("last steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
+        m_graph.WillSwap(m_steady, m_last);
+    }
     std::vector<cVulkanGraph::sUse> used = { { m_shadowMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } };
     if (HasOcclusion()) {
         const int halfWidth = (width + 1) / 2, halfHeight = (height + 1) / 2;
         m_solid = m_graph.AddImage("solid", VK_FORMAT_D32_SFLOAT, halfWidth, halfHeight);
-        m_raw = m_graph.AddImage("occlusion", VK_FORMAT_R8_UNORM, halfWidth, halfHeight);
-        m_free = m_graph.AddImage("smooth occlusion", VK_FORMAT_R8_UNORM, halfWidth, halfHeight);
+        const VkFormat format = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
+        m_raw = m_graph.AddImage("occlusion", format, halfWidth, halfHeight);
+        m_free = m_graph.AddImage("smooth occlusion", format, halfWidth, halfHeight);
         m_graph.AddPass("Solid", { { m_solid, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSolid(commands); });
-        m_graph.AddPass("Occlusion", { { m_solid, GRAPH_SAMPLED }, { m_raw, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawOcclusion(commands, 0); });
+        std::vector<cVulkanGraph::sUse> seen = { { m_solid, GRAPH_SAMPLED }, { m_raw, GRAPH_COLOUR } };
+        if (HasBounces())
+            seen.push_back({ m_last, GRAPH_SAMPLED });
+        m_graph.AddPass("Occlusion", seen, [this](VkCommandBuffer commands) { DrawOcclusion(commands, 0); });
         m_graph.AddPass("Smooth", { { m_solid, GRAPH_SAMPLED }, { m_raw, GRAPH_SAMPLED }, { m_free, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawOcclusion(commands, 1); });
         used.push_back({ m_solid, GRAPH_SAMPLED });
         used.push_back({ m_free, GRAPH_SAMPLED });
     }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
     int last = m_light;
-    m_moved = m_steady = m_last = -1;
-    if (HasSteady()) {
-        m_moved = m_graph.AddImage("moved", MOVEMENT_FORMAT, width, height);
-        last = m_steady = m_graph.AddLasting("steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
-        m_last = m_graph.AddLasting("last steady", LIGHT_FORMAT, width, height, GRAPH_SAMPLED);
-        m_graph.WillSwap(m_steady, m_last);
+    if (m_steady >= 0) {
+        last = m_steady;
         m_graph.AddPass("Moved", { { m_depth, GRAPH_DEPTH_TEST }, { m_moved, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawMoved(commands); });
         m_graph.AddPass("Steady", { { m_light, GRAPH_SAMPLED }, { m_depth, GRAPH_SAMPLED }, { m_moved, GRAPH_SAMPLED }, { m_last, GRAPH_SAMPLED }, { m_steady, GRAPH_COLOUR } },
                         [this](VkCommandBuffer commands) { DrawSteady(commands); });
@@ -976,7 +986,14 @@ void cModernRenderer::DrawOcclusion(VkCommandBuffer commands, int smooth)
     for (size_t i = 0; i < m_enclosedViews.size(); i++) {
         const VkRect2D &view = m_enclosedViews[i];
         values.push_back({ m_worldViews.rays[i], { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height },
-                           m_enclosedPlaces[i], (uint32_t)m_worldViews.solid, (uint32_t)m_rawPlace });
+                           m_enclosedPlaces[i], (uint32_t)m_worldViews.solid, (uint32_t)m_rawPlace, {}, -1, 0 });
+        if (HasBounces() && m_worldViews.known[i]) {
+            const VkDeviceAddress movements = m_objects.GetMovements();
+            values.back().movements[0] = (uint32_t)movements;
+            values.back().movements[1] = (uint32_t)(movements >> 32);
+            values.back().camera = (int32_t)i;
+            values.back().before = (uint32_t)m_lastPlace;
+        }
         parts.push_back({ view, &values.back() });
     }
     (smooth ? m_smooth : m_enclose).Draw(commands, m_graph.GetView(smooth ? m_free : m_raw), (m_width + 1) / 2, (m_height + 1) / 2, m_textureTable.m_set, parts);

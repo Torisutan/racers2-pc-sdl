@@ -2,7 +2,8 @@
 #include "VulkanScreenPass.h"
 #include "shaders/ScreenShaders.h"
 
-int cVulkanScreenPass::Start(const uint32_t *code, size_t codeSize, VkDescriptorSetLayout textures, uint32_t size, VkFormat format)
+int cVulkanScreenPass::Start(const uint32_t *code, size_t codeSize, VkDescriptorSetLayout textures, uint32_t size, VkFormat format,
+                             const std::vector<uint32_t> &constants)
 {
     const VkDevice device = m_device.m_device;
     const VkPushConstantRange pushed = { VK_SHADER_STAGE_FRAGMENT_BIT, 0, size };
@@ -19,6 +20,11 @@ int cVulkanScreenPass::Start(const uint32_t *code, size_t codeSize, VkDescriptor
     VkPipelineShaderStageCreateInfo stages[2] = {};
     const uint32_t *const codes[2] = { sScreenVertexCode, code };
     const size_t sizes[2] = { sizeof(sScreenVertexCode), codeSize };
+    std::vector<VkSpecializationMapEntry> places;
+    for (uint32_t i = 0; i < constants.size(); i++)
+        places.push_back({ i, i * (uint32_t)sizeof(uint32_t), sizeof(uint32_t) });
+    const VkSpecializationInfo made = { (uint32_t)places.size(), places.data(), constants.size() * sizeof(uint32_t), constants.data() };
+    stages[1].pSpecializationInfo = &made;
     int good = 1;
     for (int i = 0; i < 2; i++) {
         VkShaderModuleCreateInfo info = {};

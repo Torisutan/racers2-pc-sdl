@@ -57,7 +57,7 @@ They say what the next round needs, not what happened; that is in git.
 | | Milestone | Steps | Then |
 |---|---|---|---|
 | 1 | One scene for both | RASTER A | |
-| 2 | Modern renderer, better than 2001 in every world | RASTER B, C1 to C7 | release |
+| 2 | Modern renderer, better than 2001 in every world | RASTER B, C | release |
 | 3 | Reference path tracer: slow and right | PATHTRACING A, B | |
 | 4 | Modern renderer complete, measured against the reference | RASTER D, E | release |
 | 5 | Path tracing in real time | PATHTRACING C, D | release |
@@ -68,7 +68,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- Milestone 2: the pre-release. Then RASTER C8
+- PATHTRACING A1
 
 ## Waiting for the owner
 
