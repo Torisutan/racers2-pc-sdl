@@ -10,6 +10,7 @@ layout(push_constant, scalar) uniform Values {
     sExposures exposures;
     uint       light;           // its place in the table of textures
     int        camera;          // -1 = this is no view of a world, like a menu: as it is
+    float      sharpness;       // 0 = none is needed
 };
 layout(location = 0) out vec4 colour;
 
@@ -29,9 +30,26 @@ vec3 Compress(vec3 light)
 // Between 0 and 1, different for neighbours: even areas of it are equally spread (interleaved gradient noise, Jimenez 2014).
 float Noise(vec2 pixel) { return fract(52.9829189 * fract(dot(pixel, vec2(0.06711056, 0.00583715)))); }
 
+// What steady.frag has made soft. Never brighter or darker than what is around, so that no edge gets a seam.
+vec3 Sharpen(vec3 seen)
+{
+    const ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(pictures[light], 0) - 1;
+    vec3 sum = vec3(0.0), low = seen, high = seen;
+    const ivec2 around[4] = ivec2[](ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1));
+    for (int i = 0; i < 4; i++) {
+        const vec3 other = texelFetch(pictures[light], clamp(pixel + around[i], ivec2(0), last), 0).rgb;
+        sum += other;
+        low = min(low, other);
+        high = max(high, other);
+    }
+    return clamp(seen + (seen - sum * 0.25) * sharpness, low, high);
+}
+
 void main()
 {
     vec3 seen = max(texelFetch(pictures[light], ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0));
+    if (sharpness > 0.0)
+        seen = max(Sharpen(seen), vec3(0.0));
     if (camera >= 0)
         seen = Compress(seen * exposures.values[camera]);
     // Less than half a step of the 256 up or down: no bands in the sky, and what is exactly one of them stays that.

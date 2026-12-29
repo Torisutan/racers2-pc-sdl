@@ -80,6 +80,7 @@ void cVulkanGraph::Stop()
     if (m_device.m_device != VK_NULL_HANDLE) {
         for (const sImage &image : m_images) {
             vk.DestroyImageView(m_device.m_device, image.view, 0);
+            vk.DestroyImageView(m_device.m_device, image.depthView, 0);
             vk.DestroyImage(m_device.m_device, image.image, 0);
         }
         vk.FreeMemory(m_device.m_device, m_memory, 0);
@@ -97,13 +98,13 @@ void cVulkanGraph::Stop()
 
 int cVulkanGraph::AddImage(const char *name, VkFormat format, int width, int height)
 {
-    m_images.push_back({ name, format, width, height, 0, GRAPH_SAMPLED, VK_NULL_HANDLE, VK_NULL_HANDLE });
+    m_images.push_back({ name, format, width, height, 0, GRAPH_SAMPLED, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, -1 });
     return (int)m_images.size() - 1;
 }
 
 int cVulkanGraph::AddLasting(const char *name, VkFormat format, int width, int height, eGraphUse after)
 {
-    m_images.push_back({ name, format, width, height, 1, after, VK_NULL_HANDLE, VK_NULL_HANDLE });
+    m_images.push_back({ name, format, width, height, 1, after, VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE, -1 });
     return (int)m_images.size() - 1;
 }
 
@@ -126,6 +127,7 @@ int cVulkanGraph::MakeImages()
     const uint32_t most = m_device.m_properties.limits.maxImageDimension2D;
     std::vector<sGraphPlace> places;
     std::vector<char> seen;                 // for more than copies: those get no view
+    std::vector<char> sampled;
     VkMemoryRequirements all = { 0, 1, UINT32_MAX };
     uint64_t apart = 0;
     for (size_t i = 0; i < m_images.size(); i++) {
@@ -143,12 +145,15 @@ int cVulkanGraph::MakeImages()
         info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         sGraphPlace place = { 0, 1, INT_MAX, 0, 0 };
         for (size_t pass = 0; pass < m_passes.size(); pass++)
-            for (const sUse &use : m_passes[pass].uses)
+            for (const sUse &use : m_passes[pass].uses) {
+                if (use.image == image.twin)
+                    info.usage |= s_uses[use.use].usage;
                 if (use.image == (int)i) {
                     info.usage |= s_uses[use.use].usage;
                     place.first = std::min(place.first, (int)pass);
                     place.last = (int)pass;
                 }
+            }
         if (image.lasting) {
             info.usage |= s_uses[image.after].usage;
             place.first = 0;
@@ -165,6 +170,7 @@ int cVulkanGraph::MakeImages()
         place.alignment = needs.alignment;
         places.push_back(place);
         seen.push_back((info.usage & ~(VkImageUsageFlags)(VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT)) != 0);
+        sampled.push_back((info.usage & VK_IMAGE_USAGE_SAMPLED_BIT) != 0);
         all.alignment = std::max(all.alignment, needs.alignment);
         all.memoryTypeBits &= needs.memoryTypeBits;             // every card has a kind of memory for all images that only it uses
         apart += needs.size;
@@ -186,6 +192,11 @@ int cVulkanGraph::MakeImages()
             return 0;
         if (seen[i] && vk.CreateImageView(device, &look, 0, &image.view) != VK_SUCCESS) {
             image.view = VK_NULL_HANDLE;
+            return 0;
+        }
+        look.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;           // a shader sees only one of depth and stencil
+        if (sampled[i] && GetAspects(image.format) != VK_IMAGE_ASPECT_COLOR_BIT && vk.CreateImageView(device, &look, 0, &image.depthView) != VK_SUCCESS) {
+            image.depthView = VK_NULL_HANDLE;
             return 0;
         }
     }
@@ -263,6 +274,20 @@ void cVulkanGraph::FindWaits(const std::vector<sGraphPlace> &places)
             if (m_images[i].lasting)
                 Use(m_after, (int)i, m_images[i].after);
     }
+}
+
+void cVulkanGraph::Swap(int a, int b)
+{
+    sImage &one = m_images[(size_t)a], &other = m_images[(size_t)b];
+    const auto Exchange = [&one, &other](sWaits &waits) {
+        for (VkImageMemoryBarrier2 &barrier : waits.images)
+            barrier.image = barrier.image == one.image ? other.image : barrier.image == other.image ? one.image : barrier.image;
+    };
+    for (sPass &pass : m_passes)
+        Exchange(pass.before);
+    Exchange(m_after);
+    std::swap(one.image, other.image);
+    std::swap(one.view, other.view);
 }
 
 // ---- drawing

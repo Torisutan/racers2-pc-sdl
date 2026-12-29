@@ -42,6 +42,9 @@ struct cVulkanGraph {
     struct sUse { int image; eGraphUse use; };
     // In the order they are drawn. Each image once. `name` has to stay: it is not copied
     void AddPass(const char *name, const std::vector<sUse> &uses, std::function<void(VkCommandBuffer)> draw);
+    // From now on each of two lasting images stands for the other, in all passes. What is in them goes along. Both must be ready for the same `after`.
+    void Swap(int a, int b);
+    void WillSwap(int a, int b) { m_images[(size_t)a].twin = b; m_images[(size_t)b].twin = a; }        // to be said before Make
     int  Make();                // 0 = failed, all is gone
 
     // ---- drawing
@@ -50,6 +53,7 @@ struct cVulkanGraph {
     int  IsMade() const { return m_memory != VK_NULL_HANDLE; }
     VkImage     GetImage(int image) const { return m_images[(size_t)image].image; }
     VkImageView GetView(int image) const { return m_images[(size_t)image].view; }       // none if it is only copied
+    VkImageView GetDepthView(int image) const { return m_images[(size_t)image].depthView; }     // to sample it, none if nobody does
 
 private:
     struct sImage {
@@ -59,7 +63,8 @@ private:
         int         lasting;
         eGraphUse   after;
         VkImage     image;
-        VkImageView view;
+        VkImageView view, depthView;
+        int         twin;           // the one it swaps with, -1 = none
     };
     // What has to be done and seen before a pass, or after the last.
     struct sWaits {

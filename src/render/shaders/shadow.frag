@@ -7,7 +7,7 @@ layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
 layout(location = 0) in vec2 place;
 layout(location = 1) flat in uint material;
-#define surface Materials(materials).all[material]
+#define surface Materials(materials).all[min(material, lastMaterial)]       // see object.frag
 
 void main()
 {

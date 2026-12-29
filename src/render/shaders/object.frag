@@ -10,6 +10,8 @@ layout(constant_id = 1) const bool onScreen = false;    // over the finished pic
 layout(constant_id = 2) const bool shines = false;      // it has highlights, and gets its light here
 // The lamp whose shadows are known reaches it. A small graphics chip gets much slower from code alone that never runs.
 layout(constant_id = 4) const bool byLamp = false;
+// Pictures of many moments show more than one does, so the textures may be finer than for one: so many of their sizes
+layout(constant_id = 6) const float finer = 0.0;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 1) uniform textureCube cubes[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
@@ -33,8 +35,10 @@ layout(location = 0) out vec4 colour;
 #include "light.glsl"
 #include "shadow.glsl"
 // Never a copy of all of it: a small graphics chip really reads everything then, for each pixel.
-#define surface Materials(materials).all[material]
-#define object Objects(objects).all[number]
+// The numbers come from the vertex shader. A busy card of AMD's newest kind now and then reads something else there, left over from another triangle
+// (Mesa's has_attr_ring_wait_bug says how that happens on the kind before it). That may cost a pixel, but never the card.
+#define surface Materials(materials).all[min(material, lastMaterial)]
+#define object Objects(objects).all[min(number, lastObject)]
 #define camera Cameras(cameras).all[object.camera]
 
 // Edges and small bricks would glitter from picture to picture if their shine stayed narrow.
@@ -84,7 +88,7 @@ float GetLampLoss() { return byLamp && max(lamp.r, max(lamp.g, lamp.b)) > 0.004 
 #if TERRAIN
 void main()
 {
-    vec2 right = dFdx(place), down = dFdy(place);
+    vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
     vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
     vec3 lit = shade.rgb, inShadow = gloss;
     const float loss = GetLampLoss();
@@ -110,7 +114,7 @@ void main()
 {
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
-    vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place);
+    vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place, finer);
     // Both outside of any condition, as they need to know how the places change from pixel to pixel.
     vec4 flatSecond = texture(sampler2D(pictures[nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second)], samplers[nonuniformEXT(surface.secondSampler)]),
                               secondPlace.xy);

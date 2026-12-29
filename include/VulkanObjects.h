@@ -15,14 +15,23 @@
 #include "SystemVector.h"
 #include "VulkanTextures.h"
 
-// The light that corners do not get (occlusion.frag): its pictures in the table of textures, and the cameras of the whole picture that have it.
-struct sOcclusion { int picture, solid; cSystemVector<sScreenRays> rays; };
+const VkFormat MOVEMENT_FORMAT = VK_FORMAT_R16G16_SFLOAT;       // of the image with what moves, moved.glsl
+
+// What is known of the cameras that show a world.
+struct sWorldViews {
+    int occlusion, solid;                           // the light that corners do not get (occlusion.frag), in the table of textures. -1 = there is none
+    cSystemVector<sScreenRays>     rays;            // sCameraShadows::rays is the number in this and the next two
+    cSystemVector<sScreenMovement> movements;
+    cSystemVector<int>             known;           // is there a picture before that can be used?
+    struct sJitter { float x, y; };
+    cSystemVector<sJitter>         jitters;         // for each camera, sCamera::jitter
+};
 
 struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
     // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
     // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion);
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -43,7 +52,10 @@ struct cVulkanObjects {
     // `shadows`: for each camera its tiles in `sun`.
     // `shadowMap`: the place of the image with the tiles in the table of textures.
     void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky, const sOcclusion &occlusion);
+             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky, const sWorldViews &views, const cScene &before);
+    // What has moved itself since `before`, into the image of movement (moved.glsl)
+    void DrawMoved(VkCommandBuffer commands, int width, int height);
+    VkDeviceAddress GetMovements() const { return m_movements; }        // of what was added last
     // The depth of what is solid in views with occlusion, into a picture of half the size
     void DrawSolid(VkCommandBuffer commands, int width, int height);
     int  IsEmpty() const { return m_steps.empty(); }
@@ -66,7 +78,7 @@ private:
     struct sWay {
         sLook      look;
         int        camera, buffer;          // m_cameras, m_buffers
-        int        sky;
+        int        sky, moves;
         sDrawState state;
     };
     // One object, or something that is cleared.
@@ -76,7 +88,10 @@ private:
 
         bool operator<(const sDraw &other) const { return way != other.way ? way < other.way : object < other.object; }
     };
-    struct sTables { VkDeviceAddress cameras, objects, materials, lights, shadows; };
+    struct sTables {
+        VkDeviceAddress cameras, objects, materials, lights, shadows, moves, movements;
+        uint32_t        lastObject, lastMaterial;
+    };
     // Objects that are drawn at once, or something that is cleared.
     struct sStep {
         unsigned  clear;                // see sSceneClear, 0 = draw
@@ -124,7 +139,9 @@ private:
     bool   Sees(int camera, const Vector &middle, float radius) const;
     VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
     static bool IsSolid(const sStep &step);             // all of it hides what is behind it
-    void  DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, int onlyDepth);
+    // `kind`: what is drawn of it, all or for one of the passes below
+    enum eKind { ALL, DEPTH, SMALL_DEPTH, MOVEMENT };
+    void  DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, eKind kind);
     VkPipeline GetShadowPipeline(int ground, int holes);        // the same
     int   MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline);
     void  Retire(sVulkanPart &part);
@@ -138,6 +155,7 @@ private:
     void  FindOver(const cScene &scene);
     uint32_t AddMaterial(const sCardMaterial &material);
     uint32_t AddModelMaterial(const sSceneItem &item, const sSceneModel &model);
+    uint32_t AddMove(const cScene &scene, const sSceneItem &item, const sSceneModel &model);        // NOTHING = it stands still
     int   GetBuffer(VkBuffer indices);              // its number in m_buffers
     int   AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
     void  AddTerrainCasters(const cScene &scene);
@@ -159,8 +177,8 @@ private:
     cVulkanStream          m_stream;            // for what changes with every picture
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
-    int                    m_softShadows, m_hasOcclusion;       // what the shaders are made for
-    VkShaderModule         m_shaders[8];        // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground
+    int                    m_softShadows, m_hasOcclusion, m_isSteady;       // what the shaders are made for
+    VkShaderModule         m_shaders[10];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved
     VkPipeline             m_shadowPipelines[2][2];     // ground, holes
     cSystemVector<sPipeline> m_pipelines;
     sVulkanPart            m_strip, m_rectangles;       // indices: a list for one long strip, and for one rectangle after the other
@@ -175,12 +193,14 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2]; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;
         int32_t  numLights;
+        uint32_t moved;
     };
+    struct sCardMove { float world[4][3]; uint32_t points[2], isNew; };
     struct sCardMaterial {
         sModelMaterial material;
         float          secondTransform[4][3], alpha, leastAlpha;
@@ -206,6 +226,10 @@ private:
     size_t                         m_firstTile;         // of this scene
     const cSunShadows             *m_sun;               // while Add works, like the next one
     const cSystemVector<sSurface> *m_surfaces;          // while Add works
+    const cScene                  *m_before;            // the scene of the last picture
+    VkDeviceAddress                m_movements;         // stays until the next picture
+    cSystemVector<sCardMove>       m_moves;
+    cSystemVector<VkDeviceAddress> m_pointsBefore;      // for each of m_before->m_vertices, 0 = not sent yet
     cSystemVector<char>            m_over;              // for each of cScene::m_items: it lies over the finished picture
     cSystemVector<cRect>           m_areas;
     cSystemVector<unsigned short>  m_list;

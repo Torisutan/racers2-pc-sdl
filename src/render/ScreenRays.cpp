@@ -59,3 +59,31 @@ int FindScreenRays(const sMatrix4 &toPicture, sScreenRays &rays)
     rays.nearness[1] = (float)back[3][3];
     return 1;
 }
+
+int FindScreenMovement(const sMatrix4 &toPicture, const sMatrix4 &before, sScreenMovement &movement)
+{
+    double back[4][4];
+    sScreenRays rays;
+    if (!FindScreenRays(toPicture, rays) || !Invert(toPicture, back))
+        return 0;
+    // Nearly all depths are close to 1. Counted from there, what is left does not drown in what cancels out.
+    for (int j = 0; j < 4; j++)
+        back[3][j] += back[2][j];
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++) {
+            double sum = 0.0;
+            for (int k = 0; k < 4; k++)
+                sum += back[i][k] * (double)before.m[k][j];
+            movement.toBefore[i][j] = (float)sum;
+            movement.toPicture[i][j] = before.m[i][j];
+        }
+    const float (*const ways[3])[3] = { &rays.right, &rays.down, &rays.middle };
+    static const int columns[3] = { 0, 1, 3 };
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++) {
+            movement.sky[i][j] = 0.0f;
+            for (int k = 0; k < 3; k++)
+                movement.sky[i][j] += (*ways[i])[k] * before.m[k][columns[j]];
+        }
+    return 1;
+}

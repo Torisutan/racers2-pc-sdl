@@ -36,11 +36,14 @@ MODERN = [
     ('sGroundDepthCode', 'object.vert', ['-DTERRAIN=1', '-DONLY_DEPTH=1']),
     ('sShadowVertexCode', 'shadow.vert', []),
     ('sShadowFragmentCode', 'shadow.frag', []),
+    ('sMovedVertexCode', 'moved.vert', []),
+    ('sMovedFragmentCode', 'moved.frag', []),
 ]
 # For passes over a whole image: the first is the same for all, the others belong to who draws
 SCREEN = [('sScreenVertexCode', 'screen.vert', [])]
 PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sExposureComputeCode', 'exposure.comp', []),
-          ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', [])]
+          ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', []),
+          ('sSteadyFragmentCode', 'steady.frag', [])]
 HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN), ('ScreenShaders.h', 'vulkan1.3', SCREEN),
            ('PassShaders.h', 'vulkan1.3', PASSES)]
 

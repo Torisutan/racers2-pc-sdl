@@ -11,4 +11,13 @@ struct sScreenRays {
 // `toPicture`: from the world, for vectors that stand on its left. 0 = it is no camera from which things get smaller with the distance.
 int FindScreenRays(const sMatrix4 &toPicture, sScreenRays &rays);
 
+// How a camera has moved from one picture to the next (movement.glsl).
+struct sScreenMovement {
+    float toPicture[4][4];      // that of the last picture
+    float toBefore[4][4];       // from x, y, depth - 1 and 1 on this picture to x, y, z and w on the last one
+    float sky[3][3];            // from x, y and 1 to x, y and w there, for what is endlessly far away
+};
+// 0 = this camera cannot do that, see FindScreenRays
+int FindScreenMovement(const sMatrix4 &toPicture, const sMatrix4 &before, sScreenMovement &movement);
+
 #endif // LR2_SCREENRAYS_H
