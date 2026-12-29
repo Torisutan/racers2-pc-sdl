@@ -87,5 +87,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 
 - A1 `cVulkanRays` (`include/VulkanRays.h`), made with `/rays` on the modern renderer: a structure for each mesh, built once and packed, or built for fast building and then adapted (anew every
   32nd time) once its points change; one over all for each scene, also with what no camera sees. `cVulkanObjects::AddForRays` hands things over with their number in the table of objects and one
-  of `eRayKind`; `GetRayScene` is the address for `accelerationStructureEXT`. Split screen gives each thing once. `/checkrays` follows the camera's rays and compares them with the depth of the
+  of `eRayKind`; `GetRayScene` is the address for `accelerationStructureEXT`. Split screen gives each thing once, except what turns to each camera or has another detail there (D4). `/checkrays` follows the camera's rays and compares them with the depth of the
   picture: the same but for sky and far ground. 850 to 2,500 things, 360 to 1,190 meshes, 26 to 71 MB; RX 9060 XT 0.2 to 0.6 ms a picture, 9 ms once at the start; the processor less than 0.2 ms

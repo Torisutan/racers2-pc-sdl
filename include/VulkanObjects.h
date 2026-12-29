@@ -226,8 +226,9 @@ private:
         uint32_t       isClear, sun;
     };
     cSystemVector<char>            m_rayCameras;        // for each: it shows the world
-    struct sRayKey { unsigned object; size_t points, order; int world, source, count, camera; };
+    struct sRayKey { unsigned object; size_t points, order; float world[4][3]; int source, count, camera, next; };
     cSystemVector<sRayKey>         m_rayKeys;           // what is in m_rays, if there is more than one of them
+    int                            m_rayFirst[1024];    // for each remainder of `points` the last one, -1 = none; `next` is the one before it
     int                            m_numRayCameras;
     cSystemVector<sCardCamera>     m_cameras;
     cSystemVector<sCardObject>     m_objects;

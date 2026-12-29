@@ -18,7 +18,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
     static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 196 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
@@ -826,11 +826,16 @@ int cVulkanObjects::AddForRays(const cScene &scene, const sSceneItem &item, cons
         (item.layer == SCENE_WORLD && !m_rayCameras[(size_t)item.camera]))
         return 0;
     if (m_numRayCameras > 1) {          // each camera has drawn it
-        const sRayKey key = { model.object, model.points, model.order, item.world, model.source, model.count, item.camera };
-        for (const sRayKey &other : m_rayKeys)
-            if (other.camera != key.camera && other.object == key.object && other.points == key.points && other.order == key.order && other.world == key.world &&
-                other.source == key.source && other.count == key.count)
+        int &first = m_rayFirst[model.points % 1024];
+        for (int i = first; i >= 0; i = m_rayKeys[(size_t)i].next) {
+            const sRayKey &other = m_rayKeys[(size_t)i];
+            if (other.camera != item.camera && other.object == model.object && other.points == model.points && other.order == model.order && other.source == model.source &&
+                other.count == model.count && memcmp(other.world, object.world, sizeof(other.world)) == 0)
                 return 0;
+        }
+        sRayKey key = { model.object, model.points, model.order, {}, model.source, model.count, item.camera, first };
+        memcpy(key.world, object.world, sizeof(key.world));
+        first = (int)m_rayKeys.size();
         m_rayKeys.push_back(key);
     }
     const sSceneVertices &vertices = scene.m_vertices[model.points];
@@ -1221,6 +1226,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_numRayCameras = 0;
     m_rayCameras.clear();
     m_rayKeys.clear();
+    std::fill(m_rayFirst, m_rayFirst + 1024, -1);
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
     for (size_t i = 0; i < toPicture.size(); i++) {
