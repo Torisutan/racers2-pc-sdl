@@ -19,6 +19,17 @@ You need your own copy of the game. This repository contains no game data and no
 
 Pictures of the port with Vulkan and the best graphics. The game in them belongs to its owners.
 
+### The modern renderer
+
+A second renderer is being built that lights the same game anew: real shadows of sun and lamps, light from the sky, plastic that shines, darker corners, smooth edges.
+It needs a graphics card with Vulkan 1.3 and only starts with `/renderer modern`; the look of 2001 stays the default. The same moments with both:
+
+| As in 2001 (`/renderer vulkan`) | `/renderer modern` |
+|---|---|
+| ![The Arctic as in 2001](docs/images/before-arctic.jpg) | ![The Arctic with the modern renderer](docs/images/modern-arctic.jpg) |
+| ![Dino Island as in 2001](docs/images/before-dino-island.jpg) | ![Dino Island with the modern renderer](docs/images/modern-dino-island.jpg) |
+| ![Mars as in 2001](docs/images/before-mars.jpg) | ![Mars with the modern renderer](docs/images/modern-mars.jpg) |
+
 - `src/`, `include/`: the game's code
 - `cmake/Sources.cmake`: the source files in the order of the original link, which is the order global objects are constructed in
 
