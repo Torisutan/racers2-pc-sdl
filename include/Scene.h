@@ -139,6 +139,7 @@ struct cScene {
     void AddLight(int number, const sLightSettings &settings);
     // Another number if anything in the world looks different, or a camera does. What lies over the picture does not count.
     uint64_t GetSum() const;
+    uint64_t GetPlacesSum() const;              // only of where everything is: another one = GetSum is another one too. Much quicker
     void WriteSummary(FILE *file) const;        // the same for the same scene, for tests
     void AddTerrain(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips, sSceneTerrain &terrain);
 

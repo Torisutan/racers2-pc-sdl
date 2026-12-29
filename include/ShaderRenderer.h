@@ -41,7 +41,7 @@ struct cShaderRenderer : cNoRenderer {
     int  SetLoadingState(int state) override;
     void SetBackgroundColour(cRGBA colour) override { m_background = colour; }
     int  EraseBackSurface(unsigned int what) override;
-    void SaveScreenshot() override { SavePicture(0); }
+    void SaveScreenshot() override { m_photoWanted = 1; }      // the key comes between two pictures, when there is nothing to see yet
 
     cTexture *GetTexture(int texture) override { return &m_textures[texture]; }
     int  CreateTexture(eBitmapType type, int texture, int width, int height, int mipLevels, int &hasAlpha, int noSystemCopy) override;
@@ -138,6 +138,9 @@ protected:
     void WriteScene(const char *picture);       // "/scene FILE": what was in it. Right after FinishScene
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
+    void SaveWantedPhoto();                     // for each picture that is complete, before it is shown
+    virtual int IsPhotoReady() const { return 1; }      // 0 = the picture is about to get better, so the photo waits
+    int  IsPhotoWanted() const { return m_photoWanted; }
     void DeleteAllTextures();
     void SendTexturesAgain();                   // the graphics card has none of them any more, nor the terrain
     const cCardTexture *GetShownTexture(int texture, int sides) const;
@@ -227,6 +230,7 @@ private:
     int         m_lighting;
     int         m_colourOverrideOn;
     sColour     m_colourOverride;
+    int         m_photoWanted;      // F10 was pressed
 };
 
 #endif // LR2_SHADERRENDERER_H

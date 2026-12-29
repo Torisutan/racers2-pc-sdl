@@ -339,6 +339,7 @@ int cVulkanRenderer::DisplayBackSurface()
         WriteScene(name);
         SavePicture(name);
     }
+    SaveWantedPhoto();
     ShowPicture();
     if (m_device.IsLost())
         Restart();
