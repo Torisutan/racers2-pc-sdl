@@ -907,13 +907,13 @@ void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
     CollectTerrain(terrain, [this](const sTerrainPicture &picture) { DrawTerrainPicture(picture); });
 }
 
-void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices)
+void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, int level, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices)
 {
     cSystemVector<signed char> levels((size_t)terrain.m_numGrids);
     for (int i = 0; i < terrain.m_numGrids; i++) {
         sGridInfo &grid = terrain.m_grids[i];
         levels[(size_t)i] = grid.mipLevel;
-        grid.mipLevel = (signed char)(grid.GetKind() < 0 ? -1 : 0);
+        grid.mipLevel = (signed char)(level < grid.GetKind() ? level : grid.GetKind());
     }
     SetGridMipEdges(&terrain);
     strips.clear();

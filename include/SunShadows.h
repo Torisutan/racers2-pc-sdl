@@ -14,6 +14,7 @@ struct sShadowTile {
     float away[4];              // by this the result is to be divided. The sun: 0 0 0 1. A lamp: the distance along its middle
     float corner[2], size;      // in the image, in pixels
     float edge;                 // so much of -1 to 1 is left out at the edges, where a soft shadow would look into the next tile
+    bool IsWide() const { return away[0] == 0.0f && away[1] == 0.0f && away[2] == 0.0f && pixel * size > 120.0f; }      // of the sun, and for what is far away
     float pixel, depth;         // the size of a pixel, and of z from 0 to 1, in the world. A lamp: the pixel at a distance of 1, and its range
 };
 

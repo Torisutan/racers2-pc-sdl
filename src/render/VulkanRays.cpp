@@ -1,0 +1,437 @@
+// VulkanRays.cpp -- structures for rays through the world (VulkanRays.h). Port only.
+#include "VulkanRays.h"
+#include <algorithm>
+#include <string.h>
+
+enum { ANEW_AFTER = 32 };                       // so many times a structure is adapted before it is built anew
+enum { FORGET_AFTER = 120 };                    // pictures without something until its structure is gone
+static const VkDeviceSize MOST_SCRATCH = 16 << 20;      // for what is built at once, if one alone does not need more
+
+cVulkanRays::cVulkanRays(cVulkanDevice &device)
+    : m_numThings(0), m_numMeshes(0), m_numBuilt(0), m_numAdapted(0), m_size(0), m_device(device),
+      m_memory(device, 8 << 20, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+      m_scratchAlignment(256), m_queries(VK_NULL_HANDLE), m_picture(0), m_done(0), m_turn(0), m_numScenes(0)
+{
+}
+
+int cVulkanRays::Start()
+{
+    VkPhysicalDeviceAccelerationStructurePropertiesKHR structures = {};
+    structures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR;
+    VkPhysicalDeviceProperties2 properties = {};
+    properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+    properties.pNext = &structures;
+    vk.GetPhysicalDeviceProperties2(m_device.m_card, &properties);
+    m_scratchAlignment = std::max<VkDeviceSize>(structures.minAccelerationStructureScratchOffsetAlignment, 256);
+    m_first.assign(MAX_MESHES, NOTHING);
+    m_freeQueries.clear();
+    for (int i = 0; i < MOST_QUERIES; i++)
+        m_freeQueries.push_back(i);
+    VkQueryPoolCreateInfo info = {};
+    info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    info.queryType = VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR;
+    info.queryCount = MOST_QUERIES;
+    return m_device.Check(vk.CreateQueryPool(m_device.m_device, &info, 0, &m_queries), "vkCreateQueryPool");
+}
+
+void cVulkanRays::Stop()
+{
+    if (m_device.m_device == VK_NULL_HANDLE || m_queries == VK_NULL_HANDLE)
+        return;
+    for (sBottom &bottom : m_bottoms)
+        Delete(bottom.structure);
+    for (sOld &old : m_old)
+        Delete(old.structure);
+    for (cSystemVector<sTop> &tops : m_tops) {
+        for (sTop &top : tops)
+            Delete(top.structure);
+        tops.clear();
+    }
+    m_bottoms.clear();
+    m_first.clear();
+    m_old.clear();
+    m_oldScratch.clear();
+    m_jobs.clear();
+    m_topJobs.clear();
+    m_copies.clear();
+    m_instances.clear();
+    m_scratch = sVulkanPart();
+    m_memory.Stop();
+    vk.DestroyQueryPool(m_device.m_device, m_queries, 0);
+    m_queries = VK_NULL_HANDLE;
+    m_size = 0;
+}
+
+// ---- structures
+
+int cVulkanRays::MakeStructure(VkAccelerationStructureTypeKHR type, VkDeviceSize size, sStructure &structure)
+{
+    structure = { VK_NULL_HANDLE, sVulkanPart(), 0 };
+    if (m_device.IsLost() || !m_memory.TakeForBuffer(size, structure.part, 256))
+        return 0;
+    VkAccelerationStructureCreateInfoKHR info = {};
+    info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
+    info.buffer = m_memory.GetBuffer(structure.part);
+    info.offset = structure.part.offset;
+    info.size = size;
+    info.type = type;
+    if (!m_device.Check(vk.CreateAccelerationStructureKHR(m_device.m_device, &info, 0, &structure.handle), "vkCreateAccelerationStructureKHR")) {
+        structure.handle = VK_NULL_HANDLE;
+        m_memory.Free(structure.part);
+        return 0;
+    }
+    VkAccelerationStructureDeviceAddressInfoKHR address = {};
+    address.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR;
+    address.accelerationStructure = structure.handle;
+    structure.address = vk.GetAccelerationStructureDeviceAddressKHR(m_device.m_device, &address);
+    m_size += structure.part.size;
+    return 1;
+}
+
+void cVulkanRays::Delete(sStructure &structure)
+{
+    vk.DestroyAccelerationStructureKHR(m_device.m_device, structure.handle, 0);
+    m_size -= structure.part.size;
+    m_memory.Free(structure.part);
+    structure = { VK_NULL_HANDLE, sVulkanPart(), 0 };
+}
+
+void cVulkanRays::Retire(sStructure &structure)
+{
+    if (structure.handle != VK_NULL_HANDLE)
+        m_old.push_back({ m_picture, structure });
+    structure = { VK_NULL_HANDLE, sVulkanPart(), 0 };
+}
+
+void cVulkanRays::Drop(int number)
+{
+    sBottom &bottom = m_bottoms[(size_t)number];
+    int *link = &m_first[bottom.points];
+    while (*link != number)
+        link = &m_bottoms[(size_t)*link].next;
+    *link = bottom.next;
+    if (bottom.query != NOTHING)
+        m_freeQueries.push_back(bottom.query);
+    Retire(bottom.structure);
+    bottom.isFree = 1;
+}
+
+void cVulkanRays::Begin(uint64_t picture, int turn, uint64_t done)
+{
+    m_picture = picture;
+    m_done = done;
+    m_turn = turn;
+    m_numScenes = 0;
+    size_t left = 0;
+    for (sOld &old : m_old) {
+        if (old.picture > done)
+            m_old[left++] = old;
+        else
+            Delete(old.structure);
+    }
+    m_old.resize(left);
+    left = 0;
+    for (sOldScratch &old : m_oldScratch) {
+        if (old.picture > done)
+            m_oldScratch[left++] = old;
+        else
+            m_memory.Free(old.part);
+    }
+    m_oldScratch.resize(left);
+    m_jobs.clear();
+    m_topJobs.clear();
+    m_copies.clear();
+    m_instances.clear();
+    m_numBuilt = m_numAdapted = m_numThings = 0;
+}
+
+// ---- meshes
+
+int cVulkanRays::AddJob(int number, const sRayMesh &mesh, bool adapt)
+{
+    sBottom &bottom = m_bottoms[(size_t)number];
+    sJob job = {};
+    job.bottom = number;
+    job.geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+    job.geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+    VkAccelerationStructureGeometryTrianglesDataKHR &triangles = job.geometry.geometry.triangles;
+    triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+    triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
+    triangles.vertexData.deviceAddress = mesh.places;
+    triangles.vertexStride = mesh.size;
+    triangles.maxVertex = mesh.numPoints - 1;
+    triangles.indexType = mesh.type;
+    triangles.indexData.deviceAddress = mesh.list;
+    job.build.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+    job.build.type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+    job.build.flags = bottom.changes > 0 ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR :
+                                           VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR;
+    job.build.mode = adapt ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+    job.build.geometryCount = 1;
+    job.range.primitiveCount = mesh.count / 3;
+    if (bottom.structure.handle == VK_NULL_HANDLE) {
+        job.build.pGeometries = &job.geometry;
+        VkAccelerationStructureBuildSizesInfoKHR sizes = {};
+        sizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+        vk.GetAccelerationStructureBuildSizesKHR(m_device.m_device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &job.build, &job.range.primitiveCount, &sizes);
+        if (!MakeStructure(job.build.type, sizes.accelerationStructureSize, bottom.structure))
+            return 0;
+        bottom.scratchBuild = sizes.buildScratchSize;
+        bottom.scratchAdapt = sizes.updateScratchSize;
+    }
+    job.build.srcAccelerationStructure = adapt ? bottom.structure.handle : VK_NULL_HANDLE;
+    job.build.dstAccelerationStructure = bottom.structure.handle;
+    job.scratch = adapt ? bottom.scratchAdapt : bottom.scratchBuild;
+    if (bottom.changes == 0 && bottom.query == NOTHING && !m_freeQueries.empty()) {
+        bottom.query = m_freeQueries.back();
+        m_freeQueries.pop_back();
+    }
+    bottom.pointsRevision = mesh.pointsRevision;
+    bottom.orderRevision = mesh.orderRevision;
+    bottom.built = m_picture;
+    m_jobs.push_back(job);
+    (adapt ? m_numAdapted : m_numBuilt)++;
+    return 1;
+}
+
+// It has other points than the last time.
+int cVulkanRays::Change(int number, const sRayMesh &mesh)
+{
+    sBottom &bottom = m_bottoms[(size_t)number];
+    if (bottom.changes == 0) {              // it was made to stay
+        Retire(bottom.structure);
+        if (bottom.query != NOTHING)
+            m_freeQueries.push_back(bottom.query);
+        bottom.query = NOTHING;
+    }
+    const bool adapt = bottom.structure.handle != VK_NULL_HANDLE && bottom.changes % ANEW_AFTER != 0 && bottom.orderRevision == mesh.orderRevision;
+    bottom.changes++;
+    return AddJob(number, mesh, adapt);
+}
+
+int cVulkanRays::Find(const sRayMesh &mesh)
+{
+    int old = NOTHING;
+    for (int i = m_first[mesh.points]; i != NOTHING; i = m_bottoms[(size_t)i].next) {
+        const sBottom &bottom = m_bottoms[(size_t)i];
+        if (bottom.order != mesh.order || bottom.count != mesh.count)
+            continue;
+        if (bottom.pointsRevision == mesh.pointsRevision && bottom.orderRevision == mesh.orderRevision)
+            return i;
+        if (bottom.used != m_picture)       // else this picture has it twice, once before and once after a change
+            old = i;
+    }
+    if (old != NOTHING)
+        return Change(old, mesh) ? old : NOTHING;
+    size_t place = 0;
+    while (place < m_bottoms.size() && !m_bottoms[place].isFree)
+        place++;
+    if (place == m_bottoms.size())
+        m_bottoms.push_back(sBottom());
+    sBottom &bottom = m_bottoms[place];
+    bottom = sBottom();
+    bottom.points = mesh.points;
+    bottom.order = mesh.order;
+    bottom.count = mesh.count;
+    bottom.query = NOTHING;
+    bottom.used = m_picture;
+    bottom.next = m_first[mesh.points];
+    m_first[mesh.points] = (int)place;
+    if (AddJob((int)place, mesh, false))
+        return (int)place;
+    Drop((int)place);
+    return NOTHING;
+}
+
+void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind)
+{
+    if (mesh.count < 3 || mesh.numPoints == 0 || mesh.points >= MAX_MESHES || mesh.places == 0 || mesh.list == 0)
+        return;
+    const int number = Find(mesh);
+    if (number == NOTHING)
+        return;
+    sBottom &bottom = m_bottoms[(size_t)number];
+    bottom.used = m_picture;
+    VkAccelerationStructureInstanceKHR instance = {};
+    for (int row = 0; row < 3; row++)
+        for (int i = 0; i < 4; i++)
+            instance.transform.matrix[row][i] = world[i][row];
+    instance.instanceCustomIndex = object & 0xffffffu;
+    instance.mask = (uint32_t)kind & 0xffu;
+    instance.flags = (VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR |
+                      (kind == RAY_SOLID ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR)) & 0xffu;
+    instance.accelerationStructureReference = (uint64_t)number;     // Pack may still move it
+    m_instances.push_back(instance);
+}
+
+// What was built for good and is done says how small it can get. It moves there with this picture.
+void cVulkanRays::Pack()
+{
+    for (sBottom &bottom : m_bottoms) {
+        if (bottom.isFree || bottom.query == NOTHING || bottom.built > m_done)
+            continue;
+        uint64_t size = 0;
+        const VkResult result = vk.GetQueryPoolResults(m_device.m_device, m_queries, (uint32_t)bottom.query, 1, sizeof(size), &size, sizeof(size), VK_QUERY_RESULT_64_BIT);
+        m_freeQueries.push_back(bottom.query);
+        bottom.query = NOTHING;
+        sStructure packed;
+        if (result != VK_SUCCESS || size == 0 || size >= bottom.structure.part.size || !MakeStructure(VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR, size, packed))
+            continue;
+        m_copies.push_back({ bottom.structure.handle, packed.handle });
+        Retire(bottom.structure);
+        bottom.structure = packed;
+    }
+}
+
+VkDeviceAddress cVulkanRays::Finish(cVulkanStream &stream)
+{
+    for (size_t i = 0; i < m_bottoms.size(); i++)
+        if (!m_bottoms[i].isFree && m_bottoms[i].used + FORGET_AFTER < m_picture)
+            Drop((int)i);
+    if (m_numScenes == 0)
+        Pack();
+    m_numMeshes = (int)std::count_if(m_bottoms.begin(), m_bottoms.end(), [](const sBottom &bottom) { return !bottom.isFree; });
+    m_numThings += (int)m_instances.size();
+    for (VkAccelerationStructureInstanceKHR &instance : m_instances)
+        instance.accelerationStructureReference = m_bottoms[(size_t)instance.accelerationStructureReference].structure.address;
+
+    const uint32_t count = (uint32_t)m_instances.size();
+    const size_t size = std::max<size_t>(count, 1) * sizeof(VkAccelerationStructureInstanceKHR);
+    cVulkanStream::sPlace place = {};
+    void *const room = stream.Take(size, 16, place);
+    if (room == 0)
+        return 0;
+    if (count > 0)
+        memcpy(room, m_instances.data(), size);
+    m_instances.clear();
+    cSystemVector<sTop> &tops = m_tops[m_turn];
+    if (m_numScenes == tops.size())
+        tops.push_back({ { VK_NULL_HANDLE, sVulkanPart(), 0 }, 0 });
+    sTop &top = tops[m_numScenes++];
+    sJob job = {};
+    job.bottom = NOTHING;
+    job.geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+    job.geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
+    job.geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+    job.geometry.geometry.instances.data.deviceAddress = place.address;
+    job.build.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+    job.build.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+    job.build.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
+    job.build.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+    job.build.geometryCount = 1;
+    job.build.pGeometries = &job.geometry;
+    const uint32_t most = std::max(top.room, (count + 255) / 256 * 256);
+    VkAccelerationStructureBuildSizesInfoKHR sizes = {};
+    sizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+    vk.GetAccelerationStructureBuildSizesKHR(m_device.m_device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &job.build, &most, &sizes);
+    if (top.structure.handle == VK_NULL_HANDLE || most > top.room) {
+        Retire(top.structure);
+        top.room = 0;
+        if (!MakeStructure(job.build.type, sizes.accelerationStructureSize, top.structure))
+            return 0;
+        top.room = most;
+    }
+    job.range.primitiveCount = count;
+    job.scratch = sizes.buildScratchSize;
+    job.build.dstAccelerationStructure = top.structure.handle;
+    m_topJobs.push_back(job);
+    return top.structure.address;
+}
+
+// ---- on the graphics card
+
+static void Wait(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAccessFlags2 written, VkPipelineStageFlags2 after, VkAccessFlags2 needed)
+{
+    VkMemoryBarrier2 barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = before;
+    barrier.srcAccessMask = written;
+    barrier.dstStageMask = after;
+    barrier.dstAccessMask = needed;
+    VkDependencyInfo order = {};
+    order.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    order.memoryBarrierCount = 1;
+    order.pMemoryBarriers = &barrier;
+    vk.CmdPipelineBarrier2(commands, &order);
+}
+
+static const VkPipelineStageFlags2 BUILDING = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
+static const VkPipelineStageFlags2 LOOKING = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+static const VkAccessFlags2 READ = VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR, WRITTEN = VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+
+// As many at once as have room for what they work with.
+void cVulkanRays::RunJobs(VkCommandBuffer commands, cSystemVector<sJob> &jobs)
+{
+    cSystemVector<VkAccelerationStructureBuildGeometryInfoKHR> builds;
+    cSystemVector<const VkAccelerationStructureBuildRangeInfoKHR *> ranges;
+    const VkDeviceSize alignment = m_scratchAlignment;
+    const auto Round = [alignment](VkDeviceSize size) { return (size + alignment - 1) / alignment * alignment; };
+    for (size_t first = 0; first < jobs.size();) {
+        VkDeviceSize used = 0;
+        builds.clear();
+        ranges.clear();
+        size_t i = first;
+        for (; i < jobs.size() && (i == first || used + Round(jobs[i].scratch) <= m_scratch.size); i++) {
+            sJob &job = jobs[i];
+            job.build.pGeometries = &job.geometry;
+            job.build.scratchData.deviceAddress = m_memory.GetAddress(m_scratch) + used;
+            used += Round(job.scratch);
+            builds.push_back(job.build);
+            ranges.push_back(&job.range);
+        }
+        Wait(commands, BUILDING, WRITTEN, BUILDING, READ | WRITTEN);
+        vk.CmdBuildAccelerationStructuresKHR(commands, (uint32_t)builds.size(), builds.data(), ranges.data());
+        first = i;
+    }
+}
+
+void cVulkanRays::Build(VkCommandBuffer commands)
+{
+    if (m_topJobs.empty())
+        return;
+    VkDeviceSize all = 0, most = 0;
+    for (const cSystemVector<sJob> *const jobs : { &m_jobs, &m_topJobs })
+        for (const sJob &job : *jobs) {
+            const VkDeviceSize size = (job.scratch + m_scratchAlignment - 1) / m_scratchAlignment * m_scratchAlignment;
+            all += size;
+            most = std::max(most, size);
+        }
+    const VkDeviceSize needed = std::max(most, std::min(all, MOST_SCRATCH));
+    if (m_scratch.block < 0 || m_scratch.size < needed) {
+        if (m_scratch.block >= 0)
+            m_oldScratch.push_back({ m_picture, m_scratch });
+        m_scratch = sVulkanPart();
+        if (!m_memory.TakeForBuffer(needed, m_scratch, m_scratchAlignment)) {
+            m_device.Check(VK_ERROR_OUT_OF_DEVICE_MEMORY, "memory to build structures for rays");
+            return;
+        }
+    }
+    // The points and indices have only just been sent, and rays of the last picture may still be on their way.
+    Wait(commands, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT | LOOKING | BUILDING, VK_ACCESS_2_TRANSFER_WRITE_BIT | WRITTEN, BUILDING, VK_ACCESS_2_SHADER_READ_BIT | READ | WRITTEN);
+    for (const sCopy &copy : m_copies) {
+        VkCopyAccelerationStructureInfoKHR info = {};
+        info.sType = VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR;
+        info.src = copy.from;
+        info.dst = copy.to;
+        info.mode = VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR;
+        vk.CmdCopyAccelerationStructureKHR(commands, &info);
+    }
+    RunJobs(commands, m_jobs);
+    bool waited = false;
+    for (const sJob &job : m_jobs) {
+        const int query = m_bottoms[(size_t)job.bottom].query;
+        if (query == NOTHING)
+            continue;
+        if (!waited)
+            Wait(commands, BUILDING, WRITTEN, BUILDING, READ);
+        waited = true;
+        vk.CmdResetQueryPool(commands, m_queries, (uint32_t)query, 1);
+        vk.CmdWriteAccelerationStructuresPropertiesKHR(commands, 1, &job.build.dstAccelerationStructure, VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, m_queries,
+                                                       (uint32_t)query);
+    }
+    RunJobs(commands, m_topJobs);
+    Wait(commands, BUILDING, WRITTEN, LOOKING, READ);
+    m_jobs.clear();
+    m_topJobs.clear();
+    m_copies.clear();
+}

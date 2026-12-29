@@ -50,7 +50,16 @@ float GetUnevenness()
 
 float GetShadow()
 {
-    return camera.numTiles == 0 ? 1.0 : GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, seen, normalize(facing + vec3(0.0, 0.00001, 0.0)));
+    if (camera.numTiles == 0)
+        return 1.0;
+    const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
+#if TERRAIN
+    // Far away the ground is drawn with fewer points than what throws its shadow, and may lie below that.
+    const vec3 place = seen + normal * max(distance(seen, camera.eye) - 30.0, 0.0) * 0.03;
+#else
+    const vec3 place = seen;
+#endif
+    return GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, place, normal);
 }
 
 float GetLamp()

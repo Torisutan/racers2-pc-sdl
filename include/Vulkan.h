@@ -23,6 +23,7 @@
     F(GetPhysicalDeviceFormatProperties) \
     F(GetPhysicalDeviceMemoryProperties) \
     F(GetPhysicalDeviceProperties) \
+    F(GetPhysicalDeviceProperties2) \
     F(GetPhysicalDeviceQueueFamilyProperties) \
     F(GetPhysicalDeviceSurfaceCapabilitiesKHR) \
     F(GetPhysicalDeviceSurfaceFormatsKHR) \
@@ -124,6 +125,16 @@
     F(GetBufferDeviceAddress) \
     F(GetQueryPoolResults)
 
+// To follow rays. 0 without cVulkanDevice::m_hasRays.
+#define LR2_VULKAN_RAY_FUNCTIONS(F) \
+    F(CmdBuildAccelerationStructuresKHR) \
+    F(CmdCopyAccelerationStructureKHR) \
+    F(CmdWriteAccelerationStructuresPropertiesKHR) \
+    F(CreateAccelerationStructureKHR) \
+    F(DestroyAccelerationStructureKHR) \
+    F(GetAccelerationStructureBuildSizesKHR) \
+    F(GetAccelerationStructureDeviceAddressKHR)
+
 struct sVulkan {
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
 #define LR2_DECLARE(name) PFN_vk##name name;
@@ -131,6 +142,7 @@ struct sVulkan {
     LR2_VULKAN_INSTANCE_FUNCTIONS(LR2_DECLARE)
     LR2_VULKAN_DEVICE_FUNCTIONS(LR2_DECLARE)
     LR2_VULKAN_MODERN_FUNCTIONS(LR2_DECLARE)
+    LR2_VULKAN_RAY_FUNCTIONS(LR2_DECLARE)
 #undef LR2_DECLARE
 
     // In this order. 0 = all are there, else the name of one that is missing.
@@ -138,6 +150,7 @@ struct sVulkan {
     const char *LoadInstance(VkInstance instance);
     const char *LoadDevice(VkDevice device);
     const char *LoadModern(VkDevice device);    // after LoadDevice, only for a device with Vulkan 1.3
+    const char *LoadRays(VkDevice device);      // after that, only for a device that was made for rays
 };
 extern sVulkan vk;
 

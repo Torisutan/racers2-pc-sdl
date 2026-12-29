@@ -43,7 +43,7 @@ MODERN = [
 SCREEN = [('sScreenVertexCode', 'screen.vert', [])]
 PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sExposureComputeCode', 'exposure.comp', []),
           ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', []),
-          ('sSteadyFragmentCode', 'steady.frag', [])]
+          ('sSteadyFragmentCode', 'steady.frag', []), ('sRayCheckComputeCode', 'raycheck.comp', [])]
 HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN), ('ScreenShaders.h', 'vulkan1.3', SCREEN),
            ('PassShaders.h', 'vulkan1.3', PASSES)]
 

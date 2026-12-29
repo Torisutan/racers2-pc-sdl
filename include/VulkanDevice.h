@@ -20,7 +20,8 @@ struct sVulkanAbilities {
 
 struct cVulkanDevice {
     cVulkanDevice();
-    int  Start(eVulkanLevel level = VULKAN_BASE);       // with a window that has Vulkan. 0 = failed, SetStartError has the reason
+    // With a window that has Vulkan. `rays`: to follow them, if the card can. 0 = failed, SetStartError has the reason
+    int  Start(eVulkanLevel level = VULKAN_BASE, int rays = 0);
     void Stop();        // everything made with it must be gone
 
     // Whether a call worked. If not, it is printed, and nothing more must be drawn: IsLost.
@@ -47,6 +48,7 @@ struct cVulkanDevice {
     unsigned int     m_family;          // of the queue
     VkQueue          m_queue;           // draws and shows
     sVulkanAbilities m_abilities;
+    int              m_hasRays;         // it was made for them
 
 private:
     int StartInstance();

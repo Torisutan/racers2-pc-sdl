@@ -23,7 +23,6 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 ## Steps
 
 **A. Rays**
-- [ ] A1 Acceleration structures: fixed models and terrain once at loading and compacted, moving ones as instances, bending ones refitted, all of it within the picture's time
 - [ ] A2 First hits as a picture: number, normal, texture. The same as the modern renderer's to the pixel, but for edges
 - [ ] A3 Holes in textures; both sides of thin walls; blending modes that only made sense on a screen (add, darken) get a meaning for rays
 - [ ] A4 Memory and time in `/times`; ten races without growth; `/losecard` works
@@ -68,7 +67,9 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 - ReSTIR carries much state: traced from inside a big shader it costs time to save it. An implementer reports smaller reservoirs (44 bytes) and small shaders as the biggest gains.
 - RTXPT lists crashes on AMD with Vulkan if the top structure holds instances without geometry. Leave such instances out.
 - Q2RTX (GPL 2, archived 2025) may be read but not copied. Its idea for old textures is good: a file with materials beside them, and glow made from the bright parts of light textures.
-- Do not check rays on the processor's Vulkan for speed; for correctness see whether Mesa's lavapipe has ray query (step A1).
+- The game draws far ground with fewer points than `m_wholeStrips`, which rays meet: far hills differ by a few units from the modern renderer's picture. Glass and water are not in its depth.
+- Water that moves and other large things count as sky for the game (`SCENE_SKY`); rays do not get that layer yet, see `IsSkySide` for what really is sky (A2, A3).
+- Vulkan's checking layer works on the test computer from a folder of its own (`VK_LAYER_PATH`), so shaders with rays can be checked too.
 
 ## Sources
 
@@ -84,4 +85,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 
 ## Done
 
-(nothing yet)
+- A1 `cVulkanRays` (`include/VulkanRays.h`), made with `/rays` on the modern renderer: a structure for each mesh, built once and packed, or built for fast building and then adapted (anew every
+  32nd time) once its points change; one over all for each scene, also with what no camera sees. `cVulkanObjects::AddForRays` hands things over with their number in the table of objects and one
+  of `eRayKind`; `GetRayScene` is the address for `accelerationStructureEXT`. Split screen gives each thing once, except what turns to each camera or has another detail there (D4). `/checkrays` follows the camera's rays and compares them with the depth of the
+  picture: the same but for sky and far ground. 850 to 2,500 things, 360 to 1,190 meshes, 26 to 71 MB; RX 9060 XT 0.2 to 0.6 ms a picture, 9 ms once at the start; the processor less than 0.2 ms

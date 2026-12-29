@@ -99,7 +99,7 @@ static bool HasCheckingLayer()
 
 cVulkanDevice::cVulkanDevice()
     : m_instance(VK_NULL_HANDLE), m_surface(VK_NULL_HANDLE), m_card(VK_NULL_HANDLE), m_properties(), m_memory(), m_device(VK_NULL_HANDLE), m_family(0),
-      m_queue(VK_NULL_HANDLE), m_abilities(), m_messenger(VK_NULL_HANDLE), m_level(VULKAN_BASE), m_lost(0), m_loseEvery(0)
+      m_queue(VK_NULL_HANDLE), m_abilities(), m_hasRays(0), m_messenger(VK_NULL_HANDLE), m_level(VULKAN_BASE), m_lost(0), m_loseEvery(0)
 {
 }
 
@@ -113,8 +113,9 @@ int cVulkanDevice::Check(VkResult result, const char *what)
     return 0;
 }
 
-int cVulkanDevice::Start(eVulkanLevel level)
+int cVulkanDevice::Start(eVulkanLevel level, int rays)
 {
+    m_hasRays = rays;                   // StartDevice looks whether it can
     m_level = level;
     m_lost = 0;
     m_loseEvery = CmdLine_HasArg("/losecard") ? CmdLine_GetArgInt("/losecard") : 0;
@@ -363,6 +364,21 @@ int cVulkanDevice::StartDevice()
             need.get(features) = VK_TRUE;
         info.pNext = &features.base;
     }
+    m_hasRays = m_hasRays && m_level == VULKAN_MODERN && m_abilities.rays;
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR structures = {};
+    structures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR;
+    structures.accelerationStructure = VK_TRUE;
+    VkPhysicalDeviceRayQueryFeaturesKHR queries = {};
+    queries.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR;
+    queries.rayQuery = VK_TRUE;
+    if (m_hasRays) {
+        for (const char *const name : { VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME, VK_KHR_RAY_QUERY_EXTENSION_NAME, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME })
+            extensions.push_back(name);
+        info.enabledExtensionCount = (uint32_t)extensions.size();
+        info.ppEnabledExtensionNames = extensions.data();
+        structures.pNext = &queries;
+        features.since13.pNext = &structures;
+    }
     const VkResult result = vk.CreateDevice(m_card, &info, 0, &m_device);
     if (result != VK_SUCCESS) {
         m_device = VK_NULL_HANDLE;
@@ -372,6 +388,8 @@ int cVulkanDevice::StartDevice()
     const char *missing = vk.LoadDevice(m_device);
     if (missing == 0 && m_level == VULKAN_MODERN)
         missing = vk.LoadModern(m_device);
+    if (missing == 0 && m_hasRays)
+        missing = vk.LoadRays(m_device);
     if (missing) {
         SetStartError("The graphics driver has no %s.", missing);
         return 0;

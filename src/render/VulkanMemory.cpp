@@ -111,11 +111,11 @@ int cVulkanMemory::Take(const VkMemoryRequirements &needs, sVulkanPart &part)
     return added >= 0 && TakeFrom(added, needs, part);
 }
 
-int cVulkanMemory::TakeForBuffer(VkDeviceSize size, sVulkanPart &part)
+int cVulkanMemory::TakeForBuffer(VkDeviceSize size, sVulkanPart &part, VkDeviceSize alignment)
 {
     VkMemoryRequirements needs = {};
     needs.size = (size + 15) & ~(VkDeviceSize)15;
-    needs.alignment = 16;
+    needs.alignment = alignment;
     needs.memoryTypeBits = ~0u;
     return Take(needs, part);
 }

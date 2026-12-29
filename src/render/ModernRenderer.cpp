@@ -32,7 +32,7 @@ struct sPixelPlaces { float start[2], step[2]; };
 struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
         : m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device),
+          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_rays(m_device), m_checkRays(m_device), m_numChecked(0),
           m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
@@ -65,6 +65,7 @@ protected:
     {
         if (Commands() != VK_NULL_HANDLE)
             m_objects.SetTerrain(points, count);
+        m_sentTerrain = 0;              // its triangles went with the old points
     }
     int  BeginMovie(int width, int height) override;
     void ShowMoviePicture(const sMoviePicture &picture) override;
@@ -83,7 +84,10 @@ private:
     // It costs a chip in the processor a sixth of the picture.
     int  HasOcclusion() const { return !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
-    int  HasSteady() const { return !CmdLine_HasArg("/noantialias") && (IsLarge() || CmdLine_HasArg("/antialias")); }
+    int  HasSteady() const { return !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias")); }
+    // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
+    static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
+    static int WantsRays() { return CmdLine_HasArg("/rays") || ChecksRays(); }
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
     int  StartOutput();         // all but the window. 0 = failed
@@ -100,6 +104,8 @@ private:
     void ClearViews();
     void DrawMoved(VkCommandBuffer commands);
     void DrawSteady(VkCommandBuffer commands);
+    void CheckRays(VkCommandBuffer commands);
+    void TellRays() const;
     sMatrix4 GetToPicture(const sSceneCamera &camera);
     void DrawSolid(VkCommandBuffer commands);
     void DrawOcclusion(VkCommandBuffer commands, int smooth);
@@ -123,6 +129,12 @@ private:
     cVulkanScreenPass m_finish;         // from light to m_shown
     cVulkanScreenPass m_enclose, m_smooth;      // how free each place is, see sWorldViews
     cVulkanScreenPass m_stay;           // smooth edges from many pictures (steady.frag)
+    cVulkanRays       m_rays;           // only with cVulkanDevice::m_hasRays
+    cVulkanComputePass m_checkRays;
+    int                m_numChecked;    // pictures
+    sVulkanMapped      m_rayCounts;     // what it has found, see raycheck.comp
+    struct sEye { float place[3]; };
+    cSystemVector<sEye> m_eyes;         // for each of m_worldViews.rays
     cVulkanComputePass m_measure;       // how bright it is
     sVulkanMapped  m_exposures;         // exposure.glsl
     cMaterialRules m_rules;
@@ -195,6 +207,13 @@ struct sSteadyValues {                  // steady.frag
     int32_t         area[4], camera;
     uint32_t        light, depth, moved, before;
 };
+struct sRayCheckValues {                // raycheck.comp
+    VkDeviceAddress scene, counts;
+    sScreenRays     rays;
+    float           eye[3];
+    int32_t         area[4];
+    uint32_t        depths;
+};
 struct sFinishValues {                  // finish.frag
     VkDeviceAddress exposures;
     uint32_t        light;
@@ -215,15 +234,26 @@ int cModernRenderer::OpenOutput()
 
 int cModernRenderer::StartOutput()
 {
-    if (!m_device.Start(VULKAN_MODERN) ||
+    if (!m_device.Start(VULKAN_MODERN, WantsRays()) ||
         !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
     if (!m_sender.Start() || !m_textureTable.Start(MAX_TEXTURES + 1)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
+    if (m_device.m_hasRays) {
+        if (!m_rays.Start() || (ChecksRays() && (!m_checkRays.Start(sRayCheckComputeCode, sizeof(sRayCheckComputeCode), m_textureTable.m_layout, sizeof(sRayCheckValues)) ||
+            !m_rayCounts.Make(m_device, 6 * sizeof(uint32_t), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0)))) {
+            SetStartError("Vulkan cannot follow rays.");
+            return 0;
+        }
+        if (ChecksRays())
+            memset(m_rayCounts.data, 0, 6 * sizeof(uint32_t));
+    } else if (WantsRays()) {
+        fprintf(stderr, "The graphics card \"%s\" cannot follow rays.\n", m_device.m_properties.deviceName);
+    }
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces()) ||
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), m_device.m_hasRays ? &m_rays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
         !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free,
                          { 2, 4, HasBounces() ? 1u : 0u }) ||
@@ -258,7 +288,10 @@ void cModernRenderer::StopOutput()
         m_enclose.Stop();
         m_smooth.Stop();
         m_stay.Stop();
+        m_checkRays.Stop();
+        m_rayCounts.Delete(m_device);
         m_objects.Stop();
+        m_rays.Stop();
         m_textureTable.Stop();
         m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
         m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = -1;
@@ -326,6 +359,8 @@ VkCommandBuffer cModernRenderer::Commands()
         m_begun = m_window.Number();
         m_textureTable.DeleteOld(m_window.Done());
         m_objects.Begin(m_begun, m_window.Turn(), m_window.Done());
+        if (m_device.m_hasRays)
+            m_rays.Begin(m_begun, m_window.Turn(), m_window.Done());
     }
     return commands;
 }
@@ -478,6 +513,8 @@ int cModernRenderer::MakePicture(int width, int height)
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
     m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
     m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
+    if (m_device.m_hasRays)
+        m_graph.AddPass("Structures for rays", {}, [this](VkCommandBuffer commands) { m_rays.Build(commands); });
     m_graph.AddPass("Sun shadows", { { m_shadowMap, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSunShadows(commands); });
     m_solid = m_raw = m_free = m_moved = m_steady = m_last = -1;
     if (HasSteady()) {
@@ -503,6 +540,9 @@ int cModernRenderer::MakePicture(int width, int height)
         used.push_back({ m_free, GRAPH_SAMPLED });
     }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
+    const bool checks = m_device.m_hasRays && ChecksRays();
+    if (checks)
+        m_graph.AddPass("Check rays", { { m_depth, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { CheckRays(commands); });
     int last = m_light;
     if (m_steady >= 0) {
         last = m_steady;
@@ -532,6 +572,11 @@ int cModernRenderer::MakePicture(int width, int height)
         if (m_worldViews.solid < 0 || m_worldViews.occlusion < 0 || m_rawPlace < 0)
             return 0;
     }
+    if (checks) {
+        m_depthPlace = m_textureTable.AddView(m_graph.GetDepthView(m_depth));
+        if (m_depthPlace < 0)
+            return 0;
+    }
     if (m_steady >= 0) {
         m_depthPlace = m_textureTable.AddView(m_graph.GetDepthView(m_depth));
         m_movedPlace = m_textureTable.AddView(m_graph.GetView(m_moved));
@@ -557,6 +602,7 @@ void cModernRenderer::ClearViews()
     m_worldViews.rays.clear();
     m_worldViews.movements.clear();
     m_worldViews.known.clear();
+    m_eyes.clear();
     m_steadyViews.clear();
     m_enclosedViews.clear();
     m_enclosedPlaces.clear();
@@ -762,7 +808,7 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
 {
     m_cameraShadows.assign(scene.m_cameras.size(), { -1, -1, -1, -1 });
     if (m_wholeRevision != m_sentTerrain) {
-        m_objects.SetWholeTerrain(m_wholeStrips, m_wholeIndices);
+        m_objects.SetWholeTerrain(m_wholeStrips, m_wholeIndices, m_coarseStrips, m_coarseIndices);
         m_sentTerrain = m_wholeRevision;
     }
     if (scene.m_sun < 0 || m_views.empty() || CmdLine_HasArg("/nosunshadows"))
@@ -889,6 +935,9 @@ void cModernRenderer::FindWorldViews(const cScene &scene)
         const float startX = (float)(1 - area.x) * 0.5f * x - 1.0f, startY = (float)(1 - area.y) * 0.5f * y - 1.0f;
         found.rays = (int)m_worldViews.rays.size();
         m_worldViews.rays.push_back(rays);
+        sEye eye = {};
+        cVulkanObjects::FindEye(camera.view, eye.place);
+        m_eyes.push_back(eye);
         m_steadyViews.push_back({ { left, top }, { (uint32_t)(right - left), (uint32_t)(bottom - top) } });
         m_enclosedViews.push_back({ { left / 2, top / 2 }, { (uint32_t)((right + 1) / 2 - left / 2), (uint32_t)((bottom + 1) / 2 - top / 2) } });
         m_enclosedPlaces.push_back({ { startX, startY }, { x, y } });
@@ -956,6 +1005,37 @@ void cModernRenderer::DrawSteady(VkCommandBuffer commands)
         parts.push_back({ view, &values[i] });
     }
     m_stay.Draw(commands, m_graph.GetView(m_steady), m_width, m_height, m_textureTable.m_set, parts);
+}
+
+void cModernRenderer::CheckRays(VkCommandBuffer commands)
+{
+    if (m_objects.GetRayScene() == 0)
+        return;
+    for (size_t i = 0; i < m_steadyViews.size(); i++) {
+        const VkRect2D &view = m_steadyViews[i];
+        const sEye &eye = m_eyes[i];
+        const sRayCheckValues values = { m_objects.GetRayScene(), m_rayCounts.address, m_worldViews.rays[i], { eye.place[0], eye.place[1], eye.place[2] },
+                                         { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_depthPlace };
+        m_checkRays.Run(commands, m_textureTable.m_set, &values, (int)(view.extent.width + 7) / 8, (int)(view.extent.height + 7) / 8);
+    }
+    if (++m_numChecked % 60 == 0)
+        TellRays();
+}
+
+// Of all pictures so far that the graphics card is done with, more or less. A test may end the game at once, so it cannot wait for that.
+void cModernRenderer::TellRays() const
+{
+    static const char *const names[6] = { "the same", "only drawn", "only met", "met before", "met behind", "nothing" };
+    uint32_t counts[6];
+    memcpy(counts, m_rayCounts.data, sizeof(counts));
+    double all = 0.0;
+    for (const uint32_t count : counts)
+        all += count;
+    fprintf(stderr, "Rays:");
+    for (int i = 0; i < 6 && all > 0.0; i++)
+        fprintf(stderr, " %s %.3f%%%s", names[i], counts[i] * 100.0 / all, i < 5 ? "," : "");
+    fprintf(stderr, ". %d things, %d meshes, %d built, %d adapted, %.1f MB\n", m_rays.m_numThings, m_rays.m_numMeshes, m_rays.m_numBuilt, m_rays.m_numAdapted,
+            (double)m_rays.m_size / 1048576.0);
 }
 
 void cModernRenderer::DrawSolid(VkCommandBuffer commands)
