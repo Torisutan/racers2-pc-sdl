@@ -80,6 +80,7 @@ struct sSceneIndices {
 struct sSceneModel {
     unsigned       object;              // cRenderObject::m_number, 0 = an effect
     int            item;                // in m_items
+    int            source;              // the number of its cMaterial
     unsigned       number;              // stays the same from picture to picture as long as it is seen
     int            worldBefore;         // where it was, in m_worlds of the picture before. -1 = it is new
     int            pointsBefore;        // its vertices then, in m_vertices of the picture before and always a copy. -1 = they have not changed

@@ -7,6 +7,7 @@
 // Models, terrain, flat things and the volumes of shadows are all "objects" here, drawn in the order of the game. Only opaque ones that follow
 // each other are sorted. What lies over the finished picture (menus, displays) is drawn apart from the rest, when that is no longer light.
 #include "Camera.h"
+#include "MaterialRules.h"
 #include "Scene.h"
 #include "SystemVector.h"
 #include "VulkanTextures.h"
@@ -29,8 +30,8 @@ struct cVulkanObjects {
     void SetTerrain(const sTerrainPoint *points, int count);
 
     // To be drawn into this picture, after what was added before. `toPicture`: for each camera from the world, then for each from pixels.
-    // `volumes`: how the vertices of the shadows' volumes are laid out.
-    void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes);
+    // `volumes`: how the vertices of the shadows' volumes are laid out. `surfaces`: for each texture.
+    void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces);
     int  IsEmpty() const { return m_steps.empty(); }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void Clear() { m_steps.clear(); }
@@ -43,7 +44,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, colourWrite, blend, blendSource, blendThere; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -120,6 +121,8 @@ private:
         sModelMaterial material;
         float          secondTransform[4][3], alpha, leastAlpha;
         uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, numLayers, layers[4];
+        float          roughness, metal, shines;
+        uint32_t       isClear;
     };
     cSystemVector<sCardCamera>     m_cameras;
     cSystemVector<sCardObject>     m_objects;
@@ -132,6 +135,7 @@ private:
     cSystemVector<sWay>            m_ways;              // in the order they are first needed
     cSystemVector<sDraw>           m_draws;
     size_t                         m_firstUnsorted;
+    const cSystemVector<sSurface> *m_surfaces;          // while Add works
     cSystemVector<char>            m_over;              // for each of cScene::m_items: it lies over the finished picture
     cSystemVector<cRect>           m_areas;
     cSystemVector<unsigned short>  m_list;

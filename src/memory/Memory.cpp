@@ -13,6 +13,7 @@
 // image, "Out of memory mallocing:%zu bytes" exactly once at 0x00549af8.
 
 // CRT free (OG FUN_0051aca8, __cdecl) — used when the engine heap is shut down.
+#include <functional>
 #include <stdlib.h>
 #include "Application.h"   // cApplication::GetApp() @0x0049a760 -- the canonical static getter
 
@@ -322,9 +323,11 @@ void *cMemorySystem::InternalMalloc(size_t size, unsigned low)
 // cMemorySystem::FreeMemory  (OG FUN_004a4150, 0x004a4150, 57 bytes)
 // Free-side wrapper: if the engine heap is shut down, hand the pointer to the CRT;
 // otherwise guard the free with Enter/ExitFunction around InternalFree.
+// Port: where the memory lies decides, not engineShutdown. That is also set while a movie plays, and what is freed then may have been taken
+// before: the list of a renderer that starts again because the graphics card was lost.
 void cMemorySystem::FreeMemory(void *ptr)
 {
-    if (engineShutdown || separateBlocks) {
+    if (separateBlocks || std::less<void *>()(ptr, heapStart) || !std::less<void *>()(ptr, heapEnd)) {
         free(ptr);
         return;
     }

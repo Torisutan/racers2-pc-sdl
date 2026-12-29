@@ -130,6 +130,7 @@ protected:
     // Draws what has been written down so far, if anything. To be called before the picture is shown, read or gets another size.
     void FinishScene();
     void CompleteScene();                       // at the end of a picture: adds what no camera has seen, and all lights
+    void WriteMaterials(FILE *file);
     void WriteScene(const char *picture);       // "/scene FILE": what was in it. Right after FinishScene
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo

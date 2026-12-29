@@ -21,7 +21,9 @@
 #include <algorithm>
 #include <math.h>
 #include <stdio.h>
+#include <set>
 #include <stdlib.h>
+#include <string>
 #include <string.h>
 #include <utility>
 
@@ -948,6 +950,7 @@ void cShaderRenderer::PutModel(cRenderGroup &group, const sModelDraw &draw, cons
     sSceneModel model;
     model.object = currentObject ? currentObject->m_number : 0;
     model.item = (int)m_scene.m_items.size() - 1;
+    model.source = (short)group.f4;
     model.number = 0;
     model.worldBefore = model.pointsBefore = -1;
     model.points = m_scene.AddVertices(vertices, (size_t)(&vertices - m_vertexBuffers));
@@ -1210,6 +1213,32 @@ void cShaderRenderer::CompleteScene()
     m_matricesValid = m_lightsValid = 0;
 }
 
+// Each way in which something is drawn, once: name of the material, textures, how they go together, and its colours.
+void cShaderRenderer::WriteMaterials(FILE *file)
+{
+    std::set<std::string> lines;
+    for (const sSceneModel &model : m_sceneBefore.m_models) {
+        const sSceneItem &item = m_sceneBefore.m_items[(size_t)model.item];
+        const sModelMaterial &m = model.material;
+        const char *names[2] = { "-", "-" };
+        for (int i = 0; i < 2; i++) {
+            const int texture = item.textures[i ? (model.draw.secondIsCube ? 2 : 1) : 0].number;
+            if (texture >= 0 && (i == 0 || (model.draw.shader & MODEL_SECOND)))
+                names[i] = m_textures[texture].m_name;
+        }
+        char line[600];
+        snprintf(line, sizeof(line), "  material %.8s: %s %s, combine %d, blend %d %d %d, lights %s, glow %.2f %.2f %.2f %.0f, ambient %.2f %.2f %.2f %.0f, "
+                 "diffuse %.2f %.2f %.2f %.2f, specular %.2f %.2f %.2f %.1f\n", GetMaterial(model.source)->name, names[0], names[1], model.draw.combine,
+                 item.state.blend, item.state.blendSource, item.state.blendThere, model.lights < 0 ? "no" : "yes", (double)m.glow.x, (double)m.glow.y,
+                 (double)m.glow.z, (double)m.glow.w, (double)m.ambient.x, (double)m.ambient.y, (double)m.ambient.z, (double)m.ambient.w, (double)m.diffuse.x,
+                 (double)m.diffuse.y, (double)m.diffuse.z, (double)m.diffuse.w, (double)m.specular.x, (double)m.specular.y, (double)m.specular.z,
+                 (double)m.specular.w);
+        lines.insert(line);
+    }
+    for (const std::string &line : lines)
+        fputs(line.c_str(), file);
+}
+
 void cShaderRenderer::WriteScene(const char *picture)
 {
     char name[256];
@@ -1220,6 +1249,7 @@ void cShaderRenderer::WriteScene(const char *picture)
         return;
     fprintf(file, "%s\n  terrain: %u indices, %u strips\n", picture, (unsigned)m_wholeIndices.size(), (unsigned)m_wholeStrips.size());
     m_sceneBefore.WriteSummary(file);
+    WriteMaterials(file);
     fclose(file);
 }
 

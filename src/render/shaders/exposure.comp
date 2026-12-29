@@ -32,12 +32,15 @@ void main()
     if (gl_LocalInvocationIndex != 0)
         return;
     sum = 0.0;
-    for (int i = 0; i < 64; i++)
+    float most = brightness[0];
+    for (int i = 0; i < 64; i++) {
         sum += brightness[i];
-    // Only a part of the way to the same brightness everywhere: a world that was meant to be dark stays dark. Never darker:
-    // the light of 2001 ends at white, so nothing would be gained and snow would turn grey.
+        most = max(most, brightness[i]);
+    }
+    // Only a part of the way to the same brightness everywhere: a world that was meant to be dark stays dark. Darker
+    // only as far as the brightest part of the picture stays white: snow must not turn grey.
     const float middle = exp2(sum / float(grid.x * grid.y));
-    const float wanted = fixedAt > 0.0 ? fixedAt : clamp(pow(0.18 / middle, 0.2), 1.0, 1.25);
+    const float wanted = fixedAt > 0.0 ? fixedAt : clamp(pow(0.18 / middle, 0.2), clamp(exp2(-most / 36.0), 0.6, 1.0), 1.25);
     const float before = exposures.values[camera];
     exposures.values[camera] = before > 0.0 ? before * pow(wanted / before, step) : wanted;
 }
