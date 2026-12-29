@@ -7,6 +7,9 @@ layout(push_constant, scalar) uniform Values {
     vec2  start, step;          // x and y of the pixel 0 0, and from one to the next
     uint  depths;               // their places in the table of textures
     uint  raw;                  // only for smooth.frag
+    uvec2 movements;            // only for occlusion.frag, see movement.glsl
+    int   camera;               // in movements. -1 = there is no picture before
+    uint  before;               // the light of that one, in the size of the whole picture
 };
 float GetDepth(ivec2 pixel) { return texelFetch(pictures[depths], clamp(pixel, area.xy, area.xy + area.zw - 1), 0).r; }
 float GetNearness(float depth) { return nearness.x * depth + nearness.y; }

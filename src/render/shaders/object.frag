@@ -59,12 +59,13 @@ float GetLamp()
 }
 
 layout(constant_id = 5) const bool hasOcclusion = true;
-// How much of the light from everywhere gets here, see occlusion.frag. Of the four nearest places in the small picture only those count that are as far
+layout(constant_id = 7) const bool hasBounces = false;
+// How much of the light from everywhere gets here, and the light from what is close by, see occlusion.frag. Of the four nearest places in the small picture only those count that are as far
 // away. If none is, this is something that is not in it, like smoke.
-float GetFree()
+vec4 GetFree()
 {
     if (!hasOcclusion || onScreen || camera.occlusion == NOTHING)
-        return 1.0;
+        return vec4(1.0, 0.0, 0.0, 0.0);
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
     const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = fwidth(here);
     const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0));
@@ -72,13 +73,20 @@ float GetFree()
     const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), place) * nearness.x + nearness.y;
     const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
     const vec4 weights = near * max(1.0 - abs(there - here) / (abs(here) * 0.02 + slope * 3.0), 0.0);
-    return (dot(free, weights) + 0.001) / (dot(weights, vec4(1.0)) + 0.001);
+    const float all = dot(weights, vec4(1.0)) + 0.001;
+    vec3 light = vec3(0.0);
+    if (hasBounces)
+        light = vec3(dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 1), weights), dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 2), weights),
+                     dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 3), weights));
+    return vec4(dot(free, weights) + 0.001, light) / all;
 }
 
-// What is close by throws light back, most likely in the same colour: a corner of a red house is a deep red, no grey. For a colour in linear light
+// Without the light of the last picture: what is close by throws light back, most likely in the same colour: a corner of a red house is a deep red, no grey. For a colour in linear light
 // (Jimenez, Wu, Pesce, Jarabo: "Practical Realtime Strategies for Accurate Indirect Occlusion", 2016).
 vec3 GetBounced(float free, vec3 own)
 {
+    if (hasBounces)
+        return vec3(free);
     return max(vec3(free), ((free * (2.0404 * own - 0.3324) + (0.6417 - 4.7951 * own)) * free + (2.7552 * own + 0.6903)) * free);
 }
 
@@ -102,7 +110,8 @@ void main()
         all += part;
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
     }
-    const vec3 own = plain / max(all, 0.001), before = ToLinear(dark), there = before * GetBounced(GetFree(), clamp(own, 0.0, 1.0)), more = ToLinear(all) - before;
+    const vec4 around = GetFree();
+    const vec3 own = plain / max(all, 0.001), before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
     colour = vec4(own * (there + more * shadow) * haze.a + haze.rgb, 1.0);
 }
@@ -131,15 +140,16 @@ void main()
         if (shines ? shaded : max(sun.r, max(sun.g, sun.b)) > 0.002)
             shadow = GetSun(surface.sun, open, GetShadow());
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
-        const vec3 free = GetBounced(GetFree(), clamp(plain.rgb, 0.0, 1.0));
-        light = vec4(gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free)) - lost + (sun + lost * lamp.a) * shadow, clamp(own.a, 0.0, 1.0));
+        const vec4 around = GetFree();
+        const vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0));
+        light = vec4(gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free)) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow, clamp(own.a, 0.0, 1.0));
         if (shines) {
             const sLit lit = GetLight(object.firstLight, object.numLights, gloss, (surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open)) * free, own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,
                                       shines ? GetLamp() : 1.0, facing, seen, camera.eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
             const vec3 dark = GetDark(lit), bright = clamp(lit.light + lit.sun, 0.0, 1.0);
-            light.rgb = clamp(mix(mix(dark, bright, shadow), lit.around * mix(SKY, 1.0, shadow), surface.metal), 0.0, 1.0);
+            light.rgb = clamp(mix(mix(dark, bright, shadow), lit.around * mix(SKY, 1.0, shadow), surface.metal) + around.yzw, 0.0, 1.0);
             shine = lit.shine;
         }
     }
