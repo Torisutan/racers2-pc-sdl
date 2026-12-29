@@ -12,6 +12,7 @@ layout(push_constant, scalar) uniform Values {
     uint  light;                // in the table of textures
 };
 layout(location = 0) out vec4 colour;
+layout(constant_id = 0) const bool isFast = false;     // only between the four next pixels, for small graphics chips
 
 void main()
 {
@@ -20,7 +21,12 @@ void main()
         return;
     }
     const vec2 at = (gl_FragCoord.xy - vec2(to.xy)) * vec2(from.zw) / vec2(to.zw) + vec2(from.xy);
-    const vec2 size = vec2(textureSize(pictures[light], 0)), middle = floor(at - 0.5) + 0.5, f = at - middle;
+    const vec2 size = vec2(textureSize(pictures[light], 0));
+    if (isFast) {
+        colour = vec4(textureLod(sampler2D(pictures[light], samplers[0]), clamp(at, vec2(from.xy) + 0.5, vec2(from.xy + from.zw) - 0.5) / size, 0.0).rgb, 1.0);
+        return;
+    }
+    const vec2 middle = floor(at - 0.5) + 0.5, f = at - middle;
     const vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
     const vec2 low = vec2(from.xy) + 0.5, high = vec2(from.xy + from.zw) - 0.5;
     const vec2 p0 = clamp(middle - 1.0, low, high) / size, p12 = clamp(middle + w2 / w12, low, high) / size, p3 = clamp(middle + 2.0, low, high) / size;
