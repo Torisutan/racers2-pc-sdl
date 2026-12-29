@@ -10,11 +10,10 @@
 #include <string.h>
 
 struct sPathValues {                    // paths.comp
-    VkDeviceAddress sums;
-    cReference::sSun sun;
-    uint32_t        number, isFirst, isWhite, unused;
+    VkDeviceAddress sums, lamps;
+    uint32_t        numLamps, number, isFirst, isWhite;
 };
-static_assert(sizeof(sPathValues) == 48, "as in the shader");
+static_assert(sizeof(sPathValues) == 32 && sizeof(cReference::sLamp) == 56, "as in the shader");
 struct sSumValues {                     // sums.frag
     VkDeviceAddress sums;
     uint32_t        width, unused;
@@ -33,7 +32,7 @@ int cReference::Start(VkDescriptorSetLayout textures, VkFormat format)
     m_atOnce = 1;
     return m_paths.Start(sPathsComputeCode, sizeof(sPathsComputeCode), textures, sizeof(sRayValues)) &&
            m_average.Start(sSumsFragmentCode, sizeof(sSumsFragmentCode), textures, sizeof(sSumValues), format) &&
-           m_values.Make(m_device, MOST_AT_ONCE * MOST_CAMERAS * sizeof(sPathValues), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0) &&
+           m_values.Make(m_device, MOST_AT_ONCE * MOST_CAMERAS * sizeof(sPathValues) + MOST_LAMPS * sizeof(sLamp), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0) &&
            m_device.MakeCommands(m_pool, m_commands, m_done);
 }
 
@@ -78,18 +77,21 @@ static void Wait(VkCommandBuffer commands, VkPipelineStageFlags2 after, VkAccess
 }
 
 // `count` more paths for each pixel. `rays`: their structures have to be made first, else 0. 0 = failed
-int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const sSun &sun, int count)
+int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, int count)
 {
     if (!m_device.BeginCommands(m_pool, m_commands, m_done))
         return 0;
     if (rays)
         rays->Build(m_commands);
     const uint32_t isWhite = CmdLine_HasArg("/furnace") ? 1 : 0;
+    const size_t lampsPlace = MOST_AT_ONCE * MOST_CAMERAS * sizeof(sPathValues), numLamps = std::min(lamps.size(), (size_t)MOST_LAMPS);
+    if (numLamps > 0)
+        memcpy(m_values.data + lampsPlace, lamps.data(), numLamps * sizeof(sLamp));
     size_t place = 0;
     for (int i = 0; i < count; i++) {
         Wait(m_commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);       // each adds to the one before
         for (const sRayValues &camera : cameras) {
-            const sPathValues values = { m_memory.GetAddress(m_sums), sun, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u, isWhite, 0 };
+            const sPathValues values = { m_memory.GetAddress(m_sums), m_values.address + lampsPlace, (uint32_t)numLamps, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u, isWhite };
             memcpy(m_values.data + place, &values, sizeof(values));
             sRayValues all = camera;
             all.more = m_values.address + place;
@@ -105,7 +107,7 @@ int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vec
     return m_device.Submit(submit, m_done) && m_device.Check(vk.WaitForFences(m_device.m_device, 1, &m_done, VK_TRUE, UINT64_MAX), "vkWaitForFences");
 }
 
-void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const sSun &sun, uint64_t scene, int samples)
+void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, uint64_t scene, int samples)
 {
     samples = std::max(samples, 1);
     if (cameras.empty() || cameras.size() > MOST_CAMERAS || m_sums.block < 0)
@@ -117,7 +119,7 @@ void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::
     for (int left = samples; left > 0;) {
         const int count = std::min(m_atOnce, left);
         const unsigned int start = PlatformMilliseconds();
-        if (!Send(left == samples ? &rays : 0, textures, cameras, sun, count)) {
+        if (!Send(left == samples ? &rays : 0, textures, cameras, lamps, count)) {
             m_number = 0;
             return;
         }

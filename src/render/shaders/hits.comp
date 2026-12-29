@@ -20,7 +20,7 @@ void main()
         return;
     const vec3 way = GetWay(vec2(pixel)), wayRight = GetWay(vec2(pixel) + vec2(1.0, 0.0)), wayDown = GetWay(vec2(pixel) + vec2(0.0, 1.0));
     float distance;
-    const sHit hit = FindSolid(gl_RayFlagsCullBackFacingTrianglesEXT, eye, 1.0 / nearness.y, way, wayRight, wayDown, distance);
+    const sHit hit = FindSolid(gl_RayFlagsCullBackFacingTrianglesEXT, eye, 1.0 / nearness.y, way, wayRight, wayDown, 1.0e9, distance);
     const uvec2 place = uvec2(corner + pixel);
     Hits(hits).all[place.y * width + place.x] = hit;
 }

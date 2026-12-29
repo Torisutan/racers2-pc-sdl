@@ -28,23 +28,25 @@ struct cReference {
     void Stop();
     int  IsOn() const { return m_isOn; }
     int  Resize(int width, int height);         // nothing may be in use by the graphics card any more. 0 = there is no memory
-    struct sSun { float toSun[3], light[3]; };  // `light`: so bright is white that faces it, 0 = there is none
+    struct sLamp {                              // paths.comp: a ball that shines, or the sun
+        float place[3], radius, light[3], range, direction[3], cone[3];
+    };
     // Follows `samples` more paths for each pixel of all cameras and waits for them. `scene`: another number for each scene that looks different. Before that all else has been sent.
-    void Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const sSun &sun, uint64_t scene, int samples);
+    void Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, uint64_t scene, int samples);
     void Draw(VkCommandBuffer commands, VkImageView light, VkDescriptorSet textures, const std::vector<VkRect2D> &areas) const;
     VkDeviceSize GetTaken() const { return m_memory.GetTaken(); }
     int  GetNumber() const { return m_number; }         // of paths for each pixel so far
 
 private:
-    enum { MOST_AT_ONCE = 64, MOST_CAMERAS = 4 };
-    int Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const sSun &sun, int count);
+    enum { MOST_AT_ONCE = 64, MOST_CAMERAS = 4, MOST_LAMPS = 64 };
+    int Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, int count);
 
     cVulkanDevice     &m_device;
     cVulkanComputePass m_paths;
     cVulkanScreenPass  m_average;
     cVulkanMemory      m_memory;
     sVulkanPart        m_sums;          // 16 bytes for each pixel
-    sVulkanMapped      m_values;        // sPathValues for each path that is sent at once, and each camera
+    sVulkanMapped      m_values;        // sPathValues for each path that is sent at once, and each camera; then the lamps
     VkCommandPool      m_pool;
     VkCommandBuffer    m_commands;
     VkFence            m_done;

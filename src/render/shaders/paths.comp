@@ -17,9 +17,18 @@ layout(set = 0, binding = 2) uniform sampler samplers[9];
 #include "mirror.glsl"
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Sums { vec4 all[]; };
-layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Path {     // sPathValues, ModernRenderer.cpp
-    uvec2 sums;
-    vec3  toSun, sunLight;      // so bright is white that faces it
+struct sLamp {                  // cReference::sLamp. A ball that shines, or the sun
+    vec3  place;                // of the sun: the direction to it
+    float radius;               // of the sun: as if it were 1 away
+    vec3  light;                // so bright is white that faces it, 1 away; the sun: anywhere
+    float range;                // it does not reach further. 0 = it is the sun
+    vec3  direction;            // of a spotlight
+    vec3  cone;                 // cosine of the angle where it begins to fade, and where it ends, and how. y -2 = it shines to all sides
+};
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lamps { sLamp all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Path {     // sPathValues, Reference.cpp
+    uvec2 sums, lamps;
+    uint  numLamps;
     uint  number;               // of the path in this pixel
     uint  isFirst;              // what is in `sums` does not count
     uint  isWhite;              // a test: everything is white, and the same light comes from everywhere. Nothing may be seen then
@@ -102,7 +111,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     const vec3 colour = isWhite ? vec3(1.0) : picture.rgb * ToLinear(clamp(own, 0.0, 1.0));
     const sMix parted = GetMix(surface, colour, alpha);
     const vec3 there = surface.blend == 0 ? vec3(1.0) : GetPart(surface.blend, colour, alpha);
-    if (object.numLights < 0) {         // it has its final colour
+    if (object.numLights < 0 || (surface.blend != 0 && ((surface.blend >> 3) & 7) == 1)) {      // it has its final colour, or is nothing but light itself
         place.light = parted.light;
         place.colour = vec3(0.0);
     } else {
@@ -160,23 +169,89 @@ vec3 GetSky(vec3 way, vec3 wayRight, vec3 wayDown)
     return light;
 }
 
-// How much of the sun gets here. In what order it goes through clear things does not matter.
-vec3 GetSun(vec3 from, vec3 toSun)
+// How much of a light gets here. In what order it goes through clear things does not matter.
+vec3 GetOpen(vec3 from, vec3 toSun, float away)
 {
     vec3 wayRight, wayDown;
     Widen(toSun, WIDE, wayRight, wayDown);
     float distance;
-    if (FindSolid(gl_RayFlagsTerminateOnFirstHitEXT, from, 0.0, toSun, wayRight, wayDown, distance).thing != NOTHING)
+    if (FindSolid(gl_RayFlagsTerminateOnFirstHitEXT, from, 0.0, toSun, wayRight, wayDown, away, distance).thing != NOTHING)
         return vec3(0.0);
     vec3 through = vec3(1.0);
     rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsNoOpaqueEXT, 4, from, 0.0, toSun, 1.0e9);
+    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsNoOpaqueEXT, 4, from, 0.0, toSun, away);
     while (rayQueryProceedEXT(ray)) {
         const sHit hit = sHit(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false),
                               rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false));
         through *= GetPlace(hit, from, toSun, wayRight, wayDown).through;
     }
     return through;
+}
+
+// How bright a lamp makes what faces it, and the way to its middle. The lamps of 2001 faded with the distance, real ones with its square.
+const float LAMP_NEAR = 2.0;            // so near it stands in its own housing, which does not count
+vec3 GetLamp(sLamp lamp, vec3 from, out vec3 way, out float away)
+{
+    way = lamp.place;
+    away = 1.0e9;
+    if (lamp.range == 0.0)
+        return lamp.light;
+    way -= from;
+    away = max(length(way), 1.0e-4);
+    way /= away;
+    if (away >= lamp.range)
+        return vec3(0.0);
+    const float far = away / lamp.range, fade = 1.0 - far * far * far * far;
+    float strength = fade * fade / max(away * away, lamp.radius * lamp.radius);
+    const float middle = -dot(way, lamp.direction);
+    if (middle <= lamp.cone.y)
+        return vec3(0.0);
+    if (middle < lamp.cone.x)
+        strength *= pow((middle - lamp.cone.y) / (lamp.cone.x - lamp.cone.y), lamp.cone.z);
+    return lamp.light * strength;
+}
+
+// What comes straight from the sun and the lamps: one of them by chance, the brighter it is here the more often, and a place on it by chance.
+vec3 GetDirect(sPlace place, vec3 from, vec3 toEye, Path path)
+{
+    const uint numLamps = path.isWhite != 0 ? 0 : path.numLamps;
+    vec3 way, light = vec3(0.0), toLamp = vec3(0.0);
+    float away, distance = 0.0, all = 0.0, share = 0.0, wide = 0.0, chosen = GetChance().x;
+    for (uint i = 0; i < numLamps; i++) {
+        const sLamp lamp = Lamps(path.lamps).all[i];
+        const vec3 here = GetLamp(lamp, from, way, away);
+        const float size = lamp.radius / (lamp.range == 0.0 ? 1.0 : max(away, lamp.radius));
+        if (dot(way, place.facing) <= -size)            // behind it, all of it
+            continue;
+        const float weight = Most(here) * max(dot(way, place.normal), 0.1);
+        if (weight <= 0.0)
+            continue;
+        all += weight;
+        const float part = weight / all;
+        if (chosen < part) {
+            chosen /= part;
+            light = here;
+            toLamp = way;
+            distance = away;
+            wide = size;
+            share = weight;
+        } else
+            chosen = (chosen - part) / (1.0 - part);
+    }
+    if (share <= 0.0)
+        return vec3(0.0);
+    // Anywhere on the disc that one sees of it
+    const vec2 by = GetChance();
+    const float round = 6.28318530718 * by.x, high = 1.0 - by.y * (1.0 - sqrt(max(1.0 - wide * wide, 0.0))), flatPart = sqrt(max(1.0 - high * high, 0.0));
+    const vec3 side = normalize(abs(toLamp.x) > 0.5 ? vec3(toLamp.y, -toLamp.x, 0.0) : vec3(0.0, toLamp.z, -toLamp.y));
+    way = normalize(toLamp * high + (side * cos(round) + cross(toLamp, side) * sin(round)) * flatPart);
+    const float faces = dot(way, place.normal);
+    if (faces <= 0.0 || dot(way, place.facing) <= 0.0)
+        return vec3(0.0);
+    const vec3 back = place.colour * faces + (Most(place.mirror.all) > 0.0 ? GetShine(place.mirror, place.normal, toEye, way) : vec3(0.0));
+    if (Most(back) <= 0.0)
+        return vec3(0.0);
+    return back * light * (all / share) * GetOpen(from, way, max(distance - LAMP_NEAR, 0.0));
 }
 
 const int MOST_BOUNCES = 64;            // hardly any path gets there
@@ -190,7 +265,7 @@ vec3 Follow(vec2 pixel, Path path)
     uint sides = gl_RayFlagsCullBackFacingTrianglesEXT, clear = 4 | flats;       // smoke is flat and turned to the camera, so only its own rays meet it
     for (int bounce = 0; bounce < MOST_BOUNCES; bounce++) {
         float most, after = -1.0e30;
-        const sHit hit = FindSolid(sides, from, least, way, wayRight, wayDown, most);
+        const sHit hit = FindSolid(sides, from, least, way, wayRight, wayDown, 1.0e9, most);
         sPlace place;
         bool stays = false;
         for (int times = 0; times < MOST_TIMES && !stays; times++) {
@@ -220,11 +295,7 @@ vec3 Follow(vec2 pixel, Path path)
         if (matt + mirrored <= 0.0)
             return light;
         from = place.at + place.facing * (0.001 + 0.000008 * max(abs(place.at.x), max(abs(place.at.y), abs(place.at.z))));
-        const float faces = dot(place.normal, path.toSun);
-        if (faces > 0.0 && dot(place.facing, path.toSun) > 0.0 && Most(path.sunLight) > 0.0 && path.isWhite == 0) {
-            const vec3 back = place.colour * faces + (mirrored > 0.0 ? GetShine(place.mirror, place.normal, -way, path.toSun) : vec3(0.0));
-            light += left * back * path.sunLight * GetSun(from, path.toSun);
-        }
+        light += left * GetDirect(place, from, -way, path);
         // Either what it mirrors or what is under that, the more light the more often
         const float share = mirrored / (matt + mirrored);
         const bool isMirrored = GetChance().x < share;

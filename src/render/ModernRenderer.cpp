@@ -37,7 +37,7 @@ struct cModernRenderer : cShaderRenderer {
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-          m_reference(m_device), m_sunLight(), m_sceneSum(0), m_isSaved(0), m_textureChanges(0),
+          m_reference(m_device), m_sceneSum(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
@@ -97,7 +97,7 @@ private:
     int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays && !WantsReference() ? 4 : 0; }
     // "/reference N": N paths for each pixel, however long that takes. As long as nothing moves, each picture adds as many.
     int  WantsReference() const { return m_followsRays && CmdLine_HasArg("/reference") && !CmdLine_HasArg("/surfaces"); }
-    void FindSunLight(const cScene &scene);
+    void FindLamps(const cScene &scene);
     void FollowPaths();
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
@@ -152,7 +152,7 @@ private:
     cVulkanScreenPass  m_showHits;
     cVulkanMemory      m_hitMemory;
     cReference         m_reference;
-    cReference::sSun   m_sunLight;
+    std::vector<cReference::sLamp> m_lamps;      // for paths of light: the sun and all lamps
     uint64_t           m_sceneSum;      // cScene::GetSum
     int                m_isSaved;       // this picture is one of "/pictures", so it gets all paths. The others only one then, to get there soon
     unsigned           m_textureChanges;        // what is in the textures counts as well
@@ -729,7 +729,7 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene), m_worldViews, GetSceneBefore());
     if (m_reference.IsOn()) {
         m_sceneSum = scene.GetSum();
-        FindSunLight(scene);
+        FindLamps(scene);
     }
     return 1;
 }
@@ -1108,22 +1108,48 @@ sRayValues cModernRenderer::GetRayValues(size_t number) const
              { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width, (uint32_t)RAY_FLAT << std::min(number, (size_t)MOST_RAY_CAMERAS - 1), 0 };
 }
 
-void cModernRenderer::FindSunLight(const cScene &scene)
+// A light of the game as a part of what is white, linear. ToLight in light.glsl
+static float ToLight(float seen)
 {
-    m_sunLight = {};
-    if (scene.m_sun < 0)
-        return;
-    const sLightSettings &sun = scene.m_allLights[(size_t)scene.m_sun].settings;
-    const float size = sqrtf(sun.direction.x * sun.direction.x + sun.direction.y * sun.direction.y + sun.direction.z * sun.direction.z);
-    if (!(size > 0.0f))
-        return;
-    m_sunLight.toSun[0] = -sun.direction.x / size;
-    m_sunLight.toSun[1] = -sun.direction.y / size;
-    m_sunLight.toSun[2] = -sun.direction.z / size;
-    const float colours[3] = { sun.diffuse.r, sun.diffuse.g, sun.diffuse.b };
-    for (int i = 0; i < 3; i++) {       // ToLight in light.glsl
-        const float seen = std::min(std::max(colours[i], 0.0f), 1.5f);
-        m_sunLight.light[i] = seen * (seen * (seen * 0.305306011f + 0.682171111f) + 0.012522878f);
+    seen = std::min(std::max(seen, 0.0f), 1.5f);
+    return seen * (seen * (seen * 0.305306011f + 0.682171111f) + 0.012522878f);
+}
+
+// Of the lights from far away only the brightest is the sun. The others stood for the light of the sky, which is found here.
+void cModernRenderer::FindLamps(const cScene &scene)
+{
+    const float SUN_RADIUS = 0.025f, LAMP_RADIUS = 1.0f;        // the sun as wide as in shadow.glsl
+    m_lamps.clear();
+    for (size_t i = 0; i < scene.m_allLights.size(); i++) {
+        const sLightSettings &light = scene.m_allLights[i].settings;
+        const bool isSun = light.type == LIGHT_DIRECTIONAL;
+        if (isSun ? (int)i != scene.m_sun : !(light.range > 0.0f) || !(light.attenuation > 0.0f))
+            continue;
+        cReference::sLamp lamp = { { light.position.x, light.position.y, light.position.z }, isSun ? SUN_RADIUS : LAMP_RADIUS, {}, isSun ? 0.0f : light.range, {}, { 0.0f, -2.0f, 1.0f } };
+        if (light.type != LIGHT_POINT) {
+            const Vector &way = light.direction;
+            const float size = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z);
+            if (!(size > 0.0f))
+                continue;
+            float (&to)[3] = isSun ? lamp.place : lamp.direction;
+            const float part = (isSun ? -1.0f : 1.0f) / size;
+            to[0] = way.x * part;
+            to[1] = way.y * part;
+            to[2] = way.z * part;
+        }
+        if (light.type == LIGHT_SPOT) {
+            lamp.cone[0] = cosf(light.cone.theta * 0.5f);
+            lamp.cone[1] = cosf(light.cone.phi * 0.5f);
+            lamp.cone[2] = light.cone.falloff;
+        }
+        // At half its range a lamp is as bright as in 2001, see GetLamp in paths.comp.
+        const float half = light.range * 0.5f, fade = (1.0f - 0.0625f) * (1.0f - 0.0625f);
+        const float seen = isSun ? 1.0f : fade / (half * light.attenuation), more = isSun ? 1.0f : half * half / fade;
+        const float colours[3] = { light.diffuse.r, light.diffuse.g, light.diffuse.b };
+        for (int k = 0; k < 3; k++)
+            lamp.light[k] = ToLight(colours[k] * seen) * more;
+        if (lamp.light[0] + lamp.light[1] + lamp.light[2] > 0.0f)
+            m_lamps.push_back(lamp);
     }
 }
 
@@ -1137,7 +1163,7 @@ void cModernRenderer::FollowPaths()
     for (size_t i = 0; i < m_steadyViews.size(); i++)
         cameras.push_back(GetRayValues(i));
     m_sender.Send();
-    m_reference.Follow(m_rays, m_textureTable.m_set, cameras, m_sunLight, m_sceneSum + m_textureChanges * 0x9e3779b97f4a7c15u, CmdLine_HasArg("/pictures") && !m_isSaved ? 1 : CmdLine_GetArgInt("/reference"));
+    m_reference.Follow(m_rays, m_textureTable.m_set, cameras, m_lamps, m_sceneSum + m_textureChanges * 0x9e3779b97f4a7c15u, CmdLine_HasArg("/pictures") && !m_isSaved ? 1 : CmdLine_GetArgInt("/reference"));
 }
 
 void cModernRenderer::FindHits(VkCommandBuffer commands)
