@@ -233,8 +233,10 @@ void cScrollingMenu::AddTier(sInitScrollingMenuTier& tier)
 // member-init, construct the embedded 128-slot cStaticOverlayManager (m_bank @+0x1ef8, member ctor runs
 // after the scalar inits), then zero the three item-record pools. Non-polymorphic (no vptr). PS2 0x272dc0.
 cScrollingMenu::cScrollingMenu(int a)
-    : m_param(a), m_f1e5c(0), m_f1e84(0), m_f1ebc(0), m_f1ec4(-1), m_curItem(0)
+    : m_param(a), m_f1e5c(0), m_f1e84(0), m_f1ebc(0), m_camera(0), m_f1ec4(-1), m_curItem(0), m_curTier(0), m_activeMove(0), m_pendingMove(0), m_moveTime(0.0f), m_moveRate(0.0f),
+      m_moveSpeed(1.0f), m_f1ee4(0), m_f1ee8(-1), m_curText(0), m_iconsHidden(1)
 {
+    // The original left the last ones as the memory was. The car builder shows the menu first without the camera for its bricks, and a waiting move that never was then used that camera.
     cObject** pa = m_poolA; int na = 0x32; do { *pa++ = 0; } while (--na);
     cCarDisplay** pb = m_poolB; int nb = 8;    do { *pb++ = 0; } while (--nb);
     cTextString** pc = m_poolC; int nc = 8;    do { *pc++ = 0; } while (--nc);

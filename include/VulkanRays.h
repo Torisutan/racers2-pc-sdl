@@ -19,20 +19,26 @@ struct sRayMesh {
     VkIndexType     type;
     const uint32_t *parts;                          // it consists of so many indices each, one after the other: each part is an object of its own. 0 = it is one
     size_t          numParts;
+    uint32_t        each;                           // sRayThing
+    int             scatters;                       // its points move far apart, like drops of rain: adapting would make its structure slow
 };
 
 // For shaders (hit.glsl): what the custom index of an instance and the number of the geometry are together
 struct sRayThing {
     VkDeviceAddress order;
     uint32_t        object, isWide;
+    uint32_t        each, unused;                   // not 0: the triangles are of different objects, whose numbers stand so many words of four bytes after `order`
 };
 
 // Bits, for the rays to choose from.
 enum eRayKind {
     RAY_SOLID = 1,      // nothing goes through
     RAY_HOLES = 2,      // the texture says where
-    RAY_CLEAR = 4       // it is mixed with what is behind it
+    RAY_CLEAR = 4,      // it is mixed with what is behind it
+    RAY_SKY   = 8,      // it lies around 0, 0, 0, for rays that meet nothing else
+    RAY_FLAT  = 16      // smoke and the like, that turns to a camera: times 2 for each camera, below 256
 };
+enum { MOST_RAY_CAMERAS = 4 };
 
 // Which side of the triangles a ray with gl_RayFlagsCullBackFacingTrianglesEXT goes through. Others meet both.
 enum eRaySides { RAY_BOTH_SIDES, RAY_FRONT, RAY_BACK };

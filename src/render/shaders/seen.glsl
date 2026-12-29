@@ -6,6 +6,7 @@ layout(push_constant, scalar) uniform Values {
     vec3  eye;
     ivec2 corner, size;         // of its part of the picture
     uint  width;                // of the whole picture
+    uint  flats;                // RAY_FLAT of its camera
 };
 vec3 GetWay(vec2 pixel)         // in its part
 {
