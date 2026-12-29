@@ -2186,6 +2186,33 @@ static void TestSunShadows()
     for (int i = 0; i < 4; i++)
         CHECK(shadows.Add(view, light) == i * cSunShadows::TILES);
     CHECK(shadows.Add(view, light) == -1 && shadows.m_tiles[15].corner[0] == 1536.0f && shadows.m_tiles[15].corner[1] == 1536.0f);
+    // A lamp 40 above the place in front of the camera
+    view.m[3][0] = -100.0f;
+    view.m[3][2] = 50.0f;
+    sLightSettings lamp = {};
+    lamp.type = LIGHT_POINT;
+    lamp.position = Vector(100.0f, 60.0f, -38.0f);
+    lamp.ambient = lamp.specular = sColour(0.0f, 0.0f, 0.0f, 0.0f);
+    lamp.diffuse = sColour(0.0f, 80.0f, 0.0f, 1.0f);
+    lamp.range = 100.0f;
+    lamp.attenuation = 1.0f;
+    CHECK(fabsf(cSunShadows::GetStrength(view, lamp) - 2.0f * 0.9744f * 0.9744f) < 0.001f);
+    const int number = shadows.AddLamp(view, lamp);
+    CHECK(number == 16);
+    const sShadowTile byLamp = shadows.m_tiles[(size_t)number];
+    CHECK(byLamp.corner[0] == 0.0f && byLamp.corner[1] == 2048.0f && byLamp.corner[1] + byLamp.size == (float)cSunShadows::GetHeight(2048));
+    const float under[3] = { 100.0f, 20.0f, -38.0f }, halfway[3] = { 100.0f, 40.0f, -38.0f }, over[3] = { 100.0f, 80.0f, -38.0f }, away[3] = { 300.0f, 20.0f, -38.0f };
+    float a[3], b[3];
+    ToTile(byLamp, under, a);
+    ToTile(byLamp, halfway, b);
+    CHECK(fabsf(a[0]) < 0.001f && fabsf(a[1]) < 0.001f && fabsf(a[2] / 40.0f - 38.0f / 40.0f / 0.98f) < 0.001f && b[2] / 20.0f < a[2] / 40.0f);
+    CHECK(fabsf(under[1] * byLamp.away[1] + under[0] * byLamp.away[0] + under[2] * byLamp.away[2] + byLamp.away[3] - 40.0f) < 0.001f);
+    CHECK(cSunShadows::Reaches(byLamp, halfway, 0.1f) && !cSunShadows::Reaches(byLamp, over, 1.0f) && cSunShadows::Reaches(byLamp, over, 25.0f));
+    CHECK(!cSunShadows::Reaches(byLamp, away, 1.0f) && cSunShadows::Reaches(byLamp, away, 200.0f));
+    for (int i = 1; i <= cSunShadows::LAMPS; i++)
+        CHECK((shadows.AddLamp(view, lamp) >= 0) == (i < cSunShadows::LAMPS));
+    lamp.range = 30.0f;
+    CHECK(cSunShadows::GetStrength(view, lamp) == 0.0f);
     shadows.Begin(2048, 1);
     CHECK(shadows.Add(view, Vector(0.0f, 0.0f, 0.0f)) == -1 && shadows.Add(view, Vector(0.0f, -1.0f, 0.0f)) == 0);
 

@@ -8,6 +8,7 @@
 #include "light.glsl"
 layout(constant_id = 1) const bool onScreen = false;
 layout(constant_id = 2) const bool shines = false;
+layout(constant_id = 4) const bool byLamp = false;
 #if !ONLY_DEPTH
 layout(location = 0) out vec4 shade;            // not linear yet. Without light: the colour of the vertex
 layout(location = 1) out vec3 gloss;            // or, where each pixel gets its light, what comes from everywhere. Linear light if it does not shine
@@ -19,6 +20,8 @@ layout(location = 9) flat out uint isLit;
 layout(location = 5) out vec3 facing;
 layout(location = 10) out float open;           // see GetOpen
 layout(location = 11) out vec3 sun;             // what comes on top of `gloss` where no shadow falls. For the ground it is all in `shade`
+layout(location = 12) out vec4 lamp;            // What the lamp adds whose shadows are known: to the light of the ground, else to `gloss`. a: so much of
+                                                // that the sun would add without it, as together they are not brighter than white
 layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
 layout(location = 7) out vec4 weights;
@@ -80,6 +83,7 @@ void main()
     gloss = vec3(0.0);
     open = 1.0;
     sun = vec3(0.0);
+    lamp = vec4(0.0);
     shade = colour;
     if (object.numLights < 0)
         return;
@@ -91,13 +95,21 @@ void main()
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
         const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own, open, camera.numTiles != 0 && surface.sun < 2, surface.sun == 1, 1.0,
-                                  facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
+                                  byLamp ? camera.lamp : 0.0, 1.0, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
 #if TERRAIN
+        lamp.rgb = lit.lamp;
         shade.rgb = max(1.055 * pow(lit.light + lit.sun, vec3(1.0 / 2.4)) - 0.055, 0.0);    // may be brighter than white, the weights come after it
-        gloss = lit.faces == 0.0 ? shade.rgb : max(1.055 * pow(GetDark(lit), vec3(1.0 / 2.4)) - 0.055, 0.0);
+        gloss = lit.faces == 0.0 ? shade.rgb : max(1.055 * pow(GetDarkUncut(lit), vec3(1.0 / 2.4)) - 0.055, 0.0);
 #else
         gloss = GetDark(lit);
         sun = clamp(lit.light + lit.sun, 0.0, 1.0) - gloss;         // together the lights are often far brighter than white, the original cut that off
+        if (byLamp) {
+            const sLit alone = WithoutLamp(lit);
+            const vec3 dark = GetDark(alone);
+            lamp.rgb = gloss - dark;
+            const vec3 more = clamp(alone.light + alone.sun, 0.0, 1.0) - dark - sun;
+            lamp.a = clamp(dot(more, vec3(1.0)) / max(dot(lamp.rgb, vec3(1.0)), 0.0001), 0.0, 1.0);
+        }
 #endif
         return;
     }

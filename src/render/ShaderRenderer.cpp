@@ -1164,6 +1164,20 @@ void cShaderRenderer::CompleteScene()
     for (int i = 0; i < MAX_LIGHTS; i++)
         if (m_lights[i].inUse && m_lights[i].on)
             m_scene.AddLight(i, m_lights[i].settings);
+    const auto ground = std::find_if(m_scene.m_items.begin(), m_scene.m_items.end(), [](const sSceneItem &item) { return item.kind == SCENE_TERRAIN; });
+    if (CmdLine_HasArg("/testlamp") && ground != m_scene.m_items.end()) {       // above the camera and to its side
+        const float (&m)[4][4] = m_scene.m_cameras[(size_t)ground->camera].view.m;
+        const Vector eye(-m[3][0] * m[0][0] - m[3][1] * m[0][1] - m[3][2] * m[0][2], -m[3][0] * m[1][0] - m[3][1] * m[1][1] - m[3][2] * m[1][2],
+                         -m[3][0] * m[2][0] - m[3][1] * m[2][1] - m[3][2] * m[2][2]);
+        sLightSettings lamp = {};
+        lamp.type = LIGHT_POINT;
+        lamp.position = Vector(eye.x + 9.0f, eye.y + 14.0f, eye.z);
+        lamp.ambient = lamp.specular = sColour(0.0f, 0.0f, 0.0f, 0.0f);
+        lamp.diffuse = sColour(24.0f, 20.0f, 12.0f, 1.0f);
+        lamp.range = 60.0f;
+        lamp.attenuation = 1.0f;
+        m_scene.AddLight(MAX_LIGHTS, lamp);
+    }
     m_scene.m_ambient = m_ambientLight;
     if (m_unseen.empty())
         return;

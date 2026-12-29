@@ -12,7 +12,7 @@ layout(constant_id = 3) const bool soft = true;
 
 // `map` is the same for all that is drawn, so it needs no nonuniformEXT, which costs a lot here.
 // The four pixels around a place, each compared, and mixed as if the picture were smooth.
-float Compare(uint map, vec2 at, float depth, float across)
+float Compare(uint map, vec2 at, float depth, vec2 across)
 {
     const vec2 corner = floor(at - 0.5), part = at - 0.5 - corner;
     const vec4 lit = step(vec4(depth), textureGather(sampler2D(pictures[map], samplers[4]), (corner + 1.0) / across));
@@ -28,7 +28,7 @@ float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
         const float outside = max(abs(there.x), abs(there.y));
         if (outside > 1.0 - TILE(i).edge || there.z > 1.0)
             continue;
-        const float across = float(textureSize(sampler2D(pictures[map], samplers[4]), 0).x);
+        const vec2 across = vec2(textureSize(sampler2D(pictures[map], samplers[4]), 0));
         const vec2 at = TILE(i).corner + (there.xy * 0.5 + 0.5) * TILE(i).size;
         if (!soft) {
             float light = 0.0;
@@ -59,4 +59,23 @@ float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
         return i + 1 == first + count ? mix(light, 1.0, smoothstep(0.8, 1.0 - TILE(i).edge, outside)) : light;
     }
     return 1.0;
+}
+
+// The same for the lamp of a camera. Its edges are the same everywhere.
+float GetLampShadow(uint number, uint map, vec3 seen, vec3 normal)
+{
+    const float away = dot(TILE(number).away, vec4(seen, 1.0));
+    if (away <= 0.0 || away >= TILE(number).depth)
+        return 1.0;
+    const vec4 off = vec4(seen + normal * TILE(number).pixel * away * 2.0, 1.0);
+    const vec3 there = TILE(number).toTile * off / dot(TILE(number).away, off);
+    const float outside = max(abs(there.x), abs(there.y));
+    if (outside > 1.0 - TILE(number).edge || there.z <= 0.0)
+        return 1.0;
+    const vec2 across = vec2(textureSize(sampler2D(pictures[map], samplers[4]), 0));
+    const vec2 at = TILE(number).corner + (there.xy * 0.5 + 0.5) * TILE(number).size;
+    float light = 0.0;
+    for (int j = 0; j < 4; j++)
+        light += Compare(map, at + (vec2(j & 1, j >> 1) - 0.5) * 1.5, there.z, across);
+    return mix(light * 0.25, 1.0, smoothstep(0.8, 1.0 - TILE(number).edge, outside));
 }

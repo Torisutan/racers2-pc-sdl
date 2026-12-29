@@ -8,6 +8,8 @@
 layout(constant_id = 0) const bool holes = false;       // what is more transparent than leastAlpha is left out
 layout(constant_id = 1) const bool onScreen = false;    // over the finished picture: with the colours of the original, not linear
 layout(constant_id = 2) const bool shines = false;      // it has highlights, and gets its light here
+// The lamp whose shadows are known reaches it. A small graphics chip gets much slower from code alone that never runs.
+layout(constant_id = 4) const bool byLamp = false;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 1) uniform textureCube cubes[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
@@ -22,6 +24,7 @@ layout(location = 5) in vec3 facing;
 layout(location = 6) in vec3 seen;
 layout(location = 10) in float open;
 layout(location = 11) in vec3 sun;
+layout(location = 12) in vec4 lamp;
 #if TERRAIN
 layout(location = 7) in vec4 weights;
 #endif
@@ -45,16 +48,30 @@ float GetShadow()
     return camera.numTiles == 0 ? 1.0 : GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, seen, normalize(facing + vec3(0.0, 0.00001, 0.0)));
 }
 
+float GetLamp()
+{
+    return !byLamp ? 1.0 : GetLampShadow(camera.lampTile, camera.shadowMap, seen, normalize(facing + vec3(0.0, 0.00001, 0.0)));
+}
+
+// How much of the lamp's light stays away
+float GetLampLoss() { return byLamp && max(lamp.r, max(lamp.g, lamp.b)) > 0.004 ? 1.0 - GetLamp() : 0.0; }
+
 #if TERRAIN
 void main()
 {
     vec2 right = dFdx(place), down = dFdy(place);
     vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
+    vec3 lit = shade.rgb, inShadow = gloss;
+    const float loss = GetLampLoss();
+    if (loss > 0.0) {
+        lit = ToSeen(max(ToLinear(lit) - lamp.rgb * loss, 0.0));
+        inShadow = ToSeen(max(ToLinear(inShadow) - lamp.rgb * loss, 0.0));
+    }
     for (uint i = 0; i < surface.numLayers; i++) {
-        vec3 part = clamp(shade.rgb * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
+        vec3 part = clamp(lit * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
         plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
         all += part;
-        dark += clamp(gloss * weights[i], 0.0, 1.0);
+        dark += clamp(inShadow * weights[i], 0.0, 1.0);
     }
     const vec3 there = ToLinear(dark), more = ToLinear(all) - there;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
@@ -84,10 +101,11 @@ void main()
         float shadow = 1.0;
         if (shines ? shaded : max(sun.r, max(sun.g, sun.b)) > 0.002)
             shadow = GetSun(surface.sun, open, GetShadow());
-        light = vec4(gloss + sun * shadow, clamp(own.a, 0.0, 1.0));
+        const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
+        light = vec4(gloss - lost + (sun + lost * lamp.a) * shadow, clamp(own.a, 0.0, 1.0));
         if (shines) {
-            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, open, shaded, surface.sun == 1, shadow, facing, seen,
-                                      camera.eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
+            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,
+                                      shines ? GetLamp() : 1.0, facing, seen, camera.eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
             const vec3 dark = GetDark(lit), bright = clamp(lit.light + lit.sun, 0.0, 1.0);

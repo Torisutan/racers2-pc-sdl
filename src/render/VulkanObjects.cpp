@@ -18,8 +18,8 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
       m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0)
 {
-    static_assert(sizeof(sCardCamera) == 136 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 192 && sizeof(sShaderLight) == 96 &&
-                  sizeof(sShadowTile) == 72, "as in scene.glsl");
+    static_assert(sizeof(sCardCamera) == 144 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 192 && sizeof(sShaderLight) == 96 &&
+                  sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
 int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows)
@@ -99,10 +99,11 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
-    const VkBool32 values[4] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE };
-    const VkSpecializationMapEntry places[4] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
-                                                { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) } };
-    const VkSpecializationInfo constants = { 4, places, sizeof(values), values };
+    const VkBool32 values[5] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
+                                 look.byLamp ? VK_TRUE : VK_FALSE };
+    const VkSpecializationMapEntry places[5] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
+                                                { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) }, { 4, 4 * sizeof(VkBool32), sizeof(VkBool32) } };
+    const VkSpecializationInfo constants = { 5, places, sizeof(values), values };
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -621,6 +622,91 @@ static void PutAddress(uint32_t (&to)[2], VkDeviceAddress address)
 static const uint32_t NOTHING = 0xffffffffu;
 static const sMatrix4 s_same = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 0.0f, 1.0f } } };
 
+static bool IsSun(const cScene &scene, const sShaderLight &light)
+{
+    if (scene.m_sun < 0 || light.position.w != 0.0f)
+        return false;
+    const sShaderLight sun = GetShaderLight(scene.m_allLights[(size_t)scene.m_sun].settings, s_same);
+    return memcmp(&sun.direction, &light.direction, 3 * sizeof(float)) == 0 && memcmp(&sun.diffuse, &light.diffuse, 3 * sizeof(float)) == 0;
+}
+
+// Could a part of the ball be in the picture?
+bool cVulkanObjects::Sees(int camera, const Vector &middle, float radius) const
+{
+    const float (&m)[4][4] = m_cameras[(size_t)camera].toPicture;
+    for (int side = 0; side < 6; side++) {
+        float plane[4];                 // more than 0 inside
+        for (int i = 0; i < 4; i++) {
+            const float edge = m[i][side / 2];
+            plane[i] = side == 4 ? edge : side & 1 ? m[i][3] - edge : m[i][3] + edge;
+        }
+        const float size = sqrtf(plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]);
+        if (plane[0] * middle.x + plane[1] * middle.y + plane[2] * middle.z + plane[3] < -radius * size)
+            return false;
+    }
+    return true;
+}
+
+// The original lets at most four lights reach a thing, suns among them, and for the ground the nearest ones to the camera: lamps went on and off
+// as one drove by.
+size_t cVulkanObjects::FindLights(const cScene &scene, int chosen, int camera, const sBall *ball)
+{
+    uint32_t lamps = 0;
+    for (size_t i = 0; m_throwsShadows && i < scene.m_allLights.size() && i < 32; i++) {
+        const sLightSettings &light = scene.m_allLights[i].settings;
+        if (light.type == LIGHT_DIRECTIONAL || (light.diffuse.r == 0.0f && light.diffuse.g == 0.0f && light.diffuse.b == 0.0f && light.ambient.r == 0.0f &&
+                                                light.ambient.g == 0.0f && light.ambient.b == 0.0f))
+            continue;
+        if (ball != 0) {
+            const float x = light.position.x - ball->middle[0], y = light.position.y - ball->middle[1], z = light.position.z - ball->middle[2];
+            const float reach = light.range + ball->radius;
+            if (x * x + y * y + z * z >= reach * reach)
+                continue;
+        } else if (!Sees(camera, light.position, light.range)) {
+            continue;
+        }
+        lamps |= 1u << i;
+    }
+    for (size_t i = m_lightSets.size(); i-- > 0;)
+        if (m_lightSets[i].chosen == chosen && m_lightSets[i].lamps == lamps)
+            return i;
+    sLightSet set = { chosen, lamps, (uint32_t)m_lights.size(), 0 };
+    const sSceneLights &lights = scene.m_lights[(size_t)chosen];
+    for (int i = 0; i < lights.count; i++) {
+        if (m_throwsShadows && lights.lights[i].type != LIGHT_DIRECTIONAL)
+            continue;
+        m_lights.push_back(GetShaderLight(lights.lights[i], s_same));
+        m_lights.back().cone.w = m_throwsShadows && IsSun(scene, m_lights.back()) ? 1.0f : 0.0f;
+    }
+    for (size_t i = 0; lamps >> i; i++)
+        if (lamps >> i & 1) {
+            m_lights.push_back(GetShaderLight(scene.m_allLights[i].settings, s_same));
+            m_lights.back().cone.w = (float)(i + 2);
+        }
+    set.count = (int32_t)(m_lights.size() - set.first);
+    m_lightSets.push_back(set);
+    return m_lightSets.size() - 1;
+}
+
+// Does the lamp reach it that throws shadows for this camera?
+bool cVulkanObjects::IsByLamp(const sLightSet &set, int camera) const
+{
+    const float lamp = m_cameras[(size_t)camera].lamp;
+    return lamp != 0.0f && (set.lamps >> ((unsigned)lamp - 2) & 1) != 0;
+}
+
+// Moves the ball around a model to where it is in the world.
+static void MoveBall(const float (&world)[4][3], const float (&middle)[3], float radius, float (&newMiddle)[3], float &newRadius)
+{
+    float most = 0.0f;
+    for (int i = 0; i < 3; i++) {
+        const float (&row)[3] = world[i];
+        most = std::max(most, row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+        newMiddle[i] = middle[0] * world[0][i] + middle[1] * world[1][i] + middle[2] * world[2][i] + world[3][i];
+    }
+    newRadius = radius * sqrtf(most);
+}
+
 // Does the model throw a shadow into one of the tiles? Then it is the next one in m_objects, whether it is seen or not. Glass, light and what lies over
 // the world do not.
 int cVulkanObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count)
@@ -633,13 +719,7 @@ int cVulkanObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, 
     if (ball.radius < 0.0f)
         return 0;
     sCaster caster = { 0, look.holes, GetBuffer(order.buffer), (uint32_t)m_objects.size(), order.first, count, {} };
-    float most = 0.0f;
-    for (int i = 0; i < 3; i++) {
-        const float (&row)[3] = object.world[i];
-        most = std::max(most, row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
-        caster.ball.middle[i] = ball.middle[0] * object.world[0][i] + ball.middle[1] * object.world[1][i] + ball.middle[2] * object.world[2][i] + object.world[3][i];
-    }
-    caster.ball.radius = ball.radius * sqrtf(most);
+    MoveBall(object.world, ball.middle, ball.radius, caster.ball.middle, caster.ball.radius);
     bool reaches = false;
     for (size_t i = m_firstTile; i < m_sun->m_tiles.size() && !reaches; i++)
         reaches = cSunShadows::Reaches(m_sun->m_tiles[i], caster.ball.middle, caster.ball.radius);
@@ -712,8 +792,16 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
     object.colour = (flags & 0x14) ? At(buffer.GetColourOffset()) : NOTHING;
     object.place = model.draw.coordinates < numCoordinates ? At(buffer.GetTextureCoordsOffset()) + 2 * (uint32_t)model.draw.coordinates : NOTHING;
     object.camera = (uint32_t)item.camera;
-    object.firstLight = model.lights < 0 ? 0 : m_firstLights[(size_t)model.lights];
-    object.numLights = model.lights < 0 ? -1 : scene.m_lights[(size_t)model.lights].count;
+    object.numLights = -1;
+    if (model.lights >= 0 && item.layer != SCENE_UNSEEN) {
+        const sBall &own = m_balls[model.points];
+        sBall ball = {};
+        MoveBall(object.world, own.middle, own.radius, ball.middle, ball.radius);
+        const sLightSet &set = m_lightSets[FindLights(scene, model.lights, item.camera, own.radius < 0.0f ? 0 : &ball)];
+        object.firstLight = set.first;
+        object.numLights = set.count;
+        look.byLamp = !over && IsByLamp(set, item.camera);
+    }
     look.shines = !over && object.numLights >= 0 && Shines(item, model);
     const int throws = m_throwsShadows && AddCaster(item, model, object, look, order, count);
     if (item.layer != SCENE_UNSEEN || (throws && look.holes))       // else nobody asks for it
@@ -744,14 +832,20 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
     object.colour = offsetof(sTerrainPoint, weights) / 4;
     object.place = offsetof(sTerrainPoint, uv) / 4;
     object.camera = (uint32_t)item.camera;
-    object.firstLight = terrain.lights < 0 ? 0 : m_firstLights[(size_t)terrain.lights];
-    object.numLights = terrain.lights < 0 ? 0 : scene.m_lights[(size_t)terrain.lights].count;
+    bool byLamp = false;
+    if (terrain.lights >= 0) {
+        const sLightSet &set = m_lightSets[FindLights(scene, terrain.lights, item.camera, 0)];
+        object.firstLight = set.first;
+        object.numLights = set.count;
+        byLamp = !over && IsByLamp(set, item.camera);
+    }
     sCardMaterial material = {};
     material.material = terrain.material;
     material.roughness = 1.0f;
     sLook look = {};
     look.ground = 1;
     look.shape = STRIP;
+    look.byLamp = byLamp;
     for (int i = 0; i < terrain.numStrips; i++) {
         const sTerrainStrip &strip = scene.m_strips[terrain.firstStrip + (size_t)i];
         if (strip.numIndices == 0 || strip.numLayers == 0)
@@ -931,14 +1025,6 @@ void cVulkanObjects::AddSteps(const cScene &scene, const sTables &tables)
     }
 }
 
-static bool IsSun(const cScene &scene, const sShaderLight &light)
-{
-    if (scene.m_sun < 0 || light.position.w != 0.0f)
-        return false;
-    const sShaderLight sun = GetShaderLight(scene.m_allLights[(size_t)scene.m_sun].settings, s_same);
-    return memcmp(&sun.direction, &light.direction, 3 * sizeof(float)) == 0 && memcmp(&sun.diffuse, &light.diffuse, 3 * sizeof(float)) == 0;
-}
-
 // The shadows of the original: volumes that are counted, the rectangle that makes it dark there, and dark spots on the ground.
 static bool IsOldShadow(const cScene &scene, const sSceneItem &item, const cSystemVector<sSurface> &surfaces)
 {
@@ -949,14 +1035,14 @@ static bool IsOldShadow(const cScene &scene, const sSceneItem &item, const cSyst
 }
 
 void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-                         const cSunShadows &sun, const cSystemVector<int> &firstTiles, int shadowMap)
+                         const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap)
 {
     cTimed timed("Tables for the graphics card");
     m_cameras.clear();
     m_objects.clear();
     m_materials.clear();
     m_lights.clear();
-    m_firstLights.clear();
+    m_lightSets.clear();
     m_points.clear();
     m_balls.clear();
     m_casters.clear();
@@ -976,21 +1062,18 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         memcpy(camera.toPicture, toPicture[i].m, sizeof(camera.toPicture));
         CopyRows(camera.view, view);
         FindEye(view, camera.eye);
-        if (i < numCameras && firstTiles[i] >= 0) {
-            camera.firstTile = (uint32_t)firstTiles[i];
+        if (i < numCameras && shadows[i].first >= 0) {
+            camera.firstTile = (uint32_t)shadows[i].first;
             camera.numTiles = cSunShadows::TILES;
             camera.shadowMap = (uint32_t)shadowMap;
-            m_firstTile = std::min(m_firstTile, (size_t)firstTiles[i]);
+            m_firstTile = std::min(m_firstTile, (size_t)shadows[i].first);
+            if (shadows[i].lamp >= 0) {
+                camera.lamp = (float)(shadows[i].light + 2);
+                camera.lampTile = (uint32_t)shadows[i].lamp;
+            }
             m_throwsShadows = true;
         }
         m_cameras.push_back(camera);
-    }
-    for (const sSceneLights &lights : scene.m_lights) {
-        m_firstLights.push_back((uint32_t)m_lights.size());
-        for (int i = 0; i < lights.count; i++)
-            m_lights.push_back(GetShaderLight(lights.lights[i], s_same));
-        for (size_t i = m_firstLights.back(); m_throwsShadows && i < m_lights.size(); i++)
-            m_lights[i].cone.w = IsSun(scene, m_lights[i]) ? 1.0f : 0.0f;
     }
     for (const sSceneVertices &vertices : scene.m_vertices)
         m_points.push_back(PlacePoints(scene, vertices));
@@ -1112,7 +1195,7 @@ void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int w
     sLook look = step.way.look;
     if (onlyDepth) {
         look.onlyDepth = 1;
-        look.shines = 0;
+        look.shines = look.byLamp = 0;
     }
     const VkPipeline pipeline = left < right && top < bottom ? GetPipeline(look) : VK_NULL_HANDLE;
     if (pipeline == VK_NULL_HANDLE)
