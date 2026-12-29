@@ -9,6 +9,8 @@ struct sCamera {
     vec3   eye;                 // in the world
     uint   firstTile, numTiles; // of the sun's shadows, 0 = it has none
     uint   shadowMap;           // in the table of textures
+    float  lamp;                // cone.w of the light whose shadows it knows, 0 = none
+    uint   lampTile;
 };
 struct sObject {
     mat4x3 world;
@@ -38,10 +40,12 @@ struct sMaterial {
                                 // it is in those colours already, 3 all of it, and nothing throws a shadow there, like the sky
 };
 struct sLight {
-    vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun
+    vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more
+                                                                        // = a number for each lamp
 };
 struct sTile {                  // sShadowTile, SunShadows.h
     mat4x3 toTile;
+    vec4   away;
     vec2   corner;
     float  size, edge, pixel, depth;
 };

@@ -35,10 +35,10 @@ struct cVulkanObjects {
 
     // To be drawn into this picture, after what was added before. `toPicture`: for each camera from the world, then for each from pixels.
     // `volumes`: how the vertices of the shadows' volumes are laid out. `surfaces`: for each texture.
-    // `firstTiles`: for each camera its first tile in `sun`, -1 = the sun throws no shadows there, and those of the game stay.
+    // `shadows`: for each camera its tiles in `sun`.
     // `shadowMap`: the place of the image with the tiles in the table of textures.
     void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-             const cSunShadows &sun, const cSystemVector<int> &firstTiles, int shadowMap);
+             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap);
     int  IsEmpty() const { return m_steps.empty(); }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
@@ -53,7 +53,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -104,9 +104,15 @@ private:
         cVulkanStream::sPlace commands;
         sTables     tables;
     };
+    struct sLightSet { int chosen; uint32_t lamps, first; int32_t count; };     // `chosen`: in cScene::m_lights, `lamps`: bits for m_allLights
     struct sTerrainPart { uint32_t first, count; sBall ball; };
 
     int   MakePipelines();
+    // All lamps that reach a ball, and what shines everywhere of those the game has chosen. `ball` 0 = all
+    // that `camera` sees. Returns the number in m_lightSets.
+    bool   IsByLamp(const sLightSet &set, int camera) const;
+    size_t FindLights(const cScene &scene, int chosen, int camera, const sBall *ball);
+    bool   Sees(int camera, const Vector &middle, float radius) const;
     VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
     static bool IsSolid(const sStep &step);             // all of it hides what is behind it
     void  DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, int onlyDepth);
@@ -160,7 +166,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;
@@ -177,7 +183,7 @@ private:
     cSystemVector<sCardObject>     m_objects;
     cSystemVector<sCardMaterial>   m_materials;
     cSystemVector<sShaderLight>    m_lights;
-    cSystemVector<uint32_t>        m_firstLights;       // for each of cScene::m_lights
+    cSystemVector<sLightSet>       m_lightSets;
     cSystemVector<VkDeviceAddress> m_points;            // for each of cScene::m_vertices
     cSystemVector<sBall>           m_balls;             // around them
     cSystemVector<sCaster>         m_casters;

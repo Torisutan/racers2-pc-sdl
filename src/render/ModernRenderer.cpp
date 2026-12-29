@@ -83,6 +83,8 @@ private:
     void DrawSunShadows(VkCommandBuffer commands);
     void DrawWorld(VkCommandBuffer commands);
     void PlaceSunShadows(const cScene &scene);
+    int  GetLamp() const;               // one that throws shadows in this picture, in cScene::m_allLights. -1 = none
+    void PlaceLampShadows(const cScene &scene, const sSceneCamera &camera, sCameraShadows &shadows);
     void FindViews(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
@@ -116,7 +118,7 @@ private:
     int            m_lightPlace, m_shadowPlace;         // of the light and of m_shadowMap in the table of textures
     int            m_shadowSize;        // pixels of m_shadowMap each way
     cSunShadows    m_sun;               // of this picture
-    cSystemVector<int> m_firstTiles;    // for each camera of the scene, -1 = without shadows
+    cSystemVector<sCameraShadows> m_cameraShadows;     // for each camera of the scene
     unsigned       m_sentTerrain;       // m_wholeRevision that the graphics card has
     const cCamera *m_worldCamera;       // that last showed ground. Only to compare it
     cCardTexture   m_movie;             // its picture
@@ -393,7 +395,7 @@ int cModernRenderer::MakePicture(int width, int height)
     m_light = m_graph.AddImage("light", LIGHT_FORMAT, width, height);
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
     m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
-    m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, m_shadowSize);
+    m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
     m_graph.AddPass("Sun shadows", { { m_shadowMap, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSunShadows(commands); });
     m_graph.AddPass("World", { { m_shadowMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawWorld(commands); });
     int last = m_light;
@@ -465,7 +467,7 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     FindSurfaces(scene);
     FindViews(scene);
     PlaceSunShadows(scene);
-    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_firstTiles, m_shadowPlace);
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace);
     return 1;
 }
 
@@ -486,6 +488,8 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
     }
 }
 
+static const float LEAST_LAMP = 0.1f;       // a lamp that is darker needs no shadows
+
 // A camera that shows ground or sky. The cameras of menus and displays do not.
 void cModernRenderer::FindViews(const cScene &scene)
 {
@@ -505,10 +509,35 @@ void cModernRenderer::FindViews(const cScene &scene)
     }
 }
 
+int cModernRenderer::GetLamp() const
+{
+    for (const sCameraShadows &shadows : m_cameraShadows)
+        if (shadows.lamp >= 0)
+            return shadows.light;
+    return -1;
+}
+
+// The lamp that shines brightest on what the camera looks at gets a tile. On a small graphics chip that takes 3 to 4 ms of a picture, too much.
+void cModernRenderer::PlaceLampShadows(const cScene &scene, const sSceneCamera &camera, sCameraShadows &shadows)
+{
+    if (CmdLine_HasArg("/nolampshadows") || (!IsLarge() && !CmdLine_HasArg("/testlamp")))
+        return;
+    float most = LEAST_LAMP;
+    for (size_t i = 0; i < scene.m_allLights.size(); i++) {
+        const float strength = cSunShadows::GetStrength(camera.view, scene.m_allLights[i].settings);
+        if (strength > most) {
+            most = strength;
+            shadows.light = (int)i;
+        }
+    }
+    if (shadows.light >= 0)
+        shadows.lamp = m_sun.AddLamp(camera.view, scene.m_allLights[(size_t)shadows.light].settings);
+}
+
 // Shadows for each camera that shows the world. In a cave there may be no ground in sight, then it is the one that showed some last.
 void cModernRenderer::PlaceSunShadows(const cScene &scene)
 {
-    m_firstTiles.assign(scene.m_cameras.size(), -1);
+    m_cameraShadows.assign(scene.m_cameras.size(), { -1, -1, -1 });
     if (m_wholeRevision != m_sentTerrain) {
         m_objects.SetWholeTerrain(m_wholeStrips, m_wholeIndices);
         m_sentTerrain = m_wholeRevision;
@@ -525,9 +554,12 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
             const bool shows = pass == 0 ? item.kind == SCENE_TERRAIN : item.kind == SCENE_MODEL && item.layer == SCENE_WORLD && camera.camera == m_worldCamera;
             if (item.layer == SCENE_UNSEEN || !shows || camera.projection.m[3][3] != 0.0f)
                 continue;
-            int &first = m_firstTiles[(size_t)item.camera];
-            if (first < 0)
-                first = m_sun.Add(camera.view, direction);
+            sCameraShadows &shadows = m_cameraShadows[(size_t)item.camera];
+            if (shadows.first < 0) {
+                shadows.first = m_sun.Add(camera.view, direction);
+                if (shadows.first >= 0)
+                    PlaceLampShadows(scene, camera, shadows);
+            }
             m_worldCamera = camera.camera;
             found = 1;
         }
@@ -622,7 +654,7 @@ void cModernRenderer::DrawSunShadows(VkCommandBuffer commands)
     depth.clearValue.depthStencil = { 1.0f, 0 };
     VkRenderingInfo drawing = {};
     drawing.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-    drawing.renderArea = { { 0, 0 }, { (uint32_t)m_shadowSize, (uint32_t)m_shadowSize } };
+    drawing.renderArea = { { 0, 0 }, { (uint32_t)m_shadowSize, (uint32_t)cSunShadows::GetHeight(m_shadowSize) } };
     drawing.layerCount = 1;
     drawing.pDepthAttachment = &depth;
     vk.CmdBeginRendering(commands, &drawing);
@@ -741,7 +773,7 @@ int cModernRenderer::DisplayBackSurface()
             float exposures[2] = {};            // written by the graphics card
             if (m_exposures.data)
                 memcpy(exposures, m_exposures.data, sizeof(exposures));
-            fprintf(stderr, "Vulkan objects: %d drawn with %d commands, %d into the sun's shadows, exposure %.2f %.2f\n", m_objects.m_numDrawn, m_objects.m_numCommands, m_objects.m_numShadows, (double)exposures[0],
+            fprintf(stderr, "Vulkan objects: %d drawn with %d commands, %d into the sun's shadows, lamp %d, exposure %.2f %.2f\n", m_objects.m_numDrawn, m_objects.m_numCommands, m_objects.m_numShadows, GetLamp(), (double)exposures[0],
                     (double)exposures[1]);
         }
     }

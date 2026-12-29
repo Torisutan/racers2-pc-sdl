@@ -8,6 +8,8 @@ struct sLit {
     vec3 sun;                   // the same as `light`, but only where no shadow falls
     vec3 shine;                 // to be added
     float faces;                // the sun: 0 not at all to 1
+    vec3 lamps;                 // the part of `light` that comes from all lamps
+    vec3 lamp;                  // the part of `light` that comes from the lamp whose shadows are known
 };
 
 const float PLASTIC = 0.045;    // how much of the light that comes from straight ahead it reflects
@@ -70,8 +72,10 @@ vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
 float GetSun(uint sun, float open, float shadow) { return sun == 1 ? max(open * shadow, BOUNCED) : shadow; }
 
 // `open`: see GetOpen. `shaded`: the sun throws shadows; then its light is only in `sun`, and `shadow` (GetSun) counts for its shine.
+// `lamp`: which one has shadows (cone.w), `lampShadow` how much of its light gets here.
 // `painted`: what comes from everywhere is no guess there. `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
-sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool shaded, bool painted, float shadow, vec3 facing, vec3 seen, vec3 eye,
+sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool shaded, bool painted, float shadow, float lamp, float lampShadow,
+              vec3 facing, vec3 seen, vec3 eye,
               vec3 base, float unevenness, float roughness, float metal, bool shiny)
 {
     const float size = length(facing);          // some models are bright or dark because of it
@@ -79,7 +83,7 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
     const vec3 toEye = normalize(eye - seen);
     sLit lit;
     lit.light = lit.around = ToLight(around);
-    lit.sun = lit.shine = vec3(0.0);
+    lit.sun = lit.shine = lit.lamps = lit.lamp = vec3(0.0);
     lit.faces = 0.0;
     const vec3 everywhere = lit.around;
     vec3 toLight;
@@ -89,7 +93,7 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
         if (!Meet(light, seen, toLight, strength))
             continue;
         const float towards = dot(normal, toLight);
-        const bool isSun = shaded && LIGHT(light).cone.w != 0.0;
+        const bool isSun = shaded && LIGHT(light).cone.w == 1.0;
         if (isSun && !painted) {
             lit.faces = smoothstep(0.0, 0.4, towards);
             lit.light -= everywhere * (1.0 - SKY);
@@ -99,12 +103,19 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
             continue;
         if (LIGHT(light).position.w == 0.0 && !isSun)
             strength *= open;
+        const bool isLamp = lamp != 0.0 && LIGHT(light).cone.w == lamp;
+        if (isLamp)
+            strength *= lampShadow;
         const vec3 more = clamp(own * LIGHT(light).diffuse.rgb * strength, -MOST, MOST);
         const vec3 added = (ToLight(max(around + more, 0.0)) - everywhere) * (towards * size);
         if (isSun)
             lit.sun += added;
         else
             lit.light += added;
+        if (LIGHT(light).position.w != 0.0)
+            lit.lamps += added;
+        if (isLamp)
+            lit.lamp = added;
         if (shiny) {
             // GGX with the visibility of Smith as Hammon simplified it, and Schlick's Fresnel
             const vec3 between = normalize(toLight + toEye);
@@ -126,4 +137,18 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool sha
 }
 
 // What is left in the shadow, of all the light there is: together the lights are often far brighter than white, the original cut that off.
-vec3 GetDark(sLit lit) { return min(clamp(lit.light, 0.0, 1.0), clamp(lit.light + lit.sun, 0.0, 1.0) * mix(1.0, DARKEST, lit.faces)); }
+// Lamps come on top, the sun's shadow does not make them darker.
+vec3 GetDarkUncut(sLit lit)
+{
+    const vec3 without = lit.light - lit.lamps;
+    return max(min(clamp(without, 0.0, 1.0), clamp(without + lit.sun, 0.0, 1.0) * mix(1.0, DARKEST, lit.faces)) + lit.lamps, 0.0);
+}
+vec3 GetDark(sLit lit) { return min(GetDarkUncut(lit), 1.0); }
+
+// What it is in the shadow of the lamp whose shadows are known.
+sLit WithoutLamp(sLit lit)
+{
+    lit.light -= lit.lamp;
+    lit.lamps -= lit.lamp;
+    return lit;
+}
