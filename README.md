@@ -141,6 +141,7 @@ One branch for each feature, finished there, then a pull request into `main`: [C
   original's results: `retailtest -reference tools/retailtest/reference.txt`
 - Whole races: `tools/run.ps1` with `-Steps 300,1000 -GameArgs /windowed,/demo,0,/seed,5,/fast,10,/statehash,a.txt` runs a demo race in
   the background and saves pictures; `tools/hashdiff.py` compares the state files of two runs step by step
+- `tools/places.py PROGRAM FOLDER`: how near a renderer is to the light of the path tracer, at twenty places (needs a graphics card that can follow rays); `tools/picturediff.py` compares two pictures
 - A race with a human driver: `racers2 /renderer none /demo 0 /drive /racers 6 /seed 5 /fast 10 /keys tools/racekeys.txt /statehash a.txt /steps 1000`
   presses the keys in the file at the given steps
 - Through the menus into both builders: `racers2 /nomovies /fast 5 /menukeys tools/menukeys.txt /shown 270,480,570` saves three pictures; close the window afterwards
