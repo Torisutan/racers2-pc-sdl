@@ -20,6 +20,9 @@ struct sCamera {
     vec2   nearness;            // see sScreenRays
     vec2   jitter;              // so far everything but overlays is moved on the picture (-1 to 1), to get smooth edges over time
     uint   movement;            // in movements, NOTHING = there is no picture before
+    vec2   smallStart, smallStep;       // -1 to 1 on the picture for the pixel 0 0 of `solid`, and from one to the next
+    uint   last;                // the light of the picture before, in the table of textures, if `movement` is known
+    uint   skyCube;             // the sky all around, in the table of cubes. NOTHING = there is none
 };
 struct sObject {
     mat4x3 world;
