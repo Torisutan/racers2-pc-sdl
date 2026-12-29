@@ -55,6 +55,7 @@ void main()
     const vec3 position = ReadVector(Points(Objects(objects).all[gl_InstanceIndex].points), at);
     const vec3 seen = Objects(objects).all[gl_InstanceIndex].world * vec4(position, 1.0);
     gl_Position = Cameras(cameras).all[Objects(objects).all[gl_InstanceIndex].camera].toPicture * vec4(seen, 1.0);
+    gl_Position.xy += Cameras(cameras).all[Objects(objects).all[gl_InstanceIndex].camera].jitter * gl_Position.w;
 }
 #else
 void main()
@@ -79,6 +80,8 @@ void main()
 
     seen = object.world * vec4(position, 1.0);
     gl_Position = camera.toPicture * vec4(seen, 1.0);
+    if (!onScreen)
+        gl_Position.xy += camera.jitter * gl_Position.w;
     gl_PointSize = 1.0;
     mat3 turn = mat3(object.world);
     mat3 across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));

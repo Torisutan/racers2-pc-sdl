@@ -2300,6 +2300,28 @@ static void TestScreenRays()
         for (int j = 0; j < 3; j++)
             CHECK(fabsf((rays.middle[j] + x * rays.right[j] + y * rays.down[j]) / nearness - (place[j] - eye[j])) < 0.002f * seen[3]);
     }
+    // The camera goes on by 1, 0.5, 2: where was what is seen now?
+    sMatrix4 before = toPicture;
+    for (int j = 0; j < 4; j++)
+        before.m[3][j] += 1.0f * toPicture.m[0][j] + 0.5f * toPicture.m[1][j] + 2.0f * toPicture.m[2][j];
+    sScreenMovement movement;
+    CHECK(FindScreenMovement(toPicture, before, movement));
+    for (const float (&place)[3] : places) {
+        float now[4], then[4], found[4];
+        for (int j = 0; j < 4; j++) {
+            now[j] = place[0] * toPicture.m[0][j] + place[1] * toPicture.m[1][j] + place[2] * toPicture.m[2][j] + toPicture.m[3][j];
+            then[j] = place[0] * before.m[0][j] + place[1] * before.m[1][j] + place[2] * before.m[2][j] + before.m[3][j];
+        }
+        for (int j = 0; j < 4; j++)
+            found[j] = now[0] / now[3] * movement.toBefore[0][j] + now[1] / now[3] * movement.toBefore[1][j] +
+                       (now[2] - now[3]) / now[3] * movement.toBefore[2][j] + movement.toBefore[3][j];
+        CHECK(fabsf(found[0] / found[3] - then[0] / then[3]) < 0.0005f && fabsf(found[1] / found[3] - then[1] / then[3]) < 0.0005f);
+        // Endlessly far away it stays, as the camera has not turned.
+        float sky[3];
+        for (int j = 0; j < 3; j++)
+            sky[j] = 0.3f * movement.sky[0][j] - 0.4f * movement.sky[1][j] + movement.sky[2][j];
+        CHECK(fabsf(sky[0] / sky[2] - 0.3f) < 0.0001f && fabsf(sky[1] / sky[2] + 0.4f) < 0.0001f);
+    }
     for (int i = 0; i < 4; i++)             // without a vanishing point
         toPicture.m[i][3] = i == 3 ? 1.0f : 0.0f;
     CHECK(!FindScreenRays(toPicture, rays));

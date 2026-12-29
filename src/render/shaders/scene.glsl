@@ -2,6 +2,7 @@
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_buffer_reference_uvec2 : require
 #extension GL_EXT_scalar_block_layout : require
+#include "movement.glsl"
 
 struct sCamera {
     mat4   toPicture;           // from the world
@@ -17,6 +18,8 @@ struct sCamera {
     uint   occlusion;           // how free each place is, a picture of half the size, in the table of textures. NOTHING = not known
     uint   solid;               // the depth that belongs to it
     vec2   nearness;            // see sScreenRays
+    vec2   jitter;              // so far everything but overlays is moved on the picture (-1 to 1), to get smooth edges over time
+    uint   movement;            // in movements, NOTHING = there is no picture before
 };
 struct sObject {
     mat4x3 world;
@@ -26,6 +29,7 @@ struct sObject {
     uint   material, camera;
     uint   firstLight;
     int    numLights;           // -1 = the vertices have their final colour
+    uint   moved;               // in moves, NOTHING = it stands still
 };
 struct sMaterial {
     vec4   glow, ambient, diffuse, specular;    // see sModelMaterial
@@ -57,6 +61,11 @@ struct sTile {                  // sShadowTile, SunShadows.h
     vec2   corner;
     float  size, edge, pixel, depth;
 };
+struct sMove {                  // where it was in the last picture
+    mat4x3 world;
+    uvec2  points;
+    uint   isNew;               // it was not there
+};
 const uint NOTHING = 0xffffffffu;
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };
@@ -65,8 +74,10 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Mat
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lights { sLight all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Points { uint all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Tiles { sTile all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Moves { sMove all[]; };
 
 layout(push_constant, scalar) uniform Places {
-    uvec2 cameras, objects, materials, lights, shadows;
+    uvec2 cameras, objects, materials, lights, shadows, moves, movements;
+    uint  lastObject, lastMaterial;
     uint  tile;                 // only for what the sun sees
 };
