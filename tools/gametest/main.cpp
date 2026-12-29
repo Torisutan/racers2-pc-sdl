@@ -28,6 +28,7 @@
 #include "Localisation.h"
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
+#include "MaterialRules.h"
 #include "VulkanGraph.h"
 #include "VulkanMemory.h"
 #include "NetworkControl.h"
@@ -2105,6 +2106,26 @@ static void TestGameFolder()
     CHECK(CmdLine_GetGameFolder() == 0 && !CmdLine_HasArg("/steps"));
 }
 
+// ---- what surfaces are made of
+
+static void TestMaterialRules()
+{
+    cMaterialRules rules;
+    rules.AddText("# a remark\n*TYRE*  roughness 0.9\r\n\n  *.TGA Glow 2 # and more\nT?RE.TGA metal 0.5 nonsense 3 glow\n\"MY TYRE.TGA\" roughness 7 metal -1 glow x");
+    sSurface found = rules.Find("GAME DATA\\COMMON\\Tyre.tga");
+    CHECK(found.roughness == 0.9f && found.metal == 0.5f && found.glow == 2.0f);
+    found = rules.Find("my tyre.tga");
+    CHECK(found.roughness == 1.0f && found.metal == 0.0f && found.glow == 2.0f);
+    found = rules.Find("TYRE\\BRICK.BMP");                // the folder does not count
+    CHECK(found.roughness == -1.0f && found.metal == 0.0f && found.glow == 0.0f);
+    found = rules.Find("");
+    CHECK(found.roughness == -1.0f && found.glow == 0.0f);
+    cMaterialRules stars;
+    stars.AddText("*A*B*C metal 1");
+    CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);
+    CHECK(GetRoughness(0.0f) == 1.0f && GetRoughness(38.4f) > GetRoughness(136.0f) && GetRoughness(1.0f) <= 0.6f && GetRoughness(1e9f) > 0.1f);
+}
+
 // ---- which images of a picture share memory
 
 static void TestGraphMemory()
@@ -2170,6 +2191,7 @@ int main(int argc, char **argv)
         TestPlaceTexts();
         TestVulkanMemory();
         TestGraphMemory();
+        TestMaterialRules();
         TestGameFolder();
         TestDataFolder();
         TestPlayerNames();

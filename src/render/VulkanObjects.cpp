@@ -15,9 +15,9 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_shaders(), m_picture(0), m_firstUnsorted(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_shaders(), m_picture(0), m_firstUnsorted(0), m_surfaces(0)
 {
-    static_assert(sizeof(sCardCamera) == 124 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 172 && sizeof(sShaderLight) == 96, "as in scene.glsl");
+    static_assert(sizeof(sCardCamera) == 124 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 188 && sizeof(sShaderLight) == 96, "as in scene.glsl");
 }
 
 int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen)
@@ -95,7 +95,7 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         stages[i].module = m_shaders[(look.ground ? 2 : 0) + i];
         stages[i].pName = "main";
     }
-    stages[1].pSpecializationInfo = &constants;
+    stages[0].pSpecializationInfo = stages[1].pSpecializationInfo = &constants;
     VkPipelineVertexInputStateCreateInfo vertices = {};         // the shader fetches them
     vertices.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
     static const VkPrimitiveTopology shapes[NUM_SHAPES] = { VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST, VK_PRIMITIVE_TOPOLOGY_LINE_LIST, VK_PRIMITIVE_TOPOLOGY_POINT_LIST,
@@ -396,6 +396,15 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
         material.secondSampler = GetSampler(second);
     }
     material.darkens = Darkens(item.state);
+    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f };
+    const sVector4 &gloss = model.material.specular;
+    // What is added to the picture is light, like a flame, and has no surface. Neither has the sky.
+    const bool blends = item.state.blend != 0, adds = blends && item.state.blendThere == BLEND_ONE;
+    if (gloss.w > 0.0f && gloss.x + gloss.y + gloss.z > 0.1f && !adds && item.layer != SCENE_SKY)
+        material.glossy = blends && item.state.blendSource == BLEND_SOURCE_ALPHA ? 2 : 1;
+    material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(gloss.w);
+    material.metal = surface.metal;
+    material.shines = adds ? -surface.glow : surface.glow;
     return AddMaterial(material);
 }
 
@@ -532,6 +541,7 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
     object.numLights = terrain.lights < 0 ? 0 : scene.m_lights[(size_t)terrain.lights].count;
     sCardMaterial material = {};
     material.material = terrain.material;
+    material.roughness = 1.0f;
     sLook look = {};
     look.ground = 1;
     look.shape = STRIP;
@@ -665,7 +675,7 @@ void cVulkanObjects::AddSteps(const cScene &scene)
     }
 }
 
-void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes)
+void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces)
 {
     cTimed timed("Tables for the graphics card");
     m_cameras.clear();
@@ -679,6 +689,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_ways.clear();
     m_draws.clear();
     m_firstUnsorted = 0;
+    m_surfaces = &surfaces;
     const size_t numCameras = scene.m_cameras.size();
     for (size_t i = 0; i < toPicture.size(); i++) {
         sCardCamera camera = {};
@@ -724,6 +735,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         }
     }
     AddSteps(scene);
+    m_surfaces = 0;
 }
 
 // ---- drawing

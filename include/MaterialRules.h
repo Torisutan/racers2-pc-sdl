@@ -1,0 +1,40 @@
+#ifndef LR2_MATERIALRULES_H
+#define LR2_MATERIALRULES_H
+
+// What the modern renderers know of a surface beyond the material of the game. That says how its colour and shine are, but not what it is made of;
+// the names of the textures often do. Port only.
+#include <string>
+#include <vector>
+
+struct sSurface {
+    float roughness;            // 0 a mirror to 1 chalk, -1 = follows from the shine of the old material
+    float metal;                // 0 to 1
+    float glow;                 // so many times its colour shines by itself, whatever light it gets
+};
+
+// Lines like
+//     *TYRE*   roughness 0.9
+//     *LAVA*   roughness 1  glow 2
+// The first word is compared with the name of a texture without its folder: * stands for anything, ? for one character, big and small letters are the
+// same, and a name with spaces is written in quotation marks. Each line counts for what it names; a later one wins. # begins a remark.
+struct cMaterialRules {
+    void     AddText(const char *text);
+    void     AddOwn();                          // those of the program, then those of the player: materials.ini beside settings.ini
+    sSurface Find(const char *texture) const;   // with its folder
+
+private:
+    enum { ROUGHNESS, METAL, GLOW, NUM_VALUES };
+    struct sRule {
+        std::string pattern;
+        float       values[NUM_VALUES];
+        bool        given[NUM_VALUES];
+    };
+    void AddLine(const std::string &line);
+
+    std::vector<sRule> m_rules;
+};
+
+// The roughness that looks like the shine of the original: `power` of the material, 0 = it does not shine.
+float GetRoughness(float power);
+
+#endif // LR2_MATERIALRULES_H

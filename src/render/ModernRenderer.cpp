@@ -3,6 +3,7 @@
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
 #include "DebugHandling.h"
+#include "MaterialRules.h"
 #include "MovieFile.h"
 #include "PlatformTime.h"
 #include "PlatformWindow.h"
@@ -79,6 +80,7 @@ private:
     void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then
     void DrawWorld(VkCommandBuffer commands);
     void FindViews(const cScene &scene);
+    void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
     void FinishLight(VkCommandBuffer commands);
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
@@ -97,6 +99,9 @@ private:
     cVulkanScreenPass m_finish;         // from light to m_shown
     cVulkanComputePass m_measure;       // how bright it is
     sVulkanMapped  m_exposures;         // exposure.glsl
+    cMaterialRules m_rules;
+    cSystemVector<sSurface> m_surfaces; // for each texture,
+    cSystemVector<char> m_knownSurfaces;        // and if its name has been looked up
     std::vector<VkRect2D> m_views;      // where the picture shows a world, one for each player
     int            m_newWorld;          // it need not get used to the light slowly
     unsigned int   m_measured;          // the time of that
@@ -262,6 +267,8 @@ int cModernRenderer::Finish()
 
 void cModernRenderer::MakeTexture(cCardTexture &texture)
 {
+    if ((size_t)texture.m_number < m_knownSurfaces.size())
+        m_knownSurfaces[(size_t)texture.m_number] = 0;
     m_textureTable.Make(texture.m_number, texture.m_width, texture.m_height, texture.m_mipLevels, texture.m_sides, m_window.Number(),
                         texture.m_number == MOVIE);
 }
@@ -437,9 +444,27 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
         m_fromPixels.push_back(ToCard(FromPixels()));
     }
     m_toPicture.insert(m_toPicture.end(), m_fromPixels.begin(), m_fromPixels.end());
-    m_objects.Add(scene, m_toPicture, *GetShadowBuffer());
+    FindSurfaces(scene);
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces);
     FindViews(scene);
     return 1;
+}
+
+// The name of a texture is only certain once it is drawn.
+void cModernRenderer::FindSurfaces(const cScene &scene)
+{
+    if (m_surfaces.empty()) {
+        m_rules.AddOwn();
+        m_surfaces.resize(MAX_TEXTURES);
+        m_knownSurfaces.resize(MAX_TEXTURES);
+    }
+    for (const sSceneItem &item : scene.m_items) {
+        const int texture = item.textures[0].number;
+        if (item.kind != SCENE_MODEL || texture < 0 || m_knownSurfaces[(size_t)texture])
+            continue;
+        m_surfaces[(size_t)texture] = m_rules.Find(m_textures[texture].m_name);
+        m_knownSurfaces[(size_t)texture] = 1;
+    }
 }
 
 // A camera that shows ground or sky. The cameras of menus and displays do not.

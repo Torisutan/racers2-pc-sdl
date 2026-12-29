@@ -1,16 +1,21 @@
 #version 460
 // Objects of the modern renderer. They fetch their vertices themselves, as every model has them laid out in another way.
-// The light is still that of Direct3D, worked out for each vertex as in model.vert, but in the world.
+// What lies over the finished picture gets the light of Direct3D, worked out for each vertex as in model.vert, but in the world.
+// All else gets its light for each pixel.
 // TERRAIN: 1 for the terrain, whose vertices have the weights of its textures in place of a colour.
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
-layout(location = 0) out vec4 shade;            // not linear yet
-layout(location = 1) out vec3 gloss;
+#include "light.glsl"
+layout(constant_id = 1) const bool onScreen = false;
+layout(location = 0) out vec4 shade;            // not linear yet. Without light: the colour of the vertex
+layout(location = 1) out vec3 gloss;            // or, where each pixel gets its light, what comes from everywhere
 layout(location = 2) out vec2 place;
 layout(location = 3) out vec3 secondPlace;
-layout(location = 4) flat out uint material;
+layout(location = 4) flat out uint number;     // of the object
+layout(location = 5) out vec3 facing;
+layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
-layout(location = 5) out vec4 weights;
+layout(location = 7) out vec4 weights;
 #endif
 invariant gl_Position;
 
@@ -30,20 +35,20 @@ void main()
     vec3 normal = object.normal == NOTHING ? vec3(0.0) : ReadVector(points, first + object.normal);
     vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(points.all[first + object.colour]).bgra;
     place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(points.all[first + object.place], points.all[first + object.place + 1]));
-    material = object.material;
+    number = gl_InstanceIndex;
 
 #if TERRAIN
     weights = colour.bgra;
     colour = vec4(1.0);
 #endif
 
-    vec3 seen = object.world * vec4(position, 1.0);
+    seen = object.world * vec4(position, 1.0);
     gl_Position = camera.toPicture * vec4(seen, 1.0);
     gl_PointSize = 1.0;
     mat3 turn = mat3(object.world);
     mat3 across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));
     float size = dot(turn[0], across[0]);
-    vec3 facing = across * normal / (size == 0.0 ? 1.0 : size);          // not made one long again, like the original
+    facing = across * normal / (size == 0.0 ? 1.0 : size);          // not made one long again, like the original
     vec3 fromEye = normalize(seen - camera.eye);
 
     secondPlace = vec3(0.0);
@@ -58,6 +63,10 @@ void main()
     shade = colour;
     if (object.numLights < 0)
         return;
+    if (!onScreen) {
+        gloss = GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);
+        return;
+    }
     vec4 own = mix(surface.diffuse, colour, surface.ambient.w);
     vec3 light = surface.glow.rgb + surface.glow.a * colour.rgb;
     for (uint i = 0; i < uint(object.numLights); i++) {

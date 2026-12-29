@@ -1,0 +1,151 @@
+// MaterialRules.cpp -- see MaterialRules.h. Port only.
+#include "MaterialRules.h"
+#include "GameControl.h"
+#include "PlatformFile.h"
+#include <ctype.h>
+#include <math.h>
+#include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
+
+// Whatever shines in the game is smooth plastic already, and what does not is stone, snow or leaves. These are the exceptions.
+static const char s_ownRules[] = R"(
+*WHEEL*           roughness 0.7
+*TYRE*            roughness 0.9
+*TREAD*           roughness 0.9
+*TRACKS*          roughness 0.8
+*TENT?_PACKED*    roughness 0.9
+TENT_PACKED*      roughness 0.9
+*SAIL*            roughness 0.8
+*CUSHION*         roughness 0.8
+*SEATS*           roughness 0.6
+*CHROME*          roughness 0.15  metal 1
+*TINROOF*         roughness 0.4   metal 0.7
+*METAL_PACKED*    roughness 0.4   metal 0.5
+*LAVA*            roughness 1     glow 1
+*LASERF*          roughness 1     glow 1
+*LIGHTY*          glow 1
+*GLOW*            glow 1
+*FLAME*           roughness 1     glow 1
+*SCREEN*          roughness 0.15  glow 0.3
+)";
+
+// One word, or what is between quotation marks. Empty = the line is at its end.
+static std::string ReadWord(const std::string &line, size_t &at)
+{
+    while (at < line.size() && isspace((unsigned char)line[at]))
+        at++;
+    std::string word;
+    if (at < line.size() && line[at] == '"') {
+        for (at++; at < line.size() && line[at] != '"'; at++)
+            word += line[at];
+        at++;
+        return word;
+    }
+    for (; at < line.size() && !isspace((unsigned char)line[at]) && line[at] != '#'; at++)
+        word += line[at];
+    return word;
+}
+
+static bool IsSame(char a, char b) { return toupper((unsigned char)a) == toupper((unsigned char)b); }
+
+static bool Matches(const char *pattern, const char *name)
+{
+    const char *star = 0, *from = 0;            // the last * and where what it stands for begins
+    while (*name) {
+        if (*pattern == '*') {
+            star = pattern++;
+            from = name;
+        } else if (*pattern && (*pattern == '?' || IsSame(*pattern, *name))) {
+            pattern++;
+            name++;
+        } else if (star) {
+            pattern = star + 1;
+            name = ++from;
+        } else {
+            return false;
+        }
+    }
+    while (*pattern == '*')
+        pattern++;
+    return *pattern == 0;
+}
+
+void cMaterialRules::AddLine(const std::string &line)
+{
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f };
+    size_t at = 0;
+    sRule rule = {};
+    rule.pattern = ReadWord(line, at);
+    if (rule.pattern.empty())
+        return;
+    for (std::string name = ReadWord(line, at); !name.empty(); name = ReadWord(line, at)) {
+        const std::string number = ReadWord(line, at);
+        for (size_t i = 0; i < NUM_VALUES; i++) {
+            if (!Matches(names[i], name.c_str()))
+                continue;
+            char *end = 0;
+            const float value = strtof(number.c_str(), &end);
+            if (end == number.c_str() || !(value >= 0.0f))
+                continue;
+            rule.values[i] = value > most[i] ? most[i] : value;
+            rule.given[i] = true;
+        }
+    }
+    m_rules.push_back(rule);
+}
+
+void cMaterialRules::AddText(const char *text)
+{
+    std::string line;
+    for (; *text; text++) {
+        if (*text != '\n' && *text != '\r') {
+            line += *text;
+            continue;
+        }
+        AddLine(line);
+        line.clear();
+    }
+    AddLine(line);
+}
+
+void cMaterialRules::AddOwn()
+{
+    AddText(s_ownRules);
+    sDirectoryName path;
+    cGameManager::GetLR2DirectoryPath(path, 0);
+    cPlatformFile *const file = PlatformOpenFile((std::string(path.path) + "\\materials.ini").c_str(), FILE_MODE_READ);
+    if (file == 0)
+        return;
+    std::string text;
+    char part[512];
+    int size;
+    while ((size = PlatformReadFile(file, part, (int)sizeof(part))) > 0)
+        text.append(part, (size_t)size);
+    PlatformCloseFile(file);
+    AddText(text.c_str());
+}
+
+sSurface cMaterialRules::Find(const char *texture) const
+{
+    const char *name = texture;
+    for (const char *at = texture; *at; at++)
+        if (*at == '\\' || *at == '/')
+            name = at + 1;
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f };
+    for (const sRule &rule : m_rules)
+        if (Matches(rule.pattern.c_str(), name))
+            for (size_t i = 0; i < NUM_VALUES; i++)
+                if (rule.given[i])
+                    values[i] = rule.values[i];
+    return { values[ROUGHNESS], values[METAL], values[GLOW] };
+}
+
+float GetRoughness(float power)
+{
+    if (power <= 0.0f)
+        return 1.0f;
+    const float roughness = 0.28f * powf(48.0f / power, 0.35f);         // most bricks have 38 or 48
+    return roughness < 0.12f ? 0.12f : roughness > 0.6f ? 0.6f : roughness;
+}

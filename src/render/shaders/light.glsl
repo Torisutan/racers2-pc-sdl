@@ -1,0 +1,90 @@
+// The light of the game on one place of a surface, in linear light.
+//
+// The game adds up its lights as numbers for the screen, where 0.5 is a fifth of the light of 1. Here every light is as strong as the difference
+// it made there: a surface that one light meets straight on looks as in the original, only what lies between that and the shadow is right.
+struct sLit {
+    vec3 light;                 // to be multiplied with the colour of the surface. 1 = white is white
+    vec3 around;                // the part of it that comes from everywhere
+    vec3 shine;                 // to be added
+};
+
+const float PLASTIC = 0.045;    // how much of the light that comes from straight ahead it reflects
+const float MOST = 1.5;         // that one light adds, in numbers for the screen. The lamps of the game are endlessly bright at their middle
+
+// ToLinear without powers. It differs by 0.002 at most below 1, and is right to a twentieth up to MOST and a white surrounding.
+vec3 ToLight(vec3 seen) { return seen * (seen * (seen * 0.305306011 + 0.682171111) + 0.012522878); }
+
+// How a light meets a place of the world: from where, and how strong
+bool Meet(sLight source, vec3 seen, out vec3 toLight, out float strength)
+{
+    toLight = -source.direction.xyz;
+    strength = 1.0;
+    if (source.position.w == 0.0)
+        return true;
+    toLight = source.position.xyz - seen;
+    const float squared = max(dot(toLight, toLight), 0.00000001), most = source.direction.w * source.direction.w;
+    if (squared > most)
+        return false;
+    const float distance = sqrt(squared), far = squared / most, fade = 1.0 - far * far;     // one would see the circle where it ends
+    toLight /= distance;
+    strength = fade * fade / (distance * source.diffuse.w);
+    if (source.position.w == 2.0) {
+        const float middle = dot(-toLight, source.direction.xyz);
+        if (middle <= source.cone.y)
+            return false;
+        if (middle <= source.cone.x)
+            strength *= pow((middle - source.cone.y) / (source.cone.x - source.cone.y), source.cone.z);
+    }
+    return true;
+}
+
+// What comes from everywhere, in numbers for the screen. It changes slowly, so the vertices are enough.
+vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
+{
+    vec3 around = glow, toLight;
+    float strength;
+    for (int i = 0; i < object.numLights; i++) {
+        const sLight source = Lights(lights).all[object.firstLight + uint(i)];
+        if (Meet(source, seen, toLight, strength))
+            around += clamp(surface.ambient.rgb * source.ambient.rgb * strength, -MOST, MOST);
+    }
+    return clamp(around, 0.0, MOST);
+}
+
+// `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
+sLit GetLight(sObject object, sMaterial surface, vec3 around, vec3 own, vec3 facing, vec3 seen, vec3 eye, vec3 base, float unevenness)
+{
+    const float size = length(facing);          // some models are bright or dark because of it
+    const vec3 normal = size > 0.0 ? facing / size : vec3(0.0);
+    const vec3 toEye = normalize(eye - seen);
+    sLit lit;
+    lit.light = lit.around = ToLight(around);
+    lit.shine = vec3(0.0);
+    vec3 toLight;
+    float strength;
+    for (int i = 0; i < object.numLights; i++) {
+        const sLight source = Lights(lights).all[object.firstLight + uint(i)];
+        if (!Meet(source, seen, toLight, strength))
+            continue;
+        const float towards = dot(normal, toLight);
+        if (towards <= 0.0)
+            continue;
+        const vec3 more = clamp(own * source.diffuse.rgb * strength, -MOST, MOST);
+        lit.light += (ToLight(max(around + more, 0.0)) - lit.around) * (towards * size);
+        if (surface.glossy == 0)
+            continue;
+        // GGX with the visibility of Smith as Hammon simplified it, and Schlick's Fresnel
+        const vec3 between = normalize(toLight + toEye);
+        const float a = clamp(surface.roughness * surface.roughness, 0.01, 1.0);
+        const float wide = min(a * a + min(2.0 * unevenness, 0.18), 1.0);
+        const float nh = max(dot(normal, between), 0.0), nv = max(dot(normal, toEye), 0.001);
+        const float bottom = nh * nh * (wide - 1.0) + 1.0;
+        const float seenPart = 0.5 / mix(2.0 * towards * nv, towards + nv, sqrt(wide));
+        const vec3 least = mix(vec3(PLASTIC), base, surface.metal);
+        const float past = 1.0 - max(dot(toEye, between), 0.0), past2 = past * past;
+        const vec3 mirrored = least + (1.0 - least) * (past2 * past2 * past);
+        lit.shine += ToLight(clamp(source.diffuse.rgb * strength, 0.0, MOST)) * mirrored * (wide / (bottom * bottom) * seenPart * towards);
+    }
+    lit.light = max(lit.light, 0.0);            // there are lights that take some away
+    return lit;
+}

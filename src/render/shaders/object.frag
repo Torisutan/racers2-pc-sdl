@@ -1,5 +1,5 @@
 #version 460
-// Objects of the modern renderer, with the old materials in linear light. The textures are linear when they are read.
+// Objects of the modern renderer, in linear light. The textures are linear when they are read.
 // TERRAIN: 1 for the terrain, whose textures are added up by weight.
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
@@ -14,20 +14,37 @@ layout(location = 0) in vec4 shade;
 layout(location = 1) in vec3 gloss;
 layout(location = 2) in vec2 place;
 layout(location = 3) in vec3 secondPlace;
-layout(location = 4) flat in uint material;
+layout(location = 4) flat in uint number;
+layout(location = 5) in vec3 facing;
+layout(location = 6) in vec3 seen;
 #if TERRAIN
-layout(location = 5) in vec4 weights;
+layout(location = 7) in vec4 weights;
 #endif
 layout(location = 0) out vec4 colour;
+#include "light.glsl"
+
+// Edges and small bricks would glitter from picture to picture if their shine stayed narrow.
+float GetUnevenness()
+{
+    const vec3 right = dFdx(facing), down = dFdy(facing);
+    return 0.25 * (dot(right, right) + dot(down, down));
+}
 
 #if TERRAIN
 void main()
 {
-    sMaterial surface = Materials(materials).all[material];
+    const sObject object = Objects(objects).all[number];
+    sMaterial surface = Materials(materials).all[object.material];
+    vec3 strength = shade.rgb;
+    if (!onScreen) {
+        const vec4 own = mix(surface.diffuse, vec4(1.0), surface.ambient.w);
+        const vec3 light = GetLight(object, surface, gloss, own.rgb, facing, seen, vec3(0.0), vec3(0.0), 0.0).light;
+        strength = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);       // may be brighter than white, the weights come after it
+    }
     vec2 right = dFdx(place), down = dFdy(place);
     vec3 plain = vec3(0.0), all = vec3(0.0);
     for (uint i = 0; i < surface.numLayers; i++) {
-        vec3 part = clamp(shade.rgb * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
+        vec3 part = clamp(strength * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
         plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
         all += part;
     }
@@ -39,7 +56,9 @@ vec3 FromVertex(vec3 seen) { return onScreen ? seen : ToLinear(seen); }
 
 void main()
 {
-    sMaterial surface = Materials(materials).all[material];
+    const sObject object = Objects(objects).all[number];
+    sMaterial surface = Materials(materials).all[object.material];
+    const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
     vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place);
     // Both outside of any condition, as they need to know how the places change from pixel to pixel.
@@ -50,6 +69,20 @@ void main()
     vec4 around = surface.secondIsCube != 0 ? cubeSecond : flatSecond;
     plain.rgb = FromTexture(plain.rgb);
     around.rgb = FromTexture(around.rgb);
+    vec3 shine = vec3(0.0);
+    if (!onScreen && object.numLights >= 0) {
+        const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
+        const sLit lit = GetLight(object, surface, gloss, own.rgb, facing, seen,
+                                  Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness);
+        // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
+        // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
+        light = vec4(clamp(mix(lit.light, lit.around, surface.metal), 0.0, 1.0), clamp(own.a, 0.0, 1.0));
+        shine = lit.shine;
+    }
+    if (surface.shines < 0.0)
+        light.rgb *= 1.0 - surface.shines;
+    else
+        light.rgb += surface.shines;
     switch (surface.combine) {
     case 0:
         colour = plain * light;
@@ -72,11 +105,10 @@ void main()
     }
     if (holes && colour.a < surface.leastAlpha)
         discard;
-    // The shine of the original lies on the colour one sees, not on its light. That would be much weaker.
     if (onScreen)
         colour.rgb += gloss;
-    else if (any(greaterThan(gloss, vec3(0.0))))
-        colour.rgb = ToLinear(ToSeen(colour.rgb) + gloss);
+    else
+        colour.rgb += surface.glossy == 2 ? shine / max(colour.a, 0.05) : shine;
     if (!onScreen && surface.darkens != 0) {
         // Black with an alpha of 0.5 leaves half of the numbers of the picture behind it, but only a fifth of its light.
         float dark = 1.0 - ToLinear(vec3(1.0 - clamp(colour.a, 0.0, 1.0))).r;
