@@ -20,6 +20,7 @@ struct sSurface {
 // same, and a name with spaces is written in quotation marks. Each line counts for what it names; a later one wins. # begins a remark.
 struct cMaterialRules {
     void     AddText(const char *text);
+    void     AddBuiltIn();                      // those of this renderer
     void     AddOwn();                          // those of the program, then those of the player: materials.ini beside settings.ini
     sSurface Find(const char *texture) const;   // with its folder
 
