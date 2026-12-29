@@ -79,6 +79,8 @@ struct cVulkanObjects {
     int  m_numDrawn, m_numCommands;     // of the last picture: objects, and commands for them
     int  m_numShadows;                  // objects drawn into the tiles
 
+    void TellMemory() const;                                    // for "/times"
+
 private:
     enum eShape { TRIANGLES, LINES, POINTS, STRIP, NUM_SHAPES };
     struct sKept { sVulkanPart part; unsigned revision; };

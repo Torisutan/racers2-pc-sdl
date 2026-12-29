@@ -1,6 +1,7 @@
 # Speed
 
-`/times FILE` writes down where the time goes (`include/Times.h`, `src/debug/Times.cpp`): one table for the start, the menus and the loading, one for the races.
+`/times FILE` writes down where the time goes (`include/Times.h`, `src/debug/Times.cpp`): one table for the start, the menus and the loading, one for the races. The modern renderers also list
+their memory on the graphics card, and how much of it was in use at the end of each race.
 Each line is a part of the line above it with less indentation. "Longest" shows what makes a race stutter. A new mark is one line, `cTimed timed("Name");`,
 and lasts until the end of its block. It is only for the main thread.
 

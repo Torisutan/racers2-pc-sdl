@@ -24,6 +24,8 @@ struct cVulkanMemory {
     int      Take(const VkMemoryRequirements &needs, sVulkanPart &part);     // 0 = there is none left
     int      TakeForBuffer(VkDeviceSize size, sVulkanPart &part, VkDeviceSize alignment = 16);
     void     Free(sVulkanPart &part);          // the graphics card must not use it any more
+    VkDeviceSize GetTaken() const;             // of all blocks
+    VkDeviceSize GetUsed() const;              // without the gaps
     unsigned char *GetData(const sVulkanPart &part) const;       // of points and indices: where this program can write to it, 0 = it cannot
     VkDeviceMemory GetMemory(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].memory; }
     VkBuffer       GetBuffer(const sVulkanPart &part) const { return m_blocks[(size_t)part.block].buffer; }
@@ -107,6 +109,7 @@ struct cVulkanStream {
     void Begin(int turn);       // the graphics card is done with what was put there in this turn before
 
     struct sPlace { VkBuffer buffer; VkDeviceSize offset; VkDeviceAddress address; };       // the last as in sVulkanMapped
+    VkDeviceSize GetTaken() const;      // of all buffers
     void *Take(VkDeviceSize size, VkDeviceSize alignment, sPlace &place);       // 0 = there is no memory left
 
 private:

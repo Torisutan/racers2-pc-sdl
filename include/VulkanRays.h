@@ -61,6 +61,8 @@ struct cVulkanRays {
     int      m_numThings, m_numMeshes, m_numBuilt, m_numAdapted;
     uint64_t m_size;                    // bytes of all structures
 
+    void TellMemory() const;                                    // for "/times"
+
 private:
     enum { TURNS = 2, NOTHING = -1, MOST_QUERIES = 1024 };
     struct sStructure {

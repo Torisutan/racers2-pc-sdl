@@ -32,6 +32,8 @@ struct cVulkanTextures {
     VkDescriptorSetLayout m_layout;
     VkDescriptorSet       m_set;
 
+    void TellMemory() const;                                    // for "/times"
+
 private:
     struct sTexture {
         VkImage     image;

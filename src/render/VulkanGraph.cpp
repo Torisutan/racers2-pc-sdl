@@ -73,7 +73,7 @@ uint64_t PlaceInMemory(std::vector<sGraphPlace> &places)
 
 // ---- putting it together
 
-cVulkanGraph::cVulkanGraph(cVulkanDevice &device) : m_device(device), m_after(), m_memory(VK_NULL_HANDLE), m_new(1), m_queries(VK_NULL_HANDLE), m_timed(0) {}
+cVulkanGraph::cVulkanGraph(cVulkanDevice &device) : m_device(device), m_after(), m_memory(VK_NULL_HANDLE), m_size(0), m_new(1), m_queries(VK_NULL_HANDLE), m_timed(0) {}
 
 void cVulkanGraph::Stop()
 {
@@ -180,6 +180,7 @@ int cVulkanGraph::MakeImages()
         m_memory = VK_NULL_HANDLE;
         return 0;
     }
+    m_size = all.size;
     for (size_t i = 0; i < m_images.size(); i++) {
         sImage &image = m_images[i];
         VkImageViewCreateInfo look = {};

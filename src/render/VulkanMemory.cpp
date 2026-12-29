@@ -126,6 +126,23 @@ unsigned char *cVulkanMemory::GetData(const sVulkanPart &part) const
     return data ? data + part.offset : 0;
 }
 
+VkDeviceSize cVulkanMemory::GetTaken() const
+{
+    VkDeviceSize all = 0;
+    for (const sBlock &block : m_blocks)
+        all += block.size;
+    return all;
+}
+
+VkDeviceSize cVulkanMemory::GetUsed() const
+{
+    VkDeviceSize all = GetTaken();
+    for (const sBlock &block : m_blocks)
+        for (const sGap &gap : block.gaps)
+            all -= gap.size;
+    return all;
+}
+
 void cVulkanMemory::Free(sVulkanPart &part)
 {
     if (part.block < 0)
@@ -366,6 +383,15 @@ void cVulkanSender::SendBuffer(const cVulkanMemory &memory, const sVulkanPart &p
 }
 
 // ---- what changes with every picture
+
+VkDeviceSize cVulkanStream::GetTaken() const
+{
+    VkDeviceSize all = 0;
+    for (const std::vector<sVulkanMapped> &buffers : m_buffers)
+        for (const sVulkanMapped &buffer : buffers)
+            all += buffer.size;
+    return all;
+}
 
 void cVulkanStream::Stop()
 {
