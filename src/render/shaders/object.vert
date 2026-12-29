@@ -1,7 +1,7 @@
 #version 460
 // Objects of the modern renderer. They fetch their vertices themselves, as every model has them laid out in another way.
 // What lies over the finished picture gets the light of Direct3D, worked out for each vertex as in model.vert, but in the world.
-// All else gets its light for each pixel.
+// All else gets its light for each pixel, only the ground for each vertex.
 // TERRAIN: 1 for the terrain, whose vertices have the weights of its textures in place of a colour.
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
@@ -65,6 +65,12 @@ void main()
         return;
     if (!onScreen) {
         gloss = GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);
+#if TERRAIN
+        // Its vertices are close together and it does not shine, so they are enough; it covers most of the picture.
+        const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
+        const vec3 light = GetLight(object, surface, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0).light;
+        shade.rgb = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);      // may be brighter than white, the weights come after it
+#endif
         return;
     }
     vec4 own = mix(surface.diffuse, colour, surface.ambient.w);

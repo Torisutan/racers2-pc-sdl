@@ -33,18 +33,11 @@ float GetUnevenness()
 #if TERRAIN
 void main()
 {
-    const sObject object = Objects(objects).all[number];
-    sMaterial surface = Materials(materials).all[object.material];
-    vec3 strength = shade.rgb;
-    if (!onScreen) {
-        const vec4 own = mix(surface.diffuse, vec4(1.0), surface.ambient.w);
-        const vec3 light = GetLight(object, surface, gloss, own.rgb, facing, seen, vec3(0.0), vec3(0.0), 0.0).light;
-        strength = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);       // may be brighter than white, the weights come after it
-    }
+    sMaterial surface = Materials(materials).all[Objects(objects).all[number].material];
     vec2 right = dFdx(place), down = dFdy(place);
     vec3 plain = vec3(0.0), all = vec3(0.0);
     for (uint i = 0; i < surface.numLayers; i++) {
-        vec3 part = clamp(strength * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
+        vec3 part = clamp(shade.rgb * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
         plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
         all += part;
     }
