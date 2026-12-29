@@ -1239,6 +1239,36 @@ void cShaderRenderer::WriteMaterials(FILE *file)
         fputs(line.c_str(), file);
 }
 
+// Models whose vertices have light in their colours: where they are, that light (darkest, mean and brightest of red, green and blue in 255), and how
+// many lights shine on them as well.
+void cShaderRenderer::WritePaintedLight(FILE *file)
+{
+    for (const sSceneModel &model : m_sceneBefore.m_models) {
+        const sSceneItem &item = m_sceneBefore.m_items[(size_t)model.item];
+        const sSceneVertices &vertices = m_sceneBefore.m_vertices[model.points];
+        if (model.material.glow.w == 0.0f || vertices.buffer == 0 || !(vertices.buffer->GetFlags() & 0x14))
+            continue;
+        cMemoryVertexBuffer &buffer = *vertices.buffer;
+        const unsigned char *const first = vertices.isCopy ? (const unsigned char *)&m_sceneBefore.m_bytes[vertices.first]
+                                                           : (const unsigned char *)buffer.GetVertexOffset(0);
+        const int count = buffer.GetNumVertices();
+        int least = 255, most = 0, sum = 0;
+        for (int i = 0; i < count; i++) {
+            const unsigned char *const colour = first + (size_t)i * (size_t)buffer.GetVertexSize() + (size_t)buffer.GetColourOffset();
+            for (int part = 0; part < 3; part++) {
+                least = colour[part] < least ? colour[part] : least;
+                most = colour[part] > most ? colour[part] : most;
+                sum += colour[part];
+            }
+        }
+        const sMatrix4 &world = m_sceneBefore.m_worlds[(size_t)item.world];
+        const int texture = item.textures[0].number;
+        fprintf(file, "  painted %s: at %.0f %.0f %.0f, %d vertices, light %d %d %d, %d lights%s\n", texture < 0 ? "-" : m_textures[texture].m_name,
+                (double)world.m[3][0], (double)world.m[3][1], (double)world.m[3][2], count, least, count ? sum / (3 * count) : 0, most,
+                model.lights < 0 ? 0 : m_sceneBefore.m_lights[(size_t)model.lights].count, item.layer == SCENE_UNSEEN ? ", unseen" : "");
+    }
+}
+
 void cShaderRenderer::WriteScene(const char *picture)
 {
     char name[256];
@@ -1250,6 +1280,7 @@ void cShaderRenderer::WriteScene(const char *picture)
     fprintf(file, "%s\n  terrain: %u indices, %u strips\n", picture, (unsigned)m_wholeIndices.size(), (unsigned)m_wholeStrips.size());
     m_sceneBefore.WriteSummary(file);
     WriteMaterials(file);
+    WritePaintedLight(file);
     fclose(file);
 }
 

@@ -131,6 +131,7 @@ protected:
     void FinishScene();
     void CompleteScene();                       // at the end of a picture: adds what no camera has seen, and all lights
     void WriteMaterials(FILE *file);
+    void WritePaintedLight(FILE *file);
     void WriteScene(const char *picture);       // "/scene FILE": what was in it. Right after FinishScene
     void ResetStates();                         // those nobody sets again for each thing that is drawn
     void SavePicture(const char *name);         // 0 = as a photo
