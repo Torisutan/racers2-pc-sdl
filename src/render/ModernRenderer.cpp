@@ -119,6 +119,7 @@ private:
     void DrawSteady(VkCommandBuffer commands);
     void CheckRays(VkCommandBuffer commands);
     void TellRays() const;
+    void TellMemory() const;            // for "/times"
     void FindHits(VkCommandBuffer commands);
     void ShowHits(VkCommandBuffer commands);
     sRayValues GetRayValues(size_t view) const;
@@ -1124,6 +1125,17 @@ void cModernRenderer::TellRays() const
             (double)m_rays.m_size / 1048576.0);
 }
 
+void cModernRenderer::TellMemory() const
+{
+    Times_Memory("Images", m_graph.GetTaken(), m_graph.GetTaken());
+    m_textureTable.TellMemory();
+    m_objects.TellMemory();
+    if (m_device.m_hasRays)
+        m_rays.TellMemory();
+    if (m_hitMemory.GetTaken() != 0)
+        Times_Memory("What rays meet", m_hitMemory.GetUsed(), m_hitMemory.GetTaken());
+}
+
 void cModernRenderer::DrawSolid(VkCommandBuffer commands)
 {
     VkRenderingAttachmentInfo depth = {};
@@ -1315,6 +1327,7 @@ int cModernRenderer::DisplayBackSurface()
             cTimed timed("Waiting for the graphics chip");
             if (m_device.WaitIdle())
                 m_graph.ReadTimes();
+            TellMemory();
         }
     }
     if (m_device.IsLost())

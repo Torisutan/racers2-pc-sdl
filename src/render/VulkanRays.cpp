@@ -1,5 +1,6 @@
 // VulkanRays.cpp -- structures for rays through the world (VulkanRays.h). Port only.
 #include "VulkanRays.h"
+#include "Times.h"
 #include <algorithm>
 #include <string.h>
 
@@ -471,4 +472,9 @@ void cVulkanRays::Build(VkCommandBuffer commands)
     m_jobs.clear();
     m_topJobs.clear();
     m_copies.clear();
+}
+
+void cVulkanRays::TellMemory() const
+{
+    Times_Memory("Structures for rays", m_memory.GetUsed(), m_memory.GetTaken());
 }

@@ -23,7 +23,6 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 ## Steps
 
 **A. Rays**
-- [ ] A4 Memory and time in `/times`; ten races without growth; `/losecard` works
 
 **B. The reference**
 - [ ] B1 Rays after the first meet both sides of a triangle (without the flag that leaves out the back), and its normal is turned to them. Paths with many bounces, sums over pictures while nothing moves: `/reference N` for N samples in each pixel, same seed, same picture
@@ -94,3 +93,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   into the world from the screen, with an object for each triangle. `GetMix` in `hit.glsl` turns the ways of mixing colours into light and what comes through; `surfaces.frag` follows them eight at a
   time, sorted, until nothing comes through. The original's shadows are left out, signs like the arrow (`IsSign`) are overlays. What is clear and moves is built anew each picture: adapted, the rain
   took 10 ms instead of 2.8. `/surfaces 4` compares it with what is drawn. RX 9060 XT, 1920 x 1080: 2.4 to 4.3 ms a picture
+- A4 `/times` lists the memory on the graphics card by what it is for, and what was used at the end of each race. Five runs of 22 races: nothing grows, the same tracks need the
+  same. At 640 x 480 about 400 MB, of which the structures for rays take 120 to 170, up to 310 while a track starts and they are not packed yet. A card that is lost every 150 pictures
+  came back 71 times. A network race with a Raspberry Pi as host is the same in 601 steps

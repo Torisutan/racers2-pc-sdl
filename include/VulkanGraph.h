@@ -51,6 +51,7 @@ struct cVulkanGraph {
     void Run(VkCommandBuffer commands);
     void ReadTimes();           // for "/times": what the passes took. The graphics card must be done with them
     int  IsMade() const { return m_memory != VK_NULL_HANDLE; }
+    VkDeviceSize GetTaken() const { return m_memory != VK_NULL_HANDLE ? m_size : 0; }      // bytes of all images
     VkImage     GetImage(int image) const { return m_images[(size_t)image].image; }
     VkImageView GetView(int image) const { return m_images[(size_t)image].view; }       // none if it is only copied
     VkImageView GetDepthView(int image) const { return m_images[(size_t)image].depthView; }     // to sample it, none if nobody does
@@ -87,6 +88,7 @@ private:
     std::vector<sPass>  m_passes;
     sWaits              m_after;
     VkDeviceMemory      m_memory;       // of all images
+    VkDeviceSize        m_size;
     int                 m_new;          // not drawn yet: there is nothing in the lasting images
     VkQueryPool         m_queries;      // only with "/times": before and after each pass
     int                 m_timed;        // there is something in it that was not read

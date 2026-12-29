@@ -11,6 +11,7 @@ void Times_Stop();
 void Times_Picture();                   // before each picture, outside of every cTimed: here a race begins or ends
 void Times_Step(unsigned int step);     // after each step; ends the program after "/steps N" if there is no "/statehash" that does
 void Times_Card(const char *name, double milliseconds);     // what the graphics card did, side by side with all else: has a table of its own
+void Times_Memory(const char *name, unsigned long long used, unsigned long long taken);      // bytes on the graphics card, of which `used` hold something
 void Times_Write();                     // before the program is left without its destructors
 
 class cTimed {

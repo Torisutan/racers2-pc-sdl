@@ -2,7 +2,8 @@
 //
 // The file has one table for the races and one for all else, which is the start, the menus and the loading. Each line is a part of the
 // line above it with less indentation; what no part accounts for is the difference. The longest pictures come last, each with its parts:
-// they show what makes a race stutter.
+// they show what makes a race stutter. A renderer may also say how much memory it holds on the graphics card. One line for each race then
+// tells what was used at its end, which shows whether anything is never given back.
 #include "Times.h"
 #include "CmdLine.h"
 #include "PlatformTime.h"
@@ -26,6 +27,11 @@ struct sCardPart {
     double      sum, longest;           // milliseconds
 };
 
+struct sMemoryPart {
+    const char        *name;
+    unsigned long long used, taken, mostUsed, mostTaken;        // bytes, the first two after the last picture
+};
+
 struct sLongPicture {
     unsigned int                    number;
     unsigned long long              time;
@@ -39,6 +45,7 @@ struct sTimedPhase {
     unsigned int            steps, pictures;
     std::vector<sLongPicture> longest;          // the longest first
     std::vector<sCardPart>  card;               // in the order they came
+    std::vector<sMemoryPart> memory;
 };
 
 struct sRunning {
@@ -54,7 +61,8 @@ static bool FindFileName()
 }
 
 struct cTimes {
-    sTimedPhase           phases[2] = { { "Start, menus and loading", {}, 0, 0, 0, {}, {} }, { "Races", {}, 0, 0, 0, {}, {} } };
+    sTimedPhase           phases[2] = { { "Start, menus and loading", {}, 0, 0, 0, {}, {}, {} }, { "Races", {}, 0, 0, 0, {}, {}, {} } };
+    std::vector<std::vector<unsigned long long>> races;     // what each part of the memory held at the end of each race
     int                   phase = 0;
     std::vector<sRunning> running;
     unsigned long long    phaseStart = PlatformTicks();
@@ -64,6 +72,7 @@ struct cTimes {
     void Write();
     void WritePart(FILE *file, const sTimedPhase &from, int parent, int depth) const;
     void EndPicture();
+    void EndRace();
     void WriteLongPart(FILE *file, const sTimedPhase &from, const sLongPicture &picture, int parent, int depth) const;
 };
 
@@ -154,6 +163,8 @@ void Times_Picture()
     times.EndPicture();
     const int phase = cRandomWrapper::GetRandomWrapper()->m_randomEnabled ? 1 : 0;      // on only while a track runs
     if (phase != times.phase) {
+        if (times.phase == 1)
+            times.EndRace();
         const unsigned long long now = PlatformTicks();
         times.phases[times.phase].time += now - times.phaseStart;
         times.phaseStart = now;
@@ -173,6 +184,39 @@ void Times_Step(unsigned int step)
         times.Write();
         _Exit(0);
     }
+}
+
+void Times_Memory(const char *name, unsigned long long used, unsigned long long taken)
+{
+    if (!gTimesActive)
+        return;
+    std::vector<sMemoryPart> &memory = Times().phases[Times().phase].memory;
+    size_t part = 0;
+    while (part < memory.size() && strcmp(memory[part].name, name) != 0)
+        part++;
+    if (part == memory.size())
+        memory.push_back({ name, 0, 0, 0, 0 });
+    memory[part].used = used;
+    memory[part].taken = taken;
+    if (used > memory[part].mostUsed)
+        memory[part].mostUsed = used;
+    if (taken > memory[part].mostTaken)
+        memory[part].mostTaken = taken;
+}
+
+void cTimes::EndRace()
+{
+    if (phases[1].memory.empty())
+        return;
+    std::vector<unsigned long long> used;
+    for (const sMemoryPart &part : phases[1].memory)
+        used.push_back(part.used);
+    races.push_back(used);
+}
+
+static double Megabytes(unsigned long long bytes)
+{
+    return (double)bytes / 1048576.0;
 }
 
 void Times_Write()
@@ -224,6 +268,21 @@ void cTimes::Write()
             fprintf(file, "On the graphics card:\n");
         for (const sCardPart &part : from.card)
             fprintf(file, "%10.1f %8u %10.3f %10.3f  %s\n", part.sum, part.count, part.sum / (double)part.count, part.longest, part.name);
+        if (!from.memory.empty())
+            fprintf(file, "Memory on the graphics card:\n%10s %10s %10s %10s  (megabytes)\n", "used", "most", "taken", "most");
+        for (const sMemoryPart &part : from.memory)
+            fprintf(file, "%10.1f %10.1f %10.1f %10.1f  %s\n", Megabytes(part.used), Megabytes(part.mostUsed), Megabytes(part.taken), Megabytes(part.mostTaken), part.name);
+        fprintf(file, "\n");
+    }
+    if (!races.empty()) {
+        fprintf(file, "Memory used at the end of each race (megabytes):");
+        for (const sMemoryPart &part : phases[1].memory)
+            fprintf(file, " %s%s", part.name, &part == &phases[1].memory.back() ? "\n" : ",");
+        for (const std::vector<unsigned long long> &race : races) {
+            for (const unsigned long long used : race)
+                fprintf(file, "%10.2f", Megabytes(used));
+            fprintf(file, "\n");
+        }
         fprintf(file, "\n");
     }
     for (const sLongPicture &picture : phases[1].longest) {

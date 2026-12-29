@@ -1,5 +1,6 @@
 // VulkanTextures.cpp -- all textures in one table (VulkanTextures.h). Port only.
 #include "VulkanTextures.h"
+#include "Times.h"
 
 cVulkanTextures::cVulkanTextures(cVulkanDevice &device, cVulkanSender &sender)
     : m_layout(VK_NULL_HANDLE), m_set(VK_NULL_HANDLE), m_device(device), m_sender(sender), m_memory(device, 32 << 20, 0), m_samplers(), m_pool(VK_NULL_HANDLE)
@@ -224,4 +225,9 @@ int cVulkanTextures::GetPlace(int number, int cube) const
             return texture.place;
     }
     return cube ? WHITE_CUBE : WHITE;
+}
+
+void cVulkanTextures::TellMemory() const
+{
+    Times_Memory("Textures", m_memory.GetUsed(), m_memory.GetTaken());
 }

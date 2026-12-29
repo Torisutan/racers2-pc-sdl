@@ -1603,3 +1603,9 @@ void cVulkanObjects::Draw(VkCommandBuffer commands, int width, int height, int o
         DrawStep(commands, step, width, height, ALL);
     }
 }
+
+void cVulkanObjects::TellMemory() const
+{
+    Times_Memory("Models", m_memory.GetUsed(), m_memory.GetTaken());
+    Times_Memory("Each picture", m_stream.GetTaken(), m_stream.GetTaken());
+}
