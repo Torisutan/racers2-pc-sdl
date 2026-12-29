@@ -13,6 +13,8 @@ layout(location = 1) out vec3 gloss;            // or, where each pixel gets its
 layout(location = 2) out vec2 place;
 layout(location = 3) out vec3 secondPlace;
 layout(location = 4) flat out uint number;     // of the object
+layout(location = 8) flat out uint material;
+layout(location = 9) flat out uint isLit;
 layout(location = 5) out vec3 facing;
 layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
@@ -37,6 +39,8 @@ void main()
     vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(points.all[first + object.colour]).bgra;
     place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(points.all[first + object.place], points.all[first + object.place + 1]));
     number = gl_InstanceIndex;
+    material = object.material;
+    isLit = object.numLights < 0 ? 0 : 1;
 
 #if TERRAIN
     weights = colour.bgra;
@@ -70,7 +74,7 @@ void main()
             return;
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
-        const vec3 light = GetLight(object, surface, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0, false).light;
+        const vec3 light = GetLight(object.firstLight, object.numLights, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false).light;
 #if TERRAIN
         shade.rgb = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);      // may be brighter than white, the weights come after it
 #else

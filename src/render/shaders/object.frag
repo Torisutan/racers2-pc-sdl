@@ -16,6 +16,8 @@ layout(location = 1) in vec3 gloss;
 layout(location = 2) in vec2 place;
 layout(location = 3) in vec3 secondPlace;
 layout(location = 4) flat in uint number;
+layout(location = 8) flat in uint material;
+layout(location = 9) flat in uint isLit;
 layout(location = 5) in vec3 facing;
 layout(location = 6) in vec3 seen;
 #if TERRAIN
@@ -23,6 +25,9 @@ layout(location = 7) in vec4 weights;
 #endif
 layout(location = 0) out vec4 colour;
 #include "light.glsl"
+// Never a copy of all of it: a small graphics chip really reads everything then, for each pixel.
+#define surface Materials(materials).all[material]
+#define object Objects(objects).all[number]
 
 // Edges and small bricks would glitter from picture to picture if their shine stayed narrow.
 float GetUnevenness()
@@ -34,7 +39,6 @@ float GetUnevenness()
 #if TERRAIN
 void main()
 {
-    sMaterial surface = Materials(materials).all[Objects(objects).all[number].material];
     vec2 right = dFdx(place), down = dFdy(place);
     vec3 plain = vec3(0.0), all = vec3(0.0);
     for (uint i = 0; i < surface.numLayers; i++) {
@@ -50,8 +54,6 @@ vec3 FromVertex(vec3 seen) { return onScreen ? seen : ToLinear(seen); }
 
 void main()
 {
-    const sObject object = Objects(objects).all[number];
-    sMaterial surface = Materials(materials).all[object.material];
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
     vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place);
@@ -64,12 +66,12 @@ void main()
     plain.rgb = FromTexture(plain.rgb);
     around.rgb = FromTexture(around.rgb);
     vec3 shine = vec3(0.0);
-    if (!onScreen && object.numLights >= 0) {
+    if (!onScreen && isLit != 0) {
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
         light = vec4(gloss, clamp(own.a, 0.0, 1.0));
         if (shines) {
-            const sLit lit = GetLight(object, surface, gloss, own.rgb, facing, seen,
-                                      Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness, true);
+            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, facing, seen,
+                                      Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
             light.rgb = clamp(mix(lit.light, lit.around, surface.metal), 0.0, 1.0);
