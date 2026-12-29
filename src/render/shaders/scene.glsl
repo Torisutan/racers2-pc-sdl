@@ -11,6 +11,9 @@ struct sCamera {
     uint   shadowMap;           // in the table of textures
     float  lamp;                // cone.w of the light whose shadows it knows, 0 = none
     uint   lampTile;
+    vec3   sky[4];              // see sSkyLight
+    vec3   horizon;             // the colour of the haze
+    float  haze;                // how thick, 0 = there is none
 };
 struct sObject {
     mat4x3 world;
@@ -31,6 +34,8 @@ struct sMaterial {
     uint   picture, pictureSampler, second, secondSampler;      // in the table of textures
     uint   darkens;             // how what is behind it gets darker: 0 as linear light does, 1 the more like the original the darker its own
                                 // colour is, 2 just like the original
+    uint   haze;                // what is far away: 0 stays as it is, like the sky, 1 takes the colour of the haze, 2 gets black, as it is only added,
+                                // 3 only gets more transparent, 4 gets white, as what is behind it is multiplied by it
     uint   numLayers;           // only for the terrain
     uint   layers[4];           // their textures. All of them repeat
     float  roughness, metal;    // as in sSurface, MaterialRules.h

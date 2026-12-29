@@ -35,13 +35,12 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **C. Light and material**
-- [ ] C5 Sky as light: the level's own sky filtered into probes, plus haze by distance and height in the sky's colour
 - [ ] C6 Occlusion and near bounced light on the screen with visibility bitmasks. Also the short rays on the screen for contact that C3 left out: they need the depth of the whole picture first, as this does
 - [ ] C7 Movement, then antialiasing over time; judged on brick edges, fences and particles while driving
 
 **D. Bells and whistles**
 - [ ] D1 FSR 3.1 as upscaler, with "native", "quality", "balanced", "performance"; own TAA stays for comparison
-- [ ] D2 Reflections: on the screen, then rays, then probes
+- [ ] D2 Reflections: on the screen, then rays, then probes. Metal mirrors only an even light until then
 - [ ] D3 Water and ice: waves, depth, foam at the shore; lava and energy that light their surroundings (as lamps in `cScene::m_allLights`, then they reach everything and throw shadows by themselves)
 - [ ] D4 Haze lit by sun and lights (froxels); sun rays through it
 - [ ] D5 Bloom, lens flares of the game kept, motion blur and depth of field as options that start off
@@ -69,6 +68,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 | Sandy Bay, materials (C1) | not measured, the card is away | 12.0 (World 10.7; Arctic 6.1, Mars 7.2) | |
 | Sandy Bay, sun shadows (C3), another program was busy on the card | not measured, the card is away | 15.1 (Shadows 1.5, World 12.6, Finish 0.8; Mars 8.0 for the first two) | |
 | Lamps (C4), old and new in turn, only the pass World | not measured, the card is away | no lamp near: Arctic 6.8, before 6.9. A lamp with shadows would add 3 to 4, so small chips have none | |
+| Sky and haze (C5), old and new in turn, only the pass World | not measured, the card is away | Sandy Bay 14.5, before 13.9; Arctic 9.5, before 9.2. GeForce MX130, 1920 x 1080: 11.0, before 10.5 | |
 
 ## Known
 
@@ -111,3 +111,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - C2 Painted light: `sCardMaterial::sun` says how much of the light from directions counts. Painted models (`/scene FILE` lists them) get it as far as the paint is bright (`GetOpen` in `light.glsl`), never less than `BOUNCED`, else one drives in the dark; the paint itself is light from everywhere. Where the paint is all the light (tunnel of Sandy Bay, diffuse 0) the sun is in it and only lamps come on top. For C3: caves have a ceiling, so real shadows may take the place of `GetOpen`, not come on top of it; for C5: the paint also says how much sky gets there
 - C3 Sun: `cSunShadows` (`include/SunShadows.h`, tested in gametest) puts 4 tiles for each camera into one image (4096 pixels, 2048 on a chip in the processor); radii 9, 28, 90, 300. `cVulkanObjects::AddCaster` takes what reaches a tile, seen or not, and the whole terrain in parts of 600 indices. `shadow.glsl`: five looks for what stands in the way, then nine for an edge that widens with the distance; small chips four at a fixed width (`soft`). `GetLight` keeps the sun apart (`sLit::sun`). `SKY`: half of the light from everywhere of 2001 belongs to the sun as well, `DARKEST`: a shadow is at least that much darker, as Dino Island has two suns brighter than white each. The shadows of the game (layer `SCENE_SHADOWS`, pictures in a folder SHADOW) are left out then. Solid things that follow each other are drawn as depth first: 3 to 4 ms less on the Intel chip. `/nosunshadows` and `/nodepthfirst` for comparisons. Known: glass throws no shadow; what fades out far away still does; a car deep in a cave gets its shade only from the walls
 - C4 Lamps: counted on every track (`/scene FILE`): at most five, and races only meet the green light at the start, the rest hang in caves and beside the track. The original gives a thing at most four lights, suns among them, and the ground the nearest to the camera, so lamps went on and off there. Now `cVulkanObjects::FindLights` gives each thing all lamps that reach it. The strongest where the camera looks (`cSunShadows::AddLamp`, tested in gametest) throws shadows, one for each camera, in a row below the tiles of the sun. The shadow of the sun does not darken the light of a lamp. Tests: `/testlamp`, `/nolampshadows`. Known: code in a shader that never runs still cost the Intel chip 7 ms, so what is rare gets its own variant (`sLook::byLamp`); `sColour` starts with random numbers, also after `= {}`
+- C5 Sky: `cSkyLight` (`include/SkyLight.h`, tested in gametest) looks at the pictures of the level's own sky in 8 x 8 and works out how much light comes from which side (four numbers for each colour, on average as bright as before, so a world keeps its look), and the colour at the horizon, which the haze takes. Only when the sky changes, and only for the textures of a sky box: Xalax and Mars have large moving things in the layer of the sky, which cost 0.3 s for each picture. No probes: one sky is the same everywhere, near bounced light is C6 and E1. `GetSky` in `light.glsl`, not under a roof (`GetOpen`). Haze is worked out for each vertex (`GetHaze` in `object.vert`): for each pixel it cost Intel 2 to 3 ms. `/noskylight` (also without haze), `/nohaze`

@@ -22,6 +22,7 @@ layout(location = 10) out float open;           // see GetOpen
 layout(location = 11) out vec3 sun;             // what comes on top of `gloss` where no shadow falls. For the ground it is all in `shade`
 layout(location = 12) out vec4 lamp;            // What the lamp adds whose shadows are known: to the light of the ground, else to `gloss`. a: so much of
                                                 // that the sun would add without it, as together they are not brighter than white
+layout(location = 13) out vec4 haze;            // what it adds to the colour, a: what is left of that
 layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
 layout(location = 7) out vec4 weights;
@@ -33,6 +34,19 @@ vec3 ReadVector(Points points, uint at)
 {
     return uintBitsToFloat(uvec3(points.all[at], points.all[at + 1], points.all[at + 2]));
 }
+
+#if !ONLY_DEPTH
+// Half of what is seen is haze at a distance of 1 / camera.haze. It grows with the square of the distance, so that the cars close by stay clear, and
+// needs neither a root nor exp.
+const float HIGH = 500.0;       // so much above the camera it is half as thick
+vec4 GetHaze(uint kind, vec3 way, float thick, vec3 horizon, float open)
+{
+    if (kind == 0)
+        return vec4(0.0, 0.0, 0.0, 1.0);
+    const float left = 1.0 / (1.0 + dot(way, way) * thick * thick * open / (1.0 + max(way.y, 0.0) / HIGH));
+    return vec4((kind == 1 ? horizon : vec3(kind == 4 ? 1.0 : 0.0)) * (1.0 - left), left);
+}
+#endif
 
 #if ONLY_DEPTH
 void main()
@@ -85,6 +99,7 @@ void main()
     sun = vec3(0.0);
     lamp = vec4(0.0);
     shade = colour;
+    haze = onScreen ? vec4(0.0, 0.0, 0.0, 1.0) : GetHaze(surface.haze, seen - camera.eye, camera.haze, camera.horizon, GetOpen(surface.sun == 2 ? 1 : surface.sun, colour.rgb));
     if (object.numLights < 0)
         return;
     if (!onScreen) {
@@ -94,7 +109,7 @@ void main()
             return;
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
-        const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own, open, camera.numTiles != 0 && surface.sun < 2, surface.sun == 1, 1.0,
+        const sLit lit = GetLight(object.firstLight, object.numLights, gloss, surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open), own, open, camera.numTiles != 0 && surface.sun < 2, surface.sun == 1, 1.0,
                                   byLamp ? camera.lamp : 0.0, 1.0, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
 #if TERRAIN
         lamp.rgb = lit.lamp;

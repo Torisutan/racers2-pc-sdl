@@ -9,6 +9,7 @@
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "ShaderRenderer.h"
+#include "SkyLight.h"
 #include "StateHash.h"
 #include "Times.h"
 #include "VulkanComputePass.h"
@@ -29,7 +30,7 @@ struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
         : m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device),
-          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_shadowSize(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -86,6 +87,7 @@ private:
     int  GetLamp() const;               // one that throws shadows in this picture, in cScene::m_allLights. -1 = none
     void PlaceLampShadows(const cScene &scene, const sSceneCamera &camera, sCameraShadows &shadows);
     void FindViews(const cScene &scene);
+    sSkyLight FindSky(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
     void FinishLight(VkCommandBuffer commands);
@@ -116,8 +118,22 @@ private:
     int            m_shown;             // the finished picture
     int            m_shadowMap;         // what the sun sees
     int            m_lightPlace, m_shadowPlace;         // of the light and of m_shadowMap in the table of textures
+    sSkyLight      m_skyLight;          // the last one, for "/checkvulkan"
     int            m_shadowSize;        // pixels of m_shadowMap each way
     cSunShadows    m_sun;               // of this picture
+    struct sSmall { unsigned version; unsigned char pixels[cSkyLight::SMALL * cSkyLight::SMALL * 4]; };
+    cSystemVector<sSmall> m_small;      // each texture in this size. version: 0 = not known, else another number each time
+    unsigned       m_smallVersion;
+    // What the light of the sky depends on. It is only worked out again if any of it is different.
+    struct sSkyPart {
+        cMemoryVertexBuffer    *points;
+        cMemoryPrimitiveBuffer *order;
+        unsigned pointsRevision, orderRevision, pictureVersion;
+        int      texture, count, coordinates;
+        float    world[3][3];
+    };
+    static bool IsSamePart(const sSkyPart &a, const sSkyPart &b);
+    cSystemVector<sSkyPart> m_skyParts, m_skyKnown;
     cSystemVector<sCameraShadows> m_cameraShadows;     // for each camera of the scene
     unsigned       m_sentTerrain;       // m_wholeRevision that the graphics card has
     const cCamera *m_worldCamera;       // that last showed ground. Only to compare it
@@ -289,8 +305,20 @@ void cModernRenderer::MakeTexture(cCardTexture &texture)
 void cModernRenderer::SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels)
 {
     const VkImage image = m_textureTable.GetImage(texture.m_number);
+    const int width = texture.m_width >> level, height = texture.m_height >> level;
+    if (side == 0 && texture.m_number >= 0 && texture.m_number < MAX_TEXTURES) {
+        if (m_small.empty())
+            m_small.resize(MAX_TEXTURES);
+        sSmall &small = m_small[(size_t)texture.m_number];
+        if (level == 0)
+            small.version = 0;
+        if (width == cSkyLight::SMALL && height == cSkyLight::SMALL) {
+            memcpy(small.pixels, pixels, sizeof(small.pixels));
+            small.version = ++m_smallVersion;
+        }
+    }
     if (image != VK_NULL_HANDLE)
-        m_sender.SendImage(image, side, level, texture.m_width >> level, texture.m_height >> level, pixels);
+        m_sender.SendImage(image, side, level, width, height, pixels);
 }
 
 void cModernRenderer::CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level)
@@ -467,8 +495,82 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     FindSurfaces(scene);
     FindViews(scene);
     PlaceSunShadows(scene);
-    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace);
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene));
     return 1;
+}
+
+// The rule of cSkyBox::InitialiseObject. More counts as sky for the game, also large things that move.
+static bool IsSkySide(const char *name)
+{
+    static const char *const sides[6] = { "_RT.TGA", "_LF.TGA", "_DN.TGA", "_UP.TGA", "_BK.TGA", "_FR.TGA" };
+    const size_t length = strlen(name);
+    return length > 7 && std::any_of(sides, sides + 6, [name, length](const char *side) { return strcmp(name + length - 7, side) == 0; });
+}
+
+bool cModernRenderer::IsSamePart(const sSkyPart &a, const sSkyPart &b)
+{
+    return a.points == b.points && a.order == b.order && a.pointsRevision == b.pointsRevision && a.orderRevision == b.orderRevision &&
+           a.pictureVersion == b.pictureVersion && a.texture == b.texture && a.count == b.count && a.coordinates == b.coordinates &&
+           memcmp(a.world, b.world, sizeof(a.world)) == 0;
+}
+
+sSkyLight cModernRenderer::FindSky(const cScene &scene)
+{
+    m_skyParts.clear();
+    int camera = -1;
+    for (const sSceneItem &item : scene.m_items) {
+        const int texture = item.textures[0].number;
+        if (item.layer != SCENE_SKY || item.kind != SCENE_MODEL || texture < 0 || m_small.empty() || !m_small[(size_t)texture].version || !IsSkySide(m_textures[texture].m_name) || (camera >= 0 && item.camera != camera))
+            continue;
+        camera = item.camera;
+        const sSceneModel &model = scene.m_models[(size_t)item.number];
+        const sSceneVertices &vertices = scene.m_vertices[model.points];
+        const sSceneIndices &indices = scene.m_indices[model.order];
+        const ePrimitiveType type = indices.buffer->GetType();
+        if (vertices.isCopy || indices.isCopy || model.lines >= 0 || type == PRIMITIVE_TYPE_3 || type == PRIMITIVE_TYPE_4 || type == PRIMITIVE_TYPE_5 ||
+            model.draw.coordinates >= vertices.buffer->GetNumTextureCoords())
+            continue;
+        sSkyPart part = { vertices.buffer, indices.buffer, vertices.buffer->m_revision, indices.buffer->m_revision, m_small[(size_t)texture].version,
+                          texture, model.count, model.draw.coordinates, {} };
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 3; j++)
+                part.world[i][j] = scene.m_worlds[(size_t)item.world].m[i][j];
+        m_skyParts.push_back(part);
+    }
+    if (m_skyParts.size() == m_skyKnown.size() && std::equal(m_skyParts.begin(), m_skyParts.end(), m_skyKnown.begin(), IsSamePart))
+        return m_skyLight;
+    cTimed timed("Light of the sky");
+    m_skyKnown = m_skyParts;
+    cSkyLight sky;
+    for (const sSkyPart &part : m_skyParts) {
+        const float (&world)[3][3] = part.world;
+        cMemoryVertexBuffer &points = *part.points;
+        const ePrimitiveType type = part.order->GetType();
+        const unsigned short *const order = part.order->GetIndices();
+        const int numPoints = points.GetNumVertices(), step = type == PRIMITIVE_TYPE_1 || type == PRIMITIVE_TYPE_2 ? 1 : 3;
+        for (int i = 0; i + 2 < part.count; i += step) {
+            const int corners[3] = { order[type == PRIMITIVE_TYPE_2 ? 0 : i], order[i + 1], order[i + 2] };
+            float places[3][3], uv[3][2];
+            bool good = true;
+            for (int j = 0; j < 3 && good; j++) {
+                good = corners[j] < numPoints;
+                if (!good)
+                    break;
+                const char *const point = points.GetVertexOffset(corners[j]);
+                float own[3];
+                memcpy(own, point + points.GetVectorOffset(), sizeof(own));
+                memcpy(uv[j], point + points.GetTextureCoordsOffset() + 8 * part.coordinates, sizeof(uv[j]));
+                for (int k = 0; k < 3; k++)         // only turned: the camera is always in the middle
+                    places[j][k] = own[0] * world[0][k] + own[1] * world[1][k] + own[2] * world[2][k];
+            }
+            if (good)
+                sky.AddTriangle(places, uv, m_small[(size_t)part.texture].pixels);
+        }
+    }
+    m_skyLight = CmdLine_HasArg("/noskylight") ? cSkyLight::Nothing() : sky.Finish();
+    if (CmdLine_HasArg("/nohaze"))
+        m_skyLight.haze = 0.0f;
+    return m_skyLight;
 }
 
 // The name of a texture is only certain once it is drawn.
@@ -775,6 +877,10 @@ int cModernRenderer::DisplayBackSurface()
                 memcpy(exposures, m_exposures.data, sizeof(exposures));
             fprintf(stderr, "Vulkan objects: %d drawn with %d commands, %d into the sun's shadows, lamp %d, exposure %.2f %.2f\n", m_objects.m_numDrawn, m_objects.m_numCommands, m_objects.m_numShadows, GetLamp(), (double)exposures[0],
                     (double)exposures[1]);
+            fprintf(stderr, "Light of the sky:");
+            for (const float (&way)[3] : m_skyLight.way)
+                fprintf(stderr, " %.2f %.2f %.2f,", (double)way[0], (double)way[1], (double)way[2]);
+            fprintf(stderr, " horizon %.2f %.2f %.2f\n", (double)m_skyLight.horizon[0], (double)m_skyLight.horizon[1], (double)m_skyLight.horizon[2]);
         }
     }
     const VkCommandBuffer commands = Commands();

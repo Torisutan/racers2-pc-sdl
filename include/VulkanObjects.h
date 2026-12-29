@@ -9,6 +9,7 @@
 #include "Camera.h"
 #include "MaterialRules.h"
 #include "Scene.h"
+#include "SkyLight.h"
 #include "SunShadows.h"
 #include "SystemVector.h"
 #include "VulkanTextures.h"
@@ -38,7 +39,7 @@ struct cVulkanObjects {
     // `shadows`: for each camera its tiles in `sun`.
     // `shadowMap`: the place of the image with the tiles in the table of textures.
     void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap);
+             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky);
     int  IsEmpty() const { return m_steps.empty(); }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
@@ -166,7 +167,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;
@@ -175,7 +176,7 @@ private:
     struct sCardMaterial {
         sModelMaterial material;
         float          secondTransform[4][3], alpha, leastAlpha;
-        uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, numLayers, layers[4];
+        uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, haze, numLayers, layers[4];
         float          roughness, metal, shines;
         uint32_t       isClear, sun;
     };

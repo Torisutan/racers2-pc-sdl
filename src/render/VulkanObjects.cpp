@@ -18,7 +18,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
       m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0)
 {
-    static_assert(sizeof(sCardCamera) == 144 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 192 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 208 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 196 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -498,6 +498,21 @@ static uint32_t Darkens(const sDrawState &state)
     return !state.blend || state.blendThere != BLEND_NOT_SOURCE_ALPHA ? 0u : state.blendSource == BLEND_ZERO ? 2u : state.blendSource == BLEND_SOURCE_ALPHA ? 1u : 0u;
 }
 
+// See sMaterial::haze in scene.glsl.
+static uint32_t GetHaze(const sSceneItem &item)
+{
+    const sDrawState &state = item.state;
+    if (item.layer == SCENE_SKY)
+        return 0;
+    if (!state.blend)
+        return 1;
+    if (state.blendSource == BLEND_ZERO && state.blendThere == BLEND_NOT_SOURCE_ALPHA)
+        return 3;
+    if (state.blendSource == BLEND_ZERO && state.blendThere == BLEND_SOURCE_COLOUR)
+        return 4;
+    return state.blendThere == BLEND_ONE || state.blendThere == BLEND_NOT_SOURCE_COLOUR ? 2 : 1;
+}
+
 // What is added to the picture is light, like a flame, and has no surface.
 static bool Adds(const sDrawState &state) { return state.blend && state.blendThere == BLEND_ONE; }
 
@@ -528,6 +543,7 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
         material.secondSampler = GetSampler(second);
     }
     material.darkens = Darkens(item.state);
+    material.haze = GetHaze(item);
     const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f, false };
     sVector4 &diffuse = material.material.diffuse;
     if (model.material.glow.w != 0.0f && model.lights >= 0) {       // somebody painted light into the vertices
@@ -842,6 +858,7 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
     sCardMaterial material = {};
     material.material = terrain.material;
     material.roughness = 1.0f;
+    material.haze = GetHaze(item);
     sLook look = {};
     look.ground = 1;
     look.shape = STRIP;
@@ -869,6 +886,7 @@ void cVulkanObjects::AddFlat(const cScene &scene, const sSceneItem &item, int ov
     material.picture = (uint32_t)m_textures.GetPlace(item.textures[0].number, 0);
     material.pictureSampler = GetSampler(item.textures[0]);
     material.darkens = Darkens(item.state);
+    material.haze = GetHaze(item);
     sCardObject object = {};
     CopyRows(object.world, item.world < 0 ? s_same : scene.m_worlds[(size_t)item.world]);
     PutAddress(object.points, vertices + flat.first * sizeof(sFlatVertex));
@@ -1035,7 +1053,7 @@ static bool IsOldShadow(const cScene &scene, const sSceneItem &item, const cSyst
 }
 
 void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-                         const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap)
+                         const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky)
 {
     cTimed timed("Tables for the graphics card");
     m_cameras.clear();
@@ -1062,6 +1080,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         memcpy(camera.toPicture, toPicture[i].m, sizeof(camera.toPicture));
         CopyRows(camera.view, view);
         FindEye(view, camera.eye);
+        camera.sky = sky;
         if (i < numCameras && shadows[i].first >= 0) {
             camera.firstTile = (uint32_t)shadows[i].first;
             camera.numTiles = cSunShadows::TILES;
