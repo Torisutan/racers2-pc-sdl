@@ -53,6 +53,8 @@ struct sMaterial {
     uint   blend;               // for rays: 0 = it hides what is behind it, else 64 + what its colour is multiplied by + 8 * what the light from behind is
                                 // multiplied by, as in eBlendFactor
     float  bias;                // it is so much nearer, in depth: something flat that lies on something else
+    float  polish, straight;    // for paths of light: under a clear layer, or metal, that mirrors: 1 - its roughness, 0 = there is none, and how much
+                                // of the light from straight ahead it mirrors
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more

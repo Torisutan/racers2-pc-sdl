@@ -25,7 +25,6 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 **A. Rays**
 
 **B. The reference**
-- [ ] B2 Materials (what mirrors its surroundings in 2001 is a second, added layer with a cube, `IsCoat`: rays leave it out, but it says that the thing is shiny): diffuse and GGX with energy conserved between bounces, clear plastic, metal, glass, water. Test: a white object in white light disappears
 - [ ] B3 Lights (B1 has only the sun, as a point far away, with `ToLight` of its colour; bright white dots in Xalax come from small glowing things found by chance): sun with a size, sky by importance, all lamps with range as small spheres, glowing triangles. Sampled directly and by chance, weighted together (MIS)
 - [ ] B4 Tests with known answers: a sphere under one light, an empty box, one sampler against another; the average must agree within its error
 - [ ] B5 Photo mode: adding samples while the game is paused works since B1; still missing: a way to it without `/reference`, and without the menu over it. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
@@ -99,3 +98,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   by chance, the sky for what leaves the world, an end by lot after 3 bounces. Light that was painted into vertices is left out, as light is found here. The sums stay as long as `cScene::GetSum` is the same.
   Sent in parts of about 0.1 s, with commands of its own, as a driver gives up after some seconds. With `/pictures` only the pictures to be saved get all N. Same picture bit for bit each time; four times
   the paths halve the error in Sandy Bay (8.3, 4.2, 2.1, 1.05 of 255 with 4 to 256), in Xalax 1.8 times less. 480 x 270 with 4096 paths: 4 s, Xalax 18 s
+- B2 Materials (`mirror.glsl`, `cVulkanObjects::FindPolish`): a matt thing under a clear layer of GGX, metal without the matt part, glass and water that let the rest through. What bounces in the layer more than
+  once is given back with a table (`tools/energy.py`), what lies under it gets exactly the rest. What had its surroundings painted on it in 2001 (`IsCoat`), and water, are smooth (0.1). Not there: light does not
+  bend in glass and water. Test: `/furnace` makes all white in even light, and the world disappears: 187.4 of 187 on average in the worlds without glare, less than 0.1 % of the pixels clearly darker, in narrow
+  gaps where a path ends after 64 bounces. 10 % slower than B1; error with 256 paths 1.2 in Sandy Bay, 2.5 in Xalax
