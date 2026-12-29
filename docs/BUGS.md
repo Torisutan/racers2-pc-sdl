@@ -148,6 +148,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 
 - **A player's name that is too long is written past its end.** `sPlayerName` (0x0040af10, 0x0040af30) has room for 9 letters and copies up to the end of the text, whatever its
   length. The names of the retail files are short enough; with a changed or missing text file memory was overwritten. Longer names are cut now.
+- **The car builder may crash when it opens**: the constructor of `cScrollingMenu` (0x004609e0) leaves the row, the move under way and the waiting move as the memory was. The car builder
+  first shows this menu without the camera for its bricks. If the memory says that a move upwards waits, the menu starts it and uses that camera, which is not there. They have
+  their values from the start now.
 
 ## Open
 
