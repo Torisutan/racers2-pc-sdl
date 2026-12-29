@@ -379,6 +379,14 @@ void cScene::WriteSummary(FILE *file) const
     fprintf(file, "  %u cameras, %u lights", (unsigned)m_cameras.size(), (unsigned)m_allLights.size());
     WriteColour(file, "ambient", m_ambient);
     fprintf(file, "\n");
+    for (size_t i = 0; i < m_cameras.size(); i++) {
+        const float (&view)[4][4] = m_cameras[i].view.m;
+        float eye[3];
+        for (int k = 0; k < 3; k++)
+            eye[k] = -(view[3][0] * view[k][0] + view[3][1] * view[k][1] + view[3][2] * view[k][2]);
+        fprintf(file, "  camera %u: at %.2f %.2f %.2f, looks to %.3f %.3f %.3f\n", (unsigned)i, (double)eye[0], (double)eye[1], (double)eye[2],
+                (double)view[0][2], (double)view[1][2], (double)view[2][2]);
+    }
     for (size_t i = 0; i < m_allLights.size(); i++) {
         const sLightSettings &light = m_allLights[i].settings;
         fprintf(file, "  light %d: %s", m_allLights[i].number, (int)i == m_sun ? "sun" : lights[light.type]);

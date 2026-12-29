@@ -25,12 +25,12 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 **A. Rays**
 
 **B. The reference**
-- [ ] B3 Lights (B1 has only the sun, as a point far away, with `ToLight` of its colour; bright white dots in Xalax come from small glowing things found by chance): sun with a size, sky by importance, all lamps with range as small spheres, glowing triangles. Sampled directly and by chance, weighted together (MIS)
 - [ ] B4 Tests with known answers: a sphere under one light, an empty box, one sampler against another; the average must agree within its error
 - [ ] B5 Photo mode: adding samples while the game is paused works since B1; still missing: a way to it without `/reference`, and without the menu over it. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
 - [ ] B6 Reference pictures of twenty places, made on demand, not stored in the repository; error measure in `tools/picturediff`
 
 **C. Real time: samples**
+- [ ] C0 Caves: light that somebody painted into vertices is left out, so a cave without a lamp (Mars, track 1) is as good as black, and an ice cave only blue from its lamp. One has to see where one drives: decide how much of the paint counts as light of its own, or give such caves lamps
 - [ ] C1 One path for each pixel, blue noise over space and time
 - [ ] C2 ReSTIR DI for all lights
 - [ ] C3 ReSTIR GI, then ReSTIR PT with the "enhanced" changes: pairs of neighbours, footprint for reconnecting, duplication maps, direct and bounced light in one reservoir
@@ -102,3 +102,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   once is given back with a table (`tools/energy.py`), what lies under it gets exactly the rest. What had its surroundings painted on it in 2001 (`IsCoat`), and water, are smooth (0.1). Not there: light does not
   bend in glass and water. Test: `/furnace` makes all white in even light, and the world disappears: 187.4 of 187 on average in the worlds without glare, less than 0.1 % of the pixels clearly darker, in narrow
   gaps where a path ends after 64 bounces. 10 % slower than B1; error with 256 paths 1.2 in Sandy Bay, 2.5 in Xalax
+- B3 Lights (`GetDirect` in `paths.comp`, `cModernRenderer::FindLamps`): at each hit one light by chance, the brighter it is there the more often, and a place on it by chance. The sun is as wide as in
+  `shadow.glsl`; lamps are balls of radius 1 that fade with the square of the distance, as bright as in 2001 at half their range, and end at it. Lights that take light away are left out, and so are all from far away but
+  the brightest: they stood for the sky. What is only added to the picture (glare, beams) is light and mirrors none. Not needed: aiming at glowing triangles and the sky, neither is brighter than white. With 1024
+  paths no pixel in Xalax or the Arctic is brighter by 60 of 255 than with 8192 (before: white dots). Error with 256 paths 1.3 and 2.1; 14 % slower than B2

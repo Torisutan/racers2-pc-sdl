@@ -15,11 +15,12 @@ bool IsThere(uint number, uint triangleNumber, vec2 at, vec3 from, vec3 wayRight
     return GetAlpha(surface, object.numLights, picture, colour) >= surface.leastAlpha;
 }
 
-// The first solid thing on the way. `flags`: gl_RayFlagsCullBackFacingTrianglesEXT for the camera's rays, others meet both sides
-sHit FindSolid(uint flags, vec3 from, float least, vec3 way, vec3 wayRight, vec3 wayDown, out float distance)
+// The first solid thing on the way. `flags`: gl_RayFlagsCullBackFacingTrianglesEXT for the camera's rays, others meet both sides. `most`: no further than that. Without one
+// `distance` is 1e9
+sHit FindSolid(uint flags, vec3 from, float least, vec3 way, vec3 wayRight, vec3 wayDown, float most, out float distance)
 {
     rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), flags, 1 | 2, from, least, way, 1.0e9);
+    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), flags, 1 | 2, from, least, way, most);
     while (rayQueryProceedEXT(ray))
         if (IsThere(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false), rayQueryGetIntersectionPrimitiveIndexEXT(ray, false),
                     rayQueryGetIntersectionBarycentricsEXT(ray, false), from, wayRight, wayDown))
