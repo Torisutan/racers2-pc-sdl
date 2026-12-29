@@ -170,6 +170,8 @@ private:
     struct sCardObject;
     struct sCardMaterial;
     void  FindOver(const cScene &scene);
+    void  FindCoats(const cScene &scene);
+    void  FindPolish(const sSceneItem &item, const sSceneModel &model, sCardMaterial &material) const;
     uint32_t AddMaterial(const sCardMaterial &material);
     uint32_t AddModelMaterial(const sSceneItem &item, const sSceneModel &model);
     uint32_t AddMove(const cScene &scene, const sSceneItem &item, const sSceneModel &model);        // NOTHING = it stands still
@@ -242,9 +244,11 @@ private:
         uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, haze, numLayers, layers[4];
         float          roughness, metal, shines;
         uint32_t       isClear, sun, blend;
-        float          bias;
+        float          bias, polish, straight;
     };
     cSystemVector<char>            m_rayCameras;        // for each: GetRayCamera
+    struct sCoat { size_t points, order; int count; };
+    cSystemVector<sCoat>           m_coats;             // what is drawn a second time with its surroundings on it
     int                            m_skyCamera;         // whose sky the rays get, -1 = none yet
     struct sRayFlat { int camera, world; uint32_t object; size_t first; int count; };
     cSystemVector<sRayFlat>        m_rayFlats;

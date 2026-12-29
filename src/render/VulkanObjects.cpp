@@ -20,7 +20,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
       m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
-    static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 204 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 212 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -579,17 +579,20 @@ static uint32_t GetHaze(const sSceneItem &item)
 // What is added to the picture is light, like a flame, and has no surface.
 static bool Adds(const sDrawState &state) { return state.blend && state.blendThere == BLEND_ONE; }
 
-// Matt things have a shorter shader. The sky has no surface either.
-static bool Shines(const sSceneItem &item, const sSceneModel &model)
-{
-    const sVector4 &shine = model.material.specular;
-    return shine.w > 0.0f && shine.x + shine.y + shine.z > 0.1f && !Adds(item.state) && item.layer != SCENE_SKY;
-}
-
 // Something shiny is drawn a second time, with its surroundings on it, and that is added. Rays find the surroundings themselves.
 static bool IsCoat(const sSceneItem &item, const sSceneModel &model)
 {
     return Adds(item.state) && item.layer != SCENE_SKY && (model.draw.shader & MODEL_SECOND) && model.draw.secondIsCube && model.draw.combine == 3;
+}
+
+void cVulkanObjects::FindCoats(const cScene &scene)
+{
+    for (const sSceneItem &item : scene.m_items)
+        if (item.kind == SCENE_MODEL) {
+            const sSceneModel &model = scene.m_models[(size_t)item.number];
+            if (IsCoat(item, model))
+                m_coats.push_back({ model.points, model.order, model.count });
+        }
 }
 
 // See sMaterial::blend in scene.glsl.
@@ -602,6 +605,31 @@ int cVulkanObjects::GetRayCamera(int camera) const { return camera < 0 || (size_
 
 // A sign for the player, like the arrow that shows the way: nothing in the world hides it, not even a hill.
 static bool IsSign(const sSceneItem &item) { return item.kind == SCENE_MODEL && item.layer != SCENE_SKY && item.state.depthTest && item.state.depthAlways && !item.state.depthWrite; }
+
+// Matt things have a shorter shader. The sky has no surface either.
+static bool Shines(const sSceneItem &item, const sSceneModel &model)
+{
+    const sVector4 &shine = model.material.specular;
+    return shine.w > 0.0f && shine.x + shine.y + shine.z > 0.1f && !Adds(item.state) && item.layer != SCENE_SKY;
+}
+
+// What mirrors, as paths of light see it: all that shone in 2001, and smoother what had its surroundings painted on it.
+void cVulkanObjects::FindPolish(const sSceneItem &item, const sSceneModel &model, sCardMaterial &material) const
+{
+    const float SMOOTH = 0.1f, PLASTIC = 0.045f, WATER = 0.02f;
+    if (model.lights < 0 || item.layer == SCENE_SKY || Adds(item.state))
+        return;
+    if (model.draw.combine == 5) {              // only water is mixed with a picture of the sky
+        material.polish = 1.0f - SMOOTH;
+        material.straight = WATER;
+        return;
+    }
+    const bool hasCoat = std::any_of(m_coats.begin(), m_coats.end(), [&model](const sCoat &coat) { return coat.points == model.points && coat.order == model.order && coat.count == model.count; });
+    if (!hasCoat && !Shines(item, model))
+        return;
+    material.polish = 1.0f - (hasCoat ? std::min(material.roughness, SMOOTH) : material.roughness);
+    material.straight = PLASTIC;
+}
 
 uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneModel &model)
 {
@@ -641,6 +669,8 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     material.shines = Adds(item.state) ? -surface.glow : surface.glow;
     material.blend = GetBlend(item.state);
     material.bias = (float)item.state.depthBias / 65536.0f;
+    if (m_rays)
+        FindPolish(item, model, material);
     return AddMaterial(material);
 }
 
@@ -1368,6 +1398,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_rayCameras.clear();
     m_rayKeys.clear();
     m_rayFlats.clear();
+    m_coats.clear();
     m_skyCamera = -1;
     std::fill(m_rayFirst, m_rayFirst + 1024, -1);
     m_firstTile = sun.m_tiles.size();
@@ -1417,6 +1448,8 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         m_orders.push_back(PlaceOrder(scene, indices));
     const VkDeviceAddress flat = Send(scene.m_flatVertices);
     FindOver(scene);
+    if (m_rays && m_numRayCameras > 0)
+        FindCoats(scene);
     for (size_t i = 0; i < scene.m_items.size(); i++) {
         const sSceneItem &item = scene.m_items[i];
         if (item.layer == SCENE_UNSEEN ? (!m_throwsShadows && !(m_rays && m_numRayCameras > 0)) || item.kind != SCENE_MODEL : (m_throwsShadows || m_only != EVERYTHING) && IsOldShadow(scene, item, surfaces))

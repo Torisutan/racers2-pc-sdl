@@ -14,6 +14,7 @@ layout(set = 0, binding = 2) uniform sampler samplers[9];
 #include "hit.glsl"
 #include "layers.glsl"
 #include "solid.glsl"
+#include "mirror.glsl"
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Sums { vec4 all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Path {     // sPathValues, ModernRenderer.cpp
@@ -21,6 +22,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pat
     vec3  toSun, sunLight;      // so bright is white that faces it
     uint  number;               // of the path in this pixel
     uint  isFirst;              // what is in `sums` does not count
+    uint  isWhite;              // a test: everything is white, and the same light comes from everywhere. Nothing may be seen then
 };
 
 // Everything by chance comes from the pixel and the number of the path, so the same picture is the same again.
@@ -38,19 +40,22 @@ vec2 GetChance()
 
 float Most(vec3 light) { return max(light.r, max(light.g, light.b)); }
 
-// What a ray meets. All matt for now.
+// What a ray meets: a matt thing, under a clear layer that mirrors, or metal, which has nothing matt.
 struct sPlace {
     vec3 light;                 // its own
     vec3 colour;                // how much of the light that gets here it throws back
     vec3 through;               // how much of the light from behind comes through
+    sMirror mirror;             // what it mirrors comes on top of `colour`; `all` 0 = nothing
     vec3 at, normal, facing;    // `facing`: of the triangle. Both to where the ray comes from
 };
 vec4 Read(uint picture, uint number, sTexel texel)
 {
     return textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(number)]), texel.place, texel.right, texel.down);
 }
+const float WHITE_LIGHT = 0.5;
 sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
 {
+    const bool isWhite = Path(more).isWhite != 0;
     const sThing thing = Things(things).all[hit.thing];
     const sObject object = Objects(objects).all[GetObject(thing, hit.triangle)];
     const sMaterial surface = Materials(materials).all[object.material];
@@ -64,6 +69,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     place.facing = cross(triangle.second, triangle.third);
     place.facing *= (dot(place.facing, way) > 0.0 ? -1.0 : 1.0) / max(length(place.facing), 1.0e-20);
     place.normal = place.facing;
+    place.mirror = sMirror(vec3(0.0), 1.0, vec3(1.0), vec3(0.0));
     if (object.normal != NOTHING) {
         const vec3 normal = mat3(GetVector(points, corners.x + object.normal), GetVector(points, corners.y + object.normal), GetVector(points, corners.z + object.normal)) * parts;
         const mat3 turn = mat3(object.world), across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));     // as in object.vert
@@ -80,7 +86,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
         for (uint i = 0; i < surface.numLayers; i++)
             picture += Read(surface.layers[i], 4, texel).rgb * painted.bgra[i];
         place.light = place.through = vec3(0.0);
-        place.colour = clamp(picture * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0);
+        place.colour = isWhite ? vec3(1.0) : clamp(picture * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0);
         return place;
     }
     const vec4 picture = Read(surface.picture, surface.pictureSampler, texel);
@@ -93,7 +99,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     // Light that somebody painted into the vertices is not the colour of the thing. Here the light is found, not painted.
     const bool hasLight = surface.sun == 1 || surface.sun == 2;
     const vec3 own = object.numLights < 0 ? painted.rgb : hasLight ? surface.diffuse.rgb : mix(surface.diffuse, painted, surface.ambient.w).rgb;
-    const vec3 colour = picture.rgb * ToLinear(clamp(own, 0.0, 1.0));
+    const vec3 colour = isWhite ? vec3(1.0) : picture.rgb * ToLinear(clamp(own, 0.0, 1.0));
     const sMix parted = GetMix(surface, colour, alpha);
     const vec3 there = surface.blend == 0 ? vec3(1.0) : GetPart(surface.blend, colour, alpha);
     if (object.numLights < 0) {         // it has its final colour
@@ -104,20 +110,39 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
         place.colour = clamp(parted.light, 0.0, 1.0);
     }
     place.through = parted.through;
+    if (isWhite) {
+        place.light = vec3(0.0);
+        place.colour = vec3(surface.blend == 0 ? 1.0 : clamp(alpha, 0.0, 1.0));
+        place.through = 1.0 - place.colour;
+    }
+    if (surface.polish > 0.0 && object.numLights >= 0) {
+        const float up = dot(place.normal, -way);
+        if (up < 0.002)                 // turned away from who sees it, which only a normal between those of the corners can be
+            place.normal = normalize(place.normal - way * (0.002 - up));
+        // Where a picture leaves a hole there is nothing that mirrors, but glass does, however clear it is.
+        const float cover = surface.blend == 0 ? 1.0 : clamp(4.0 * picture.a, 0.0, 1.0);
+        place.mirror = GetMirror(mix(vec3(surface.straight), clamp(colour, 0.0, 1.0), surface.metal), 1.0 - surface.polish, max(dot(place.normal, -way), 0.002));
+        place.mirror.more *= cover;
+        place.mirror.all *= cover;
+        place.colour *= (1.0 - surface.metal) * (1.0 - place.mirror.all);
+        place.through *= 1.0 - place.mirror.all;
+    }
     return place;
 }
 
 // A ray that is not of the camera sees a little wider the further it gets, as nobody sees the grain of a texture in the light it throws.
 const float WIDE = 0.05;
-void Widen(vec3 way, out vec3 wayRight, out vec3 wayDown)
+void Widen(vec3 way, float wide, out vec3 wayRight, out vec3 wayDown)
 {
     const vec3 side = normalize(abs(way.x) > 0.5 ? vec3(way.y, -way.x, 0.0) : vec3(0.0, way.z, -way.y));
-    wayRight = way + side * WIDE;
-    wayDown = way + cross(way, side) * WIDE;
+    wayRight = way + side * wide;
+    wayDown = way + cross(way, side) * wide;
 }
 
 vec3 GetSky(vec3 way, vec3 wayRight, vec3 wayDown)
 {
+    if (Path(more).isWhite != 0)
+        return vec3(WHITE_LIGHT);
     vec3 light = vec3(0.0), through = vec3(1.0);
     float after = -1.0e30;
     for (int times = 0; times < MOST_TIMES; times++) {
@@ -139,7 +164,7 @@ vec3 GetSky(vec3 way, vec3 wayRight, vec3 wayDown)
 vec3 GetSun(vec3 from, vec3 toSun)
 {
     vec3 wayRight, wayDown;
-    Widen(toSun, wayRight, wayDown);
+    Widen(toSun, WIDE, wayRight, wayDown);
     float distance;
     if (FindSolid(gl_RayFlagsTerminateOnFirstHitEXT, from, 0.0, toSun, wayRight, wayDown, distance).thing != NOTHING)
         return vec3(0.0);
@@ -174,12 +199,12 @@ vec3 Follow(vec2 pixel, Path path)
                 const sHit next = layers[i].hit;
                 place = GetPlace(next, from, way, wayRight, wayDown);
                 light += left * place.light;
-                const float here = Most(left * place.colour), behind = Most(left * place.through);
+                const float here = Most(left * (place.colour + place.mirror.all)), behind = Most(left * place.through);
                 if (here + behind <= 0.0)
                     return light;
                 const float part = here / (here + behind);
                 stays = GetChance().x < part;
-                left *= stays ? place.colour / part : place.through / (1.0 - part);
+                left *= stays ? vec3(1.0 / part) : place.through / (1.0 - part);
             }
             if (numLayers < MOST)
                 break;
@@ -190,29 +215,46 @@ vec3 Follow(vec2 pixel, Path path)
                 return light + left * GetSky(way, wayRight, wayDown);
             place = GetPlace(hit, from, way, wayRight, wayDown);
             light += left * place.light;
-            left *= place.colour;
         }
-        if (Most(left) <= 0.0)
+        const float matt = Most(left * place.colour), mirrored = Most(left * place.mirror.all);
+        if (matt + mirrored <= 0.0)
             return light;
         from = place.at + place.facing * (0.001 + 0.000008 * max(abs(place.at.x), max(abs(place.at.y), abs(place.at.z))));
         const float faces = dot(place.normal, path.toSun);
-        if (faces > 0.0 && dot(place.facing, path.toSun) > 0.0 && Most(path.sunLight) > 0.0)
-            light += left * path.sunLight * faces * GetSun(from, path.toSun);
+        if (faces > 0.0 && dot(place.facing, path.toSun) > 0.0 && Most(path.sunLight) > 0.0 && path.isWhite == 0) {
+            const vec3 back = place.colour * faces + (mirrored > 0.0 ? GetShine(place.mirror, place.normal, -way, path.toSun) : vec3(0.0));
+            light += left * back * path.sunLight * GetSun(from, path.toSun);
+        }
+        // Either what it mirrors or what is under that, the more light the more often
+        const float share = mirrored / (matt + mirrored);
+        const bool isMirrored = GetChance().x < share;
+        const vec2 by = GetChance();
+        float wide = WIDE;
+        if (isMirrored) {
+            vec3 part;
+            wide = clamp(GetWidth(place.mirror.roughness), length(wayRight - way), WIDE);
+            way = Mirror(place.mirror, place.normal, -way, by, part);
+            left *= part / share;
+        } else {
+            // Matt: the more straight up, the more likely. That is just how much each way counts.
+            const float round = 6.28318530718 * by.x, high = 1.0 - 2.0 * by.y, flatPart = sqrt(max(1.0 - high * high, 0.0));
+            way = place.normal + vec3(flatPart * cos(round), flatPart * sin(round), high);
+            left *= place.colour / (1.0 - share);
+        }
+        const float size = length(way);
+        if (size < 1.0e-4 || Most(left) <= 0.0)
+            return light;
+        way /= size;
+        const float under = dot(way, place.facing);
+        if (under < 0.0)                // below the triangle, though not below the round thing it stands for
+            way -= 2.0 * under * place.facing;
         if (bounce >= SURE_BOUNCES) {
             const float on = min(Most(left), 0.95);
             if (GetChance().x >= on)
                 return light;
             left /= on;
         }
-        // Matt: the more straight up, the more likely. That is just how much each way counts.
-        const vec2 by = GetChance();
-        const float round = 6.28318530718 * by.x, high = 1.0 - 2.0 * by.y, flatPart = sqrt(max(1.0 - high * high, 0.0));
-        way = place.normal + vec3(flatPart * cos(round), flatPart * sin(round), high);
-        const float size = length(way);
-        if (size < 1.0e-4 || dot(way, place.facing) <= 0.0)
-            return light;
-        way /= size;
-        Widen(way, wayRight, wayDown);
+        Widen(way, wide, wayRight, wayDown);
         least = 0.0;
         sides = 0;
         clear = 4;

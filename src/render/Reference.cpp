@@ -1,5 +1,6 @@
 // Reference.cpp -- many paths of light for each pixel (Reference.h). Port only.
 #include "Reference.h"
+#include "CmdLine.h"
 #include "PlatformTime.h"
 #include "VulkanRays.h"
 #include "shaders/ReferenceShaders.h"
@@ -11,9 +12,9 @@
 struct sPathValues {                    // paths.comp
     VkDeviceAddress sums;
     cReference::sSun sun;
-    uint32_t        number, isFirst;
+    uint32_t        number, isFirst, isWhite, unused;
 };
-static_assert(sizeof(sPathValues) == 40, "as in the shader");
+static_assert(sizeof(sPathValues) == 48, "as in the shader");
 struct sSumValues {                     // sums.frag
     VkDeviceAddress sums;
     uint32_t        width, unused;
@@ -83,11 +84,12 @@ int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vec
         return 0;
     if (rays)
         rays->Build(m_commands);
+    const uint32_t isWhite = CmdLine_HasArg("/furnace") ? 1 : 0;
     size_t place = 0;
     for (int i = 0; i < count; i++) {
         Wait(m_commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);       // each adds to the one before
         for (const sRayValues &camera : cameras) {
-            const sPathValues values = { m_memory.GetAddress(m_sums), sun, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u };
+            const sPathValues values = { m_memory.GetAddress(m_sums), sun, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u, isWhite, 0 };
             memcpy(m_values.data + place, &values, sizeof(values));
             sRayValues all = camera;
             all.more = m_values.address + place;
