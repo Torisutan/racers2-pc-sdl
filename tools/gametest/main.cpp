@@ -2140,6 +2140,11 @@ static void TestMaterialRules()
     found = rules.Find("");
     CHECK(found.roughness == -1.0f && found.glow == 0.0f && !found.isShadow);
     CHECK(rules.Find("Game Data\\Effects\\Shadow\\Spot.tga").isShadow && !rules.Find("GAME DATA\\SHADOW.TGA").isShadow);
+    cMaterialRules own;                 // the volcano of Xalax: rock, the lava in it, and lava
+    own.AddBuiltIn();
+    CHECK(own.Find("CC_VOLCANO\\CC_1SCRUB_LAVA.TGA").glow == 0.0f && own.Find("CC_VOLCANO\\CC_1VOLCANO_TOP.TGA").glow == 0.0f);
+    CHECK(own.Find("CC_VOLCANO\\CC_2SCRUB_LAVA8.TGA").glow == 1.0f && own.Find("CC_VOLCANO\\CC_2VOLCANO_TOP8.TGA").glow == 1.0f);
+    CHECK(own.Find("CC_VOLCANO\\LAVA.TGA").glow == 1.0f && own.Find("CAR2_HINGESCREEN1.TGA").glow == 0.0f && own.Find("NEWSCREEN.TGA").glow == 0.3f);
     cMaterialRules stars;
     stars.AddText("*A*B*C metal 1");
     CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);

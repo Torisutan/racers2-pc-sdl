@@ -23,11 +23,15 @@ TENT_PACKED*      roughness 0.9
 *TINROOF*         roughness 0.4   metal 0.7
 *METAL_PACKED*    roughness 0.4   metal 0.5
 *LAVA*            roughness 1     glow 1
+*SCRUB_LAVA*      roughness 1     glow 0      # rock with cracks. The light in them is a layer of its own that lies over it:
+*SCRUB_LAVA8*     glow 1
+*VOLCANO_TOP8*    glow 1
 *LASERF*          roughness 1     glow 1
 *LIGHTY*          glow 1
 *GLOW*            glow 1
 *FLAME*           roughness 1     glow 1
 *SCREEN*          roughness 0.15  glow 0.3
+*HINGESCREEN*     glow 0                      # of a car
 )";
 
 // One word, or what is between quotation marks. Empty = the line is at its end.
@@ -110,9 +114,11 @@ void cMaterialRules::AddText(const char *text)
     AddLine(line);
 }
 
+void cMaterialRules::AddBuiltIn() { AddText(s_ownRules); }
+
 void cMaterialRules::AddOwn()
 {
-    AddText(s_ownRules);
+    AddBuiltIn();
     sDirectoryName path;
     cGameManager::GetLR2DirectoryPath(path, 0);
     cPlatformFile *const file = PlatformOpenFile((std::string(path.path) + "\\materials.ini").c_str(), FILE_MODE_READ);
