@@ -9,16 +9,20 @@
 #include "Camera.h"
 #include "MaterialRules.h"
 #include "Scene.h"
+#include "ScreenRays.h"
 #include "SkyLight.h"
 #include "SunShadows.h"
 #include "SystemVector.h"
 #include "VulkanTextures.h"
 
+// The light that corners do not get (occlusion.frag): its pictures in the table of textures, and the cameras of the whole picture that have it.
+struct sOcclusion { int picture, solid; cSystemVector<sScreenRays> rays; };
+
 struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
     // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
     // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows);
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -39,7 +43,9 @@ struct cVulkanObjects {
     // `shadows`: for each camera its tiles in `sun`.
     // `shadowMap`: the place of the image with the tiles in the table of textures.
     void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky);
+             const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky, const sOcclusion &occlusion);
+    // The depth of what is solid in views with occlusion, into a picture of half the size
+    void DrawSolid(VkCommandBuffer commands, int width, int height);
     int  IsEmpty() const { return m_steps.empty(); }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
@@ -60,6 +66,7 @@ private:
     struct sWay {
         sLook      look;
         int        camera, buffer;          // m_cameras, m_buffers
+        int        sky;
         sDrawState state;
     };
     // One object, or something that is cleared.
@@ -80,6 +87,7 @@ private:
         cVulkanStream::sPlace commands;
         sTables   tables;
         cRect     area;
+        int       solid;                // it belongs into DrawSolid
     };
     struct sBall { float middle[3], radius; };          // radius < 0 = there is nothing
     struct sKeptBall { const cMemoryVertexBuffer *buffer; unsigned revision; sBall ball; };
@@ -151,7 +159,7 @@ private:
     cVulkanStream          m_stream;            // for what changes with every picture
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
-    int                    m_softShadows;
+    int                    m_softShadows, m_hasOcclusion;       // what the shaders are made for
     VkShaderModule         m_shaders[8];        // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground
     VkPipeline             m_shadowPipelines[2][2];     // ground, holes
     cSystemVector<sPipeline> m_pipelines;
@@ -167,7 +175,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2]; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;

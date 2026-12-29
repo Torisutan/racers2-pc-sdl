@@ -107,7 +107,7 @@ int cVulkanGraph::AddLasting(const char *name, VkFormat format, int width, int h
     return (int)m_images.size() - 1;
 }
 
-void cVulkanGraph::AddPass(const char *name, std::initializer_list<sUse> uses, std::function<void(VkCommandBuffer)> draw)
+void cVulkanGraph::AddPass(const char *name, const std::vector<sUse> &uses, std::function<void(VkCommandBuffer)> draw)
 {
     m_passes.push_back({ name, uses, std::move(draw), sWaits() });
 }
