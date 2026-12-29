@@ -14,6 +14,7 @@
 // strcpy/strcat as MSVC intrinsics (inline repne-scasb strlen + rep-movs), as SetFileExtension emits
 // them; sprintf is the out-of-line CRT call (FUN_00519f9f).
 #include <stdio.h>
+#include <iterator>      // std::size
 
 // cLocalisationStringsManager()  (OG FUN_004b7550, 0x004b7550; PS2 0x2e7f50)
 // Zero every pointer/count field, default-construct the base filename (sDirectoryName sub-object at
@@ -214,7 +215,7 @@ void cLocalisationStringsManager::SetFileExtension(int extIdx)
         strcpy(ext, extArray + extIdx * 4);
     } else {
         char local[12];
-        sprintf(local, ".%s", extArray + extIdx * 4);
+        snprintf(local, std::size(local), ".%s", extArray + extIdx * 4);
         strcat((char *)&name, local);
     }
 }

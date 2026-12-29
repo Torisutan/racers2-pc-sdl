@@ -1,6 +1,7 @@
 #ifndef LR2_MODELS_H
 #define LR2_MODELS_H
 #include "LayoutCheck.h"
+#include <stddef.h>
 
 #include "ShadowInfo.h"
 

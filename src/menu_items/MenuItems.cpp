@@ -25,6 +25,7 @@
 
 #include "SoundInterface.h"
 #include "Menu.h"   // NiceRedColour / NiceBlueColour
+#include <iterator>      // std::size
 // g_menuManager: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
 
 // cMenuItem::cMenuItem(int)  (OG 0x004196f0, 0x27 bytes) — zero the item's fields, store the id @+0x10,
@@ -749,7 +750,7 @@ void cStringSelect::SetText(int index)
     int value = m_values[index];
     if (value >= 0) {
         String24 buf;
-        sprintf(buf.d, "%d", value);
+        snprintf(buf.d, std::size(buf.d), "%d", value);
         m_text->CatText((const unsigned char *)buf.d, 1);
     }
 }

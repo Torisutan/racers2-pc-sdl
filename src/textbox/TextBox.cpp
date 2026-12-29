@@ -16,6 +16,7 @@
 #include "OverlayTextures.h"
 #include "Menu.h"              // NiceRedColour
 #include <string.h>
+#include <iterator>      // std::size
 
 // Named constants of this file: retail keeps each at an address of its own, plain numbers are shared. Names [inferred].
 static const float gTextBoxDefaultCharTime = 0.1f;   // 0x00530a04
@@ -527,7 +528,7 @@ void cTextBoxManager::InitialiseObject()
         sInitCObject arg = init;
         for (int i = 0; i < 1; i++) {
             char buf[20];
-            sprintf(buf, "Text Box %d", i);
+            snprintf(buf, std::size(buf), "Text Box %d", i);
             arg.name = String24(buf);
             m_boxes[i] = new cTextBox(&arg);
             m_boxes[i]->InitialiseObject();   // virtual InitialiseObject (cTextBox 0x00437a30)
@@ -633,7 +634,7 @@ cSoundEffect *cTextBox::GetRandomJibber(int idx, int &io)
     io = v;
 
     String24 name;
-    sprintf(name.d, "%s%d", gJibberInfo[jib].fmtName, io + 1);
+    snprintf(name.d, std::size(name.d), "%s%d", gJibberInfo[jib].fmtName, io + 1);
     void *owner = gTheGameManager.m_npcTextMgr;
     return snd->SfxGetSound(owner, &name);
 }

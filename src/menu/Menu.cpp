@@ -74,6 +74,7 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "NetMessages.h"       // CleanNetLetter
 #include "LeagueTracks.h"      // cLeagueTracks (ctor 0x00416b20)
 #include "SecondaryControls.h"  // cSecondaryControls::AreControllersPresent
+#include <iterator>      // std::size
 
 
 // (The old sMenuSecSub view of g_secondaryManager->m_menuBox is gone: 0x004194f0 is cMenuBoxManager::End and
@@ -3249,7 +3250,7 @@ void cMenuManager::CreateMenu(int type, int option)
             int numReses = secondary->m_numScreenReses;
             if (numReses > 1) {
                 for (i = 0; i < numReses; i++)
-                    sprintf(names[i].d, "%d x %d x %d", secondary->m_screenReses[i].width, secondary->m_screenReses[i].height,
+                    snprintf(names[i].d, std::size(names[i].d), "%d x %d x %d", secondary->m_screenReses[i].width, secondary->m_screenReses[i].height,
                             secondary->m_screenReses[i].depth);
                 sScreenResStore current;
                 current.width = g_screenSize->w;

@@ -78,6 +78,7 @@ struct cRegisterTerrain2 : cClassRegistration {
 
 #include "CollisionSystem.h"   // cCollisionSystem::Delete / FreeMemory, placement new
 #include "TerrainOcclusion.h"  // cOcclusionDeterminer
+#include <iterator>      // std::size
 
 // cRegisterTerrain2::MakeGameObj(int, void*)  (OG 0x004c81b0, 0x25 bytes) — allocate a cTerrain2 (0x4af0) and
 // construct from init data; null on alloc fail. Size 0x4af0 collides with cLegoTerrain; disambiguated by the
@@ -1357,7 +1358,7 @@ void cTerrain2::CreateLayerAlphaTempInf(unsigned char **weights)
     int i;
     for (i = 0; i < m_numTextures; i++) {
         char fileName[128];
-        sprintf(fileName, "Alpha%i.tga", i + 1);
+        snprintf(fileName, std::size(fileName), "Alpha%i.tga", i + 1);
         sFileName name;
         dataDir.GetFileName(name, fileName);
         bitmaps[i].LoadFile(name.name, 1);
@@ -1633,14 +1634,14 @@ void cTerrain2::InitialiseObject()
             int opened = 1;
             m_numTextures = 0;
             while (opened) {
-                sprintf(fileName, "Texture%i.tga", m_numTextures + 1);
+                snprintf(fileName, std::size(fileName), "Texture%i.tga", m_numTextures + 1);
                 dataDir.GetFileName(name, fileName);
                 {
                     cFile file(name.name, kFileRead, &opened);
                 }
                 if (!opened)
                     break;
-                sprintf(fileName, "Alpha%i.tga", m_numTextures + 1);
+                snprintf(fileName, std::size(fileName), "Alpha%i.tga", m_numTextures + 1);
                 dataDir.GetFileName(name, fileName);
                 {
                     cFile file(name.name, kFileRead, &opened);
@@ -1656,7 +1657,7 @@ void cTerrain2::InitialiseObject()
         dataDir.GetFileName(name, "DRILLER_ROCK.TGA");
         m_debrisTexture = gpRenderer->LoadTexture(name.name, 0, -1, 1, 1);
         for (int i = 0; i < m_numTextures; i++) {
-            sprintf(fileName, "Texture%i.tga", i + 1);
+            snprintf(fileName, std::size(fileName), "Texture%i.tga", i + 1);
             dataDir.GetFileName(name, fileName);
             m_textures[i] = gpRenderer->LoadTexture(name.name, 0, -1, 1, 1);
         }

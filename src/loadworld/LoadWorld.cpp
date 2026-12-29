@@ -78,6 +78,7 @@ struct cLegoRacer2Application : cApplication {
     int          RenderInBackground() { return 0; }           // slot 37 -> 0x00403910 (xor eax,eax fold)
 };
 #include "NetworkControl.h"   // cNetworkControl (m_serverState/m_clientState/m_unk2a84, m_chat.m_keyboard = cKeyboardBuffer @+0xdc0; WriteChar 0x00494f40)
+#include <iterator>      // std::size
 #include <string.h>   // strcat -> inlined by /O2 /Oi to the OG's scasb+rep-movs append form
 #include "FileRecord.h"
 #include "GameControl.h"   // cGameManager + gTheGameManager @0x005543f8 (object, not pointer)
@@ -323,7 +324,7 @@ void cLegoWorld::InitialiseObject()
     cFile file(m_fileName.name, (FileAccessType)0, 0);
     int fileSize = file.Size();
     static char LoadingMessage[256];   // 0x0057865c
-    sprintf(LoadingMessage, "Loading world %s", m_fileName.name);
+    snprintf(LoadingMessage, std::size(LoadingMessage), "Loading world %s", m_fileName.name);
     char *buffer = (char *)cMemorySystem::GetMemorySys()->GetMemory((size_t)fileSize, LoadingMessage);
     file.Read(buffer, fileSize, 1);
 

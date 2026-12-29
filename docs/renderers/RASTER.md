@@ -68,7 +68,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 | Sandy Bay, materials (C1) | not measured, the card is away | 12.0 (World 10.7; Arctic 6.1, Mars 7.2) | |
 | Sandy Bay, sun shadows (C3), another program was busy on the card | not measured, the card is away | 15.1 (Shadows 1.5, World 12.6, Finish 0.8; Mars 8.0 for the first two) | |
 | Lamps (C4), old and new in turn, only the pass World | not measured, the card is away | no lamp near: Arctic 6.8, before 6.9. A lamp with shadows would add 3 to 4, so small chips have none | |
-| Sky and haze (C5), old and new in turn, only the pass World | not measured, the card is away | Sandy Bay 14.5, before 13.9; Arctic 9.5, before 9.2. GeForce MX130, 1920 x 1080: 11.0, before 10.5 | |
+| Sky and haze (C5), old and new in turn, only the pass World | C1 to C5 together, the whole picture while driving with eight cars: Sandy Bay 0.7, Arctic 0.7, Dino Island 0.8, Mars 0.6, Xalax 1.2 (World 0.4 to 0.9, Shadows 0.1 to 0.3) | Sandy Bay 14.5, before 13.9; Arctic 9.5, before 9.2. GeForce MX130, 1920 x 1080: 11.0, before 10.5 | |
 
 ## Known
 

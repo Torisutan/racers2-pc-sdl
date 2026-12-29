@@ -9,6 +9,7 @@
 #include <stdio.h>             // sprintf
 #include <stdlib.h>            // atoi
 #include <string.h>            // strrchr
+#include <iterator>      // std::size
 
 
 // cRegisterCinematicCamera::cRegisterCinematicCamera()  (OG 0x0045b200, 0x1a bytes) -- the 0x1a registration
@@ -200,11 +201,11 @@ void cCinematicCamera::InitialiseObject()
         char *space = strrchr(m_objName.d, ' ');
         int n = space ? atoi(space + 1) : 0;
         char name[0x40];
-        sprintf(name, "cine_spline%i", n);
+        snprintf(name, std::size(name), "cine_spline%i", n);
         cObject *obj = cObject::GetcObject(String24(name), 0, 0);
         if (obj)
             SetSpline((cSpline *)obj);
-        sprintf(name, "cine_track%i", n);
+        snprintf(name, std::size(name), "cine_track%i", n);
         obj = cObject::GetcObject(String24(name), 0, 0);
         if (obj)
             SetTrackSpline((const cSpline *)obj);

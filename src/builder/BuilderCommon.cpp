@@ -13,6 +13,7 @@
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
 #include "BuilderOverlays.h"   // ScrollingMenuProps
+#include <iterator>      // std::size
 
 // The menu constants in retail order. The cScrollingMenu:: names are from LR2.MAP, the file-local ones [inferred].
 static const float IconObjectScreenScale = 13.5f;   // 0x00532698
@@ -1627,7 +1628,7 @@ void cScrollingMenu::SetTierIconPositions(int tier, sMenuItemInternal *item, flo
                 }
                 cTextString *text = m_poolC[m_numTexts++];
                 String24 number;
-                sprintf(number.d, "%d", item->colIds[column]);
+                snprintf(number.d, std::size(number.d), "%d", item->colIds[column]);
                 text->SetScale(0.7f);
                 text->SetPosition(sPoint(x, y - 0.04f), -1);
                 text->SetText((const unsigned char *)number.d, 9, 0.0f);
