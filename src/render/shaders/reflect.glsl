@@ -120,7 +120,7 @@ vec3 GetReflected(vec3 straight, float roughness, float free, vec3 everywhere, o
     }
     part = GetMirrored(straight, roughness, up);
     const vec3 way = reflect(-toEye, normal);
-    // A brick seen straight on mirrors a twentieth of the light, and not clearly: the sky is enough there. That saves a small card two thirds of the time.
+    // A brick seen straight on mirrors a twentieth of the light, and not clearly: the sky is enough there. That halves the time.
     const float worth = roughness < CLEAR ? 1.0 : smoothstep(0.06, 0.1, max(part.r, max(part.g, part.b)));
     vec4 shown = worth > 0.0 ? FindOnPicture(way, roughness) : vec4(0.0);
     shown.a *= worth;
