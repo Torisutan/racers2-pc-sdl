@@ -25,7 +25,6 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 **A. Rays**
 
 **B. The reference**
-- [ ] B4 Tests with known answers: a sphere under one light, an empty box, one sampler against another; the average must agree within its error
 - [ ] B5 Photo mode: adding samples while the game is paused works since B1; still missing: a way to it without `/reference`, and without the menu over it. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
 - [ ] B6 Reference pictures of twenty places, made on demand, not stored in the repository; error measure in `tools/picturediff`
 
@@ -106,3 +105,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   `shadow.glsl`; lamps are balls of radius 1 that fade with the square of the distance, as bright as in 2001 at half their range, and end at it. Lights that take light away are left out, and so are all from far away but
   the brightest: they stood for the sky. What is only added to the picture (glare, beams) is light and mirrors none. Not needed: aiming at glowing triangles and the sky, neither is brighter than white. With 1024
   paths no pixel in Xalax or the Arctic is brighter by 60 of 255 than with 8192 (before: white dots). Error with 256 paths 1.3 and 2.1; 14 % slower than B2
+- B4 Known answers: `/answer N` puts a small scene in the place of the game's (`TestScene.cpp`), `/light FILE` writes the light as floats, `tools/answers.py PROGRAM` compares with the formulas in some seconds: sun on a
+  ball, glowing boxes, a lamp, and the lamp on plastic once aimed at and once found by chance. All within 0.05 % on average. Run it after each change to `paths.comp`, `mirror.glsl` or `FindLamps`. It found: rays of
+  a camera (`GetWay`) are 1 long only in depth, and formulas for mirrors need the angle; a lamp that is not small needs its slant given back

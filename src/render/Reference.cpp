@@ -20,7 +20,7 @@ struct sSumValues {                     // sums.frag
 };
 
 cReference::cReference(cVulkanDevice &device)
-    : m_device(device), m_paths(device), m_average(device), m_memory(device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+    : m_device(device), m_paths(device), m_average(device), m_memory(device, 1 << 20, VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_pool(VK_NULL_HANDLE), m_commands(VK_NULL_HANDLE), m_done(VK_NULL_HANDLE), m_width(0), m_height(0), m_isOn(0), m_number(0), m_atOnce(1), m_scene(0)
 {
 }
@@ -134,6 +134,42 @@ void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::
     }
     if (first > 0 && (first ^ m_number) > first)         // twice as many as when it said so last
         fprintf(stderr, "Reference: nothing moves, %d paths for each pixel\n", m_number);
+}
+
+int cReference::Write(const char *name)
+{
+    const VkDeviceSize size = (VkDeviceSize)m_width * (VkDeviceSize)m_height * 4 * sizeof(float);
+    sVulkanMapped copy;
+    if (m_number == 0 || !copy.Make(m_device, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
+        return 0;
+    int isWritten = 0;
+    if (m_device.BeginCommands(m_pool, m_commands, m_done)) {
+        Wait(m_commands, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+        const VkBufferCopy part = { m_sums.offset, 0, size };
+        vk.CmdCopyBuffer(m_commands, m_memory.GetBuffer(m_sums), copy.buffer, 1, &part);
+        VkSubmitInfo submit = {};
+        submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submit.commandBufferCount = 1;
+        submit.pCommandBuffers = &m_commands;
+        FILE *const file = m_device.Submit(submit, m_done) && m_device.Check(vk.WaitForFences(m_device.m_device, 1, &m_done, VK_TRUE, UINT64_MAX), "vkWaitForFences") ? fopen(name, "wb") : 0;
+        if (file) {
+            const uint16_t one = 1;
+            unsigned char first;
+            memcpy(&first, &one, 1);
+            isWritten = fprintf(file, "PF\n%d %d\n%s\n", m_width, m_height, first ? "-1.0" : "1.0") > 0;       // the sign says in what order the bytes of a number are
+            for (int y = m_height - 1; y >= 0; y--)
+                for (int x = 0; x < m_width; x++) {
+                    float sum[4];
+                    memcpy(sum, copy.data + ((size_t)y * (size_t)m_width + (size_t)x) * sizeof(sum), sizeof(sum));
+                    for (int i = 0; i < 3; i++)
+                        sum[i] /= std::max(sum[3], 1.0f);
+                    isWritten &= fwrite(sum, sizeof(float), 3, file) == 3;
+                }
+            isWritten &= fclose(file) == 0;
+        }
+    }
+    copy.Delete(m_device);
+    return isWritten;
 }
 
 void cReference::Draw(VkCommandBuffer commands, VkImageView light, VkDescriptorSet textures, const std::vector<VkRect2D> &areas) const

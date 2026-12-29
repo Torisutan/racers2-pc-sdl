@@ -177,6 +177,8 @@ struct cBasicRenderer : cRenderer {
     void    SetupLights(const Vector *position, float radius, int solidShadow, cActiveLights &active) override;
     Vector *GetGlobalLightDirection() override { return &m_shadowDirection; }
 
+    size_t GetNumber(const cMemoryVertexBuffer &buffer) const { return (size_t)(&buffer - m_vertexBuffers); }
+    size_t GetNumber(const cMemoryPrimitiveBuffer &buffer) const { return (size_t)(&buffer - m_primitiveBuffers); }
     cVertexBuffer    *CreateVertexBuffer(unsigned flags, int vertices, int uvCount, int dynamic) override;
     cPrimitiveBuffer *CreatePrimitiveBuffer(ePrimitiveType type, int numIndices) override;
     cVertexBuffer    *GetShadowBuffer() override { return m_shadowBuffer; }

@@ -1388,6 +1388,9 @@ int cModernRenderer::DisplayBackSurface()
         m_isSaved = 1;
         SavePicture(name);
         m_isSaved = 0;
+        char light[256];
+        if (WantsReference() && CmdLine_GetArgValue("/light", light, (int)sizeof(light)) && !m_reference.Write(light))
+            fprintf(stderr, "Reference: \"%s\" could not be written\n", light);
         if (CmdLine_HasArg("/checkvulkan")) {
             float exposures[2] = {};            // written by the graphics card
             if (m_exposures.data)

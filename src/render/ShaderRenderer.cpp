@@ -1181,6 +1181,8 @@ void cShaderRenderer::CompleteScene()
         m_scene.AddLight(MAX_LIGHTS, lamp);
     }
     m_scene.m_ambient = m_ambientLight;
+    if (CmdLine_HasArg("/answer") && m_testScene.Show(CmdLine_GetArgInt("/answer"), *this, m_scene))
+        m_unseen.clear();
     if (m_unseen.empty())
         return;
     m_seen.clear();

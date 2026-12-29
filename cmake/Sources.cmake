@@ -205,6 +205,7 @@ set(LR2_SOURCES
     src/render/VulkanScreenPass.cpp
     src/render/VulkanComputePass.cpp
     src/render/Reference.cpp
+    src/render/TestScene.cpp
     src/render/ModernRenderer.cpp
     src/render/VulkanRenderer.cpp
     src/render/PCRendererSetup.cpp

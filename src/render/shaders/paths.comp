@@ -251,7 +251,9 @@ vec3 GetDirect(sPlace place, vec3 from, vec3 toEye, Path path)
     const vec3 back = place.colour * faces + (Most(place.mirror.all) > 0.0 ? GetShine(place.mirror, place.normal, toEye, way) : vec3(0.0));
     if (Most(back) <= 0.0)
         return vec3(0.0);
-    return back * light * (all / share) * GetOpen(from, way, max(distance - LAMP_NEAR, 0.0));
+    // From a disc that is not small the light comes at an angle for the most part, and that would count for less than the formula of the lamp says.
+    const float slanted = 2.0 / (1.0 + sqrt(max(1.0 - wide * wide, 0.0)));
+    return back * light * (slanted * all / share) * GetOpen(from, way, max(distance - LAMP_NEAR, 0.0));
 }
 
 const int MOST_BOUNCES = 64;            // hardly any path gets there
@@ -261,7 +263,11 @@ vec3 Follow(vec2 pixel, Path path)
 {
     vec3 from = eye, way = GetWay(pixel), wayRight = GetWay(pixel + vec2(1.0, 0.0)), wayDown = GetWay(pixel + vec2(0.0, 1.0));
     vec3 light = vec3(0.0), left = vec3(1.0);
-    float least = 1.0 / nearness.y;
+    const float size = length(way);         // the ways of a camera are 1 long only in depth, but what mirrors has to know the angle
+    way /= size;
+    wayRight /= size;
+    wayDown /= size;
+    float least = size / nearness.y;
     uint sides = gl_RayFlagsCullBackFacingTrianglesEXT, clear = 4 | flats;       // smoke is flat and turned to the camera, so only its own rays meet it
     for (int bounce = 0; bounce < MOST_BOUNCES; bounce++) {
         float most, after = -1.0e30;
@@ -312,10 +318,10 @@ vec3 Follow(vec2 pixel, Path path)
             way = place.normal + vec3(flatPart * cos(round), flatPart * sin(round), high);
             left *= place.colour / (1.0 - share);
         }
-        const float size = length(way);
-        if (size < 1.0e-4 || Most(left) <= 0.0)
+        const float reach = length(way);
+        if (reach < 1.0e-4 || Most(left) <= 0.0)
             return light;
-        way /= size;
+        way /= reach;
         const float under = dot(way, place.facing);
         if (under < 0.0)                // below the triangle, though not below the round thing it stands for
             way -= 2.0 * under * place.facing;
