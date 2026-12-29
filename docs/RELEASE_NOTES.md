@@ -17,6 +17,21 @@ The game starts in full screen, in the size of your screen and with the best gra
 
 Windows may warn about a program it does not know, because the files are not signed.
 
+## New since beta.3
+
+- **The network menu no longer crashes the game**, and neither does a graphics card that is lost during a movie. Both could happen in beta.3
+- **A new renderer to try**, started with `racers2 /renderer modern`: shadows of sun and lamps, light from the sky, plastic that shines, haze, darker corners and smooth
+  edges. It needs a graphics card with Vulkan 1.3; where that is missing the game takes the usual one. It is not finished, the look of 2001 stays the default, and races are the same with both.
+  On slow graphics chips it leaves out what costs most
+- A car from the builder may have 36 bricks instead of 20
+- Beating the Rocket Racer gives you their car, as the original meant to. Thirteen more of its bugs are repaired ([docs/BUGS.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/BUGS.md)):
+  names of players are kept when a game is loaded, for example
+- `Restored = 1` under `[Game]` in `settings.ini` brings back what the original has but never shows: eight more cars, the people of the story as drivers, 27 special bricks
+  ([docs/RESTORED.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/RESTORED.md)). `SmartBosses = 1` lets the bosses of Mars and the Arctic steer around obstacles
+- It also builds and runs on macOS, but there is no package for that yet
+
+For races over the network everybody should have the same version.
+
 ## What works
 
 - The whole game with one player and two on one screen, the menus, both builders, the movies, sound and music. It has been tested by programs and pictures much more than by playing
@@ -27,6 +42,7 @@ Windows may warn about a program it does not know, because the files are not sig
 ## What does not work yet, or is hardly tested
 
 - Races over the internet are not in this release: "Internet" in the menu is grey
+- The modern renderer has been tested on three graphics cards (Radeon RX 9060 XT, GeForce MX130, Intel UHD), and by programs and pictures only
 - Saving, bonus games and two players on one screen have hardly been tested, and nobody has tried real controllers and steering wheels yet
 - Saved games go into the same folder as those of the original, `Documents\Games\LEGO Racers 2`. Make a copy of yours first, or use another folder with `--data`
 
