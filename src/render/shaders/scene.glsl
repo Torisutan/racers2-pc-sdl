@@ -14,6 +14,9 @@ struct sCamera {
     vec3   sky[4];              // see sSkyLight
     vec3   horizon;             // the colour of the haze
     float  haze;                // how thick, 0 = there is none
+    uint   occlusion;           // how free each place is, a picture of half the size, in the table of textures. NOTHING = not known
+    uint   solid;               // the depth that belongs to it
+    vec2   nearness;            // see sScreenRays
 };
 struct sObject {
     mat4x3 world;

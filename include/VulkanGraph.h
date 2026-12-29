@@ -6,7 +6,6 @@
 // with VULKAN_MODERN.
 #include "VulkanDevice.h"
 #include <functional>
-#include <initializer_list>
 #include <stdint.h>
 #include <vector>
 
@@ -42,7 +41,7 @@ struct cVulkanGraph {
     int  AddLasting(const char *name, VkFormat format, int width, int height, eGraphUse after);
     struct sUse { int image; eGraphUse use; };
     // In the order they are drawn. Each image once. `name` has to stay: it is not copied
-    void AddPass(const char *name, std::initializer_list<sUse> uses, std::function<void(VkCommandBuffer)> draw);
+    void AddPass(const char *name, const std::vector<sUse> &uses, std::function<void(VkCommandBuffer)> draw);
     int  Make();                // 0 = failed, all is gone
 
     // ---- drawing

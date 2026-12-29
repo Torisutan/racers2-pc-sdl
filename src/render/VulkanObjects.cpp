@@ -16,15 +16,16 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0)
 {
-    static_assert(sizeof(sCardCamera) == 208 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 196 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 224 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 196 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
-int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows)
+int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion)
 {
     m_softShadows = softShadows;
+    m_hasOcclusion = occlusion;
     m_light = light;
     m_depth = depth;
     m_seen = seen;
@@ -99,11 +100,12 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
-    const VkBool32 values[5] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
-                                 look.byLamp ? VK_TRUE : VK_FALSE };
-    const VkSpecializationMapEntry places[5] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
-                                                { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) }, { 4, 4 * sizeof(VkBool32), sizeof(VkBool32) } };
-    const VkSpecializationInfo constants = { 5, places, sizeof(values), values };
+    const VkBool32 values[6] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
+                                 look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE };
+    const VkSpecializationMapEntry places[6] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
+                                                { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) }, { 4, 4 * sizeof(VkBool32), sizeof(VkBool32) },
+                                                { 5, 5 * sizeof(VkBool32), sizeof(VkBool32) } };
+    const VkSpecializationInfo constants = { 6, places, sizeof(values), values };
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -141,11 +143,12 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
     mixing.srcColorBlendFactor = mixing.srcAlphaBlendFactor = factors[look.blendSource];
     mixing.dstColorBlendFactor = mixing.dstAlphaBlendFactor = factors[look.blendThere];
     mixing.colorBlendOp = mixing.alphaBlendOp = VK_BLEND_OP_ADD;
+    const bool small = look.onlyDepth == 2;                     // DrawSolid
     if (look.colourWrite && !look.onlyDepth)
         mixing.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
     VkPipelineColorBlendStateCreateInfo blending = {};
     blending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    blending.attachmentCount = 1;
+    blending.attachmentCount = small ? 0u : 1u;
     blending.pAttachments = &mixing;
     static const VkDynamicState later[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_CULL_MODE,
                                             VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE,
@@ -156,9 +159,10 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
     dynamic.pDynamicStates = later;
     VkPipelineRenderingCreateInfo picture = {};
     picture.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-    picture.colorAttachmentCount = 1;
+    picture.colorAttachmentCount = small ? 0u : 1u;
     picture.pColorAttachmentFormats = look.over ? &m_seen : &m_light;
-    picture.depthAttachmentFormat = picture.stencilAttachmentFormat = m_depth;
+    picture.depthAttachmentFormat = small ? VK_FORMAT_D32_SFLOAT : m_depth;
+    picture.stencilAttachmentFormat = small ? VK_FORMAT_UNDEFINED : m_depth;
     VkGraphicsPipelineCreateInfo info = {};
     info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
     info.pNext = &picture;
@@ -596,6 +600,7 @@ void cVulkanObjects::AddDraw(const sSceneItem &item, int over, const sCardObject
     sWay way = {};
     way.state = Simplify(item.state);
     way.camera = item.camera;
+    way.sky = item.layer == SCENE_SKY;
     way.buffer = GetBuffer(indices);
     way.look = look;
     way.look.over = over;
@@ -1033,6 +1038,9 @@ void cVulkanObjects::AddSteps(const cScene &scene, const sTables &tables)
                 step.commands.offset += i * sizeof(command);
                 step.tables = tables;
                 step.area = scene.m_cameras[(size_t)step.way.camera].area;
+                const sLook &look = step.way.look;
+                step.solid = m_cameras[(size_t)step.way.camera].occlusion != NOTHING && !step.way.sky && !look.over && !look.holes &&
+                             (look.shape == TRIANGLES || look.shape == STRIP) && IsSolid(step);
                 m_steps.push_back(step);
                 m_numCommands++;
             }
@@ -1053,7 +1061,7 @@ static bool IsOldShadow(const cScene &scene, const sSceneItem &item, const cSyst
 }
 
 void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
-                         const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky)
+                         const cSunShadows &sun, const cSystemVector<sCameraShadows> &shadows, int shadowMap, const sSkyLight &sky, const sOcclusion &occlusion)
 {
     cTimed timed("Tables for the graphics card");
     m_cameras.clear();
@@ -1081,6 +1089,12 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         CopyRows(camera.view, view);
         FindEye(view, camera.eye);
         camera.sky = sky;
+        camera.occlusion = NOTHING;
+        if (i < numCameras && shadows[i].rays >= 0) {
+            camera.occlusion = (uint32_t)occlusion.picture;
+            camera.solid = (uint32_t)occlusion.solid;
+            memcpy(camera.nearness, occlusion.rays[(size_t)shadows[i].rays].nearness, sizeof(camera.nearness));
+        }
         if (i < numCameras && shadows[i].first >= 0) {
             camera.firstTile = (uint32_t)shadows[i].first;
             camera.numTiles = cSunShadows::TILES;
@@ -1210,16 +1224,19 @@ bool cVulkanObjects::IsSolid(const sStep &step)
 void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, int onlyDepth)
 {
     const cRect &area = step.area;
-    const int left = std::max(area.x, 0), top = std::max(area.y, 0), right = std::min(area.x + area.w, width), bottom = std::min(area.y + area.h, height);
+    const int size = onlyDepth == 2 ? 2 : 1;        // so many pixels of the picture are one
+    const int left = std::max(area.x, 0) / size, top = std::max(area.y, 0) / size;
+    const int right = std::min((area.x + area.w + size - 1) / size, width), bottom = std::min((area.y + area.h + size - 1) / size, height);
     sLook look = step.way.look;
     if (onlyDepth) {
-        look.onlyDepth = 1;
+        look.onlyDepth = onlyDepth;
         look.shines = look.byLamp = 0;
     }
     const VkPipeline pipeline = left < right && top < bottom ? GetPipeline(look) : VK_NULL_HANDLE;
     if (pipeline == VK_NULL_HANDLE)
         return;
-    const VkViewport viewport = { (float)area.x, (float)area.y, (float)area.w, (float)area.h, 0.0f, 1.0f };
+    const float scale = 1.0f / (float)size;
+    const VkViewport viewport = { (float)area.x * scale, (float)area.y * scale, (float)area.w * scale, (float)area.h * scale, 0.0f, 1.0f };
     const VkRect2D visible = { { left, top }, { (uint32_t)(right - left), (uint32_t)(bottom - top) } };
     vk.CmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     vk.CmdSetViewport(commands, 0, 1, &viewport);
@@ -1228,6 +1245,14 @@ void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int w
     vk.CmdPushConstants(commands, m_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(step.tables), &step.tables);
     vk.CmdBindIndexBuffer(commands, step.order, 0, look.ground ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
     vk.CmdDrawIndexedIndirect(commands, step.commands.buffer, step.commands.offset, step.count, sizeof(VkDrawIndexedIndirectCommand));
+}
+
+void cVulkanObjects::DrawSolid(VkCommandBuffer commands, int width, int height)
+{
+    vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_GRAPHICS, m_layout, 0, 1, &m_textures.m_set, 0, 0);
+    for (const sStep &step : m_steps)
+        if (step.solid)
+            DrawStep(commands, step, width, height, 2);
 }
 
 // Of solid things that follow each other the depth is drawn first. Then no pixel gets light that something else hides in the end.

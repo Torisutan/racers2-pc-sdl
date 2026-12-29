@@ -22,6 +22,7 @@ struct sCameraShadows {
     int first;                  // of the sun, -1 = it throws no shadows there, and those of the game stay
     int lamp;                   // -1 = none
     int light;                  // which one that is, in cScene::m_allLights
+    int rays;                   // which of sOcclusion::rays, -1 = none
 };
 
 struct cSunShadows {

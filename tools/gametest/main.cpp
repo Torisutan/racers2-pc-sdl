@@ -29,6 +29,7 @@
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
+#include "ScreenRays.h"
 #include "SkyLight.h"
 #include "SunShadows.h"
 #include "MemorySystem.h"
@@ -2267,6 +2268,39 @@ static void TestSkyLight()
     CHECK(night.way[0][0] == 1.0f && night.way[2][0] == 0.0f && nothing.way[0][0] == 1.0f && nothing.way[2][0] == 0.0f);
 }
 
+// From the world to the picture and back again
+static void TestScreenRays()
+{
+    // Looks along z from 3 4 5, turned about y by 30 degrees; near 1, far 4000
+    const float s = 0.5f, c = 0.8660254f, eye[3] = { 3.0f, 4.0f, 5.0f }, farthest = 4000.0f / 3999.0f;
+    const float turn[3][3] = { { c, 0.0f, s }, { 0.0f, 1.0f, 0.0f }, { -s, 0.0f, c } };
+    sMatrix4 toPicture = {};
+    for (int i = 0; i < 4; i++) {
+        float view[3];
+        for (int j = 0; j < 3; j++)
+            view[j] = i < 3 ? turn[i][j] : -(eye[0] * turn[0][j] + eye[1] * turn[1][j] + eye[2] * turn[2][j]);
+        toPicture.m[i][0] = view[0] * 1.5f;
+        toPicture.m[i][1] = view[1] * -2.0f;
+        toPicture.m[i][2] = view[2] * farthest - (i == 3 ? farthest : 0.0f);
+        toPicture.m[i][3] = view[2];
+    }
+    sScreenRays rays;
+    CHECK(FindScreenRays(toPicture, rays));
+    static const float places[3][3] = { { 5.0f, 4.0f, 9.0f }, { -20.0f, 10.0f, 60.0f }, { 300.0f, -50.0f, 900.0f } };
+    for (const float (&place)[3] : places) {
+        float seen[4];
+        for (int j = 0; j < 4; j++)
+            seen[j] = place[0] * toPicture.m[0][j] + place[1] * toPicture.m[1][j] + place[2] * toPicture.m[2][j] + toPicture.m[3][j];
+        const float x = seen[0] / seen[3], y = seen[1] / seen[3], nearness = rays.nearness[0] * (seen[2] / seen[3]) + rays.nearness[1];
+        for (int j = 0; j < 3; j++)
+            CHECK(fabsf((rays.middle[j] + x * rays.right[j] + y * rays.down[j]) / nearness - (place[j] - eye[j])) < 0.002f * seen[3]);
+    }
+    for (int i = 0; i < 4; i++)             // without a vanishing point
+        toPicture.m[i][3] = i == 3 ? 1.0f : 0.0f;
+    CHECK(!FindScreenRays(toPicture, rays));
+    CHECK(!FindScreenRays(sMatrix4{}, rays));
+}
+
 // ---- which images of a picture share memory
 
 static void TestGraphMemory()
@@ -2335,6 +2369,7 @@ int main(int argc, char **argv)
         TestMaterialRules();
     TestSunShadows();
     TestSkyLight();
+    TestScreenRays();
         TestMemoryInMovies();
         TestGameFolder();
         TestDataFolder();
