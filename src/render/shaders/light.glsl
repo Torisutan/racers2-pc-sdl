@@ -40,6 +40,14 @@ bool Meet(uint light, vec3 seen, out vec3 toLight, out float strength)
     return true;
 }
 
+// How much of the sun gets to a place whose light somebody painted into its vertices: a cave is dark there, its entrance bright.
+// Never less than BOUNCED, which stands for the light that comes in from wall to wall: one has to see where one drives.
+const float BOUNCED = 0.35;
+float GetOpen(uint sun, vec3 painted)
+{
+    return sun == 0 ? 1.0 : sun == 2 ? 0.0 : mix(BOUNCED, 1.0, smoothstep(0.0, 0.5, max(painted.r, max(painted.g, painted.b))));
+}
+
 // What comes from everywhere, in numbers for the screen. It changes slowly, so the vertices are enough.
 vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
 {
@@ -53,9 +61,9 @@ vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
     return clamp(around, 0.0, MOST);
 }
 
-// `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
-sLit GetLight(uint first, int count, vec3 around, vec3 own, vec3 facing, vec3 seen, vec3 eye, vec3 base, float unevenness, float roughness, float metal,
-              bool shiny)
+// `open`: see GetOpen. `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
+sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, vec3 facing, vec3 seen, vec3 eye, vec3 base, float unevenness, float roughness,
+              float metal, bool shiny)
 {
     const float size = length(facing);          // some models are bright or dark because of it
     const vec3 normal = size > 0.0 ? facing / size : vec3(0.0);
@@ -72,6 +80,8 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, vec3 facing, vec3 se
         const float towards = dot(normal, toLight);
         if (towards <= 0.0)
             continue;
+        if (LIGHT(light).position.w == 0.0)
+            strength *= open;
         const vec3 more = clamp(own * LIGHT(light).diffuse.rgb * strength, -MOST, MOST);
         lit.light += (ToLight(max(around + more, 0.0)) - lit.around) * (towards * size);
         if (shiny) {

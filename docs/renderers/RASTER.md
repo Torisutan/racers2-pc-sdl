@@ -13,7 +13,8 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
   `sDrawState`, `sModelDraw` and `sModelValues`. Roughly 500 calls for a picture, few triangles.
 - **Only what is in sight is drawn**, terrain too (`sTerrainPicture`). Shadows, reflections and bounced light need the rest as well.
 - Lights are chosen for each object (8 at most, `SetupLights`); there are up to 32 at a time (`cBasicRenderer::MAX_LIGHTS`). All work is done for each vertex, colours are not linear.
-- Some models have their light in the colours of the vertices already (`numLights == -1`). Lit again they would be lit twice.
+- Caves, tunnels and the forest have light painted into the colours of their vertices (`sModelMaterial::glow.w`), and the lights of the game come on top. `numLights == -1`: the colour is final
+  (blob shadows, skid marks, water).
 - A material has glow, ambient, diffuse, specular with a power, and textures of ten kinds (`eMapType`): no roughness, no metal, no normals.
 - The physics has 30 steps a second, pictures come in between with `gSubFrame` (`include/SubFrame.h`). That is where speeds of points on the picture can come from.
 - `VulkanDevice`, `VulkanMemory`, `VulkanScreen`, `VulkanPipelines` exist, shared by both. `/losecard`, `/checkvulkan`, `/pictures`, `/shown` and `/times` have to work here too.
@@ -34,7 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **C. Light and material**
-- [ ] C2 Light that is already in the colours of vertices: find out which models, take it as occlusion or glow
 - [ ] C3 Sun with cascaded shadow maps, soft with distance, and short rays on the screen for contact
 - [ ] C4 Clustered lights with range; shadows for the strongest
 - [ ] C5 Sky as light: the level's own sky filtered into probes, plus haze by distance and height in the sky's colour
@@ -109,3 +109,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B4 Everything is drawn: passes "World" (linear light, 16 bit floats), "Finish" (`finish.frag`, a `cVulkanScreenPass`), "Overlays" (over the finished picture with the colours of the original, `onScreen`). Only opaque things that follow each other are sorted, the rest keeps the order of the game; shadows are still counted volumes until C3. Known: alpha mixes brighter in linear light, so dark things need more of it (`darkens`); the shine of old materials belongs on the visible colour; glowing things add up more softly than in 2001, bloom (D5) has to make up for it. The brightness is within 5 percent of `vulkan` in worlds, menus, movies, bonus game and battle, and up to 8 percent darker where much glows, as in the arena of Xalax
 - B5 Exposure (`exposure.comp`, a `cVulkanComputePass`): each view of a world is measured at 48 x 48 places and the eye takes half a second, at a new level none. Curve and dithering in `finish.frag`. Menus, movies and displays are left as they are: `FindViews` takes only cameras that show ground or sky. `/exposure 100` holds it still, for comparisons; `/checkvulkan` prints it
 - C1 Materials: `light.glsl` lights each pixel (GGX, plastic with 0.045), what comes from everywhere stays with the vertices. Each light is as strong in linear light as the difference it made for the screen in 2001. `cMaterialRules`: roughness from the old shine, exceptions by the names of textures (`s_ownRules`, then the player's `materials.ini` beside `settings.ini`). Exposure may darken as far as the brightest part stays white. Known: the lights of the game are together far brighter than white, models are cut off there or red turns pink, the ground only after its weights; metal mirrors nothing yet, that needs C5. A shader must never copy a whole structure from a buffer (`const sObject object = ...`): that alone cost the Intel chip 7 ms. What shines has a shader of its own (`sLook::shines`), all else gets its light at the vertices
+- C2 Painted light: `sCardMaterial::sun` says how much of the light from directions counts. Painted models (`/scene FILE` lists them) get it as far as the paint is bright (`GetOpen` in `light.glsl`), never less than `BOUNCED`, else one drives in the dark; the paint itself is light from everywhere. Where the paint is all the light (tunnel of Sandy Bay, diffuse 0) the sun is in it and only lamps come on top. For C3: caves have a ceiling, so real shadows may take the place of `GetOpen`, not come on top of it; for C5: the paint also says how much sky gets there

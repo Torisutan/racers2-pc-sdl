@@ -122,7 +122,7 @@ private:
         float          secondTransform[4][3], alpha, leastAlpha;
         uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, numLayers, layers[4];
         float          roughness, metal, shines;
-        uint32_t       isClear;
+        uint32_t       isClear, sun;
     };
     cSystemVector<sCardCamera>     m_cameras;
     cSystemVector<sCardObject>     m_objects;

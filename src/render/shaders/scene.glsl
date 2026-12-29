@@ -32,6 +32,8 @@ struct sMaterial {
     float  roughness, metal;    // as in sSurface, MaterialRules.h
     float  shines;              // by itself, on top of `glow`. Less than 0 = its light gets brighter so many times
     uint   isClear;             // its highlights are not to get as transparent as the rest
+    uint   sun;                 // light from directions gets here: 0 all of it, 1 as far as the light in the colours of its vertices says, 2 none, as
+                                // it is in those colours already
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world

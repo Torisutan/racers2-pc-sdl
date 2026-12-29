@@ -20,6 +20,7 @@ layout(location = 8) flat in uint material;
 layout(location = 9) flat in uint isLit;
 layout(location = 5) in vec3 facing;
 layout(location = 6) in vec3 seen;
+layout(location = 10) in float open;
 #if TERRAIN
 layout(location = 7) in vec4 weights;
 #endif
@@ -70,7 +71,7 @@ void main()
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
         light = vec4(gloss, clamp(own.a, 0.0, 1.0));
         if (shines) {
-            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, facing, seen,
+            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, open, facing, seen,
                                       Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
