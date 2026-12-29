@@ -18,9 +18,15 @@
 
 const VkFormat MOVEMENT_FORMAT = VK_FORMAT_R16G16_SFLOAT;       // of the image with what moves, moved.glsl
 
+// x and y of the first pixel of an image, from -1 to 1 on the picture, and from one to the next
+struct sPixelPlaces { float start[2], step[2]; };
+
 // What is known of the cameras that show a world.
 struct sWorldViews {
     int occlusion, solid;                           // the light that corners do not get (occlusion.frag), in the table of textures. -1 = there is none
+    int last;                                       // the light of the picture before, there. The same
+    int skyCube;                                    // all of the sky, in the table of cubes. The same
+    cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
     cSystemVector<sScreenRays>     rays;            // sCameraShadows::rays is the number in this and the next two
     cSystemVector<sScreenMovement> movements;
     cSystemVector<int>             known;           // is there a picture before that can be used?
@@ -32,8 +38,9 @@ struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
     // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
     // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
+    // `mirrors`: what is smooth mirrors its surroundings (reflect.glsl)
     // `rays`: gets the whole world of each scene, started before this. 0 = nobody follows rays
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, cVulkanRays *rays);
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, int mirrors, cVulkanRays *rays);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -89,7 +96,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; VkDeviceAddress address; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -217,7 +224,7 @@ private:
     unsigned               m_terrainNumber;     // another one for each terrain
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
-    int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces;       // what the shaders are made for
+    int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces, m_mirrors;       // what the shaders are made for
     VkShaderModule         m_shaders[10];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved
     VkPipeline             m_shadowPipelines[2][2];     // ground, holes
     cSystemVector<sPipeline> m_pipelines;
@@ -233,7 +240,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;

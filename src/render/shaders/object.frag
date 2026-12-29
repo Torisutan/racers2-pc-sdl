@@ -35,6 +35,7 @@ layout(location = 0) out vec4 colour;
 #include "light.glsl"
 #include "shadow.glsl"
 #include "surfaces.glsl"
+layout(constant_id = 9) const bool mirrors = false;     // its surroundings (reflect.glsl)
 // Never a copy of all of it: a small graphics chip really reads everything then, for each pixel.
 // The numbers come from the vertex shader. A busy card of AMD's newest kind now and then reads something else there, left over from another triangle
 // (Mesa's has_attr_ring_wait_bug says how that happens on the kind before it). That may cost a pixel, but never the card.
@@ -100,6 +101,10 @@ vec3 GetBounced(float free, vec3 own)
     return max(vec3(free), ((free * (2.0404 * own - 0.3324) + (0.6417 - 4.7951 * own)) * free + (2.7552 * own + 0.6903)) * free);
 }
 
+#if !TERRAIN
+#include "reflect.glsl"
+#endif
+
 // How much of the lamp's light stays away
 float GetLampLoss() { return byLamp && max(lamp.r, max(lamp.g, lamp.b)) > 0.004 ? 1.0 - GetLamp() : 0.0; }
 
@@ -161,13 +166,19 @@ void main()
         const vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0));
         light = vec4(gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free)) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow, clamp(own.a, 0.0, 1.0));
         if (shines) {
+            const float roughness = mirrors ? 1.0 - surface.polish : surface.roughness;
             const sLit lit = GetLight(object.firstLight, object.numLights, gloss, (surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open)) * free, own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,
-                                      shines ? GetLamp() : 1.0, facing, seen, camera.eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
-            // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
+                                      shines ? GetLamp() : 1.0, facing, seen, camera.eye, plain.rgb, unevenness, roughness, surface.metal, true);
+            // Without `mirrors` metal sends back what it gets from everywhere.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
             const vec3 dark = GetDark(lit), bright = clamp(lit.light + lit.sun, 0.0, 1.0);
             light.rgb = clamp(mix(mix(dark, bright, shadow), lit.around * mix(SKY, 1.0, shadow), surface.metal) + around.yzw, 0.0, 1.0);
             shine = lit.shine;
+            if (mirrors) {
+                vec3 part;
+                shine += GetReflected(mix(vec3(surface.straight), clamp(plain.rgb, 0.0, 1.0), surface.metal), roughness, around.x, ToLight(gloss), part);
+                light.rgb = clamp(mix(dark, bright, shadow) + around.yzw, 0.0, 1.0) * (1.0 - surface.metal) * (1.0 - max(part.r, max(part.g, part.b)));
+            }
         }
     }
     if (surface.shines < 0.0)

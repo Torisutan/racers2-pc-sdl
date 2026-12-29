@@ -28,9 +28,6 @@
 #include <stdio.h>
 #include <string.h>
 
-// x and y of the first pixel, and from one to the next
-struct sPixelPlaces { float start[2], step[2]; };
-
 enum { HIT_SIZE = 16 };                 // sHit in hit.glsl
 
 struct cModernRenderer : cShaderRenderer {
@@ -39,7 +36,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -112,6 +109,9 @@ private:
     void FollowPaths();
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
+    // What is smooth mirrors its surroundings: what the picture before shows of them, else the sky.
+    int  HasMirrors() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/noreflections"); }
+    int  FindSkyCube() const;           // in the table of cubes. -1 = there is none
     // "/upscale quality": the world is drawn with fewer pixels than the screen has, so many of them each way. 1 = with all
     float GetWantedPart() const;
     // Only a picture that shows a world: menus and the car builder stay sharp.
@@ -218,7 +218,6 @@ private:
     cSystemVector<VkRect2D> m_steadyViews;              // the part of the picture, as it is drawn,
     cSystemVector<VkRect2D> m_seenViews;                // and on the screen
     cSystemVector<VkRect2D> m_enclosedViews;            // the part of the small picture
-    cSystemVector<sPixelPlaces> m_enclosedPlaces;
     sSkyLight      m_skyLight;          // the last one, for "/checkvulkan"
     int            m_shadowSize;        // pixels of m_shadowMap each way
     cSunShadows    m_sun;               // of this picture
@@ -331,7 +330,7 @@ int cModernRenderer::StartOutput()
     if (WantsFsr() && !HasFsr())
         fprintf(stderr, "The graphics card \"%s\" cannot use FSR 3.1.\n", m_device.m_properties.deviceName);
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), m_device.m_hasRays ? &m_rays : 0) ||
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? &m_rays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
         !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free,
                          { 2, 4, HasBounces() ? 1u : 0u }) ||
@@ -631,6 +630,8 @@ int cModernRenderer::MakePicture(int width, int height)
         m_graph.AddPass("Smooth", { { m_solid, GRAPH_SAMPLED }, { m_raw, GRAPH_SAMPLED }, { m_free, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawOcclusion(commands, 1); });
         used.push_back({ m_solid, GRAPH_SAMPLED });
         used.push_back({ m_free, GRAPH_SAMPLED });
+        if (HasMirrors())
+            used.push_back({ m_last, GRAPH_SAMPLED });
     }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
     if (m_reference.IsOn()) {
@@ -732,7 +733,7 @@ void cModernRenderer::ClearViews()
     m_steadyViews.clear();
     m_seenViews.clear();
     m_enclosedViews.clear();
-    m_enclosedPlaces.clear();
+    m_worldViews.places.clear();
 }
 
 void cModernRenderer::DrawPicture(VkCommandBuffer commands)
@@ -794,6 +795,8 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_objects.SetPart(GetPart());
     PlaceSunShadows(scene);
     FindWorldViews(scene);
+    m_worldViews.last = m_lastPlace;
+    m_worldViews.skyCube = HasMirrors() ? FindSkyCube() : -1;
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene), m_worldViews, GetSceneBefore());
     if (m_reference.IsOn()) {
         cTimed timed("Does it stand still");
@@ -887,6 +890,21 @@ sSkyLight cModernRenderer::FindSky(const cScene &scene)
     if (CmdLine_HasArg("/nohaze"))
         m_skyLight.haze = 0.0f;
     return m_skyLight;
+}
+
+// The game puts the sky of the level into this texture (CopyDefaultSkyBox).
+int cModernRenderer::FindSkyCube() const
+{
+    if (field_4dc != 1)
+        return -1;
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        cCardTexture &texture = const_cast<cCardTexture &>(m_textures[i]);          // the functions of the original are not const
+        if (texture.IsInUse() && texture.UsesDefaultSkyBox() && texture.m_made && texture.m_sides == 6) {
+            const int place = m_textureTable.GetPlace(i, 1);
+            return place == cVulkanTextures::WHITE_CUBE ? -1 : place;
+        }
+    }
+    return -1;
 }
 
 // The name of a texture is only certain once it is drawn.
@@ -1100,7 +1118,7 @@ void cModernRenderer::FindWorldViews(const cScene &scene)
         m_steadyViews.push_back({ { left, top }, { (uint32_t)(right - left), (uint32_t)(bottom - top) } });
         m_seenViews.push_back({ { shownLeft, shownTop }, { (uint32_t)(std::min(shown.x + shown.w, m_width) - shownLeft), (uint32_t)(std::min(shown.y + shown.h, m_height) - shownTop) } });
         m_enclosedViews.push_back({ { left / 2, top / 2 }, { (uint32_t)((right + 1) / 2 - left / 2), (uint32_t)((bottom + 1) / 2 - top / 2) } });
-        m_enclosedPlaces.push_back({ { startX, startY }, { x, y } });
+        m_worldViews.places.push_back({ { startX, startY }, { x, y } });
         sScreenMovement movement = {};
         const sSceneCamera *const old = m_hasLast && camera.before >= 0 ? &before.m_cameras[(size_t)camera.before] : 0;
         const bool known = old && old->area.x == shown.x && old->area.y == shown.y && old->area.w == shown.w && old->area.h == shown.h &&
@@ -1389,7 +1407,7 @@ void cModernRenderer::DrawOcclusion(VkCommandBuffer commands, int smooth)
     for (size_t i = 0; i < m_enclosedViews.size(); i++) {
         const VkRect2D &view = m_enclosedViews[i];
         values.push_back({ m_worldViews.rays[i], { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height },
-                           m_enclosedPlaces[i], (uint32_t)m_worldViews.solid, (uint32_t)m_rawPlace, {}, -1, 0 });
+                           m_worldViews.places[i], (uint32_t)m_worldViews.solid, (uint32_t)m_rawPlace, {}, -1, 0 });
         if (HasBounces() && m_worldViews.known[i]) {
             const VkDeviceAddress movements = m_objects.GetMovements();
             values.back().movements[0] = (uint32_t)movements;

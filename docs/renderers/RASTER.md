@@ -35,7 +35,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D2 Reflections: on the screen, then rays, then probes. Metal mirrors only an even light until then
+- [ ] D2b Reflections by rays where `m_hasRays` and the picture does not show it (`FindOnPicture` in `reflect.glsl` finds nothing): what is hit needs its light (`hit.glsl`, `GetLight`). It is wrong now where trees or hills hide the sky, as on the bamboo of Dino Island. Compare the time; an option if it costs too much
 - [ ] D3 Water and ice: waves, depth, foam at the shore; lava and energy that light their surroundings (as lamps in `cScene::m_allLights`, then they reach everything and throw shadows by themselves)
 - [ ] D4 Haze lit by sun and lights (froxels); sun rays through it
 - [ ] D5 Bloom, lens flares of the game kept, motion blur and depth of field as options that start off
@@ -60,7 +60,8 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 | Error, light | Sandy Bay | Arctic | Dino Island | Mars | Xalax | All |
 |---|---|---|---|---|---|---|
-| `modern`, all of C | 0.311, -12 % | 0.357, +20 % | 0.481, +80 % | 0.343, +34 % | 0.461, +52 % | 0.391 |
+| `modern`, all of C and D2a | 0.306, -12 % | 0.340, +17 % | 0.489, +90 % | 0.344, +35 % | 0.455, +53 % | 0.387 |
+| before D2a | 0.311, -12 % | 0.357, +20 % | 0.481, +80 % | 0.343, +34 % | 0.461, +52 % | 0.391 |
 | `vulkan`, the look of 2001 | 0.245, +3 % | 0.476, +53 % | 0.512, +96 % | 0.413, +61 % | 0.488, +76 % | 0.427 |
 
 Without the light of the sky, occlusion and near bounced light `modern` has 0.383: what is wrong is mostly too much light from everywhere, which the reference does not have (it leaves out painted light, PATHTRACING C0). E1 has to
@@ -125,3 +126,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   movement of the camera need no pass of their own. Near light (C8) takes the light of the picture before as it is then. Known: AMD's header says rgba8 for an image that has 16 bit floats (`lumaHistory`); the first brightness has to count at once (`INFO`); a chip with fewer than 21 writable images for a shader (Intel UHD: 16) cannot.
   Against pictures 4 x 4 as large, 960 x 540, five worlds, driving with `/fast 1`. Error (FLIP) and flicker (wrong change from picture to picture, of 255): every pixel, "Steady" 0.040, 1.69; FSR 0.042, 1.75. Quality 0.050, 2.52; FSR 0.050, 2.29. Performance 0.063, 3.15; FSR 0.059, 2.70, and visibly sharper.
   All passes, Sandy Bay: RX 9060 XT, 1920 x 1080: every pixel 1.20 ms; quality 0.87, FSR 1.52; performance 0.72, FSR 1.32. GeForce MX130, 1280 x 720: 12.0; FSR quality 16.9; performance 6.9, FSR 10.9 (once each). AMD's faster curve for looking back saves 0.1 ms on the RX and loses the lead in error. Half floats were not tried
+- D2a Reflections on the screen: `reflect.glsl` in `object.frag`, for all that shone in 2001 or had its surroundings painted on it (`FindPolish`, as for the path tracer; those second drawings are left out). The ray goes over the depth of "Solid" and takes the light of the last picture, wider the rougher the thing; where that shows nothing, the
+  sky cube of the level, which the game keeps for its own old reflections (`FindSkyCube`). `/noreflections`; not on chips in the processor. Error at the twenty places 0.391 before, 0.387 now; flicker 1.69 before, 1.72 now. Known: normals have to be turned to who looks, many models have one side only and mirrored all the sky from behind;
+  the same distances for each pixel make rings; signs for the player mirror nothing; water (`combine` 5) waits for D3. World and all passes: RX 9060 XT, 1920 x 1080: Sandy Bay 1.20 to 1.26 ms, Arctic 1.35 to 1.47, Xalax 1.81 to 2.13. GeForce MX130, 1280 x 720: Sandy Bay 10.6 to 11.8, Xalax 19.0 to 22.1, and twice as much more before rays were left out where little is mirrored
