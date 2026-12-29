@@ -33,6 +33,7 @@
 #include "RaceControl.h"   // g_raceMgr @0x00554474
 #include "Textures.h"        // cMaterialProps
 #include "MobilePhysics.h"   // cAtomPhysics::PhysicsDeltaTime @0x005790d0 (the physics tick length)
+#include <iterator>      // std::size
 
 float cLegoRacer::m_CDMutedForFanfare;   // 0x0056ec44
 float cLegoRacer::m_CDOrigVolBeforeMute;   // 0x0056ec48
@@ -492,7 +493,7 @@ cLegoRacer *cLegoRacer::CreateARacer(int idx)
 {
     sRacePlayerRecord *rec = &gpRaceData->m_players[idx];
     char buf[24];
-    sprintf(buf, "Player %d", idx);
+    snprintf(buf, std::size(buf), "Player %d", idx);
 
     cCamera *camera = 0;
     if (rec->m_viewport != -1)
@@ -724,13 +725,13 @@ void cLegoRacer::InitialiseObject()
     if (gameMode != 3) {
         char name[24];
         if (gTheGameManager.m_gameMode == 4)
-            sprintf(name, "Track %d Pos %d", gpRaceData->m_track, record->m_racerNumber);
+            snprintf(name, std::size(name), "Track %d Pos %d", gpRaceData->m_track, record->m_racerNumber);
         else if (gTheGameManager.m_gameMode == 5)
-            sprintf(name, "Battle Pos %d", record->m_racerNumber);
+            snprintf(name, std::size(name), "Battle Pos %d", record->m_racerNumber);
         else if (m_playerSlot == 0)
-            sprintf(name, "Bonus Start");
+            snprintf(name, std::size(name), "Bonus Start");
         else
-            sprintf(name, "Guard Pos %i", m_playerSlot);
+            snprintf(name, std::size(name), "Guard Pos %i", m_playerSlot);
         if (CmdLine_HasArg("/startpos"))
             CmdLine_GetArgValue("/startpos", name, 23);
 

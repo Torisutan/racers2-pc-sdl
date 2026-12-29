@@ -25,6 +25,7 @@
 #include "InitGeneralMobile.h"
 #include "ObjectControlWord.h"
 #include <stdio.h>
+#include <iterator>      // std::size
 
 // cExplosionRenderer vtable (PC 0x00532db0). Address is reloc-masked at link; the extern only
 // needs to exist so MSVC emits the reloc'd vtable store.
@@ -110,7 +111,7 @@ void cExplosionManager::Initialise()
         m_texFireball = gpRenderer->LoadTexture("game data\\common\\effects\\common\\textures\\fireball\\combined.tga", 0, -1, 1, 1);
         m_texSnowflake = gpRenderer->LoadTexture("game data\\arctic\\textures\\snowflakes\\snowflake2.tga", 0, -1, 1, 1);
         for (int i = 0; i < 0x10; i++) {
-            sprintf(fileName, "game data\\common\\effects\\explosions\\textures\\ring%02d.tga", i + 1);
+            snprintf(fileName, std::size(fileName), "game data\\common\\effects\\explosions\\textures\\ring%02d.tga", i + 1);
             m_ringTex[i] = gpRenderer->LoadTexture(fileName, 0, -1, 1, 1);
         }
 
@@ -120,7 +121,7 @@ void cExplosionManager::Initialise()
         for (int j = 0; j < debrisCount; j++) {
             cExplosionSmokingDebris *debris = m_smokingDebris.Element(j);
 
-            sprintf(ExplosionObjectGM.name.d, "Explosion Boulder %d", j);
+            snprintf(ExplosionObjectGM.name.d, std::size(ExplosionObjectGM.name.d), "Explosion Boulder %d", j);
             debris->SetDebrisObject(new cBoulderObject(8, &ExplosionObjectGM));
             debris->GetDebrisObject()->InitialiseObject();
             debris->GetDebrisObject()->m_State.SetFlag22(1);

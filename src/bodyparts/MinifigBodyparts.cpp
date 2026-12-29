@@ -12,6 +12,7 @@
 #include "Models.h"
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
+#include <iterator>      // std::size
 
 // cBodypartManager::InitialiseObject()  (OG 0x0044cd00, 0xafc bytes; PS2 0x0028c430, slot 4) -- read the eight lists of
 // part names: count the lines, make a record for each and give it the full path of its texture or model. A head whose
@@ -330,7 +331,7 @@ int cBodypartManager::GetHeadID(const char *name, int &variant)
     char small[64];
     int  i;
 
-    sprintf(full, "%s head", name);
+    snprintf(full, std::size(full), "%s head", name);
     for (i = 0; i < m_numHeads; i++) {
         GetSmallerName(small, m_heads[i].m_name);
         if (strcmp(small, name) == 0) {
@@ -362,7 +363,7 @@ int cBodypartManager::GetTorsoID(const char *name, int &variant)
     char small[64];
     int  i;
 
-    sprintf(full, "%s torso", name);
+    snprintf(full, std::size(full), "%s torso", name);
     for (i = 0; i < m_numTorsos; i++) {
         GetSmallerName(small, m_torsos[i].m_name);
         if (strcmp(small, full) == 0) {
@@ -393,7 +394,7 @@ int cBodypartManager::GetLegsID(const char *name)
     char full[64];
     char small[64];
 
-    sprintf(full, "%s legs", name);
+    snprintf(full, std::size(full), "%s legs", name);
     for (int i = 0; i < m_numLegs; i++) {
         GetSmallerName(small, m_legs[i].m_name);
         if (strcmp(small, full) == 0)

@@ -4,6 +4,7 @@
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "LapTimer.h"
 #include "MathsConstants.h"
+#include <iterator>      // std::size
 
 // cLapTimer::cLapTimer(sInitLapTimer*) (PC 0x004c17b0, inlined in PAL 0x00263c70)
 cLapTimer::cLapTimer(sInitLapTimer *init)
@@ -167,7 +168,7 @@ void cLapTimerManager::InitialiseObject()
             cMemorySystem::GetMemorySys()->GetMemoryHigh(MOST_RACERS * 15 * sizeof(float), "LapTimesMemStore");
         char buf[16];
         for (int i = 0; i < MOST_RACERS; i++) {
-            sprintf(buf, "Lap Timer %d", i);
+            snprintf(buf, std::size(buf), "Lap Timer %d", i);
             arg.name = String24(buf);
             cLapTimer *t = new cLapTimer(&arg);
             m_timers[i] = t;

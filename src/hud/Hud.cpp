@@ -123,7 +123,7 @@ void cHUD::InitialiseObject()
     cObject::InitialiseObject();
     if (manager->m_mapMode == 0 || manager->m_mapMode == 2) {
         char arrowName[32];
-        sprintf(arrowName, "%s CPArrow", m_objName.d);
+        snprintf(arrowName, std::size(arrowName), "%s CPArrow", m_objName.d);
         sInitGeneralMobile init(
             sInitCObject(0xe, String24(arrowName), String24("")),
             sInitMobilePhysics(sInitAtomPhysics(Vector(0.0f, 0.0f, 0.0f), Quaternion(Vector(0.0f, 0.0f, 0.0f), 1.0f),
@@ -812,7 +812,7 @@ void cHUD::UpdateGoldenBrick()
     int n = awards.GetNumGoldenBricks();
 
     String24 buf;
-    sprintf(buf.d, "%d/%d", n, 0x23);
+    snprintf(buf.d, std::size(buf.d), "%d/%d", n, 0x23);
     m_texts[16]->SetText((const unsigned char *)buf.d, 0xc, 0.0f);
 }
 
@@ -852,7 +852,7 @@ void cHUD::SetUpCarUpgrades()
             case 2:  slot = 3; type = 2; break;
             default: slot = 1; type = 0; break;
             }
-            sprintf(buf, "%d", awards.GetNumCarBonuses(type));
+            snprintf(buf, std::size(buf), "%d", awards.GetNumCarBonuses(type));
             m_texts[slot]->SetText((const unsigned char *)buf, 4, 0.0f);
             i++;
         } while (i < 3);
@@ -1215,7 +1215,7 @@ void cHUDManager::InitialiseObject()
 
     for (int i = 0; i < m_numHUDs; i++) {
         char buf[20];
-        sprintf(buf, "HUD %d", i);
+        snprintf(buf, std::size(buf), "HUD %d", i);
         arg.name = String24(buf);
         m_huds[i] = new cHUD(&arg);
         m_huds[i]->InitialiseObject();                              // cObject slot 4 = InitialiseObject (virtual)
@@ -1302,7 +1302,7 @@ void cHUD::UpdateTarget()
             // costs one instruction of the frame's worth of layout.
             int place = target->m_checkPointInfo->m_i3c;   // the racer's race position (1..8)
             if (place >= 1 && place <= MOST_RACERS) {
-                sprintf(buf, ": %d", place);
+                snprintf(buf, std::size(buf), ": %d", place);
                 int id = GetSTNDTHTextID(place);
                 cTextString *txt = m_texts[15];
                 cFont *font = (cFont *)gTheGameManager.m_fontMgr->m_fonts[3];

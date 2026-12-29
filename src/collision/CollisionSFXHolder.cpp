@@ -8,6 +8,7 @@
 #include "MiniFigConstants.h"
 #include "InitSoundEffect.h"
 #include <stdio.h>
+#include <iterator>      // std::size
 
 // [inferred names] Named in the source: retail loads them from memory where a plain number is folded or stored directly.
 const float g_five531118 = 5.0f;   // 0x00531118
@@ -31,7 +32,7 @@ void cCollisionSFXManager::InitialiseObject()
             char path[128];
             name[3] = (char)('0' + (i + 1) / 10);
             name[4] = (char)('0' + (i + 1) % 10);
-            sprintf(path, "Game Data\\Sounds\\impacts\\%s.vag", name);
+            snprintf(path, std::size(path), "Game Data\\Sounds\\impacts\\%s.vag", name);
             sFileName fileName(path);
             String24 effectName(name);
             sInitSoundEffect effect(effectName, fileName, m_objName, 1);

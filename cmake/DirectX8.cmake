@@ -13,4 +13,5 @@ file(COPY ${LR2_DX8_HEADERS} DESTINATION "${LR2_DX8_INCLUDE}")
 add_library(LR2_DirectX8 INTERFACE)
 add_library(LR2::DirectX8 ALIAS LR2_DirectX8)
 target_include_directories(LR2_DirectX8 SYSTEM INTERFACE "${LR2_DX8_INCLUDE}")
-target_link_libraries(LR2_DirectX8 INTERFACE "${LR2_DX8_SDK}/lib/d3d8.lib" "${LR2_DX8_SDK}/lib/d3dx8.lib")
+# d3dx8.lib calls sprintf, which today's C library only has as code in its header. The last one has it as a function, for such old libraries.
+target_link_libraries(LR2_DirectX8 INTERFACE "${LR2_DX8_SDK}/lib/d3d8.lib" "${LR2_DX8_SDK}/lib/d3dx8.lib" legacy_stdio_definitions.lib)

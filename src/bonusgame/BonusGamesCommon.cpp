@@ -18,6 +18,7 @@
 static const float g_pt01_534564 = 0.01f;   // 0x00534564
 static const float g_pt5_53456c = 0.5f;   // 0x0053456c
 #include "BonusGamesCommon.h"   // TimeGateValues + the intro-script name strings
+#include <iterator>      // std::size
 
 float TimeGateValues[21] = {   // 0x0054934c
     30.0f, 25.0f, 20.0f,
@@ -895,7 +896,7 @@ void cBonusGameManager::UpdateMapHUDItems()
 void cBonusGameManager::UpdateScoreHUDItems()
 {
     char text[16];
-    sprintf(text, "%d/%d", f74, count);
+    snprintf(text, std::size(text), "%d/%d", f74, count);
     m_scoreText->SetText((const unsigned char *)text, 0, 0.0f);
     m_scoreText->SetScale(m_scoreTextScale);
     m_scoreOverlay->SetVisibility(1);

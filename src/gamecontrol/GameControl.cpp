@@ -74,6 +74,7 @@ sRaceData *gpRaceData = &gTheGameManager.m_raceData;                       // 0x
 // DestroyTrack helpers (declared-only; addresses masked): the CRT sprintf, the cRaceManager deferred-sound
 // unload (a no-`this` forward on PC), and the 4 track/battle/bonus/static layer-name strings.
 #include <stdio.h>
+#include <iterator>      // std::size
 
 // GetWorldName helpers (addresses masked as relocs). FUN_004b4a60 = "is a levelname override set?" (__cdecl,
 // returns int); FUN_004b4a80 = copy the override into a caller buffer (__cdecl). World-name string literals +
@@ -107,7 +108,7 @@ char *cGameManager::GetWorldName(int world)
         }
     }
     static sDirectoryName worldPath;               // 0x0055e060 (guard 0x0055e108)
-    sprintf(worldPath.path, "Game Data\\Saved Worlds\\%s.wrl", local);
+    snprintf(worldPath.path, std::size(worldPath.path), "Game Data\\Saved Worlds\\%s.wrl", local);
     return worldPath.path;
 }
 
@@ -282,11 +283,11 @@ void cGameManager::DestroyTrack()
 
     char buf[20];
     if (m_gameMode == 4)
-        sprintf(buf, "Track %d", gpRaceData->m_track);
+        snprintf(buf, std::size(buf), "Track %d", gpRaceData->m_track);
     else if (m_gameMode == 5)
-        sprintf(buf, "Battle");
+        snprintf(buf, std::size(buf), "Battle");
     else
-        sprintf(buf, "Bonus");
+        snprintf(buf, std::size(buf), "Bonus");
     m_world->RemoveLayerMask(String24(buf));
     m_world->RemoveLayerMask(String24("Static"));
 
@@ -785,7 +786,7 @@ void cGameManager::PlayMusic(int type, int track)
         name = "menu";
         break;
     }
-    sprintf(file.name, "game data\\music\\%s", name);
+    snprintf(file.name, std::size(file.name), "game data\\music\\%s", name);
     snd->CdStopTrack();
     snd->CdSetStreamingMusic(file, 1);
     if (track > 0)
@@ -993,11 +994,11 @@ void cGameManager::LoadTrack()
     // the OG really does hand String24 an uninitialised buffer in that case, so no default is written.
     char buf[20];
     if (m_gameMode == 4)
-        sprintf(buf, "Track %d", gpRaceData->m_track);
+        snprintf(buf, std::size(buf), "Track %d", gpRaceData->m_track);
     else if (m_gameMode == 5)
-        sprintf(buf, "Battle");
+        snprintf(buf, std::size(buf), "Battle");
     else if (m_gameMode == 6)
-        sprintf(buf, "Bonus");
+        snprintf(buf, std::size(buf), "Bonus");
     m_world->LoadLayerMask(String24(buf), 0);
 
     m_loadingScreensMgr->SetLoadingProgress(0.25f);
@@ -1019,7 +1020,7 @@ void cGameManager::LoadTrack()
         // buffer is the String24 itself, so the sprintf overwrites what the ctor just wrote.
         String24 aiName("AI Supervisor Bonus");
         if (m_gameMode == 4)
-            sprintf((char *)&aiName, "AI Supervisor Track %d", gpRaceData->m_track);
+            snprintf(aiName.d, std::size(aiName.d), "AI Supervisor Track %d", gpRaceData->m_track);
         cObject *ai = cObject::GetcObject(aiName, 1, 0);
         if (m_raceMgr != 0)
             m_raceMgr->m_aiSupervisor = ai;
@@ -1027,7 +1028,7 @@ void cGameManager::LoadTrack()
 
     if (m_gameMode == 4) {
         String24 cpName;
-        sprintf((char *)&cpName, "CP Supervisor Track %d", gpRaceData->m_track);
+        snprintf(cpName.d, std::size(cpName.d), "CP Supervisor Track %d", gpRaceData->m_track);
         cCheckPointSupervisor *cp = (cCheckPointSupervisor *)cObject::GetcObject(cpName, 1, 0);
         m_raceMgr->m_checkPoints = cp;
         cp->SetLaps(gpRaceData->m_numLaps, gpRaceData->m_gameMode == 5);

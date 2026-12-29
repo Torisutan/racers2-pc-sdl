@@ -16,6 +16,7 @@
 #endif
 #include "retail.h"
 #include "MemorySystem.h"
+#include <iterator>      // std::size
 
 void SetUp();                // tests.cpp
 #ifdef WITH_ORIGINAL
@@ -166,14 +167,14 @@ static int CompareWithOriginal(int calls, int names, char **name)
                 bad[kind]++;
                 if (!detail[0]) {
                     if (!a || !b)
-                        sprintf(detail, "kind %d, case %d: crash in the %s", kind, i, a ? "original" : b ? "port" : "port and original");
+                        snprintf(detail, std::size(detail), "kind %d, case %d: crash in the %s", kind, i, a ? "original" : b ? "port" : "port and original");
                     else if (at == x.size() || at == y.size())
-                        sprintf(detail, "kind %d, case %d: %d and %d words", kind, i, (int)x.size(), (int)y.size());
+                        snprintf(detail, std::size(detail), "kind %d, case %d: %d and %d words", kind, i, (int)x.size(), (int)y.size());
                     else {
                         float f, g;
                         memcpy(&f, &x[at], 4);
                         memcpy(&g, &y[at], 4);
-                        sprintf(detail, "kind %d, case %d, word %d: port %08x (%.9g), original %08x (%.9g)", kind, i, (int)at,
+                        snprintf(detail, std::size(detail), "kind %d, case %d, word %d: port %08x (%.9g), original %08x (%.9g)", kind, i, (int)at,
                                 x[at], f, y[at], g);
                     }
                 }

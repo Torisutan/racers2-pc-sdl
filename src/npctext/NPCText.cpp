@@ -68,6 +68,7 @@ extern "C" int NPCText_GetObjectSize()
 // Base cObject body occupies [0..0x57]; own fields follow.
 #include "NPCText.h"   // cNPCTextManager : cObject spine definition (flat __vftable/base == cObject base)
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
+#include <iterator>      // std::size
 
 // cNPCTextManager::GetNPCList(int type, int& count)  (OG FUN_004600a0, 0x004600a0, 0x90 bytes)
 // Return the NPC id list for a category and its entry count. `this` is unused (the body reads only
@@ -322,7 +323,7 @@ void cNPCTextManager::DestroyNPCs(int ctx)
         if ((mask & (1 << bit)) != 0) {
             int n = gJibberInfo[bit].count;
             while (--n >= 0) {
-                sprintf(tmp.d, "%s%d", gJibberInfo[bit].fmtName, n + 1);
+                snprintf(tmp.d, std::size(tmp.d), "%s%d", gJibberInfo[bit].fmtName, n + 1);
                 cSoundEffect *sound = snd->SfxGetSound(this, &tmp);
                 if (sound != 0)
                     snd->SfxRemoveSound(sound);
@@ -347,11 +348,11 @@ void cNPCTextManager::LoadNPCs(int ctx)
         if ((mask & (1 << bit)) != 0) {
             int count = gJibberInfo[bit].count;
             for (int i = 0; i < count; i++) {
-                sprintf(nameBuf.d, "%s%d", gJibberInfo[bit].fmtName, i + 1);
+                snprintf(nameBuf.d, std::size(nameBuf.d), "%s%d", gJibberInfo[bit].fmtName, i + 1);
                 if (i + 1 < 10)
-                    sprintf(pathBuf.name, "Game Data\\Sounds\\Voices\\%s0%d.vag", gJibberInfo[bit].altName, i + 1);
+                    snprintf(pathBuf.name, std::size(pathBuf.name), "Game Data\\Sounds\\Voices\\%s0%d.vag", gJibberInfo[bit].altName, i + 1);
                 else
-                    sprintf(pathBuf.name, "Game Data\\Sounds\\Voices\\%s%d.vag", gJibberInfo[bit].altName, i + 1);
+                    snprintf(pathBuf.name, std::size(pathBuf.name), "Game Data\\Sounds\\Voices\\%s%d.vag", gJibberInfo[bit].altName, i + 1);
                 sInitSoundEffect desc(nameBuf, pathBuf, m_objName);
                 snd->SfxAddSound(&desc, this, 0);
             }

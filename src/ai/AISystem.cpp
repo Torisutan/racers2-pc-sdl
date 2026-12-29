@@ -26,6 +26,7 @@ short g_AIQuadTexture;   // 0x00679c44
 #include "GenMobile.h"     // cGeneralMobile (ApproxCollisionPredict reads its radius, position and velocity)
 #include <stdio.h>        // sprintf (cRegisterAISupervisor::ConvertInitDataToNewFormat)
 #include "InitCObject.h"  // sInitCObject -- the record header ConvertInitDataToNewFormat names
+#include <iterator>      // std::size
 
 // The editor's control-point marker model path, a file-scope sDirectoryName constructed at load time.
 // OG initialiser 0x004b57e0 (0x10): `push 0x0054a1b0` (the string below, read from the PE),
@@ -1148,7 +1149,7 @@ int cRegisterAISupervisor::ConvertInitDataToNewFormat(void *data, unsigned int &
 {
     if (version < 2) {
         sInitCObject *init = (sInitCObject *)data;
-        sprintf(init->name.d, "AI Supervisor Layer %i", init->GetLayer());
+        snprintf(init->name.d, std::size(init->name.d), "AI Supervisor Layer %i", init->GetLayer());
         return 1;
     }
     return 0;

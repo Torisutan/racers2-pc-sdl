@@ -7,6 +7,7 @@
 #include "MathsConstants.h"
 
 #include <stdio.h>
+#include <iterator>      // std::size
 
 // Layout of the two player rows, measured from the panel's own position. Names [inferred].
 static const float RowHeight = 0.05f;          // 0x00530488
@@ -69,7 +70,7 @@ void cPostRaceInfo::Begin(int id, const sPoint &position)
             *text = gOverlayManager.GetTextString(props, -1);
             (*text)->SetScale(PostRaceTextScale);
             static char buffer[8];   // 0x00561a28  [size inferred: the next object is 8 bytes on]
-            sprintf(buffer, "%d", i == 0 ? gpRaceData->m_hostWins : gpRaceData->m_leagueRace - gpRaceData->m_hostWins);
+            snprintf(buffer, std::size(buffer), "%d", i == 0 ? gpRaceData->m_hostWins : gpRaceData->m_leagueRace - gpRaceData->m_hostWins);
             (*text)->SetText((const unsigned char *)buffer, 4, 0.0f);
             (*text)->SetPosition(pos, -1);
             text++;

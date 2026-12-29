@@ -251,8 +251,29 @@ static bool ReportOwnAddress(tSocket handle, int family)
     return (family == IPV4 ? setsockopt(handle, IPPROTO_IP, IP_PKTINFO, &on, sizeof(on)) : setsockopt(handle, IPPROTO_IPV6, IPV6_RECVPKTINFO, &on, sizeof(on))) == 0;
 }
 
+#ifdef __APPLE__
+// macOS also sends from an IPv4 address that this computer does not have any more, and no answer ever comes back.
+static bool HasIPv4(unsigned int address)
+{
+    const tSocket handle = socket(AF_INET, SOCK_DGRAM, 0);
+    if (handle == NO_SOCKET)
+        return false;
+    sockaddr_in system;
+    memset(&system, 0, sizeof(system));
+    system.sin_family = AF_INET;
+    system.sin_addr.s_addr = htonl(address);
+    const bool has = bind(handle, (const sockaddr *)&system, sizeof(system)) == 0;
+    Close(handle);
+    return has;
+}
+#endif
+
 static bool SendFrom(tSocket handle, sockaddr_storage &to, tLength length, const void *data, int size, const unsigned int (&own)[4])
 {
+#ifdef __APPLE__
+    if (to.ss_family == AF_INET && !HasIPv4(own[3]))
+        return false;
+#endif
     uControl control;
     memset(&control, 0, sizeof(control));
     char packet[PLATFORM_PACKET_SIZE];      // the system wants one that it could write to

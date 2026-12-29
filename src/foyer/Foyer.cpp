@@ -19,6 +19,7 @@
 // initializer 0x0043a1e0 (jmp thunk 0x0043a1d0), the first code of foyer.obj. Discovery Foyer.md.
 cRegisterFoyerStartPos RegisterFoyerStartPos;   // 0x0056cb90
 #include "Foyer.h"
+#include <iterator>      // std::size
 
 const char *Positions[8] = {   // 0x00530c7c
     "intro3_workman2pos",
@@ -659,12 +660,12 @@ void cFoyerManager::GetJumpPointScriptFileName(sFileName &out, int world, int ro
         char buf[0x40];
         CmdLine_GetArgValue("/levelname", buf, 0x40);
         if (strcmp(buf, "geoff#\\default world") == 0) {
-            sprintf(out.name, "Game Data\\scripts\\%s\\Default Jump Point\\%s %s.txt",
+            snprintf(out.name, std::size(out.name), "Game Data\\scripts\\%s\\Default Jump Point\\%s %s.txt",
                     ScriptNameDirs[world], ScriptNamePrefixes[row], ScriptNames[col]);
             return;
         }
     }
-    sprintf(out.name, "Game Data\\scripts\\%s\\Jump Point\\%s %s.txt",
+    snprintf(out.name, std::size(out.name), "Game Data\\scripts\\%s\\Jump Point\\%s %s.txt",
             ScriptNameDirs[world], ScriptNamePrefixes[row], ScriptNames[col]);
 }
 

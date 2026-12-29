@@ -18,6 +18,7 @@
 #include "CollisionSystem.h" // cCollisionSystem::Delete
 #include "UniqueBlocks.h"    // cLegoUniqueBlocks::GetUniqueModel
 #include "MemorySystem.h"
+#include <iterator>      // std::size
 
 cDetachedBricksManager gDetachedBricksManager;   // 0x0056d100
 
@@ -170,7 +171,7 @@ void cCarBrickManager::InitialiseObject()
                 DefaultBrick.placement = placed;
                 DefaultBrick.manager = this;
                 char name[0x18];
-                sprintf(name, "LegoBrick%d", BrickID++);
+                snprintf(name, std::size(name), "LegoBrick%d", BrickID++);
                 strcpy(DefaultBrick.name.d, name);
                 cLegoCarBrick *brick = new cLegoCarBrick(DefaultBrick);
                 *brickSlot = brick;

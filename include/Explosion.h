@@ -2,6 +2,7 @@
 #define LR2_EXPLOSION_H
 #include "ObjectAt.h"
 #include "LayoutCheck.h"
+#include <stddef.h>
 
 // Explosion effect subsystem (Explosion Manager.cpp / Explosion Effects.cpp).
 // PS2 oracle: cExplosionManager + cExplosionList + the cExplosion<Type> effect hierarchy

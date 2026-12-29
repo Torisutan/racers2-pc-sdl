@@ -16,7 +16,7 @@
 | 12. Vulkan | done (see below) |
 | 12a. The first release, with support for RecompLauncher and recomp.fyi. Only when the steps before it are done and tested (see below) | |
 | 12b. A modern renderer and one that traces paths | [docs/renderers/LOOP.md](renderers/LOOP.md) |
-| 13. Other systems: macOS, aarch64, Wii, PSP | last |
+| 13. Other systems: macOS, aarch64, Wii, PSP | aarch64 done, macOS begun |
 
 ## 64-bit and Linux (step 5)
 
@@ -430,6 +430,20 @@ Decided beforehand:
   - Tried on 64-bit Windows, Arch Linux and the Raspberry Pi 4: no Vulkan library, no driver or no such graphics card, and only the processor to draw. OpenGL draws the same picture then as with
     `/renderer opengl`. With `/renderer vulkan` the game says what is missing instead
   - `/opengles` and `/checkopengl` choose OpenGL by themselves
+
+## macOS (step 13)
+
+Tried on a MacBook with an Intel processor and macOS 26, with Apple's Clang 21 and SDL 3.4.22 built from source.
+
+- [x] It builds with the strict settings. Apple rejects `sprintf`; `snprintf` with `std::size` stands in for it everywhere
+- [x] Same results: 71 of 71 functions as in the original, and races in all five worlds and with a driver are the same bit for bit as on Windows
+- [x] OpenGL 4.1 without errors. There is no Vulkan without MoltenVK, the game then takes OpenGL by itself
+- [x] macOS sends from an IPv4 address the computer has lost, so a network game would have stopped when it changed. The game asks before now
+- [x] Menus, both builders, a movie, weapons, the bonus game and split screen, looked at as pictures
+- [ ] Sound, controllers, full screen and a network race against the other systems
+- [ ] An application (`.app`) with an icon, made by GitHub for Intel and Apple processors
+- [ ] A Mac with an Apple processor
+- [ ] `/renderer vulkan` and `modern` with MoltenVK
 
 ## Multiplayer (step 10)
 

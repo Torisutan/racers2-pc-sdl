@@ -13,6 +13,7 @@
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 #include "GameData.h"   // gpGameData->m_language
 #include <stdio.h>
+#include <iterator>      // std::size
 
 // cOverlayTextureManager::cOverlayTextureManager()  (OG 0x00434240, 0x60 bytes; PS2 0x00340d10) — m_loaded is cleared
 // before the compiler-generated construction of m_tex (cTextureRect's default ctor), so it is in the initialiser
@@ -170,9 +171,9 @@ void cOverlayTextureManager::LoadHUDTextures(int mode)
                 case 4:  strcpy(MapName, "carcraze");  break;   // 0x0053e768
                 default: strcpy(MapName, "sandy");     break;   // 0x0053e760
             }
-            sprintf(EntireName, "Game Data\\HUD\\Maps\\%s%d.tga", MapName, gpRaceData->m_track);
+            snprintf(EntireName, std::size(EntireName), "Game Data\\HUD\\Maps\\%s%d.tga", MapName, gpRaceData->m_track);
         } else {
-            sprintf(EntireName, "Game Data\\HUD\\Bonus Games\\Map.tga");   // 0x0054010c, 2 args
+            snprintf(EntireName, std::size(EntireName), "Game Data\\HUD\\Bonus Games\\Map.tga");   // 0x0054010c, 2 args
         }
         m_tex[28].m_handle = gpRenderer->LoadTexture(EntireName, 0, -1, 1, 1);
         m_tex[28].Fn434b00();
@@ -450,7 +451,7 @@ void cOverlayTextureManager::RemoveCharacterFaceTextures(int world)
 // DEAD this (out=[esp+4], idx=[esp+8], RET 8). Called by LoadPlayerFace/LoadPlayerFaceTextures @0x435a54.
 void cOverlayTextureManager::GetPlayerFaceFileName(sFileName &out, int idx)
 {
-    sprintf(out.name, "Game Data\\HUD\\Text box faces\\Player faces %d.tga", (idx - 100) / 4 + 1);
+    snprintf(out.name, std::size(out.name), "Game Data\\HUD\\Text box faces\\Player faces %d.tga", (idx - 100) / 4 + 1);
 }
 
 // cOverlayTextureManager::GetPlayerFaceIndex(const sCharacterInfo*)  (OG 0x004359a0, 0x8e bytes;
@@ -599,7 +600,7 @@ void cOverlayTextureManager::LoadMenuTextures(int mode)
             default: language = "English"; break;
             }
             sFileName path;
-            sprintf(path.name, "Game Data\\Frontend\\Frontend bits\\Misc\\Loading languages\\Loading word %s.tga", language);
+            snprintf(path.name, std::size(path.name), "Game Data\\Frontend\\Frontend bits\\Misc\\Loading languages\\Loading word %s.tga", language);
             m_tex[0xb2].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);
             Fn434e00(0xb2);
         }
@@ -809,7 +810,7 @@ void cOverlayTextureManager::LoadSecondaryBackGroundTextures()
         const char *colours[4] = { "Blue", "Red", "Yellow", "Orange" };
         int slot = 0xe9;
         for (int c = 0; c < 4; c++) {
-            sprintf(fn.name, "Game Data\\Frontend\\Background\\%s\\Back%s1.tga", "PC", colours[c]);
+            snprintf(fn.name, std::size(fn.name), "Game Data\\Frontend\\Background\\%s\\Back%s1.tga", "PC", colours[c]);
             int len = (int)strlen(fn.name);
             for (int n = 0; n < 4; n++) {
                 fn.name[len - 5] = (char)('1' + n);
@@ -932,7 +933,7 @@ void cOverlayTextureManager::LoadLoadingScreenTextures(int world)
         default: worldName = "Frontend"; break;
         }
 
-        sprintf(path.name, "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Backgrounds\\%s\\Loading %s 01.tga", "PC", worldName);
+        snprintf(path.name, std::size(path.name), "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Backgrounds\\%s\\Loading %s 01.tga", "PC", worldName);
         int len = (int)strlen(path.name);
         for (int i = 0; i < 4; i++) {
             path.name[len - 5] = (char)('1' + i);
@@ -940,7 +941,7 @@ void cOverlayTextureManager::LoadLoadingScreenTextures(int world)
             Fn434e00(0x10e + i);
         }
 
-        sprintf(path.name, "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Loading bar %s.tga", worldName);
+        snprintf(path.name, std::size(path.name), "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Loading bar %s.tga", worldName);
         m_tex[0x112].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);
         Fn434d90(0, 0, 30, 63, 0x112, 1.0f / 64.0f, 1.0f / 64.0f);
         m_tex[0x113].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);
@@ -959,11 +960,11 @@ void cOverlayTextureManager::LoadLoadingScreenTextures(int world)
         case 8:  language = "Swedish"; break;
         default: language = "English"; break;
         }
-        sprintf(path.name, "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Loading languages\\Loading word %s.tga", language);
+        snprintf(path.name, std::size(path.name), "Game Data\\Frontend\\Frontend bits\\Loading Screens\\Loading languages\\Loading word %s.tga", language);
         m_tex[0x115].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);
         Fn434e00(0x115);
 
-        sprintf(path.name, "Game Data\\Frontend\\Frontend bits\\Loading Screens\\equaliser %s.tga", worldName);
+        snprintf(path.name, std::size(path.name), "Game Data\\Frontend\\Frontend bits\\Loading Screens\\equaliser %s.tga", worldName);
         m_tex[0x116].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);
         Fn434d90(0, 6, 63, 18, 0x116, 1.0f / 64.0f, 1.0f / 64.0f);
         m_tex[0x117].m_handle = gpRenderer->LoadTexture(path.name, 0, -1, 1, 1);

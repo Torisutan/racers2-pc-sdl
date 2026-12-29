@@ -11,6 +11,7 @@
 #include "retail.h"
 #include "Application.h"
 #include "MemorySystem.h"
+#include <iterator>      // std::size
 
 namespace retail {
 bool mapped;
@@ -93,7 +94,7 @@ int StartWithOriginal(int argc, char **argv)
     char self[MAX_PATH];
     GetModuleFileNameA(0, self, MAX_PATH);
     static char line[8192];
-    sprintf(line, "\"%s\" --child", self);
+    snprintf(line, std::size(line), "\"%s\" --child", self);
     for (int i = 1; i < argc; i++) {
         strcat(line, " \"");
         strcat(line, argv[i]);

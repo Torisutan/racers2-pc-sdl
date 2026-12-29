@@ -32,6 +32,7 @@ cClassRegistration *pRegisterMapMarker = &RegisterMapMarker;   // 0x0053fb90
 #include "CheckPoint.h"    // cCheckPointSupervisor / cCheckPointObjectInfo -- the entity table
 #include "GenMobile.h"     // cGeneralMobile -- its cMobilePhysics base (@+0x58) gives the position
 #include "LegoRacer.h"     // cLegoRacer::m_ghostCar / cRacerGhostCar
+#include <iterator>      // std::size
 
 // Both are written out inline by the PS2 twin of cHUD::UpdateMap. Names [inferred].
 static inline cCheckPointObjectInfo *ObjectInfo(cCheckPointSupervisor *supervisor, int index)
@@ -121,7 +122,7 @@ void cHUDManager::CalcMapParameters()
 
     do {
         char name[24] = "cMapMarker";
-        sprintf(name, "cMapMarker%d", i + 1);
+        snprintf(name, std::size(name), "cMapMarker%d", i + 1);
         cMapMarker *marker = (cMapMarker *)cObject::GetcObject(String24(name), 0, 0);
         if (marker && marker->m_track == gpRaceData->m_track)
             corners[marker->m_corner - 1] = marker;

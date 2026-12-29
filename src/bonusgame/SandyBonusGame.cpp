@@ -15,6 +15,7 @@
 #include "MiniFigConstants.h"
 #include "SandyBonusGame.h"
 #include "BonusGamesCommon.h"
+#include <iterator>      // std::size
 
 const int MyNPCs[7] = { 30, 18, 23, 12, 14, 29, 26 };   // 0x00534760
 
@@ -238,7 +239,7 @@ void cSandyBonusGame::StateDrivingWithPassenger(float /*dt*/)
         racer->SetIgnoreControllerInputs(1);
         racer->StopPlayerMoving(1);
         char name[16];
-        sprintf(name, "dropoff%i", f1f8);
+        snprintf(name, std::size(name), "dropoff%i", f1f8);
         m_dropOffEvent = cEventList::GetEventList(name);
         m_subStateTimer = 0;
         m_subState = 0;
@@ -616,7 +617,7 @@ void cSandyBonusGame::StateDrivingSolo(float dt)
                 f1f8 = field204;
                 f200 = 2;
                 char name[16];
-                sprintf(name, "pickup%i", f1f8);
+                snprintf(name, std::size(name), "pickup%i", f1f8);
                 m_pickupEvent = cEventList::GetEventList(name);
                 m_subStateTimer = 0;
                 m_subState = 0;
@@ -684,7 +685,7 @@ void cSandyBonusGame::LoadPickups()
             break;
         m_pickups[m_numPickups] = obj;
 
-        sprintf(name, "target%i", m_numPickups);
+        snprintf(name, std::size(name), "target%i", m_numPickups);
         m_targets[m_numPickups] = (cGeneralStatic *)cObject::GetcObject(String24(name), 0, 0);
         m_routeState[m_numPickups] = 0;
         ++m_numPickups;

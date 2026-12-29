@@ -15,6 +15,7 @@
 #include "LayerMask.h"
 #include "RenderObject.h"   // cRenderObject::m_model (+0x08)
 #include "MathsConstants.h"
+#include <iterator>      // std::size
 
 
 
@@ -683,7 +684,7 @@ int cRegisterCheckPointSupervisor::ConvertInitDataToNewFormat(void *data, unsign
 {
     if (version < 2) {
         sInitCObject *init = (sInitCObject *)data;
-        sprintf(init->name.d, "CP Supervisor %i", init->GetLayer());
+        snprintf(init->name.d, std::size(init->name.d), "CP Supervisor %i", init->GetLayer());
         return 1;
     }
     return 0;

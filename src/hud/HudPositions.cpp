@@ -22,6 +22,7 @@
 #include "MathsConstants.h"
 #include "MemorySystem.h"
 #include "Point.h"
+#include <iterator>      // std::size
 
 // Screen border a television may hide, as a fraction of the screen. Names of the two floats [inferred].
 static const float TV_SAFE_AREA = 0.925f;                                   // 0x00530728
@@ -74,7 +75,7 @@ void cHUDPositions::GetHUDPosFileName(sFileName &name)
         strcpy(Language, " Swedish");
         break;
     }
-    sprintf(name.name, "game data\\HUD\\Positions\\HUD Positions%s%s.txt", SplitScreen, Language);
+    snprintf(name.name, std::size(name.name), "game data\\HUD\\Positions\\HUD Positions%s%s.txt", SplitScreen, Language);
 }
 
 // cHUDPositions::ReadHUDPositionsFromFile(const sFileName &)  (PC 0x0042db40, PAL 0x00336c90) -- one position to a line:

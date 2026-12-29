@@ -110,7 +110,7 @@ A first test version. Finished packages are under [Releases](https://github.com/
 - Races over the local network work, also between these systems. Those over the internet are in the program, but need a server and have not been tried from outside yet.
 - The renderers with OpenGL and Vulkan look the same as the one with DirectX 8.
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
-  implementation. Other systems (macOS, Wii, PSP) come last.
+  implementation. It also builds and races on macOS, but there is no package yet. Other systems (Wii, PSP) come last.
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
