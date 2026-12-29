@@ -35,6 +35,7 @@ struct cReference {
     void Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, uint64_t scene, int samples);
     void Draw(VkCommandBuffer commands, VkImageView light, VkDescriptorSet textures, const std::vector<VkRect2D> &areas) const;
     VkDeviceSize GetTaken() const { return m_memory.GetTaken(); }
+    int  Write(const char *name);       // the light so far, as a picture of floats (PFM). 0 = failed
     int  GetNumber() const { return m_number; }         // of paths for each pixel so far
 
 private:

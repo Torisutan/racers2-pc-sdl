@@ -7,6 +7,7 @@
 #include "NoRenderer.h"
 #include "RenderEnums.h"
 #include "Scene.h"
+#include "TestScene.h"
 #include <vector>
 
 struct cMaterial;
@@ -209,6 +210,7 @@ private:
     unsigned    m_shining;                      // the lights that are on for what is drawn
     int         m_lightsValid;                  // m_chosen and m_shaderLights
     sSceneLights m_chosen;                      // those of m_shaderLights in the world
+    cTestScene  m_testScene;                    // "/answer"
     cScene      m_scene, m_sceneBefore;         // "/viascene": this picture so far, and the last one
     int         m_viaScene;
     int         m_showBefore;                   // "/scenebefore": everything where it was in the last picture, to test that this is known
