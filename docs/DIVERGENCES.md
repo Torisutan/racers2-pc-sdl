@@ -33,6 +33,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Force feedback | Forces with a direction, for wheels and joysticks | The same for wheels and joysticks; spring and friction of a joystick with two axes work on each axis, not along the diagonal. A gamepad uses its two motors, without spring and friction | no |
 | F10 (photo) | Also when another program has the focus | Only with the focus | no |
 | Photos whose width is not a multiple of four | The rows are not filled up as a bitmap needs it, so they look slanted | Filled up | no |
+| Memory freed while a movie plays | Given to the system, also what is part of the game's own block | Goes back where it came from. The game crashed when the graphics card was lost during a movie | no |
 | Memory outside Windows | One block of the game's own | From the system for each request, because there a program's `operator new` also counts for the graphics driver | no |
 | Sky | Coarse with 2 GB of memory or more | Always sharp | no |
 | "Screen resolution" with OpenGL | The screen changes its mode; its 16 and 32-bit modes are offered, only some sizes and none of them wide. In a window it does nothing | The screen keeps its mode and the picture is enlarged to it. Offered are the sizes of the original from 640 x 480 on, on a wide screen also 720, 900, 1080, 1440 and 2160 lines in its shape, and the size of the screen itself, as far as they have room there, all with 32 bits. A window changes its size | no |

@@ -44,7 +44,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, colourWrite, blend, blendSource, blendThere; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -122,7 +122,7 @@ private:
         float          secondTransform[4][3], alpha, leastAlpha;
         uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, numLayers, layers[4];
         float          roughness, metal, shines;
-        uint32_t       glossy;
+        uint32_t       isClear;
     };
     cSystemVector<sCardCamera>     m_cameras;
     cSystemVector<sCardObject>     m_objects;

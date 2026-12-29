@@ -7,6 +7,7 @@
 #include "colour.glsl"
 layout(constant_id = 0) const bool holes = false;       // what is more transparent than leastAlpha is left out
 layout(constant_id = 1) const bool onScreen = false;    // over the finished picture: with the colours of the original, not linear
+layout(constant_id = 2) const bool shines = false;      // it has highlights, and gets its light here
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 1) uniform textureCube cubes[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
@@ -66,9 +67,9 @@ void main()
     if (!onScreen && object.numLights >= 0) {
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
         light = vec4(gloss, clamp(own.a, 0.0, 1.0));
-        if (surface.glossy != 0) {
+        if (shines) {
             const sLit lit = GetLight(object, surface, gloss, own.rgb, facing, seen,
-                                      Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness);
+                                      Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
             light.rgb = clamp(mix(lit.light, lit.around, surface.metal), 0.0, 1.0);
@@ -104,7 +105,7 @@ void main()
     if (onScreen)
         colour.rgb += gloss;
     else
-        colour.rgb += surface.glossy == 2 ? shine / max(colour.a, 0.05) : shine;
+        colour.rgb += surface.isClear != 0 ? shine / max(colour.a, 0.05) : shine;
     if (!onScreen && surface.darkens != 0) {
         // Black with an alpha of 0.5 leaves half of the numbers of the picture behind it, but only a fifth of its light.
         float dark = 1.0 - ToLinear(vec3(1.0 - clamp(colour.a, 0.0, 1.0))).r;

@@ -52,7 +52,7 @@ vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
 }
 
 // `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
-sLit GetLight(sObject object, sMaterial surface, vec3 around, vec3 own, vec3 facing, vec3 seen, vec3 eye, vec3 base, float unevenness)
+sLit GetLight(sObject object, sMaterial surface, vec3 around, vec3 own, vec3 facing, vec3 seen, vec3 eye, vec3 base, float unevenness, bool shiny)
 {
     const float size = length(facing);          // some models are bright or dark because of it
     const vec3 normal = size > 0.0 ? facing / size : vec3(0.0);
@@ -71,19 +71,19 @@ sLit GetLight(sObject object, sMaterial surface, vec3 around, vec3 own, vec3 fac
             continue;
         const vec3 more = clamp(own * source.diffuse.rgb * strength, -MOST, MOST);
         lit.light += (ToLight(max(around + more, 0.0)) - lit.around) * (towards * size);
-        if (surface.glossy == 0)
-            continue;
-        // GGX with the visibility of Smith as Hammon simplified it, and Schlick's Fresnel
-        const vec3 between = normalize(toLight + toEye);
-        const float a = clamp(surface.roughness * surface.roughness, 0.01, 1.0);
-        const float wide = min(a * a + min(2.0 * unevenness, 0.18), 1.0);
-        const float nh = max(dot(normal, between), 0.0), nv = max(dot(normal, toEye), 0.001);
-        const float bottom = nh * nh * (wide - 1.0) + 1.0;
-        const float seenPart = 0.5 / mix(2.0 * towards * nv, towards + nv, sqrt(wide));
-        const vec3 least = mix(vec3(PLASTIC), base, surface.metal);
-        const float past = 1.0 - max(dot(toEye, between), 0.0), past2 = past * past;
-        const vec3 mirrored = least + (1.0 - least) * (past2 * past2 * past);
-        lit.shine += ToLight(clamp(source.diffuse.rgb * strength, 0.0, MOST)) * mirrored * (wide / (bottom * bottom) * seenPart * towards);
+        if (shiny) {
+            // GGX with the visibility of Smith as Hammon simplified it, and Schlick's Fresnel
+            const vec3 between = normalize(toLight + toEye);
+            const float a = clamp(surface.roughness * surface.roughness, 0.01, 1.0);
+            const float wide = min(a * a + min(2.0 * unevenness, 0.18), 1.0);
+            const float nh = max(dot(normal, between), 0.0), nv = max(dot(normal, toEye), 0.001);
+            const float bottom = nh * nh * (wide - 1.0) + 1.0;
+            const float seenPart = 0.5 / mix(2.0 * towards * nv, towards + nv, sqrt(wide));
+            const vec3 least = mix(vec3(PLASTIC), base, surface.metal);
+            const float past = 1.0 - max(dot(toEye, between), 0.0), past2 = past * past;
+            const vec3 mirrored = least + (1.0 - least) * (past2 * past2 * past);
+            lit.shine += ToLight(clamp(source.diffuse.rgb * strength, 0.0, MOST)) * mirrored * (wide / (bottom * bottom) * seenPart * towards);
+        }
     }
     lit.light = max(lit.light, 0.0);            // there are lights that take some away
     return lit;

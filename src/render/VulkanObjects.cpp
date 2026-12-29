@@ -85,9 +85,9 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
-    const VkBool32 values[2] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE };
-    const VkSpecializationMapEntry places[2] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) } };
-    const VkSpecializationInfo constants = { 2, places, sizeof(values), values };
+    const VkBool32 values[3] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE };
+    const VkSpecializationMapEntry places[3] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) } };
+    const VkSpecializationInfo constants = { 3, places, sizeof(values), values };
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -376,6 +376,16 @@ static uint32_t Darkens(const sDrawState &state)
     return !state.blend || state.blendThere != BLEND_NOT_SOURCE_ALPHA ? 0u : state.blendSource == BLEND_ZERO ? 2u : state.blendSource == BLEND_SOURCE_ALPHA ? 1u : 0u;
 }
 
+// What is added to the picture is light, like a flame, and has no surface.
+static bool Adds(const sDrawState &state) { return state.blend && state.blendThere == BLEND_ONE; }
+
+// Matt things have a shorter shader. The sky has no surface either.
+static bool Shines(const sSceneItem &item, const sSceneModel &model)
+{
+    const sVector4 &shine = model.material.specular;
+    return shine.w > 0.0f && shine.x + shine.y + shine.z > 0.1f && !Adds(item.state) && item.layer != SCENE_SKY;
+}
+
 uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneModel &model)
 {
     const sModelDraw &draw = model.draw;
@@ -397,14 +407,10 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     }
     material.darkens = Darkens(item.state);
     const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f };
-    const sVector4 &gloss = model.material.specular;
-    // What is added to the picture is light, like a flame, and has no surface. Neither has the sky.
-    const bool blends = item.state.blend != 0, adds = blends && item.state.blendThere == BLEND_ONE;
-    if (gloss.w > 0.0f && gloss.x + gloss.y + gloss.z > 0.1f && !adds && item.layer != SCENE_SKY)
-        material.glossy = blends && item.state.blendSource == BLEND_SOURCE_ALPHA ? 2 : 1;
-    material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(gloss.w);
+    material.isClear = item.state.blend && item.state.blendSource == BLEND_SOURCE_ALPHA;
+    material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(model.material.specular.w);
     material.metal = surface.metal;
-    material.shines = adds ? -surface.glow : surface.glow;
+    material.shines = Adds(item.state) ? -surface.glow : surface.glow;
     return AddMaterial(material);
 }
 
@@ -516,6 +522,7 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
     object.camera = (uint32_t)item.camera;
     object.firstLight = model.lights < 0 ? 0 : m_firstLights[(size_t)model.lights];
     object.numLights = model.lights < 0 ? -1 : scene.m_lights[(size_t)model.lights].count;
+    look.shines = !over && object.numLights >= 0 && Shines(item, model);
     AddDraw(item, over, object, look, order.buffer, order.first, count);
 }
 

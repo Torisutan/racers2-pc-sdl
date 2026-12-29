@@ -31,7 +31,7 @@ struct sMaterial {
     uint   layers[4];           // their textures. All of them repeat
     float  roughness, metal;    // as in sSurface, MaterialRules.h
     float  shines;              // by itself, on top of `glow`. Less than 0 = its light gets brighter so many times
-    uint   glossy;              // it has highlights: 1 yes, 2 and they are not to get as transparent as the rest
+    uint   isClear;             // its highlights are not to get as transparent as the rest
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world

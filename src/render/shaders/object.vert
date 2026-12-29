@@ -7,6 +7,7 @@
 #include "scene.glsl"
 #include "light.glsl"
 layout(constant_id = 1) const bool onScreen = false;
+layout(constant_id = 2) const bool shines = false;
 layout(location = 0) out vec4 shade;            // not linear yet. Without light: the colour of the vertex
 layout(location = 1) out vec3 gloss;            // or, where each pixel gets its light, what comes from everywhere. Linear light if it does not shine
 layout(location = 2) out vec2 place;
@@ -65,11 +66,11 @@ void main()
         return;
     if (!onScreen) {
         gloss = GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);
-        if (surface.glossy != 0)
+        if (shines)
             return;
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
-        const vec3 light = GetLight(object, surface, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0).light;
+        const vec3 light = GetLight(object, surface, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0, false).light;
 #if TERRAIN
         shade.rgb = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);      // may be brighter than white, the weights come after it
 #else

@@ -29,6 +29,7 @@
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
+#include "MemorySystem.h"
 #include "VulkanGraph.h"
 #include "VulkanMemory.h"
 #include "NetworkControl.h"
@@ -2106,6 +2107,21 @@ static void TestGameFolder()
     CHECK(CmdLine_GetGameFolder() == 0 && !CmdLine_HasArg("/steps"));
 }
 
+// ---- memory that is freed while a movie plays
+
+static void TestMemoryInMovies()
+{
+    cMemorySystem &memory = *cMemorySystem::GetMemorySys();
+    const unsigned free = memory.freeSpace;
+    void *const before = memory.GetMemoryHigh(1000, "test");
+    memory.engineShutdown = 1;
+    void *const inside = memory.GetMemoryHigh(1000, "test");
+    memory.FreeMemory(before);
+    memory.engineShutdown = 0;
+    memory.FreeMemory(inside);
+    CHECK(before && inside && memory.freeSpace == free);
+}
+
 // ---- what surfaces are made of
 
 static void TestMaterialRules()
@@ -2192,6 +2208,7 @@ int main(int argc, char **argv)
         TestVulkanMemory();
         TestGraphMemory();
         TestMaterialRules();
+        TestMemoryInMovies();
         TestGameFolder();
         TestDataFolder();
         TestPlayerNames();
