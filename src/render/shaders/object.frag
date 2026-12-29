@@ -21,14 +21,17 @@ layout(location = 9) flat in uint isLit;
 layout(location = 5) in vec3 facing;
 layout(location = 6) in vec3 seen;
 layout(location = 10) in float open;
+layout(location = 11) in vec3 sun;
 #if TERRAIN
 layout(location = 7) in vec4 weights;
 #endif
 layout(location = 0) out vec4 colour;
 #include "light.glsl"
+#include "shadow.glsl"
 // Never a copy of all of it: a small graphics chip really reads everything then, for each pixel.
 #define surface Materials(materials).all[material]
 #define object Objects(objects).all[number]
+#define camera Cameras(cameras).all[object.camera]
 
 // Edges and small bricks would glitter from picture to picture if their shine stayed narrow.
 float GetUnevenness()
@@ -37,17 +40,25 @@ float GetUnevenness()
     return 0.25 * (dot(right, right) + dot(down, down));
 }
 
+float GetShadow()
+{
+    return camera.numTiles == 0 ? 1.0 : GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, seen, normalize(facing + vec3(0.0, 0.00001, 0.0)));
+}
+
 #if TERRAIN
 void main()
 {
     vec2 right = dFdx(place), down = dFdy(place);
-    vec3 plain = vec3(0.0), all = vec3(0.0);
+    vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
     for (uint i = 0; i < surface.numLayers; i++) {
         vec3 part = clamp(shade.rgb * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
         plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
         all += part;
+        dark += clamp(gloss * weights[i], 0.0, 1.0);
     }
-    colour = vec4(plain / max(all, 0.001) * ToLinear(all), 1.0);
+    const vec3 there = ToLinear(dark), more = ToLinear(all) - there;
+    const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
+    colour = vec4(plain / max(all, 0.001) * (there + more * shadow), 1.0);
 }
 #else
 vec3 FromTexture(vec3 light) { return onScreen ? ToSeen(light) : light; }
@@ -69,13 +80,18 @@ void main()
     vec3 shine = vec3(0.0);
     if (!onScreen && isLit != 0) {
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
-        light = vec4(gloss, clamp(own.a, 0.0, 1.0));
+        const bool shaded = camera.numTiles != 0 && surface.sun < 2;
+        float shadow = 1.0;
+        if (shines ? shaded : max(sun.r, max(sun.g, sun.b)) > 0.002)
+            shadow = GetSun(surface.sun, open, GetShadow());
+        light = vec4(gloss + sun * shadow, clamp(own.a, 0.0, 1.0));
         if (shines) {
-            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, open, facing, seen,
-                                      Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
+            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own.rgb, open, shaded, surface.sun == 1, shadow, facing, seen,
+                                      camera.eye, plain.rgb, unevenness, surface.roughness, surface.metal, true);
             // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
-            light.rgb = clamp(mix(lit.light, lit.around, surface.metal), 0.0, 1.0);
+            const vec3 dark = GetDark(lit), bright = clamp(lit.light + lit.sun, 0.0, 1.0);
+            light.rgb = clamp(mix(mix(dark, bright, shadow), lit.around * mix(SKY, 1.0, shadow), surface.metal), 0.0, 1.0);
             shine = lit.shine;
         }
     }

@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 9fc501f1db6359d21e815edf7232df42588b5f85fdc516327e9668d15259ca9c
+// checksum: 820bcdb9c2f9dbdc526f37bb3b2f4b103e2e45e1a63c05e56107964673f563dd
 #include <stdint.h>
 
 // screen.vert

@@ -29,6 +29,7 @@
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
+#include "SunShadows.h"
 #include "MemorySystem.h"
 #include "VulkanGraph.h"
 #include "VulkanMemory.h"
@@ -2135,11 +2136,65 @@ static void TestMaterialRules()
     found = rules.Find("TYRE\\BRICK.BMP");                // the folder does not count
     CHECK(found.roughness == -1.0f && found.metal == 0.0f && found.glow == 0.0f);
     found = rules.Find("");
-    CHECK(found.roughness == -1.0f && found.glow == 0.0f);
+    CHECK(found.roughness == -1.0f && found.glow == 0.0f && !found.isShadow);
+    CHECK(rules.Find("Game Data\\Effects\\Shadow\\Spot.tga").isShadow && !rules.Find("GAME DATA\\SHADOW.TGA").isShadow);
     cMaterialRules stars;
     stars.AddText("*A*B*C metal 1");
     CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);
     CHECK(GetRoughness(0.0f) == 1.0f && GetRoughness(38.4f) > GetRoughness(136.0f) && GetRoughness(1.0f) <= 0.6f && GetRoughness(1e9f) > 0.1f);
+}
+
+// ---- what the sun sees
+
+static void ToTile(const sShadowTile &tile, const float (&place)[3], float (&there)[3])
+{
+    for (int i = 0; i < 3; i++)
+        there[i] = tile.toTile[0][i] * place[0] + tile.toTile[1][i] * place[1] + tile.toTile[2][i] * place[2] + tile.toTile[3][i];
+}
+
+static void TestSunShadows()
+{
+    sMatrix4 view = { { { 1.0f, 0.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 1.0f, 0.0f }, { -100.0f, -20.0f, 50.0f, 1.0f } } };
+    const Vector light(0.6f, -0.8f, 0.0f);
+    cSunShadows shadows;
+    shadows.Begin(2048, 1);
+    CHECK(shadows.Add(view, light) == 0 && shadows.m_tiles.size() == cSunShadows::TILES && shadows.Add(view, light) == -1);
+    const float inFront[3] = { 100.0f, 20.0f, -45.0f };           // the camera is at 100, 20, -50 and looks along z
+    const float above[3] = { 70.0f, 60.0f, -45.0f };              // towards the sun from there
+    for (const sShadowTile &tile : shadows.m_tiles) {
+        float a[3], b[3];
+        ToTile(tile, inFront, a);
+        ToTile(tile, above, b);
+        CHECK(fabsf(a[0]) < 1.0f && fabsf(a[1]) < 1.0f && a[2] > 0.0f && a[2] < 1.0f);
+        CHECK(fabsf(a[0] - b[0]) < 0.001f && fabsf(a[1] - b[1]) < 0.001f && fabsf((a[2] - b[2]) * tile.depth - 50.0f) < 0.01f);
+        CHECK(tile.corner[0] + tile.size <= 2048.0f && tile.corner[1] + tile.size <= 2048.0f);
+        CHECK(cSunShadows::Reaches(tile, above, 0.1f));
+        const float behind[3] = { 3100.0f, -3980.0f, -45.0f }, beside[3] = { 100.0f, 20.0f, 5000.0f };
+        CHECK(!cSunShadows::Reaches(tile, behind, 1.0f) && !cSunShadows::Reaches(tile, beside, 1.0f) && cSunShadows::Reaches(tile, beside, 5045.0f));
+    }
+    // When the camera moves, the pixels of a tile stay where they are in the world.
+    const sShadowTile before = shadows.m_tiles[0];
+    view.m[3][0] = -100.37f;
+    view.m[3][2] = 50.21f;
+    shadows.Begin(2048, 1);
+    shadows.Add(view, light);
+    for (int i = 0; i < 2; i++) {
+        const float pixels = (shadows.m_tiles[0].toTile[3][i] - before.toTile[3][i]) * before.size * 0.5f;
+        CHECK(fabsf(pixels - floorf(pixels + 0.5f)) < 0.01f);
+    }
+    shadows.Begin(2048, 2);
+    for (int i = 0; i < 4; i++)
+        CHECK(shadows.Add(view, light) == i * cSunShadows::TILES);
+    CHECK(shadows.Add(view, light) == -1 && shadows.m_tiles[15].corner[0] == 1536.0f && shadows.m_tiles[15].corner[1] == 1536.0f);
+    shadows.Begin(2048, 1);
+    CHECK(shadows.Add(view, Vector(0.0f, 0.0f, 0.0f)) == -1 && shadows.Add(view, Vector(0.0f, -1.0f, 0.0f)) == 0);
+
+    const float places[2][4] = { { 1.0f, 2.0f, 3.0f, 99.0f }, { 3.0f, 2.0f, 3.0f, -99.0f } };
+    float middle[3];
+    unsigned char bytes[sizeof(places)];
+    memcpy(bytes, places, sizeof(places));
+    CHECK(FindBall(bytes, sizeof(places[0]), 2, middle) == 1.0f && middle[0] == 2.0f && middle[1] == 2.0f && middle[2] == 3.0f);
+    CHECK(FindBall(bytes, sizeof(places[0]), 0, middle) < 0.0f);
 }
 
 // ---- which images of a picture share memory
@@ -2208,6 +2263,7 @@ int main(int argc, char **argv)
         TestVulkanMemory();
         TestGraphMemory();
         TestMaterialRules();
+    TestSunShadows();
         TestMemoryInMovies();
         TestGameFolder();
         TestDataFolder();

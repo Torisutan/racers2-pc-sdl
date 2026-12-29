@@ -7,6 +7,8 @@ struct sCamera {
     mat4   toPicture;           // from the world
     mat4x3 view;
     vec3   eye;                 // in the world
+    uint   firstTile, numTiles; // of the sun's shadows, 0 = it has none
+    uint   shadowMap;           // in the table of textures
 };
 struct sObject {
     mat4x3 world;
@@ -33,10 +35,15 @@ struct sMaterial {
     float  shines;              // by itself, on top of `glow`. Less than 0 = its light gets brighter so many times
     uint   isClear;             // its highlights are not to get as transparent as the rest
     uint   sun;                 // light from directions gets here: 0 all of it, 1 as far as the light in the colours of its vertices says, 2 none, as
-                                // it is in those colours already
+                                // it is in those colours already, 3 all of it, and nothing throws a shadow there, like the sky
 };
 struct sLight {
-    vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world
+    vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun
+};
+struct sTile {                  // sShadowTile, SunShadows.h
+    mat4x3 toTile;
+    vec2   corner;
+    float  size, edge, pixel, depth;
 };
 const uint NOTHING = 0xffffffffu;
 
@@ -45,7 +52,9 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Obj
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Materials { sMaterial all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lights { sLight all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Points { uint all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Tiles { sTile all[]; };
 
 layout(push_constant, scalar) uniform Places {
-    uvec2 cameras, objects, materials, lights;
+    uvec2 cameras, objects, materials, lights, shadows;
+    uint  tile;                 // only for what the sun sees
 };

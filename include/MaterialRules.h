@@ -10,6 +10,7 @@ struct sSurface {
     float roughness;            // 0 a mirror to 1 chalk, -1 = follows from the shine of the old material
     float metal;                // 0 to 1
     float glow;                 // so many times its colour shines by itself, whatever light it gets
+    bool  isShadow;             // it is the picture of a shadow, which real ones replace
 };
 
 // Lines like

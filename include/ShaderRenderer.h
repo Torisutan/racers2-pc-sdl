@@ -153,6 +153,11 @@ protected:
     unsigned      m_lightsNumber;               // goes up when they change
     cCardTexture  m_textures[MAX_TEXTURES];
 
+    // The whole terrain in full detail, made once.
+    cSystemVector<sTerrainStrip> m_wholeStrips;
+    cSystemVector<unsigned int>  m_wholeIndices;
+    unsigned                   m_wholeRevision; // of the terrain, 0 = none
+
 private:
     void BindTexture(unsigned int unit, int texture, int addressing);
     // They write down what is drawn, or draw it at once.
@@ -210,10 +215,6 @@ private:
     struct sUnseen { cRenderObject *object; int camera; };
     cSystemVector<sUnseen>  m_unseen;             // of this picture; an object can be here for one camera and be seen by another
     cSystemVector<unsigned> m_seen;               // cRenderObject::m_number, sorted
-    // The whole terrain in full detail, made once.
-    cSystemVector<sTerrainStrip> m_wholeStrips;
-    cSystemVector<unsigned int>  m_wholeIndices;
-    unsigned                   m_wholeRevision; // of the terrain, 0 = none
     sSceneTexture m_units[3];                   // for what is written down next
     int         m_writtenLights;                // the number of m_chosen in m_scene, or of the last ones drawn from it. -1 = not there
     unsigned    m_scenePictures, m_layerItems[NUM_SCENE_LAYERS], m_earlyScenes, m_sceneModels, m_foundModels, m_bentModels;

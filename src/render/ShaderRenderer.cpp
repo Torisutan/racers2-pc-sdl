@@ -30,9 +30,9 @@
 const unsigned int cShaderRenderer::s_layerUnits[4] = { 0, 1, 3, 4 };
 
 cShaderRenderer::cShaderRenderer()
-    : m_state(), m_leastAlpha(0.0f), m_model(), m_shaderLights(), m_numShining(0), m_lightsNumber(0), m_pixelShift(0.0f), m_background(0, 0, 0, 255),
+    : m_state(), m_leastAlpha(0.0f), m_model(), m_shaderLights(), m_numShining(0), m_lightsNumber(0), m_wholeRevision(0), m_pixelShift(0.0f), m_background(0, 0, 0, 255),
       m_particles(), m_numParticleVertices(0), m_stencilOps(), m_overdrawMap(0), m_transparencyOverride(-1), m_pipeline(RENDER_PIPELINE_0),
-      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_chosen(), m_viaScene(0), m_showBefore(0), m_lastNumber(0), m_wholeScene(0), m_showBehind(0), m_addingUnseen(0), m_scenesWritten(0), m_wholeRevision(0), m_units(), m_writtenLights(-1), m_scenePictures(0), m_layerItems(),
+      m_terrainRevision(0), m_shining(0), m_lightsValid(0), m_chosen(), m_viaScene(0), m_showBefore(0), m_lastNumber(0), m_wholeScene(0), m_showBehind(0), m_addingUnseen(0), m_scenesWritten(0), m_units(), m_writtenLights(-1), m_scenePictures(0), m_layerItems(),
       m_earlyScenes(0), m_sceneModels(0), m_foundModels(0), m_bentModels(0), m_lighting(1), m_colourOverrideOn(0), m_colourOverride(0.0f, 0.0f, 0.0f, 0.0f)
 {
     for (int i = 0; i < MAX_TEXTURES; i++) {

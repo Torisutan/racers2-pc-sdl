@@ -139,7 +139,7 @@ sSurface cMaterialRules::Find(const char *texture) const
             for (size_t i = 0; i < NUM_VALUES; i++)
                 if (rule.given[i])
                     values[i] = rule.values[i];
-    return { values[ROUGHNESS], values[METAL], values[GLOW] };
+    return { values[ROUGHNESS], values[METAL], values[GLOW], Matches("*\\SHADOW\\*", texture) };
 }
 
 float GetRoughness(float power)
