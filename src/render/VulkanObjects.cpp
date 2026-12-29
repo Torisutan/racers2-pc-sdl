@@ -17,7 +17,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
       m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_shaders(), m_picture(0), m_firstUnsorted(0), m_surfaces(0)
 {
-    static_assert(sizeof(sCardCamera) == 124 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 188 && sizeof(sShaderLight) == 96, "as in scene.glsl");
+    static_assert(sizeof(sCardCamera) == 124 && sizeof(sCardObject) == 92 && sizeof(sCardMaterial) == 192 && sizeof(sShaderLight) == 96, "as in scene.glsl");
 }
 
 int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen)
@@ -407,6 +407,14 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     }
     material.darkens = Darkens(item.state);
     const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f };
+    sVector4 &diffuse = material.material.diffuse;
+    if (model.material.glow.w != 0.0f && model.lights >= 0) {       // somebody painted light into the vertices
+        material.sun = 1;
+        if (model.material.ambient.w == 0.0f && diffuse.x == 0.0f && diffuse.y == 0.0f && diffuse.z == 0.0f) {
+            material.sun = 2;                                       // all of it. Lamps still shine on it
+            diffuse.x = diffuse.y = diffuse.z = 1.0f;
+        }
+    }
     material.isClear = item.state.blend && item.state.blendSource == BLEND_SOURCE_ALPHA;
     material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(model.material.specular.w);
     material.metal = surface.metal;

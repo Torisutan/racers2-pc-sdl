@@ -16,6 +16,7 @@ layout(location = 4) flat out uint number;     // of the object
 layout(location = 8) flat out uint material;
 layout(location = 9) flat out uint isLit;
 layout(location = 5) out vec3 facing;
+layout(location = 10) out float open;           // see GetOpen
 layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
 layout(location = 7) out vec4 weights;
@@ -65,16 +66,18 @@ void main()
     }
 
     gloss = vec3(0.0);
+    open = 1.0;
     shade = colour;
     if (object.numLights < 0)
         return;
     if (!onScreen) {
+        open = GetOpen(surface.sun, colour.rgb);
         gloss = GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);
         if (shines)
             return;
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
-        const vec3 light = GetLight(object.firstLight, object.numLights, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false).light;
+        const vec3 light = GetLight(object.firstLight, object.numLights, gloss, own, open, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false).light;
 #if TERRAIN
         shade.rgb = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);      // may be brighter than white, the weights come after it
 #else
