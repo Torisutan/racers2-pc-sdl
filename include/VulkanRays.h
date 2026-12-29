@@ -17,6 +17,14 @@ struct sRayMesh {
     VkDeviceAddress places, list;                   // of the first vertex' place, and of the indices
     uint32_t        size, numPoints;                // `size`: from one vertex to the next, in bytes
     VkIndexType     type;
+    const uint32_t *parts;                          // it consists of so many indices each, one after the other: each part is an object of its own. 0 = it is one
+    size_t          numParts;
+};
+
+// For shaders (hit.glsl): what the custom index of an instance and the number of the geometry are together
+struct sRayThing {
+    VkDeviceAddress order;
+    uint32_t        object, isWide;
 };
 
 // Bits, for the rays to choose from.
@@ -26,6 +34,9 @@ enum eRayKind {
     RAY_CLEAR = 4       // it is mixed with what is behind it
 };
 
+// Which side of the triangles a ray with gl_RayFlagsCullBackFacingTrianglesEXT goes through. Others meet both.
+enum eRaySides { RAY_BOTH_SIDES, RAY_FRONT, RAY_BACK };
+
 struct cVulkanRays {
     enum { MAX_MESHES = 1 << 13 };
 
@@ -34,9 +45,10 @@ struct cVulkanRays {
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first, as cVulkanObjects::Begin
-    // One thing of the scene. `world`: rows, for vectors on the left. `object`: its number for the shaders
-    void Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind);
+    // One thing of the scene. `world`: rows, for vectors on the left. `object`: its number for the shaders, that of the first part
+    void Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind, eRaySides sides);
     VkDeviceAddress Finish(cVulkanStream &stream);              // the scene is complete. For shaders, 0 = failed
+    VkDeviceAddress GetThings() const { return m_thingsPlace; }         // of what was finished last: sRayThing
     void Build(VkCommandBuffer commands);                       // all that was added, before the first ray of the picture
 
     // Of the last picture that had something, for "/times" and the like
@@ -63,9 +75,8 @@ private:
         int        isFree;
     };
     struct sJob {
-        VkAccelerationStructureGeometryKHR          geometry;
+        size_t                                      first;      // in m_geometries and m_ranges
         VkAccelerationStructureBuildGeometryInfoKHR build;
-        VkAccelerationStructureBuildRangeInfoKHR    range;
         VkDeviceSize                                scratch;
         int                                         bottom;
     };
@@ -90,6 +101,11 @@ private:
     cSystemVector<sBottom>      m_bottoms;
     cSystemVector<int>          m_first;        // for each buffer of points the first in m_bottoms
     cSystemVector<sJob>         m_jobs, m_topJobs;
+    cSystemVector<VkAccelerationStructureGeometryKHR>       m_geometries;
+    cSystemVector<VkAccelerationStructureBuildRangeInfoKHR> m_ranges;
+    cSystemVector<uint32_t>     m_most;         // room to ask with
+    cSystemVector<sRayThing>    m_things;
+    VkDeviceAddress             m_thingsPlace;
     cSystemVector<sCopy>        m_copies;
     cSystemVector<sOld>         m_old;
     struct sOldScratch { uint64_t picture; sVulkanPart part; };

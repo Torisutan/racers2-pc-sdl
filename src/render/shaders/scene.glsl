@@ -76,8 +76,10 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Poi
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Tiles { sTile all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Moves { sMove all[]; };
 
+#ifndef NO_PLACES
 layout(push_constant, scalar) uniform Places {
     uvec2 cameras, objects, materials, lights, shadows, moves, movements;
     uint  lastObject, lastMaterial;
     uint  tile;                 // only for what the sun sees
 };
+#endif

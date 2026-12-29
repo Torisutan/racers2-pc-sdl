@@ -34,6 +34,7 @@ layout(location = 7) in vec4 weights;
 layout(location = 0) out vec4 colour;
 #include "light.glsl"
 #include "shadow.glsl"
+#include "surfaces.glsl"
 // Never a copy of all of it: a small graphics chip really reads everything then, for each pixel.
 // The numbers come from the vertex shader. A busy card of AMD's newest kind now and then reads something else there, left over from another triangle
 // (Mesa's has_attr_ring_wait_bug says how that happens on the kind before it). That may cost a pixel, but never the card.
@@ -106,6 +107,13 @@ float GetLampLoss() { return byLamp && max(lamp.r, max(lamp.g, lamp.b)) > 0.004 
 void main()
 {
     vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
+    if (shown != 0) {
+        vec3 picture = vec3(0.0);
+        for (uint i = 0; i < surface.numLayers; i++)
+            picture += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * weights[i];
+        colour = vec4(ShowSurface(picture, facing, NOTHING), 1.0);
+        return;
+    }
     vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
     vec3 lit = shade.rgb, inShadow = gloss;
     const float loss = GetLampLoss();
@@ -188,6 +196,10 @@ void main()
     }
     if (holes && colour.a < surface.leastAlpha)
         discard;
+    if (!onScreen && shown != 0) {
+        colour.rgb = ShowSurface(plain.rgb, facing, number);
+        return;
+    }
     if (onScreen)
         colour.rgb += gloss;
     else

@@ -10,7 +10,7 @@ static const VkDeviceSize MOST_SCRATCH = 16 << 20;      // for what is built at 
 cVulkanRays::cVulkanRays(cVulkanDevice &device)
     : m_numThings(0), m_numMeshes(0), m_numBuilt(0), m_numAdapted(0), m_size(0), m_device(device),
       m_memory(device, 8 << 20, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-      m_scratchAlignment(256), m_queries(VK_NULL_HANDLE), m_picture(0), m_done(0), m_turn(0), m_numScenes(0)
+      m_scratchAlignment(256), m_thingsPlace(0), m_queries(VK_NULL_HANDLE), m_picture(0), m_done(0), m_turn(0), m_numScenes(0)
 {
 }
 
@@ -140,8 +140,12 @@ void cVulkanRays::Begin(uint64_t picture, int turn, uint64_t done)
     m_oldScratch.resize(left);
     m_jobs.clear();
     m_topJobs.clear();
+    m_geometries.clear();
+    m_ranges.clear();
     m_copies.clear();
     m_instances.clear();
+    m_things.clear();
+    m_thingsPlace = 0;
     m_numBuilt = m_numAdapted = m_numThings = 0;
 }
 
@@ -152,9 +156,10 @@ int cVulkanRays::AddJob(int number, const sRayMesh &mesh, bool adapt)
     sBottom &bottom = m_bottoms[(size_t)number];
     sJob job = {};
     job.bottom = number;
-    job.geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-    job.geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
-    VkAccelerationStructureGeometryTrianglesDataKHR &triangles = job.geometry.geometry.triangles;
+    VkAccelerationStructureGeometryKHR geometry = {};
+    geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+    geometry.geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+    VkAccelerationStructureGeometryTrianglesDataKHR &triangles = geometry.geometry.triangles;
     triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
     triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
     triangles.vertexData.deviceAddress = mesh.places;
@@ -167,13 +172,23 @@ int cVulkanRays::AddJob(int number, const sRayMesh &mesh, bool adapt)
     job.build.flags = bottom.changes > 0 ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR :
                                            VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR;
     job.build.mode = adapt ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
-    job.build.geometryCount = 1;
-    job.range.primitiveCount = mesh.count / 3;
+    job.first = m_geometries.size();
+    m_most.clear();
+    const size_t numParts = mesh.parts ? mesh.numParts : 1;
+    uint32_t start = 0;
+    for (size_t i = 0; i < numParts; i++) {
+        const uint32_t count = mesh.parts ? mesh.parts[i] : mesh.count;
+        m_geometries.push_back(geometry);
+        m_ranges.push_back({ count / 3, start * (mesh.type == VK_INDEX_TYPE_UINT32 ? 4u : 2u), 0, 0 });
+        m_most.push_back(count / 3);
+        start += count;
+    }
+    job.build.geometryCount = (uint32_t)numParts;
     if (bottom.structure.handle == VK_NULL_HANDLE) {
-        job.build.pGeometries = &job.geometry;
+        job.build.pGeometries = &m_geometries[job.first];
         VkAccelerationStructureBuildSizesInfoKHR sizes = {};
         sizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
-        vk.GetAccelerationStructureBuildSizesKHR(m_device.m_device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &job.build, &job.range.primitiveCount, &sizes);
+        vk.GetAccelerationStructureBuildSizesKHR(m_device.m_device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &job.build, m_most.data(), &sizes);
         if (!MakeStructure(job.build.type, sizes.accelerationStructureSize, bottom.structure))
             return 0;
         bottom.scratchBuild = sizes.buildScratchSize;
@@ -243,7 +258,7 @@ int cVulkanRays::Find(const sRayMesh &mesh)
     return NOTHING;
 }
 
-void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind)
+void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind, eRaySides sides)
 {
     if (mesh.count < 3 || mesh.numPoints == 0 || mesh.points >= MAX_MESHES || mesh.places == 0 || mesh.list == 0)
         return;
@@ -256,9 +271,19 @@ void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t
     for (int row = 0; row < 3; row++)
         for (int i = 0; i < 4; i++)
             instance.transform.matrix[row][i] = world[i][row];
-    instance.instanceCustomIndex = object & 0xffffffu;
+    instance.instanceCustomIndex = (uint32_t)m_things.size() & 0xffffffu;
+    VkDeviceAddress order = mesh.list;
+    for (size_t i = 0; i < (mesh.parts ? mesh.numParts : 1); i++) {
+        m_things.push_back({ order, object + (uint32_t)i, mesh.type == VK_INDEX_TYPE_UINT32 ? 1u : 0u });
+        order += mesh.parts ? (VkDeviceAddress)mesh.parts[i] * (mesh.type == VK_INDEX_TYPE_UINT32 ? 4 : 2) : 0;
+    }
     instance.mask = (uint32_t)kind & 0xffu;
-    instance.flags = (VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR |
+    // Unlike what is drawn, a mirrored thing keeps its sides.
+    const float mirrored = world[0][0] * (world[1][1] * world[2][2] - world[1][2] * world[2][1]) - world[0][1] * (world[1][0] * world[2][2] - world[1][2] * world[2][0]) +
+                           world[0][2] * (world[1][0] * world[2][1] - world[1][1] * world[2][0]);
+    const VkGeometryInstanceFlagsKHR facing = sides == RAY_BOTH_SIDES ? VkGeometryInstanceFlagsKHR{ VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR } :
+                            (sides == RAY_FRONT) == (mirrored < 0.0f) ? VkGeometryInstanceFlagsKHR{ VK_GEOMETRY_INSTANCE_TRIANGLE_FLIP_FACING_BIT_KHR } : VkGeometryInstanceFlagsKHR{ 0 };
+    instance.flags = (facing |
                       (kind == RAY_SOLID ? VK_GEOMETRY_INSTANCE_FORCE_OPAQUE_BIT_KHR : VK_GEOMETRY_INSTANCE_FORCE_NO_OPAQUE_BIT_KHR)) & 0xffu;
     instance.accelerationStructureReference = (uint64_t)number;     // Pack may still move it
     m_instances.push_back(instance);
@@ -304,22 +329,35 @@ VkDeviceAddress cVulkanRays::Finish(cVulkanStream &stream)
     if (count > 0)
         memcpy(room, m_instances.data(), size);
     m_instances.clear();
+    cVulkanStream::sPlace thingsPlace = {};
+    const size_t thingsSize = std::max<size_t>(m_things.size(), 1) * sizeof(sRayThing);
+    void *const thingsRoom = stream.Take(thingsSize, 16, thingsPlace);
+    if (thingsRoom == 0)
+        return 0;
+    if (!m_things.empty())
+        memcpy(thingsRoom, m_things.data(), thingsSize);
+    m_things.clear();
+    m_thingsPlace = thingsPlace.address;
     cSystemVector<sTop> &tops = m_tops[m_turn];
     if (m_numScenes == tops.size())
         tops.push_back({ { VK_NULL_HANDLE, sVulkanPart(), 0 }, 0 });
     sTop &top = tops[m_numScenes++];
     sJob job = {};
     job.bottom = NOTHING;
-    job.geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-    job.geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
-    job.geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
-    job.geometry.geometry.instances.data.deviceAddress = place.address;
+    job.first = m_geometries.size();
+    VkAccelerationStructureGeometryKHR geometry = {};
+    geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+    geometry.geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR;
+    geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+    geometry.geometry.instances.data.deviceAddress = place.address;
+    m_geometries.push_back(geometry);
+    m_ranges.push_back({ count, 0, 0, 0 });
     job.build.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
     job.build.type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
     job.build.flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
     job.build.mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
     job.build.geometryCount = 1;
-    job.build.pGeometries = &job.geometry;
+    job.build.pGeometries = &m_geometries[job.first];
     const uint32_t most = std::max(top.room, (count + 255) / 256 * 256);
     VkAccelerationStructureBuildSizesInfoKHR sizes = {};
     sizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
@@ -331,7 +369,6 @@ VkDeviceAddress cVulkanRays::Finish(cVulkanStream &stream)
             return 0;
         top.room = most;
     }
-    job.range.primitiveCount = count;
     job.scratch = sizes.buildScratchSize;
     job.build.dstAccelerationStructure = top.structure.handle;
     m_topJobs.push_back(job);
@@ -373,11 +410,11 @@ void cVulkanRays::RunJobs(VkCommandBuffer commands, cSystemVector<sJob> &jobs)
         size_t i = first;
         for (; i < jobs.size() && (i == first || used + Round(jobs[i].scratch) <= m_scratch.size); i++) {
             sJob &job = jobs[i];
-            job.build.pGeometries = &job.geometry;
+            job.build.pGeometries = &m_geometries[job.first];
             job.build.scratchData.deviceAddress = m_memory.GetAddress(m_scratch) + used;
             used += Round(job.scratch);
             builds.push_back(job.build);
-            ranges.push_back(&job.range);
+            ranges.push_back(&m_ranges[job.first]);
         }
         Wait(commands, BUILDING, WRITTEN, BUILDING, READ | WRITTEN);
         vk.CmdBuildAccelerationStructuresKHR(commands, (uint32_t)builds.size(), builds.data(), ranges.data());
