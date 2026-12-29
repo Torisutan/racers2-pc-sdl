@@ -6,6 +6,7 @@ pl_mpeg, copyright Dominic Szablewski, https://phoboslab.org (changed in six pla
 OpenGL ES headers, copyright 2013-2026 The Khronos Group Inc.
 EGL header khrplatform.h, copyright (c) 2008-2018 The Khronos Group Inc.
 Vulkan headers, copyright 2015-2026 The Khronos Group Inc.
+FidelityFX Super Resolution 3.1, copyright (C) 2024 Advanced Micro Devices, Inc.
 ====================================================================================================
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the

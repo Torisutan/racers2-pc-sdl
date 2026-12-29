@@ -54,10 +54,11 @@ foreach(shader IN LISTS LR2_SHADERS)
     string(APPEND LR2_SHADER_TEXT "${text}")
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LR2_SHADERS} src/render/shaders/VulkanShaders.h
-             src/render/shaders/ModernShaders.h src/render/shaders/ScreenShaders.h src/render/shaders/PassShaders.h src/render/shaders/ReferenceShaders.h)
+             src/render/shaders/ModernShaders.h src/render/shaders/ScreenShaders.h src/render/shaders/PassShaders.h src/render/shaders/ReferenceShaders.h
+             src/render/shaders/FsrShaders.h)
 string(REPLACE "\r\n" "\n" LR2_SHADER_TEXT "${LR2_SHADER_TEXT}")
 string(SHA256 LR2_SHADER_CHECKSUM "${LR2_SHADER_TEXT}")
-foreach(header VulkanShaders.h ModernShaders.h ScreenShaders.h PassShaders.h ReferenceShaders.h)
+foreach(header VulkanShaders.h ModernShaders.h ScreenShaders.h PassShaders.h ReferenceShaders.h FsrShaders.h)
     file(STRINGS src/render/shaders/${header} LR2_SHADER_LINE REGEX "^// checksum: ")
     if(NOT LR2_SHADER_LINE STREQUAL "// checksum: ${LR2_SHADER_CHECKSUM}")
         message(FATAL_ERROR "The shaders in src/render/shaders have changed. Start tools/shaders.py, which compiles them.")

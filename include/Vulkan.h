@@ -118,6 +118,7 @@
     F(CmdSetDepthWriteEnable) \
     F(CmdSetStencilOp) \
     F(CmdSetStencilTestEnable) \
+    F(CmdUpdateBuffer) \
     F(CmdWriteTimestamp2) \
     F(CreateComputePipelines) \
     F(CreateQueryPool) \

@@ -33,7 +33,8 @@ vec3 GetLight(ivec2 pixel, float depth)
     if (old.w <= 0.0)
         return vec3(0.0);
     const ivec2 at = ivec2((old.xy / old.w - start) / step * 2.0 + 1.0);
-    return min(texelFetch(pictures[before], clamp(at, area.xy * 2, min((area.xy + area.zw) * 2, textureSize(pictures[before], 0)) - 1), 0).rgb, vec3(MOST_LIGHT));
+    const vec3 seen = texelFetch(pictures[before], clamp(at, area.xy * 2, min((area.xy + area.zw) * 2, textureSize(pictures[before], 0)) - 1), 0).rgb;
+    return any(isnan(seen)) ? vec3(0.0) : min(seen, vec3(MOST_LIGHT));
 }
 
 void main()
