@@ -141,6 +141,8 @@ int PlatformSendKey(int code, int down)
             SDL_Event event = {};
             event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
             event.key.scancode = key.scancode;
+            if (key.scancode == SDL_SCANCODE_F10)       // the only one whose meaning counts here (Window.cpp): letters come another way
+                event.key.key = SDLK_F10;
             event.key.down = down != 0;
             return SDL_PushEvent(&event);
         }

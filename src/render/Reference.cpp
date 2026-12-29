@@ -109,12 +109,14 @@ int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vec
 
 void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, uint64_t scene, int samples)
 {
-    samples = std::max(samples, 1);
     if (cameras.empty() || cameras.size() > MOST_CAMERAS || m_sums.block < 0)
         return;
     if (scene != m_scene || m_number > INT_MAX - samples)
         m_number = 0;
     m_scene = scene;
+    const unsigned int longest = samples > 0 ? 200 : 30;        // milliseconds
+    if (samples <= 0)
+        samples = std::min(m_atOnce, ENOUGH - m_number);
     const int first = m_number;
     for (int left = samples; left > 0;) {
         const int count = std::min(m_atOnce, left);
@@ -125,9 +127,9 @@ void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::
         }
         // How many go at once changes nothing but the time.
         const unsigned int time = PlatformMilliseconds() - start;
-        if (time < 50 && count == m_atOnce)
+        if (time < longest / 4 && count == m_atOnce)
             m_atOnce = std::min(m_atOnce * 2, (int)MOST_AT_ONCE);
-        else if (time > 200)
+        else if (time > longest)
             m_atOnce = std::max(m_atOnce / 2, 1);
         m_number += count;
         left -= count;

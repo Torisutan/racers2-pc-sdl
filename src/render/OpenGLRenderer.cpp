@@ -538,6 +538,7 @@ int cOpenGLRenderer::DisplayBackSurface()
     char name[32];
     if (StateHash_PictureDue(name))
         SavePicture(name);
+    SaveWantedPhoto();
 
     if (gTimesActive) {     // otherwise its time would be lost in whichever call has to wait for it
         cTimed timed("Waiting for the graphics chip");

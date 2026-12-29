@@ -25,7 +25,6 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 **A. Rays**
 
 **B. The reference**
-- [ ] B5 Photo mode: adding samples while the game is paused works since B1; still missing: a way to it without `/reference`, and without the menu over it. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
 - [ ] B6 Reference pictures of twenty places, made on demand, not stored in the repository; error measure in `tools/picturediff`
 
 **C. Real time: samples**
@@ -108,3 +107,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B4 Known answers: `/answer N` puts a small scene in the place of the game's (`TestScene.cpp`), `/light FILE` writes the light as floats, `tools/answers.py PROGRAM` compares with the formulas in some seconds: sun on a
   ball, glowing boxes, a lamp, and the lamp on plastic once aimed at and once found by chance. All within 0.05 % on average. Run it after each change to `paths.comp`, `mirror.glsl` or `FindLamps`. It found: rays of
   a camera (`GetWay`) are 1 long only in depth, and formulas for mirrors need the angle; a lamp that is not small needs its slant given back
+- B5 Photo mode: once nothing has moved for some pictures, as in the pause (`GetPlacesSum`, 0.06 ms; only then `GetSum`, 2.6 ms), paths are added without `/reference`, about 30 ms of them a picture so that the menu still answers, and shown from 16 on, to 4096.
+  F10 then waits for 512 and leaves out what lies over the world. The game goes on as ever when something moves. F10 is noted and saved with the next complete picture (`SaveWantedPhoto`): between two there is nothing to save,
+  so all photos but those of DirectX 8 were black. No Open Image Denoise: 512 paths need no smoothing, and it would be one more thing to install

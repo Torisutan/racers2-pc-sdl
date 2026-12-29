@@ -286,6 +286,24 @@ static void AddUsedVertices(sSum &sum, const cScene &scene, const sSceneModel &m
             sum.AddBytes(points + order[i] * size, size);
 }
 
+uint64_t cScene::GetPlacesSum() const
+{
+    sSum sum;
+    int camera = -1;
+    for (const sSceneItem &item : m_items) {
+        if (item.layer == SCENE_OVERLAYS || item.kind == SCENE_CLEAR)
+            continue;
+        if (item.camera != camera) {
+            camera = item.camera;
+            sum.Add(m_cameras[(size_t)camera].view);
+            sum.Add(m_cameras[(size_t)camera].projection);
+        }
+        if (item.world >= 0)
+            sum.Add(m_worlds[(size_t)item.world]);
+    }
+    return sum.value;
+}
+
 uint64_t cScene::GetSum() const
 {
     sSum sum;

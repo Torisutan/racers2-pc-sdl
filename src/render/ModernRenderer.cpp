@@ -37,7 +37,7 @@ struct cModernRenderer : cShaderRenderer {
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-          m_reference(m_device), m_sceneSum(0), m_isSaved(0), m_textureChanges(0),
+          m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
@@ -96,6 +96,12 @@ private:
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
     int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays && !WantsReference() ? 4 : 0; }
     // "/reference N": N paths for each pixel, however long that takes. As long as nothing moves, each picture adds as many.
+    int  CanReference() const { return m_followsRays && !CmdLine_HasArg("/surfaces"); }
+    // While nothing moves, as in the pause, there is time for many paths of light. They are shown once they look better than the first hits.
+    enum { STANDS_STILL = 8, FEWEST_SHOWN = 16, ENOUGH_FOR_PHOTO = 512 };
+    int  StandsStill() const { return m_reference.IsOn() && !WantsReference() && m_sameScenes >= STANDS_STILL; }
+    int  ChangesInPlace() const { return m_samePlaces > STANDS_STILL && m_sameScenes == 0; }        // like water: the light never gets the time
+    int  IsPhotoReady() const override { return !m_reference.IsOn() || WantsReference() || m_samePlaces == 0 || ChangesInPlace() || m_reference.GetNumber() >= ENOUGH_FOR_PHOTO; }
     int  WantsReference() const { return m_followsRays && CmdLine_HasArg("/reference") && !CmdLine_HasArg("/surfaces"); }
     void FindLamps(const cScene &scene);
     void FollowPaths();
@@ -154,6 +160,11 @@ private:
     cReference         m_reference;
     std::vector<cReference::sLamp> m_lamps;      // for paths of light: the sun and all lamps
     uint64_t           m_sceneSum;      // cScene::GetSum
+    uint64_t           m_placesSum;     // cScene::GetPlacesSum
+    int                m_samePlaces;    // as m_sameScenes, but only by m_placesSum
+    int                m_sameScenes;    // so many pictures in a row look the same as the one before
+    int                m_showsPaths;    // this picture shows m_reference, and not only what the first rays hit
+    int                m_hidesOver;     // this picture becomes a photo without menu and display
     int                m_isSaved;       // this picture is one of "/pictures", so it gets all paths. The others only one then, to get there soon
     unsigned           m_textureChanges;        // what is in the textures counts as well
     sVulkanPart        m_hits;          // what the first ray of each pixel has met, sHit in hit.glsl
@@ -277,7 +288,7 @@ int cModernRenderer::StartOutput()
         SetStartError("Vulkan cannot use the shaders of the path tracer.");
         return 0;
     }
-    if (WantsReference() && !m_reference.Start(m_textureTable.m_layout, LIGHT_FORMAT)) {
+    if (CanReference() && !m_reference.Start(m_textureTable.m_layout, LIGHT_FORMAT)) {
         SetStartError("Vulkan cannot use the shaders of the path tracer.");
         return 0;
     }
@@ -592,9 +603,11 @@ int cModernRenderer::MakePicture(int width, int height)
         if (!m_reference.Resize(width, height))
             return 0;
         m_graph.AddPass("Average", { { m_light, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) {
-            m_reference.Draw(commands, m_graph.GetView(m_light), m_textureTable.m_set, std::vector<VkRect2D>(m_steadyViews.begin(), m_steadyViews.end()));
+            if (m_showsPaths)
+                m_reference.Draw(commands, m_graph.GetView(m_light), m_textureTable.m_set, std::vector<VkRect2D>(m_steadyViews.begin(), m_steadyViews.end()));
         });
-    } else if (m_followsRays) {
+    }
+    if (m_followsRays && !WantsReference()) {
         m_hitMemory.Free(m_hits);
         m_hits = sVulkanPart();
         if (!m_hitMemory.TakeForBuffer((VkDeviceSize)width * (VkDeviceSize)height * HIT_SIZE, m_hits))
@@ -674,7 +687,8 @@ void cModernRenderer::DrawPicture(VkCommandBuffer commands)
 {
     if (m_drawn)
         return;
-    if (m_reference.IsOn())
+    m_showsPaths = 0;
+    if (WantsReference() || StandsStill())
         FollowPaths();
     m_graph.Run(commands);
     if (m_steady >= 0) {
@@ -728,7 +742,20 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     FindWorldViews(scene);
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene), m_worldViews, GetSceneBefore());
     if (m_reference.IsOn()) {
-        m_sceneSum = scene.GetSum();
+        cTimed timed("Does it stand still");
+        // To look at everything takes longer than most of the picture, so it is only done once all has been in its place for a while.
+        const uint64_t places = scene.GetPlacesSum() + m_textureChanges;
+        m_samePlaces = places == m_placesSum ? std::min(m_samePlaces + 1, STANDS_STILL + 1) : 0;
+        m_placesSum = places;
+        bool isSame = false;
+        if (WantsReference() || m_samePlaces >= STANDS_STILL) {
+            const uint64_t sum = scene.GetSum() + m_textureChanges * 0x9e3779b97f4a7c15u;
+            isSame = sum == m_sceneSum && !m_steadyViews.empty();
+            m_sceneSum = sum;
+        }
+        m_sameScenes = isSame ? std::min(m_sameScenes + 1, (int)STANDS_STILL) : 0;
+        if (m_sameScenes == 0)
+            m_reference.Forget();
         FindLamps(scene);
     }
     return 1;
@@ -1163,12 +1190,13 @@ void cModernRenderer::FollowPaths()
     for (size_t i = 0; i < m_steadyViews.size(); i++)
         cameras.push_back(GetRayValues(i));
     m_sender.Send();
-    m_reference.Follow(m_rays, m_textureTable.m_set, cameras, m_lamps, m_sceneSum + m_textureChanges * 0x9e3779b97f4a7c15u, CmdLine_HasArg("/pictures") && !m_isSaved ? 1 : CmdLine_GetArgInt("/reference"));
+    m_reference.Follow(m_rays, m_textureTable.m_set, cameras, m_lamps, m_sceneSum, !WantsReference() ? 0 : CmdLine_HasArg("/pictures") && !m_isSaved ? 1 : std::max(CmdLine_GetArgInt("/reference"), 1));
+    m_showsPaths = WantsReference() || m_reference.GetNumber() >= FEWEST_SHOWN;
 }
 
 void cModernRenderer::FindHits(VkCommandBuffer commands)
 {
-    if (m_objects.GetRayScene() == 0)
+    if (m_objects.GetRayScene() == 0 || m_showsPaths)
         return;
     WaitForMemory(commands, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, 0);        // for the picture before
     for (size_t i = 0; i < m_steadyViews.size(); i++) {
@@ -1180,6 +1208,8 @@ void cModernRenderer::FindHits(VkCommandBuffer commands)
 
 void cModernRenderer::ShowHits(VkCommandBuffer commands)
 {
+    if (m_showsPaths)
+        return;
     std::vector<sRayValues> values;
     std::vector<cVulkanScreenPass::sPart> parts;
     values.reserve(m_steadyViews.size());       // `parts` points into it
@@ -1308,7 +1338,7 @@ void cModernRenderer::DrawWorld(VkCommandBuffer commands)
 
 void cModernRenderer::DrawOver(VkCommandBuffer commands)
 {
-    if (CmdLine_HasArg("/testgraph"))
+    if (CmdLine_HasArg("/testgraph") || m_hidesOver)
         return;
     VkRenderingAttachmentInfo colour = {}, depth = {};
     colour.sType = depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
@@ -1382,6 +1412,7 @@ int cModernRenderer::DisplayBackSurface()
 {
     CompleteScene();
     FinishScene();
+    m_hidesOver = IsPhotoWanted() && StandsStill() && IsPhotoReady();
     char name[32];
     if (StateHash_PictureDue(name)) {
         WriteScene(name);
@@ -1403,6 +1434,8 @@ int cModernRenderer::DisplayBackSurface()
             fprintf(stderr, " horizon %.2f %.2f %.2f\n", (double)m_skyLight.horizon[0], (double)m_skyLight.horizon[1], (double)m_skyLight.horizon[2]);
         }
     }
+    SaveWantedPhoto();
+    m_hidesOver = 0;
     const VkCommandBuffer commands = Commands();
     if (commands != VK_NULL_HANDLE && m_graph.IsMade()) {
         DrawPicture(commands);

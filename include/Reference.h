@@ -1,8 +1,8 @@
 #ifndef LR2_REFERENCE_H
 #define LR2_REFERENCE_H
 
-// The picture as it would be with endless patience: many paths of light for each pixel, added up ("/reference N", paths.comp). As long as nothing
-// moves, each picture adds to the ones before. Needs a graphics card that can follow rays. Port only.
+// The picture as it would be with endless patience: many paths of light for each pixel, added up ("/reference N", paths.comp), or while the race
+// stands still. As long as nothing moves, each picture adds to the ones before. Needs a graphics card that can follow rays. Port only.
 #include "ScreenRays.h"
 #include "VulkanComputePass.h"
 #include "VulkanMemory.h"
@@ -31,12 +31,14 @@ struct cReference {
     struct sLamp {                              // paths.comp: a ball that shines, or the sun
         float place[3], radius, light[3], range, direction[3], cone[3];
     };
-    // Follows `samples` more paths for each pixel of all cameras and waits for them. `scene`: another number for each scene that looks different. Before that all else has been sent.
+    // Follows `samples` more paths for each pixel of all cameras and waits for them; 0 = as many as leave time to answer keys, until there are ENOUGH. `scene`: another number for each scene that looks different. Before that all else has been sent.
     void Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const std::vector<sLamp> &lamps, uint64_t scene, int samples);
     void Draw(VkCommandBuffer commands, VkImageView light, VkDescriptorSet textures, const std::vector<VkRect2D> &areas) const;
     VkDeviceSize GetTaken() const { return m_memory.GetTaken(); }
     int  Write(const char *name);       // the light so far, as a picture of floats (PFM). 0 = failed
     int  GetNumber() const { return m_number; }         // of paths for each pixel so far
+    void Forget() { m_number = 0; }
+    enum { ENOUGH = 4096 };
 
 private:
     enum { MOST_AT_ONCE = 64, MOST_CAMERAS = 4, MOST_LAMPS = 64 };
