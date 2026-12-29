@@ -2,6 +2,7 @@
 // It draws each picture from its scene, when that is complete. So far with the materials and the light of 2001.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "Log.h"
 #include "DebugHandling.h"
 #include "Fsr.h"
 #include "MaterialRules.h"
@@ -325,10 +326,11 @@ int cModernRenderer::StartOutput()
         if (ChecksRays())
             memset(m_rayCounts.data, 0, 6 * sizeof(uint32_t));
     } else if (WantsRays()) {
-        fprintf(stderr, "The graphics card \"%s\" cannot follow rays.\n", m_device.m_properties.deviceName);
+        LogError("The graphics card \"%s\" cannot follow rays.", m_device.m_properties.deviceName);
     }
     if (WantsFsr() && !HasFsr())
-        fprintf(stderr, "The graphics card \"%s\" cannot use FSR 3.1.\n", m_device.m_properties.deviceName);
+        LogError("The graphics card \"%s\" cannot use FSR 3.1.", m_device.m_properties.deviceName);
+    Log("Making the shaders of the modern renderer");
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
     if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? &m_rays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
@@ -352,6 +354,7 @@ int cModernRenderer::StartOutput()
         SetStartError("Vulkan cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
     }
+    Log("The modern renderer is ready.");
     return 1;
 }
 
@@ -416,6 +419,7 @@ void cModernRenderer::Restart()
     if (m_restarts == 10)
         Fatal("The graphics card does not work with Vulkan any more.");
     m_restarts++;
+    Log("The graphics card was lost. Starting Vulkan again, try %d", m_restarts);
     m_goodPictures = 0;
     const VkPhysicalDeviceProperties properties = m_device.m_properties;
     StopOutput();
@@ -423,7 +427,7 @@ void cModernRenderer::Restart()
         SendTexturesAgain();
         if (!m_moviePixels.empty())
             MakeTexture(m_movie);           // the next picture of the movie fills it
-        fprintf(stderr, "Vulkan: started again\n");
+        LogError("Vulkan: started again");
     } else {
         StopOutput();
         m_device.m_properties = properties;     // MostTextureSize is asked all the same

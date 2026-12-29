@@ -9,6 +9,8 @@
 #include "GameMain.h"
 #include "Application.h"
 #include "InitEngine.h"
+#include "Log.h"
+#include "PlatformTime.h"
 #include "SoundInterface.h"
 #include "MemorySystem.h"
 #include "CmdLine.h"
@@ -47,6 +49,7 @@ static int HandleEvents()
 static int ShowStartError()
 {
     fprintf(stderr, "%s\n", GetStartError());
+    Log("The game ends without having started.");
     if (!CmdLine_HasArg("/background"))         // a test, nobody would close the message
         PlatformShowError("LEGO Racers 2", GetStartError());
     return 1;
@@ -68,6 +71,42 @@ static int UseDataFolder()
     return 0;
 }
 
+static void LogCommandLine(int argc, char **argv)
+{
+    char text[900] = "";
+    for (int i = 1; i < argc; i++) {
+        const size_t used = strlen(text);
+        snprintf(text + used, sizeof(text) - used, " %s", argv[i]);
+    }
+    Log("Options:%s", *text ? text : " none");
+}
+
+static void LogFolder()
+{
+    char folder[1024];
+    if (PlatformCurrentFolder(folder, sizeof(folder)))
+        Log("The files of the game are in %s", folder);
+}
+
+// One picture is done. The first ones say that it runs, and a line each minute until when.
+static void CountPicture()
+{
+    static unsigned int number, last;
+    number++;
+    const unsigned int now = PlatformMilliseconds();
+    if (number == 1 || number == 100 || now - last >= 60000) {
+        Log("%u pictures so far", number);
+        last = now;
+    }
+}
+
+// "/crash": whether the log of a crash works can only be seen with one.
+static void Crash()
+{
+    int *volatile nowhere = 0;
+    *nowhere = 1;
+}
+
 // PS2 main.cpp's main. A second copy only brings the window of the first one to the front. F10 saves a photo of the
 // screen. (OG 0x004c3040)
 int GameMain(int argc, char **argv)
@@ -82,14 +121,20 @@ int GameMain(int argc, char **argv)
     }
     if (!UseDataFolder())
         return ShowStartError();
+    OpenLog();
+    LogCommandLine(argc, argv);
     InstallCrashLog();
     if (!SelectRenderer())
         return ShowStartError();
-    if (!PlatformInitialise())
+    if (!PlatformInitialise()) {
+        Log("The system could not be made ready.");
         return 0;
+    }
     cMemorySystem::GetMemorySys();
-    if (cMemorySystem::MemorySystemOK == 0)
+    if (cMemorySystem::MemorySystemOK == 0) {
+        Log("There is no memory for the game.");
         return 0;
+    }
     cApplication::GetApp()->PerformPreEngineInit();
     if (const char *folder = CmdLine_GetGameFolder()) {
         if (!PlatformUseFolder(folder)) {
@@ -103,11 +148,13 @@ int GameMain(int argc, char **argv)
         PlatformParentFolder();
     if (!CheckGameFiles())
         return ShowStartError();
+    LogFolder();
     cApplication::GetApp()->LoadConfigFile();       // port: not before main, since it also loads the list of the game's files
     if (InitialiseEngine() == 0) {
         PlatformCloseWindow();          // it may cover the screen
         return ShowStartError();
     }
+    Log("Graphics and controls are ready.");
     cApplication::GetApp()->PerformPostEngineInit();
     cSoundInterface::GetSoundSystem(1);
     int high = CmdLine_HasArg("/highqualitysound");
@@ -118,10 +165,17 @@ int GameMain(int argc, char **argv)
         cSoundInterface::GetSoundSystem(1)->SetQuality(cSoundInterface::SOUND_QUALITY_BASIC);
 
     gpNetworkManager->SetHeldCallback(HandleEvents);
-    while (HandleEvents())
+    Log("The game begins.");
+    while (HandleEvents()) {
         AppMainLoop();
+        CountPicture();
+        if (CmdLine_HasArg("/crash"))
+            Crash();
+    }
+    Log("The game ends.");
     gTheGameManager.LeaveWorld();
     ShutDownEngine();
     PlatformShutdown();
+    Log("Everything is closed.");
     return 0;
 }

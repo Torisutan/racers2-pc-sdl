@@ -1,6 +1,7 @@
 // VulkanDevice.cpp -- starts Vulkan and chooses the graphics card (VulkanDevice.h). Port only.
 #include "VulkanDevice.h"
 #include "CmdLine.h"
+#include "Log.h"
 #include "PlatformVulkan.h"
 #include "RenderBackends.h"
 #include <stdio.h>
@@ -13,7 +14,7 @@ static const char *const PORTABILITY_SUBSET = "VK_KHR_portability_subset";      
 static VKAPI_ATTR VkBool32 VKAPI_CALL PrintMessage(VkDebugUtilsMessageSeverityFlagBitsEXT severity, VkDebugUtilsMessageTypeFlagsEXT,
                                                    const VkDebugUtilsMessengerCallbackDataEXT *data, void *)
 {
-    fprintf(stderr, "Vulkan: %s, %s\n", severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT ? "error" : "warning", data->pMessage);
+    LogError("Vulkan: %s, %s", severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT ? "error" : "warning", data->pMessage);
     return VK_FALSE;        // the call goes on
 }
 
@@ -108,9 +109,23 @@ int cVulkanDevice::Check(VkResult result, const char *what)
     if (result >= VK_SUCCESS)
         return 1;
     if (!m_lost)
-        fprintf(stderr, "Vulkan: error, %s failed with %d\n", what, (int)result);
+        LogError("Vulkan: error, %s failed with %d", what, (int)result);
     m_lost = 1;
     return 0;
+}
+
+// Other programs get between the game and the graphics card with layers, to draw over it or to record it. Not all of them do it well.
+static void LogLayers()
+{
+    uint32_t count = 0;
+    std::vector<VkLayerProperties> layers;
+    if (vk.EnumerateInstanceLayerProperties(&count, 0) == VK_SUCCESS && count > 0) {
+        layers.resize(count);
+        if (vk.EnumerateInstanceLayerProperties(&count, layers.data()) < VK_SUCCESS)
+            layers.clear();
+    }
+    for (const VkLayerProperties &layer : layers)
+        Log("Vulkan layer: %s", layer.layerName);
 }
 
 int cVulkanDevice::Start(eVulkanLevel level, int rays)
@@ -123,7 +138,11 @@ int cVulkanDevice::Start(eVulkanLevel level, int rays)
         SetStartError("The graphics driver has no %s.", missing);
         return 0;
     }
-    return StartInstance() && ChooseCard() && StartDevice();
+    LogLayers();
+    if (!StartInstance() || !ChooseCard() || !StartDevice())
+        return 0;
+    Log("Vulkan is started with \"%s\", rays %s", m_properties.deviceName, m_hasRays ? "on" : "off");
+    return 1;
 }
 
 int cVulkanDevice::StartInstance()
@@ -259,6 +278,9 @@ int cVulkanDevice::ChooseCard()
         vk.GetPhysicalDeviceProperties(cards[i], &properties);
         unsigned int family = 0;
         const int rating = RateCard(properties.deviceType);
+        Log("Vulkan card %d: \"%s\", kind %d, Vulkan %u.%u.%u, driver %08x, card %04x:%04x", (int)i + 1, properties.deviceName, (int)properties.deviceType,
+            VK_API_VERSION_MAJOR(properties.apiVersion), VK_API_VERSION_MINOR(properties.apiVersion), VK_API_VERSION_PATCH(properties.apiVersion), properties.driverVersion,
+            properties.vendorID, properties.deviceID);
         if (rating <= best || (wanted != 0 && wanted != (int)i + 1) || properties.apiVersion < VK_API_VERSION_1_1 ||
             properties.limits.maxBoundDescriptorSets < 5 ||      // see cVulkanPipelines; the least is 4, but all for PCs have more
             !HasExtension(GetExtensions(cards[i]), VK_KHR_SWAPCHAIN_EXTENSION_NAME) || !FindFamily(cards[i], family))
@@ -266,6 +288,7 @@ int cVulkanDevice::ChooseCard()
         const char *const lacks = m_level == VULKAN_MODERN ? FindMissing(cards[i], properties) : 0;
         if (lacks) {
             missing = lacks;
+            Log("It lacks %s", lacks);
             snprintf(missingFrom, sizeof(missingFrom), "%s", properties.deviceName);
             continue;
         }
@@ -290,6 +313,8 @@ int cVulkanDevice::ChooseCard()
         return 0;
     }
     vk.GetPhysicalDeviceMemoryProperties(m_card, &m_memory);
+    for (uint32_t i = 0; i < m_memory.memoryHeapCount; i++)
+        Log("Memory %u: %u MB%s", i, (unsigned)(m_memory.memoryHeaps[i].size >> 20), m_memory.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT ? ", of the card" : "");
     if (CmdLine_HasArg("/checkvulkan"))
         fprintf(stderr, "Vulkan version: %u.%u, %s\n", VK_API_VERSION_MAJOR(m_properties.apiVersion), VK_API_VERSION_MINOR(m_properties.apiVersion),
                 m_properties.deviceName);

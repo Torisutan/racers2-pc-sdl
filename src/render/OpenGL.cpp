@@ -1,5 +1,6 @@
 // OpenGL.cpp -- gets the functions of OpenGL from the system and builds shaders (OpenGL.h). Port only.
 #include "OpenGL.h"
+#include "Log.h"
 #include "PlatformWindow.h"
 #include <stdio.h>
 #include <string.h>
@@ -15,6 +16,8 @@ const char *sOpenGL::Load()
     LR2_OPENGL_FUNCTIONS(LR2_LOAD)
 #undef LR2_LOAD
     const char *version = reinterpret_cast<const char *>(gl.GetString(GL_VERSION));
+    const char *vendor = reinterpret_cast<const char *>(gl.GetString(GL_VENDOR)), *card = reinterpret_cast<const char *>(gl.GetString(GL_RENDERER));
+    Log("OpenGL: %s, \"%s\" of %s", version ? version : "?", card ? card : "?", vendor ? vendor : "?");
     isES = version != 0 && strncmp(version, "OpenGL ES", 9) == 0;
     return 0;
 }
@@ -31,7 +34,7 @@ static GLuint BuildShader(const char *name, GLenum kind, const char *settings, c
         return shader;
     char text[1000] = "";
     gl.GetShaderInfoLog(shader, (GLsizei)sizeof(text), 0, text);
-    fprintf(stderr, "OpenGL: %s shader \"%s\": %s\n", kind == GL_VERTEX_SHADER ? "vertex" : "fragment", name, text);
+    LogError("OpenGL: %s shader \"%s\": %s", kind == GL_VERTEX_SHADER ? "vertex" : "fragment", name, text);
     gl.DeleteShader(shader);
     return 0;
 }
@@ -51,7 +54,7 @@ GLuint BuildOpenGLProgram(const char *name, const char *vertexShader, const char
         if (!ok) {
             char text[1000] = "";
             gl.GetProgramInfoLog(program, (GLsizei)sizeof(text), 0, text);
-            fprintf(stderr, "OpenGL: program \"%s\": %s\n", name, text);
+            LogError("OpenGL: program \"%s\": %s", name, text);
             gl.DeleteProgram(program);
             program = 0;
         }

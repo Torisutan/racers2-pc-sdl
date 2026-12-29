@@ -5,6 +5,7 @@
 #include "CmdLine.h"
 #include "GameControl.h"
 #include "GameMain.h"
+#include "Log.h"
 #include "PlatformWindow.h"
 #include "Renderer.h"
 #include <stdarg.h>
@@ -62,7 +63,8 @@ int SelectNextRenderer()
         for (const auto &next : sRenderers) {
             if (strcmp(next.name, failed.next) != 0)
                 continue;
-            fprintf(stderr, "%s\nThe game tries the renderer \"%s\" instead of \"%s\".\n", GetStartError(), next.name, failed.name);
+            fprintf(stderr, "%s\n", GetStartError());
+            LogError("The game tries the renderer \"%s\" instead of \"%s\".", next.name, failed.name);
             ClearStartError();          // it says nothing about the next one
             gpRenderer->ShutdownGeneric();
             PlatformCloseWindow();
@@ -107,12 +109,19 @@ int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing d
     window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
     window.drawing = drawing;
     window.onlyOpenGLES = drawing == DRAWING_OPENGL && CmdLine_HasArg("/opengles");
+    static const char *const NAMES[] = { "DirectX 8", "OpenGL", "Vulkan" };
+    Log("Opening a window for %s: %d x %d%s (0 = as large as fits)%s", NAMES[drawing], width, height, fullScreen ? ", full screen" : "", window.background ? ", in the background" : "");
     if (!PlatformOpenWindow(window)) {
+        Log("The window could not be opened: %s", PlatformLastError());
         SetStartError(drawing == DRAWING_OPENGL   ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened."
                       : drawing == DRAWING_VULKAN ? "No window with Vulkan could be opened."
                                                   : "The window could not be opened.");
         return 0;
     }
+    int screenWidth, screenHeight, roomWidth, roomHeight, isWidth, isHeight;
+    PlatformScreenSize(screenWidth, screenHeight, roomWidth, roomHeight);
+    PlatformWindowSize(isWidth, isHeight);
+    Log("The window has %d x %d pixels, the screen %d x %d", isWidth, isHeight, screenWidth, screenHeight);
     if (fullScreen)
         PlatformShowCursor(0);
     return 1;
@@ -128,6 +137,7 @@ void SetStartError(const char *format, ...)
     va_start(arguments, format);
     vsnprintf(sStartError, sizeof(sStartError), format, arguments);
     va_end(arguments);
+    Log("Does not work: %s", sStartError);
 }
 
 void ClearStartError()

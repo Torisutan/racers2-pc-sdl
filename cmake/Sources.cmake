@@ -237,6 +237,7 @@ set(LR2_SOURCES
     src/platform/IniFile.cpp
     src/platform/CmdLine.cpp
     src/platform/CrashLog.cpp
+    src/debug/Log.cpp
     src/ai/AISystem.cpp
     src/localisation/LocalisationStrings.cpp
     src/control/ControlGeneric.cpp

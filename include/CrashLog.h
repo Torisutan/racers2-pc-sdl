@@ -1,4 +1,4 @@
-// CrashLog.h -- port: writes crash.txt, or logs/crash.log in the folder for the data of the program, with the call stack when the game crashes.
+// CrashLog.h -- port: when the game crashes, it writes the call stack into crash.log next to game.log (Log.h), and to the end of that one too.
 #pragma once
 
-void InstallCrashLog();      // after that folder is chosen. Does nothing on systems other than Windows
+void InstallCrashLog();      // after OpenLog

@@ -1,6 +1,7 @@
 // SoundOutputMixer.cpp -- the outputs "basic", "stereo" and "3D" on the port's own mixer. Port only. Volumes and places are calculated as
 // the original does for DirectSound (basic 0x004f0720, stereo 0x004f0170, 3D 0x004ef910).
 #include "SoundEngine.h"
+#include "Log.h"
 #include "CmdLine.h"
 #include "DustPuffs.h"          // Fatal
 #include "FileData.h"
@@ -109,6 +110,7 @@ void cSoundOutputMixer::Initialise()
 {
     cSoundOutputMixer::UpdateListener();
     m_status = GetSoundFile() != 0 || PlatformStartSound(FillOutput, this, cSoundMixer::FREQUENCY, cSoundMixer::CHANNELS);
+    Log("Sound: %s", m_status ? "on" : PlatformLastError());
 }
 
 void cSoundOutputMixer::Release()

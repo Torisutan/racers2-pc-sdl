@@ -75,6 +75,7 @@ int cVideoInterface::IsVideoPlaying() const
 #include "Renderer.h"       // the cRenderer spine and the attested singleton gpRenderer @0x00549dfc
 
 
+#include "Log.h"
 #include "MovieTextureRenderer.h"   // PlayMovieFile 0x00499500
 
 // cVideoInterface::PlayVideo(const sFileName &, int)  (OG 0x0049a3e0, 0x87 bytes; vtable 0x0053496c
@@ -107,7 +108,9 @@ void cVideoInterface::PlayVideo(const sFileName &name, int notFirst)
 
     cMemorySystem::GetMemorySys()->ReadAllMemory();
     cMemorySystem::GetMemorySys()->engineShutdown = 1;
+    Log("Movie: %s", name.name);
     PlayMovieFile(name, notFirst);
+    Log("The movie is over.");
     cMemorySystem::GetMemorySys()->engineShutdown = 0;
 
     for (i = 4; i != 0; i--) {

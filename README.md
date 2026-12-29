@@ -68,6 +68,9 @@ environment variable `RECOMPLAUNCHER_DATA` does the same; the option comes first
 [RecompLauncher](https://recomplauncher.com) finds in `recomplauncher.json` how to start the game. The file is in every package. `tools/launchertest.py` checks it, `tools/launcherstart.py`
 starts an unpacked package the way the launcher does.
 
+If the game does not start, shows only a black screen or crashes, the folder `logs` in there says why. Please add `game.log` and, if there is one, `crash.log` to the issue. If you
+have started the game once more since, it is `game.old.log`. Have a look at them first: they name your system, your graphics card and the programs that work inside the game, such as overlays. The name of your user folder is left out.
+
 Settings that are not in the game's menus go into `Documents\Games\LEGO Racers 2\settings.ini`. All of them, with their defaults:
 
 ```

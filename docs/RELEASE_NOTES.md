@@ -17,18 +17,14 @@ The game starts in full screen, in the size of your screen and with the best gra
 
 Windows may warn about a program it does not know, because the files are not signed.
 
-## New since beta.3
+## New since beta.4
 
-- **The network menu no longer crashes the game**, and neither does a graphics card that is lost during a movie. Both could happen in beta.3
-- **A new renderer to try**, started with `racers2 /renderer modern`: shadows of sun and lamps, light from the sky, plastic that shines, haze, darker corners and smooth
-  edges. It needs a graphics card with Vulkan 1.3; where that is missing the game takes the usual one. It is not finished, the look of 2001 stays the default, and races are the same with both.
-  On slow graphics chips it leaves out what costs most
-- A car from the builder may have 36 bricks instead of 20
-- Beating the Rocket Racer gives you their car, as the original meant to. Thirteen more of its bugs are repaired ([docs/BUGS.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/BUGS.md)):
-  names of players are kept when a game is loaded, for example
-- `Restored = 1` under `[Game]` in `settings.ini` brings back what the original has but never shows: eight more cars, the people of the story as drivers, 27 special bricks
-  ([docs/RESTORED.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/RESTORED.md)). `SmartBosses = 1` lets the bosses of Mars and the Arctic steer around obstacles
-- It also builds and runs on macOS, but there is no package for that yet
+- **The game writes a log**, for everybody who gets only a black screen or a crash: `Documents\Games\LEGO Racers 2\logs\game.log`, on Linux in the same folder below your
+  documents, and with RecompLauncher or `--data` in `logs` of that folder. After a crash `crash.log` lies beside it. How to report a fault is below
+- **F10 saves the picture again** instead of a black one
+- The renderer to try, `racers2 /renderer modern`: smooth things mirror their surroundings, things throw light onto what is next to them, and hills throw shadows. `/upscale quality`,
+  `balanced` or `performance` draws the world with fewer pixels and is faster, `/fsr` takes AMD's FSR 3.1 for that. It needs a graphics card with Vulkan 1.3; where that is missing the game takes the
+  usual one. It is not finished, the look of 2001 stays the default, and races are the same with both
 
 For races over the network everybody should have the same version.
 
@@ -46,7 +42,13 @@ For races over the network everybody should have the same version.
 - Saving, bonus games and two players on one screen have hardly been tested, and nobody has tried real controllers and steering wheels yet
 - Saved games go into the same folder as those of the original, `Documents\Games\LEGO Racers 2`. Make a copy of yours first, or use another folder with `--data`
 
-What is different from the original is in [docs/DIVERGENCES.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/DIVERGENCES.md). Please report faults as an issue. After a
-crash on Windows there is a `crash.txt` in the folder of the game, which helps.
+What is different from the original is in [docs/DIVERGENCES.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/DIVERGENCES.md).
+
+## If something goes wrong
+
+Please open an [issue](https://github.com/Torisutan/racers2-pc-sdl/issues) and add `game.log` and, if there is one, `crash.log` from `Documents\Games\LEGO Racers 2\logs`. If you have started the game once
+more since, the right one is `game.old.log`. They name your system, your graphics card and the programs that work inside the game, such as overlays; the name of your user folder is left out.
+
+With a black screen these are worth a try: `racers2 /renderer opengl`, `racers2 /windowed`, `racers2 /nomovies`. Whether one of them helps says a lot about the cause.
 
 The files with `symbols` in the name are only for finding the cause of a crash.

@@ -52,6 +52,8 @@ enum ePlatformEvent {
 };
 ePlatformEvent PlatformNextEvent(unsigned int &character);
 
+const char *PlatformLastError();                     // why something here has failed, in the words of the system, for the log
+void PlatformDescribeSystem(char *text, int size);   // its name and version, the processor and the memory
 void PlatformShowError(const char *title, const char *text);      // waits until it is closed
 
 // The language the keyboard is made for, "de" and "DE"; the country may be empty. 0 if it is not known.

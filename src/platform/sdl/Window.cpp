@@ -6,6 +6,9 @@
 #include "Icon.h"
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_vulkan.h>
+#ifndef SDL_PLATFORM_WINDOWS
+#include <sys/utsname.h>
+#endif
 #ifdef SDL_PLATFORM_WINDOWS
 #include <windows.h>
 #include <objbase.h>
@@ -340,6 +343,31 @@ ePlatformEvent PlatformNextEvent(unsigned int &character)
         }
     }
     return EVENT_NONE;
+}
+
+const char *PlatformLastError()
+{
+    return SDL_GetError();
+}
+
+void PlatformDescribeSystem(char *text, int size)
+{
+    char version[200] = "";
+#ifdef SDL_PLATFORM_WINDOWS
+    OSVERSIONINFOW info = {};
+    info.dwOSVersionInfoSize = sizeof(info);
+    typedef LONG(WINAPI * tGetVersion)(OSVERSIONINFOW *);       // GetVersionEx says Windows 8 to programs without a manifest
+    const HMODULE system = GetModuleHandleW(L"ntdll.dll");
+    const tGetVersion get = system ? reinterpret_cast<tGetVersion>(reinterpret_cast<void *>(GetProcAddress(system, "RtlGetVersion"))) : 0;
+    if (get && get(&info) == 0)
+        SDL_snprintf(version, sizeof(version), "%lu.%lu.%lu", info.dwMajorVersion, info.dwMinorVersion, info.dwBuildNumber);
+#else
+    utsname name = {};
+    if (uname(&name) == 0)
+        SDL_snprintf(version, sizeof(version), "%s %s", name.release, name.machine);
+#endif
+    SDL_snprintf(text, (size_t)size, "%s %s, %d processors, %d MB of memory, SDL %d.%d.%d", SDL_GetPlatform(), version, SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM(),
+                 SDL_VERSIONNUM_MAJOR(SDL_GetVersion()), SDL_VERSIONNUM_MINOR(SDL_GetVersion()), SDL_VERSIONNUM_MICRO(SDL_GetVersion()));
 }
 
 void PlatformShowError(const char *title, const char *text)

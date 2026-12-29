@@ -1,5 +1,6 @@
 // VulkanScreen.cpp -- sends commands to the graphics card and shows pictures in the window (VulkanScreen.h). Port only.
 #include "VulkanScreen.h"
+#include "Log.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 
@@ -164,6 +165,7 @@ int cVulkanScreen::Resize()
         m_drawn.push_back(drawn);
     }
     m_outdated = 0;
+    Log("Vulkan shows %d x %d pixels in the window, with %u pictures, format %d, mode %d", m_width, m_height, count, (int)format.format, (int)info.presentMode);
     return 1;
 }
 

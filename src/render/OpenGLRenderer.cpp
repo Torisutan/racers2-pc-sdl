@@ -4,6 +4,7 @@
 // if the window is covered, and in full screen the screen keeps its mode.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "Log.h"
 #include "MovieFile.h"
 #include "OpenGLState.h"
 #include "PlatformWindow.h"
@@ -491,7 +492,7 @@ void cOpenGLRenderer::CheckErrors(const char *where) const
         const GLenum error = gl.GetError();
         if (error == GL_NO_ERROR)
             break;
-        fprintf(stderr, "OpenGL: error 0x%04x, %s\n", error, where);
+        LogError("OpenGL: error 0x%04x, %s", error, where);
     }
 }
 
