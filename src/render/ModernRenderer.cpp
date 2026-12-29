@@ -90,9 +90,11 @@ private:
     // It costs a chip in the processor a sixth of the picture.
     int  HasOcclusion() const { return !m_followsRays && !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
-    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias")); }
-    // "/upscale": FSR 3.1 makes smooth edges and all the pixels of the screen. "/nofsr" does it with steady.frag and enlarge.frag instead, to compare.
-    int  HasFsr() const { return HasSteady() && CmdLine_HasArg("/upscale") && !CmdLine_HasArg("/nofsr") && cFsr::CanUse(m_device); }
+    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias") || HasFsr()); }
+    // "/fsr": FSR 3.1 makes smooth edges and all the pixels of the screen, also with "/upscale", instead of steady.frag and enlarge.frag. It flickers less, but
+    // costs more than it saves as long as the world is drawn so fast.
+    int  WantsFsr() const { return !m_followsRays && CmdLine_HasArg("/fsr") && !CmdLine_HasArg("/noantialias") && !ChecksRays(); }
+    int  HasFsr() const { return WantsFsr() && cFsr::CanUse(m_device); }
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     int  WantsRays() const { return m_followsRays || CmdLine_HasArg("/rays") || ChecksRays(); }
@@ -326,6 +328,8 @@ int cModernRenderer::StartOutput()
     } else if (WantsRays()) {
         fprintf(stderr, "The graphics card \"%s\" cannot follow rays.\n", m_device.m_properties.deviceName);
     }
+    if (WantsFsr() && !HasFsr())
+        fprintf(stderr, "The graphics card \"%s\" cannot use FSR 3.1.\n", m_device.m_properties.deviceName);
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
     if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), m_device.m_hasRays ? &m_rays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
