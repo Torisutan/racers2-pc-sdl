@@ -25,11 +25,10 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 **A. Rays**
 
 **B. The reference**
-- [ ] B1 Rays after the first meet both sides of a triangle (without the flag that leaves out the back), and its normal is turned to them. Paths with many bounces, sums over pictures while nothing moves: `/reference N` for N samples in each pixel, same seed, same picture
 - [ ] B2 Materials (what mirrors its surroundings in 2001 is a second, added layer with a cube, `IsCoat`: rays leave it out, but it says that the thing is shiny): diffuse and GGX with energy conserved between bounces, clear plastic, metal, glass, water. Test: a white object in white light disappears
-- [ ] B3 Lights: sun with a size, sky by importance, all lamps with range as small spheres, glowing triangles. Sampled directly and by chance, weighted together (MIS)
+- [ ] B3 Lights (B1 has only the sun, as a point far away, with `ToLight` of its colour; bright white dots in Xalax come from small glowing things found by chance): sun with a size, sky by importance, all lamps with range as small spheres, glowing triangles. Sampled directly and by chance, weighted together (MIS)
 - [ ] B4 Tests with known answers: a sphere under one light, an empty box, one sampler against another; the average must agree within its error
-- [ ] B5 Photo mode: keeps adding samples while the game is paused. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
+- [ ] B5 Photo mode: adding samples while the game is paused works since B1; still missing: a way to it without `/reference`, and without the menu over it. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
 - [ ] B6 Reference pictures of twenty places, made on demand, not stored in the repository; error measure in `tools/picturediff`
 
 **C. Real time: samples**
@@ -96,3 +95,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - A4 `/times` lists the memory on the graphics card by what it is for, and what was used at the end of each race. Five runs of 22 races: nothing grows, the same tracks need the
   same. At 640 x 480 about 400 MB, of which the structures for rays take 120 to 170, up to 310 while a track starts and they are not packed yet. A card that is lost every 150 pictures
   came back 71 times. A network race with a Raspberry Pi as host is the same in 601 steps
+- B1 `/reference N`: `cReference` (`include/Reference.h`) with `paths.comp`, one path for each pixel and call, with a random place in the pixel. All matt; the sun asked at each hit, clear things met or passed
+  by chance, the sky for what leaves the world, an end by lot after 3 bounces. Light that was painted into vertices is left out, as light is found here. The sums stay as long as `cScene::GetSum` is the same.
+  Sent in parts of about 0.1 s, with commands of its own, as a driver gives up after some seconds. With `/pictures` only the pictures to be saved get all N. Same picture bit for bit each time; four times
+  the paths halve the error in Sandy Bay (8.3, 4.2, 2.1, 1.05 of 255 with 4 to 256), in Xalax 1.8 times less. 480 x 270 with 4096 paths: 4 s, Xalax 18 s

@@ -6,6 +6,7 @@
 #include "BasicRenderer.h"
 #include "DrawValues.h"
 #include "SystemVector.h"
+#include <stdint.h>
 #include <stdio.h>
 
 struct cCamera;
@@ -136,6 +137,8 @@ struct cScene {
     void   Connect(const cScene &before, unsigned &lastNumber);
     // Takes over the lights and finds the sun: the brightest that shines everywhere.
     void AddLight(int number, const sLightSettings &settings);
+    // Another number if anything in the world looks different, or a camera does. What lies over the picture does not count.
+    uint64_t GetSum() const;
     void WriteSummary(FILE *file) const;        // the same for the same scene, for tests
     void AddTerrain(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips, sSceneTerrain &terrain);
 

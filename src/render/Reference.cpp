@@ -1,0 +1,144 @@
+// Reference.cpp -- many paths of light for each pixel (Reference.h). Port only.
+#include "Reference.h"
+#include "PlatformTime.h"
+#include "VulkanRays.h"
+#include "shaders/ReferenceShaders.h"
+#include <algorithm>
+#include <limits.h>
+#include <stdio.h>
+#include <string.h>
+
+struct sPathValues {                    // paths.comp
+    VkDeviceAddress sums;
+    cReference::sSun sun;
+    uint32_t        number, isFirst;
+};
+static_assert(sizeof(sPathValues) == 40, "as in the shader");
+struct sSumValues {                     // sums.frag
+    VkDeviceAddress sums;
+    uint32_t        width, unused;
+};
+
+cReference::cReference(cVulkanDevice &device)
+    : m_device(device), m_paths(device), m_average(device), m_memory(device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+      m_pool(VK_NULL_HANDLE), m_commands(VK_NULL_HANDLE), m_done(VK_NULL_HANDLE), m_width(0), m_height(0), m_isOn(0), m_number(0), m_atOnce(1), m_scene(0)
+{
+}
+
+int cReference::Start(VkDescriptorSetLayout textures, VkFormat format)
+{
+    m_isOn = 1;
+    m_number = 0;
+    m_atOnce = 1;
+    return m_paths.Start(sPathsComputeCode, sizeof(sPathsComputeCode), textures, sizeof(sRayValues)) &&
+           m_average.Start(sSumsFragmentCode, sizeof(sSumsFragmentCode), textures, sizeof(sSumValues), format) &&
+           m_values.Make(m_device, MOST_AT_ONCE * MOST_CAMERAS * sizeof(sPathValues), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0) &&
+           m_device.MakeCommands(m_pool, m_commands, m_done);
+}
+
+void cReference::Stop()
+{
+    m_paths.Stop();
+    m_average.Stop();
+    m_sums = sVulkanPart();
+    m_memory.Stop();
+    m_values.Delete(m_device);
+    vk.DestroyFence(m_device.m_device, m_done, 0);
+    vk.DestroyCommandPool(m_device.m_device, m_pool, 0);
+    m_done = VK_NULL_HANDLE;
+    m_pool = VK_NULL_HANDLE;
+    m_commands = VK_NULL_HANDLE;
+    m_isOn = m_number = 0;
+}
+
+int cReference::Resize(int width, int height)
+{
+    m_memory.Free(m_sums);
+    m_sums = sVulkanPart();
+    m_width = width;
+    m_height = height;
+    m_number = 0;
+    return m_memory.TakeForBuffer((VkDeviceSize)width * (VkDeviceSize)height * 4 * sizeof(float), m_sums);
+}
+
+static void Wait(VkCommandBuffer commands, VkPipelineStageFlags2 after, VkAccessFlags2 needed)
+{
+    VkMemoryBarrier2 barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+    barrier.dstStageMask = after;
+    barrier.dstAccessMask = needed;
+    VkDependencyInfo order = {};
+    order.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    order.memoryBarrierCount = 1;
+    order.pMemoryBarriers = &barrier;
+    vk.CmdPipelineBarrier2(commands, &order);
+}
+
+// `count` more paths for each pixel. `rays`: their structures have to be made first, else 0. 0 = failed
+int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const sSun &sun, int count)
+{
+    if (!m_device.BeginCommands(m_pool, m_commands, m_done))
+        return 0;
+    if (rays)
+        rays->Build(m_commands);
+    size_t place = 0;
+    for (int i = 0; i < count; i++) {
+        Wait(m_commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);       // each adds to the one before
+        for (const sRayValues &camera : cameras) {
+            const sPathValues values = { m_memory.GetAddress(m_sums), sun, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u };
+            memcpy(m_values.data + place, &values, sizeof(values));
+            sRayValues all = camera;
+            all.more = m_values.address + place;
+            m_paths.Run(m_commands, textures, &all, (all.size[0] + 7) / 8, (all.size[1] + 7) / 8);
+            place += sizeof(values);
+        }
+    }
+    Wait(m_commands, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
+    VkSubmitInfo submit = {};
+    submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submit.commandBufferCount = 1;
+    submit.pCommandBuffers = &m_commands;
+    return m_device.Submit(submit, m_done) && m_device.Check(vk.WaitForFences(m_device.m_device, 1, &m_done, VK_TRUE, UINT64_MAX), "vkWaitForFences");
+}
+
+void cReference::Follow(cVulkanRays &rays, VkDescriptorSet textures, const std::vector<sRayValues> &cameras, const sSun &sun, uint64_t scene, int samples)
+{
+    samples = std::max(samples, 1);
+    if (cameras.empty() || cameras.size() > MOST_CAMERAS || m_sums.block < 0)
+        return;
+    if (scene != m_scene || m_number > INT_MAX - samples)
+        m_number = 0;
+    m_scene = scene;
+    const int first = m_number;
+    for (int left = samples; left > 0;) {
+        const int count = std::min(m_atOnce, left);
+        const unsigned int start = PlatformMilliseconds();
+        if (!Send(left == samples ? &rays : 0, textures, cameras, sun, count)) {
+            m_number = 0;
+            return;
+        }
+        // How many go at once changes nothing but the time.
+        const unsigned int time = PlatformMilliseconds() - start;
+        if (time < 50 && count == m_atOnce)
+            m_atOnce = std::min(m_atOnce * 2, (int)MOST_AT_ONCE);
+        else if (time > 200)
+            m_atOnce = std::max(m_atOnce / 2, 1);
+        m_number += count;
+        left -= count;
+    }
+    if (first > 0 && (first ^ m_number) > first)         // twice as many as when it said so last
+        fprintf(stderr, "Reference: nothing moves, %d paths for each pixel\n", m_number);
+}
+
+void cReference::Draw(VkCommandBuffer commands, VkImageView light, VkDescriptorSet textures, const std::vector<VkRect2D> &areas) const
+{
+    if (m_number == 0)
+        return;
+    const sSumValues values = { m_memory.GetAddress(m_sums), (uint32_t)m_width, 0 };
+    std::vector<cVulkanScreenPass::sPart> parts;
+    for (const VkRect2D &area : areas)
+        parts.push_back({ area, &values });
+    m_average.Draw(commands, light, m_width, m_height, textures, parts, true);
+}

@@ -11,23 +11,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
 #include "hit.glsl"
-
-// A texture may say that there is a hole.
-bool IsThere(uint number, uint triangleNumber, vec2 at, vec3 wayRight, vec3 wayDown)
-{
-    const sThing thing = Things(things).all[number];
-    const sObject object = Objects(objects).all[GetObject(thing, triangleNumber)];
-    Points points = Points(object.points);
-    const uvec3 corners = GetCorners(thing, object.size, triangleNumber);
-    const sTriangle triangle = GetTriangle(points, object.position, object.world, corners);
-    const sTexel texel = GetTexel(points, object.place, corners, triangle, at, eye, wayRight, wayDown);
-    const sMaterial surface = Materials(materials).all[object.material];
-    const float picture = textureGrad(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), texel.place, texel.right, texel.down).a;
-    float colour = 1.0;
-    if (object.colour != NOTHING)
-        colour = dot(vec3(1.0 - at.x - at.y, at), vec3(GetColour(points, corners.x + object.colour).a, GetColour(points, corners.y + object.colour).a, GetColour(points, corners.z + object.colour).a));
-    return GetAlpha(surface, object.numLights, picture, colour) >= surface.leastAlpha;
-}
+#include "solid.glsl"
 
 void main()
 {
@@ -35,16 +19,8 @@ void main()
     if (any(greaterThanEqual(pixel, size)))
         return;
     const vec3 way = GetWay(vec2(pixel)), wayRight = GetWay(vec2(pixel) + vec2(1.0, 0.0)), wayDown = GetWay(vec2(pixel) + vec2(0.0, 1.0));
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsCullBackFacingTrianglesEXT, 1 | 2, eye, 1.0 / nearness.y, way, 1.0e9);
-    while (rayQueryProceedEXT(ray))
-        if (IsThere(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false), rayQueryGetIntersectionPrimitiveIndexEXT(ray, false),
-                    rayQueryGetIntersectionBarycentricsEXT(ray, false), wayRight, wayDown))
-            rayQueryConfirmIntersectionEXT(ray);
-    sHit hit = sHit(NOTHING, 0, vec2(0.0));
-    if (rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT)
-        hit = sHit(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionGeometryIndexEXT(ray, true), rayQueryGetIntersectionPrimitiveIndexEXT(ray, true),
-                   rayQueryGetIntersectionBarycentricsEXT(ray, true));
+    float distance;
+    const sHit hit = FindSolid(gl_RayFlagsCullBackFacingTrianglesEXT, eye, 1.0 / nearness.y, way, wayRight, wayDown, distance);
     const uvec2 place = uvec2(corner + pixel);
     Hits(hits).all[place.y * width + place.x] = hit;
 }

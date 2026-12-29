@@ -246,6 +246,101 @@ void cScene::AddLight(int number, const sLightSettings &settings)
     m_allLights.push_back({ number, settings });
 }
 
+// ---- is it still the same?
+
+// FNV-1a, but with four bytes each time
+struct sSum {
+    uint64_t value = 14695981039346656037u;
+    void AddBytes(const void *from, size_t size)
+    {
+        const unsigned char *const bytes = (const unsigned char *)from;
+        for (size_t i = 0; i < size; i += 4) {
+            uint32_t word = 0;
+            memcpy(&word, bytes + i, std::min(size - i, (size_t)4));
+            value = (value ^ word) * 1099511628211u;
+            value ^= value >> 29;
+        }
+    }
+    // Only what consists of numbers with four bytes: nothing unknown is between them.
+    template <class T> void Add(const T &what)
+    {
+        static_assert(alignof(T) == 4, "there may be gaps in it");
+        AddBytes(&what, sizeof(what));
+    }
+    void AddLights(const sLightSettings *lights, size_t count)
+    {
+        for (size_t i = 0; i < count; i++)
+            Add(lights[i]);
+    }
+};
+
+static void AddUsedVertices(sSum &sum, const cScene &scene, const sSceneModel &model)
+{
+    const sSceneVertices &vertices = scene.m_vertices[model.points];
+    const sSceneIndices &indices = scene.m_indices[model.order];
+    const size_t size = (size_t)vertices.buffer->GetVertexSize(), all = (size_t)vertices.buffer->GetNumVertices();
+    const char *const points = vertices.isCopy ? &scene.m_bytes[vertices.first] : vertices.buffer->GetVertexOffset(0);
+    const unsigned short *const order = model.lines >= 0 ? &scene.m_lines[(size_t)model.lines] : indices.isCopy ? &scene.m_order[indices.first] : indices.buffer->GetIndices();
+    for (int i = 0; i < model.count; i++)
+        if (order[i] < all)
+            sum.AddBytes(points + order[i] * size, size);
+}
+
+uint64_t cScene::GetSum() const
+{
+    sSum sum;
+    for (const sSceneItem &item : m_items) {
+        if (item.layer == SCENE_OVERLAYS || item.kind == SCENE_CLEAR)
+            continue;
+        const sSceneCamera &camera = m_cameras[(size_t)item.camera];
+        sum.Add(item.kind);
+        sum.Add(item.layer);
+        sum.Add(camera.view);
+        sum.Add(camera.projection);
+        sum.Add(camera.area);
+        sum.Add(item.state);
+        sum.Add(item.leastAlpha);
+        sum.Add(item.textures);
+        if (item.world >= 0)
+            sum.Add(m_worlds[(size_t)item.world]);
+        int lights = -1;
+        if (item.kind == SCENE_MODEL) {
+            const sSceneModel &model = m_models[(size_t)item.number];
+            const sSceneVertices &vertices = m_vertices[model.points];
+            const sSceneIndices &indices = m_indices[model.order];
+            const unsigned numbers[] = { model.object, (unsigned)model.source, (unsigned)model.count };
+            sum.Add(numbers);
+            if (model.object == 0) {            // an effect: many take turns in one buffer, which is written again for each picture, even if nothing moves
+                AddUsedVertices(sum, *this, model);
+            } else {
+                const unsigned buffers[] = { (unsigned)vertices.number, vertices.revision, (unsigned)indices.number, indices.revision };
+                sum.Add(buffers);
+            }
+            sum.Add(model.draw);
+            sum.Add(model.material);
+            sum.Add(model.materialAlpha);
+            if (model.lines >= 0)
+                sum.AddBytes(&m_lines[(size_t)model.lines], (size_t)model.count * sizeof(m_lines[0]));
+            lights = model.lights;
+        } else if (item.kind == SCENE_TERRAIN) {
+            const sSceneTerrain &terrain = m_terrains[(size_t)item.number];
+            sum.Add(terrain.numIndices);
+            sum.Add(terrain.material);
+            sum.Add(terrain.materialAlpha);
+            lights = terrain.lights;
+        } else if (item.kind == SCENE_FLAT) {
+            const sSceneFlat &flat = m_flats[(size_t)item.number];
+            for (int i = 0; i < flat.count; i++)
+                sum.Add(m_flatVertices[flat.first + (size_t)i]);
+        }
+        if (lights >= 0)
+            sum.AddLights(m_lights[(size_t)lights].lights, (size_t)m_lights[(size_t)lights].count);
+    }
+    for (const sSceneLight &light : m_allLights)
+        sum.Add(light.settings);
+    return sum.value;
+}
+
 // ---- for tests
 
 static void WriteColour(FILE *file, const char *name, const sColour &colour)

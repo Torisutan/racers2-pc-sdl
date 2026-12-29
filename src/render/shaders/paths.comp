@@ -1,0 +1,236 @@
+#version 460
+// The light that comes to a camera, followed back along its path: "/reference N". Slow, but right: it shows what the quick ways have to reach.
+// Each time it adds one path for each pixel. No path is left out, so the average gets ever closer to the truth.
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_ray_query : require
+#define NO_PLACES
+#include "scene.glsl"
+#include "colour.glsl"
+#include "seen.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D pictures[];
+layout(set = 0, binding = 2) uniform sampler samplers[9];
+#include "hit.glsl"
+#include "layers.glsl"
+#include "solid.glsl"
+
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Sums { vec4 all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Path {     // sPathValues, ModernRenderer.cpp
+    uvec2 sums;
+    vec3  toSun, sunLight;      // so bright is white that faces it
+    uint  number;               // of the path in this pixel
+    uint  isFirst;              // what is in `sums` does not count
+};
+
+// Everything by chance comes from the pixel and the number of the path, so the same picture is the same again.
+// Jarzynski, Olano: "Hash Functions for GPU Rendering", 2020 (pcg4d)
+uvec4 chance;
+vec2 GetChance()
+{
+    chance.w++;
+    uvec4 v = chance * 1664525u + 1013904223u;
+    v += v.yzxy * v.wxyz;
+    v ^= v >> 16;
+    v += v.yzxy * v.wxyz;
+    return vec2(v.xy >> 8) / 16777216.0;        // never 1
+}
+
+float Most(vec3 light) { return max(light.r, max(light.g, light.b)); }
+
+// What a ray meets. All matt for now.
+struct sPlace {
+    vec3 light;                 // its own
+    vec3 colour;                // how much of the light that gets here it throws back
+    vec3 through;               // how much of the light from behind comes through
+    vec3 at, normal, facing;    // `facing`: of the triangle. Both to where the ray comes from
+};
+vec4 Read(uint picture, uint number, sTexel texel)
+{
+    return textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(number)]), texel.place, texel.right, texel.down);
+}
+sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
+{
+    const sThing thing = Things(things).all[hit.thing];
+    const sObject object = Objects(objects).all[GetObject(thing, hit.triangle)];
+    const sMaterial surface = Materials(materials).all[object.material];
+    Points points = Points(object.points);
+    const uvec3 corners = GetCorners(thing, object.size, hit.triangle);
+    const sTriangle triangle = GetTriangle(points, object.position, object.world, corners);
+    const vec3 parts = vec3(1.0 - hit.at.x - hit.at.y, hit.at);
+    const sTexel texel = GetTexel(points, object.place, corners, triangle, hit.at, from, wayRight, wayDown);
+    sPlace place;
+    place.at = triangle.start + triangle.second * hit.at.x + triangle.third * hit.at.y;
+    place.facing = cross(triangle.second, triangle.third);
+    place.facing *= (dot(place.facing, way) > 0.0 ? -1.0 : 1.0) / max(length(place.facing), 1.0e-20);
+    place.normal = place.facing;
+    if (object.normal != NOTHING) {
+        const vec3 normal = mat3(GetVector(points, corners.x + object.normal), GetVector(points, corners.y + object.normal), GetVector(points, corners.z + object.normal)) * parts;
+        const mat3 turn = mat3(object.world), across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));     // as in object.vert
+        const vec3 turned = across * normal * sign(dot(turn[0], across[0]));
+        const float size = length(turned);
+        if (size > 1.0e-6)
+            place.normal = turned * ((dot(turned, place.facing) < 0.0 ? -1.0 : 1.0) / size);
+    }
+    vec4 painted = vec4(1.0);
+    if (object.colour != NOTHING)
+        painted = mat3x4(GetColour(points, corners.x + object.colour), GetColour(points, corners.y + object.colour), GetColour(points, corners.z + object.colour)) * parts;
+    if (surface.numLayers != 0) {
+        vec3 picture = vec3(0.0);
+        for (uint i = 0; i < surface.numLayers; i++)
+            picture += Read(surface.layers[i], 4, texel).rgb * painted.bgra[i];
+        place.light = place.through = vec3(0.0);
+        place.colour = clamp(picture * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0);
+        return place;
+    }
+    const vec4 picture = Read(surface.picture, surface.pictureSampler, texel);
+    const float alpha = GetAlpha(surface, object.numLights, picture.a, painted.a);
+    if (surface.blend != 0 && alpha < surface.leastAlpha) {
+        place.light = place.colour = vec3(0.0);
+        place.through = vec3(1.0);
+        return place;
+    }
+    // Light that somebody painted into the vertices is not the colour of the thing. Here the light is found, not painted.
+    const bool hasLight = surface.sun == 1 || surface.sun == 2;
+    const vec3 own = object.numLights < 0 ? painted.rgb : hasLight ? surface.diffuse.rgb : mix(surface.diffuse, painted, surface.ambient.w).rgb;
+    const vec3 colour = picture.rgb * ToLinear(clamp(own, 0.0, 1.0));
+    const sMix parted = GetMix(surface, colour, alpha);
+    const vec3 there = surface.blend == 0 ? vec3(1.0) : GetPart(surface.blend, colour, alpha);
+    if (object.numLights < 0) {         // it has its final colour
+        place.light = parted.light;
+        place.colour = vec3(0.0);
+    } else {
+        place.light = picture.rgb * (ToLinear(clamp(surface.glow.rgb, 0.0, 1.0)) + max(surface.shines, 0.0)) * there;
+        place.colour = clamp(parted.light, 0.0, 1.0);
+    }
+    place.through = parted.through;
+    return place;
+}
+
+// A ray that is not of the camera sees a little wider the further it gets, as nobody sees the grain of a texture in the light it throws.
+const float WIDE = 0.05;
+void Widen(vec3 way, out vec3 wayRight, out vec3 wayDown)
+{
+    const vec3 side = normalize(abs(way.x) > 0.5 ? vec3(way.y, -way.x, 0.0) : vec3(0.0, way.z, -way.y));
+    wayRight = way + side * WIDE;
+    wayDown = way + cross(way, side) * WIDE;
+}
+
+vec3 GetSky(vec3 way, vec3 wayRight, vec3 wayDown)
+{
+    vec3 light = vec3(0.0), through = vec3(1.0);
+    float after = -1.0e30;
+    for (int times = 0; times < MOST_TIMES; times++) {
+        FindLayers(0, 8, vec3(0.0), 0.0, way, 1.0e9, after);
+        for (int i = 0; i < numLayers; i++) {
+            const sHit hit = layers[i].hit;
+            const sPlace place = GetPlace(hit, vec3(0.0), way, wayRight, wayDown);
+            light += through * (place.light + place.colour);         // lit or not, it is painted as it looks
+            through *= place.through;
+        }
+        if (numLayers < MOST || Most(through) <= 0.0)
+            break;
+        after = layers[MOST - 1].place;
+    }
+    return light;
+}
+
+// How much of the sun gets here. In what order it goes through clear things does not matter.
+vec3 GetSun(vec3 from, vec3 toSun)
+{
+    vec3 wayRight, wayDown;
+    Widen(toSun, wayRight, wayDown);
+    float distance;
+    if (FindSolid(gl_RayFlagsTerminateOnFirstHitEXT, from, 0.0, toSun, wayRight, wayDown, distance).thing != NOTHING)
+        return vec3(0.0);
+    vec3 through = vec3(1.0);
+    rayQueryEXT ray;
+    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsNoOpaqueEXT, 4, from, 0.0, toSun, 1.0e9);
+    while (rayQueryProceedEXT(ray)) {
+        const sHit hit = sHit(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false),
+                              rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false));
+        through *= GetPlace(hit, from, toSun, wayRight, wayDown).through;
+    }
+    return through;
+}
+
+const int MOST_BOUNCES = 64;            // hardly any path gets there
+const int SURE_BOUNCES = 3;             // after so many a path may end by chance, the darker it is the sooner. Those that go on count for the others
+
+vec3 Follow(vec2 pixel, Path path)
+{
+    vec3 from = eye, way = GetWay(pixel), wayRight = GetWay(pixel + vec2(1.0, 0.0)), wayDown = GetWay(pixel + vec2(0.0, 1.0));
+    vec3 light = vec3(0.0), left = vec3(1.0);
+    float least = 1.0 / nearness.y;
+    uint sides = gl_RayFlagsCullBackFacingTrianglesEXT, clear = 4 | flats;       // smoke is flat and turned to the camera, so only its own rays meet it
+    for (int bounce = 0; bounce < MOST_BOUNCES; bounce++) {
+        float most, after = -1.0e30;
+        const sHit hit = FindSolid(sides, from, least, way, wayRight, wayDown, most);
+        sPlace place;
+        bool stays = false;
+        for (int times = 0; times < MOST_TIMES && !stays; times++) {
+            FindLayers(sides, clear, from, least, way, most, after);
+            for (int i = 0; i < numLayers && !stays; i++) {
+                const sHit next = layers[i].hit;
+                place = GetPlace(next, from, way, wayRight, wayDown);
+                light += left * place.light;
+                const float here = Most(left * place.colour), behind = Most(left * place.through);
+                if (here + behind <= 0.0)
+                    return light;
+                const float part = here / (here + behind);
+                stays = GetChance().x < part;
+                left *= stays ? place.colour / part : place.through / (1.0 - part);
+            }
+            if (numLayers < MOST)
+                break;
+            after = layers[MOST - 1].place;
+        }
+        if (!stays) {
+            if (hit.thing == NOTHING)
+                return light + left * GetSky(way, wayRight, wayDown);
+            place = GetPlace(hit, from, way, wayRight, wayDown);
+            light += left * place.light;
+            left *= place.colour;
+        }
+        if (Most(left) <= 0.0)
+            return light;
+        from = place.at + place.facing * (0.001 + 0.000008 * max(abs(place.at.x), max(abs(place.at.y), abs(place.at.z))));
+        const float faces = dot(place.normal, path.toSun);
+        if (faces > 0.0 && dot(place.facing, path.toSun) > 0.0 && Most(path.sunLight) > 0.0)
+            light += left * path.sunLight * faces * GetSun(from, path.toSun);
+        if (bounce >= SURE_BOUNCES) {
+            const float on = min(Most(left), 0.95);
+            if (GetChance().x >= on)
+                return light;
+            left /= on;
+        }
+        // Matt: the more straight up, the more likely. That is just how much each way counts.
+        const vec2 by = GetChance();
+        const float round = 6.28318530718 * by.x, high = 1.0 - 2.0 * by.y, flatPart = sqrt(max(1.0 - high * high, 0.0));
+        way = place.normal + vec3(flatPart * cos(round), flatPart * sin(round), high);
+        const float size = length(way);
+        if (size < 1.0e-4 || dot(way, place.facing) <= 0.0)
+            return light;
+        way /= size;
+        Widen(way, wayRight, wayDown);
+        least = 0.0;
+        sides = 0;
+        clear = 4;
+    }
+    return light;
+}
+
+void main()
+{
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(pixel, size)))
+        return;
+    Path path = Path(more);
+    const uvec2 there = uvec2(corner + pixel);
+    chance = uvec4(there, path.number, 0);
+    vec3 light = Follow(vec2(pixel) + GetChance() - 0.5, path);
+    if (any(isnan(light)) || any(isinf(light)))         // a triangle without a size
+        light = vec3(0.0);
+    const uint number = there.y * width + there.x;
+    Sums(path.sums).all[number] = vec4(light, 1.0) + (path.isFirst != 0 ? vec4(0.0) : Sums(path.sums).all[number]);
+}
