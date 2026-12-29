@@ -7,6 +7,7 @@
 #include "MovieFile.h"
 #include "PlatformTime.h"
 #include "PlatformWindow.h"
+#include "Reference.h"
 #include "RenderBackends.h"
 #include "ShaderRenderer.h"
 #include "SkyLight.h"
@@ -29,14 +30,6 @@
 // x and y of the first pixel, and from one to the next
 struct sPixelPlaces { float start[2], step[2]; };
 
-struct sRayValues {                     // seen.glsl
-    VkDeviceAddress scene, things, hits, objects, materials;
-    sScreenRays     rays;
-    float           eye[3];
-    int32_t         corner[2], size[2];
-    uint32_t        width, flats;
-};
-static_assert(sizeof(sRayValues) == 120, "as in the shaders, and no more than 128");
 enum { HIT_SIZE = 16 };                 // sHit in hit.glsl
 
 struct cModernRenderer : cShaderRenderer {
@@ -44,6 +37,7 @@ struct cModernRenderer : cShaderRenderer {
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_reference(m_device), m_sunLight(), m_sceneSum(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
@@ -100,7 +94,11 @@ private:
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     int  WantsRays() const { return m_followsRays || CmdLine_HasArg("/rays") || ChecksRays(); }
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
-    int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays ? 4 : 0; }
+    int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays && !WantsReference() ? 4 : 0; }
+    // "/reference N": N paths for each pixel, however long that takes. As long as nothing moves, each picture adds as many.
+    int  WantsReference() const { return m_followsRays && CmdLine_HasArg("/reference") && !CmdLine_HasArg("/surfaces"); }
+    void FindSunLight(const cScene &scene);
+    void FollowPaths();
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
     int  StartOutput();         // all but the window. 0 = failed
@@ -153,6 +151,11 @@ private:
     cVulkanComputePass m_findHits;
     cVulkanScreenPass  m_showHits;
     cVulkanMemory      m_hitMemory;
+    cReference         m_reference;
+    cReference::sSun   m_sunLight;
+    uint64_t           m_sceneSum;      // cScene::GetSum
+    int                m_isSaved;       // this picture is one of "/pictures", so it gets all paths. The others only one then, to get there soon
+    unsigned           m_textureChanges;        // what is in the textures counts as well
     sVulkanPart        m_hits;          // what the first ray of each pixel has met, sHit in hit.glsl
     sVulkanMapped      m_rayCounts;     // what it has found, see raycheck.comp
     struct sEye { float place[3]; };
@@ -274,6 +277,10 @@ int cModernRenderer::StartOutput()
         SetStartError("Vulkan cannot use the shaders of the path tracer.");
         return 0;
     }
+    if (WantsReference() && !m_reference.Start(m_textureTable.m_layout, LIGHT_FORMAT)) {
+        SetStartError("Vulkan cannot use the shaders of the path tracer.");
+        return 0;
+    }
     if (m_device.m_hasRays) {
         if (!m_rays.Start() || (ChecksRays() && (!m_checkRays.Start(sRayCheckComputeCode, sizeof(sRayCheckComputeCode), m_textureTable.m_layout, sizeof(sRayCheckValues)) ||
             !m_rayCounts.Make(m_device, 6 * sizeof(uint32_t), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0)))) {
@@ -326,6 +333,7 @@ void cModernRenderer::StopOutput()
         m_showHits.Stop();
         m_hits = sVulkanPart();
         m_hitMemory.Stop();
+        m_reference.Stop();
         m_rayCounts.Delete(m_device);
         m_objects.Stop();
         m_rays.Stop();
@@ -415,6 +423,7 @@ int cModernRenderer::Finish()
 
 void cModernRenderer::MakeTexture(cCardTexture &texture)
 {
+    m_textureChanges++;
     if ((size_t)texture.m_number < m_knownSurfaces.size())
         m_knownSurfaces[(size_t)texture.m_number] = 0;
     m_textureTable.Make(texture.m_number, texture.m_width, texture.m_height, texture.m_mipLevels, texture.m_sides, m_window.Number(),
@@ -423,6 +432,7 @@ void cModernRenderer::MakeTexture(cCardTexture &texture)
 
 void cModernRenderer::SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels)
 {
+    m_textureChanges++;
     const VkImage image = m_textureTable.GetImage(texture.m_number);
     const int width = texture.m_width >> level, height = texture.m_height >> level;
     if (side == 0 && texture.m_number >= 0 && texture.m_number < MAX_TEXTURES) {
@@ -442,6 +452,7 @@ void cModernRenderer::SendTexture(cCardTexture &texture, int side, int level, co
 
 void cModernRenderer::CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level)
 {
+    m_textureChanges++;
     const VkImage from = m_textureTable.GetImage(source.m_number), to = m_textureTable.GetImage(texture.m_number);
     if (from == VK_NULL_HANDLE || to == VK_NULL_HANDLE)
         return;
@@ -577,7 +588,13 @@ int cModernRenderer::MakePicture(int width, int height)
         used.push_back({ m_free, GRAPH_SAMPLED });
     }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
-    if (m_followsRays) {
+    if (m_reference.IsOn()) {
+        if (!m_reference.Resize(width, height))
+            return 0;
+        m_graph.AddPass("Average", { { m_light, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) {
+            m_reference.Draw(commands, m_graph.GetView(m_light), m_textureTable.m_set, std::vector<VkRect2D>(m_steadyViews.begin(), m_steadyViews.end()));
+        });
+    } else if (m_followsRays) {
         m_hitMemory.Free(m_hits);
         m_hits = sVulkanPart();
         if (!m_hitMemory.TakeForBuffer((VkDeviceSize)width * (VkDeviceSize)height * HIT_SIZE, m_hits))
@@ -657,6 +674,8 @@ void cModernRenderer::DrawPicture(VkCommandBuffer commands)
 {
     if (m_drawn)
         return;
+    if (m_reference.IsOn())
+        FollowPaths();
     m_graph.Run(commands);
     if (m_steady >= 0) {
         m_hasLast = !m_enclosedViews.empty();
@@ -708,6 +727,10 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     PlaceSunShadows(scene);
     FindWorldViews(scene);
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene), m_worldViews, GetSceneBefore());
+    if (m_reference.IsOn()) {
+        m_sceneSum = scene.GetSum();
+        FindSunLight(scene);
+    }
     return 1;
 }
 
@@ -1081,8 +1104,40 @@ sRayValues cModernRenderer::GetRayValues(size_t number) const
     const VkRect2D &view = m_steadyViews[number];
     const sEye &eye = m_eyes[number];
     const cVulkanObjects::sRayTables &tables = m_objects.GetRayTables();
-    return { m_objects.GetRayScene(), tables.things, m_hitMemory.GetAddress(m_hits), tables.objects, tables.materials, m_worldViews.rays[number], { eye.place[0], eye.place[1], eye.place[2] },
-             { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width, (uint32_t)RAY_FLAT << std::min(number, (size_t)MOST_RAY_CAMERAS - 1) };
+    return { m_objects.GetRayScene(), tables.things, m_hits.block < 0 ? 0 : m_hitMemory.GetAddress(m_hits), tables.objects, tables.materials, m_worldViews.rays[number], { eye.place[0], eye.place[1], eye.place[2] },
+             { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width, (uint32_t)RAY_FLAT << std::min(number, (size_t)MOST_RAY_CAMERAS - 1), 0 };
+}
+
+void cModernRenderer::FindSunLight(const cScene &scene)
+{
+    m_sunLight = {};
+    if (scene.m_sun < 0)
+        return;
+    const sLightSettings &sun = scene.m_allLights[(size_t)scene.m_sun].settings;
+    const float size = sqrtf(sun.direction.x * sun.direction.x + sun.direction.y * sun.direction.y + sun.direction.z * sun.direction.z);
+    if (!(size > 0.0f))
+        return;
+    m_sunLight.toSun[0] = -sun.direction.x / size;
+    m_sunLight.toSun[1] = -sun.direction.y / size;
+    m_sunLight.toSun[2] = -sun.direction.z / size;
+    const float colours[3] = { sun.diffuse.r, sun.diffuse.g, sun.diffuse.b };
+    for (int i = 0; i < 3; i++) {       // ToLight in light.glsl
+        const float seen = std::min(std::max(colours[i], 0.0f), 1.5f);
+        m_sunLight.light[i] = seen * (seen * (seen * 0.305306011f + 0.682171111f) + 0.012522878f);
+    }
+}
+
+// Before the picture, as its commands would be too many for one go.
+void cModernRenderer::FollowPaths()
+{
+    if (m_objects.GetRayScene() == 0 || m_steadyViews.empty())
+        return;
+    cTimed timed("Paths of light");
+    std::vector<sRayValues> cameras;
+    for (size_t i = 0; i < m_steadyViews.size(); i++)
+        cameras.push_back(GetRayValues(i));
+    m_sender.Send();
+    m_reference.Follow(m_rays, m_textureTable.m_set, cameras, m_sunLight, m_sceneSum + m_textureChanges * 0x9e3779b97f4a7c15u, CmdLine_HasArg("/pictures") && !m_isSaved ? 1 : CmdLine_GetArgInt("/reference"));
 }
 
 void cModernRenderer::FindHits(VkCommandBuffer commands)
@@ -1129,6 +1184,8 @@ void cModernRenderer::TellMemory() const
 {
     Times_Memory("Images", m_graph.GetTaken(), m_graph.GetTaken());
     m_textureTable.TellMemory();
+    if (m_reference.IsOn())
+        Times_Memory("Sums", m_reference.GetTaken(), m_reference.GetTaken());
     m_objects.TellMemory();
     if (m_device.m_hasRays)
         m_rays.TellMemory();
@@ -1302,7 +1359,9 @@ int cModernRenderer::DisplayBackSurface()
     char name[32];
     if (StateHash_PictureDue(name)) {
         WriteScene(name);
+        m_isSaved = 1;
         SavePicture(name);
+        m_isSaved = 0;
         if (CmdLine_HasArg("/checkvulkan")) {
             float exposures[2] = {};            // written by the graphics card
             if (m_exposures.data)

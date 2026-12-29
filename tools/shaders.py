@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compiles the shaders in src/render/shaders for Vulkan and writes them to VulkanShaders.h, ModernShaders.h,
-ScreenShaders.h and PassShaders.h beside them.
+ScreenShaders.h, PassShaders.h and ReferenceShaders.h beside them.
 
 Only needed after changing one of them. Wants glslangValidator and spirv-val (Vulkan SDK, or the packages glslang and spirv-tools). CMake checks
 whether the headers belong to the shaders, by the checksum in them.
@@ -45,8 +45,9 @@ PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sExposureComputeCode', '
           ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', []),
           ('sSteadyFragmentCode', 'steady.frag', []), ('sRayCheckComputeCode', 'raycheck.comp', []),
           ('sHitsComputeCode', 'hits.comp', []), ('sSurfacesFragmentCode', 'surfaces.frag', [])]
+REFERENCE = [('sPathsComputeCode', 'paths.comp', []), ('sSumsFragmentCode', 'sums.frag', [])]
 HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN), ('ScreenShaders.h', 'vulkan1.3', SCREEN),
-           ('PassShaders.h', 'vulkan1.3', PASSES)]
+           ('PassShaders.h', 'vulkan1.3', PASSES), ('ReferenceShaders.h', 'vulkan1.3', REFERENCE)]
 
 
 def checksum():
