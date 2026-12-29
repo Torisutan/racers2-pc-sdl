@@ -9,13 +9,15 @@
 #include "Camera.h"
 #include "MaterialRules.h"
 #include "Scene.h"
+#include "SunShadows.h"
 #include "SystemVector.h"
 #include "VulkanTextures.h"
 
 struct cVulkanObjects {
     cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures);
     // The formats of light, of depth and stencil, and of the finished picture. 0 = failed
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen);
+    // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -28,15 +30,22 @@ struct cVulkanObjects {
 
     // The points of the terrain from now on.
     void SetTerrain(const sTerrainPoint *points, int count);
+    // All of it as strips of triangles, for the shadows. After its points.
+    void SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices);
 
     // To be drawn into this picture, after what was added before. `toPicture`: for each camera from the world, then for each from pixels.
     // `volumes`: how the vertices of the shadows' volumes are laid out. `surfaces`: for each texture.
-    void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces);
+    // `firstTiles`: for each camera its first tile in `sun`, -1 = the sun throws no shadows there, and those of the game stay.
+    // `shadowMap`: the place of the image with the tiles in the table of textures.
+    void Add(const cScene &scene, const cSystemVector<sMatrix4> &toPicture, cVertexBuffer &volumes, const cSystemVector<sSurface> &surfaces,
+             const cSunShadows &sun, const cSystemVector<int> &firstTiles, int shadowMap);
     int  IsEmpty() const { return m_steps.empty(); }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
-    void Clear() { m_steps.clear(); }
+    void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
+    void Clear() { m_steps.clear(); m_shadowSteps.clear(); }
 
     int  m_numDrawn, m_numCommands;     // of the last picture: objects, and commands for them
+    int  m_numShadows;                  // objects drawn into the tiles
 
 private:
     enum eShape { TRIANGLES, LINES, POINTS, STRIP, NUM_SHAPES };
@@ -44,7 +53,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -59,7 +68,7 @@ private:
 
         bool operator<(const sDraw &other) const { return way != other.way ? way < other.way : object < other.object; }
     };
-    struct sTables { VkDeviceAddress cameras, objects, materials, lights; };
+    struct sTables { VkDeviceAddress cameras, objects, materials, lights, shadows; };
     // Objects that are drawn at once, or something that is cleared.
     struct sStep {
         unsigned  clear;                // see sSceneClear, 0 = draw
@@ -71,9 +80,38 @@ private:
         sTables   tables;
         cRect     area;
     };
+    struct sBall { float middle[3], radius; };          // radius < 0 = there is nothing
+    struct sKeptBall { const cMemoryVertexBuffer *buffer; unsigned revision; sBall ball; };
+    // Something that throws a shadow.
+    struct sCaster {
+        int      ground, holes, buffer;     // what needs another command
+        uint32_t object, first, count;
+        sBall    ball;                      // in the world
+
+        bool IsLike(const sCaster &other) const { return ground == other.ground && holes == other.holes && buffer == other.buffer; }
+        bool operator<(const sCaster &other) const
+        {
+            return ground != other.ground ? ground < other.ground : holes != other.holes ? holes < other.holes :
+                   buffer != other.buffer ? buffer < other.buffer : object != other.object ? object < other.object : first < other.first;
+        }
+    };
+    struct sShadowStep {
+        sShadowTile tile;
+        uint32_t    number;             // of it in sTables::shadows
+        int         ground, holes;
+        uint32_t    count;
+        VkBuffer    order;
+        cVulkanStream::sPlace commands;
+        sTables     tables;
+    };
+    struct sTerrainPart { uint32_t first, count; sBall ball; };
 
     int   MakePipelines();
     VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
+    static bool IsSolid(const sStep &step);             // all of it hides what is behind it
+    void  DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, int onlyDepth);
+    VkPipeline GetShadowPipeline(int ground, int holes);        // the same
+    int   MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline);
     void  Retire(sVulkanPart &part);
     const sVulkanPart &Keep(sKept &kept, unsigned revision, const void *data, size_t size);
     VkDeviceAddress PlacePoints(const cScene &scene, const sSceneVertices &vertices);          // 0 = there is no memory left
@@ -85,13 +123,18 @@ private:
     void  FindOver(const cScene &scene);
     uint32_t AddMaterial(const sCardMaterial &material);
     uint32_t AddModelMaterial(const sSceneItem &item, const sSceneModel &model);
+    int   GetBuffer(VkBuffer indices);              // its number in m_buffers
+    int   AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
+    void  AddTerrainCasters(const cScene &scene);
+    void  AddShadowSteps(const cSunShadows &sun, const sTables &tables);
     void  AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, VkBuffer indices, uint32_t first, uint32_t count);
     void  AddModel(const cScene &scene, const sSceneItem &item, int over);
     void  AddTerrain(const cScene &scene, const sSceneItem &item, int over);
     void  AddFlat(const cScene &scene, const sSceneItem &item, int over, VkDeviceAddress vertices);
     void  AddVolume(const cScene &scene, const sSceneItem &item, int over, cVertexBuffer &buffer);
     void  SortDraws();                  // those since m_firstUnsorted
-    void  AddSteps(const cScene &scene);
+    sTables SendTables(const cSunShadows &sun);
+    void  AddSteps(const cScene &scene, const sTables &tables);
     template <class T> VkDeviceAddress Send(const cSystemVector<T> &table);
 
     cVulkanDevice         &m_device;
@@ -101,17 +144,23 @@ private:
     cVulkanStream          m_stream;            // for what changes with every picture
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
-    VkShaderModule         m_shaders[4];        // vertices and pixels of objects, then of the ground
+    int                    m_softShadows;
+    VkShaderModule         m_shaders[8];        // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground
+    VkPipeline             m_shadowPipelines[2][2];     // ground, holes
     cSystemVector<sPipeline> m_pipelines;
     sVulkanPart            m_strip, m_rectangles;       // indices: a list for one long strip, and for one rectangle after the other
-    sVulkanPart            m_terrain;
+    sVulkanPart            m_terrain, m_wholeTerrain;   // points; all indices
+    cSystemVector<float>   m_terrainPlaces;             // three for each point
+    cSystemVector<sTerrainPart> m_terrainParts;
+    cSystemVector<sKeptBall> m_keptBalls;               // around m_keptPoints
     cSystemVector<sKept>   m_keptPoints, m_keptOrders;
     cSystemVector<sOld>    m_old;
     uint64_t               m_picture;
     cSystemVector<sStep>   m_steps;
+    cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;
@@ -130,11 +179,17 @@ private:
     cSystemVector<sShaderLight>    m_lights;
     cSystemVector<uint32_t>        m_firstLights;       // for each of cScene::m_lights
     cSystemVector<VkDeviceAddress> m_points;            // for each of cScene::m_vertices
+    cSystemVector<sBall>           m_balls;             // around them
+    cSystemVector<sCaster>         m_casters;
     cSystemVector<sOrder>          m_orders;            // for each of cScene::m_indices
     cSystemVector<VkBuffer>        m_buffers;           // different ones of m_orders
     cSystemVector<sWay>            m_ways;              // in the order they are first needed
     cSystemVector<sDraw>           m_draws;
     size_t                         m_firstUnsorted;
+    cSystemVector<VkDrawIndexedIndirectCommand> m_commands;     // of one tile
+    bool                           m_throwsShadows;     // the sun does, for a camera of this scene
+    size_t                         m_firstTile;         // of this scene
+    const cSunShadows             *m_sun;               // while Add works, like the next one
     const cSystemVector<sSurface> *m_surfaces;          // while Add works
     cSystemVector<char>            m_over;              // for each of cScene::m_items: it lies over the finished picture
     cSystemVector<cRect>           m_areas;

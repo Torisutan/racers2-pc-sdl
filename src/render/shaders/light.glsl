@@ -5,10 +5,15 @@
 struct sLit {
     vec3 light;                 // to be multiplied with the colour of the surface. 1 = white is white
     vec3 around;                // the part of it that comes from everywhere
+    vec3 sun;                   // the same as `light`, but only where no shadow falls
     vec3 shine;                 // to be added
+    float faces;                // the sun: 0 not at all to 1
 };
 
 const float PLASTIC = 0.045;    // how much of the light that comes from straight ahead it reflects
+const float SKY = 0.5;          // The light from everywhere of 2001 stood for all that is not the sun straight on, also for what it lights up around.
+                                // So much of it is left in the shadow and on the far side.
+const float DARKEST = 0.45;     // A shadow is at least so much darker than its surroundings. Dino Island has two suns, each brighter than white
 const float MOST = 1.5;         // that one light adds, in numbers for the screen. The lamps of the game are endlessly bright at their middle
 
 // ToLinear without powers. It differs by 0.002 at most below 1, and is right to a twentieth up to MOST and a white surrounding.
@@ -45,7 +50,7 @@ bool Meet(uint light, vec3 seen, out vec3 toLight, out float strength)
 const float BOUNCED = 0.35;
 float GetOpen(uint sun, vec3 painted)
 {
-    return sun == 0 ? 1.0 : sun == 2 ? 0.0 : mix(BOUNCED, 1.0, smoothstep(0.0, 0.5, max(painted.r, max(painted.g, painted.b))));
+    return sun == 0 || sun == 3 ? 1.0 : sun == 2 ? 0.0 : mix(BOUNCED, 1.0, smoothstep(0.0, 0.5, max(painted.r, max(painted.g, painted.b))));
 }
 
 // What comes from everywhere, in numbers for the screen. It changes slowly, so the vertices are enough.
@@ -61,16 +66,22 @@ vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
     return clamp(around, 0.0, MOST);
 }
 
-// `open`: see GetOpen. `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
-sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, vec3 facing, vec3 seen, vec3 eye, vec3 base, float unevenness, float roughness,
-              float metal, bool shiny)
+// How much of the sun reaches a place. `shadow`: 1 = none. In a cave its painted light knows it too, and the shadow is never as dark as outside.
+float GetSun(uint sun, float open, float shadow) { return sun == 1 ? max(open * shadow, BOUNCED) : shadow; }
+
+// `open`: see GetOpen. `shaded`: the sun throws shadows; then its light is only in `sun`, and `shadow` (GetSun) counts for its shine.
+// `painted`: what comes from everywhere is no guess there. `base` counts for metal, `unevenness`: how much the normal changes from this pixel to the next, squared.
+sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, bool shaded, bool painted, float shadow, vec3 facing, vec3 seen, vec3 eye,
+              vec3 base, float unevenness, float roughness, float metal, bool shiny)
 {
     const float size = length(facing);          // some models are bright or dark because of it
     const vec3 normal = size > 0.0 ? facing / size : vec3(0.0);
     const vec3 toEye = normalize(eye - seen);
     sLit lit;
     lit.light = lit.around = ToLight(around);
-    lit.shine = vec3(0.0);
+    lit.sun = lit.shine = vec3(0.0);
+    lit.faces = 0.0;
+    const vec3 everywhere = lit.around;
     vec3 toLight;
     float strength;
     for (int i = 0; i < count; i++) {
@@ -78,16 +89,28 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, vec3 fac
         if (!Meet(light, seen, toLight, strength))
             continue;
         const float towards = dot(normal, toLight);
+        const bool isSun = shaded && LIGHT(light).cone.w != 0.0;
+        if (isSun && !painted) {
+            lit.faces = smoothstep(0.0, 0.4, towards);
+            lit.light -= everywhere * (1.0 - SKY);
+            lit.sun += everywhere * (1.0 - SKY) * lit.faces;
+        }
         if (towards <= 0.0)
             continue;
-        if (LIGHT(light).position.w == 0.0)
+        if (LIGHT(light).position.w == 0.0 && !isSun)
             strength *= open;
         const vec3 more = clamp(own * LIGHT(light).diffuse.rgb * strength, -MOST, MOST);
-        lit.light += (ToLight(max(around + more, 0.0)) - lit.around) * (towards * size);
+        const vec3 added = (ToLight(max(around + more, 0.0)) - everywhere) * (towards * size);
+        if (isSun)
+            lit.sun += added;
+        else
+            lit.light += added;
         if (shiny) {
             // GGX with the visibility of Smith as Hammon simplified it, and Schlick's Fresnel
             const vec3 between = normalize(toLight + toEye);
             const float a = clamp(roughness * roughness, 0.01, 1.0);
+            if (isSun)
+                strength *= shadow;
             const float wide = min(a * a + min(2.0 * unevenness, 0.18), 1.0);
             const float nh = max(dot(normal, between), 0.0), nv = max(dot(normal, toEye), 0.001);
             const float bottom = nh * nh * (wide - 1.0) + 1.0;
@@ -101,3 +124,6 @@ sLit GetLight(uint first, int count, vec3 around, vec3 own, float open, vec3 fac
     lit.light = max(lit.light, 0.0);            // there are lights that take some away
     return lit;
 }
+
+// What is left in the shadow, of all the light there is: together the lights are often far brighter than white, the original cut that off.
+vec3 GetDark(sLit lit) { return min(clamp(lit.light, 0.0, 1.0), clamp(lit.light + lit.sun, 0.0, 1.0) * mix(1.0, DARKEST, lit.faces)); }

@@ -28,10 +28,14 @@ OLD = [
 ]
 # The same for the modern renderer
 MODERN = [
-    ('sObjectVertexCode', 'object.vert', ['-DTERRAIN=0']),
+    ('sObjectVertexCode', 'object.vert', ['-DTERRAIN=0', '-DONLY_DEPTH=0']),
     ('sObjectFragmentCode', 'object.frag', ['-DTERRAIN=0']),
-    ('sGroundVertexCode', 'object.vert', ['-DTERRAIN=1']),
+    ('sGroundVertexCode', 'object.vert', ['-DTERRAIN=1', '-DONLY_DEPTH=0']),
     ('sGroundFragmentCode', 'object.frag', ['-DTERRAIN=1']),
+    ('sObjectDepthCode', 'object.vert', ['-DTERRAIN=0', '-DONLY_DEPTH=1']),
+    ('sGroundDepthCode', 'object.vert', ['-DTERRAIN=1', '-DONLY_DEPTH=1']),
+    ('sShadowVertexCode', 'shadow.vert', []),
+    ('sShadowFragmentCode', 'shadow.frag', []),
 ]
 # For passes over a whole image: the first is the same for all, the others belong to who draws
 SCREEN = [('sScreenVertexCode', 'screen.vert', [])]

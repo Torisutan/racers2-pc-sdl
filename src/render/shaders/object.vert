@@ -2,12 +2,13 @@
 // Objects of the modern renderer. They fetch their vertices themselves, as every model has them laid out in another way.
 // What lies over the finished picture gets the light of Direct3D, worked out for each vertex as in model.vert, but in the world.
 // All else gets linear light, for each pixel if it shines.
-// TERRAIN: 1 for the terrain, whose vertices have the weights of its textures in place of a colour.
+// TERRAIN: 1 for the terrain, whose vertices have the weights of its textures in place of a colour. ONLY_DEPTH: 1 = just where it is, exactly as else.
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
 #include "light.glsl"
 layout(constant_id = 1) const bool onScreen = false;
 layout(constant_id = 2) const bool shines = false;
+#if !ONLY_DEPTH
 layout(location = 0) out vec4 shade;            // not linear yet. Without light: the colour of the vertex
 layout(location = 1) out vec3 gloss;            // or, where each pixel gets its light, what comes from everywhere. Linear light if it does not shine
 layout(location = 2) out vec2 place;
@@ -17,9 +18,11 @@ layout(location = 8) flat out uint material;
 layout(location = 9) flat out uint isLit;
 layout(location = 5) out vec3 facing;
 layout(location = 10) out float open;           // see GetOpen
+layout(location = 11) out vec3 sun;             // what comes on top of `gloss` where no shadow falls. For the ground it is all in `shade`
 layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
 layout(location = 7) out vec4 weights;
+#endif
 #endif
 invariant gl_Position;
 
@@ -28,6 +31,15 @@ vec3 ReadVector(Points points, uint at)
     return uintBitsToFloat(uvec3(points.all[at], points.all[at + 1], points.all[at + 2]));
 }
 
+#if ONLY_DEPTH
+void main()
+{
+    const uint at = uint(gl_VertexIndex) * Objects(objects).all[gl_InstanceIndex].size + Objects(objects).all[gl_InstanceIndex].position;
+    const vec3 position = ReadVector(Points(Objects(objects).all[gl_InstanceIndex].points), at);
+    const vec3 seen = Objects(objects).all[gl_InstanceIndex].world * vec4(position, 1.0);
+    gl_Position = Cameras(cameras).all[Objects(objects).all[gl_InstanceIndex].camera].toPicture * vec4(seen, 1.0);
+}
+#else
 void main()
 {
     sObject object = Objects(objects).all[gl_InstanceIndex];
@@ -67,6 +79,7 @@ void main()
 
     gloss = vec3(0.0);
     open = 1.0;
+    sun = vec3(0.0);
     shade = colour;
     if (object.numLights < 0)
         return;
@@ -77,11 +90,14 @@ void main()
             return;
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
-        const vec3 light = GetLight(object.firstLight, object.numLights, gloss, own, open, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false).light;
+        const sLit lit = GetLight(object.firstLight, object.numLights, gloss, own, open, camera.numTiles != 0 && surface.sun < 2, surface.sun == 1, 1.0,
+                                  facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
 #if TERRAIN
-        shade.rgb = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);      // may be brighter than white, the weights come after it
+        shade.rgb = max(1.055 * pow(lit.light + lit.sun, vec3(1.0 / 2.4)) - 0.055, 0.0);    // may be brighter than white, the weights come after it
+        gloss = lit.faces == 0.0 ? shade.rgb : max(1.055 * pow(GetDark(lit), vec3(1.0 / 2.4)) - 0.055, 0.0);
 #else
-        gloss = clamp(light, 0.0, 1.0);         // together the lights are often far brighter than white, the original cut that off
+        gloss = GetDark(lit);
+        sun = clamp(lit.light + lit.sun, 0.0, 1.0) - gloss;         // together the lights are often far brighter than white, the original cut that off
 #endif
         return;
     }
@@ -122,3 +138,4 @@ void main()
 #endif
     gloss = clamp(gloss, 0.0, 1.0);
 }
+#endif

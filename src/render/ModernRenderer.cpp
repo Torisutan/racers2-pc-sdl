@@ -29,7 +29,7 @@ struct cModernRenderer : cShaderRenderer {
     cModernRenderer()
         : m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device),
-          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_lightPlace(-1), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_shadowSize(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -74,11 +74,15 @@ protected:
     void DrawModel(const sModelPoints &, const sModelDraw &) override {}
 
 private:
+    // A card of its own, not a part of the processor.
+    int  IsLarge() const { return m_device.m_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU; }
     int  StartOutput();         // all but the window. 0 = failed
     void StopOutput();
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
     void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then
+    void DrawSunShadows(VkCommandBuffer commands);
     void DrawWorld(VkCommandBuffer commands);
+    void PlaceSunShadows(const cScene &scene);
     void FindViews(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
@@ -108,7 +112,13 @@ private:
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
     int            m_light, m_depth;    // its images: the light that reaches the camera, and how far away it comes from
     int            m_shown;             // the finished picture
-    int            m_lightPlace;        // of the light in the table of textures
+    int            m_shadowMap;         // what the sun sees
+    int            m_lightPlace, m_shadowPlace;         // of the light and of m_shadowMap in the table of textures
+    int            m_shadowSize;        // pixels of m_shadowMap each way
+    cSunShadows    m_sun;               // of this picture
+    cSystemVector<int> m_firstTiles;    // for each camera of the scene, -1 = without shadows
+    unsigned       m_sentTerrain;       // m_wholeRevision that the graphics card has
+    const cCamera *m_worldCamera;       // that last showed ground. Only to compare it
     cCardTexture   m_movie;             // its picture
     std::vector<unsigned char> m_moviePixels;       // empty = there is no movie
     int            m_width, m_height;
@@ -157,7 +167,7 @@ int cModernRenderer::StartOutput()
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT) ||
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge()) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
@@ -187,7 +197,8 @@ void cModernRenderer::StopOutput()
         m_finish.Stop();
         m_objects.Stop();
         m_textureTable.Stop();
-        m_lightPlace = -1;
+        m_lightPlace = m_shadowPlace = -1;
+        m_sentTerrain = 0;
         m_sender.Stop();
     }
     m_begun = 0;
@@ -375,11 +386,16 @@ int cModernRenderer::MakePicture(int width, int height)
     m_objects.Clear();
     m_views.clear();
     m_textureTable.RemoveView(m_lightPlace);
-    m_lightPlace = -1;
+    m_textureTable.RemoveView(m_shadowPlace);
+    m_lightPlace = m_shadowPlace = -1;
+    m_sun.m_tiles.clear();
+    m_shadowSize = IsLarge() ? 4096 : 2048;
     m_light = m_graph.AddImage("light", LIGHT_FORMAT, width, height);
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
     m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
-    m_graph.AddPass("World", { { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawWorld(commands); });
+    m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, m_shadowSize);
+    m_graph.AddPass("Sun shadows", { { m_shadowMap, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSunShadows(commands); });
+    m_graph.AddPass("World", { { m_shadowMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawWorld(commands); });
     int last = m_light;
     if (CmdLine_HasArg("/testgraph"))           // some more images, of which never more than two are needed at the same time
         for (const char *name : { "Test 1", "Test 2", "Test 3", "Test 4", "Test 5" }) {
@@ -393,7 +409,8 @@ int cModernRenderer::MakePicture(int width, int height)
     if (!m_graph.Make())
         return 0;
     m_lightPlace = m_textureTable.AddView(m_graph.GetView(last));
-    if (m_lightPlace < 0)
+    m_shadowPlace = m_textureTable.AddView(m_graph.GetView(m_shadowMap));
+    if (m_lightPlace < 0 || m_shadowPlace < 0)
         return 0;
     m_width = width;
     m_height = height;
@@ -414,6 +431,7 @@ void cModernRenderer::DrawPicture(VkCommandBuffer commands)
     m_graph.Run(commands);
     m_objects.Clear();
     m_views.clear();
+    m_sun.m_tiles.clear();
     m_drawn = 1;
 }
 
@@ -445,8 +463,9 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     }
     m_toPicture.insert(m_toPicture.end(), m_fromPixels.begin(), m_fromPixels.end());
     FindSurfaces(scene);
-    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces);
     FindViews(scene);
+    PlaceSunShadows(scene);
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_firstTiles, m_shadowPlace);
     return 1;
 }
 
@@ -483,6 +502,37 @@ void cModernRenderer::FindViews(const cScene &scene)
             known = known || memcmp(&other, &view, sizeof(view)) == 0;
         if (!known && m_views.size() < MAX_VIEWS)
             m_views.push_back(view);
+    }
+}
+
+// Shadows for each camera that shows the world. In a cave there may be no ground in sight, then it is the one that showed some last.
+void cModernRenderer::PlaceSunShadows(const cScene &scene)
+{
+    m_firstTiles.assign(scene.m_cameras.size(), -1);
+    if (m_wholeRevision != m_sentTerrain) {
+        m_objects.SetWholeTerrain(m_wholeStrips, m_wholeIndices);
+        m_sentTerrain = m_wholeRevision;
+    }
+    if (scene.m_sun < 0 || m_views.empty() || CmdLine_HasArg("/nosunshadows"))
+        return;
+    if (m_sun.m_tiles.empty())
+        m_sun.Begin(m_shadowSize, (int)m_views.size());
+    const Vector &direction = scene.m_allLights[(size_t)scene.m_sun].settings.direction;
+    for (int pass = 0; pass < 2; pass++) {
+        int found = 0;
+        for (const sSceneItem &item : scene.m_items) {
+            const sSceneCamera &camera = scene.m_cameras[(size_t)item.camera];
+            const bool shows = pass == 0 ? item.kind == SCENE_TERRAIN : item.kind == SCENE_MODEL && item.layer == SCENE_WORLD && camera.camera == m_worldCamera;
+            if (item.layer == SCENE_UNSEEN || !shows || camera.projection.m[3][3] != 0.0f)
+                continue;
+            int &first = m_firstTiles[(size_t)item.camera];
+            if (first < 0)
+                first = m_sun.Add(camera.view, direction);
+            m_worldCamera = camera.camera;
+            found = 1;
+        }
+        if (found)
+            break;
     }
 }
 
@@ -559,6 +609,25 @@ int cModernRenderer::SetLoadingState(int state)
                 m_objects.KeepOrder(i, indices);
         }
     return cShaderRenderer::SetLoadingState(state);
+}
+
+void cModernRenderer::DrawSunShadows(VkCommandBuffer commands)
+{
+    VkRenderingAttachmentInfo depth = {};
+    depth.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    depth.imageView = m_graph.GetView(m_shadowMap);
+    depth.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
+    depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    depth.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    depth.clearValue.depthStencil = { 1.0f, 0 };
+    VkRenderingInfo drawing = {};
+    drawing.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    drawing.renderArea = { { 0, 0 }, { (uint32_t)m_shadowSize, (uint32_t)m_shadowSize } };
+    drawing.layerCount = 1;
+    drawing.pDepthAttachment = &depth;
+    vk.CmdBeginRendering(commands, &drawing);
+    m_objects.DrawShadows(commands);
+    vk.CmdEndRendering(commands);
 }
 
 void cModernRenderer::DrawWorld(VkCommandBuffer commands)
@@ -672,7 +741,7 @@ int cModernRenderer::DisplayBackSurface()
             float exposures[2] = {};            // written by the graphics card
             if (m_exposures.data)
                 memcpy(exposures, m_exposures.data, sizeof(exposures));
-            fprintf(stderr, "Vulkan objects: %d drawn with %d commands, exposure %.2f %.2f\n", m_objects.m_numDrawn, m_objects.m_numCommands, (double)exposures[0],
+            fprintf(stderr, "Vulkan objects: %d drawn with %d commands, %d into the sun's shadows, exposure %.2f %.2f\n", m_objects.m_numDrawn, m_objects.m_numCommands, m_objects.m_numShadows, (double)exposures[0],
                     (double)exposures[1]);
         }
     }

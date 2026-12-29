@@ -35,10 +35,9 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **C. Light and material**
-- [ ] C3 Sun with cascaded shadow maps, soft with distance, and short rays on the screen for contact
 - [ ] C4 Clustered lights with range; shadows for the strongest
 - [ ] C5 Sky as light: the level's own sky filtered into probes, plus haze by distance and height in the sky's colour
-- [ ] C6 Occlusion and near bounced light on the screen with visibility bitmasks
+- [ ] C6 Occlusion and near bounced light on the screen with visibility bitmasks. Also the short rays on the screen for contact that C3 left out: they need the depth of the whole picture first, as this does
 - [ ] C7 Movement, then antialiasing over time; judged on brick edges, fences and particles while driving
 
 **D. Bells and whistles**
@@ -68,8 +67,8 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 | World | ms, RX 9060 XT, 1920 x 1080 | ms, Intel UHD, low, 1280 x 720 | Error against reference |
 |---|---|---|---|
-| Sandy Bay, materials of 2001 (B5) | 0.6 (World 0.53, Exposure 0.01, Finish 0.04, Overlays 0.01) | 13.8 (World 12.5, Finish 0.9) | |
 | Sandy Bay, materials (C1) | not measured, the card is away | 12.0 (World 10.7; Arctic 6.1, Mars 7.2) | |
+| Sandy Bay, sun shadows (C3), another program was busy on the card | not measured, the card is away | 15.1 (Shadows 1.5, World 12.6, Finish 0.8; Mars 8.0 for the first two) | |
 
 ## Known
 
@@ -110,3 +109,4 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B5 Exposure (`exposure.comp`, a `cVulkanComputePass`): each view of a world is measured at 48 x 48 places and the eye takes half a second, at a new level none. Curve and dithering in `finish.frag`. Menus, movies and displays are left as they are: `FindViews` takes only cameras that show ground or sky. `/exposure 100` holds it still, for comparisons; `/checkvulkan` prints it
 - C1 Materials: `light.glsl` lights each pixel (GGX, plastic with 0.045), what comes from everywhere stays with the vertices. Each light is as strong in linear light as the difference it made for the screen in 2001. `cMaterialRules`: roughness from the old shine, exceptions by the names of textures (`s_ownRules`, then the player's `materials.ini` beside `settings.ini`). Exposure may darken as far as the brightest part stays white. Known: the lights of the game are together far brighter than white, models are cut off there or red turns pink, the ground only after its weights; metal mirrors nothing yet, that needs C5. A shader must never copy a whole structure from a buffer (`const sObject object = ...`): that alone cost the Intel chip 7 ms. What shines has a shader of its own (`sLook::shines`), all else gets its light at the vertices
 - C2 Painted light: `sCardMaterial::sun` says how much of the light from directions counts. Painted models (`/scene FILE` lists them) get it as far as the paint is bright (`GetOpen` in `light.glsl`), never less than `BOUNCED`, else one drives in the dark; the paint itself is light from everywhere. Where the paint is all the light (tunnel of Sandy Bay, diffuse 0) the sun is in it and only lamps come on top. For C3: caves have a ceiling, so real shadows may take the place of `GetOpen`, not come on top of it; for C5: the paint also says how much sky gets there
+- C3 Sun: `cSunShadows` (`include/SunShadows.h`, tested in gametest) puts 4 tiles for each camera into one image (4096 pixels, 2048 on a chip in the processor); radii 9, 28, 90, 300. `cVulkanObjects::AddCaster` takes what reaches a tile, seen or not, and the whole terrain in parts of 600 indices. `shadow.glsl`: five looks for what stands in the way, then nine for an edge that widens with the distance; small chips four at a fixed width (`soft`). `GetLight` keeps the sun apart (`sLit::sun`). `SKY`: half of the light from everywhere of 2001 belongs to the sun as well, `DARKEST`: a shadow is at least that much darker, as Dino Island has two suns brighter than white each. The shadows of the game (layer `SCENE_SHADOWS`, pictures in a folder SHADOW) are left out then. Solid things that follow each other are drawn as depth first: 3 to 4 ms less on the Intel chip. `/nosunshadows` and `/nodepthfirst` for comparisons. Known: glass throws no shadow; what fades out far away still does; a car deep in a cave gets its shade only from the walls
