@@ -23,8 +23,7 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 ## Steps
 
 **A. Rays**
-- [ ] A2 First hits as a picture: number, normal, texture. The same as the modern renderer's to the pixel, but for edges
-- [ ] A3 Holes in textures; both sides of thin walls; blending modes that only made sense on a screen (add, darken) get a meaning for rays
+- [ ] A3 Both sides of thin walls (camera rays leave out the back, like the original); water, glass and what else is `RAY_CLEAR` or `SCENE_SKY`; particles; blending modes that only made sense on a screen (add, darken) get a meaning for rays
 - [ ] A4 Memory and time in `/times`; ten races without growth; `/losecard` works
 
 **B. The reference**
@@ -89,3 +88,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   32nd time) once its points change; one over all for each scene, also with what no camera sees. `cVulkanObjects::AddForRays` hands things over with their number in the table of objects and one
   of `eRayKind`; `GetRayScene` is the address for `accelerationStructureEXT`. Split screen gives each thing once, except what turns to each camera or has another detail there (D4). `/checkrays` follows the camera's rays and compares them with the depth of the
   picture: the same but for sky and far ground. 850 to 2,500 things, 360 to 1,190 meshes, 26 to 71 MB; RX 9060 XT 0.2 to 0.6 ms a picture, 9 ms once at the start; the processor less than 0.2 ms
+- A2 `/renderer pathtracing`: `cModernRenderer` with `m_followsRays`; without ray query the game takes `modern`. `hits.comp` stores thing, triangle and place of the first hit of each pixel (`sHit`,
+  16 bytes), holes in textures included; `surfaces.frag` makes a picture of them. `hit.glsl` finds vertices and texture places, with the change to the next pixel from rays beside it, `seen.glsl`
+  is what all these passes get. Only the sky, cameras that show no world, menus and overlays are still drawn. `/surfaces N` shows texture, facing or object, also with `modern /rays`: 99.7 to
+  100 % of the pixels have the same object, the rest is far ground and edges. RX 9060 XT, 1920 x 1080: 1.4 to 2.5 ms, of it the rays 0.8 to 1.9 and the structures 0.2 to 0.6

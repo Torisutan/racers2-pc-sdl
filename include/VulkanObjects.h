@@ -61,6 +61,13 @@ struct cVulkanObjects {
     VkDeviceAddress GetMovements() const { return m_movements; }        // of what was added last
     // The depth of what is solid in views with occlusion, into a picture of half the size
     void DrawSolid(VkCommandBuffer commands, int width, int height);
+    // What is drawn of the world, in place of all of it: SOLID_ONLY leaves out what is mixed with what is behind it, SKY_ONLY everything where rays go. `shown`: see surfaces.glsl
+    enum eOnly { EVERYTHING, SOLID_ONLY, SKY_ONLY };
+    void ShowOnly(eOnly only, int shown) { m_only = only; m_shown = shown; }            // before Start
+    // The textures of the whole terrain that are to be seen now, four for each strip
+    void SetTerrainTextures(const cSystemVector<int> &textures) { m_terrainTextures = textures; }
+    struct sRayTables { VkDeviceAddress things, objects, materials; };
+    const sRayTables &GetRayTables() const { return m_rayTables; }      // for GetRayScene
     VkDeviceAddress GetRayScene() const { return m_rayScene; }          // of what was added last, 0 = it has none
     static void FindEye(const sMatrix4 &view, float (&eye)[3]);         // where a camera is: the place that `view` moves to 0, 0, 0
     int  IsEmpty() const { return m_steps.empty(); }
@@ -172,6 +179,7 @@ private:
     int   AddForRays(const cScene &scene, const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
     void  AddTerrainForRays(const cScene &scene);
     void  AddShadowSteps(const cSunShadows &sun, const sTables &tables);
+    bool  IsLeftOut(const sSceneItem &item, int over) const;
     void  AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, VkBuffer indices, uint32_t first, uint32_t count);
     void  AddModel(const cScene &scene, const sSceneItem &item, int over);
     void  AddTerrain(const cScene &scene, const sSceneItem &item, int over);
@@ -189,6 +197,11 @@ private:
     cVulkanStream          m_stream;            // for what changes with every picture
     cVulkanRays           *m_rays;              // 0 = nobody follows any
     VkDeviceAddress        m_rayScene;
+    sRayTables             m_rayTables;
+    eOnly                  m_only;
+    int                    m_shown;
+    cSystemVector<int>     m_terrainTextures;
+    cSystemVector<uint32_t> m_terrainListParts;     // the indices of each strip in m_terrainList
     sVulkanPart            m_terrainList;       // all of it as a list of triangles, for them
     uint32_t               m_terrainListCount;
     unsigned               m_terrainNumber;     // another one for each terrain

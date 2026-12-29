@@ -94,13 +94,14 @@ void cVulkanScreenPass::Stop()
     m_layout = VK_NULL_HANDLE;
 }
 
-void cVulkanScreenPass::Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const std::vector<sPart> &parts) const
+void cVulkanScreenPass::Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const std::vector<sPart> &parts,
+                             bool keep) const
 {
     VkRenderingAttachmentInfo colour = {};
     colour.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colour.imageView = to;
     colour.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-    colour.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;        // every pixel is written
+    colour.loadOp = keep ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     colour.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     const VkRect2D whole = { { 0, 0 }, { (uint32_t)width, (uint32_t)height } };
     const VkViewport viewport = { 0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f };

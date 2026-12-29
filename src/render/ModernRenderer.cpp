@@ -29,10 +29,21 @@
 // x and y of the first pixel, and from one to the next
 struct sPixelPlaces { float start[2], step[2]; };
 
+struct sRayValues {                     // seen.glsl
+    VkDeviceAddress scene, things, hits, objects, materials;
+    sScreenRays     rays;
+    float           eye[3];
+    int32_t         corner[2], size[2];
+    uint32_t        width;
+};
+static_assert(sizeof(sRayValues) == 120, "as in the shaders, and no more than 128");
+enum { HIT_SIZE = 16 };                 // sHit in hit.glsl
+
 struct cModernRenderer : cShaderRenderer {
-    cModernRenderer()
-        : m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_rays(m_device), m_checkRays(m_device), m_numChecked(0),
+    // `followsRays`: the path tracer. What it does not know yet is drawn.
+    explicit cModernRenderer(int followsRays)
+        : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
+          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
@@ -82,12 +93,14 @@ private:
     // A card of its own, not a part of the processor.
     int  IsLarge() const { return m_device.m_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU; }
     // It costs a chip in the processor a sixth of the picture.
-    int  HasOcclusion() const { return !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
+    int  HasOcclusion() const { return !m_followsRays && !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
-    int  HasSteady() const { return !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias")); }
+    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias")); }
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
-    static int WantsRays() { return CmdLine_HasArg("/rays") || ChecksRays(); }
+    int  WantsRays() const { return m_followsRays || CmdLine_HasArg("/rays") || ChecksRays(); }
+    // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
+    int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays; }
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
     int  StartOutput();         // all but the window. 0 = failed
@@ -106,6 +119,9 @@ private:
     void DrawSteady(VkCommandBuffer commands);
     void CheckRays(VkCommandBuffer commands);
     void TellRays() const;
+    void FindHits(VkCommandBuffer commands);
+    void ShowHits(VkCommandBuffer commands);
+    sRayValues GetRayValues(size_t view) const;
     sMatrix4 GetToPicture(const sSceneCamera &camera);
     void DrawSolid(VkCommandBuffer commands);
     void DrawOcclusion(VkCommandBuffer commands, int smooth);
@@ -120,6 +136,7 @@ private:
     int  Finish();                      // sends all and waits until it is done. 0 = failed
     int  ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels);     // in TRANSFER_SRC_OPTIMAL. The same
 
+    const int      m_followsRays;
     cVulkanDevice  m_device;
     cVulkanScreen  m_window;
     cVulkanSender  m_sender;
@@ -132,6 +149,10 @@ private:
     cVulkanRays       m_rays;           // only with cVulkanDevice::m_hasRays
     cVulkanComputePass m_checkRays;
     int                m_numChecked;    // pictures
+    cVulkanComputePass m_findHits;
+    cVulkanScreenPass  m_showHits;
+    cVulkanMemory      m_hitMemory;
+    sVulkanPart        m_hits;          // what the first ray of each pixel has met, sHit in hit.glsl
     sVulkanMapped      m_rayCounts;     // what it has found, see raycheck.comp
     struct sEye { float place[3]; };
     cSystemVector<sEye> m_eyes;         // for each of m_worldViews.rays
@@ -241,6 +262,17 @@ int cModernRenderer::StartOutput()
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
+    if (m_followsRays && !m_device.m_hasRays) {
+        SetStartError("The graphics card \"%s\" cannot follow rays.", m_device.m_properties.deviceName);
+        return 0;
+    }
+    m_objects.ShowOnly(m_followsRays ? cVulkanObjects::SKY_ONLY : Shown() ? cVulkanObjects::SOLID_ONLY : cVulkanObjects::EVERYTHING,
+                       CmdLine_HasArg("/surfaces") ? Shown() : 0);           // the sky and menus are drawn as ever
+    if (m_followsRays && (!m_findHits.Start(sHitsComputeCode, sizeof(sHitsComputeCode), m_textureTable.m_layout, sizeof(sRayValues)) ||
+        !m_showHits.Start(sSurfacesFragmentCode, sizeof(sSurfacesFragmentCode), m_textureTable.m_layout, sizeof(sRayValues), LIGHT_FORMAT, { 0, 0, 0, 0, 0, 0, 0, 0, (uint32_t)Shown() }))) {
+        SetStartError("Vulkan cannot use the shaders of the path tracer.");
+        return 0;
+    }
     if (m_device.m_hasRays) {
         if (!m_rays.Start() || (ChecksRays() && (!m_checkRays.Start(sRayCheckComputeCode, sizeof(sRayCheckComputeCode), m_textureTable.m_layout, sizeof(sRayCheckValues)) ||
             !m_rayCounts.Make(m_device, 6 * sizeof(uint32_t), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0)))) {
@@ -289,6 +321,10 @@ void cModernRenderer::StopOutput()
         m_smooth.Stop();
         m_stay.Stop();
         m_checkRays.Stop();
+        m_findHits.Stop();
+        m_showHits.Stop();
+        m_hits = sVulkanPart();
+        m_hitMemory.Stop();
         m_rayCounts.Delete(m_device);
         m_objects.Stop();
         m_rays.Stop();
@@ -540,6 +576,14 @@ int cModernRenderer::MakePicture(int width, int height)
         used.push_back({ m_free, GRAPH_SAMPLED });
     }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
+    if (m_followsRays) {
+        m_hitMemory.Free(m_hits);
+        m_hits = sVulkanPart();
+        if (!m_hitMemory.TakeForBuffer((VkDeviceSize)width * (VkDeviceSize)height * HIT_SIZE, m_hits))
+            return 0;
+        m_graph.AddPass("First hits", {}, [this](VkCommandBuffer commands) { FindHits(commands); });
+        m_graph.AddPass("Surfaces", { { m_light, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { ShowHits(commands); });
+    }
     const bool checks = m_device.m_hasRays && ChecksRays();
     if (checks)
         m_graph.AddPass("Check rays", { { m_depth, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { CheckRays(commands); });
@@ -811,6 +855,15 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
         m_objects.SetWholeTerrain(m_wholeStrips, m_wholeIndices, m_coarseStrips, m_coarseIndices);
         m_sentTerrain = m_wholeRevision;
     }
+    if (m_device.m_hasRays) {
+        cSystemVector<int> textures;
+        for (const sTerrainStrip &strip : m_wholeStrips)
+            for (int layer = 0; layer < 4; layer++) {
+                const cCardTexture *const shown = layer < strip.numLayers ? GetShownTexture(strip.textures[layer], 1) : 0;
+                textures.push_back(shown ? shown->m_number : layer < strip.numLayers ? -1 : -2);
+            }
+        m_objects.SetTerrainTextures(textures);
+    }
     if (scene.m_sun < 0 || m_views.empty() || CmdLine_HasArg("/nosunshadows"))
         return;
     if (m_sun.m_tiles.empty())
@@ -824,7 +877,7 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
             if (item.layer == SCENE_UNSEEN || !shows || camera.projection.m[3][3] != 0.0f)
                 continue;
             sCameraShadows &shadows = m_cameraShadows[(size_t)item.camera];
-            if (shadows.first < 0) {
+            if (shadows.first < 0 && !m_followsRays) {
                 shadows.first = m_sun.Add(camera.view, direction);
                 if (shadows.first >= 0)
                     PlaceLampShadows(scene, camera, shadows);
@@ -838,7 +891,7 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
 }
 
 // Not in the graph, which only knows images.
-static void WaitForExposures(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAccessFlags2 written, VkPipelineStageFlags2 after, VkAccessFlags2 needed)
+static void WaitForMemory(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAccessFlags2 written, VkPipelineStageFlags2 after, VkAccessFlags2 needed)
 {
     VkMemoryBarrier2 barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
@@ -863,14 +916,14 @@ void cModernRenderer::MeasureLight(VkCommandBuffer commands)
     const float step = m_newWorld ? 1.0f : 1.0f - expf(seconds * -2.0f);
     m_measured = now;
     m_newWorld = 0;
-    const float fixedAt = CmdLine_HasArg("/exposure") ? (float)std::max(CmdLine_GetArgInt("/exposure"), 1) / 100.0f : 0.0f;
-    WaitForExposures(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+    const float fixedAt = Shown() ? 1.0f : CmdLine_HasArg("/exposure") ? (float)std::max(CmdLine_GetArgInt("/exposure"), 1) / 100.0f : 0.0f;
+    WaitForMemory(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                      VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);
     for (size_t i = 0; i < m_views.size(); i++) {
         const sExposureValues values = { m_exposures.address, (uint32_t)m_lightPlace, (uint32_t)i, m_views[i], step, fixedAt };
         m_measure.Run(commands, m_textureTable.m_set, &values, 1, 1);
     }
-    WaitForExposures(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
+    WaitForMemory(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT,
                      VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_HOST_READ_BIT);
 }
 
@@ -1020,6 +1073,39 @@ void cModernRenderer::CheckRays(VkCommandBuffer commands)
     }
     if (++m_numChecked % 60 == 0)
         TellRays();
+}
+
+sRayValues cModernRenderer::GetRayValues(size_t number) const
+{
+    const VkRect2D &view = m_steadyViews[number];
+    const sEye &eye = m_eyes[number];
+    const cVulkanObjects::sRayTables &tables = m_objects.GetRayTables();
+    return { m_objects.GetRayScene(), tables.things, m_hitMemory.GetAddress(m_hits), tables.objects, tables.materials, m_worldViews.rays[number], { eye.place[0], eye.place[1], eye.place[2] },
+             { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width };
+}
+
+void cModernRenderer::FindHits(VkCommandBuffer commands)
+{
+    if (m_objects.GetRayScene() == 0)
+        return;
+    WaitForMemory(commands, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, 0);        // for the picture before
+    for (size_t i = 0; i < m_steadyViews.size(); i++) {
+        const sRayValues values = GetRayValues(i);
+        m_findHits.Run(commands, m_textureTable.m_set, &values, (values.size[0] + 7) / 8, (values.size[1] + 7) / 8);
+    }
+    WaitForMemory(commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
+}
+
+void cModernRenderer::ShowHits(VkCommandBuffer commands)
+{
+    std::vector<sRayValues> values;
+    std::vector<cVulkanScreenPass::sPart> parts;
+    values.reserve(m_steadyViews.size());       // `parts` points into it
+    for (size_t i = 0; i < m_steadyViews.size() && m_objects.GetRayScene() != 0; i++) {
+        values.push_back(GetRayValues(i));
+        parts.push_back({ m_steadyViews[i], &values.back() });
+    }
+    m_showHits.Draw(commands, m_graph.GetView(m_light), m_width, m_height, m_textureTable.m_set, parts, true);
 }
 
 // Of all pictures so far that the graphics card is done with, more or less. A test may end the game at once, so it cannot wait for that.
@@ -1240,6 +1326,12 @@ int cModernRenderer::DisplayBackSurface()
 
 cRenderer *GetModernRenderer()
 {
-    static cModernRenderer renderer;
+    static cModernRenderer renderer(0);
+    return &renderer;
+}
+
+cRenderer *GetPathRenderer()
+{
+    static cModernRenderer renderer(1);
     return &renderer;
 }

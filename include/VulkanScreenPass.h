@@ -12,9 +12,10 @@ struct cVulkanScreenPass {
     int  Start(const uint32_t *code, size_t codeSize, VkDescriptorSetLayout textures, uint32_t size, VkFormat format,
                const std::vector<uint32_t> &constants = std::vector<uint32_t>());
     void Stop();
-    // A part of the image, and what the shader gets there. All together must cover it; where some overlap the last one counts.
+    // A part of the image, and what the shader gets there. All together must cover it, or `keep` leaves the rest as it was; where some overlap the last one counts.
     struct sPart { VkRect2D area; const void *values; };
-    void Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const std::vector<sPart> &parts) const;
+    void Draw(VkCommandBuffer commands, VkImageView to, int width, int height, VkDescriptorSet textures, const std::vector<sPart> &parts,
+              bool keep = false) const;
 
 private:
     cVulkanDevice   &m_device;

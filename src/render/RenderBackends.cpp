@@ -26,6 +26,7 @@ static const struct {
     { "vulkan", GetVulkanRenderer, "opengl", 0 },
     { "opengl", GetOpenGLRenderer, 0, 0 },
     { "none", GetNoRenderer, 0, 0 },
+    { "pathtracing", GetPathRenderer, "modern", 1 },
     { "modern", GetModernRenderer, "vulkan", 1 },
 };
 
