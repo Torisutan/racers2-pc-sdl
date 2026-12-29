@@ -72,6 +72,8 @@ struct cVulkanObjects {
     VkDeviceAddress GetRayScene() const { return m_rayScene; }          // of what was added last, 0 = it has none
     static void FindEye(const sMatrix4 &view, float (&eye)[3]);         // where a camera is: the place that `view` moves to 0, 0, 0
     int  IsEmpty() const { return m_steps.empty(); }
+    // The world is drawn with fewer pixels, `part` of them each way (GetDrawnArea). Before Add; `width` and `height` are then those of what is drawn.
+    void SetPart(float part) { m_part = part; m_smallPart = part < 1.0f ? part : m_smallPart; }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
     void Clear() { m_steps.clear(); m_shadowSteps.clear(); }
@@ -87,7 +89,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; VkDeviceAddress address; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -207,6 +209,7 @@ private:
     sRayTables             m_rayTables;
     eOnly                  m_only;
     int                    m_shown;
+    float                  m_part, m_smallPart;     // 1 = all pixels. The last one below that: what pipelines are made for
     cSystemVector<int>     m_terrainTextures;
     cSystemVector<uint32_t> m_terrainListParts;     // the indices of each strip in m_terrainList
     sVulkanPart            m_terrainList;       // all of it as a list of triangles, for them

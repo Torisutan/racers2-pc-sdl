@@ -87,3 +87,24 @@ int FindScreenMovement(const sMatrix4 &toPicture, const sMatrix4 &before, sScree
         }
     return 1;
 }
+
+cRect GetDrawnArea(const cRect &area, float part)
+{
+    if (part >= 1.0f)
+        return area;
+    const int left = (int)lroundf((float)area.x * part), top = (int)lroundf((float)area.y * part);
+    return cRect(left, top, (int)lroundf((float)(area.x + area.w) * part) - left, (int)lroundf((float)(area.y + area.h) * part) - top);
+}
+
+void FindPixelPlace(unsigned number, float (&place)[2])
+{
+    for (unsigned i = 0; i < 2; i++) {
+        const unsigned base = 2 + i;
+        unsigned turned = 0, all = 1;               // the digits of the number the other way round
+        for (unsigned rest = number + 1; rest > 0; rest /= base) {
+            turned = turned * base + rest % base;
+            all *= base;
+        }
+        place[i] = (float)((int)(turned * 2) - (int)all) / (float)(all * 2);
+    }
+}

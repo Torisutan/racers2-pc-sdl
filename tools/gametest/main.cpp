@@ -2322,6 +2322,15 @@ static void TestScreenRays()
             sky[j] = 0.3f * movement.sky[0][j] - 0.4f * movement.sky[1][j] + movement.sky[2][j];
         CHECK(fabsf(sky[0] / sky[2] - 0.3f) < 0.0001f && fabsf(sky[1] / sky[2] + 0.4f) < 0.0001f);
     }
+    // Fewer pixels: neighbours stay neighbours, and nothing is lost at the border.
+    const cRect left = GetDrawnArea(cRect(0, 0, 427, 301), 1.0f / 1.7f), right = GetDrawnArea(cRect(427, 0, 854, 301), 1.0f / 1.7f), all = GetDrawnArea(cRect(0, 0, 1281, 301), 1.0f / 1.7f);
+    CHECK(left.x == 0 && left.x + left.w == right.x && right.x + right.w == all.w && all.w == 754 && left.h == all.h && right.h == 177);
+    CHECK(GetDrawnArea(cRect(3, 5, 641, 479), 1.0f).w == 641 && GetDrawnArea(cRect(0, 0, 1920, 1080), 0.5f).h == 540);
+    float place[2];
+    FindPixelPlace(0, place);
+    CHECK(place[0] == 0.0f && place[1] == -1.0f / 6.0f);
+    FindPixelPlace(7, place);
+    CHECK(place[0] == -0.4375f && place[1] == 7.0f / 18.0f);
     for (int i = 0; i < 4; i++)             // without a vanishing point
         toPicture.m[i][3] = i == 3 ? 1.0f : 0.0f;
     CHECK(!FindScreenRays(toPicture, rays));
