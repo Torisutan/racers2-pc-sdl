@@ -1,14 +1,14 @@
 #version 460
 // Objects of the modern renderer. They fetch their vertices themselves, as every model has them laid out in another way.
 // What lies over the finished picture gets the light of Direct3D, worked out for each vertex as in model.vert, but in the world.
-// All else gets its light for each pixel, only the ground for each vertex.
+// All else gets linear light, for each pixel if it shines.
 // TERRAIN: 1 for the terrain, whose vertices have the weights of its textures in place of a colour.
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
 #include "light.glsl"
 layout(constant_id = 1) const bool onScreen = false;
 layout(location = 0) out vec4 shade;            // not linear yet. Without light: the colour of the vertex
-layout(location = 1) out vec3 gloss;            // or, where each pixel gets its light, what comes from everywhere
+layout(location = 1) out vec3 gloss;            // or, where each pixel gets its light, what comes from everywhere. Linear light if it does not shine
 layout(location = 2) out vec2 place;
 layout(location = 3) out vec3 secondPlace;
 layout(location = 4) flat out uint number;     // of the object
@@ -65,11 +65,15 @@ void main()
         return;
     if (!onScreen) {
         gloss = GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);
-#if TERRAIN
-        // Its vertices are close together and it does not shine, so they are enough; it covers most of the picture.
+        if (surface.glossy != 0)
+            return;
+        // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
         const vec3 light = GetLight(object, surface, gloss, own, facing, seen, vec3(0.0), vec3(0.0), 0.0).light;
+#if TERRAIN
         shade.rgb = max(1.055 * pow(light, vec3(1.0 / 2.4)) - 0.055, 0.0);      // may be brighter than white, the weights come after it
+#else
+        gloss = clamp(light, 0.0, 1.0);         // together the lights are often far brighter than white, the original cut that off
 #endif
         return;
     }

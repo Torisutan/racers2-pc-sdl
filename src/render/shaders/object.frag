@@ -65,12 +65,15 @@ void main()
     vec3 shine = vec3(0.0);
     if (!onScreen && object.numLights >= 0) {
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
-        const sLit lit = GetLight(object, surface, gloss, own.rgb, facing, seen,
-                                  Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness);
-        // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
-        // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
-        light = vec4(clamp(mix(lit.light, lit.around, surface.metal), 0.0, 1.0), clamp(own.a, 0.0, 1.0));
-        shine = lit.shine;
+        light = vec4(gloss, clamp(own.a, 0.0, 1.0));
+        if (surface.glossy != 0) {
+            const sLit lit = GetLight(object, surface, gloss, own.rgb, facing, seen,
+                                      Cameras(cameras).all[object.camera].eye, plain.rgb, unevenness);
+            // What metal mirrors from everywhere is what it gets from everywhere, as long as nothing else is known.
+            // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
+            light.rgb = clamp(mix(lit.light, lit.around, surface.metal), 0.0, 1.0);
+            shine = lit.shine;
+        }
     }
     if (surface.shines < 0.0)
         light.rgb *= 1.0 - surface.shines;
