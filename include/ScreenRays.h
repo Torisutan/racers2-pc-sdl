@@ -1,5 +1,6 @@
 #ifndef LR2_SCREENRAYS_H
 #define LR2_SCREENRAYS_H
+#include "Camera.h"
 #include "DrawValues.h"
 
 // Where in the world something is that a camera sees, from its place on the picture and its depth. Port only.
@@ -19,5 +20,10 @@ struct sScreenMovement {
 };
 // 0 = this camera cannot do that, see FindScreenRays
 int FindScreenMovement(const sMatrix4 &toPicture, const sMatrix4 &before, sScreenMovement &movement);
+
+// An area of the picture on the screen where the world is drawn with fewer pixels: `part` of them each way, 1 = all. Neighbours stay neighbours.
+cRect GetDrawnArea(const cRect &area, float part);
+// Places in a pixel that are spread well (Halton, with 2 and 3), from -0.5 to 0.5: the first, second and so on
+void FindPixelPlace(unsigned number, float (&place)[2]);
 
 #endif // LR2_SCREENRAYS_H

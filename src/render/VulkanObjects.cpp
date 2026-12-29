@@ -17,7 +17,7 @@ static const uint32_t NOTHING = 0xffffffffu;
 cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, const cVulkanTextures &textures)
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-      m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
+      m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
       m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
     static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 212 && sizeof(sShaderLight) == 96 &&
@@ -115,7 +115,7 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
 
     const VkBool32 values[7] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
                                  look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE };
-    const float finer = m_isSteady && !look.over ? -0.5f : 0.0f;
+    const float finer = m_isSteady && !look.over ? (look.small ? log2f(m_smallPart) : 0.0f) - 0.5f : 0.0f;
     const int32_t shown = look.over ? 0 : m_shown;
     unsigned char data[sizeof(values) + sizeof(finer) + sizeof(shown)];
     memcpy(data, values, sizeof(values));
@@ -724,6 +724,7 @@ void cVulkanObjects::AddDraw(const sSceneItem &item, int over, const sCardObject
     way.buffer = GetBuffer(indices);
     way.look = look;
     way.look.over = over;
+    way.look.small = !over && m_part < 1.0f;
     way.look.colourWrite = way.state.colourWrite;
     way.look.blend = way.state.blend;
     way.look.blendSource = way.state.blendSource;
@@ -1567,7 +1568,7 @@ bool cVulkanObjects::IsSolid(const sStep &step)
 
 void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, eKind kind)
 {
-    const cRect &area = step.area;
+    const cRect area = step.way.look.over ? step.area : GetDrawnArea(step.area, m_part);
     const int size = kind == SMALL_DEPTH ? 2 : 1;        // so many pixels of the picture are one
     const int left = std::max(area.x, 0) / size, top = std::max(area.y, 0) / size;
     const int right = std::min((area.x + area.w + size - 1) / size, width), bottom = std::min((area.y + area.h + size - 1) / size, height);
