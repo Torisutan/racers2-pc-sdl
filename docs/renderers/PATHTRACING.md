@@ -23,12 +23,11 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 ## Steps
 
 **A. Rays**
-- [ ] A3 Both sides of thin walls (camera rays leave out the back, like the original); water, glass and what else is `RAY_CLEAR` or `SCENE_SKY`; particles; blending modes that only made sense on a screen (add, darken) get a meaning for rays
 - [ ] A4 Memory and time in `/times`; ten races without growth; `/losecard` works
 
 **B. The reference**
-- [ ] B1 Paths with many bounces, sums over pictures while nothing moves: `/reference N` for N samples in each pixel, same seed, same picture
-- [ ] B2 Materials: diffuse and GGX with energy conserved between bounces, clear plastic, metal, glass, water. Test: a white object in white light disappears
+- [ ] B1 Rays after the first meet both sides of a triangle (without the flag that leaves out the back), and its normal is turned to them. Paths with many bounces, sums over pictures while nothing moves: `/reference N` for N samples in each pixel, same seed, same picture
+- [ ] B2 Materials (what mirrors its surroundings in 2001 is a second, added layer with a cube, `IsCoat`: rays leave it out, but it says that the thing is shiny): diffuse and GGX with energy conserved between bounces, clear plastic, metal, glass, water. Test: a white object in white light disappears
 - [ ] B3 Lights: sun with a size, sky by importance, all lamps with range as small spheres, glowing triangles. Sampled directly and by chance, weighted together (MIS)
 - [ ] B4 Tests with known answers: a sphere under one light, an empty box, one sampler against another; the average must agree within its error
 - [ ] B5 Photo mode: keeps adding samples while the game is paused. Smoothing with Open Image Denoise (Apache 2) only if somebody has it installed
@@ -66,8 +65,7 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 - ReSTIR carries much state: traced from inside a big shader it costs time to save it. An implementer reports smaller reservoirs (44 bytes) and small shaders as the biggest gains.
 - RTXPT lists crashes on AMD with Vulkan if the top structure holds instances without geometry. Leave such instances out.
 - Q2RTX (GPL 2, archived 2025) may be read but not copied. Its idea for old textures is good: a file with materials beside them, and glow made from the bright parts of light textures.
-- The game draws far ground with fewer points than `m_wholeStrips`, which rays meet: far hills differ by a few units from the modern renderer's picture. Glass and water are not in its depth.
-- Water that moves and other large things count as sky for the game (`SCENE_SKY`); rays do not get that layer yet, see `IsSkySide` for what really is sky (A2, A3).
+- The game draws far ground with fewer points than `m_wholeStrips`, which rays meet: far hills differ by a few units from the modern renderer's picture. Glass and water are not in its depth. It also draws the edges of rain as lines, so that thin drops stay visible; rays only have the surfaces.
 - Vulkan's checking layer works on the test computer from a folder of its own (`VK_LAYER_PATH`), so shaders with rays can be checked too.
 
 ## Sources
@@ -92,3 +90,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   16 bytes), holes in textures included; `surfaces.frag` makes a picture of them. `hit.glsl` finds vertices and texture places, with the change to the next pixel from rays beside it, `seen.glsl`
   is what all these passes get. Only the sky, cameras that show no world, menus and overlays are still drawn. `/surfaces N` shows texture, facing or object, also with `modern /rays`: 99.7 to
   100 % of the pixels have the same object, the rest is far ground and edges. RX 9060 XT, 1920 x 1080: 1.4 to 2.5 ms, of it the rays 0.8 to 1.9 and the structures 0.2 to 0.6
+- A3 What is clear: `RAY_CLEAR`; the sky as `RAY_SKY` around 0, 0, 0, for rays that meet nothing; particles and polygons in one mesh for each camera (`RAY_FLAT`, `AddFlatsForRays`), put back
+  into the world from the screen, with an object for each triangle. `GetMix` in `hit.glsl` turns the ways of mixing colours into light and what comes through; `surfaces.frag` follows them eight at a
+  time, sorted, until nothing comes through. The original's shadows are left out, signs like the arrow (`IsSign`) are overlays. What is clear and moves is built anew each picture: adapted, the rain
+  took 10 ms instead of 2.8. `/surfaces 4` compares it with what is drawn. RX 9060 XT, 1920 x 1080: 2.4 to 4.3 ms a picture

@@ -61,8 +61,9 @@ struct cVulkanObjects {
     VkDeviceAddress GetMovements() const { return m_movements; }        // of what was added last
     // The depth of what is solid in views with occlusion, into a picture of half the size
     void DrawSolid(VkCommandBuffer commands, int width, int height);
-    // What is drawn of the world, in place of all of it: SOLID_ONLY leaves out what is mixed with what is behind it, SKY_ONLY everything where rays go. `shown`: see surfaces.glsl
-    enum eOnly { EVERYTHING, SOLID_ONLY, SKY_ONLY };
+    // What is drawn of the world, in place of all of it: NO_COATS leaves out what mirrors its surroundings on top of a thing, SOLID_ONLY
+    // also what is mixed with what is behind it, NO_WORLD everything that rays meet. `shown`: see surfaces.glsl
+    enum eOnly { EVERYTHING, NO_COATS, SOLID_ONLY, NO_WORLD };
     void ShowOnly(eOnly only, int shown) { m_only = only; m_shown = shown; }            // before Start
     // The textures of the whole terrain that are to be seen now, four for each strip
     void SetTerrainTextures(const cSystemVector<int> &textures) { m_terrainTextures = textures; }
@@ -178,6 +179,8 @@ private:
     // What rays may meet, with the number the next object gets. 0 = nobody asks for it
     int   AddForRays(const cScene &scene, const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
     void  AddTerrainForRays(const cScene &scene);
+    void  AddFlatsForRays(const cScene &scene, const sWorldViews &views);
+    int   GetRayCamera(int camera) const;           // 0 = it does not show the world, else 1 and its number in sWorldViews
     void  AddShadowSteps(const cSunShadows &sun, const sTables &tables);
     bool  IsLeftOut(const sSceneItem &item, int over) const;
     void  AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, VkBuffer indices, uint32_t first, uint32_t count);
@@ -236,9 +239,16 @@ private:
         float          secondTransform[4][3], alpha, leastAlpha;
         uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, haze, numLayers, layers[4];
         float          roughness, metal, shines;
-        uint32_t       isClear, sun;
+        uint32_t       isClear, sun, blend;
+        float          bias;
     };
-    cSystemVector<char>            m_rayCameras;        // for each: it shows the world
+    cSystemVector<char>            m_rayCameras;        // for each: GetRayCamera
+    int                            m_skyCamera;         // whose sky the rays get, -1 = none yet
+    struct sRayFlat { int camera, world; uint32_t object; size_t first; int count; };
+    cSystemVector<sRayFlat>        m_rayFlats;
+    cSystemVector<sFlatVertex>     m_flatPoints;        // in the world
+    cSystemVector<uint32_t>        m_flatList, m_flatObjects;
+    unsigned                       m_flatNumber;        // so that they are built anew each time
     struct sRayKey { unsigned object; size_t points, order; float world[4][3]; int source, count, camera, next; };
     cSystemVector<sRayKey>         m_rayKeys;           // what is in m_rays, if there is more than one of them
     int                            m_rayFirst[1024];    // for each remainder of `points` the last one, -1 = none; `next` is the one before it

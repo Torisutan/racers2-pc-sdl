@@ -5,6 +5,7 @@
 #extension GL_EXT_ray_query : require
 #define NO_PLACES
 #include "scene.glsl"
+#include "colour.glsl"
 #include "seen.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
@@ -15,7 +16,7 @@ layout(set = 0, binding = 2) uniform sampler samplers[9];
 bool IsThere(uint number, uint triangleNumber, vec2 at, vec3 wayRight, vec3 wayDown)
 {
     const sThing thing = Things(things).all[number];
-    const sObject object = Objects(objects).all[thing.object];
+    const sObject object = Objects(objects).all[GetObject(thing, triangleNumber)];
     Points points = Points(object.points);
     const uvec3 corners = GetCorners(thing, object.size, triangleNumber);
     const sTriangle triangle = GetTriangle(points, object.position, object.world, corners);

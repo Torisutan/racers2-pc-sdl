@@ -197,14 +197,14 @@ void main()
     if (holes && colour.a < surface.leastAlpha)
         discard;
     if (!onScreen && shown != 0) {
-        colour.rgb = ShowSurface(plain.rgb, facing, number);
-        return;
-    }
-    if (onScreen)
+        colour.rgb = ShowSurface(shown == 4 && isLit == 0 ? plain.rgb * light.rgb : plain.rgb, facing, number);
+        if (shown != 4)
+            return;
+    } else if (onScreen)
         colour.rgb += gloss;
     else
         colour.rgb += surface.isClear != 0 ? shine / max(colour.a, 0.05) : shine;
-    if (!onScreen)
+    if (!onScreen && shown == 0)
         colour.rgb = colour.rgb * haze.a + haze.rgb;
     if (!onScreen && surface.darkens != 0) {
         // Black with an alpha of 0.5 leaves half of the numbers of the picture behind it, but only a fifth of its light.

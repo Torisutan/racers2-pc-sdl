@@ -18,9 +18,9 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
-    static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 196 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 236 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 204 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -586,6 +586,23 @@ static bool Shines(const sSceneItem &item, const sSceneModel &model)
     return shine.w > 0.0f && shine.x + shine.y + shine.z > 0.1f && !Adds(item.state) && item.layer != SCENE_SKY;
 }
 
+// Something shiny is drawn a second time, with its surroundings on it, and that is added. Rays find the surroundings themselves.
+static bool IsCoat(const sSceneItem &item, const sSceneModel &model)
+{
+    return Adds(item.state) && item.layer != SCENE_SKY && (model.draw.shader & MODEL_SECOND) && model.draw.secondIsCube && model.draw.combine == 3;
+}
+
+// See sMaterial::blend in scene.glsl.
+static uint32_t GetBlend(const sDrawState &state)
+{
+    return !state.blend ? 0u : 64u | (uint32_t)state.blendSource | (uint32_t)state.blendThere << 3;
+}
+
+int cVulkanObjects::GetRayCamera(int camera) const { return camera < 0 || (size_t)camera >= m_rayCameras.size() ? 0 : m_rayCameras[(size_t)camera]; }
+
+// A sign for the player, like the arrow that shows the way: nothing in the world hides it, not even a hill.
+static bool IsSign(const sSceneItem &item) { return item.kind == SCENE_MODEL && item.layer != SCENE_SKY && item.state.depthTest && item.state.depthAlways && !item.state.depthWrite; }
+
 uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneModel &model)
 {
     const sModelDraw &draw = model.draw;
@@ -595,7 +612,7 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     if (draw.secondFrom)
         CopyRows(material.secondTransform, draw.secondTransform);
     material.alpha = model.materialAlpha;
-    material.leastAlpha = item.leastAlpha;
+    material.leastAlpha = (draw.shader & MODEL_HOLES) ? item.leastAlpha : 0.0f;
     material.combine = (uint32_t)draw.combine;
     material.picture = (uint32_t)m_textures.GetPlace(first.number, 0);
     material.pictureSampler = GetSampler(first);
@@ -622,6 +639,8 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(model.material.specular.w);
     material.metal = surface.metal;
     material.shines = Adds(item.state) ? -surface.glow : surface.glow;
+    material.blend = GetBlend(item.state);
+    material.bias = (float)item.state.depthBias / 65536.0f;
     return AddMaterial(material);
 }
 
@@ -656,9 +675,9 @@ int cVulkanObjects::GetBuffer(VkBuffer indices)
 // `object` still needs its world and camera. Of `look` only ground, shape and holes count.
 bool cVulkanObjects::IsLeftOut(const sSceneItem &item, int over) const
 {
-    if (over || item.layer == SCENE_SKY || m_only == EVERYTHING || item.camera < 0 || (size_t)item.camera >= m_rayCameras.size() || !m_rayCameras[(size_t)item.camera])
+    if (over || m_only < SOLID_ONLY || !GetRayCamera(item.camera))
         return false;
-    return m_only == SKY_ONLY || item.state.blend || !item.state.depthWrite;
+    return m_only == NO_WORLD || (item.layer != SCENE_SKY && (item.state.blend || !item.state.depthWrite));
 }
 
 void cVulkanObjects::AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, VkBuffer indices, uint32_t first, uint32_t count)
@@ -840,9 +859,15 @@ cVulkanObjects::sCardObject cVulkanObjects::GetWholeTerrain(const cScene &scene)
 int cVulkanObjects::AddForRays(const cScene &scene, const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count)
 {
     const sDrawState &state = item.state;
-    if ((item.layer != SCENE_WORLD && item.layer != SCENE_UNSEEN) || m_numRayCameras == 0 || look.shape != TRIANGLES || !state.depthTest || !state.colourWrite ||
-        (item.layer == SCENE_WORLD && !m_rayCameras[(size_t)item.camera]))
+    const bool sky = item.layer == SCENE_SKY;
+    if ((item.layer != SCENE_WORLD && item.layer != SCENE_UNSEEN && !sky) || m_numRayCameras == 0 || look.shape != TRIANGLES || (!state.depthTest && !sky) || !state.colourWrite ||
+        (item.layer != SCENE_UNSEEN && !GetRayCamera(item.camera)) || IsCoat(item, model) || IsSign(item))
         return 0;
+    if (sky) {
+        if (m_only != NO_WORLD || (m_skyCamera >= 0 && m_skyCamera != item.camera))
+            return 0;
+        m_skyCamera = item.camera;
+    }
     if (m_numRayCameras > 1) {          // each camera has drawn it
         int &first = m_rayFirst[model.points % 1024];
         for (int i = first; i >= 0; i = m_rayKeys[(size_t)i].next) {
@@ -860,15 +885,15 @@ int cVulkanObjects::AddForRays(const cScene &scene, const sSceneItem &item, cons
     const sSceneIndices &indices = scene.m_indices[model.order];
     cMemoryVertexBuffer &buffer = *vertices.buffer;
     const sRayMesh mesh = { vertices.number, indices.number, vertices.revision, indices.revision, count, m_points[model.points] + (VkDeviceAddress)buffer.GetVectorOffset(), order.address,
-                            (uint32_t)buffer.GetVertexSize(), (uint32_t)buffer.GetNumVertices(), VK_INDEX_TYPE_UINT16, 0, 0 };
-    m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), state.blend || !state.depthWrite ? RAY_CLEAR : look.holes ? RAY_HOLES : RAY_SOLID,
+                            (uint32_t)buffer.GetVertexSize(), (uint32_t)buffer.GetNumVertices(), VK_INDEX_TYPE_UINT16, 0, 0, 0, state.blend };
+    m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), sky ? RAY_SKY : state.blend || !state.depthWrite ? RAY_CLEAR : look.holes ? RAY_HOLES : RAY_SOLID,
                 !state.cull ? RAY_BOTH_SIDES : state.cullFront ? RAY_BACK : RAY_FRONT);
     return 1;
 }
 
 void cVulkanObjects::AddTerrainForRays(const cScene &scene)
 {
-    static_assert((int)cVulkanRays::MAX_MESHES > (int)cBasicRenderer::MAX_BUFFERS, "the last number is that of the terrain");
+    static_assert((int)cVulkanRays::MAX_MESHES - 1 > (int)cBasicRenderer::MAX_BUFFERS, "the last number is that of the terrain, and the one before that of all that is flat");
     if (m_terrain.block < 0 || m_terrainList.block < 0 || m_terrainListCount == 0 || scene.m_terrains.empty())
         return;
     sCardObject object = GetWholeTerrain(scene);
@@ -877,7 +902,7 @@ void cVulkanObjects::AddTerrainForRays(const cScene &scene)
     object.place = offsetof(sTerrainPoint, uv) / 4;
     const sRayMesh mesh = { cVulkanRays::MAX_MESHES - 1, 0, m_terrainNumber, 0, m_terrainListCount, m_memory.GetAddress(m_terrain) + offsetof(sTerrainPoint, position),
                             m_memory.GetAddress(m_terrainList), (uint32_t)sizeof(sTerrainPoint), (uint32_t)(m_terrainPlaces.size() / 3), VK_INDEX_TYPE_UINT32,
-                            m_terrainListParts.data(), m_terrainListParts.size() };
+                            m_terrainListParts.data(), m_terrainListParts.size(), 0, 0 };
     m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), RAY_SOLID, RAY_BOTH_SIDES);
     sCardMaterial material = {};
     material.material = scene.m_terrains[0].material;
@@ -891,6 +916,74 @@ void cVulkanObjects::AddTerrainForRays(const cScene &scene)
         }
         object.material = AddMaterial(material);
         m_objects.push_back(object);
+    }
+}
+
+// Smoke, sparks and the like: a mesh for each camera, as they turn to it, with the triangles of all of them. Particles have places on the screen; they are put back to where they are in the
+// world, along the rays of their camera.
+void cVulkanObjects::AddFlatsForRays(const cScene &scene, const sWorldViews &views)
+{
+    m_flatPoints.clear();
+    for (const sRayFlat &flat : m_rayFlats) {
+        const sFlatVertex *const vertices = &scene.m_flatVertices[flat.first];
+        const sScreenRays &rays = views.rays[(size_t)GetRayCamera(flat.camera) - 1];
+        const cRect &area = scene.m_cameras[(size_t)flat.camera].area;
+        const float (&eye)[3] = m_cameras[(size_t)flat.camera].eye;
+        for (int i = 0; i < flat.count; i++) {
+            sFlatVertex vertex = vertices[i];
+            float place[3];
+            if (flat.world < 0) {
+                const float right = (vertex.x - (float)area.x) * 2.0f / (float)area.w - 1.0f, down = (vertex.y - (float)area.y) * 2.0f / (float)area.h - 1.0f;
+                const float far = 1.0f / (rays.nearness[0] * vertex.z + rays.nearness[1]);
+                for (int k = 0; k < 3; k++)
+                    place[k] = eye[k] + far * (rays.middle[k] + rays.right[k] * right + rays.down[k] * down);
+            } else {
+                const float (&m)[4][4] = scene.m_worlds[(size_t)flat.world].m;
+                for (int k = 0; k < 3; k++)
+                    place[k] = vertex.x * m[0][k] + vertex.y * m[1][k] + vertex.z * m[2][k] + m[3][k];
+            }
+            vertex.x = place[0];
+            vertex.y = place[1];
+            vertex.z = place[2];
+            m_flatPoints.push_back(vertex);
+        }
+    }
+    const VkDeviceAddress points = Send(m_flatPoints);
+    if (points == 0)
+        return;
+    for (int camera = 1; camera <= m_numRayCameras && camera <= MOST_RAY_CAMERAS; camera++) {
+        m_flatList.clear();
+        m_flatObjects.clear();
+        uint32_t first = 0;
+        const uint32_t start = (uint32_t)m_objects.size();
+        for (const sRayFlat &flat : m_rayFlats) {
+            if (GetRayCamera(flat.camera) == camera) {
+                for (uint32_t i = 0; i + 2 < (uint32_t)flat.count; i++) {
+                    for (uint32_t k = 0; k < 3; k++)
+                        m_flatList.push_back(first + i + k);
+                    m_flatObjects.push_back((uint32_t)m_objects.size());
+                }
+                sCardObject object = m_objects[flat.object];
+                CopyRows(object.world, s_same);
+                PutAddress(object.points, points);
+                m_objects.push_back(object);
+            }
+            first += (uint32_t)flat.count;
+        }
+        if (m_flatObjects.empty())
+            continue;
+        size_t room = 64;                       // in steps, as another size needs another structure. The rest has no area
+        while (room < m_flatObjects.size())
+            room *= 2;
+        m_flatList.resize(room * 3, 0);
+        m_flatList.insert(m_flatList.end(), m_flatObjects.begin(), m_flatObjects.end());
+        const VkDeviceAddress list = Send(m_flatList);
+        if (list == 0)
+            return;
+        m_flatNumber++;
+        const sRayMesh mesh = { cVulkanRays::MAX_MESHES - 2, (size_t)camera, m_flatNumber, m_flatNumber, (uint32_t)room * 3, points + offsetof(sFlatVertex, x), list,
+                                (uint32_t)sizeof(sFlatVertex), (uint32_t)m_flatPoints.size(), VK_INDEX_TYPE_UINT32, 0, 0, (uint32_t)room * 3, 1 };
+        m_rays->Add(mesh, m_objects[start].world, start, (eRayKind)(RAY_FLAT << (camera - 1)), RAY_BOTH_SIDES);
     }
 }
 
@@ -972,6 +1065,9 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
     sCardObject object = {};
     object.moved = NOTHING;
     CopyRows(object.world, scene.m_worlds[(size_t)item.world]);
+    if (m_only == NO_WORLD && item.layer == SCENE_SKY && GetRayCamera(item.camera))
+        for (int i = 0; i < 3; i++)             // RAY_SKY
+            object.world[3][i] -= m_cameras[(size_t)item.camera].eye[i];
     PutAddress(object.points, points);
     object.size = At(buffer.GetVertexSize());
     object.position = At(buffer.GetVectorOffset());
@@ -997,6 +1093,10 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
     if (item.layer == SCENE_UNSEEN) {
         if (throws || followed)
             m_objects.push_back(object);
+        return;
+    }
+    if (!over && m_only != EVERYTHING && GetRayCamera(item.camera) && IsCoat(item, model)) {
+        m_objects.push_back(object);
         return;
     }
     if (!over)
@@ -1062,6 +1162,8 @@ void cVulkanObjects::AddFlat(const cScene &scene, const sSceneItem &item, int ov
     material.pictureSampler = GetSampler(item.textures[0]);
     material.darkens = Darkens(item.state);
     material.haze = GetHaze(item);
+    material.blend = GetBlend(item.state);
+    material.bias = (float)item.state.depthBias / 65536.0f;
     sCardObject object = {};
     object.moved = NOTHING;
     CopyRows(object.world, item.world < 0 ? s_same : scene.m_worlds[(size_t)item.world]);
@@ -1076,6 +1178,8 @@ void cVulkanObjects::AddFlat(const cScene &scene, const sSceneItem &item, int ov
     object.numLights = -1;
     sLook look = {};
     look.holes = item.leastAlpha > 0.0f;
+    if (m_rays && m_only == NO_WORLD && !over && GetRayCamera(item.camera) && (item.layer == SCENE_PARTICLES || item.layer == SCENE_POLYGONS))
+        m_rayFlats.push_back({ item.camera, item.world, (uint32_t)m_objects.size(), flat.first, flat.count });
     AddDraw(item, over, object, look, m_memory.GetBuffer(m_strip), (uint32_t)(m_strip.offset / sizeof(unsigned short)), (uint32_t)(flat.count - 2) * 3);
 }
 
@@ -1117,7 +1221,9 @@ void cVulkanObjects::FindOver(const cScene &scene)
         bool covered = false;
         for (const cRect &other : m_areas)
             covered = covered || (area.x < other.x + other.w && other.x < area.x + area.w && area.y < other.y + other.h && other.y < area.y + area.h);
-        if (item.kind == SCENE_CLEAR) {
+        if (m_only == NO_WORLD && IsSign(item) && GetRayCamera(item.camera)) {
+            m_over[i] = 1;
+        } else if (item.kind == SCENE_CLEAR) {
             m_over[i] = m_areas.empty();
             if (!m_areas.empty())
                 break;
@@ -1261,6 +1367,8 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_numRayCameras = 0;
     m_rayCameras.clear();
     m_rayKeys.clear();
+    m_rayFlats.clear();
+    m_skyCamera = -1;
     std::fill(m_rayFirst, m_rayFirst + 1024, -1);
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
@@ -1287,7 +1395,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
                 camera.movement = (uint32_t)number;
         }
         if (i < numCameras) {
-            m_rayCameras.push_back(shadows[i].rays >= 0);
+            m_rayCameras.push_back((char)(shadows[i].rays + 1));
             m_numRayCameras += shadows[i].rays >= 0;
         }
         if (i < numCameras && shadows[i].first >= 0) {
@@ -1311,7 +1419,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     FindOver(scene);
     for (size_t i = 0; i < scene.m_items.size(); i++) {
         const sSceneItem &item = scene.m_items[i];
-        if (item.layer == SCENE_UNSEEN ? (!m_throwsShadows && !(m_rays && m_numRayCameras > 0)) || item.kind != SCENE_MODEL : m_throwsShadows && IsOldShadow(scene, item, surfaces))
+        if (item.layer == SCENE_UNSEEN ? (!m_throwsShadows && !(m_rays && m_numRayCameras > 0)) || item.kind != SCENE_MODEL : (m_throwsShadows || m_only != EVERYTHING) && IsOldShadow(scene, item, surfaces))
             continue;
         switch (item.kind) {
         case SCENE_CLEAR:
@@ -1337,6 +1445,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         AddTerrainCasters(scene);
     if (m_rays && m_numRayCameras > 0) {
         AddTerrainForRays(scene);
+        AddFlatsForRays(scene, views);
         m_rayScene = m_rays->Finish(m_stream);
     }
     m_movements = Send(views.movements);

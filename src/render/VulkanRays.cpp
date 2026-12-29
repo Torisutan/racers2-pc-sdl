@@ -219,7 +219,7 @@ int cVulkanRays::Change(int number, const sRayMesh &mesh)
             m_freeQueries.push_back(bottom.query);
         bottom.query = NOTHING;
     }
-    const bool adapt = bottom.structure.handle != VK_NULL_HANDLE && bottom.changes % ANEW_AFTER != 0 && bottom.orderRevision == mesh.orderRevision;
+    const bool adapt = bottom.structure.handle != VK_NULL_HANDLE && bottom.changes % ANEW_AFTER != 0 && !mesh.scatters && bottom.orderRevision == mesh.orderRevision;
     bottom.changes++;
     return AddJob(number, mesh, adapt);
 }
@@ -274,7 +274,7 @@ void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t
     instance.instanceCustomIndex = (uint32_t)m_things.size() & 0xffffffu;
     VkDeviceAddress order = mesh.list;
     for (size_t i = 0; i < (mesh.parts ? mesh.numParts : 1); i++) {
-        m_things.push_back({ order, object + (uint32_t)i, mesh.type == VK_INDEX_TYPE_UINT32 ? 1u : 0u });
+        m_things.push_back({ order, object + (uint32_t)i, mesh.type == VK_INDEX_TYPE_UINT32 ? 1u : 0u, mesh.each, 0 });
         order += mesh.parts ? (VkDeviceAddress)mesh.parts[i] * (mesh.type == VK_INDEX_TYPE_UINT32 ? 4 : 2) : 0;
     }
     instance.mask = (uint32_t)kind & 0xffu;

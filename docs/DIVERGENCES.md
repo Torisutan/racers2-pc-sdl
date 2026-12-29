@@ -107,7 +107,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | Crash when a sound file is missing | `cPS2SoundInterface::UpdateEffects` 0x004af980, `GetSoundStatus` 0x004b0290 | no |
 | Unset size in rays against flat collision trees | `ScAABBtreeRayIntersection.cpp` | yes, in that case; as above |
 | All copies of the game share one lock for the input | `cPS2ControlInterface::LockControlInterface` 0x004b94c0 | no |
-- The car builder no longer crashes now and then when it opens (docs/BUGS.md).
+| Crash now and then when the car builder opens | `cScrollingMenu` 0x004609e0 | no |
 
 ## Calculations
 

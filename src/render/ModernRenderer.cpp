@@ -34,7 +34,7 @@ struct sRayValues {                     // seen.glsl
     sScreenRays     rays;
     float           eye[3];
     int32_t         corner[2], size[2];
-    uint32_t        width;
+    uint32_t        width, flats;
 };
 static_assert(sizeof(sRayValues) == 120, "as in the shaders, and no more than 128");
 enum { HIT_SIZE = 16 };                 // sHit in hit.glsl
@@ -100,7 +100,7 @@ private:
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     int  WantsRays() const { return m_followsRays || CmdLine_HasArg("/rays") || ChecksRays(); }
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
-    int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays; }
+    int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays ? 4 : 0; }
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
     int  StartOutput();         // all but the window. 0 = failed
@@ -266,8 +266,8 @@ int cModernRenderer::StartOutput()
         SetStartError("The graphics card \"%s\" cannot follow rays.", m_device.m_properties.deviceName);
         return 0;
     }
-    m_objects.ShowOnly(m_followsRays ? cVulkanObjects::SKY_ONLY : Shown() ? cVulkanObjects::SOLID_ONLY : cVulkanObjects::EVERYTHING,
-                       CmdLine_HasArg("/surfaces") ? Shown() : 0);           // the sky and menus are drawn as ever
+    m_objects.ShowOnly(m_followsRays ? cVulkanObjects::NO_WORLD : Shown() == 4 ? cVulkanObjects::NO_COATS : Shown() ? cVulkanObjects::SOLID_ONLY : cVulkanObjects::EVERYTHING,
+                       CmdLine_HasArg("/surfaces") ? Shown() : 0);           // menus are drawn as ever
     if (m_followsRays && (!m_findHits.Start(sHitsComputeCode, sizeof(sHitsComputeCode), m_textureTable.m_layout, sizeof(sRayValues)) ||
         !m_showHits.Start(sSurfacesFragmentCode, sizeof(sSurfacesFragmentCode), m_textureTable.m_layout, sizeof(sRayValues), LIGHT_FORMAT, { 0, 0, 0, 0, 0, 0, 0, 0, (uint32_t)Shown() }))) {
         SetStartError("Vulkan cannot use the shaders of the path tracer.");
@@ -1081,7 +1081,7 @@ sRayValues cModernRenderer::GetRayValues(size_t number) const
     const sEye &eye = m_eyes[number];
     const cVulkanObjects::sRayTables &tables = m_objects.GetRayTables();
     return { m_objects.GetRayScene(), tables.things, m_hitMemory.GetAddress(m_hits), tables.objects, tables.materials, m_worldViews.rays[number], { eye.place[0], eye.place[1], eye.place[2] },
-             { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width };
+             { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width, (uint32_t)RAY_FLAT << std::min(number, (size_t)MOST_RAY_CAMERAS - 1) };
 }
 
 void cModernRenderer::FindHits(VkCommandBuffer commands)

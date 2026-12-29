@@ -50,6 +50,9 @@ struct sMaterial {
     uint   isClear;             // its highlights are not to get as transparent as the rest
     uint   sun;                 // light from directions gets here: 0 all of it, 1 as far as the light in the colours of its vertices says, 2 none, as
                                 // it is in those colours already, 3 all of it, and nothing throws a shadow there, like the sky
+    uint   blend;               // for rays: 0 = it hides what is behind it, else 64 + what its colour is multiplied by + 8 * what the light from behind is
+                                // multiplied by, as in eBlendFactor
+    float  bias;                // it is so much nearer, in depth: something flat that lies on something else
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more

@@ -2,7 +2,9 @@
 struct sThing {                 // sRayThing, VulkanRays.h
     uvec2 order;                // where its indices are
     uint  object, wide;         // wide: an index has 32 bits, else 16
+    uint  each, unused;         // see sRayThing
 };
+uint GetObject(sThing thing, uint triangle) { return thing.each == 0 ? thing.object : Points(thing.order).all[thing.each + triangle]; }
 struct sHit {
     uint thing;                 // NOTHING = the ray has met nothing
     uint triangle;
@@ -40,6 +42,13 @@ vec2 Meet(sTriangle triangle, vec3 eye, vec3 way)
     return vec2(dot(from, across), dot(way, other)) / dot(triangle.second, across);
 }
 
+// How far away that is, in lengths of `way`
+float GetDistance(sTriangle triangle, vec3 eye, vec3 way)
+{
+    const vec3 across = cross(way, triangle.third), other = cross(eye - triangle.start, triangle.second);
+    return dot(triangle.third, other) / dot(triangle.second, across);
+}
+
 // A place in a texture, and how it changes to the next pixel to the right and further down.
 struct sTexel { vec2 place, right, down; };
 sTexel GetTexel(Points points, uint place, uvec3 corners, sTriangle triangle, vec2 at, vec3 eye, vec3 wayRight, vec3 wayDown)
@@ -65,4 +74,35 @@ float GetAlpha(sMaterial surface, int numLights, float picture, float colour)
     default:
         return picture;
     }
+}
+
+// What is clear gives light of its own and lets a part of the light from behind through. On the screen of 2001 these were ways to mix two colours; here they say
+// what the thing is: glass and water (alpha of its own colour, the rest from behind), flames and beams (only light), shades and tracks (only take light away).
+struct sMix { vec3 light, through; };
+vec3 GetPart(uint blend, vec3 colour, float alpha)       // eBlendFactor
+{
+    switch (blend & 7) {
+    case 0:
+        return vec3(0.0);
+    case 1:
+        return vec3(1.0);
+    case 2:
+        return colour;
+    case 3:
+        return 1.0 - clamp(colour, 0.0, 1.0);
+    case 4:
+        return vec3(clamp(alpha, 0.0, 1.0));
+    default:
+        return vec3(1.0 - clamp(alpha, 0.0, 1.0));
+    }
+}
+sMix GetMix(sMaterial surface, vec3 colour, float alpha)
+{
+    if (surface.blend == 0)
+        return sMix(colour, vec3(0.0));
+    if (surface.darkens != 0) {         // as in object.frag
+        const float dark = 1.0 - ToLinear(vec3(1.0 - clamp(alpha, 0.0, 1.0))).r;
+        alpha = mix(dark, alpha, surface.darkens == 2 ? 0.0 : ToSeen(vec3(max(colour.r, max(colour.g, colour.b)))).r);
+    }
+    return sMix(colour * GetPart(surface.blend, colour, alpha), GetPart(surface.blend >> 3, colour, alpha));
 }
