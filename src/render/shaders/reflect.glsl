@@ -4,6 +4,7 @@ const float LOOK_PIXELS = 12.0;     // of the small picture, from one to the nex
 const int   LOOKS_BETWEEN = 6;      // and then to find the place where it goes in
 const float THICK_PART = 0.03;      // a thing is thought to be so thick, as a part of how far away it is
 const float ROUGHEST = 0.6;         // above that it only gets the sky
+const float CLEAR = 0.2;            // below that one sees what is mirrored, however little it is
 const float MOST_MIRRORED = 4.0;    // one bright spot would flicker on everything that mirrors it
 const float MOST_WIDE = 24.0;       // pixels of the small picture
 
@@ -119,7 +120,10 @@ vec3 GetReflected(vec3 straight, float roughness, float free, vec3 everywhere, o
     }
     part = GetMirrored(straight, roughness, up);
     const vec3 way = reflect(-toEye, normal);
-    const vec4 shown = FindOnPicture(way, roughness);
+    // A brick seen straight on mirrors a twentieth of the light, and not clearly: the sky is enough there. That saves a small card two thirds of the time.
+    const float worth = roughness < CLEAR ? 1.0 : smoothstep(0.06, 0.1, max(part.r, max(part.g, part.b)));
+    vec4 shown = worth > 0.0 ? FindOnPicture(way, roughness) : vec4(0.0);
+    shown.a *= worth;
     // Lagarde, de Rousiers: "Moving Frostbite to Physically Based Rendering", 2014
     const float open_ = clamp(pow(up + free, exp2(-16.0 * roughness * roughness - 1.0)) - 1.0 + free, 0.0, 1.0);
     const vec3 light = shown.a < 1.0 ? mix(GetSurroundings(way, roughness, everywhere) * open_, shown.rgb, shown.a) : shown.rgb;
