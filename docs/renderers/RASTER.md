@@ -34,10 +34,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## Steps
 
-**C. Light and material**
-- [x] C7 Movement, then antialiasing over time; judged on brick edges, fences and particles while driving
-- [x] C8 Near bounced light from one thing to the next, with the bits of C6 and the light of the picture before
-
 **D. Bells and whistles**
 - [ ] D1 FSR 3.1 as upscaler, with "native", "quality", "balanced", "performance"; own TAA stays for comparison
 - [ ] D2 Reflections: on the screen, then rays, then probes. Metal mirrors only an even light until then
@@ -61,13 +57,21 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## How good it is
 
-`tools/picturediff` (step PATHTRACING B): error against the path traced reference with the same camera, and flicker: the difference between pictures of a standing camera.
+`tools/places.py`: error against the path traced reference at twenty places (0 = the same, 1 = black against white) and how much more light there is. `tools/picturediff.py` with two pictures of a standing camera gives the flicker.
 
-| World | ms, RX 9060 XT, 1920 x 1080 | ms, Intel UHD, low, 1280 x 720 | Error against reference |
-|---|---|---|---|
-| Sky and haze (C5), old and new in turn, only the pass World | C1 to C5 together, the whole picture while driving with eight cars: Sandy Bay 0.7, Arctic 0.7, Dino Island 0.8, Mars 0.6, Xalax 1.2 (World 0.4 to 0.9, Shadows 0.1 to 0.3) | Sandy Bay 14.5, before 13.9; Arctic 9.5, before 9.2. GeForce MX130, 1920 x 1080: 11.0, before 10.5 | |
-| All of C, the whole picture while driving with eight cars | Sandy Bay 1.2, Xalax 1.8, before the hills threw shadows (World 0.5 to 1.0, Shadows 0.1 to 0.3, Steady 0.2, Occlusion 0.1) | without C6 to C8 as before. GeForce MX130, 1280 x 720: Sandy Bay 10.1, Xalax 15.8 | |
-| Hills throw shadows, the pass Sun shadows | 0.1 to 0.3 before; full detail 0.3 to 0.5 | 1280 x 720, driving: Sandy Bay 1.7, before 0.9; Mars 1.2, before 0.5. GeForce MX130: 2.4, before 1.2; 2.1, before 1.0 | |
+| Error, light | Sandy Bay | Arctic | Dino Island | Mars | Xalax | All |
+|---|---|---|---|---|---|---|
+| `modern`, all of C | 0.311, -12 % | 0.357, +20 % | 0.481, +80 % | 0.343, +34 % | 0.461, +52 % | 0.391 |
+| `vulkan`, the look of 2001 | 0.245, +3 % | 0.476, +53 % | 0.512, +96 % | 0.413, +61 % | 0.488, +76 % | 0.427 |
+
+Without the light of the sky, occlusion and near bounced light `modern` has 0.383: what is wrong is mostly too much light from everywhere, which the reference does not have (it leaves out painted light, PATHTRACING C0). E1 has to
+bring this down.
+
+| World | ms, RX 9060 XT, 1920 x 1080 | ms, Intel UHD, low, 1280 x 720 |
+|---|---|---|
+| Sky and haze (C5), old and new in turn, only the pass World | C1 to C5 together, the whole picture while driving with eight cars: Sandy Bay 0.7, Arctic 0.7, Dino Island 0.8, Mars 0.6, Xalax 1.2 (World 0.4 to 0.9, Shadows 0.1 to 0.3) | Sandy Bay 14.5, before 13.9; Arctic 9.5, before 9.2. GeForce MX130, 1920 x 1080: 11.0, before 10.5 |
+| All of C, the whole picture while driving with eight cars | Sandy Bay 1.2, Xalax 1.8, before the hills threw shadows (World 0.5 to 1.0, Shadows 0.1 to 0.3, Steady 0.2, Occlusion 0.1) | without C6 to C8 as before. GeForce MX130, 1280 x 720: Sandy Bay 10.1, Xalax 15.8 |
+| Hills throw shadows, the pass Sun shadows | 0.1 to 0.3 before; full detail 0.3 to 0.5 | 1280 x 720, driving: Sandy Bay 1.7, before 0.9; Mars 1.2, before 0.5. GeForce MX130: 2.4, before 1.2; 2.1, before 1.0 |
 
 ## Known
 

@@ -22,11 +22,6 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 
 ## Steps
 
-**A. Rays**
-
-**B. The reference**
-- [ ] B6 Reference pictures of twenty places, made on demand, not stored in the repository; error measure in `tools/picturediff`
-
 **C. Real time: samples**
 - [ ] C0 Caves: light that somebody painted into vertices is left out, so a cave without a lamp (Mars, track 1) is as good as black, and an ice cave only blue from its lamp. One has to see where one drives: decide how much of the paint counts as light of its own, or give such caves lamps
 - [ ] C1 One path for each pixel, blue noise over space and time
@@ -62,6 +57,8 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 - Q2RTX (GPL 2, archived 2025) may be read but not copied. Its idea for old textures is good: a file with materials beside them, and glow made from the bright parts of light textures.
 - The game draws far ground with fewer points than `m_wholeStrips`, which rays meet: far hills differ by a few units from the modern renderer's picture. Glass and water are not in its depth. It also draws the edges of rain as lines, so that thin drops stay visible; rays only have the surfaces.
 - Vulkan's checking layer works on the test computer from a folder of its own (`VK_LAYER_PATH`), so shaders with rays can be checked too.
+- `tools/places.py` needs the same `/fast` for both pictures: the camera of a demo race follows the pictures. Even the race is another one with another `/fast`, also with `/renderer none`; at the same `/fast` all
+  renderers give the same.
 
 ## Sources
 
@@ -110,3 +107,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B5 Photo mode: once nothing has moved for some pictures, as in the pause (`GetPlacesSum`, 0.06 ms; only then `GetSum`, 2.6 ms), paths are added without `/reference`, about 30 ms of them a picture so that the menu still answers, and shown from 16 on, to 4096.
   F10 then waits for 512 and leaves out what lies over the world. The game goes on as ever when something moves. F10 is noted and saved with the next complete picture (`SaveWantedPhoto`): between two there is nothing to save,
   so all photos but those of DirectX 8 were black. No Open Image Denoise: 512 paths need no smoothing, and it would be one more thing to install
+- B6 `tools/places.py PROGRAM FOLDER [RENDERER ...]`, in the folder of the game's data: twenty places, four in each world, against the reference; error and light of each, and sheets with the errors. `tools/picturediff.py` is the
+  measure (FLIP, from the paper): the same as NVIDIA's own program to 0.0001 for each pixel. References are made once for each program: 80 s, then 20 s for each comparison. 256 paths are enough, with 1024 the errors are the same to 0.001
