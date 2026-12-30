@@ -81,6 +81,7 @@ struct cNetworkManager {
     // it finds the game. "" = no server, or no code any more. 0 = that is not a code. After Initialise.
     void SetServer(const char *name);
     bool HasServer() const;
+    bool TellServerSilent();                                    // once, if it has been asked for a while and does not answer
     void SetGames(eNetGames games);                             // which ones are searched for and what an own one is, from now on
     eNetGames GetGames() const;
     int  SearchForCode(const char *code);

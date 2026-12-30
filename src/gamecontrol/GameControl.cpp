@@ -1261,7 +1261,7 @@ void cGameManager::CreateSettings()
                                "TextureCompression = 1\n"
                                "\n"
                                "[Network]\n"
-                               "; For games over the internet\n"
+                               "; The name or the address of a server for games over the internet, such as server.example.org\n"
                                "Server =\n";
     sDirectoryName path;
     GetSettingsPath(path, 1);

@@ -1119,6 +1119,13 @@ int cMenuManager::SelectMenuItem()
             PushMenu(0x13, -1, 0);
             break;
         case 1:             // port: "Internet"
+            if (!gTheGameManager.m_networkControl->ReadServer()) {
+                ShowNetworkNotice(NETWORK_NOTICE_NO_SERVER);
+                ret = 0;
+                PlayMenuSound(2);
+                break;
+            }
+            [[fallthrough]];
         case 2:
             // A code for friends is only on the command line, and there it is for a game in the local network as well.
             gpNetworkManager->SetGames(item == 1 ? NET_GAMES_PUBLIC : CmdLine_HasArg("/server") || CmdLine_HasArg("/codefile") ? NET_GAMES_BY_CODE : NET_GAMES_LOCAL);
@@ -2886,6 +2893,8 @@ void cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData &edge)
         switch (m_currentMenu) {
         case 0x16:
             SetUpNetworkSessionsMenu();
+            if (gpNetworkManager->TellServerSilent())
+                ShowNetworkNotice(NETWORK_NOTICE_SERVER_SILENT);
             break;
         case 0x17: {
             int sound;
@@ -2896,6 +2905,8 @@ void cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData &edge)
                 SetControlsActive(1);
                 m_yesNoDirty = 1;           // port: the key that has ended the typing does no more than that
             }
+            if (gTheGameManager.m_networkControl->m_netMode == 1 && !gTheGameManager.m_networkControl->ChatIsOpen() && gpNetworkManager->TellServerSilent())
+                ShowNetworkNotice(NETWORK_NOTICE_SERVER_SILENT);
             break;
         }
         case 0x1a: {
@@ -2913,6 +2924,13 @@ void cMenuManager::UpdateDynamicMenuOptions(const sEdgeControlData &edge)
         }
         }
     }
+}
+
+// Port: in the middle of the page until a key is pressed.
+void cMenuManager::ShowNetworkNotice(eNetworkNotice notice)
+{
+    gTheGameManager.m_secondaryMgr->m_messageBox->BeginText(GetNetworkNotice(notice), sPoint(0.5f, 0.5f), 0.8f);
+    SetWaitForKeyPress(1);
 }
 
 // Port: from the list of games or the lobby to the page before.
@@ -3138,8 +3156,8 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[6]->SetText(0x65, 0, 0.0f);
         m_text[0]->SetText(0x75, 0, 0.0f);
         m_text[1]->SetText(0x76, 0, 0.0f);          // port: "Internet"; retail has the text, but not the line
-        if (gTheGameManager.m_networkControl->m_initialised != 7 || !gpNetworkManager->HasServer())
-            m_optionDisabled[1] = 1;                // there is no server in settings.ini
+        if (gTheGameManager.m_networkControl->m_initialised != 7)
+            m_optionDisabled[1] = 1;
         m_text[2]->SetText(0x77, 0, 0.0f);
         if (gTheGameManager.m_networkControl->m_initialised != 7)
             m_optionDisabled[2] = 1;
