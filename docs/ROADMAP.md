@@ -76,6 +76,8 @@ from them. DirectInput is gone.
   the menus. One that is plugged in again works at once
 - [x] A controller that is first plugged in while the game runs also works in the menus (`tools/gametest`); the original only looks at the
   start
+- [x] A gamepad drives without being chosen in the menu, for both players, with the layout of the PlayStation 2 and the triggers (`tools/gametest`, `tools/platformtest`, races with
+  made-up gamepads). Not tried with a real one yet
 - [x] Force feedback of the original as rumble of the controller. Spring and friction are left out, they only make sense in a wheel
 - [x] A race that is driven by keys sent to SDL (`tools/racekeys.txt`), with the same state hash on every system
 - [x] SDL input on 32-bit Windows as well, DirectInput is gone. The driven race is the same there, with DirectX and "none"

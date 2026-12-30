@@ -33,10 +33,12 @@ int  PlatformSendMouseButton(int button, int down);
 // A controller. axes are -1..1 and 0 at rest: 0 and 1 the left stick or the directional buttons (right and down are positive), 2 and
 // 3 the right stick. One without a known layout (a wheel for example) has its own first axes instead, up to six.
 enum { PLATFORM_CONTROLLERS = 2, PLATFORM_CONTROLLER_AXES = 6 };
+enum { PLATFORM_LEFT_TRIGGER = 5, PLATFORM_RIGHT_TRIGGER = 10 };     // the numbers of these buttons of a gamepad
 struct sPlatformController {
     int          connected;
     int          canRumble;
     int          hasForces;         // PlatformSetForce does something
+    int          isGamepad;         // its layout is known: buttons and axes are where they are on every gamepad
     int          axisCount;
     float        axes[PLATFORM_CONTROLLER_AXES];
     unsigned int buttons;           // bit n: button n is held down. The order is in Input.cpp

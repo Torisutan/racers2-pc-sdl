@@ -16,7 +16,7 @@
 // Init state, seed 14 default mappings {3,0,1,0,6,0}, then (for a real device) alloc the 64KB
 // "Controller Data" capture buffer from the high heap.
 cController::cController(int dev)
-    : state(1), p4(0), p8(0), dataBuffer(0), mapCount(0), f168(0), mapMax(-1), deviceId(dev), isNull(dev == 0), f178(0)
+    : state(1), p4(0), p8(0), dataBuffer(0), mapCount(0), f168(0), mapMax(-1), deviceId(dev), isNull(dev == 0), f178(0), gamepad(-1), gamepadCount(0), steersToo(0), hasSteered(0), gamepadButtons()
 {
     if (dev != 0)
         dataBuffer = (cControlData *)cMemorySystem::GetMemorySys()->GetMemoryHigh(0x10000, "Controller Data");
@@ -45,6 +45,10 @@ cInputDevice *cController::GetRealDevice()
     if (mapCount == 0) return 0;
     cControllerMapper *m = GetMapping(0);
     if (f168 != 0) return f168;
+    if (gamepad >= 0 && steersToo) {        // port: it is the one that can shake
+        if (cInputDevice *device = g_inputManager->GetDevice(gamepad, GAMEPAD))
+            return device;
+    }
     int kind = m->key;
     switch (kind) {
     case 1: return g_controlInterface->m_device1;
@@ -506,6 +510,32 @@ static inline void SetButtonValue(cControlData &sample, int button, float value)
     }
 }
 
+void cController::AddGamepadButton(int action, int button, int axis)
+{
+    if (gamepadCount < (int)(sizeof(gamepadButtons) / sizeof(gamepadButtons[0])))
+        gamepadButtons[gamepadCount++] = { action, button, axis };
+}
+
+// Port only: adds what is pressed on the gamepad to the frame that the mappings have made. A key that steers comes first.
+static void PollGamepad(cController *controller, bool isKeySteering)
+{
+    cInputDevice *device = g_inputManager->GetDevice(controller->gamepad, GAMEPAD);
+    if (device != 0) {
+        for (int i = 0; i < controller->gamepadCount; i++) {
+            const cController::sGamepadButton &button = controller->gamepadButtons[i];
+            const float value = button.axis == 0 ? device->GetButtonValue(button.button) : device->GetAxisValue(button.button) * (button.axis == 2 ? -1.0f : 1.0f);
+            if (value >= 0.5f)
+                SetButtonValue(controller->sample, button.action, 1.0f);
+        }
+    }
+    if (controller->steersToo && !isKeySteering) {
+        const float steering = device != 0 ? device->GetAxisValue(0) : 0.0f;
+        if (steering != 0.0f || controller->hasSteered)     // the stick is back at once, not step by step as a key
+            controller->sample.SetAxis(0, steering);
+        controller->hasSteered = steering != 0.0f;
+    }
+}
+
 // cControlInterface::PollInputDevice(cController *, unsigned int)  (OG 0x004b86f0, 0x80d bytes and three jump tables;
 // PS2 0x0021dc00) -- build the controller's frame from its mappings. A mapping names a device (key), what to read there
 // (c is the way of reading, d the axis or button) and the target: type 0 an axis, 1 and 2 one direction of an axis, 3 and 4
@@ -577,6 +607,8 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
                     controller->sample.SetAxis(mapping->a, value);
                     break;
                 }
+            } else if (mapping->type == 3 || mapping->type == 4) {
+                SetButtonValue(controller->sample, mapping->a, 0.0f);      // port: retail leaves it pressed when the stick is back exactly in the middle
             }
             break;
         }
@@ -735,6 +767,8 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
         if (moved[axis] != 0)
             controller->sample.SetAxis((int)axis, values[axis]);
     }
+    if (controller->gamepadCount != 0)
+        PollGamepad(controller, (moved[0] & 2) != 0);
     if (controller->deviceId != 0) {
         int lastFrame = field4;
         controller->mapMax = lastFrame;

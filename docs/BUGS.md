@@ -45,6 +45,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   `ReleasePlaybackBuffer` (0x004f1bc0). It now waits only if there is a buffer. Music and commentary files are also opened
   for shared reading.
 
+- **"Next Target" on a stick stays pressed after letting go.** `PollInputDevice` (0x004b86f0) reads the upper half of an axis only below 0, so it misses the exact middle. The button is
+  now up there, too.
+
 - **The input thread reads data that the main thread is changing.** Only the polling itself (0x004b85a0) and `Restart` (0x004b7c70) take
   the lock, so a new controller, new key assignments, the pause or the clock could be seen half changed, and a poll was left out
   whenever the lock was taken. All of it is under the lock now, which waits instead of giving up.

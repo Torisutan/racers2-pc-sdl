@@ -39,6 +39,9 @@ struct sLegoControllerMappings {
     // copy 0x004071f0 (Game Control.obj) once per element.
     sLegoControllerMappings() {}   // 0x004071f0
     void MapController(struct cController *controller);   // 0x0040ad60 (PS2 0x00324cf0, Game Data.cpp)
+    // Port: the gamepad that drives for this player, connected or not; -1 = none. Without a choice in the menu it is the one with the player's number.
+    int  GetGamepad() const;
+    void MapGamepad(struct cController *controller) const;
 };
 LR2_CHECK(sizeof(sLegoControllerMappings) == 0xac);
 

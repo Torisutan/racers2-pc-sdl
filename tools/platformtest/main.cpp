@@ -682,10 +682,11 @@ static void TestControllers()
         CHECK(pad->GetAxisValue(i) == 0.0f && wheel->GetAxisValue(i) == 0.0f);      // also the pedal, which rests at an end
     CHECK(HeldButtons(pad) == 0 && HeldButtons(wheel) == 0);
 
+    CHECK(g_inputManager->GetDevice(0, GAMEPAD) == pad && g_inputManager->GetDevice(1, GAMEPAD) == 0);     // the layout of a wheel is not known
     static const struct { SDL_GamepadButton button; int number; } buttons[] = {
-        { SDL_GAMEPAD_BUTTON_SOUTH, 0 }, { SDL_GAMEPAD_BUTTON_NORTH, 1 }, { SDL_GAMEPAD_BUTTON_WEST, 3 },
-        { SDL_GAMEPAD_BUTTON_EAST, 4 }, { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 6 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 7 },
-        { SDL_GAMEPAD_BUTTON_START, 8 }
+        { SDL_GAMEPAD_BUTTON_SOUTH, 0 }, { SDL_GAMEPAD_BUTTON_EAST, 1 }, { SDL_GAMEPAD_BUTTON_RIGHT_STICK, 2 }, { SDL_GAMEPAD_BUTTON_WEST, 3 },
+        { SDL_GAMEPAD_BUTTON_NORTH, 4 }, { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 6 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 7 },
+        { SDL_GAMEPAD_BUTTON_START, 8 }, { SDL_GAMEPAD_BUTTON_BACK, 9 }, { SDL_GAMEPAD_BUTTON_LEFT_STICK, 11 }
     };
     for (const auto &button : buttons) {
         CHECK(SDL_SetJoystickVirtualButton(padJoystick, button.button, true));
@@ -695,10 +696,15 @@ static void TestControllers()
         PollControllers();
         CHECK(HeldButtons(pad) == 0);
     }
-    SDL_SetJoystickVirtualAxis(padJoystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MAX);
-    PollControllers();
-    CHECK(HeldButtons(pad) == 1u << 2);
-    SDL_SetJoystickVirtualAxis(padJoystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_JOYSTICK_AXIS_MIN);
+    static const struct { SDL_GamepadAxis axis; int number; } triggers[] = {
+        { SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, PLATFORM_RIGHT_TRIGGER }, { SDL_GAMEPAD_AXIS_LEFT_TRIGGER, PLATFORM_LEFT_TRIGGER }
+    };
+    for (const auto &trigger : triggers) {
+        SDL_SetJoystickVirtualAxis(padJoystick, trigger.axis, SDL_JOYSTICK_AXIS_MAX);
+        PollControllers();
+        CHECK(HeldButtons(pad) == 1u << trigger.number);
+        SDL_SetJoystickVirtualAxis(padJoystick, trigger.axis, SDL_JOYSTICK_AXIS_MIN);
+    }
 
     static const struct { Sint16 raw; float value; } positions[] = {
         { SDL_JOYSTICK_AXIS_MIN, -1.0f }, { SDL_JOYSTICK_AXIS_MAX, 1.0f }, { 3000, 0.0f }, { -3000, 0.0f }, { 18022, 0.5f }, { 0, 0.0f }
