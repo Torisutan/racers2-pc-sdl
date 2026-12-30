@@ -1091,12 +1091,15 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
         m_knownSurfaces.resize(MAX_TEXTURES);
     }
     // For paths of light ice is still like snow.
+    const bool hasBumps = !m_followsRays && !CmdLine_HasArg("/nobumps") && (IsLarge() || CmdLine_HasArg("/bumps"));
     const bool isClear = !m_followsRays && !CmdLine_HasArg("/noice");
-    const auto look = [this, isClear](int texture) {
+    const auto look = [this, isClear, hasBumps](int texture) {
         if (texture < 0 || m_knownSurfaces[(size_t)texture])
             return;
         sSurface &surface = m_surfaces[(size_t)texture];
         surface = m_rules.Find(m_textures[texture].m_name);
+        if (!hasBumps)
+            surface.bump = 0.0f;
         if (!isClear && surface.clear > 0.0f) {
             surface.clear = 0.0f;
             surface.roughness = -1.0f;

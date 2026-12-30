@@ -38,6 +38,18 @@ ICETOP*           clear 0.5
 *\ARCTIC\*\TEXTURE5.TGA  roughness 0.18  clear 1       # the ground: ice, and two kinds of snow
 *\ARCTIC\*\TEXTURE1.TGA  clear 0.4
 *\ARCTIC\*\TEXTURE8.TGA  clear 0.4
+TEXTURE?.TGA      bump 0.5                    # the ground of all worlds
+TEXTURE10.TGA     bump 0.5
+*\ARCTIC\*\TEXTURE5.TGA  bump 0
+*ROCK*            bump 0.7
+*ROCKET*          bump 0
+*STONE*           bump 0.7
+*CLIFF*           bump 0.7
+*VOLC_CAVE*       bump 0.7
+*TEMPLE*          bump 0.6
+*SCRUB*           bump 0.5
+*ICEYWALL*        bump 0.4
+IGLOO*            bump 0.5                    # one has a normal map of its own
 )";
 
 // One word, or what is between quotation marks. Empty = the line is at its end.
@@ -83,8 +95,8 @@ static bool Matches(const char *pattern, const char *name)
 
 void cMaterialRules::AddLine(const std::string &line)
 {
-    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear" };
-    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f };
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f };
     size_t at = 0;
     sRule rule = {};
     rule.pattern = ReadWord(line, at);
@@ -145,13 +157,13 @@ sSurface cMaterialRules::Find(const char *texture) const
     for (const char *at = texture; *at; at++)
         if (*at == '\\' || *at == '/')
             name = at + 1;
-    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f };
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f };
     for (const sRule &rule : m_rules)
         if (Matches(rule.pattern.c_str(), rule.pattern.find('\\') == std::string::npos ? name : texture))
             for (size_t i = 0; i < NUM_VALUES; i++)
                 if (rule.given[i])
                     values[i] = rule.values[i];
-    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], Matches("*\\SHADOW\\*", texture) };
+    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], Matches("*\\SHADOW\\*", texture) };
 }
 
 float GetRoughness(float power)

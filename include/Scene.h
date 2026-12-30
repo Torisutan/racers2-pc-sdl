@@ -86,6 +86,7 @@ struct sSceneModel {
     int            worldBefore;         // where it was, in m_worlds of the picture before. -1 = it is new
     int            pointsBefore;        // its vertices then, in m_vertices of the picture before and always a copy. -1 = they have not changed
     size_t         points, order;       // m_vertices, m_indices
+    int            bumps;               // its normal map, which only the modern renderer knows: a texture, -1 = none
     int            lines;               // pairs of vertices from here in m_lines take the place of the indices, -1 = none
     int            count;               // of indices
     sModelDraw     draw;

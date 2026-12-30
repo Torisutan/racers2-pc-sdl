@@ -36,6 +36,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 **D. Bells and whistles**
 - [ ] D3e Bumps, wanted by the owner. The game has one normal map: IGLOO_NM.MIP, for one part of IGLOO_SMALL.MD2 (map types 0 and 3 of 5380 parts; `cTexture::LoadNormalMapFile`). DirectX had no combination for it, so nobody ever saw it, and on the PlayStation 2 the functions for it are empty. Show that one, and work out bumps for ground, rock, snow and stone from the brightness of their own textures, as the original's `CreateNormalMap` does; how high they are belongs into the material rules. Then parallax where they are high enough to be seen, if the time allows. Off on chips in the processor if it costs too much; the old renderers stay as they are
+- [ ] D3f The bumps of D3e in the regular renderers as well (OpenGL and Vulkan), wanted by the owner on 2026-12-30: behind a switch and off at first, so that their pictures stay as they are without it. Whether it becomes the default: the owner decides
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)

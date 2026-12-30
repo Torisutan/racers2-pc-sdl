@@ -111,6 +111,7 @@ vec3 GetBounced(float free, vec3 own)
 
 #include "reflect.glsl"
 #include "ice.glsl"
+#include "bump.glsl"
 #if !TERRAIN
 layout(constant_id = 10) const bool water = false;
 #include "water.glsl"
@@ -129,6 +130,32 @@ void main()
             picture += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * weights[i];
         colour = vec4(ShowSurface(picture, facing, NOTHING), 1.0);
         return;
+    }
+    vec2 place = place;
+    vec4 change = vec4(1.0);
+    if (bumps > 0) {
+        const vec2 size = vec2(textureSize(sampler2D(pictures[nonuniformEXT(surface.layers[0])], samplers[4]), 0));
+        const sLie lie = FindLie(right, down, size);
+        const vec4 heights = weights * surface.heights;
+        const float fade = clamp(1.5 - lie.away * 0.4, 0.0, 1.0);       // far away nothing of it is left
+        if (fade > 0.0 && dot(heights, vec4(1.0)) > 0.01) {
+            if (bumps > 1) {
+                float here = 0.0, around = 0.0;
+                const float wide = max(4.0 / max(lie.away, 0.001), 1.0);        // only what is large, or it would swim
+                for (uint i = 0; i < surface.numLayers; i++)
+                    if (heights[i] > 0.01) {
+                        here += GetHeight(surface.layers[i], 4, place, right * wide, down * wide) * heights[i];
+                        around += GetHeight(surface.layers[i], 4, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * heights[i];
+                    }
+                place += Shift(lie, size, here, around) * fade;
+            }
+            vec2 slope = vec2(0.0);
+            for (uint i = 0; i < surface.numLayers; i++)
+                if (heights[i] > 0.01)
+                    slope += GetSlope(surface.layers[i], 4, place, right, down, size, lie.away) * heights[i];
+            const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
+            change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
+        }
     }
     vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
     vec3 lit = shade.rgb, inShadow = gloss;
@@ -149,7 +176,7 @@ void main()
         own = GetIce(own, clamp(dot(weights, step(vec4(0.9), surface.clears)), 0.0, 1.0), seen, dFdx(seen), dFdy(seen), normalize(cross(dFdx(seen), dFdy(seen)) + vec3(0.0, 1.0e-12, 0.0)), normalize(camera.eye - seen));
     const vec3 before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
-    vec3 light = own * (there + more * shadow);
+    vec3 light = own * (there * change.rgb + more * shadow * change.a);
     if (mirrors) {
         const vec3 across = cross(dFdx(seen), dFdy(seen));
         const vec4 smoothParts = weights * vec4(greaterThan(surface.polishes, vec4(0.0)));
@@ -171,6 +198,29 @@ void main()
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
     vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place, finer);
+    vec3 facing = facing;
+    vec4 change = vec4(1.0);
+    if (bumps > 0) {
+        const vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
+        const bool isMapped = surface.bumpPicture != NOTHING;
+        const uint from = isMapped ? surface.bumpPicture : surface.picture;
+        const vec2 size = vec2(textureSize(sampler2D(pictures[nonuniformEXT(from)], samplers[nonuniformEXT(surface.pictureSampler)]), 0));
+        const sLie lie = FindLie(right, down, size);
+        const float fade = clamp(1.5 - lie.away * 0.4, 0.0, 1.0), high = surface.heights.x;
+        vec2 at = place;
+        if (bumps > 1 && fade > 0.0) {
+            const float wide = max(4.0 / max(lie.away, 0.001), 1.0);
+            at += Shift(lie, size, GetHeight(surface.picture, surface.pictureSampler, place, right * wide, down * wide) * high,
+                        GetHeight(surface.picture, surface.pictureSampler, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * high) * fade;
+            plain = textureGrad(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), at, right, down);
+        }
+        if (fade > 0.0 && dot(facing, facing) > 0.0001) {
+            const vec2 slope = isMapped ? GetMapped(from, surface.pictureSampler, at, right, down) * 0.4 : GetSlope(from, surface.pictureSampler, at, right, down, size, lie.away) * HIGH;
+            const vec3 normal = normalize(facing), bent = Bend(lie, normal, slope * high * fade);
+            change = GetChange(normal, bent);
+            facing = bent * length(facing);
+        }
+    }
     // Both outside of any condition, as they need to know how the places change from pixel to pixel.
     vec4 flatSecond = texture(sampler2D(pictures[nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second)], samplers[nonuniformEXT(surface.secondSampler)]),
                               secondPlace.xy);
@@ -197,7 +247,7 @@ void main()
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
         const vec4 around = GetFree();
         const vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0));
-        light = vec4(gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free)) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow, clamp(own.a, 0.0, 1.0));
+        light = vec4((gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free))) * (shines ? vec3(1.0) : change.rgb) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow * change.a, clamp(own.a, 0.0, 1.0));
         if (shines) {
             const float roughness = mirrors ? 1.0 - surface.polish : surface.roughness;
             const sLit lit = GetLight(object.firstLight, object.numLights, gloss, (surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open)) * free, own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,

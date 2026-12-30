@@ -962,7 +962,11 @@ void cShaderRenderer::PutModel(cRenderGroup &group, const sModelDraw &draw, cons
     model.item = (int)m_scene.m_items.size() - 1;
     model.source = (short)group.f4;
     model.number = 0;
-    model.worldBefore = model.pointsBefore = -1;
+    model.worldBefore = model.pointsBefore = model.bumps = -1;
+    for (int i = 0; i < group.m_textureBlends.m_count; i++)
+        if (group.m_textureBlends.m_blends[i].m_mapType == MAP_TYPE_3)
+            if (const cCardTexture *const shown = GetShownTexture(group.m_textureBlends.m_blends[i].m_state.m_texture, 1))
+                model.bumps = shown->m_number;
     model.points = m_scene.AddVertices(vertices, (size_t)(&vertices - m_vertexBuffers));
     model.order = m_scene.AddIndices(indices, (size_t)(&indices - m_primitiveBuffers));
     model.lines = lines ? (int)m_scene.m_lines.size() : -1;
