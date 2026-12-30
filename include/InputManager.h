@@ -17,6 +17,9 @@
 // (RenderDevice.h), sDeviceResolver (DeviceResolver.h) and cDeviceResolver (DInput.cpp).
 struct cInputDevice;         // full declaration: include/InputDevice.h
 
+// Port: for GetDevice, beside the kinds of eDeviceType: a controller whose layout is known.
+enum { GAMEPAD = 4 };
+
 // Port: the devices are in src/input/Input.cpp; the original kept a list of its DirectInput devices here (0x94 bytes).
 struct cInputManager {
     virtual int Reset(int mode);                 // slot 0, 0x004af000

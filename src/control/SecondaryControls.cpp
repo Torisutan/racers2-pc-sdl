@@ -22,7 +22,7 @@
 // 72/75/77/80 are the ASCII codes H/K/M/P.
 // The joystick case of the mapping loop reads nine entries. The PS2 has seven; on PC the pair {1, 3} follows at 0x00530628 and
 // belongs to the table here, so that the loop does not read past its end.
-unsigned int SecJoystickMappings[9]  = { 0, 4, 5, 2, 6, 7, 8, 1, 3 };                      // 0x0053060c
+unsigned int SecJoystickMappings[9]  = { 0, 1, 5, 10, 6, 7, 8, 4, 3 };                     // 0x0053060c, port: in retail { 0, 4, 5, 2, 6, 7, 8, 1, 3 }
 unsigned int SecKeyboardMappings[11] = { 203, 205, 200, 208, 28, 1, 80, 72, 75, 77, 1 };   // 0x005305e0
 
 

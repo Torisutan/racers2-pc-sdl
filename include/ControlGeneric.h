@@ -35,6 +35,13 @@ struct cController {
     int             deviceId;     // +0x170
     int             isNull;       // +0x174
     int             f178;         // +0x178
+    // Port: a gamepad beside the device of the mappings (sLegoControllerMappings::MapGamepad). What is pressed there counts too.
+    struct sGamepadButton { int action, button, axis; };    // axis as in sLegoControllerMappings::sMapping
+    int             gamepad;                    // -1: none
+    int             gamepadCount;
+    int             steersToo, hasSteered;
+    sGamepadButton  gamepadButtons[12];
+    void AddGamepadButton(int action, int button, int axis);
 
     cController(int deviceId);                          // FUN_004b7b80
     ~cController();                                      // FUN_004b7c20

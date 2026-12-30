@@ -98,7 +98,7 @@ private:
 // the shaking of the camera go to the strong one, the vibration of the special attack to the light one. Spring and friction
 // only make sense in a wheel.
 struct cControllerDevice : cInputDevice {
-    std::atomic<int>          connected;
+    std::atomic<int>          connected, isGamepad;
     std::atomic<int>          axisCount;
     std::atomic<unsigned int> buttons;
     std::atomic<float>        axes[PLATFORM_CONTROLLER_AXES];
@@ -109,7 +109,7 @@ struct cControllerDevice : cInputDevice {
     bool                      rumbling;     // only for the input thread
 
     cControllerDevice()
-        : connected(0), axisCount(0), buttons(0), axes(), canRumble(0), hasForces(0), feedbackOn(0), push(0.0f), vibration(0.0f), rumbling(false)
+        : connected(0), isGamepad(0), axisCount(0), buttons(0), axes(), canRumble(0), hasForces(0), feedbackOn(0), push(0.0f), vibration(0.0f), rumbling(false)
     {
         type = CONTROLLER;
     }
@@ -123,6 +123,7 @@ struct cControllerDevice : cInputDevice {
         buttons = state.buttons;
         canRumble = state.canRumble;
         hasForces = state.hasForces;
+        isGamepad = state.isGamepad;
         connected = state.connected;
         if (!connected)
             RemoveAllForces();
@@ -271,6 +272,8 @@ cInputDevice *cInputManager::GetDevice(int index, int kind)
     if (kind == KEYBOARD && index == 0)
         return &sKeyboard;
     if (kind == CONTROLLER && index >= 0 && index < PLATFORM_CONTROLLERS && sControllers[index].connected)
+        return &sControllers[index];
+    if (kind == GAMEPAD && index >= 0 && index < PLATFORM_CONTROLLERS && sControllers[index].connected && sControllers[index].isGamepad)
         return &sControllers[index];
     return 0;
 }

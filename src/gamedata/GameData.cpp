@@ -12,6 +12,7 @@
 #include "FileData.h"
 #include "Renderer.h"         // gpRenderer
 #include "Secondaries.h"      // cSecondaryManager, DefaultNumberOfLapsPerTrack
+#include "PlatformInput.h"
 #include "ControlGeneric.h"   // cController::AddNewMapping (sLegoControllerMappings::MapController)
 #include "BrickBuilder.h"   // cBrickManager::LoadInCarCreationData
 
@@ -231,4 +232,41 @@ void sLegoControllerMappings::MapController(cController *controller)
     mapper.type = 3;
     mapper.c = 6;
     controller->AddNewMapping(mapper);
+    MapGamepad(controller);
+}
+
+int sLegoControllerMappings::GetGamepad() const
+{
+    if (m_device != DEVICE_TYPE_KEYBOARD)
+        return m_device == DEVICE_TYPE_JOYPAD ? m_player : -1;
+    const int own = this == &gpGameData->m_mappings[1];
+    int humans = 0;
+    for (int i = 0; i < gpRaceData->m_numRacers; i++)
+        humans += gpRaceData->m_players[i].m_control == 1;
+    const sLegoControllerMappings &other = gpGameData->m_mappings[1 - own];
+    return humans > 1 && other.m_device == DEVICE_TYPE_JOYPAD && other.m_player == own ? 1 - own : own;
+}
+
+// Port only. Who has not chosen a controller in the menu can use one all the same, beside the keyboard. And with the triggers one drives as in the games of
+// today, unless they do something else.
+void sLegoControllerMappings::MapGamepad(cController *controller) const
+{
+    controller->gamepad = GetGamepad();
+    controller->gamepadCount = 0;
+    if (controller->gamepad < 0)
+        return;
+    controller->steersToo = m_device == DEVICE_TYPE_KEYBOARD;
+    if (controller->steersToo) {
+        for (int i = 0; i < 9; i++)
+            controller->AddGamepadButton(i, m_altAction[i].button, m_altAction[i].axis);
+        controller->AddGamepadButton(9, 8, 0);      // pause
+    }
+    static const struct { int action, button; } triggers[] = { { DRIVE_ACCELERATE, PLATFORM_RIGHT_TRIGGER }, { DRIVE_REVERSE, PLATFORM_LEFT_TRIGGER } };
+    for (const auto &trigger : triggers) {
+        bool isFree = true;
+        for (const sMapping &action : m_altAction)
+            isFree = isFree && (action.axis != 0 || action.button != trigger.button);
+        if (isFree)
+            controller->AddGamepadButton(trigger.action, trigger.button, 0);
+    }
 }

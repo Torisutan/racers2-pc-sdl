@@ -115,6 +115,25 @@ not count, so one from the original changes nothing.
 there, "Internet" under "2 Player" lists the games that are open there, and a game opened under it is in that list for everybody. "Network" stays in the local network. The game reads the
 name again each time "Internet" is chosen. Without one it says there that it needs one, and asks no server. It also says so if the server does not answer. `/server NAME` comes first.
 
+A gamepad works without setting anything up, also when it is plugged in later: the first one drives for the first player, a second one for the second player, and the keyboard goes on working
+beside them. The buttons are where the PlayStation 2 version has them, and the triggers drive as in the games of today:
+
+| Xbox | PlayStation | |
+|---|---|---|
+| Left stick, directional buttons | the same | steer |
+| Right trigger or A | R2 or Cross | accelerate |
+| Left trigger or Y | L2 or Triangle | reverse, which also brakes |
+| X | Square | brake |
+| B | Circle | talk, use |
+| LB | L1 | use the power-up |
+| RB | R1 | brick boost |
+| Left stick or directional buttons up, down | the same | next and previous target |
+| Press the right stick | the same | look back |
+| Start | Options | pause |
+
+In the menus A is yes and B is back. "Controls" in the options changes the buttons if a player chooses "Joystick 1" or "Joystick 2" there; a trigger that gets another task then only does that. Wheels and joysticks have to be
+chosen there.
+
 Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 
 ## Status

@@ -17,7 +17,11 @@
 #include "File.h"
 #include "FileData.h"
 #include "GameControl.h"
+#include "ControlInterface.h"
+#include "GameData.h"
 #include "InputDevice.h"
+#include "PlatformInput.h"
+#include "RaceData.h"
 #include "InputManager.h"
 #include "MovieFile.h"
 #include "MovieTextureRenderer.h"
@@ -51,13 +55,14 @@ static int failed;
 
 // Devices that the test controls. The input thread reads them as well.
 struct cTestDevice : cInputDevice {
-    std::atomic<int> button;        // the one that is held down, -1: none
+    std::atomic<int>   button;      // the one that is held down, -1: none
+    std::atomic<float> steering, upDown;
 
-    explicit cTestDevice(int kind) : button(-1) { type = kind; }
+    explicit cTestDevice(int kind) : button(-1), steering(0.0f), upDown(0.0f) { type = kind; }
     int ReadState(int /*unused*/) override { return 1; }
     int IsButtonPressed(int which) override { return which == button; }
     float GetButtonValue(int which) override { return which == button ? 1.0f : 0.0f; }
-    float GetAxisValue(int /*axis*/) override { return 0.0f; }
+    float GetAxisValue(int axis) override { return axis == 0 ? steering.load() : axis == 1 ? upDown.load() : 0.0f; }
 };
 struct cTestInput : cInputManager {
     cTestDevice       keyboard, first, second;
@@ -72,7 +77,7 @@ struct cTestInput : cInputManager {
     {
         if (kind == 1 && index == 0)
             return &keyboard;
-        if (kind == 3 && index >= 0 && index < 2 && plugged[index])
+        if ((kind == 3 || kind == GAMEPAD) && index >= 0 && index < 2 && plugged[index])
             return index == 0 ? &first : &second;
         return 0;
     }
@@ -108,14 +113,14 @@ static void TestNewControllers()
     CHECK(!controls.IsControllerActive(0));
 
     // The second place first, then the other one.
-    input.second.button = 4;
+    input.second.button = 1;
     input.plugged[1] = true;
     CHECK(WaitForButtons(controls, 1, 2));          // back
     CHECK(!controls.IsControllerActive(0) && g_controlInterface->count == 2);
     input.plugged[0] = true;
     CHECK(WaitForButtons(controls, 0, 1));          // yes
     static const struct { int button; unsigned int menu; } buttons[] = {
-        { 0, 0x01 }, { 4, 0x02 }, { 5, 0x04 }, { 2, 0x08 }, { 6, 0x10 }, { 7, 0x20 }, { 8, 0x40 }, { 1, 0x80 }, { 3, 0x100 }, { 9, 0 }
+        { 0, 0x01 }, { 1, 0x02 }, { 5, 0x04 }, { 10, 0x08 }, { 6, 0x10 }, { 7, 0x20 }, { 8, 0x40 }, { 4, 0x80 }, { 3, 0x100 }, { 9, 0 }
     };
     for (const auto &button : buttons) {
         input.first.button = button.button;
@@ -134,6 +139,83 @@ static void TestNewControllers()
         CHECK(g_controlInterface->controllers[i]->mapCount == (i == 0 ? 12 : 11));
     CHECK(WaitForButtons(controls, 2, 1));          // the keyboard still works
     g_controlInterface->ShutdownThread();
+}
+
+// A gamepad drives without a choice in the menu, beside the keyboard: the layout of the PlayStation 2, and the triggers.
+static void TestGamepadLayout()
+{
+    static cTestInput input;
+    cInputManager *const manager = g_inputManager;
+    g_inputManager = &input;
+    const int racers = gpRaceData->m_numRacers;
+    gpRaceData->m_numRacers = 2;
+    for (int i = 0; i < 2; i++) {
+        gpRaceData->m_players[i].m_control = 1;
+        gTheGameManager.SetDefaultControllerMappings(&gpGameData->m_mappings[i], DEVICE_TYPE_KEYBOARD, i);
+    }
+    cController controllers[2] = { cController(0), cController(0) };
+    auto pressed = [&](int player) {
+        g_controlInterface->PollInputDevice(&controllers[player], 1);
+        return controllers[player].sample.GetButtons();
+    };
+    auto map = [&] {
+        for (int i = 0; i < 2; i++)
+            gpGameData->m_mappings[i].MapController(&controllers[i]);
+    };
+    map();
+    static const struct { int button; unsigned int action; } buttons[] = {
+        { 0, 1u << 0 }, { PLATFORM_RIGHT_TRIGGER, 1u << 0 }, { 3, 1u << 1 }, { 4, 1u << 2 }, { PLATFORM_LEFT_TRIGGER, 1u << 2 }, { 6, 1u << 3 }, { 7, 1u << 4 },
+        { 1, 1u << 5 }, { 2, 1u << 6 }, { 8, 1u << 9 }, { 9, 0 }, { -1, 0 }
+    };
+    for (const auto &button : buttons) {
+        input.first.button = button.button;
+        CHECK(pressed(0) == 0);                             // not there yet
+        input.plugged[0] = true;
+        CHECK(pressed(0) == button.action && pressed(1) == 0);
+        input.plugged[0] = false;
+    }
+    CHECK(gpGameData->m_mappings[0].GetGamepad() == 0 && gpGameData->m_mappings[1].GetGamepad() == 1);
+
+    // The second player has the second one, and the stick steers at once and by degrees.
+    input.plugged[0] = input.plugged[1] = true;
+    input.second.button = PLATFORM_RIGHT_TRIGGER;
+    CHECK(pressed(0) == 0 && pressed(1) == 1);
+    input.first.steering = 0.5f;
+    pressed(0);
+    CHECK(controllers[0].sample.m_axis[0] == 63);
+    input.first.steering = 0.0f;
+    pressed(0);
+    CHECK(controllers[0].sample.m_axis[0] == 0);
+
+    // The first player has chosen the second gamepad, so the other one gets the first. If nobody else drives, the choice of the second player does not count.
+    gpGameData->m_mappings[0].m_device = DEVICE_TYPE_JOYPAD;
+    gpGameData->m_mappings[0].m_player = 1;
+    CHECK(gpGameData->m_mappings[0].GetGamepad() == 1 && gpGameData->m_mappings[1].GetGamepad() == 0);
+    map();
+    input.first.button = 3;
+    CHECK(pressed(0) == 1 && pressed(1) == 2);
+    // Next target, with the stick up, ends when the stick is back in the middle.
+    input.second.button = -1;
+    input.second.upDown = -1.0f;
+    CHECK(pressed(0) == 1u << 7);
+    input.second.upDown = 0.0f;
+    CHECK(pressed(0) == 0);
+    input.second.button = PLATFORM_RIGHT_TRIGGER;
+    // A trigger that does something else only does that.
+    gpGameData->m_mappings[0].m_altAction[3].button = PLATFORM_RIGHT_TRIGGER;
+    map();
+    CHECK(pressed(0) == 1u << 3);
+    gTheGameManager.SetDefaultControllerMappings(&gpGameData->m_mappings[0], DEVICE_TYPE_KEYBOARD, 0);
+    gpGameData->m_mappings[1].m_device = DEVICE_TYPE_JOYPAD;
+    gpGameData->m_mappings[1].m_player = 0;
+    CHECK(gpGameData->m_mappings[0].GetGamepad() == 1);
+    gpRaceData->m_numRacers = 1;
+    CHECK(gpGameData->m_mappings[0].GetGamepad() == 0);
+
+    gpRaceData->m_numRacers = racers;
+    for (int i = 0; i < 2; i++)
+        gTheGameManager.SetDefaultControllerMappings(&gpGameData->m_mappings[i], DEVICE_TYPE_KEYBOARD, i);
+    g_inputManager = manager;
 }
 
 // Where overlays are drawn: whole, cut to the clip window together with their texture, turned by a quarter, and not at all.
@@ -2414,6 +2496,7 @@ int main(int argc, char **argv)
         TestTextureImages();
         TestMovieButtons();
         TestNewControllers();
+        TestGamepadLayout();
         TestPlaceTexts();
         TestVulkanMemory();
         TestGraphMemory();

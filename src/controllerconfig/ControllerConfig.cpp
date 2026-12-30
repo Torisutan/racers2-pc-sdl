@@ -1,5 +1,7 @@
 // Controller Config.cpp — cControllerConfig. PS2 twin Controller Config.cpp / cControllerConfig. Backend base.
 
+#include "InputManager.h"
+#include "InputDevice.h"
 #include "LegoControllerMappings.h"   // sLegoControllerMappings (m_mapping)
 #include "ControllerConfig.h"   // cControllerConfig : cMenuItem; pulls in MenuItems.h (cStringSelect)
 #include "GameControl.h"   // gTheGameManager
@@ -15,6 +17,20 @@ static sButtonString JoypadLookupTable[16] = {   // 0x0055e658
     sButtonString(0, 0x23c), sButtonString(0, 0x23c), sButtonString(0, 0x23c), sButtonString(0, 0x23c),
     sButtonString(0, 0x23c), sButtonString(0, 0x23c), sButtonString(0, 0x23c), sButtonString(0, 0x23c)
 };
+
+// Port: the names on a gamepad, by the numbers of src/platform/sdl/Input.cpp.
+static sButtonString GamepadLookupTable[16] = {
+    sButtonString("A", -1), sButtonString("B", -1), sButtonString("RS", -1), sButtonString("X", -1),
+    sButtonString("Y", -1), sButtonString("LT", -1), sButtonString("LB", -1), sButtonString("RB", -1),
+    sButtonString("START", -1), sButtonString("BACK", -1), sButtonString("RT", -1), sButtonString("LS", -1),
+    sButtonString("", -1), sButtonString("", -1), sButtonString("", -1), sButtonString("", -1)
+};
+
+// Port: a gamepad has names for its buttons, another controller only numbers.
+static int GetNamesOf(int deviceType, int player)
+{
+    return deviceType == DEVICE_TYPE_JOYPAD && g_inputManager->GetDevice(player, GAMEPAD) != 0 ? GAMEPAD : deviceType;
+}
 
 // One entry per DirectInput key code: a fixed name, or the number of the string that names the key.
 static sButtonString KeyboardLookupTable[256] = {   // 0x0055ed50
@@ -239,8 +255,10 @@ static sButtonString AxisLookupTable[2] = {   // 0x0055e8a0
 // 0x003295b0) -- the name of the button bound to an action on the player's own device.
 unsigned short *cSecondaryManager::GetButtonString(const sLegoControllerMappings &mappings, int button)
 {
+    if (mappings.m_device == DEVICE_TYPE_KEYBOARD && g_inputManager->GetDevice(mappings.GetGamepad(), GAMEPAD) != 0)    // port: it drives beside the keyboard
+        return cControllerConfig::GetUnicodeStringFromMapping(GAMEPAD, mappings.m_altAction[button]);
     const sLegoControllerMappings::sMapping *actions = mappings.m_device == 3 ? mappings.m_altAction : mappings.m_action;
-    return cControllerConfig::GetUnicodeStringFromMapping(mappings.m_device, actions[button]);
+    return cControllerConfig::GetUnicodeStringFromMapping(GetNamesOf(mappings.m_device, mappings.m_player), actions[button]);
 }
 
 // cControllerConfig::GetUnicodeStringFromMapping(eDeviceType, const sMapping &)  (OG 0x004155b0, 0x175; PS2
@@ -250,7 +268,7 @@ unsigned short *cSecondaryManager::GetButtonString(const sLegoControllerMappings
 unsigned short *cControllerConfig::GetUnicodeStringFromMapping(int deviceType,
                                                               const sLegoControllerMappings::sMapping &mapping)
 {
-    sButtonString *table = deviceType == 3 ? JoypadLookupTable : KeyboardLookupTable;
+    sButtonString *table = deviceType == GAMEPAD ? GamepadLookupTable : deviceType == 3 ? JoypadLookupTable : KeyboardLookupTable;
     int button = mapping.button;
     int axis = mapping.axis;
     unsigned short *string = 0;
@@ -456,7 +474,7 @@ int cControllerConfig::Update(int &result, const sEdgeControlData &ec)
             newMapping.axis = axis;
             newMapping.button = button;
             sLegoControllerMappings::sMapping oldMapping = *mapping;
-            unsigned short *string = GetUnicodeStringFromMapping(device, newMapping);
+            unsigned short *string = GetUnicodeStringFromMapping(GetNamesOf(device, player), newMapping);
             if (string == 0 || string[0] == 0)
                 return 0;
 
@@ -477,7 +495,7 @@ int cControllerConfig::Update(int &result, const sEdgeControlData &ec)
                     }
                     if (others[other] == newMapping) {
                         others[other] = oldMapping;
-                        string = GetUnicodeStringFromMapping(device, oldMapping);
+                        string = GetUnicodeStringFromMapping(GetNamesOf(device, player), oldMapping);
                         if (string != 0)
                             m_buttonTexts[i]->SetText(string, 13, 0.0f);
                         break;
@@ -485,7 +503,7 @@ int cControllerConfig::Update(int &result, const sEdgeControlData &ec)
                 }
             }
             *mapping = newMapping;
-            string = GetUnicodeStringFromMapping(device, newMapping);
+            string = GetUnicodeStringFromMapping(GetNamesOf(device, player), newMapping);
             if (string != 0)
                 m_buttonTexts[m_i178]->SetText(string, 13, 0.0f);
             m_i178 = -1;
@@ -769,7 +787,7 @@ void cControllerConfig::SetUpOptions()
         pos.y += ControlsRowHeight;
         pos.x = optionX;
         text->SetPosition(pos, -1);
-        unsigned short *name = GetUnicodeStringFromMapping(device, *mapping);
+        unsigned short *name = GetUnicodeStringFromMapping(GetNamesOf(device, m_current.m_player), *mapping);
         text = m_buttonTexts[2 + i];
         if (name != 0)
             text->SetText(name, 13, 0.0f);

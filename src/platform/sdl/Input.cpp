@@ -150,18 +150,18 @@ int PlatformSendKey(int code, int down)
     return 0;
 }
 
-// Which button of a controller has which number. The numbers fit the original's fixed ones for menus (0 yes, 4 back, 8 pause) and its
-// default controls: 0 accelerate, 3 brake, 4 reverse, 6 weapon, 7 special attack, 1 action, 2 look back.
+// Which button of a controller has which number. The numbers fit the ones for menus (0 yes, 1 back, 8 pause) and the default controls of the original:
+// 0 accelerate, 3 brake, 4 reverse, 6 weapon, 7 special attack, 1 action, 2 look back. So the buttons are where the PlayStation 2 has them, but for look
+// back: that was the left trigger, which sLegoControllerMappings::MapGamepad needs.
 struct sButton {
     SDL_GamepadButton button;
     int               number;
 };
 static const sButton sButtons[] = {
-    { SDL_GAMEPAD_BUTTON_SOUTH, 0 }, { SDL_GAMEPAD_BUTTON_NORTH, 1 }, { SDL_GAMEPAD_BUTTON_WEST, 3 }, { SDL_GAMEPAD_BUTTON_EAST, 4 },
+    { SDL_GAMEPAD_BUTTON_SOUTH, 0 }, { SDL_GAMEPAD_BUTTON_EAST, 1 }, { SDL_GAMEPAD_BUTTON_WEST, 3 }, { SDL_GAMEPAD_BUTTON_NORTH, 4 },
     { SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, 6 }, { SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, 7 }, { SDL_GAMEPAD_BUTTON_START, 8 },
-    { SDL_GAMEPAD_BUTTON_BACK, 9 }, { SDL_GAMEPAD_BUTTON_LEFT_STICK, 10 }, { SDL_GAMEPAD_BUTTON_RIGHT_STICK, 11 }
+    { SDL_GAMEPAD_BUTTON_BACK, 9 }, { SDL_GAMEPAD_BUTTON_LEFT_STICK, 11 }, { SDL_GAMEPAD_BUTTON_RIGHT_STICK, 2 }
 };
-enum { RIGHT_TRIGGER_NUMBER = 2, LEFT_TRIGGER_NUMBER = 5 };
 
 // The open controllers; joystick belongs to gamepad if there is one. SDL_LockJoysticks guards them, as the input thread reads.
 struct sSlot {
@@ -244,6 +244,7 @@ static float StickAxis(SDL_Gamepad *gamepad, SDL_GamepadAxis axis)
 
 static void ReadGamepad(SDL_Gamepad *gamepad, sPlatformController &controller)
 {
+    controller.isGamepad = 1;
     controller.axisCount = 4;
     for (int i = 0; i < 4; i++)
         controller.axes[i] = StickAxis(gamepad, (SDL_GamepadAxis)(SDL_GAMEPAD_AXIS_LEFTX + i));
@@ -259,9 +260,9 @@ static void ReadGamepad(SDL_Gamepad *gamepad, sPlatformController &controller)
         if (SDL_GetGamepadButton(gamepad, button.button))
             controller.buttons |= 1u << button.number;
     if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > SDL_JOYSTICK_AXIS_MAX / 2)
-        controller.buttons |= 1u << RIGHT_TRIGGER_NUMBER;
+        controller.buttons |= 1u << PLATFORM_RIGHT_TRIGGER;
     if (SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > SDL_JOYSTICK_AXIS_MAX / 2)
-        controller.buttons |= 1u << LEFT_TRIGGER_NUMBER;
+        controller.buttons |= 1u << PLATFORM_LEFT_TRIGGER;
 }
 
 // As the original: the numbers of the device itself, and axes after the first that rest at an end (pedals) run from 0 to one side.
