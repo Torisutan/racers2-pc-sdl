@@ -24,6 +24,7 @@ struct sCamera {
     uint   last;                // the light of the picture before, in the table of textures, if `movement` is known
     uint   skyCube;             // the sky all around, in the table of cubes. NOTHING = there is none
     float  time;                // of the game, in seconds, for waves
+    uvec2  rayScene, things;    // for rays, see hit.glsl. 0 = there is none
 };
 struct sObject {
     mat4x3 world;

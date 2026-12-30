@@ -1,8 +1,11 @@
 #version 460
 // Objects of the modern renderer, in linear light. The textures are linear when they are read.
-// TERRAIN: 1 for the terrain, whose textures are added up by weight.
+// TERRAIN: 1 for the terrain, whose textures are added up by weight. RAYS: 1 = what mirrors may follow rays, for cards that can.
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
+#if RAYS
+#extension GL_EXT_ray_query : require
+#endif
 #include "scene.glsl"
 #include "colour.glsl"
 layout(constant_id = 0) const bool holes = false;       // what is more transparent than leastAlpha is left out
@@ -36,6 +39,11 @@ layout(location = 0) out vec4 colour;
 #include "shadow.glsl"
 #include "surfaces.glsl"
 layout(constant_id = 9) const bool mirrors = false;     // its surroundings (reflect.glsl)
+#if RAYS
+uvec2 scene, things;            // of the camera, for these two
+#include "hit.glsl"
+#include "solid.glsl"
+#endif
 // Never a copy of all of it: a small graphics chip really reads everything then, for each pixel.
 // The numbers come from the vertex shader. A busy card of AMD's newest kind now and then reads something else there, left over from another triangle
 // (Mesa's has_attr_ring_wait_bug says how that happens on the kind before it). That may cost a pixel, but never the card.

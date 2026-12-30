@@ -31,6 +31,8 @@ OLD = [
 MODERN = [
     ('sObjectVertexCode', 'object.vert', ['-DTERRAIN=0', '-DONLY_DEPTH=0']),
     ('sObjectFragmentCode', 'object.frag', ['-DTERRAIN=0']),
+    ('sObjectRaysFragmentCode', 'object.frag', ['-DTERRAIN=0', '-DRAYS=1']),
+    ('sGroundRaysFragmentCode', 'object.frag', ['-DTERRAIN=1', '-DRAYS=1']),
     ('sGroundVertexCode', 'object.vert', ['-DTERRAIN=1', '-DONLY_DEPTH=0']),
     ('sGroundFragmentCode', 'object.frag', ['-DTERRAIN=1']),
     ('sObjectDepthCode', 'object.vert', ['-DTERRAIN=0', '-DONLY_DEPTH=1']),

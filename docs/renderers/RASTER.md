@@ -35,7 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D2b Reflections by rays where `m_hasRays` and the picture does not show it (`FindOnPicture` in `reflect.glsl` finds nothing): what is hit needs its light (`hit.glsl`, `GetLight`). It is wrong now where trees or hills hide the sky, as on the bamboo of Dino Island. Compare the time; an option if it costs too much
 - [ ] D5b Motion blur and depth of field, as options that start off
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
@@ -129,7 +128,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   the same distances for each pixel make rings; signs for the player mirror nothing; World and all passes: RX 9060 XT, 1920 x 1080: Sandy Bay 1.20 to 1.26 ms, Arctic 1.35 to 1.47, Xalax 1.81 to 2.13. GeForce MX130, 1280 x 720: Sandy Bay 10.6 to 11.8, Xalax 19.0 to 22.1, and twice as much more before rays were left out where little is mirrored
 - D3a Water: `water.glsl` in `object.frag`. The game says which vertices are water (`cVertexBuffer::SetWater`: sea, lakes, rivers; not by the name of the texture, lakes have that of their ground); lava has a glow and is left out. Five sizes of moving hills give the waves, those smaller than a pixel only make it rougher.
   It mirrors like D2a. Seen from the side it mirrors less than flat water would (`WATER_TILT`), else far water is only a grey horizon. The depth of "Solid" says how much water one looks through: clear and foaming where it is shallow. Where the sea of 2001 ends in the painted one it still fades out. Time is that of the game's steps.
-  `/nowater`; needs what D2a needs. GeForce MX130, 1280 x 720, World: nothing but sea 6.4 to 8.0 ms, at a lake 13.9 to 14.5; Intel UHD, where it is off: 9.3 to 9.7 and 20.2 to 22.2. Not measured on the RX 9060 XT. Not there: light that bends, the path tracer (C5)
+  `/nowater`; needs what D2a needs. GeForce MX130, 1280 x 720, World: nothing but sea 6.4 to 8.0 ms, at a lake 13.9 to 14.5; Intel UHD, where it is off: 9.3 to 9.7 and 20.2 to 22.2. Not there: light that bends, the path tracer (C5)
 - D3b Lava: `cModernRenderer::FindLava` puts lamps in its place, up to 3 x 3 for a pool and one for two parts of a river, and adds them to `cScene::m_allLights` (`AddOwnLamps`), so they reach everything and may throw the shadows of the lamp. `SetWater` tells the renderer once where a surface is and its texture; the rule for that
   (`glow`) tells lava from water. So the light stays when nobody looks at the lava. The path tracer gets none of these lamps. Things now take 64 lamps in place of 32, Xalax has most of them itself. Signs for the player get none of it. Energy on Mars is painted on models and has no lamps. `/nolava`; on chips in the processor only with `/lava`.
   Intel UHD, 1280 x 720, all passes, beside lava: Dino Island 13.6 to 15.7 ms, Mars 18.6 to 22.0, Xalax 27.3 to 30.9. GeForce and RX 9060 XT not measured: the one was stuck at a sixth of its speed, the other is away
@@ -141,3 +140,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   `/nobeams`. In the volcano with its nine lamps, 1280 x 720: Intel UHD 8.6 ms, off there
 - D5a Bloom (`bloom.frag`), after "Exposure": what is brighter than 0.92 on the screen is halved until the picture is 12 pixels high, then each is added to the next larger one, and "Finish" adds the sum. Each camera keeps to its part. The lens flares and halos of the game stay. Not in the path tracer, so compare light with `/nobloom`.
   `/nobloom`, `/bloom`. 1280 x 720: GeForce MX130 0.8 ms, Intel UHD 3.1 ms, off there
+- D2b `/rayreflections`: where the picture does not show what is mirrored, a ray query in the pixel shader finds it (`FollowRay` in `reflect.glsl`, for models and icy ground; shaders of their own, as other cards cannot load them). What it hits is lit by the lamps of the thing that mirrors. The picture knows most of it already, so it stays an option until E3.
+  RX 9060 XT, 1920 x 1080: 0.5 to 1.2 ms of then 2.0 to 4.0, of it 0.2 to 0.7 for the structures. Sandy Bay and Xalax crash with it on Mesa's processor driver, a fault of that. On that card D3 costs 0.03 to 0.7 ms, D4 0.2 to 0.6, D5a 0.03

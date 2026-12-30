@@ -106,6 +106,76 @@ vec4 FindOnPicture(vec3 way, float roughness)
     return vec4(light / 8.0, sure);
 }
 
+#if RAYS
+const float MOST_WAY = 2000.0;      // further away there is only the sky
+
+// The light that comes back from what a ray meets. It gets the lights of the thing that mirrors it, which stands close by most of the time, and the shadows the
+// sun throws on the picture. a: 0 = the ray meets nothing.
+vec4 FollowRay(vec3 way, vec3 off, float roughness, vec3 everywhere)
+{
+    scene = camera.rayScene;
+    things = camera.things;
+    if (scene == uvec2(0))
+        return vec4(0.0);
+    // As wide as what a rough thing mirrors, so that textures do not glitter
+    const vec3 side = normalize(abs(way.x) > 0.5 ? vec3(way.y, -way.x, 0.0) : vec3(0.0, way.z, -way.y));
+    const float wide = max(roughness * roughness, 0.004);
+    float above = 0.002 + 0.00002 * max(abs(seen.x), max(abs(seen.y), abs(seen.z)));
+#if TERRAIN
+    above += max(distance(seen, camera.eye) - 30.0, 0.0) * 0.03;        // far away it is drawn with fewer points than rays meet
+#endif
+    const vec3 from = seen + off * above, wayRight = way + side * wide, wayDown = way + cross(way, side) * wide;
+    float distance;
+    const sHit hit = FindSolid(0, from, 0.0, way, wayRight, wayDown, MOST_WAY, distance);
+    if (hit.thing == NOTHING)
+        return vec4(0.0);
+    const sThing thing = Things(things).all[hit.thing];
+    const sObject met = Objects(objects).all[GetObject(thing, hit.triangle)];
+    const sMaterial its = Materials(materials).all[met.material];
+    Points points = Points(met.points);
+    const uvec3 corners = GetCorners(thing, met.size, hit.triangle);
+    const sTriangle triangle = GetTriangle(points, met.position, met.world, corners);
+    const vec3 parts = vec3(1.0 - hit.at.x - hit.at.y, hit.at), there = from + way * distance;
+    const sTexel texel = GetTexel(points, met.place, corners, triangle, hit.at, from, wayRight, wayDown);
+    vec3 plane = cross(triangle.second, triangle.third);
+    plane *= (dot(plane, way) > 0.0 ? -1.0 : 1.0) / max(length(plane), 1.0e-20);
+    vec3 normal = plane;
+    if (met.normal != NOTHING) {
+        const vec3 own = mat3(GetVector(points, corners.x + met.normal), GetVector(points, corners.y + met.normal), GetVector(points, corners.z + met.normal)) * parts;
+        const mat3 turn = mat3(met.world), across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));     // as in object.vert
+        const vec3 turned = across * own * sign(dot(turn[0], across[0]));
+        if (dot(turned, turned) > 1.0e-12)
+            normal = normalize(turned) * (dot(turned, plane) < 0.0 ? -1.0 : 1.0);
+    }
+    vec4 painted = vec4(1.0);
+    if (met.colour != NOTHING)
+        painted = mat3x4(GetColour(points, corners.x + met.colour), GetColour(points, corners.y + met.colour), GetColour(points, corners.z + met.colour)) * parts;
+    vec3 picture = vec3(0.0);
+    if (its.numLayers != 0) {
+        for (uint i = 0; i < its.numLayers; i++)
+            picture += textureGrad(sampler2D(pictures[nonuniformEXT(its.layers[i])], samplers[4]), texel.place, texel.right, texel.down).rgb * painted.bgra[i];
+        painted = vec4(1.0);
+    } else
+        picture = textureGrad(sampler2D(pictures[nonuniformEXT(its.picture)], samplers[nonuniformEXT(its.pictureSampler)]), texel.place, texel.right, texel.down).rgb;
+    // As object.vert lights what does not shine
+    const float inside = GetOpen(its.sun, painted.rgb);
+    vec3 glow = its.glow.rgb + its.glow.a * painted.rgb, toLight;
+    float strength;
+    for (int i = 0; i < object.numLights; i++)
+        if (Meet(object.firstLight + uint(i), there, toLight, strength))
+            glow += clamp(its.ambient.rgb * LIGHT(object.firstLight + uint(i)).ambient.rgb * strength, -MOST, MOST);
+    const bool shaded = camera.numTiles != 0 && its.sun < 2;
+    const sLit lit = GetLight(object.firstLight, object.numLights, clamp(glow, 0.0, MOST), its.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, normal, inside), mix(its.diffuse, painted, its.ambient.w).rgb, inside, shaded,
+                              its.sun == 1, 1.0, 0.0, 1.0, normal, there, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
+    const float shadow = shaded ? GetSun(its.sun, inside, GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, there, normal)) : 1.0;
+    const vec3 light = picture * (mix(GetDark(lit), clamp(lit.light + lit.sun, 0.0, 1.0), shadow) + max(its.shines, 0.0));
+    // The haze between it and who looks, as in object.vert
+    const vec3 away = there - camera.eye;
+    const float left = 1.0 / (1.0 + dot(away, away) * camera.haze * camera.haze);
+    return vec4(min(light, MOST_MIRRORED) * left + camera.horizon * (1.0 - left), 1.0);
+}
+#endif
+
 // `flatNormal`: across the triangle, which has to be worked out outside of any condition. `free`: how much of its surroundings the place sees. `everywhere`: the light from there. `part`: how much of the light it mirrors, the rest gets below its surface.
 vec3 GetReflected(vec3 flatNormal, vec3 straight, float roughness, float free, vec3 everywhere, out vec3 part)
 {
@@ -126,6 +196,16 @@ vec3 GetReflected(vec3 flatNormal, vec3 straight, float roughness, float free, v
     shown.a *= worth;
     // Lagarde, de Rousiers: "Moving Frostbite to Physically Based Rendering", 2014
     const float open_ = clamp(pow(up + free, exp2(-16.0 * roughness * roughness - 1.0)) - 1.0 + free, 0.0, 1.0);
-    const vec3 light = shown.a < 1.0 ? mix(GetSurroundings(way, roughness, everywhere) * open_, shown.rgb, shown.a) : shown.rgb;
+    vec3 light = shown.rgb;
+    if (shown.a < 1.0) {
+        vec3 rest = GetSurroundings(way, roughness, everywhere) * open_;
+#if RAYS
+        if (worth > 0.0) {
+            const vec4 met = FollowRay(way, flatNormal / max(length(flatNormal), 1.0e-20), roughness, everywhere);
+            rest = mix(rest, met.rgb, met.a * worth);
+        }
+#endif
+        light = mix(rest, shown.rgb, shown.a);
+    }
     return light * part;
 }
