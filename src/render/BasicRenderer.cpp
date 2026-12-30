@@ -41,6 +41,7 @@ void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int 
     cSourceVertexBuffer::Setup(flags, vertices, uvCount, 4);
     m_modifiable = dynamic;
     m_openFor = 0;
+    s_waters += m_isWater != 0;
     m_isWater = 0;
     m_revision++;
     cApplication::GetApp()->eMemUsedWillChange();
@@ -49,8 +50,23 @@ void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int 
     m_inUse = 1;
 }
 
+unsigned cMemoryVertexBuffer::s_waters;
+
+void cMemoryVertexBuffer::SetWater(int texture, const Vector *middle, float width, float length)
+{
+    s_waters++;
+    m_isWater = middle ? 2 : 1;
+    m_waterTexture = texture;
+    if (middle)
+        m_waterMiddle = *middle;
+    m_waterWidth = width;
+    m_waterLength = length;
+}
+
 void cMemoryVertexBuffer::Delete()
 {
+    s_waters += m_isWater != 0;
+    m_isWater = 0;
     TellBeforeDelete(*this);
     if (m_inUse) {
         cApplication::GetApp()->eMemUsedWillChange();

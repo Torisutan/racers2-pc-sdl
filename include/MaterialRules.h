@@ -23,6 +23,7 @@ struct cMaterialRules {
     void     AddBuiltIn();                      // those of this renderer
     void     AddOwn();                          // those of the program, then those of the player: materials.ini beside settings.ini
     sSurface Find(const char *texture) const;   // with its folder
+    bool     IsEmpty() const { return m_rules.empty(); }
 
 private:
     enum { ROUGHNESS, METAL, GLOW, NUM_VALUES };
