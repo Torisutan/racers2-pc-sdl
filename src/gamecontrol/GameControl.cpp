@@ -1229,6 +1229,50 @@ static void GetSettingsPath(sDirectoryName &path, int makeDirs)
     strcat(path.path, "\\settings.ini");
 }
 
+// Nobody can change what they cannot find, so the file is there from the first start on. The README has the same list. The language is only a comment: without
+// one the game asks for it, or takes that of the saved game.
+void cGameManager::CreateSettings()
+{
+    static const char text[] = "; Settings of LEGO Racers 2. They are read when the game starts. What they do is in README.md.\n"
+                               "\n"
+                               "[Game]\n"
+                               "; 0 to 8. Without it the game asks, or takes the language of the saved game.\n"
+                               ";Language = 3\n"
+                               "CarBricks = 36\n"
+                               "Restored = 0\n"
+                               "SmartBosses = 0\n"
+                               "\n"
+                               "[Rendering]\n"
+                               "Dithering = 1\n"
+                               "AntiAliasing = 0\n"
+                               "WriteOnlyVBs = 1\n"
+                               "LargeVBs = 1\n"
+                               "HardwareTransformAndLighting = 1\n"
+                               "NVidia = 0\n"
+                               "VSync = 1\n"
+                               "TripleBuffer = 0\n"
+                               "; Pictures per second at most, 0 = no limit\n"
+                               "FrameRate = 0\n"
+                               "; The picture in full screen, 0 = the size of the screen\n"
+                               "Width = 0\n"
+                               "Height = 0\n"
+                               "GraphicsDetail = 10\n"
+                               "EffectsDetail = 10\n"
+                               "TextureCompression = 1\n"
+                               "\n"
+                               "[Network]\n"
+                               "; For games over the internet\n"
+                               "Server =\n";
+    sDirectoryName path;
+    GetSettingsPath(path, 1);
+    if (PlatformPathExists(path.path))
+        return;
+    cPlatformFile *const file = PlatformOpenFile(path.path, FILE_MODE_WRITE);
+    const int size = (int)sizeof(text) - 1, written = PlatformWriteFile(file, text, size);
+    if (!PlatformCloseFile(file) || written != size)
+        Log("settings.ini could not be written.");
+}
+
 int cGameManager::ReadSetting(const char *section, const char *name, int *value)
 {
     sDirectoryName path;

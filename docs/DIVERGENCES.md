@@ -24,7 +24,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 | World file that ends too early or has no layer manager | Reads past the end of the data | Ends with a message | no |
 | Folder for saved games | Documents, by a path in the system's code page | The same folder, by a path in UTF-8; the game's folder if the path is too long (the original wrote past the end of its buffer) | no |
 | Folder of choice for saved games, settings, photos and the log of a crash | - | `--data FOLDER`, or the variable `RECOMPLAUNCHER_DATA` that RecompLauncher sets | no |
-| Settings | Language in the registry; rendering options in the registry, read only when `/options` opened their dialog | `settings.ini` in the folder for saved games, read at every start; no dialog. What the registry holds is not taken over | no |
+| Settings | Language in the registry; rendering options in the registry, read only when `/options` opened their dialog | `settings.ini` in the folder for saved games, created with the defaults if it is missing, read at every start; no dialog. What the registry holds is not taken over | no |
 | Picture in a window | The window with its borders is as large as the screen mode, so the picture is smaller (620x437 of 640x480) | The picture has the full size | no |
 | Window with a scaled desktop (125 % and so on) | Enlarged and blurred by Windows | Not enlarged | no |
 | Keyboard | Only the keys that are down when it is read; a shorter press is lost | A press between two reads counts for one read. Media and power keys have no number | with such a short press, as if it had been longer |
