@@ -18,17 +18,24 @@ vec3 GetMirrored(vec3 straight, float roughness, float up)
 }
 
 // `everywhere`: the light from there. Under a roof there is nothing else. Below the horizon is the ground, which sSkyLight knows roughly.
+// Probes know both, and how much of the sky trees and walls leave.
 vec3 GetSurroundings(vec3 way, float roughness, vec3 everywhere)
 {
-    vec3 sky = everywhere * SKY_LIGHT(camera, way, 1.0);
+    const vec3 comes = probed ? GetFrom(around_, way) : everywhere * SKY_LIGHT(camera, way, 1.0);
+    vec3 sky = comes;
     if (camera.skyCube != NOTHING && way.y > -0.15) {
         const float size = float(textureSize(samplerCube(cubes[camera.skyCube], samplers[0]), 0).x);
         const float level = log2(max(roughness * roughness * size * 1.3, 1.0));
         // The sides of these textures are a quarter turn round and upside down, see cBasicRenderer::SetViewMatrix.
-        const vec3 there = textureLod(samplerCube(cubes[camera.skyCube], samplers[0]), vec3(-way.z, -way.y, way.x), level).rgb;
+        const vec3 side = vec3(-way.z, -way.y, way.x);
+        vec3 there = textureLod(samplerCube(cubes[camera.skyCube], samplers[0]), side, level).rgb;
+        if (probed) {
+            const vec3 whole = textureLod(samplerCube(cubes[camera.skyCube], samplers[0]), side, max(level, log2(size) - 1.0)).rgb, parts = vec3(0.2126, 0.7152, 0.0722);
+            there *= min(dot(comes, parts) / max(dot(whole, parts), 1.0e-4), 1.0);
+        }
         sky = mix(sky, there, smoothstep(-0.15, 0.05, way.y));
     }
-    return mix(everywhere, sky, open);
+    return probed ? sky : mix(everywhere, sky, open);
 }
 
 float GetSolidNearness(vec2 at)
