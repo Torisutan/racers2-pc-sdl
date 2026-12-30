@@ -264,8 +264,8 @@ protected:
     // Calls DrawTerrainPicture, perhaps several times, for everything that is in sight. Each layer is added to what is there:
     // texture * weight * light.
     void DrawTerrain(cTerrain2 &terrain);
-    // All of the terrain, whatever is in sight. `level`: 0 is full detail, each more has a quarter of the triangles. `textures` of the strips as in cTerrain2::m_textures.
-    void MakeWholeTerrain(cTerrain2 &terrain, int level, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices);
+    // All of the terrain, whatever is in sight. `error`: so far each part may be from where it really is, up or down; the further, the fewer triangles. 0 = full detail. `textures` of the strips as in cTerrain2::m_textures.
+    void MakeWholeTerrain(cTerrain2 &terrain, float error, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices);
     virtual void DrawTerrainPicture(const sTerrainPicture & /*picture*/) {}
 
     // Where a particle is on the screen, in pixels: top left, top right, bottom left, bottom right, before it is turned. depth: 0 to 1.

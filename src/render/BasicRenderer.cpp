@@ -924,14 +924,59 @@ void cBasicRenderer::DrawTerrain(cTerrain2 &terrain)
     CollectTerrain(terrain, [this](const sTerrainPicture &picture) { DrawTerrainPicture(picture); });
 }
 
-void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, int level, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices)
+// How far the ground of a part is from where it really is at most, up or down, if it is drawn with that level.
+static float GetTerrainError(const cTerrain2 &terrain, const sGridInfo &grid, int level)
+{
+    const sMapGrid &fine = grid.mip[0], &rough = grid.mip[level];
+    const int step = 1 << level;
+    float most = 0.0f;
+    for (int row = 0; row < fine.height; row++)
+        for (int column = 0; column < fine.width; column++) {
+            const int x = std::min(column / step, rough.width - 2), z = std::min(row / step, rough.height - 2);
+            const float right = (float)(column - x * step) / (float)step, down = (float)(row - z * step) / (float)step;
+            const sHMapPoint *const above = rough.points + z * rough.width + x, *const below = above + rough.width;
+            const float height = ((float)above[0].height * (1.0f - right) + (float)above[1].height * right) * (1.0f - down) +
+                                 ((float)below[0].height * (1.0f - right) + (float)below[1].height * right) * down;
+            most = std::max(most, fabsf(height - (float)fine.points[row * fine.width + column].height));
+        }
+    return most * terrain.m_scale.y;
+}
+
+// The edges of two parts only fit if their levels are at most one apart (sMapGrid::CreateMipEdgeData).
+static void BringLevelsTogether(cTerrain2 &terrain)
+{
+    const int columns = terrain.m_gridCols;
+    for (bool changed = true; changed;) {
+        changed = false;
+        const auto Limit = [&changed](sGridInfo &one, sGridInfo &other) {
+            sGridInfo &rough = one.mipLevel > other.mipLevel ? one : other;
+            const int most = std::min(one.mipLevel, other.mipLevel) + 1;
+            if (rough.mipLevel > most) {
+                rough.mipLevel = (signed char)most;
+                changed = true;
+            }
+        };
+        for (int i = 0; i < terrain.m_numGrids; i++) {
+            if (i % columns != 0)
+                Limit(terrain.m_grids[i - 1], terrain.m_grids[i]);
+            if (i >= columns)
+                Limit(terrain.m_grids[i - columns], terrain.m_grids[i]);
+        }
+    }
+}
+
+void cBasicRenderer::MakeWholeTerrain(cTerrain2 &terrain, float error, cSystemVector<sTerrainStrip> &strips, cSystemVector<unsigned int> &indices)
 {
     cSystemVector<signed char> levels((size_t)terrain.m_numGrids);
     for (int i = 0; i < terrain.m_numGrids; i++) {
         sGridInfo &grid = terrain.m_grids[i];
         levels[(size_t)i] = grid.mipLevel;
-        grid.mipLevel = (signed char)(level < grid.GetKind() ? level : grid.GetKind());
+        int level = error > 0.0f ? std::min(terrain.m_maxMipLevels - 1, (int)grid.GetKind()) : 0;
+        while (level > 0 && GetTerrainError(terrain, grid, level) > error)
+            level--;
+        grid.mipLevel = (signed char)level;
     }
+    BringLevelsTogether(terrain);
     SetGridMipEdges(&terrain);
     strips.clear();
     indices.clear();
