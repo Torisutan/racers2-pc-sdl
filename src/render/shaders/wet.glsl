@@ -25,7 +25,7 @@ vec2 GetRings(vec2 at, float pixel)
     return all * (seen_ * RING_HIGH);
 }
 
-// How much of a puddle is there, 0 to 1
+// How much of a puddle is there, 0 to 1. They begin small, in the deepest places, and grow for as long as it rains.
 float GetPuddle(vec3 normal)
 {
     const float level = smoothstep(0.93, 0.985, normal.y);
@@ -33,8 +33,8 @@ float GetPuddle(vec3 normal)
         return 0.0;
     const float large = GetHills(seen.xz / 11.0).x;
     if (wet == 1)
-        return level * smoothstep(0.62, 0.68, large);
-    return level * smoothstep(0.57, 0.63, large * 0.7 + GetHills(seen.zx / 3.7 + 7.0).x * 0.3);
+        return level * smoothstep(0.0, 0.06, large - mix(0.87, 0.62, camera.puddles));
+    return level * smoothstep(0.0, 0.06, large * 0.7 + GetHills(seen.zx / 3.7 + 7.0).x * 0.3 - mix(0.81, 0.57, camera.puddles));
 }
 
 // What is added on top, and in `part` how much of the light from below that takes away. `free` and `everywhere` as in GetReflected
