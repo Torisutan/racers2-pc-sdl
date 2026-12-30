@@ -501,7 +501,7 @@ Steps, each small enough for one branch. The local network has to work properly 
 - [x] The host starts without a player whose data does not come or is not allowed, or who is never ready: after 10 seconds it ends that connection. Alone, it goes
   back to the lobby. Who is sent away reads "lost connection", as retail has no other text for it
 - [x] The menu, as close to retail as possible (decided by the user): the pages of the original without any change to places or alignment
-  - "2 Player" opens page 3 (Splitscreen / Internet / Network). "Internet" is grey until there is such a game
+  - "2 Player" opens page 3 (Splitscreen / Internet / Network). "Internet" says what to do if there is no server in `settings.ini`
   - A league opens the lobby. Escape leaves the list of games and the lobby, and gives up a line of chat. The list of players has no gaps. A battle shows no track
   - Found with it: the name of a game could be longer than its place in the list, so a host could crash everyone who looked; and with 64 bits the menu was
     not locked while somebody was typing

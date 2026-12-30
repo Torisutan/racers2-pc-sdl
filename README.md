@@ -112,8 +112,8 @@ The game starts in full screen, in the size of the screen and with the best grap
 not count, so one from the original changes nothing.
 
 `Server` is the name of a server that brings players together over the internet, with `:` and a port if it is not 2310 ([docs/SERVER.md](docs/SERVER.md)). With a name
-there, "Internet" under "2 Player" lists the games that are open there, and a game opened under it is in that list for everybody. "Network" stays in the local network. Without a name, "Internet" is
-grey and the game asks no server. `/server NAME` comes first.
+there, "Internet" under "2 Player" lists the games that are open there, and a game opened under it is in that list for everybody. "Network" stays in the local network. The game reads the
+name again each time "Internet" is chosen. Without one it says there that it needs one, and asks no server. It also says so if the server does not answer. `/server NAME` comes first.
 
 Differences from the retail game are listed in [docs/DIVERGENCES.md](docs/DIVERGENCES.md).
 

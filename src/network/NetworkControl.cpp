@@ -57,6 +57,16 @@ void cNetworkControl::ShutDownObject()
     cObject::ShutDownObject();
 }
 
+// Port: from the command line or settings.ini, which somebody may have changed while the game runs. 0 = there is none.
+int cNetworkControl::ReadServer()
+{
+    char name[256];
+    if (!(CmdLine_HasArg("/server") ? CmdLine_GetArgValue("/server", name, sizeof(name)) : cGameManager::ReadSettingText("Network", "Server", name, sizeof(name))))
+        name[0] = 0;
+    gpNetworkManager->SetServer(name);
+    return gpNetworkManager->HasServer();
+}
+
 // PS2 0x00303be0
 void cNetworkControl::InitialiseObject()
 {
@@ -66,8 +76,7 @@ void cNetworkControl::InitialiseObject()
     char address[256];
     if (CmdLine_GetArgValue("/address", address, sizeof(address)))
         gpNetworkManager->SearchOnlyAt(address);
-    if (CmdLine_HasArg("/server") ? CmdLine_GetArgValue("/server", address, sizeof(address)) : cGameManager::ReadSettingText("Network", "Server", address, sizeof(address)))
-        gpNetworkManager->SetServer(address);
+    ReadServer();
     if (CmdLine_GetArgValue("/code", address, sizeof(address)) && !gpNetworkManager->SearchForCode(address))
         MyPrintf("Network: %.100s is not a code\n", address);
     m_initialised = 7;

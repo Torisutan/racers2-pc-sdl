@@ -175,6 +175,7 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     // Attested by LR2.MAP; no PC body of its own is identified (empty or folded, or not located). Return types [inferred].
     int  ReInitialisable() { return 0; }                        // PS2 0x00305de0
     void InitialiseObject();                       // PS2 0x00303be0
+    int  ReadServer();                             // port: the one for games over the internet; 0 = none
     void ShutDownObject();                         // PS2 0x00303bd0
     // The receiver (NetworkReceiver.cpp). Retail has only the names of these, in LR2.MAP; return types and contents are ours.
     void MessageHandler(void *message, int size, int sender);

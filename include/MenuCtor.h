@@ -74,6 +74,7 @@ enum eMenuItems {
 
 #include "Object.h"                          // cObject spine base (0x58, polymorphic)
 #include "Point.h"                           // sPoint (value type in member signatures + m_menuPos)
+#include "NetworkTexts.h"                    // eNetworkNotice
 
 struct cTextString;        // Overlay.h
 struct cOverlay;           // Overlay.h
@@ -196,6 +197,7 @@ struct cMenuManager : cObject {
     void SetControlsActive(int p2);          // 0x00422f50
     void SetUpNetworkSessionsMenu();         // 0x00422d60
     void LeaveNetworkPage();                 // port
+    void ShowNetworkNotice(eNetworkNotice notice);   // port
     void ShowGameLock(int isOpen);           // port
     void UpdateDynamicMenuOptions(const sEdgeControlData &edge);  // 0x00422c60 (PS2 0x0029fb40)
     int  UpdateLeftRightMenuItems(const sEdgeControlData &edge, int &flagOut, int &valueOut);  // 0x00422b30

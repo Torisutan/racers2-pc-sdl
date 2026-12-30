@@ -24,6 +24,7 @@ static const int            MOST_PLACES = 8;       // addresses of one name
 static const int            MOST_PACKETS = 1000;    // in one Update, so that nobody can hold up the game with packets
 static const unsigned int   ASK_AGAIN = 90;
 static const unsigned int   JOIN_PUBLIC = 20000;    // milliseconds: until then a game from the list has to answer
+static const unsigned int   SERVER_SILENT_AFTER = 6000;
 static const unsigned int   NOT_LISTED = 3000;      // or the server has to know it
 static const size_t         MOST_WAITING = 1000;    // messages without room
 
@@ -68,6 +69,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         m_isJoiningPublic = false;
         m_publicEnd = NET_END_NONE;
         m_told = NET_INTRODUCTION_NONE;
+        ForgetSilence();
         events.clear();
         waiting.clear();
     }
@@ -116,6 +118,9 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
     {
         if (m_server[0] == 0)
             return false;
+        if (!m_isAsked)
+            m_askedAt = PlatformMilliseconds();
+        m_isAsked = true;
         if (m_serverCount == 0)
             m_serverCount = PlatformFindAddresses(m_server, NET_SERVER_PORT, m_servers, MOST_PLACES);
         if (m_serverCount == 0)
@@ -183,6 +188,20 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
     }
 
     bool    HasServer() const { return m_server[0] != 0; }
+
+    void    ForgetSilence() { m_isAsked = m_saidSilent = false; }
+
+    // Its name may be wrong as well.
+    bool TellServerSilent()
+    {
+        const eNetIntroduction state = introduction.GetState();
+        if (!m_isAsked || m_saidSilent || PlatformMilliseconds() - m_askedAt < SERVER_SILENT_AFTER ||
+            !(state == NET_INTRODUCTION_WAITING || (state == NET_INTRODUCTION_NONE && m_serverCount == 0)))
+            return false;
+        m_saidSilent = true;
+        return true;
+    }
+
     bool    IsJoiningPublic() const { return m_isJoiningPublic; }
     eNetEnd GetEnd() const { return m_publicEnd != NET_END_NONE ? m_publicEnd : session.GetEnd(); }
 
@@ -335,6 +354,8 @@ private:
     bool             m_hasCode = false;
     unsigned char    m_code[NET_CODE_SIZE] = {};
     eNetIntroduction m_told = NET_INTRODUCTION_NONE;
+    unsigned int     m_askedAt = 0;         // the server, for the first time
+    bool             m_isAsked = false, m_saidSilent = false;
     bool             m_isJoiningPublic = false;
     unsigned int     m_joiningSince = 0;
     unsigned char    m_joining[NET_CODE_SIZE] = {};
@@ -404,6 +425,7 @@ void cNetworkManager::SetServer(const char *name)
 }
 
 bool cNetworkManager::HasServer() const { return m_transport != nullptr && m_transport->HasServer(); }
+bool cNetworkManager::TellServerSilent() { return m_transport != nullptr && m_transport->TellServerSilent(); }
 
 void cNetworkManager::SetGames(eNetGames games)
 {
@@ -461,6 +483,7 @@ void cNetworkManager::CancelSessionEnumeration()
     m_transport->session.StopSearch();
     if (m_transport->introduction.IsListing())
         m_transport->introduction.Stop();
+    m_transport->ForgetSilence();
 }
 
 int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
