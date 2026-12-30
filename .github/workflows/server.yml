@@ -1,0 +1,122 @@
+# Builds the packages of the server for games over the internet (docs/SERVER.md) and installs them. For a tag such as server-v1.0.0-beta.1 they also go into a draft of a release.
+name: Server
+
+on:
+  pull_request:
+  push:
+    tags: ['server-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'server-test' }}
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x64, runner: ubuntu-latest }
+          - { name: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:22.04       # its C library is old enough for the systems of today
+    timeout-minutes: 15
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -qy --no-install-recommends ca-certificates git g++ make python3-pip
+          pip3 install -q 'cmake==3.31.*'
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash tools/serverpackage.sh "${TAG#server-}" packages
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server-linux-${{ matrix.name }}
+          path: packages/*
+          if-no-files-found: error
+
+  install:
+    name: Install ${{ matrix.name }}
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x64, runner: ubuntu-latest }
+          - { name: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: server-linux-${{ matrix.name }}
+      - name: As in the instructions, twice as for a newer one, and away again
+        run: |
+          tar xf racers2-server-*.tar.gz
+          cd racers2-server-*/
+          for i in 1 2; do sudo bash install.sh; systemctl is-active racers2-server racers2-dns.timer; done
+          journalctl -u racers2-server | grep "Listening on port 2310"
+          ss -Hlnu 'sport = :2310' | grep -F '[::]:2310'
+          sudo bash install.sh --remove
+          ! systemctl is-active racers2-server
+          [ ! -e /usr/local/bin/racers2-server ]
+      - name: With Docker Compose
+        run: |
+          cd racers2-server-*/
+          docker compose up -d --build
+          sleep 3
+          docker compose logs | tee /dev/stderr | grep "Listening on port 2310"
+          [ "$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' racers2-server)" = "running 0" ]
+          ss -Hlnu 'sport = :2310' | grep -F '[::]:2310'
+          docker compose down
+
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: bash tools/serverpackage.sh "${TAG#server-}" packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server-windows-x64
+          path: packages/*
+          if-no-files-found: error
+
+  release:
+    name: Draft of the release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [install, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash tools/release.sh "$TAG" packages
