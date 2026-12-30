@@ -19,7 +19,7 @@ layout(location = 8) flat out uint material;
 layout(location = 9) flat out uint isLit;
 layout(location = 5) out vec3 facing;
 layout(location = 10) out float open;           // see GetOpen
-layout(location = 11) out vec3 sun;             // what comes on top of `gloss` where no shadow falls. For the ground it is all in `shade`
+layout(location = 11) out vec3 sun;             // what comes on top of `gloss` where no shadow falls. For the ground it is all in `shade`, and if it shines this is GetThrough
 layout(location = 12) out vec4 lamp;            // What the lamp adds whose shadows are known: to the light of the ground, else to `gloss`. a: so much of
                                                 // that the sun would add without it, as together they are not brighter than white
 layout(location = 13) out vec4 haze;            // what it adds to the colour, a: what is left of that
@@ -108,24 +108,31 @@ void main()
     if (!onScreen) {
         open = GetOpen(surface.sun, colour.rgb);
         gloss = GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);
-        if (shines)
+#if TERRAIN
+        const vec3 through = GetThrough(object.firstLight, object.numLights, facing, dot(weights, surface.clears));
+#else
+        const vec3 through = GetThrough(object.firstLight, object.numLights, facing, surface.clears.x) * open;
+#endif
+        if (shines) {
+            sun = through;
             return;
+        }
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
         const vec3 own = mix(surface.diffuse, colour, surface.ambient.w).rgb;
         const sLit lit = GetLight(object.firstLight, object.numLights, gloss, surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open), own, open, camera.numTiles != 0 && surface.sun < 2, surface.sun == 1, 1.0,
                                   byLamp ? camera.lamp : 0.0, 1.0, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
 #if TERRAIN
         lamp.rgb = lit.lamp;
-        shade.rgb = max(1.055 * pow(lit.light + lit.sun, vec3(1.0 / 2.4)) - 0.055, 0.0);    // may be brighter than white, the weights come after it
-        gloss = lit.faces == 0.0 ? shade.rgb : max(1.055 * pow(GetDarkUncut(lit), vec3(1.0 / 2.4)) - 0.055, 0.0);
+        shade.rgb = max(1.055 * pow(lit.light + lit.sun + through, vec3(1.0 / 2.4)) - 0.055, 0.0);    // may be brighter than white, the weights come after it
+        gloss = lit.faces == 0.0 ? shade.rgb : max(1.055 * pow(GetDarkUncut(lit) + through, vec3(1.0 / 2.4)) - 0.055, 0.0);
 #else
-        gloss = GetDark(lit);
-        sun = clamp(lit.light + lit.sun, 0.0, 1.0) - gloss;         // together the lights are often far brighter than white, the original cut that off
+        gloss = min(GetDark(lit) + through, 1.0);
+        sun = clamp(lit.light + lit.sun + through, 0.0, 1.0) - gloss;         // together the lights are often far brighter than white, the original cut that off
         if (byLamp) {
             const sLit alone = WithoutLamp(lit);
-            const vec3 dark = GetDark(alone);
+            const vec3 dark = min(GetDark(alone) + through, 1.0);
             lamp.rgb = gloss - dark;
-            const vec3 more = clamp(alone.light + alone.sun, 0.0, 1.0) - dark - sun;
+            const vec3 more = clamp(alone.light + alone.sun + through, 0.0, 1.0) - dark - sun;
             lamp.a = clamp(dot(more, vec3(1.0)) / max(dot(lamp.rgb, vec3(1.0)), 0.0001), 0.0, 1.0);
         }
 #endif

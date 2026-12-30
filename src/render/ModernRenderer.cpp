@@ -927,13 +927,25 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
         m_surfaces.resize(MAX_TEXTURES);
         m_knownSurfaces.resize(MAX_TEXTURES);
     }
-    for (const sSceneItem &item : scene.m_items) {
-        const int texture = item.textures[0].number;
-        if (item.kind != SCENE_MODEL || texture < 0 || m_knownSurfaces[(size_t)texture])
-            continue;
-        m_surfaces[(size_t)texture] = m_rules.Find(m_textures[texture].m_name);
+    // For paths of light ice is still like snow.
+    const bool isClear = !m_followsRays && !CmdLine_HasArg("/noice");
+    const auto look = [this, isClear](int texture) {
+        if (texture < 0 || m_knownSurfaces[(size_t)texture])
+            return;
+        sSurface &surface = m_surfaces[(size_t)texture];
+        surface = m_rules.Find(m_textures[texture].m_name);
+        if (!isClear && surface.clear > 0.0f) {
+            surface.clear = 0.0f;
+            surface.roughness = -1.0f;
+        }
         m_knownSurfaces[(size_t)texture] = 1;
-    }
+    };
+    for (const sSceneItem &item : scene.m_items)
+        if (item.kind == SCENE_MODEL)
+            look(item.textures[0].number);
+    for (const sTerrainStrip &strip : scene.m_strips)
+        for (int layer = 0; layer < strip.numLayers; layer++)
+            look(strip.textures[layer]);
 }
 
 // A pool of lava becomes a few lamps close above it, two parts of a river one.

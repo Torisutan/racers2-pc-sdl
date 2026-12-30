@@ -150,6 +150,24 @@ sLit GetLight(uint first, int count, vec3 around, vec3 sky, vec3 own, float open
     return lit;
 }
 
+// Light of the sun that went into ice or snow elsewhere and comes out here: most where the surface just turns away from it, and some in every shadow. Red is lost on the way.
+const vec3 INSIDE = vec3(0.3, 0.65, 0.9);
+const float AROUND = 0.8, ALWAYS = 0.22;        // so far round it gets, and what is left everywhere
+vec3 GetThrough(uint first, int count, vec3 facing, float clear)
+{
+    vec3 through = vec3(0.0);
+    if (clear <= 0.0 || dot(facing, facing) == 0.0)
+        return through;
+    for (int i = 0; i < count; i++) {
+        const uint light = first + uint(i);
+        if (LIGHT(light).position.w != 0.0)
+            continue;
+        const float towards = -dot(normalize(facing), LIGHT(light).direction.xyz);
+        through += ToLight(clamp(LIGHT(light).diffuse.rgb, 0.0, 1.0)) * (max((towards + AROUND) / (1.0 + AROUND), 0.0) - max(towards, 0.0) + ALWAYS);
+    }
+    return through * INSIDE * clear;
+}
+
 // What is left in the shadow, of all the light there is: together the lights are often far brighter than white, the original cut that off.
 // Lamps come on top, the sun's shadow does not make them darker.
 vec3 GetDarkUncut(sLit lit)

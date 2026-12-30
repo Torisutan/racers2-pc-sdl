@@ -21,6 +21,7 @@
 #include <algorithm>
 #include <math.h>
 #include <stdio.h>
+#include <map>
 #include <set>
 #include <stdlib.h>
 #include <string>
@@ -1306,6 +1307,13 @@ void cShaderRenderer::WriteScene(const char *picture)
     if (file == 0)
         return;
     fprintf(file, "%s\n  terrain: %u indices, %u strips\n", picture, (unsigned)m_wholeIndices.size(), (unsigned)m_wholeStrips.size());
+    std::map<std::string, int> ground;
+    for (const sTerrainStrip &strip : m_wholeStrips)
+        for (int layer = 0; layer < strip.numLayers; layer++)
+            if (strip.textures[layer] >= 0)
+                ground[m_textures[strip.textures[layer]].m_name] += strip.numIndices;
+    for (const auto &[texture, count] : ground)
+        fprintf(file, "  ground %s: %d indices\n", texture.c_str(), count);
     m_sceneBefore.WriteSummary(file);
     WriteMaterials(file);
     WritePaintedLight(file);

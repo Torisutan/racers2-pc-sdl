@@ -59,6 +59,7 @@ struct sMaterial {
     float  bias;                // it is so much nearer, in depth: something flat that lies on something else
     float  polish, straight;    // for paths of light: under a clear layer, or metal, that mirrors: 1 - its roughness, 0 = there is none, and how much
                                 // of the light from straight ahead it mirrors
+    vec4   polishes, clears;    // of each layer of the ground, of a model only the first. The second: see sSurface
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more
