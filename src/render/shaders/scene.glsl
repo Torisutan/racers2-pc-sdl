@@ -81,10 +81,10 @@ struct sMove {                  // where it was in the last picture
     uint   isNew;               // it was not there
 };
 const uint NOTHING = 0xffffffffu;
-// What is drawn in a way of its own: particles, those of them that light falls on, like smoke and snow, and the marks of tyres. A particle is a rectangle on the picture. For those sObject::normal is the camera that
+// What is drawn in a way of its own: particles, those of them that light falls on, like smoke and snow, the marks of tyres, and rain, which is a model of lines. A particle is a rectangle on the picture. For those sObject::normal is the camera that
 // sees the world, and `view` of their own camera leads back there: middle, right and down as in sScreenRays, but for pixels, then the length of the first in x.
 layout(constant_id = 13) const int effect = 0;
-const int PARTICLES = 1, MARKS = 2, MIST = 3;
+const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4;
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Objects { sObject all[]; };

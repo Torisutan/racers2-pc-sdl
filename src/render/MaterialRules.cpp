@@ -55,6 +55,8 @@ SMOKE*            mist 1                      # particles that are no light them
 WATER_DROPLET*    mist 1
 SNOWFLAKE*        mist 1
 GEYSER*           mist 1
+"RAIN SCALE*"     mist 1
+ROAD*             wet 1                       # in the rain, as all ground is
 )";
 
 // One word, or what is between quotation marks. Empty = the line is at its end.
@@ -100,8 +102,8 @@ static bool Matches(const char *pattern, const char *name)
 
 void cMaterialRules::AddLine(const std::string &line)
 {
-    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist" };
-    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f };
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist", "wet" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f };
     size_t at = 0;
     sRule rule = {};
     rule.pattern = ReadWord(line, at);
@@ -162,13 +164,13 @@ sSurface cMaterialRules::Find(const char *texture) const
     for (const char *at = texture; *at; at++)
         if (*at == '\\' || *at == '/')
             name = at + 1;
-    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
     for (const sRule &rule : m_rules)
         if (Matches(rule.pattern.c_str(), rule.pattern.find('\\') == std::string::npos ? name : texture))
             for (size_t i = 0; i < NUM_VALUES; i++)
                 if (rule.given[i])
                     values[i] = rule.values[i];
-    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], values[MIST], Matches("*\\SHADOW\\*", texture) };
+    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], values[MIST], values[WET], Matches("*\\SHADOW\\*", texture) };
 }
 
 float GetRoughness(float power)
