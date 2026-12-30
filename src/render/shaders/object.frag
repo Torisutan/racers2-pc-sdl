@@ -114,8 +114,9 @@ vec3 GetBounced(float free, vec3 own)
 #include "bump.glsl"
 #if !TERRAIN
 layout(constant_id = 10) const bool water = false;
-#include "water.glsl"
 #endif
+#include "water.glsl"
+#include "wet.glsl"
 
 #if !TERRAIN
 #define viewer Cameras(cameras).all[object.normal]           // for particles, see scene.glsl
@@ -207,6 +208,13 @@ void main()
     vec3 own = plain / max(all, 0.001);
     if (iceLooks > 0)
         own = GetIce(own, clamp(dot(weights, step(vec4(0.9), surface.clears)), 0.0, 1.0), seen, dFdx(seen), dFdy(seen), normalize(cross(dFdx(seen), dFdy(seen)) + vec3(0.0, 1.0e-12, 0.0)), normalize(camera.eye - seen));
+    float puddle = 0.0;
+    const vec3 level = normalize(facing + vec3(0.0, 0.00001, 0.0));
+    const float pixel = max(length(dFdx(seen.xz)), length(dFdy(seen.xz)));
+    if (wet) {
+        puddle = GetPuddle(level);
+        own *= mix(SOAKED, SUNK, puddle);
+    }
     const vec3 before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
     vec3 light = own * (there * change.rgb + more * shadow * change.a);
@@ -219,6 +227,11 @@ void main()
             const vec3 mirrored = GetReflected(across, vec3(ICE), 1.0 - dot(smoothParts, surface.polishes) / smoothPart, around.x, there, part);
             light += (mirrored - light * max(part.r, max(part.g, part.b))) * min(smoothPart, 1.0);
         }
+    }
+    if (wet) {
+        float part;
+        const vec3 mirrored = GetWetShine(level, puddle, pixel, around.x, there, part);
+        light = light * (1.0 - part) + mirrored;
     }
     colour = vec4(light * haze.a + haze.rgb, 1.0);
 }
@@ -266,6 +279,13 @@ void main()
         colour = GetMark(plain.rgb);
         return;
     }
+    if (effect == RAIN) {
+        // Drops show the sky, and cover as much as they were bright in 2001. As light they would hardly be seen, since there is far less of it in a dark number.
+        const vec3 strong = clamp(surface.glow.rgb * ToSeen(plain.rgb), 0.0, 1.0);
+        const float part = max(strong.r, max(strong.g, strong.b)) * haze.a;
+        colour = vec4(mix(camera.horizon, vec3(dot(camera.horizon, vec3(1.0 / 3.0))), 0.5) * part, part);
+        return;
+    }
     if (effect == MIST) {
         const vec3 own = clamp(plain.rgb * light.rgb, 0.0, 1.0);
         const float part = max(own.r, max(own.g, own.b));       // so many of them over each other get this colour, and never brighter than white
@@ -281,7 +301,13 @@ void main()
         plain.rgb = GetIce(plain.rgb, 0.75, back * (seen - object.world[3]) * size, back * right * size, back * down * size, normalize(back * cross(right, down) + vec3(0.0, 1.0e-12, 0.0)),
                            normalize(back * (camera.eye - seen)));
     }
-    vec3 shine = vec3(0.0);
+    vec3 shine = vec3(0.0), level = vec3(0.0, 1.0, 0.0);
+    float puddle = 0.0, pixel = 0.0;
+    if (wet) {
+        pixel = max(length(dFdx(seen.xz)), length(dFdy(seen.xz)));
+        level = normalize(facing + vec3(0.0, 0.00001, 0.0));
+        puddle = GetPuddle(level);
+    }
     if (!onScreen && isLit != 0) {
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
         const bool shaded = camera.numTiles != 0 && surface.sun < 2;
@@ -290,6 +316,8 @@ void main()
             shadow = GetSun(surface.sun, open, GetShadow());
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
         const vec4 around = GetFree();
+        if (wet)
+            plain.rgb *= mix(SOAKED, SUNK, puddle);
         const vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0));
         light = vec4((gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free))) * (shines ? vec3(1.0) : change.rgb) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow * change.a, clamp(own.a, 0.0, 1.0));
         if (shines) {
@@ -308,6 +336,11 @@ void main()
                 light.rgb = clamp(mix(dark, bright, shadow) + through, 0.0, 1.0) * (1.0 - surface.metal) * (1.0 - max(part.r, max(part.g, part.b)));
             }
         }
+    }
+    if (wet && isLit != 0) {
+        float part;
+        shine += GetWetShine(level, puddle, pixel, open, ToLight(gloss), part);
+        light.rgb *= 1.0 - part;
     }
     if (surface.shines < 0.0)
         light.rgb *= 1.0 - surface.shines;

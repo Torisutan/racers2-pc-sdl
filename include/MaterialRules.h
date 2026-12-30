@@ -13,6 +13,7 @@ struct sSurface {
     float clear;                // 0 to 1: so much light goes in and comes out elsewhere, as in ice and snow
     float bump;                 // 0 to 1: so high is what is bright in its texture
     float mist;                 // more than 0 = tiny things in the air, like smoke, that light falls on. Only for particles
+    float wet;                  // more than 0 = models of it, like roads, get wet in the rain as the ground does
     bool  isShadow;             // it is the picture of a shadow, which real ones replace
 };
 const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow less
@@ -30,7 +31,7 @@ struct cMaterialRules {
     bool     IsEmpty() const { return m_rules.empty(); }
 
 private:
-    enum { ROUGHNESS, METAL, GLOW, CLEAR, BUMP, MIST, NUM_VALUES };
+    enum { ROUGHNESS, METAL, GLOW, CLEAR, BUMP, MIST, WET, NUM_VALUES };
     struct sRule {
         std::string pattern;
         float       values[NUM_VALUES];

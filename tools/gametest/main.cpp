@@ -2149,6 +2149,7 @@ static void TestMaterialRules()
     CHECK(own.Find("CC_VOLCANO\\LAVA.TGA").glow == 1.0f && own.Find("CAR2_HINGESCREEN1.TGA").glow == 0.0f && own.Find("NEWSCREEN.TGA").glow == 0.3f);
     CHECK(own.Find("SMOKE\\SMOKE001.TGA").mist == 1.0f && own.Find("SNOWFLAKES\\SNOWFLAKE2.TGA").mist == 1.0f);          // light falls on it
     CHECK(own.Find("SMOKE\\STAR.TGA").mist == 0.0f && own.Find("FLARES\\LIGHT_FLARE.TGA").mist == 0.0f && own.Find("SKIDMARK1.TGA").roughness == 0.35f);
+    CHECK(own.Find("EFFECTS\\RAIN SCALE.TGA").mist == 1.0f && own.Find("ROAD2B.TGA").wet == 1.0f && own.Find("ROCK.TGA").wet == 0.0f);
     cMaterialRules stars;
     stars.AddText("*A*B*C metal 1");
     CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);

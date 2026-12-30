@@ -161,7 +161,7 @@ void main()
 #if !TERRAIN
     if (effect != 0) {
         isLit = 0;
-        if (effect != MARKS)
+        if (effect != MARKS && effect != RAIN)
             LightParticle(object, surface);
         return;
     }

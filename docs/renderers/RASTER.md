@@ -35,7 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
 
 **E. Bounced light and speed**
@@ -154,3 +153,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   thinner close to what is solid behind it (needs C6). In the open sun it is as bright as before. All else is light itself: halos sit right on their lamp, so they must not get thinner. Known: their haze was worked out from places in pixels, so far lamps were too dark; flames are smoke of a strong colour and get no light; many layers have to
   settle at their own colour (`part` is the strongest of the three), or flames turn pale. The marks of tyres take as much away as in 2001 and shine a little, never more than they are dark, or they look like chalk on grass. `/flatparticles` shows all of it as before.
   RX 9060 XT, 1920 x 1080, and Intel UHD, 1280 x 720: nothing that can be measured. The path tracer has none of it yet. `arch/smoke.sh`, `arch/falls.sh` compare; the waterfall of Mars, second track, at -320 60 -270 shows it best
+- D7 Rain (`wet.glsl`): it rains on Sandy Bay 2 and Dino Island 1 (snow: Arctic 2 and 4, done with D6). Whether it does is known from the texture of `cWorldRain`, which is there as long as the level. The drops in the air are lines of a model (`RAIN` in `sLook::effect`); as light they could hardly be seen, now they cover as much as they were bright in 2001.
+  Ground (`sLook::wet`) and models with `wet` in `cMaterialRules` (roads) are darker and mirror the sky; puddles lie where it is flat, by a fixed pattern of the place, and mirror the picture (`FindOnPicture`), with rings. That search starts elsewhere for each pixel, so puddles take the mean of four, or edges have dots. The drops on the lens were right already. `/norain` leaves the level dry.
+  RX 9060 XT, 1920 x 1080: 0.16 and 0.22 ms, only in these two races. Without C6 and D1 (small graphics chips) puddles only show the sky. Not in the path tracer yet, nor in what rays meet. Puddles do not know roofs. `arch/rain.sh`, `arch/rainlook.sh`
