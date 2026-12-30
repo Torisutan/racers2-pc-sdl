@@ -114,7 +114,7 @@ int cTestScene::Show(int number, cBasicRenderer &renderer, cScene &scene)
         sSceneModel model = {};
         model.object = model.number = (unsigned)scene.m_models.size() + 1;
         model.item = (int)scene.m_items.size();
-        model.worldBefore = model.pointsBefore = model.lines = -1;
+        model.worldBefore = model.pointsBefore = model.lines = model.bumps = -1;
         const sMesh &from = m_meshes[mesh];
         model.points = scene.AddVertices(*from.points, renderer.GetNumber(*from.points));
         model.order = scene.AddIndices(*from.order, renderer.GetNumber(*from.order));

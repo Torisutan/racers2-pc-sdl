@@ -68,7 +68,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- RASTER D3e
+- RASTER D3f
 
 ## Waiting for the owner
 

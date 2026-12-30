@@ -62,6 +62,8 @@ struct sMaterial {
     float  polish, straight;    // for paths of light: under a clear layer, or metal, that mirrors: 1 - its roughness, 0 = there is none, and how much
                                 // of the light from straight ahead it mirrors
     vec4   polishes, clears;    // of each layer of the ground, of a model only the first. The second: see sSurface
+    vec4   heights;             // the same: how high its bumps are (sSurface::bump)
+    uint   bumpPicture;         // a normal map, in the table of textures. NOTHING = the texture itself says how high it is
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more
