@@ -109,6 +109,16 @@ vec3 GetBounced(float free, vec3 own)
     return max(vec3(free), ((free * (2.0404 * own - 0.3324) + (0.6417 - 4.7951 * own)) * free + (2.7552 * own + 0.6903)) * free);
 }
 
+#include "probes.glsl"
+// The light from everywhere that falls on a surface which faces `normal`
+vec3 GetEverywhere(vec3 across, vec3 facing)
+{
+    const vec3 toEye = normalize(camera.eye - seen);
+    const vec3 off = normalize(across * (dot(across, toEye) < 0.0 ? -1.0 : 1.0) + toEye * 1.0e-9);
+    const vec3 normal = dot(facing, facing) > 0.0001 ? normalize(facing) * (dot(facing, off) < 0.0 ? -1.0 : 1.0) : off;
+    return GetProbeLight(camera.probes, seen, normal, toEye);
+}
+
 #include "reflect.glsl"
 #include "ice.glsl"
 #include "bump.glsl"
@@ -215,7 +225,10 @@ void main()
         puddle = GetPuddle(level);
         own *= mix(SOAKED, SUNK, puddle);
     }
-    const vec3 before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
+    const vec3 before = ToLinear(dark), more = ToLinear(all) - before;
+    vec3 there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw;
+    if (probed)
+        there = before + GetEverywhere(cross(dFdx(seen), dFdy(seen)), facing) * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
     vec3 light = own * (there * change.rgb + more * shadow * change.a);
     if (mirrors) {
@@ -309,20 +322,28 @@ void main()
         puddle = GetPuddle(level);
     }
     if (!onScreen && isLit != 0) {
-        const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
-        const bool shaded = camera.numTiles != 0 && surface.sun < 2;
+        const uint kind = GetSunKind(surface.sun);
+        vec4 own = mix(surface.diffuse, shade, surface.ambient.w);
+        if (probed && (surface.sun == 1 || surface.sun == 2))
+            own.rgb = surface.diffuse.rgb;
+        const bool shaded = camera.numTiles != 0 && kind < 2;
         float shadow = 1.0;
         if (shines ? shaded : max(sun.r, max(sun.g, sun.b)) > 0.002)
-            shadow = GetSun(surface.sun, open, GetShadow());
+            shadow = GetSun(kind, open, GetShadow());
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
-        const vec4 around = GetFree();
+        vec4 around = GetFree();
         if (wet > 0)
             plain.rgb *= mix(SOAKED, SUNK, puddle);
-        const vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0));
+        vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0)), everywhere = ToLight(gloss);
+        if (probed) {
+            everywhere = GetEverywhere(cross(dFdx(seen), dFdy(seen)), facing) * free;
+            around.yzw = (everywhere + around.yzw) * ToLight(clamp(own.rgb, 0.0, 1.0));
+            free = vec3(1.0);           // what a thing gives off itself is as bright in a corner
+        }
         light = vec4((gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free))) * (shines ? vec3(1.0) : change.rgb) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow * change.a, clamp(own.a, 0.0, 1.0));
         if (shines) {
             const float roughness = mirrors ? 1.0 - surface.polish : surface.roughness;
-            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, (surface.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open)) * free, own.rgb, open, shaded, surface.sun == 1, shadow, byLamp ? camera.lamp : 0.0,
+            const sLit lit = GetLight(object.firstLight, object.numLights, gloss, (probed || kind > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open)) * free, own.rgb, open, shaded, kind == 1, shadow, byLamp ? camera.lamp : 0.0,
                                       shines ? GetLamp() : 1.0, facing, seen, camera.eye, plain.rgb, unevenness, roughness, surface.metal, true);
             // Without `mirrors` metal sends back what it gets from everywhere.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
@@ -332,7 +353,7 @@ void main()
             shine = lit.shine;
             if (mirrors) {
                 vec3 part;
-                shine += GetReflected(cross(dFdx(seen), dFdy(seen)), mix(vec3(surface.straight), clamp(plain.rgb, 0.0, 1.0), surface.metal), roughness, around.x, ToLight(gloss), part);
+                shine += GetReflected(cross(dFdx(seen), dFdy(seen)), mix(vec3(surface.straight), clamp(plain.rgb, 0.0, 1.0), surface.metal), roughness, around.x, everywhere, part);
                 light.rgb = clamp(mix(dark, bright, shadow) + through, 0.0, 1.0) * (1.0 - surface.metal) * (1.0 - max(part.r, max(part.g, part.b)));
             }
         }

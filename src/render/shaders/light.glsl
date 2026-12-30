@@ -55,12 +55,15 @@ float GetOpen(uint sun, vec3 painted)
     return sun == 0 || sun == 3 ? 1.0 : sun == 2 ? 0.0 : mix(BOUNCED, 1.0, smoothstep(0.0, 0.5, max(painted.r, max(painted.g, painted.b))));
 }
 
+// What probes know nobody has to guess from the light that somebody painted. 3 stays: it is the sky.
+uint GetSunKind(uint sun) { return probed && sun < 3 ? 0 : sun; }
+
 // What comes from everywhere, in numbers for the screen. It changes slowly, so the vertices are enough.
 vec3 GetAround(sObject object, sMaterial surface, vec3 glow, vec3 seen)
 {
     vec3 around = glow, toLight;
     float strength;
-    for (int i = 0; i < object.numLights; i++) {
+    for (int i = 0; i < object.numLights && !probed; i++) {
         const uint light = object.firstLight + uint(i);
         if (Meet(light, seen, toLight, strength))
             around += clamp(surface.ambient.rgb * LIGHT(light).ambient.rgb * strength, -MOST, MOST);
@@ -103,10 +106,14 @@ sLit GetLight(uint first, int count, vec3 around, vec3 sky, vec3 own, float open
         const uint light = first + uint(i);
         if (!Meet(light, seen, toLight, strength))
             continue;
+        // Of the lights from far away only the brightest is the sun. The others stood for the light of the sky.
+        if (probed && LIGHT(light).position.w == 0.0 && LIGHT(light).cone.w != 1.0)
+            continue;
         const float towards = dot(normal, toLight);
         const bool isSun = shaded && LIGHT(light).cone.w == 1.0;
-        if (isSun && !painted) {
+        if (isSun && !painted)
             lit.faces = smoothstep(0.0, 0.4, towards);
+        if (isSun && !painted && !probed) {
             lit.light -= everywhere * (1.0 - SKY);
             left = SKY;
             lit.sun += everywhere * (1.0 - SKY) * lit.faces;

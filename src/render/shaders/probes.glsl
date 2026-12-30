@@ -1,0 +1,139 @@
+// Light probes: points of the world that know how much light comes from where. They stand in grids around the camera, each three times as wide as the one before. A place takes the
+// light of the eight around it that it can see (Majercik, Guertin, Nowrouzezahrai, McGuire: "Dynamic Diffuse Global Illumination with Ray-Traced Irradiance Fields", 2019).
+const int PROBE_GRIDS = 4;                  // LightProbes.h knows these
+const ivec3 PROBES = ivec3(24, 12, 24);     // in each grid
+const int PROBE_WAYS = 8;                   // the distances are kept for so many times so many directions
+const int PROBE_SIZE = 16 + PROBE_WAYS * PROBE_WAYS;        // numbers of four bytes for each. First the light: the average, then times x, y, z of where it comes from. Then its
+                                            // place in the endless grid, and how often it has looked around, 0 = never, or PROBE_INSIDE. Then two distances in each number: average, and of the squares
+const uint PROBE_INSIDE = 0x80000000u;      // it stands inside of something
+
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeData { uint all[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Probes {        // sProbeValues, LightProbes.cpp
+    uvec2 data, fresh;                      // `fresh`: what the rays of this picture have found
+    uvec2 lamps;
+    uint  numLamps;
+    uint  number;                           // of the picture
+    uint  skyCube;                          // in the table of cubes, NOTHING = there is none
+    vec3  horizon;                          // the light of the sky then
+    int   forget;                           // it is another world: all of them begin anew
+    ivec3 corners[PROBE_GRIDS];             // of each grid, counted in its own steps
+    float steps[PROBE_GRIDS];
+};
+
+int FindProbe(int grid, ivec3 cell)         // where it is in `data`. The grid moves with the camera, but a probe stays in its place
+{
+    const ivec3 at = cell - PROBES * ivec3(floor(vec3(cell) / vec3(PROBES)));
+    return (((grid * PROBES.z + at.z) * PROBES.y + at.y) * PROBES.x + at.x) * PROBE_SIZE;
+}
+
+// Directions on a square: the eight sides of an octahedron, unfolded
+vec2 Fold(vec3 way)
+{
+    const vec2 at = way.xz / (abs(way.x) + abs(way.y) + abs(way.z));
+    return way.y >= 0.0 ? at : (1.0 - abs(at.yx)) * mix(vec2(-1.0), vec2(1.0), greaterThanEqual(at, vec2(0.0)));
+}
+vec3 Unfold(vec2 at)
+{
+    vec3 way = vec3(at.x, 1.0 - abs(at.x) - abs(at.y), at.y);
+    if (way.y < 0.0)
+        way.xz = (1.0 - abs(way.zx)) * mix(vec2(-1.0), vec2(1.0), greaterThanEqual(way.xz, vec2(0.0)));
+    return normalize(way);
+}
+
+vec3 ReadProbe(ProbeData data, int at) { return uintBitsToFloat(uvec3(data.all[at], data.all[at + 1], data.all[at + 2])); }
+
+struct sProbeLight { vec3 all, x, y, z; };
+
+// Light that falls on a matt surface which faces `normal`, 1 = white is white. Hazel: "Reconstructing Diffuse Lighting from Spherical Harmonic Data", 2017: never below 0, unlike the plain sum
+vec3 GetFrom(sProbeLight light, vec3 normal)
+{
+    vec3 result;
+    for (int i = 0; i < 3; i++) {
+        const float all = light.all[i];
+        const vec3 way = vec3(light.x[i], light.y[i], light.z[i]);
+        const float size = length(way);
+        if (all <= 1.0e-6 || size <= 1.0e-6) {
+            result[i] = max(all, 0.0);
+            continue;
+        }
+        const float part = min(size / all, 0.999), q = 0.5 + 0.5 * dot(way / size, normal), p = 1.0 + 2.0 * part, a = (1.0 - part) / (1.0 + part);
+        result[i] = all * (a + (1.0 - a) * (p + 1.0) * pow(max(q, 0.0), p));
+    }
+    return result;
+}
+
+// Of one grid. `sure`: 0 = none of its probes can see the place
+sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 toEye, out float sure)
+{
+    const float size = probes.steps[grid];
+    const vec3 from = place + (normal * 0.25 + toEye * 0.1) * size;     // away from the surface, or it would hide itself
+    const vec3 at = from / size, corner = floor(at), part = at - corner;
+    ProbeData data = ProbeData(probes.data);
+    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    float all = 0.0;
+    for (int i = 0; i < 8; i++) {
+        const ivec3 side = ivec3(i, i >> 1, i >> 2) & 1, cell = ivec3(corner) + side;
+        const int probe = FindProbe(grid, cell);
+        const uint state = data.all[probe + 15];
+        if (state == 0 || (state & PROBE_INSIDE) != 0 || ivec3(data.all[probe + 12], data.all[probe + 13], data.all[probe + 14]) != cell)
+            continue;
+        const vec3 stands = vec3(cell) * size, toProbe = stands - place, toPlace = from - stands;
+        const vec3 near = mix(1.0 - part, part, vec3(side));
+        const float faces = dot(toProbe, normal) / max(length(toProbe), 1.0e-6) * 0.5 + 0.5;
+        float weight = faces * faces + 0.05;
+        // Chebyshev: how likely is it that nothing stands between, from the average distance that way and how much it varies
+        const float away = length(toPlace);
+        const vec2 spot = (Fold(toPlace / max(away, 1.0e-6)) * 0.5 + 0.5) * float(PROBE_WAYS) - 0.5, first = floor(spot), between = spot - first;
+        vec2 seen = vec2(0.0);
+        for (int j = 0; j < 4; j++) {
+            const ivec2 more = ivec2(j, j >> 1) & 1;
+            ivec2 one = ivec2(first) + more;
+            if (one.x < 0 || one.x >= PROBE_WAYS)       // over the edge, where the unfolded sides meet again
+                one = ivec2(clamp(one.x, 0, PROBE_WAYS - 1), PROBE_WAYS - 1 - one.y);
+            if (one.y < 0 || one.y >= PROBE_WAYS)
+                one = ivec2(PROBE_WAYS - 1 - one.x, clamp(one.y, 0, PROBE_WAYS - 1));
+            one = clamp(one, ivec2(0), ivec2(PROBE_WAYS - 1));
+            const vec2 share = mix(1.0 - between, between, vec2(more));
+            seen += unpackHalf2x16(data.all[probe + 16 + one.y * PROBE_WAYS + one.x]) * (share.x * share.y);
+        }
+        const float reached = away / size;              // the distances are counted in steps
+        if (reached > seen.x) {
+            const float varies = abs(seen.y - seen.x * seen.x) + 0.001, over = reached - seen.x, chance = varies / (varies + over * over);
+            weight *= max(chance * chance * chance, 0.0);
+        }
+        weight = max(weight, 1.0e-6);
+        if (weight < 0.2)
+            weight *= weight * weight * 25.0;           // a little light through a wall is seen in the dark
+        weight *= near.x * near.y * near.z;
+        light.all += ReadProbe(data, probe) * weight;
+        light.x += ReadProbe(data, probe + 3) * weight;
+        light.y += ReadProbe(data, probe + 6) * weight;
+        light.z += ReadProbe(data, probe + 9) * weight;
+        all += weight;
+    }
+    sure = smoothstep(0.0, 0.01, all);
+    const float share = 1.0 / max(all, 1.0e-12);
+    return sProbeLight(light.all * share, light.x * share, light.y * share, light.z * share);
+}
+
+// The finest grid that has the place, and between two of them something of both
+vec3 GetProbeLight(uvec2 from, vec3 place, vec3 normal, vec3 toEye)
+{
+    Probes probes = Probes(from);
+    vec3 light = vec3(0.0);
+    float left = 1.0;
+    for (int grid = 0; grid < PROBE_GRIDS && left > 0.01; grid++) {
+        const vec3 at = place / probes.steps[grid] - vec3(probes.corners[grid]), inside = min(at, vec3(PROBES - 1) - at);
+        float part = clamp(min(inside.x, min(inside.y, inside.z)) * 0.5 - 0.5, 0.0, 1.0);
+        if (part <= 0.0)
+            continue;
+        float sure;
+        const sProbeLight here = GetGridLight(probes, grid, place, normal, toEye, sure);
+        part *= sure * left;
+        if (part <= 0.0)
+            continue;
+        light += GetFrom(here, normal) * part;
+        left -= part;
+    }
+    return left > 0.99 ? probes.horizon : light / (1.0 - left);
+}

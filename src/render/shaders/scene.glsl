@@ -27,6 +27,7 @@ struct sCamera {
     uvec2  rayScene, things;    // for rays, see hit.glsl. 0 = there is none
     uint   ice;                 // what is inside of it (ice.glsl), in the table of textures
     float  puddles;             // how far they have grown, 0 to 1 (wet.glsl)
+    uvec2  probes;              // probes.glsl, if the constant below says that there are any
 };
 struct sObject {
     mat4x3 world;
@@ -85,6 +86,8 @@ const uint NOTHING = 0xffffffffu;
 // What is drawn in a way of its own: particles, those of them that light falls on, like smoke and snow, the marks of tyres, and rain, which is a model of lines. A particle is a rectangle on the picture. For those sObject::normal is the camera that
 // sees the world, and `view` of their own camera leads back there: middle, right and down as in sScreenRays, but for pixels, then the length of the first in x.
 layout(constant_id = 13) const int effect = 0;
+// The light from everywhere is what probes have found, not the guess of 2001
+layout(constant_id = 15) const bool probed = false;
 const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4;
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };
