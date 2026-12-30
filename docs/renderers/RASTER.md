@@ -35,7 +35,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D5b Motion blur and depth of field, as options that start off
+- [ ] D3d Depth inside the ice, wanted by the owner: cracks and bubbles below the surface that shift with the view (parallax), bluer further down. Patterns made by our own code, no game data. `/noice` turns it off too
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
@@ -142,3 +142,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   `/nobloom`, `/bloom`. 1280 x 720: GeForce MX130 0.8 ms, Intel UHD 3.1 ms, off there
 - D2b `/rayreflections`: where the picture does not show what is mirrored, a ray query in the pixel shader finds it (`FollowRay` in `reflect.glsl`, for models and icy ground; shaders of their own, as other cards cannot load them). What it hits is lit by the lamps of the thing that mirrors. The picture knows most of it already, so it stays an option until E3.
   RX 9060 XT, 1920 x 1080: 0.5 to 1.2 ms of then 2.0 to 4.0, of it 0.2 to 0.7 for the structures. Sandy Bay and Xalax crash with it on Mesa's processor driver, a fault of that. On that card D3 costs 0.03 to 0.7 ms, D4 0.2 to 0.6, D5a 0.03
+- D5b `/motionblur` and `/depthoffield`, off unless asked for: `lens.glsl` for `fastest.frag`, `motion.frag` and `focus.frag`, between the smooth edges (or the upscaling) and the exposure, so display and menus stay sharp. Both turn the smooth edges on.
+  Motion: half of the way since the last picture, at most a 60th of the height each way; the fastest thing of each tile smears over its edges, the own car stays sharp. Focus: sharp from 3 to 60 units, so that it never searches; soft things do not spread over sharp ones.
+  RX 9060 XT, 1920 x 1080: 0.8 to 0.9 and 0.4 to 0.6 ms. Intel UHD, 1280 x 720, half as many looks: 11 and 9 ms where all of it is soft
