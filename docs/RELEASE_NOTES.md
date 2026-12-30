@@ -47,7 +47,7 @@ For races over the network everybody should have the same version.
 
 - Races over the internet have been tested in simulated networks only, not yet between real connections. A server that has only IPv6 can only be reached by players with IPv6
 - `/hdr` has been tested without looking at a real HDR screen
-- The modern renderer has been tested on three graphics cards (Radeon RX 9060 XT, GeForce MX130, Intel UHD), and by programs and pictures only
+- The modern renderer has been tested on four graphics cards (Radeon RX 9060 XT, GeForce MX130, Intel UHD, Intel Iris Xe), and by programs and pictures only
 - Saving, bonus games and two players on one screen have hardly been tested, and real controllers and steering wheels not at all: how does it feel?
 - Saved games go into the same folder as those of the original, `Documents\Games\LEGO Racers 2`. Make a copy of yours first, or use another folder with `--data`
 

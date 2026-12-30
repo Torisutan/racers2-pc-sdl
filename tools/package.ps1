@@ -19,7 +19,7 @@ cmake --build $build --config RelWithDebInfo --target racers2 retailtest nettest
 
 # Only what every Windows has may be asked for.
 $program = Join-Path $build "RelWithDebInfo/racers2.exe"
-$visualStudio = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -prerelease -property installationPath
+$visualStudio = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products * -prerelease -property installationPath
 $dumpbin = Get-ChildItem "$visualStudio/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" | Select-Object -Last 1
 $needed = & $dumpbin /nologo /dependents $program | Select-String '^\s+(\S+\.dll)$' | ForEach-Object { $_.Matches[0].Groups[1].Value.ToLower() }
 $allowed = "advapi32", "bcrypt", "cfgmgr32", "dbghelp", "gdi32", "imm32", "kernel32", "ole32", "oleaut32", "setupapi", "shell32", "user32", "version", "winmm", "ws2_32"
