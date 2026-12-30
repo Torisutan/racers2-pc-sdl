@@ -36,6 +36,8 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 **E. Bounced light and speed**
 - [ ] E1 Light probes in the world, updated by ray queries. Compare a plain grid (DDGI) with split radiance cascades, against the reference picture
+  - What it can gain (tried with 8 rays for each pixel in place of the light from everywhere of 2001: the sky, one bounce, and what things give off themselves): error 0.378 to 0.317, light +34 % to +24 % on average of the worlds; Sandy Bay 0.311 to 0.180, Arctic 0.356 to 0.332, Dino Island 0.396 to 0.368, Mars 0.346 to 0.308, Xalax 0.481 to 0.397 (all with `/nobloom`). The rest is light that comes straight: sun on Dino Island where the reference has shade, the second sun and the lamps of Xalax
+  - The glow of a material has to stay, or the sky, bottles and signs turn dark
 - [ ] E2 The same without ray hardware: fewer probes, traced on the processor or baked at loading
 - [ ] E3 Levels low, middle, high, highest from measurements (is `/fsr` worth its time by then?); the first start picks one by a short test
 - [ ] E4 Steady pictures: pipelines made in advance, no picture over twice the average in ten races, small delay from key to picture
