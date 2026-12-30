@@ -18,9 +18,9 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_raysMirror(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
 {
-    static_assert(sizeof(sCardCamera) == 264 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 244 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 280 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 244 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -87,7 +87,7 @@ int cVulkanObjects::MakePipelines()
     layout.pPushConstantRanges = &pushed;
     if (!m_device.Check(vk.CreatePipelineLayout(m_device.m_device, &layout, 0, &m_layout), "vkCreatePipelineLayout"))
         return 0;
-    static const struct { const uint32_t *code; size_t size; } codes[10] = { { sObjectVertexCode, sizeof(sObjectVertexCode) },
+    static const struct { const uint32_t *code; size_t size; } codes[12] = { { sObjectVertexCode, sizeof(sObjectVertexCode) },
                                                                             { sObjectFragmentCode, sizeof(sObjectFragmentCode) },
                                                                             { sGroundVertexCode, sizeof(sGroundVertexCode) },
                                                                             { sGroundFragmentCode, sizeof(sGroundFragmentCode) },
@@ -96,8 +96,10 @@ int cVulkanObjects::MakePipelines()
                                                                             { sObjectDepthCode, sizeof(sObjectDepthCode) },
                                                                             { sGroundDepthCode, sizeof(sGroundDepthCode) },
                                                                             { sMovedVertexCode, sizeof(sMovedVertexCode) },
-                                                                            { sMovedFragmentCode, sizeof(sMovedFragmentCode) } };
-    for (int i = 0; i < 10; i++) {
+                                                                            { sMovedFragmentCode, sizeof(sMovedFragmentCode) },
+                                                                            { sObjectRaysFragmentCode, sizeof(sObjectRaysFragmentCode) },
+                                                                            { sGroundRaysFragmentCode, sizeof(sGroundRaysFragmentCode) } };
+    for (int i = 0; i < (m_rays ? 12 : 10); i++) {      // the last two only work on a card that follows rays
         VkShaderModuleCreateInfo info = {};
         info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
         info.pCode = codes[i].code;
@@ -134,7 +136,7 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         stages[i].stage = i ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT;
-        stages[i].module = m_shaders[look.onlyDepth == MOVEMENT ? 8 + i : look.onlyDepth ? 6 + look.ground : (look.ground ? 2 : 0) + i];
+        stages[i].module = m_shaders[look.onlyDepth == MOVEMENT ? 8 + i : look.onlyDepth ? 6 + look.ground : i && look.rays ? 10 + look.ground : (look.ground ? 2 : 0) + i];
         stages[i].pName = "main";
     }
     stages[0].pSpecializationInfo = stages[1].pSpecializationInfo = &constants;
@@ -1145,8 +1147,10 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
         look.water = 1;
         look.shines = 0;
     }
-    if (m_mirrors && !over && !IsSign(item) && GetRayCamera(item.camera) && model.draw.combine != 5 && m_materials[object.material].polish > 0.0f)
+    if (m_mirrors && !over && !IsSign(item) && GetRayCamera(item.camera) && model.draw.combine != 5 && m_materials[object.material].polish > 0.0f) {
         look.shines = look.mirrors = 1;
+        look.rays = m_raysMirror;
+    }
     if (!over)
         object.moved = AddMove(scene, item, model);
     AddDraw(item, over, object, look, order.buffer, order.first, count);
@@ -1191,15 +1195,17 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
         if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
         material.numLayers = (uint32_t)strip.numLayers;
-        look.mirrors = 0;
+        look.mirrors = look.rays = 0;
         for (int layer = 0; layer < 4; layer++) {
             const int texture = layer < strip.numLayers ? strip.textures[layer] : -1;
             material.layers[layer] = (uint32_t)m_textures.GetPlace(texture, 0);
             const sSurface surface = texture >= 0 ? (*m_surfaces)[(size_t)texture] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, false };
             material.clears[layer] = surface.clear;
             material.polishes[layer] = m_mirrors && surface.roughness >= 0.0f ? 1.0f - surface.roughness : 0.0f;
-            if (material.polishes[layer] > 0.0f && !over && GetRayCamera(item.camera))
+            if (material.polishes[layer] > 0.0f && !over && GetRayCamera(item.camera)) {
                 look.mirrors = 1;
+                look.rays = m_raysMirror;
+            }
         }
         object.material = AddMaterial(material);
         AddDraw(item, over, object, look, place.buffer, (uint32_t)(place.offset / sizeof(unsigned int)) + (uint32_t)strip.first, (uint32_t)strip.numIndices);
@@ -1430,6 +1436,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
     m_water = m_mirrors && views.water;
+    m_raysMirror = m_rays && views.raysMirror;
     for (size_t i = 0; i < toPicture.size(); i++) {
         sCardCamera camera = {};
         const sMatrix4 &view = i < numCameras ? scene.m_cameras[i].view : s_same;
@@ -1513,6 +1520,11 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         AddFlatsForRays(scene, views);
         m_rayScene = m_rays->Finish(m_stream);
     }
+    for (sCardCamera &camera : m_cameras)
+        if (m_raysMirror && m_rayScene != 0) {
+            PutAddress(camera.rayScene, m_rayScene);
+            PutAddress(camera.things, m_rays->GetThings());
+        }
     m_movements = Send(views.movements);
     const sTables tables = SendTables(sun);
     m_tiles = tables.shadows;
@@ -1607,7 +1619,7 @@ void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int w
     sLook look = step.way.look;
     if (kind != ALL) {
         look.onlyDepth = kind;
-        look.shines = look.byLamp = look.mirrors = look.water = 0;
+        look.shines = look.byLamp = look.mirrors = look.water = look.rays = 0;
     }
     if (kind == MOVEMENT)
         look.holes = 0;                             // the depth knows where they are
