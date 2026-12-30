@@ -18,6 +18,9 @@ struct cVulkanScreen {
     // Sends the commands and shows a picture (in TRANSFER_SRC_OPTIMAL) at x, y in the window, enlarged or reduced. What is beside it is black.
     struct sPlace { int x, y, width, height; };
     void Show(VkImage picture, int width, int height, const sPlace &place);
+    enum eColours { COLOURS_PLAIN, COLOURS_HDR10 };      // output.frag knows the numbers
+    eColours Colours() const { return m_colours; }      // what the window takes. Others than PLAIN only with cVulkanDevice::m_wantsHdr
+    void TellBrightness(float peak);    // the most in the pictures, in candela per square metre. Only for HDR10
     int  Finish();              // sends the commands and waits until they are done. 0 = failed
 
 private:
@@ -46,6 +49,8 @@ private:
     int                      m_width, m_height;         // of its pictures
     int                      m_windowWidth, m_windowHeight;     // of the window when they were made
     int                      m_outdated;
+    eColours                 m_colours;
+    float                    m_peak;            // the system knows it. 0 = it does not yet
     std::vector<VkImage>     m_windowPictures;
     std::vector<VkSemaphore> m_drawn;           // one for each of them: the screen may show it
 };

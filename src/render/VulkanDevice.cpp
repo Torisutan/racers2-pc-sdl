@@ -100,7 +100,7 @@ static bool HasCheckingLayer()
 
 cVulkanDevice::cVulkanDevice()
     : m_instance(VK_NULL_HANDLE), m_surface(VK_NULL_HANDLE), m_card(VK_NULL_HANDLE), m_properties(), m_memory(), m_device(VK_NULL_HANDLE), m_family(0),
-      m_queue(VK_NULL_HANDLE), m_abilities(), m_hasRays(0), m_messenger(VK_NULL_HANDLE), m_level(VULKAN_BASE), m_lost(0), m_loseEvery(0)
+      m_queue(VK_NULL_HANDLE), m_abilities(), m_hasRays(0), m_wantsHdr(0), m_messenger(VK_NULL_HANDLE), m_level(VULKAN_BASE), m_lost(0), m_loseEvery(0)
 {
 }
 
@@ -164,6 +164,10 @@ int cVulkanDevice::StartInstance()
         extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
         info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
     }
+
+    m_wantsHdr = m_level == VULKAN_MODERN && CmdLine_HasArg("/hdr") && HasExtension(available, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+    if (m_wantsHdr)
+        extensions.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
 
     VkDebugUtilsMessengerCreateInfoEXT messages = {};
     messages.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
@@ -371,6 +375,9 @@ int cVulkanDevice::StartDevice()
     std::vector<const char *> extensions(1, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
     if (HasExtension(GetExtensions(m_card), PORTABILITY_SUBSET))        // whoever has it wants it to be named
         extensions.push_back(PORTABILITY_SUBSET);
+    const bool hasMetadata = m_wantsHdr && HasExtension(GetExtensions(m_card), VK_EXT_HDR_METADATA_EXTENSION_NAME);
+    if (hasMetadata)
+        extensions.push_back(VK_EXT_HDR_METADATA_EXTENSION_NAME);
 
     const float priority = 1.0f;
     VkDeviceQueueCreateInfo queue = {};
@@ -421,6 +428,7 @@ int cVulkanDevice::StartDevice()
         SetStartError("The graphics driver has no %s.", missing);
         return 0;
     }
+    vk.SetHdrMetadataEXT = hasMetadata ? reinterpret_cast<PFN_vkSetHdrMetadataEXT>(vk.GetDeviceProcAddr(m_device, "vkSetHdrMetadataEXT")) : 0;
     vk.GetDeviceQueue(m_device, m_family, 0, &m_queue);
     return 1;
 }

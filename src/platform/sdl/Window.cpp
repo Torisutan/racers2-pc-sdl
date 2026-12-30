@@ -199,6 +199,20 @@ void PlatformWindowSize(int &width, int &height)
         width = height = 0;
 }
 
+int PlatformWindowHdr(float &white, float &peak)
+{
+    white = 203.0f;                     // what Wayland takes for white in a picture with HDR, whatever the screen makes of it (ITU-R BT.2408)
+    peak = 1.0f;
+    const SDL_PropertiesID properties = sWindow ? SDL_GetWindowProperties(sWindow) : 0;
+    if (properties == 0 || !SDL_GetBooleanProperty(properties, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false))
+        return 0;
+    const char *driver = SDL_GetCurrentVideoDriver();
+    if (driver == 0 || SDL_strcmp(driver, "wayland") != 0)
+        white = 80.0f * SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, white / 80.0f);
+    peak = SDL_GetFloatProperty(properties, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 1.0f);
+    return 1;
+}
+
 void PlatformSetWindowSize(int width, int height)
 {
     if (sWindow == 0)
