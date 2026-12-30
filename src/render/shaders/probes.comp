@@ -11,7 +11,6 @@
 #include "colour.glsl"
 layout(local_size_x = 64) in;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
-layout(set = 0, binding = 1) uniform textureCube cubes[];
 layout(set = 0, binding = 2) uniform sampler samplers[9];
 layout(push_constant, scalar) uniform Values {      // sProbePlaces, LightProbes.cpp
     uvec2 scene, things, objects, materials, more;
@@ -35,9 +34,12 @@ bool IsIts(Probes probes, int grid, ivec3 cell, uint state)
 
 #if STEP == 1
 #include "hit.glsl"
+const vec2 nearness = vec2(0.0);     // no camera
+#include "layers.glsl"
 #include "solid.glsl"
 #include "mirror.glsl"
 #define IS_WHITE false
+#define SKY_FROM Probes(more).skyFrom
 #include "path.glsl"
 const float MOST_LIGHT = 8.0;       // of one ray, or a lamp close by would make a probe flicker
 
@@ -47,11 +49,8 @@ vec3 GetLight(Probes probes, vec3 from, vec3 way, out float distance, out bool i
     Widen(way, WIDE, wayRight, wayDown);
     isBack = false;
     const sHit hit = FindSolid(0, from, 0.0, way, wayRight, wayDown, 1.0e9, distance);
-    if (hit.thing == NOTHING) {
-        if (probes.skyCube == NOTHING)
-            return probes.horizon;
-        return textureLod(samplerCube(cubes[probes.skyCube], samplers[0]), vec3(-way.z, -way.y, way.x), 3.0).rgb;     // see GetSurroundings in reflect.glsl
-    }
+    if (hit.thing == NOTHING)
+        return min(GetSky(way, wayRight, wayDown), vec3(MOST_LIGHT));
     const sPlace place = GetPlace(hit, from, way, wayRight, wayDown);
     isBack = place.isBack;
     const vec3 there = place.at + place.facing * (0.001 + 0.000008 * max(abs(place.at.x), max(abs(place.at.y), abs(place.at.z))));

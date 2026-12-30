@@ -209,13 +209,14 @@ void main()
         inShadow = ToSeen(max(ToLinear(inShadow) - lamp.rgb * loss, 0.0));
     }
     for (uint i = 0; i < surface.numLayers; i++) {
-        vec3 part = clamp(lit * weights[i], 0.0, 1.0);        // each for itself, so several together may be brighter than 1
+        vec3 part = probed ? vec3(weights[i]) : clamp(lit * weights[i], 0.0, 1.0);      // each for itself, so several together may be brighter than 1
         plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
         all += part;
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
     }
     const vec4 around = GetFree();
-    vec3 own = plain / max(all, 0.001);
+    // With probes the ground has a colour, and light falls on it, as in path.glsl. The weights are part of the colour.
+    vec3 own = probed ? clamp(plain * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0) : plain / max(all, 0.001);
     if (iceLooks > 0)
         own = GetIce(own, clamp(dot(weights, step(vec4(0.9), surface.clears)), 0.0, 1.0), seen, dFdx(seen), dFdy(seen), normalize(cross(dFdx(seen), dFdy(seen)) + vec3(0.0, 1.0e-12, 0.0)), normalize(camera.eye - seen));
     float puddle = 0.0;
@@ -225,7 +226,7 @@ void main()
         puddle = GetPuddle(level);
         own *= mix(SOAKED, SUNK, puddle);
     }
-    const vec3 before = ToLinear(dark), more = ToLinear(all) - before;
+    const vec3 before = ToLinear(probed ? inShadow : dark), more = ToLinear(probed ? lit : all) - before;
     vec3 there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw;
     if (probed)
         there = before + GetEverywhere(cross(dFdx(seen), dFdy(seen)), facing) * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw;

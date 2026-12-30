@@ -26,28 +26,8 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pat
 };
 
 #define IS_WHITE (Path(more).isWhite != 0)
+#define SKY_FROM vec3(0.0)
 #include "path.glsl"
-
-vec3 GetSky(vec3 way, vec3 wayRight, vec3 wayDown)
-{
-    if (Path(more).isWhite != 0)
-        return vec3(WHITE_LIGHT);
-    vec3 light = vec3(0.0), through = vec3(1.0);
-    float after = -1.0e30;
-    for (int times = 0; times < MOST_TIMES; times++) {
-        FindLayers(0, 8, vec3(0.0), 0.0, way, 1.0e9, after);
-        for (int i = 0; i < numLayers; i++) {
-            const sHit hit = layers[i].hit;
-            const sPlace place = GetPlace(hit, vec3(0.0), way, wayRight, wayDown);
-            light += through * (place.light + place.colour);         // lit or not, it is painted as it looks
-            through *= place.through;
-        }
-        if (numLayers < MOST || Most(through) <= 0.0)
-            break;
-        after = layers[MOST - 1].place;
-    }
-    return light;
-}
 
 const int MOST_BOUNCES = 64;            // hardly any path gets there
 const int SURE_BOUNCES = 3;             // after so many a path may end by chance, the darker it is the sooner. Those that go on count for the others
