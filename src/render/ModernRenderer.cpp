@@ -1278,8 +1278,8 @@ void cModernRenderer::FindLava()
 
 void cModernRenderer::AddOwnLamps(cScene &scene)
 {
-    // A path of light finds the lava itself. A chip in the processor needs a sixth more time for it.
-    if (m_followsRays || CmdLine_HasArg("/nolava") || (!IsLarge() && !CmdLine_HasArg("/lava")))
+    // A path of light finds the lava itself, and so do the rays of the probes. A chip in the processor needs a sixth more time for it.
+    if (m_followsRays || HasProbes() || CmdLine_HasArg("/nolava") || (!IsLarge() && !CmdLine_HasArg("/lava")))
         return;
     FindLava();
     int number = MAX_LIGHTS + 1;                        // one more than "/testlamp"
