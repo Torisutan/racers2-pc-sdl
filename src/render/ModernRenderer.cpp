@@ -36,9 +36,9 @@ struct cModernRenderer : cShaderRenderer {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -115,6 +115,8 @@ private:
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
     // What is smooth mirrors its surroundings: what the picture before shows of them, else the sky.
     int  HasMirrors() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/noreflections"); }
+    // The sun shines through the haze, and what throws a shadow does so there as well.
+    int  HasBeams() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobeams"); }
     int  FindSkyCube() const;           // in the table of cubes. -1 = there is none
     // "/upscale quality": the world is drawn with fewer pixels than the screen has, so many of them each way. 1 = with all
     float GetWantedPart() const;
@@ -149,6 +151,8 @@ private:
     sMatrix4 GetToPicture(const sSceneCamera &camera);
     void DrawSolid(VkCommandBuffer commands);
     void DrawOcclusion(VkCommandBuffer commands, int smooth);
+    void DrawBeams(VkCommandBuffer commands);
+    void AddBeams(VkCommandBuffer commands);
     sSkyLight FindSky(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
@@ -170,6 +174,7 @@ private:
     cVulkanScreenPass m_finish;         // from light to m_shown
     cVulkanScreenPass m_enclose, m_smooth;      // how free each place is, see sWorldViews
     cVulkanScreenPass m_stay;           // smooth edges from many pictures (steady.frag)
+    cVulkanScreenPass m_beams, m_shine; // sunlight in the haze, and how it gets into the picture
     cVulkanScreenPass m_enlarge;        // from the pixels that were drawn to those of the screen
     cFsr              m_fsr;            // or both at once
     int               m_usesFsr;        // HasFsr, for this size of the picture
@@ -203,6 +208,9 @@ private:
     cSystemVector<sSurface> m_surfaces; // for each texture,
     cSystemVector<char> m_knownSurfaces;        // and if its name has been looked up
     std::vector<VkRect2D> m_views;      // where the picture shows a world, one for each player
+    cSystemVector<int> m_firstTiles;    // sCameraShadows::first for each of m_worldViews.rays
+    float          m_sunWay[3], m_sunLight[3];  // to the sun, and its light
+    int            m_beamsMap, m_beamsPlace;    // the image of m_beams, and where it is in the table
     int            m_newWorld;          // it need not get used to the light slowly
     unsigned int   m_measured;          // the time of that
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
@@ -255,7 +263,7 @@ private:
 };
 
 static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
-                      SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM;
+                      SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM, BEAMS_FORMAT = VK_FORMAT_R16_SFLOAT;
 enum { MOVIE = cBasicRenderer::MAX_TEXTURES };       // its number in the table of textures
 enum { MAX_VIEWS = 4 };
 
@@ -272,6 +280,18 @@ struct sSteadyValues {                  // steady.frag
     int32_t         area[4], camera;
     uint32_t        light, depth, moved, before;
 };
+struct sBeamsValues {                   // beams.frag
+    sScreenRays  rays;
+    int32_t      area[4];
+    sPixelPlaces places;
+    uint32_t     depths, tiles[2];
+    float        eye[3], toSun[3];
+    uint32_t     map, first;
+    float        thick;
+    uint32_t     turn;
+};
+struct sShineValues { int32_t area[4]; float nearness[2], light[3]; uint32_t depth, depths, beams; };      // shine.frag
+static_assert(sizeof(sBeamsValues) == 128 && sizeof(sShineValues) == 48, "as in the shaders, and no card has to take more");
 struct sEnlargeValues { int32_t from[4], to[4]; uint32_t light; };      // enlarge.frag
 struct sRayCheckValues {                // raycheck.comp
     VkDeviceAddress scene, counts;
@@ -287,6 +307,13 @@ struct sFinishValues {                  // finish.frag
     float           sharpness, unused;
 };
 static_assert(sizeof(sExposureValues) == 40 && sizeof(sFinishValues) == 24, "as in the shaders");
+
+// A light of the game as a part of what is white, linear. ToLight in light.glsl
+static float ToLight(float seen)
+{
+    seen = std::min(std::max(seen, 0.0f), 1.5f);
+    return seen * (seen * (seen * 0.305306011f + 0.682171111f) + 0.012522878f);
+}
 
 int cModernRenderer::OpenOutput()
 {
@@ -344,6 +371,8 @@ int cModernRenderer::StartOutput()
         !m_smooth.Start(sSmoothFragmentCode, sizeof(sSmoothFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free) ||
         !m_stay.Start(sSteadyFragmentCode, sizeof(sSteadyFragmentCode), m_textureTable.m_layout, sizeof(sSteadyValues), LIGHT_FORMAT) ||
         !m_enlarge.Start(sEnlargeFragmentCode, sizeof(sEnlargeFragmentCode), m_textureTable.m_layout, sizeof(sEnlargeValues), LIGHT_FORMAT, { IsLarge() ? 0u : 1u }) ||
+        (HasBeams() && (!m_beams.Start(sBeamsFragmentCode, sizeof(sBeamsFragmentCode), m_textureTable.m_layout, sizeof(sBeamsValues), BEAMS_FORMAT) ||
+                        !m_shine.Start(sShineFragmentCode, sizeof(sShineFragmentCode), m_textureTable.m_layout, sizeof(sShineValues), LIGHT_FORMAT, {}, true))) ||
         (HasFsr() && !m_fsr.Start(m_textureTable.m_layout)) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
@@ -376,6 +405,8 @@ void cModernRenderer::StopOutput()
         m_smooth.Stop();
         m_stay.Stop();
         m_enlarge.Stop();
+        m_beams.Stop();
+        m_shine.Stop();
         m_fsr.Stop();
         m_checkRays.Stop();
         m_findHits.Stop();
@@ -389,6 +420,7 @@ void cModernRenderer::StopOutput()
         m_textureTable.Stop();
         m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
         m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
+        m_beamsPlace = -1;
         m_hasLast = 0;
         m_sentTerrain = 0;
         m_sender.Stop();
@@ -599,10 +631,11 @@ int cModernRenderer::MakePicture(int width, int height)
     m_textureTable.RemoveView(m_shadowPlace);
     m_textureTable.RemoveView(m_worldViews.occlusion);
     m_textureTable.RemoveView(m_worldViews.solid);
-    for (const int place : { m_rawPlace, m_depthPlace, m_movedPlace, m_lightNowPlace, m_lastPlace, m_smallPlace })
+    for (const int place : { m_rawPlace, m_depthPlace, m_movedPlace, m_lightNowPlace, m_lastPlace, m_smallPlace, m_beamsPlace })
         m_textureTable.RemoveView(place);
     m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
     m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
+    m_beamsPlace = m_beamsMap = -1;
     m_hasLast = 0;
     ClearViews();
     m_sun.m_tiles.clear();
@@ -643,6 +676,12 @@ int cModernRenderer::MakePicture(int width, int height)
             used.push_back({ m_last, GRAPH_SAMPLED });
     }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
+    if (HasBeams()) {
+        m_beamsMap = m_graph.AddImage("beams", BEAMS_FORMAT, (width + 1) / 2, (height + 1) / 2);
+        m_graph.AddPass("Beams", { { m_shadowMap, GRAPH_SAMPLED }, { m_solid, GRAPH_SAMPLED }, { m_beamsMap, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawBeams(commands); });
+        m_graph.AddPass("Shine", { { m_depth, GRAPH_SAMPLED }, { m_solid, GRAPH_SAMPLED }, { m_beamsMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR } },
+                        [this](VkCommandBuffer commands) { AddBeams(commands); });
+    }
     if (m_reference.IsOn()) {
         if (!m_reference.Resize(width, height))
             return 0;
@@ -721,6 +760,11 @@ int cModernRenderer::MakePicture(int width, int height)
         if (m_depthPlace < 0 || m_movedPlace < 0 || m_lightNowPlace < 0 || m_lastPlace < 0)
             return 0;
     }
+    if (m_beamsMap >= 0) {
+        m_beamsPlace = m_textureTable.AddView(m_graph.GetView(m_beamsMap));
+        if (m_beamsPlace < 0)
+            return 0;
+    }
     m_width = width;
     m_height = height;
     return 1;
@@ -738,6 +782,7 @@ void cModernRenderer::ClearViews()
     m_worldViews.rays.clear();
     m_worldViews.movements.clear();
     m_worldViews.known.clear();
+    m_firstTiles.clear();
     m_eyes.clear();
     m_steadyViews.clear();
     m_seenViews.clear();
@@ -1080,7 +1125,12 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
         return;
     if (m_sun.m_tiles.empty())
         m_sun.Begin(m_shadowSize, (int)m_views.size());
-    const Vector &direction = scene.m_allLights[(size_t)scene.m_sun].settings.direction;
+    const sLightSettings &sun = scene.m_allLights[(size_t)scene.m_sun].settings;
+    const Vector &direction = sun.direction;
+    const float way[3] = { -direction.x, -direction.y, -direction.z }, colours[3] = { sun.diffuse.r, sun.diffuse.g, sun.diffuse.b };
+    memcpy(m_sunWay, way, sizeof(m_sunWay));
+    for (int i = 0; i < 3; i++)
+        m_sunLight[i] = ToLight(colours[i]);
     for (int pass = 0; pass < 2; pass++) {
         int found = 0;
         for (const sSceneItem &item : scene.m_items) {
@@ -1204,6 +1254,7 @@ void cModernRenderer::FindWorldViews(const cScene &scene)
         sEye eye = {};
         cVulkanObjects::FindEye(camera.view, eye.place);
         m_eyes.push_back(eye);
+        m_firstTiles.push_back(found.first);
         m_steadyViews.push_back({ { left, top }, { (uint32_t)(right - left), (uint32_t)(bottom - top) } });
         m_seenViews.push_back({ { shownLeft, shownTop }, { (uint32_t)(std::min(shown.x + shown.w, m_width) - shownLeft), (uint32_t)(std::min(shown.y + shown.h, m_height) - shownTop) } });
         m_enclosedViews.push_back({ { left / 2, top / 2 }, { (uint32_t)((right + 1) / 2 - left / 2), (uint32_t)((bottom + 1) / 2 - top / 2) } });
@@ -1354,13 +1405,6 @@ sRayValues cModernRenderer::GetRayValues(size_t number) const
              { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width, (uint32_t)RAY_FLAT << std::min(number, (size_t)MOST_RAY_CAMERAS - 1), 0 };
 }
 
-// A light of the game as a part of what is white, linear. ToLight in light.glsl
-static float ToLight(float seen)
-{
-    seen = std::min(std::max(seen, 0.0f), 1.5f);
-    return seen * (seen * (seen * 0.305306011f + 0.682171111f) + 0.012522878f);
-}
-
 // Of the lights from far away only the brightest is the sun. The others stood for the light of the sky, which is found here.
 void cModernRenderer::FindLamps(const cScene &scene)
 {
@@ -1507,6 +1551,50 @@ void cModernRenderer::DrawOcclusion(VkCommandBuffer commands, int smooth)
         parts.push_back({ view, &values.back() });
     }
     (smooth ? m_smooth : m_enclose).Draw(commands, m_graph.GetView(smooth ? m_free : m_raw), (m_width + 1) / 2, (m_height + 1) / 2, m_textureTable.m_set, parts);
+}
+
+void cModernRenderer::DrawBeams(VkCommandBuffer commands)
+{
+    const float THICK = 1.0f / 350.0f;
+    std::vector<sBeamsValues> values;
+    std::vector<cVulkanScreenPass::sPart> parts;
+    values.reserve(m_enclosedViews.size());     // `parts` points into it
+    const VkDeviceAddress tiles = m_objects.GetTiles();
+    for (size_t i = 0; i < m_enclosedViews.size() && tiles != 0; i++) {
+        if (m_firstTiles[i] < 0)
+            continue;
+        const VkRect2D &view = m_enclosedViews[i];
+        const sEye &eye = m_eyes[i];
+        values.push_back({ m_worldViews.rays[i], { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height }, m_worldViews.places[i],
+                           (uint32_t)m_worldViews.solid, { (uint32_t)tiles, (uint32_t)(tiles >> 32) }, { eye.place[0], eye.place[1], eye.place[2] }, { m_sunWay[0], m_sunWay[1], m_sunWay[2] },
+                           (uint32_t)m_shadowPlace, (uint32_t)m_firstTiles[i], THICK, m_numPictures });
+        parts.push_back({ view, &values.back() });
+    }
+    if (!parts.empty())
+        m_beams.Draw(commands, m_graph.GetView(m_beamsMap), (m_width + 1) / 2, (m_height + 1) / 2, m_textureTable.m_set, parts);
+}
+
+void cModernRenderer::AddBeams(VkCommandBuffer commands)
+{
+    // The haze has the colour of the sky close to the horizon.
+    const float STRONG = 0.8f, (&horizon)[3] = m_skyLight.horizon, most = std::max(horizon[0], std::max(horizon[1], horizon[2]));
+    float light[3];
+    for (int i = 0; i < 3; i++)
+        light[i] = most > 0.0f ? m_sunLight[i] * STRONG * horizon[i] / most : 0.0f;
+    std::vector<sShineValues> values;
+    std::vector<cVulkanScreenPass::sPart> parts;
+    values.reserve(m_enclosedViews.size());     // `parts` points into it
+    for (size_t i = 0; i < m_enclosedViews.size() && m_objects.GetTiles() != 0; i++) {
+        if (m_firstTiles[i] < 0)
+            continue;
+        const VkRect2D &view = m_enclosedViews[i];
+        const sScreenRays &rays = m_worldViews.rays[i];
+        values.push_back({ { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height }, { rays.nearness[0], rays.nearness[1] },
+                           { light[0], light[1], light[2] }, (uint32_t)m_depthPlace, (uint32_t)m_worldViews.solid, (uint32_t)m_beamsPlace });
+        parts.push_back({ m_steadyViews[i], &values.back() });
+    }
+    if (!parts.empty())
+        m_shine.Draw(commands, m_graph.GetView(m_light), m_width, m_height, m_textureTable.m_set, parts, true);
 }
 
 void cModernRenderer::DrawSunShadows(VkCommandBuffer commands)

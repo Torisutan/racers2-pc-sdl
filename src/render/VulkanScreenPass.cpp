@@ -3,7 +3,7 @@
 #include "shaders/ScreenShaders.h"
 
 int cVulkanScreenPass::Start(const uint32_t *code, size_t codeSize, VkDescriptorSetLayout textures, uint32_t size, VkFormat format,
-                             const std::vector<uint32_t> &constants)
+                             const std::vector<uint32_t> &constants, bool adds)
 {
     const VkDevice device = m_device.m_device;
     const VkPushConstantRange pushed = { VK_SHADER_STAGE_FRAGMENT_BIT, 0, size };
@@ -54,6 +54,11 @@ int cVulkanScreenPass::Start(const uint32_t *code, size_t codeSize, VkDescriptor
     samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState mixing = {};
     mixing.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    if (adds) {
+        mixing.blendEnable = VK_TRUE;
+        mixing.srcColorBlendFactor = mixing.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+        mixing.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
+    }
     VkPipelineColorBlendStateCreateInfo blending = {};
     blending.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     blending.attachmentCount = 1;
