@@ -18,7 +18,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_ice(0), m_raysMirror(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_ice(0), m_particles(0), m_raysMirror(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
 {
     static_assert(sizeof(sCardCamera) == 284 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 264 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
@@ -116,23 +116,24 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
-    const VkBool32 values[11] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
+    const VkBool32 values[12] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
                                  look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE,
-                                 look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u };
+                                 look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect };
     const float finer = m_isSteady && !look.over ? (look.small ? log2f(m_smallPart) : 0.0f) - 0.5f : 0.0f;
     const int32_t shown = look.over ? 0 : m_shown;
     unsigned char data[sizeof(values) + sizeof(finer) + sizeof(shown)];
     memcpy(data, values, sizeof(values));
     memcpy(data + sizeof(values), &finer, sizeof(finer));
     memcpy(data + sizeof(values) + sizeof(finer), &shown, sizeof(shown));
-    const VkSpecializationMapEntry places[13] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
+    const VkSpecializationMapEntry places[14] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) }, { 4, 4 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 5, 5 * sizeof(VkBool32), sizeof(VkBool32) }, { 6, sizeof(values), sizeof(finer) },
                                                 { 7, 6 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 8, sizeof(values) + sizeof(finer), sizeof(shown) },
                                                 { 9, 7 * sizeof(VkBool32), sizeof(VkBool32) }, { 10, 8 * sizeof(VkBool32), sizeof(VkBool32) },
-                                                { 11, 9 * sizeof(VkBool32), sizeof(VkBool32) }, { 12, 10 * sizeof(VkBool32), sizeof(VkBool32) } };
-    const VkSpecializationInfo constants = { 13, places, sizeof(data), data };
+                                                { 11, 9 * sizeof(VkBool32), sizeof(VkBool32) }, { 12, 10 * sizeof(VkBool32), sizeof(VkBool32) },
+                                                { 13, 11 * sizeof(VkBool32), sizeof(VkBool32) } };
+    const VkSpecializationInfo constants = { 14, places, sizeof(data), data };
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -658,7 +659,7 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     }
     material.darkens = Darkens(item.state);
     material.haze = GetHaze(item);
-    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };
+    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };
     sVector4 &diffuse = material.material.diffuse;
     if (model.material.glow.w != 0.0f && model.lights >= 0) {       // somebody painted light into the vertices
         material.sun = 1;
@@ -767,6 +768,9 @@ void cVulkanObjects::SortDraws()
     m_firstUnsorted = m_draws.size();
 }
 
+// sLook::effect, as in scene.glsl
+enum { PARTICLES = 1, MARKS = 2, MIST = 3 };
+
 static uint32_t At(int offset) { return (uint32_t)offset / 4; }
 
 static void PutAddress(uint32_t (&to)[2], VkDeviceAddress address)
@@ -828,11 +832,12 @@ size_t cVulkanObjects::FindLights(const cScene &scene, int chosen, int camera, c
         if (m_lightSets[i].chosen == chosen && m_lightSets[i].lamps == lamps)
             return i;
     sLightSet set = { chosen, lamps, (uint32_t)m_lights.size(), 0 };
-    const sSceneLights &lights = scene.m_lights[(size_t)chosen];
-    for (int i = 0; i < lights.count; i++) {
-        if (m_throwsShadows && lights.lights[i].type != LIGHT_DIRECTIONAL)
+    const size_t count = chosen < 0 ? scene.m_allLights.size() : (size_t)scene.m_lights[(size_t)chosen].count;
+    for (size_t i = 0; i < count; i++) {
+        const sLightSettings &light = chosen < 0 ? scene.m_allLights[i].settings : scene.m_lights[(size_t)chosen].lights[i];
+        if ((m_throwsShadows || chosen < 0) && light.type != LIGHT_DIRECTIONAL)
             continue;
-        m_lights.push_back(GetShaderLight(lights.lights[i], s_same));
+        m_lights.push_back(GetShaderLight(light, s_same));
         m_lights.back().cone.w = m_throwsShadows && IsSun(scene, m_lights.back()) ? 1.0f : 0.0f;
     }
     for (size_t i = 0; i < 64; i++)
@@ -1084,6 +1089,14 @@ uint32_t cVulkanObjects::AddMove(const cScene &scene, const sSceneItem &item, co
     return (uint32_t)m_moves.size() - 1;
 }
 
+// The marks of tyres: only their texture says what they are (MaterialRules.cpp). They take their colour away from what is below.
+static bool IsMark(const sSceneItem &item, const sSceneModel &model, const cSystemVector<sSurface> &surfaces)
+{
+    const int texture = item.textures[0].number;
+    return model.lights < 0 && item.layer == SCENE_WORLD && item.state.blend && item.state.blendSource == BLEND_ZERO && item.state.blendThere == BLEND_NOT_SOURCE_COLOUR && texture >= 0 &&
+           surfaces[(size_t)texture].roughness >= 0.0f;
+}
+
 void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int over)
 {
     const sSceneModel &model = scene.m_models[(size_t)item.number];
@@ -1161,6 +1174,18 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
         look.bumps = 1;
     if (!over)
         object.moved = AddMove(scene, item, model);
+    if (m_particles && !over && GetRayCamera(item.camera) && IsMark(item, model, *m_surfaces)) {
+        // It takes light away, and now adds some as well: that needs another way to mix the two.
+        const sLightSet &set = m_lightSets[FindLights(scene, -1, item.camera, 0, false)];
+        object.firstLight = set.first;
+        object.numLights = set.count;
+        look.effect = MARKS;
+        sSceneItem mark = item;
+        mark.state.blendSource = BLEND_ONE;
+        mark.state.blendThere = BLEND_NOT_SOURCE_ALPHA;
+        AddDraw(mark, over, object, look, order.buffer, order.first, count);
+        return;
+    }
     AddDraw(item, over, object, look, order.buffer, order.first, count);
 }
 
@@ -1207,7 +1232,7 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
         for (int layer = 0; layer < 4; layer++) {
             const int texture = layer < strip.numLayers ? strip.textures[layer] : -1;
             material.layers[layer] = (uint32_t)m_textures.GetPlace(texture, 0);
-            const sSurface surface = texture >= 0 ? (*m_surfaces)[(size_t)texture] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };
+            const sSurface surface = texture >= 0 ? (*m_surfaces)[(size_t)texture] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };
             material.heights[layer] = surface.bump;
             look.bumps |= surface.bump > 0.0f && !over && GetRayCamera(item.camera);
             material.clears[layer] = surface.clear;
@@ -1251,9 +1276,30 @@ void cVulkanObjects::AddFlat(const cScene &scene, const sSceneItem &item, int ov
     object.numLights = -1;
     sLook look = {};
     look.holes = item.leastAlpha > 0.0f;
+    // Each particle has six vertices, see cShaderRenderer::RenderParticle.
+    if (m_particles && !over && item.world < 0 && item.layer == SCENE_PARTICLES && GetRayCamera(item.camera) && item.state.blend && item.state.depthTest && flat.count % 6 == 0) {
+        look.effect = PARTICLES;
+        object.normal = (uint32_t)item.camera;
+        const int texture = item.textures[0].number;
+        if (texture >= 0 && (*m_surfaces)[(size_t)texture].mist > 0.0f && item.state.blendSource == BLEND_ONE && item.state.blendThere == BLEND_NOT_SOURCE_COLOUR) {
+            // In 2001 it was light. Now it covers as much as it was bright, and gets light itself, which needs another way to mix the two.
+            look.effect = MIST;
+            const sLightSet &set = m_lightSets[FindLights(scene, -1, item.camera, 0, false)];
+            object.firstLight = set.first;
+            object.numLights = set.count;
+            material.haze = 1;
+            object.material = AddMaterial(material);
+        }
+    }
     if (m_rays && m_only == NO_WORLD && !over && GetRayCamera(item.camera) && (item.layer == SCENE_PARTICLES || item.layer == SCENE_POLYGONS))
         m_rayFlats.push_back({ item.camera, item.world, (uint32_t)m_objects.size(), flat.first, flat.count });
-    AddDraw(item, over, object, look, m_memory.GetBuffer(m_strip), (uint32_t)(m_strip.offset / sizeof(unsigned short)), (uint32_t)(flat.count - 2) * 3);
+    sSceneItem drawn = item;
+    if (look.effect == MIST)
+        drawn.state.blendThere = BLEND_NOT_SOURCE_ALPHA;
+    // Many sparks over each other were cut off at white in 2001, each colour for itself, so flames stayed yellow. Here they would go on getting brighter, and pale.
+    else if (look.effect == PARTICLES && item.state.blendSource == BLEND_ONE && item.state.blendThere == BLEND_ONE)
+        drawn.state.blendThere = BLEND_NOT_SOURCE_COLOUR;
+    AddDraw(drawn, over, object, look, m_memory.GetBuffer(m_strip), (uint32_t)(m_strip.offset / sizeof(unsigned short)), (uint32_t)(flat.count - 2) * 3);
 }
 
 void cVulkanObjects::AddVolume(const cScene &scene, const sSceneItem &item, int over, cVertexBuffer &buffer)
@@ -1449,6 +1495,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_water = m_mirrors && views.water;
     m_ice = views.ice >= 0;
     m_raysMirror = m_rays && views.raysMirror;
+    m_particles = views.particles && m_only == EVERYTHING && m_shown == 0;
     for (size_t i = 0; i < toPicture.size(); i++) {
         sCardCamera camera = {};
         const sMatrix4 &view = i < numCameras ? scene.m_cameras[i].view : s_same;
@@ -1466,16 +1513,28 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         }
         if (i < numCameras && shadows[i].rays >= 0) {
             const size_t number = (size_t)shadows[i].rays;
+            memcpy(camera.nearness, views.rays[number].nearness, sizeof(camera.nearness));
             if (views.occlusion >= 0) {
                 camera.occlusion = (uint32_t)views.occlusion;
                 camera.solid = (uint32_t)views.solid;
-                memcpy(camera.nearness, views.rays[number].nearness, sizeof(camera.nearness));
                 camera.places = views.places[number];
             }
             if (views.known[number]) {
                 camera.movement = (uint32_t)number;
                 camera.last = (uint32_t)std::max(views.last, 0);
             }
+        }
+        if (i >= numCameras && i - numCameras < numCameras && shadows[i - numCameras].rays >= 0) {
+            // From pixels back into the world, for particles. Nothing else needs `view` here.
+            const sScreenRays &rays = views.rays[(size_t)shadows[i - numCameras].rays];
+            const cRect &area = scene.m_cameras[i - numCameras].area;
+            const float right = 2.0f / (float)area.w, down = 2.0f / (float)area.h;
+            for (int k = 0; k < 3; k++) {
+                camera.view[0][k] = rays.middle[k] - rays.right[k] * (1.0f + right * (float)area.x) - rays.down[k] * (1.0f + down * (float)area.y);
+                camera.view[1][k] = rays.right[k] * right;
+                camera.view[2][k] = rays.down[k] * down;
+            }
+            camera.view[3][0] = sqrtf(rays.middle[0] * rays.middle[0] + rays.middle[1] * rays.middle[1] + rays.middle[2] * rays.middle[2]);
         }
         if (i < numCameras) {
             m_rayCameras.push_back((char)(shadows[i].rays + 1));
@@ -1632,7 +1691,7 @@ void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int w
     sLook look = step.way.look;
     if (kind != ALL) {
         look.onlyDepth = kind;
-        look.shines = look.byLamp = look.mirrors = look.water = look.rays = look.ice = look.bumps = 0;
+        look.shines = look.byLamp = look.mirrors = look.water = look.rays = look.ice = look.bumps = look.effect = 0;
     }
     if (kind == MOVEMENT)
         look.holes = 0;                             // the depth knows where they are

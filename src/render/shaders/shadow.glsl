@@ -61,6 +61,20 @@ float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
     return 1.0;
 }
 
+// With a single look, for what has no surface, like smoke.
+float GetSunInAir(uint first, uint count, uint map, vec3 seen)
+{
+    for (uint i = first; i < first + count; i++) {
+        const vec3 there = TILE(i).toTile * vec4(seen, 1.0);
+        const float outside = max(abs(there.x), abs(there.y));
+        if (outside > 1.0 - TILE(i).edge || there.z > 1.0)
+            continue;
+        const float light = Compare(map, TILE(i).corner + (there.xy * 0.5 + 0.5) * TILE(i).size, there.z, vec2(textureSize(sampler2D(pictures[map], samplers[4]), 0)));
+        return i + 1 == first + count ? mix(light, 1.0, smoothstep(0.8, 1.0 - TILE(i).edge, outside)) : light;
+    }
+    return 1.0;
+}
+
 // The same for the lamp of a camera. Its edges are the same everywhere.
 float GetLampShadow(uint number, uint map, vec3 seen, vec3 normal)
 {

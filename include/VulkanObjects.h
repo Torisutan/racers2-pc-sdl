@@ -30,6 +30,7 @@ struct sWorldViews {
     int water;                                      // it gets waves and the like (water.glsl). Only with cVulkanObjects::Start's `mirrors`
     int raysMirror;                                 // rays find what the picture does not show of what is mirrored. Only with cVulkanObjects::Start's `rays`
     int ice;                                        // what is inside of it (IcePattern.h), in the table of textures. -1 = there is no ice
+    int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
     cSystemVector<sScreenRays>     rays;            // sCameraShadows::rays is the number in this and the next two
     cSystemVector<sScreenMovement> movements;
@@ -101,7 +102,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; VkDeviceAddress address; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors, water, rays, ice, bumps; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors, water, rays, ice, bumps, effect; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -164,7 +165,7 @@ private:
 
     int   MakePipelines();
     // All lamps that reach a ball, and what shines everywhere of those the game has chosen. `ball` 0 = all
-    // that `camera` sees. Returns the number in m_lightSets.
+    // that `camera` sees. `chosen` -1 = no matter what the game has chosen. Returns the number in m_lightSets.
     bool   IsByLamp(const sLightSet &set, int camera) const;
     size_t FindLights(const cScene &scene, int chosen, int camera, const sBall *ball, bool isSign);
     bool   Sees(int camera, const Vector &middle, float radius) const;
@@ -231,6 +232,7 @@ private:
     VkFormat               m_light, m_depth, m_seen;
     int                    m_water;             // sWorldViews::water, while Add works
     int                    m_ice;               // is sWorldViews::ice there? The same
+    int                    m_particles;         // sWorldViews::particles, the same
     int                    m_raysMirror;        // sWorldViews::raysMirror, while Add works
     int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces, m_mirrors;       // what the shaders are made for
     VkShaderModule         m_shaders[12];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved; objects, ground with rays

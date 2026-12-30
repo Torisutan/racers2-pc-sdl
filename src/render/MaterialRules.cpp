@@ -14,6 +14,7 @@ static const char s_ownRules[] = R"(
 *TYRE*            roughness 0.9
 *TREAD*           roughness 0.9
 *TRACKS*          roughness 0.8
+SKIDMARK*         roughness 0.35              # rubber on the road
 *TENT?_PACKED*    roughness 0.9
 TENT_PACKED*      roughness 0.9
 *SAIL*            roughness 0.8
@@ -50,6 +51,10 @@ TEXTURE10.TGA     bump 0.5
 *SCRUB*           bump 0.5
 *ICEYWALL*        bump 0.4
 IGLOO*            bump 0.5                    # one has a normal map of its own
+SMOKE*            mist 1                      # particles that are no light themselves, as flares and sparks are
+WATER_DROPLET*    mist 1
+SNOWFLAKE*        mist 1
+GEYSER*           mist 1
 )";
 
 // One word, or what is between quotation marks. Empty = the line is at its end.
@@ -95,8 +100,8 @@ static bool Matches(const char *pattern, const char *name)
 
 void cMaterialRules::AddLine(const std::string &line)
 {
-    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump" };
-    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f };
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f };
     size_t at = 0;
     sRule rule = {};
     rule.pattern = ReadWord(line, at);
@@ -157,13 +162,13 @@ sSurface cMaterialRules::Find(const char *texture) const
     for (const char *at = texture; *at; at++)
         if (*at == '\\' || *at == '/')
             name = at + 1;
-    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
     for (const sRule &rule : m_rules)
         if (Matches(rule.pattern.c_str(), rule.pattern.find('\\') == std::string::npos ? name : texture))
             for (size_t i = 0; i < NUM_VALUES; i++)
                 if (rule.given[i])
                     values[i] = rule.values[i];
-    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], Matches("*\\SHADOW\\*", texture) };
+    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], values[MIST], Matches("*\\SHADOW\\*", texture) };
 }
 
 float GetRoughness(float power)

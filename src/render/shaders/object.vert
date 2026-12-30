@@ -48,6 +48,61 @@ vec4 GetHaze(uint kind, vec3 way, float thick, vec3 horizon, float open)
 }
 #endif
 
+#if !ONLY_DEPTH && !TERRAIN
+vec3 FindPlace(sObject object, vec3 pixel)
+{
+    const vec2 nearness = Cameras(cameras).all[object.normal].nearness;
+    const mat4x3 back = Cameras(cameras).all[object.camera].view;
+    return Cameras(cameras).all[object.normal].eye + (back[0] + back[1] * pixel.x + back[2] * pixel.y) / (nearness.x * pixel.z + nearness.y);
+}
+
+// A particle gets light as if it were a ball. In the open sun it is on average as bright as in 2001, whose smoke knew no light: that is what its colour was chosen for.
+const float ROUND = 0.35;       // so much brighter is the side to the sun
+const float IN_SUN = 0.6;       // the most that a shadow takes away
+void LightParticle(sObject object, sMaterial surface)
+{
+    Points points = Points(object.points);
+    const uint first = uint(gl_VertexIndex) / 6 * 6;            // two corners are there twice, see cShaderRenderer::RenderParticle
+    const vec3 corner = FindPlace(object, ReadVector(points, first * object.size + object.position)), other = FindPlace(object, ReadVector(points, (first + 5) * object.size + object.position));
+    seen = FindPlace(object, ReadVector(points, uint(gl_VertexIndex) * object.size + object.position));
+    const vec3 middle = (corner + other) * 0.5, toEye = Cameras(cameras).all[object.normal].eye - middle;
+    const float radius = max(distance(corner, other) * 0.5, 1.0e-4);
+    open = radius * 0.7 / max(Cameras(cameras).all[object.camera].view[3].x, 1.0e-6);
+    haze = GetHaze(surface.haze, -toEye, Cameras(cameras).all[object.normal].haze, Cameras(cameras).all[object.normal].horizon, 1.0);
+    gloss = vec3(1.0);
+    if (effect != MIST)
+        return;
+    const vec3 normal = normalize((seen - middle) / radius * 0.8 + normalize(toEye) * 0.6);
+    float everywhere = 0.0, direct = 0.0, towards = 0.0;
+    vec3 lamps = vec3(0.0), toLight;
+    for (int i = 0; i < object.numLights; i++) {
+        const uint light = object.firstLight + uint(i);
+        float strength;
+        if (!Meet(light, middle, toLight, strength))
+            continue;
+        const vec3 bright = max(LIGHT(light).diffuse.rgb, 0.0);
+        if (LIGHT(light).position.w != 0.0) {
+            lamps += ToLight(min(bright * strength, MOST)) * (0.6 + 0.4 * dot(normal, toLight));
+            continue;
+        }
+        everywhere += dot(max(LIGHT(light).ambient.rgb, 0.0), vec3(1.0 / 3.0));
+        if (LIGHT(light).cone.w == 1.0) {
+            direct = dot(bright, vec3(1.0 / 3.0));
+            towards = dot(normal, toLight);
+        } else {
+            everywhere += dot(bright, vec3(0.5 / 3.0));
+        }
+    }
+    const float part = min(direct / (direct + everywhere + 0.001), IN_SUN);
+    gloss = (1.0 - part) * SKY_LIGHT(Cameras(cameras).all[object.normal], normal, 1.0) + lamps;
+    sun = vec3(part * (1.0 + ROUND * towards));
+    // Flames are drawn as smoke of a strong colour. That is light again, and gets none.
+    const float most = max(shade.r, max(shade.g, shade.b)), flame = smoothstep(0.3, 0.6, (most - min(shade.r, min(shade.g, shade.b))) / max(most, 0.001));
+    gloss = mix(gloss, vec3(1.0), flame);
+    sun *= 1.0 - flame;
+}
+#endif
+
 #if ONLY_DEPTH
 void main()
 {
@@ -66,7 +121,7 @@ void main()
     Points points = Points(object.points);
     uint first = uint(gl_VertexIndex) * object.size;
     vec3 position = ReadVector(points, first + object.position);
-    vec3 normal = object.normal == NOTHING ? vec3(0.0) : ReadVector(points, first + object.normal);
+    vec3 normal = object.normal == NOTHING || effect == PARTICLES || effect == MIST ? vec3(0.0) : ReadVector(points, first + object.normal);
     vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(points.all[first + object.colour]).bgra;
     place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(points.all[first + object.place], points.all[first + object.place + 1]));
     number = gl_InstanceIndex;
@@ -103,6 +158,14 @@ void main()
     lamp = vec4(0.0);
     shade = colour;
     haze = onScreen ? vec4(0.0, 0.0, 0.0, 1.0) : GetHaze(surface.haze, seen - camera.eye, camera.haze, camera.horizon, GetOpen(surface.sun == 2 ? 1 : surface.sun, colour.rgb));
+#if !TERRAIN
+    if (effect != 0) {
+        isLit = 0;
+        if (effect != MARKS)
+            LightParticle(object, surface);
+        return;
+    }
+#endif
     if (object.numLights < 0)
         return;
     if (!onScreen) {
