@@ -36,7 +36,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 **D. Bells and whistles**
 - [ ] D2b Reflections by rays where `m_hasRays` and the picture does not show it (`FindOnPicture` in `reflect.glsl` finds nothing): what is hit needs its light (`hit.glsl`, `GetLight`). It is wrong now where trees or hills hide the sky, as on the bamboo of Dino Island. Compare the time; an option if it costs too much
-- [ ] D4b Haze lit by lamps and lava, in the same way as D4a
 - [ ] D5 Bloom, lens flares of the game kept, motion blur and depth of field as options that start off
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
@@ -138,3 +137,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   Parts of the ground with a smooth layer get the shader that mirrors (needs what D2a needs). The path tracer has none of it yet (C5). `/noice`. Intel UHD, 1280 x 720, World, on the ice: 13.7 to 13.9 ms with its usual settings (it mirrors nothing then). GeForce MX130 14.9 to 17.9, but it ran slower than usual, so only the ratio counts
 - D4a Rays of the sun: no froxels, but two passes after "World", so that no object gets dearer. "Beams" (`beams.frag`, half the size) looks at 8 places along each line of sight whether the sun reaches them (its tiles, one look each; 16 starts in 4 x 4 pixels), "Shine" (`shine.frag`) brings the 16 together and adds them (`cVulkanScreenPass::Start` with `adds`), in the colour of the horizon.
   Only towards the sun. The arrow for the player writes its depth now, or it would get the haze of the sky behind it. Needs C6 and C7. `/nobeams`. Facing the sun, 1280 x 720, before what is turned away was left out: GeForce MX130 14 of 75 ms, but it ran at about a sixth of its speed; Intel UHD with all effects 14 ms, off there
+- D4b Lamps in the haze: pass "Glow" (`glow.frag`), one draw for each lamp and camera, only over the part of the picture that the lamp reaches (`FindBallOnPicture`). Point lamps, lava too, are worked out exactly; for spotlights (four turning ones above the stadium of Xalax) the line of sight is cut to the cone and looked at in 10 places. Walls between lamp and haze are not asked for.
+  `/nobeams`. In the volcano with its nine lamps, 1280 x 720: Intel UHD 8.6 ms, off there

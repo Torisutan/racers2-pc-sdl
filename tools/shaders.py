@@ -46,7 +46,8 @@ PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sExposureComputeCode', '
           ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', []),
           ('sSteadyFragmentCode', 'steady.frag', []), ('sEnlargeFragmentCode', 'enlarge.frag', []), ('sRayCheckComputeCode', 'raycheck.comp', []),
           ('sHitsComputeCode', 'hits.comp', []), ('sSurfacesFragmentCode', 'surfaces.frag', []),
-          ('sBeamsFragmentCode', 'beams.frag', []), ('sShineFragmentCode', 'shine.frag', [])]
+          ('sBeamsFragmentCode', 'beams.frag', []), ('sShineFragmentCode', 'shine.frag', []),
+          ('sGlowFragmentCode', 'glow.frag', [])]
 REFERENCE = [('sPathsComputeCode', 'paths.comp', []), ('sSumsFragmentCode', 'sums.frag', [])]
 # The passes of AMD's FSR 3.1. What fsr.comp includes from third_party is never changed, so it is not in the checksum.
 FSR = [('sFsrComputeCode%d' % i, 'fsr.comp', ['-DPASS=%d' % i]) for i in range(7)]
