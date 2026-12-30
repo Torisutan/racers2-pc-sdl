@@ -102,6 +102,12 @@ static int GetSystemPath(const char *path, char *result)
     return 1;
 }
 
+int PlatformSystemPath(const char *path, char *result, int size)
+{
+    char name[MAX_PATH_LENGTH];
+    return size > 0 && GetSystemPath(path, name) && CopyPath(result, name, (size_t)size);
+}
+
 // A cPlatformFile is an SDL_IOStream.
 cPlatformFile *PlatformOpenFile(const char *path, ePlatformFileMode mode)
 {
@@ -134,6 +140,15 @@ int PlatformWriteFile(cPlatformFile *file, const void *data, int size)
     if (file == 0 || data == 0 || size <= 0)
         return 0;
     return (int)SDL_WriteIO((SDL_IOStream *)file, data, (size_t)size);
+}
+
+int PlatformFlushFile([[maybe_unused]] cPlatformFile *file)
+{
+#ifdef SDL_PLATFORM_WINDOWS
+    return 1;               // SDL gives everything to the system at once. SDL_FlushIO would wait for the disk
+#else
+    return file != 0 && SDL_FlushIO((SDL_IOStream *)file);
+#endif
 }
 
 int PlatformSeekFile(cPlatformFile *file, int offset, ePlatformSeek from)
@@ -273,6 +288,18 @@ const char *PlatformEnvironment(const char *name)
         return 0;
     MARK_STRING_AS_SET(value);
     return value;
+}
+
+int PlatformUserFolder(char *path, int size)
+{
+    const char *folder = SDL_GetUserFolder(SDL_FOLDER_HOME);
+    if (folder == 0 || size <= 0)
+        return 0;
+    MARK_STRING_AS_SET(folder);
+    if (!CopyPath(path, folder, (size_t)size))
+        return 0;
+    RemoveLastSlash(path);
+    return 1;
 }
 
 int PlatformDocumentsFolder(char *path, int size)

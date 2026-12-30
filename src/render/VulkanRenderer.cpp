@@ -1,6 +1,7 @@
 // VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "Log.h"
 #include "DebugHandling.h"
 #include "MovieFile.h"
 #include "PlatformTime.h"
@@ -265,6 +266,7 @@ void cVulkanRenderer::Restart()
     if (m_restarts == 10)
         Fatal("The graphics card does not work with Vulkan any more.");
     m_restarts++;
+    Log("The graphics card was lost. Starting Vulkan again, try %d", m_restarts);
     m_goodPictures = 0;
     const VkPhysicalDeviceProperties properties = m_device.m_properties;
     StopOutput();
@@ -275,7 +277,7 @@ void cVulkanRenderer::Restart()
         SendEverything();
         if (!m_moviePixels.empty())
             MakeTexture(m_movie);
-        fprintf(stderr, "Vulkan: started again\n");
+        LogError("Vulkan: started again");
     } else {
         StopOutput();
         m_device.m_properties = properties;     // MostTextureSize is asked all the same

@@ -1,6 +1,7 @@
 // Game Control.cpp — cGameManager (PC reconstruction). PS2 oracle: Game Control.cpp / cGameManager.
 // See include/GameControl.h for layout/anchors. Backend: TBD (sweep the batch).
 
+#include "Log.h"
 #include "StateHash.h"
 #include "Times.h"
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
@@ -1451,11 +1452,13 @@ void cGameManager::LoadWorld()
     cTriggerManager::Instance();
     loading->SetLoadingProgress(0.21f);
     loading->Update(0);
+    Log("Loading the world %s", GetWorldName(gpRaceData->m_world));
     m_world = new cLegoWorld(*(sFileName *)GetWorldName(gpRaceData->m_world));
     m_world->InitialiseObject();
     loading->SetLoadingProgress(0.22f);
     loading->Update(0);
     m_worldIndex = gpRaceData->m_world;
+    Log("The world is loaded.");
 }
 
 // cGameManager::UpdateObject(float)  (OG 0x004082a0, 0x3e1 bytes, then the jump table; PS2 0x002b8070) -- the game's
@@ -1467,6 +1470,7 @@ int cGameManager::UpdateObject(float /*dt*/)
     case 0:
         if (m_stateStarted == 0) {
             m_secondaryFxMgr->m_effect->ScreenFade(0, 0.0f);
+            Log("The menu begins.");
             m_secondaryMgr->Begin();
             m_stateStarted = 1;
         }

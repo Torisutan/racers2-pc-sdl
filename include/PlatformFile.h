@@ -18,6 +18,7 @@ cPlatformFile *PlatformOpenFile(const char *path, ePlatformFileMode mode);
 int  PlatformCloseFile(cPlatformFile *file);                                  // 0 = what was written may be lost
 int  PlatformReadFile(cPlatformFile *file, void *data, int size);             // bytes read
 int  PlatformWriteFile(cPlatformFile *file, const void *data, int size);      // bytes written
+int  PlatformFlushFile(cPlatformFile *file);                                  // what was written survives a crash of the program
 int  PlatformSeekFile(cPlatformFile *file, int offset, ePlatformSeek from);   // the new position, -1 = failed
 int  PlatformFileSize(cPlatformFile *file);                                   // -1 = failed
 
@@ -35,6 +36,9 @@ int  PlatformCurrentFolder(char *path, int size);     // where paths without a f
 int  PlatformSetDataFolder(const char *path);         // in the system's own spelling. 0 = it cannot be used
 int  PlatformHasDataFolder();
 int  PlatformDataFolder(char *path, int size);        // in the system's own spelling. 0 if there is none or it does not fit
+
+int  PlatformSystemPath(const char *path, char *result, int size);        // the system's spelling of a path of the game. 0 if it does not fit
+int  PlatformUserFolder(char *path, int size);        // that of the user, without a slash at the end. 0 if it is not known or does not fit
 
 const char *PlatformEnvironment(const char *name);    // a variable of the environment, 0 if it is not there
 

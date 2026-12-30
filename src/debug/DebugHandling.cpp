@@ -14,6 +14,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include "Log.h"
 #include "PlatformWindow.h"
 
 int gLogInited;   // 0x0058b138
@@ -78,6 +79,7 @@ void LogInit()
 // CloseFile). LogInit is a REAL call here on PC (`call 0x004ab370`), not inlined as on PS2.
 void WriteErrorMessage(const char *msg, int)
 {
+    Log("Message of the game: %s", msg);       // port
     if (cFile::UserFunc_GetFileSysMode() == 3)
         return;
     LogInit();
