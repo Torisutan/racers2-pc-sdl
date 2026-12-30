@@ -34,6 +34,7 @@ struct sWorldViews {
     float puddles;                                  // how far they have grown, 0 to 1
     int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
+    cSystemVector<VkDeviceAddress> probes;          // for each of `rays` what probes.glsl wants, 0 = it has none
     cSystemVector<sScreenRays>     rays;            // sCameraShadows::rays is the number in this and the next two
     cSystemVector<sScreenMovement> movements;
     cSystemVector<int>             known;           // is there a picture before that can be used?
@@ -104,7 +105,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; VkDeviceAddress address; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors, water, rays, ice, bumps, effect, wet; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors, water, rays, ice, bumps, effect, wet, probed; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -201,6 +202,7 @@ private:
     int   AddForRays(const cScene &scene, const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
     void  AddTerrainForRays(const cScene &scene);
     void  AddFlatsForRays(const cScene &scene, const sWorldViews &views);
+    bool  HasProbes(int camera) const;
     int   GetRayCamera(int camera) const;           // 0 = it does not show the world, else 1 and its number in sWorldViews
     void  AddShadowSteps(const cSunShadows &sun, const sTables &tables);
     bool  IsLeftOut(const sSceneItem &item, int over) const;
@@ -253,7 +255,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; uint32_t probes[2]; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;

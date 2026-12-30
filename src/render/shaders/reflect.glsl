@@ -158,17 +158,21 @@ vec4 FollowRay(vec3 way, vec3 off, float roughness, vec3 everywhere)
     } else
         picture = textureGrad(sampler2D(pictures[nonuniformEXT(its.picture)], samplers[nonuniformEXT(its.pictureSampler)]), texel.place, texel.right, texel.down).rgb;
     // As object.vert lights what does not shine
-    const float inside = GetOpen(its.sun, painted.rgb);
-    vec3 glow = its.glow.rgb + its.glow.a * painted.rgb, toLight;
+    const uint kind = GetSunKind(its.sun);
+    const float inside = GetOpen(kind, painted.rgb);
+    vec3 glow = its.glow.rgb + (probed ? vec3(0.0) : its.glow.a * painted.rgb), toLight;
     float strength;
-    for (int i = 0; i < object.numLights; i++)
+    for (int i = 0; i < object.numLights && !probed; i++)
         if (Meet(object.firstLight + uint(i), there, toLight, strength))
             glow += clamp(its.ambient.rgb * LIGHT(object.firstLight + uint(i)).ambient.rgb * strength, -MOST, MOST);
-    const bool shaded = camera.numTiles != 0 && its.sun < 2;
-    const sLit lit = GetLight(object.firstLight, object.numLights, clamp(glow, 0.0, MOST), its.sun > 1 ? vec3(1.0) : SKY_LIGHT(camera, normal, inside), mix(its.diffuse, painted, its.ambient.w).rgb, inside, shaded,
-                              its.sun == 1, 1.0, 0.0, 1.0, normal, there, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
-    const float shadow = shaded ? GetSun(its.sun, inside, GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, there, normal)) : 1.0;
-    const vec3 light = picture * (mix(GetDark(lit), clamp(lit.light + lit.sun, 0.0, 1.0), shadow) + max(its.shines, 0.0));
+    const vec3 itsOwn = probed && (its.sun == 1 || its.sun == 2) ? its.diffuse.rgb : mix(its.diffuse, painted, its.ambient.w).rgb;
+    const bool shaded = camera.numTiles != 0 && kind < 2;
+    const sLit lit = GetLight(object.firstLight, object.numLights, clamp(glow, 0.0, MOST), probed || kind > 1 ? vec3(1.0) : SKY_LIGHT(camera, normal, inside), itsOwn, inside, shaded,
+                              kind == 1, 1.0, 0.0, 1.0, normal, there, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
+    const float shadow = shaded ? GetSun(kind, inside, GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, there, normal)) : 1.0;
+    vec3 light = picture * (mix(GetDark(lit), clamp(lit.light + lit.sun, 0.0, 1.0), shadow) + max(its.shines, 0.0));
+    if (probed && its.sun != 3)
+        light += picture * ToLight(clamp(itsOwn, 0.0, 1.0)) * GetProbeLight(camera.probes, there, normal, -way);
     // The haze between it and who looks, as in object.vert
     const vec3 away = there - camera.eye;
     const float left = 1.0 / (1.0 + dot(away, away) * camera.haze * camera.haze);

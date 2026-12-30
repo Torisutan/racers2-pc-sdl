@@ -10,8 +10,11 @@ struct cVulkanComputePass {
     int  Start(const uint32_t *code, size_t codeSize, VkDescriptorSetLayout textures, uint32_t size);
     void Stop();
     void Run(VkCommandBuffer commands, VkDescriptorSet textures, const void *values, int groupsX, int groupsY) const;
+    void RunIndirect(VkCommandBuffer commands, VkDescriptorSet textures, const void *values, VkBuffer buffer, VkDeviceSize offset) const;      // as many groups as stand there
 
 private:
+    void Bind(VkCommandBuffer commands, VkDescriptorSet textures, const void *values) const;
+
     cVulkanDevice   &m_device;
     VkPipelineLayout m_layout;
     VkPipeline       m_pipeline;

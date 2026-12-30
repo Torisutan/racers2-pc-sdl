@@ -10,6 +10,7 @@
 #include "MovieFile.h"
 #include "PlatformTime.h"
 #include "PlatformWindow.h"
+#include "LightProbes.h"
 #include "Reference.h"
 #include "RenderBackends.h"
 #include "ShaderRenderer.h"
@@ -47,8 +48,8 @@ struct cModernRenderer : cShaderRenderer {
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-          m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_reference(m_device), m_probes(m_device), m_newProbes(1), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -106,7 +107,10 @@ private:
     int  HasFsr() const { return WantsFsr() && cFsr::CanUse(m_device); }
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
-    int  WantsRays() const { return m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
+    // "/probes": the light from everywhere is found with rays, by points that stand in the world
+    int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && CmdLine_HasArg("/probes"); }
+    int  HasProbes() const { return WantsProbes() && m_device.m_hasRays; }
+    int  WantsRays() const { return WantsProbes() || m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
     int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays && !WantsReference() ? 4 : 0; }
     // "/reference N": N paths for each pixel, however long that takes. As long as nothing moves, each picture adds as many.
@@ -222,6 +226,8 @@ private:
     cVulkanScreenPass  m_showHits;
     cVulkanMemory      m_hitMemory;
     cReference         m_reference;
+    cLightProbes   m_probes;
+    int            m_newProbes;         // it is another world
     std::vector<cReference::sLamp> m_lamps;      // for paths of light: the sun and all lamps
     uint64_t           m_sceneSum;      // cScene::GetSum
     uint64_t           m_placesSum;     // cScene::GetPlacesSum
@@ -432,6 +438,10 @@ int cModernRenderer::StartOutput()
     if (CmdLine_HasArg("/hdr") && !m_isHdr)
         LogError("The window cannot have HDR, so the picture is as without it.");
     const VkFormat shown = m_isHdr ? LIGHT_FORMAT : SHOWN_FORMAT;
+    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout)) {
+        SetStartError("The graphics card has no memory left for Vulkan.");
+        return 0;
+    }
     Log("Making the shaders of the modern renderer");
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
     if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, shown, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? &m_rays : 0) ||
@@ -494,6 +504,7 @@ void cModernRenderer::StopOutput()
         m_fsr.Stop();
         m_checkRays.Stop();
         m_findHits.Stop();
+        m_probes.Stop();
         m_showHits.Stop();
         m_hits = sVulkanPart();
         m_hitMemory.Stop();
@@ -574,6 +585,7 @@ VkCommandBuffer cModernRenderer::Commands()
         m_objects.Begin(m_begun, m_window.Turn(), m_window.Done());
         if (m_device.m_hasRays)
             m_rays.Begin(m_begun, m_window.Turn(), m_window.Done());
+        m_probes.Begin(m_window.Turn());
     }
     return commands;
 }
@@ -741,6 +753,11 @@ int cModernRenderer::MakePicture(int width, int height)
     m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
     if (m_device.m_hasRays)
         m_graph.AddPass("Structures for rays", {}, [this](VkCommandBuffer commands) { m_rays.Build(commands); });
+    if (HasProbes())
+        m_graph.AddPass("Probes", {}, [this](VkCommandBuffer commands) {
+            const cVulkanObjects::sRayTables &tables = m_objects.GetRayTables();
+            m_probes.Follow(commands, m_textureTable.m_set, m_objects.GetRayScene(), tables.things, tables.objects, tables.materials);
+        });
     m_graph.AddPass("Sun shadows", { { m_shadowMap, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSunShadows(commands); });
     m_part = GetWantedPart();
     m_solid = m_raw = m_free = m_moved = m_steady = m_last = m_large = -1;
@@ -1019,8 +1036,16 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_worldViews.puddles = std::min((float)(gStepNumber - m_rainBegan) * cAtomPhysics::PhysicsDeltaTime / FULL, 1.0f);
     if (CmdLine_HasArg("/puddles"))                     // percent, for tests
         m_worldViews.puddles = std::clamp((float)CmdLine_GetArgInt("/puddles") / 100.0f, 0.0f, 1.0f);
-    m_worldViews.skyCube = HasMirrors() || m_worldViews.rain ? FindSkyCube() : -1;
-    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene), m_worldViews, GetSceneBefore());
+    m_worldViews.skyCube = HasMirrors() || m_worldViews.rain || HasProbes() ? FindSkyCube() : -1;
+    const sSkyLight sky = FindSky(scene);
+    m_worldViews.probes.clear();
+    if (HasProbes()) {
+        FindLamps(scene);
+        for (const sEye &eye : m_eyes)
+            m_worldViews.probes.push_back(m_probes.AddCamera(eye.place, m_lamps, m_worldViews.skyCube, sky.horizon, m_newProbes));
+        m_newProbes = 0;
+    }
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, sky, m_worldViews, GetSceneBefore());
     if (m_reference.IsOn()) {
         cTimed timed("Does it stand still");
         // To look at everything takes longer than most of the picture, so it is only done once all has been in its place for a while.
@@ -1489,6 +1514,7 @@ int cModernRenderer::SetLoadingState(int state)
 {
     FinishScene();
     m_newWorld = 1;
+    m_newProbes = 1;
     if (Commands() != VK_NULL_HANDLE)
         for (size_t i = 0; i < MAX_BUFFERS; i++) {
             cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
@@ -1788,6 +1814,8 @@ void cModernRenderer::TellMemory() const
 {
     Times_Memory("Images", m_graph.GetTaken(), m_graph.GetTaken());
     m_textureTable.TellMemory();
+    if (HasProbes())
+        Times_Memory("Light probes", m_probes.GetTaken(), m_probes.GetTaken());
     if (m_reference.IsOn())
         Times_Memory("Sums", m_reference.GetTaken(), m_reference.GetTaken());
     m_objects.TellMemory();

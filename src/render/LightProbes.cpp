@@ -1,0 +1,125 @@
+// Light probes, see LightProbes.h.
+#include "LightProbes.h"
+#include "shaders/ProbeShaders.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+struct sProbeValues {               // probes.glsl
+    VkDeviceAddress data, rays, lamps, list;
+    uint32_t        numLamps, number, skyCube;
+    float           horizon[3];
+    int32_t         forget;
+    int32_t         corners[cLightProbes::GRIDS][3];
+    float           steps[cLightProbes::GRIDS];
+};
+struct sProbePlaces { VkDeviceAddress scene, things, objects, materials, more; };        // probes.comp
+static const VkDeviceSize ALL = (VkDeviceSize)cLightProbes::GRIDS * cLightProbes::WIDE * cLightProbes::HIGH * cLightProbes::WIDE, BYTES = ALL * cLightProbes::SIZE * 4,
+                          LIST = (8 + 6144) * 4, RAYS = 6144 * 32 * 32, TAKEN = (BYTES + RAYS + LIST) * cLightProbes::MOST_CAMERAS;        // ProbeList and ProbeRays in probes.comp
+static const float FIRST_STEP = 2.0f, WIDER = 3.0f;         // from one probe to the next in the finest grid, and so many times as far in the next
+
+cLightProbes::cLightProbes(cVulkanDevice &device)
+    : m_choose(device), m_follow(device), m_mix(device), m_memory(device, TAKEN, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+      m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_known(0), m_number(0)
+{
+}
+
+int cLightProbes::Start(VkDescriptorSetLayout textures)
+{
+    m_known = 0;
+    m_number = 0;
+    return m_choose.Start(sProbeListComputeCode, sizeof(sProbeListComputeCode), textures, sizeof(sProbePlaces)) &&
+           m_follow.Start(sProbeRaysComputeCode, sizeof(sProbeRaysComputeCode), textures, sizeof(sProbePlaces)) &&
+           m_mix.Start(sProbeMixComputeCode, sizeof(sProbeMixComputeCode), textures, sizeof(sProbePlaces)) && m_memory.TakeForBuffer(TAKEN, m_probes);
+}
+
+void cLightProbes::Stop()
+{
+    m_choose.Stop();
+    m_follow.Stop();
+    m_mix.Stop();
+    m_memory.Stop();
+    m_probes = sVulkanPart();
+    m_stream.Stop();
+    m_places.clear();
+}
+
+VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, int skyCube, const float (&horizon)[3], int isNew)
+{
+    const size_t camera = m_places.size();
+    if (camera >= MOST_CAMERAS || m_probes.block < 0)
+        return 0;
+    if (camera == 0)
+        m_number++;
+    cVulkanStream::sPlace lampPlace = {}, place;
+    if (!lamps.empty()) {
+        void *const to = m_stream.Take(lamps.size() * sizeof(lamps[0]), 16, lampPlace);
+        if (to == 0)
+            return 0;
+        memcpy(to, lamps.data(), lamps.size() * sizeof(lamps[0]));
+    }
+    sProbeValues values = {};
+    values.data = m_memory.GetAddress(m_probes) + BYTES * camera;
+    values.rays = m_memory.GetAddress(m_probes) + BYTES * MOST_CAMERAS + RAYS * camera;
+    values.lamps = lampPlace.address;
+    values.list = m_memory.GetAddress(m_probes) + (BYTES + RAYS) * MOST_CAMERAS + LIST * camera;
+    values.numLamps = (uint32_t)lamps.size();
+    values.number = m_number;
+    values.skyCube = skyCube < 0 ? ~0u : (uint32_t)skyCube;
+    memcpy(values.horizon, horizon, sizeof(horizon));
+    values.forget = isNew || (int)camera >= m_known;
+    float step = FIRST_STEP;
+    for (int grid = 0; grid < GRIDS; grid++, step *= WIDER) {
+        const int half[3] = { WIDE / 2, HIGH / 2, WIDE / 2 };
+        for (int i = 0; i < 3; i++)
+            values.corners[grid][i] = (int32_t)floorf(eye[i] / step + 0.5f) - half[i];
+        values.steps[grid] = step;
+    }
+    void *const to = m_stream.Take(sizeof(values), 16, place);
+    if (to == 0)
+        return 0;
+    memcpy(to, &values, sizeof(values));
+    m_places.push_back(place.address);
+    return place.address;
+}
+
+static void Wait(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAccessFlags2 written, VkPipelineStageFlags2 after, VkAccessFlags2 needed)
+{
+    VkMemoryBarrier2 barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2;
+    barrier.srcStageMask = before;
+    barrier.srcAccessMask = written;
+    barrier.dstStageMask = after;
+    barrier.dstAccessMask = needed;
+    VkDependencyInfo order = {};
+    order.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    order.memoryBarrierCount = 1;
+    order.pMemoryBarriers = &barrier;
+    vk.CmdPipelineBarrier2(commands, &order);
+}
+
+void cLightProbes::Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials) const
+{
+    if (m_places.empty() || scene == 0)
+        return;
+    const VkPipelineStageFlags2 COMPUTE = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, DRAW = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, COPY = VK_PIPELINE_STAGE_2_TRANSFER_BIT,
+                                INDIRECT = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
+    const VkAccessFlags2 READ = VK_ACCESS_2_SHADER_STORAGE_READ_BIT, WRITE = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+    const VkBuffer buffer = m_memory.GetBuffer(m_probes);
+    const VkDeviceSize lists = m_probes.offset + (BYTES + RAYS) * MOST_CAMERAS;
+    Wait(commands, COMPUTE | DRAW | INDIRECT, WRITE, COMPUTE | COPY, READ | WRITE | VK_ACCESS_2_TRANSFER_WRITE_BIT);       // for the picture before
+    const uint32_t empty[8] = { 0, 1, 1, 0, 0, 1, 1, 0 };
+    for (size_t i = 0; i < m_places.size(); i++)
+        vk.CmdUpdateBuffer(commands, buffer, lists + LIST * i, sizeof(empty), empty);
+    Wait(commands, COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT, COMPUTE, READ | WRITE);
+    for (int step = 0; step < 3; step++) {
+        for (size_t i = 0; i < m_places.size(); i++) {
+            const sProbePlaces values = { scene, things, objects, materials, m_places[i] };
+            if (step == 0)
+                m_choose.Run(commands, textures, &values, (int)((ALL + 63) / 64), 1);
+            else
+                (step == 1 ? m_follow : m_mix).RunIndirect(commands, textures, &values, buffer, lists + LIST * i + (step == 1 ? 0 : 16));
+        }
+        Wait(commands, COMPUTE, WRITE, step == 0 ? COMPUTE | INDIRECT : step == 1 ? COMPUTE : COMPUTE | DRAW, step == 0 ? READ | WRITE | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT : READ | WRITE);
+    }
+}
