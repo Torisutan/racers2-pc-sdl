@@ -36,6 +36,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 **D. Bells and whistles**
 - [ ] D5b Motion blur and depth of field, as options that start off
+- [ ] D3d Depth inside the ice, wanted by the owner: cracks and bubbles below the surface that shift with the view (parallax), bluer further down. Patterns made by our own code, no game data. `/noice` turns it off too
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
