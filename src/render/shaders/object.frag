@@ -103,6 +103,8 @@ vec3 GetBounced(float free, vec3 own)
 
 #if !TERRAIN
 #include "reflect.glsl"
+layout(constant_id = 10) const bool water = false;
+#include "water.glsl"
 #endif
 
 // How much of the lamp's light stays away
@@ -185,6 +187,11 @@ void main()
         light.rgb *= 1.0 - surface.shines;
     else
         light.rgb += surface.shines;
+    if (water && shown == 0) {
+        colour = GetWater(plain.rgb * light.rgb, surface.combine == 5 ? surface.alpha : plain.a * light.a, surface.combine != 5, isLit != 0 ? ToLight(gloss) : camera.horizon, ToLinear(vec3(0.75)) * (isLit != 0 ? light.rgb : vec3(1.0)));
+        colour.rgb = colour.rgb * haze.a + haze.rgb;
+        return;
+    }
     switch (surface.combine) {
     case 0:
         colour = plain * light;

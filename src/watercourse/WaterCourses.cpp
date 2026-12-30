@@ -145,6 +145,7 @@ void cWaterCourse::InitialiseObject()
         cMemorySystem *memory = cMemorySystem::GetMemorySys();
         grid->m_heights = (float *)memory->GetMemoryHigh((size_t)m_gridSize * sizeof(float), "Water course grid heights");
         cVertexBuffer *gridBuffer = gpRenderer->CreateVertexBuffer(0xb, numVertices, 2, 1);
+        gridBuffer->SetWater();     // port
         grid->m_vertexBuffer = gridBuffer;
         grid->m_uv[0] = grid->m_uv[1] = uv;
         grid->m_uvSize = cTextureUV(0.0f, m_init.points[i].uvLength);

@@ -18,9 +18,9 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
-    static_assert(sizeof(sCardCamera) == 260 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 212 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 264 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 212 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -114,21 +114,22 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
-    const VkBool32 values[8] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
-                                 look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE };
+    const VkBool32 values[9] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
+                                 look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE,
+                                 look.water ? VK_TRUE : VK_FALSE };
     const float finer = m_isSteady && !look.over ? (look.small ? log2f(m_smallPart) : 0.0f) - 0.5f : 0.0f;
     const int32_t shown = look.over ? 0 : m_shown;
     unsigned char data[sizeof(values) + sizeof(finer) + sizeof(shown)];
     memcpy(data, values, sizeof(values));
     memcpy(data + sizeof(values), &finer, sizeof(finer));
     memcpy(data + sizeof(values) + sizeof(finer), &shown, sizeof(shown));
-    const VkSpecializationMapEntry places[10] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
+    const VkSpecializationMapEntry places[11] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) }, { 4, 4 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 5, 5 * sizeof(VkBool32), sizeof(VkBool32) }, { 6, sizeof(values), sizeof(finer) },
                                                 { 7, 6 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 8, sizeof(values) + sizeof(finer), sizeof(shown) },
-                                                { 9, 7 * sizeof(VkBool32), sizeof(VkBool32) } };
-    const VkSpecializationInfo constants = { 10, places, sizeof(data), data };
+                                                { 9, 7 * sizeof(VkBool32), sizeof(VkBool32) }, { 10, 8 * sizeof(VkBool32), sizeof(VkBool32) } };
+    const VkSpecializationInfo constants = { 11, places, sizeof(data), data };
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -1132,7 +1133,11 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
         m_objects.push_back(object);
         return;
     }
-    // Water is still mixed with a picture of the sky.
+    // Lava glows. What a river adds on top of itself stays as it is.
+    if (m_water && !over && buffer.m_isWater && GetRayCamera(item.camera) && item.state.blend && !Adds(item.state) && m_materials[object.material].shines <= 0.0f) {
+        look.water = 1;
+        look.shines = 0;
+    }
     if (m_mirrors && !over && !IsSign(item) && GetRayCamera(item.camera) && model.draw.combine != 5 && m_materials[object.material].polish > 0.0f)
         look.shines = look.mirrors = 1;
     if (!over)
@@ -1409,6 +1414,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     std::fill(m_rayFirst, m_rayFirst + 1024, -1);
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
+    m_water = m_mirrors && views.water;
     for (size_t i = 0; i < toPicture.size(); i++) {
         sCardCamera camera = {};
         const sMatrix4 &view = i < numCameras ? scene.m_cameras[i].view : s_same;
@@ -1417,6 +1423,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         FindEye(view, camera.eye);
         camera.sky = sky;
         camera.occlusion = camera.movement = NOTHING;
+        camera.time = views.time;
         camera.skyCube = views.skyCube < 0 ? (uint32_t)NOTHING : (uint32_t)views.skyCube;
         if (i < numCameras) {
             camera.jitter[0] = views.jitters[i].x;
@@ -1584,7 +1591,7 @@ void cVulkanObjects::DrawStep(VkCommandBuffer commands, const sStep &step, int w
     sLook look = step.way.look;
     if (kind != ALL) {
         look.onlyDepth = kind;
-        look.shines = look.byLamp = look.mirrors = 0;
+        look.shines = look.byLamp = look.mirrors = look.water = 0;
     }
     if (kind == MOVEMENT)
         look.holes = 0;                             // the depth knows where they are

@@ -41,6 +41,7 @@ void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int 
     cSourceVertexBuffer::Setup(flags, vertices, uvCount, 4);
     m_modifiable = dynamic;
     m_openFor = 0;
+    m_isWater = 0;
     m_revision++;
     cApplication::GetApp()->eMemUsedWillChange();
     m_data = (char *)cMemorySystem::GetMemorySys()->GetMemoryHigh((size_t)(size10 * vertices + 4), "Vertex buffer");

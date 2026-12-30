@@ -85,6 +85,7 @@ void cSea::InitialiseObject()
     gpRenderer->FinaliseRenderGroup(*renderGroup);
 
     vertexBuffer = renderGroup->GetVertexBuffer();
+    vertexBuffer->SetWater();       // port
     indexBuffer = renderGroup->GetPrimitiveBuffer();
     colorOffsetInVertex = vertexBuffer->GetColourOffset() - vertexBuffer->GetVectorOffset();
     texcoordOffsetInVertex = vertexBuffer->GetTextureCoordsOffset() - vertexBuffer->GetVectorOffset();
