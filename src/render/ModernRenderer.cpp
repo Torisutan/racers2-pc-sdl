@@ -32,11 +32,19 @@
 
 enum { HIT_SIZE = 16 };                 // sHit in hit.glsl
 
+struct sGlowValues {                    // glow.frag
+    sScreenRays  rays;
+    sPixelPlaces places;
+    float        lamp[3], range, light[3], direction[3], cone[3];
+    uint32_t     depth, turn;
+};
+static_assert(sizeof(sGlowValues) == 120, "as in the shader, and no card has to take more than 128");
+
 struct cModernRenderer : cShaderRenderer {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
@@ -153,6 +161,8 @@ private:
     void DrawOcclusion(VkCommandBuffer commands, int smooth);
     void DrawBeams(VkCommandBuffer commands);
     void AddBeams(VkCommandBuffer commands);
+    void FindGlows(const cScene &scene);            // lamps in the haze
+    void AddGlows(VkCommandBuffer commands);
     sSkyLight FindSky(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
@@ -175,6 +185,7 @@ private:
     cVulkanScreenPass m_enclose, m_smooth;      // how free each place is, see sWorldViews
     cVulkanScreenPass m_stay;           // smooth edges from many pictures (steady.frag)
     cVulkanScreenPass m_beams, m_shine; // sunlight in the haze, and how it gets into the picture
+    cVulkanScreenPass m_glow;           // light of a lamp in the haze
     cVulkanScreenPass m_enlarge;        // from the pixels that were drawn to those of the screen
     cFsr              m_fsr;            // or both at once
     int               m_usesFsr;        // HasFsr, for this size of the picture
@@ -211,6 +222,8 @@ private:
     cSystemVector<int> m_firstTiles;    // sCameraShadows::first for each of m_worldViews.rays
     float          m_sunWay[3], m_sunLight[3];  // to the sun, and its light
     int            m_beamsMap, m_beamsPlace;    // the image of m_beams, and where it is in the table
+    struct sGlow { VkRect2D area; sGlowValues values; };
+    std::vector<sGlow> m_glows;         // lamps in the haze, where they are on the picture
     int            m_newWorld;          // it need not get used to the light slowly
     unsigned int   m_measured;          // the time of that
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
@@ -372,7 +385,8 @@ int cModernRenderer::StartOutput()
         !m_stay.Start(sSteadyFragmentCode, sizeof(sSteadyFragmentCode), m_textureTable.m_layout, sizeof(sSteadyValues), LIGHT_FORMAT) ||
         !m_enlarge.Start(sEnlargeFragmentCode, sizeof(sEnlargeFragmentCode), m_textureTable.m_layout, sizeof(sEnlargeValues), LIGHT_FORMAT, { IsLarge() ? 0u : 1u }) ||
         (HasBeams() && (!m_beams.Start(sBeamsFragmentCode, sizeof(sBeamsFragmentCode), m_textureTable.m_layout, sizeof(sBeamsValues), BEAMS_FORMAT) ||
-                        !m_shine.Start(sShineFragmentCode, sizeof(sShineFragmentCode), m_textureTable.m_layout, sizeof(sShineValues), LIGHT_FORMAT, {}, true))) ||
+                        !m_shine.Start(sShineFragmentCode, sizeof(sShineFragmentCode), m_textureTable.m_layout, sizeof(sShineValues), LIGHT_FORMAT, {}, true) ||
+                        !m_glow.Start(sGlowFragmentCode, sizeof(sGlowFragmentCode), m_textureTable.m_layout, sizeof(sGlowValues), LIGHT_FORMAT, {}, true))) ||
         (HasFsr() && !m_fsr.Start(m_textureTable.m_layout)) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
@@ -407,6 +421,7 @@ void cModernRenderer::StopOutput()
         m_enlarge.Stop();
         m_beams.Stop();
         m_shine.Stop();
+        m_glow.Stop();
         m_fsr.Stop();
         m_checkRays.Stop();
         m_findHits.Stop();
@@ -681,6 +696,7 @@ int cModernRenderer::MakePicture(int width, int height)
         m_graph.AddPass("Beams", { { m_shadowMap, GRAPH_SAMPLED }, { m_solid, GRAPH_SAMPLED }, { m_beamsMap, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawBeams(commands); });
         m_graph.AddPass("Shine", { { m_depth, GRAPH_SAMPLED }, { m_solid, GRAPH_SAMPLED }, { m_beamsMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR } },
                         [this](VkCommandBuffer commands) { AddBeams(commands); });
+        m_graph.AddPass("Glow", { { m_depth, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { AddGlows(commands); });
     }
     if (m_reference.IsOn()) {
         if (!m_reference.Resize(width, height))
@@ -849,6 +865,7 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_objects.SetPart(GetPart());
     PlaceSunShadows(scene);
     FindWorldViews(scene);
+    FindGlows(scene);
     m_worldViews.last = m_lastPlace;
     m_worldViews.water = !CmdLine_HasArg("/nowater");
     m_worldViews.time = InSubFramePerSecond((float)gStepNumber * cAtomPhysics::PhysicsDeltaTime, 1.0f);
@@ -1405,6 +1422,16 @@ sRayValues cModernRenderer::GetRayValues(size_t number) const
              { view.offset.x, view.offset.y }, { (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_width, (uint32_t)RAY_FLAT << std::min(number, (size_t)MOST_RAY_CAMERAS - 1), 0 };
 }
 
+// What a lamp sends at the distance 1, if its light gets weaker with the square of it. At half its range it is as bright as in 2001, see GetLamp in paths.comp.
+static int GetLampLight(const sLightSettings &lamp, float (&light)[3])
+{
+    const float half = lamp.range * 0.5f, fade = (1.0f - 0.0625f) * (1.0f - 0.0625f), seen = fade / (half * lamp.attenuation), more = half * half / fade;
+    const float colours[3] = { lamp.diffuse.r, lamp.diffuse.g, lamp.diffuse.b };
+    for (int i = 0; i < 3; i++)
+        light[i] = ToLight(colours[i] * seen) * more;
+    return light[0] + light[1] + light[2] > 0.0f;
+}
+
 // Of the lights from far away only the brightest is the sun. The others stood for the light of the sky, which is found here.
 void cModernRenderer::FindLamps(const cScene &scene)
 {
@@ -1432,13 +1459,10 @@ void cModernRenderer::FindLamps(const cScene &scene)
             lamp.cone[1] = cosf(light.cone.phi * 0.5f);
             lamp.cone[2] = light.cone.falloff;
         }
-        // At half its range a lamp is as bright as in 2001, see GetLamp in paths.comp.
-        const float half = light.range * 0.5f, fade = (1.0f - 0.0625f) * (1.0f - 0.0625f);
-        const float seen = isSun ? 1.0f : fade / (half * light.attenuation), more = isSun ? 1.0f : half * half / fade;
         const float colours[3] = { light.diffuse.r, light.diffuse.g, light.diffuse.b };
-        for (int k = 0; k < 3; k++)
-            lamp.light[k] = ToLight(colours[k] * seen) * more;
-        if (lamp.light[0] + lamp.light[1] + lamp.light[2] > 0.0f)
+        for (int k = 0; k < 3 && isSun; k++)
+            lamp.light[k] = ToLight(colours[k]);
+        if (isSun ? lamp.light[0] + lamp.light[1] + lamp.light[2] > 0.0f : GetLampLight(light, lamp.light))
             m_lamps.push_back(lamp);
     }
 }
@@ -1595,6 +1619,104 @@ void cModernRenderer::AddBeams(VkCommandBuffer commands)
     }
     if (!parts.empty())
         m_shine.Draw(commands, m_graph.GetView(m_light), m_width, m_height, m_textureTable.m_set, parts, true);
+}
+
+// The part of the picture where a ball is, `middle` counted from nowhere. 0 = nowhere. All of `view` if the camera is in it or it is partly behind.
+static int FindBallOnPicture(const sMatrix4 &toPicture, const float (&middle)[3], float radius, const sPixelPlaces &pixels, const VkRect2D &view, VkRect2D &area)
+{
+    float low[2] = { 1.0e9f, 1.0e9f }, high[2] = { -1.0e9f, -1.0e9f };
+    int numBehind = 0;
+    for (int corner = 0; corner < 8; corner++) {
+        float place[3], shown[4];
+        for (int i = 0; i < 3; i++)
+            place[i] = middle[i] + ((corner >> i) & 1 ? radius : -radius);
+        for (int i = 0; i < 4; i++)
+            shown[i] = place[0] * toPicture.m[0][i] + place[1] * toPicture.m[1][i] + place[2] * toPicture.m[2][i] + toPicture.m[3][i];
+        if (shown[3] < 0.1f) {
+            numBehind++;
+            continue;
+        }
+        for (int i = 0; i < 2; i++) {
+            const float pixel = (shown[i] / shown[3] - pixels.start[i]) / pixels.step[i];
+            low[i] = std::min(low[i], pixel);
+            high[i] = std::max(high[i], pixel);
+        }
+    }
+    area = view;
+    if (numBehind > 0)
+        return numBehind < 8;
+    const float sides[2][2] = { { (float)view.offset.x, (float)(view.offset.x + (int)view.extent.width) }, { (float)view.offset.y, (float)(view.offset.y + (int)view.extent.height) } };
+    int from[2], to[2];
+    for (int i = 0; i < 2; i++) {
+        from[i] = (int)std::clamp(low[i] - 1.0f, sides[i][0], sides[i][1]);     // one more, as the picture trembles for smooth edges
+        to[i] = (int)std::clamp(high[i] + 3.0f, sides[i][0], sides[i][1]);
+        if (from[i] >= to[i])
+            return 0;
+    }
+    area = { { from[0], from[1] }, { (uint32_t)(to[0] - from[0]), (uint32_t)(to[1] - from[1]) } };
+    return 1;
+}
+
+void cModernRenderer::FindGlows(const cScene &scene)
+{
+    // Haze sends little light aside. The beams of searchlights are there to be seen, so they get more. Less than LEAST nobody sees.
+    const float THICK = 1.0f / 8000.0f, SPOT = 8.0f, LEAST = 0.0005f;
+    m_glows.clear();
+    if (!HasBeams())
+        return;
+    for (size_t camera = 0; camera < m_cameraShadows.size(); camera++) {
+        const int number = m_cameraShadows[camera].rays;
+        if (number < 0)
+            continue;
+        const VkRect2D &view = m_steadyViews[(size_t)number];
+        const sEye &eye = m_eyes[(size_t)number];
+        // From the pixels of the small picture to those of the large one
+        sPixelPlaces pixels = m_worldViews.places[(size_t)number];
+        for (int i = 0; i < 2; i++) {
+            pixels.start[i] -= pixels.step[i] * 0.25f;
+            pixels.step[i] *= 0.5f;
+        }
+        for (const sSceneLight &light : scene.m_allLights) {
+            const sLightSettings &lamp = light.settings;
+            sGlow glow = { {}, { m_worldViews.rays[(size_t)number], pixels, {}, lamp.range, {}, {}, { -2.0f, -2.0f, 1.0f }, 0, m_numPictures } };
+            sGlowValues &values = glow.values;
+            if (lamp.type == LIGHT_DIRECTIONAL || !(lamp.range > 0.0f) || !(lamp.attenuation > 0.0f) || !GetLampLight(lamp, values.light))
+                continue;
+            for (float &part : values.light)
+                part *= lamp.type == LIGHT_SPOT ? THICK * SPOT : THICK;
+            if (std::max(values.light[0], std::max(values.light[1], values.light[2])) < LEAST)
+                continue;
+            const float place[3] = { lamp.position.x, lamp.position.y, lamp.position.z };
+            if (!FindBallOnPicture(m_toPicture[camera], place, lamp.range, pixels, view, glow.area))
+                continue;
+            for (int i = 0; i < 3; i++)
+                values.lamp[i] = place[i] - eye.place[i];
+            if (lamp.type == LIGHT_SPOT) {
+                const Vector &way = lamp.direction;
+                const float size = sqrtf(way.x * way.x + way.y * way.y + way.z * way.z);
+                if (!(size > 0.0f))
+                    continue;
+                values.direction[0] = way.x / size;
+                values.direction[1] = way.y / size;
+                values.direction[2] = way.z / size;
+                values.cone[0] = cosf(lamp.cone.theta * 0.5f);
+                values.cone[1] = cosf(lamp.cone.phi * 0.5f);
+                values.cone[2] = lamp.cone.falloff;
+            }
+            m_glows.push_back(glow);
+        }
+    }
+}
+
+void cModernRenderer::AddGlows(VkCommandBuffer commands)
+{
+    std::vector<cVulkanScreenPass::sPart> parts;
+    for (sGlow &glow : m_glows) {
+        glow.values.depth = (uint32_t)m_depthPlace;
+        parts.push_back({ glow.area, &glow.values });
+    }
+    if (!parts.empty())
+        m_glow.Draw(commands, m_graph.GetView(m_light), m_width, m_height, m_textureTable.m_set, parts, true);
 }
 
 void cModernRenderer::DrawSunShadows(VkCommandBuffer commands)
