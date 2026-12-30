@@ -38,7 +38,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -108,6 +108,8 @@ private:
     int  IsPhotoReady() const override { return !m_reference.IsOn() || WantsReference() || m_samePlaces == 0 || ChangesInPlace() || m_reference.GetNumber() >= ENOUGH_FOR_PHOTO; }
     int  WantsReference() const { return m_followsRays && CmdLine_HasArg("/reference") && !CmdLine_HasArg("/surfaces"); }
     void FindLamps(const cScene &scene);
+    void AddOwnLamps(cScene &scene) override;       // lava shines on what is around it
+    void FindLava();
     void FollowPaths();
     // The light one thing throws onto the next, which is taken from the picture before.
     int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
@@ -196,6 +198,8 @@ private:
     cVulkanComputePass m_measure;       // how bright it is
     sVulkanMapped  m_exposures;         // exposure.glsl
     cMaterialRules m_rules;
+    cSystemVector<sLightSettings> m_lava;       // lamps in its place
+    unsigned       m_lavaNumber;        // cMemoryVertexBuffer::s_waters that they belong to
     cSystemVector<sSurface> m_surfaces; // for each texture,
     cSystemVector<char> m_knownSurfaces;        // and if its name has been looked up
     std::vector<VkRect2D> m_views;      // where the picture shows a world, one for each player
@@ -918,7 +922,8 @@ int cModernRenderer::FindSkyCube() const
 void cModernRenderer::FindSurfaces(const cScene &scene)
 {
     if (m_surfaces.empty()) {
-        m_rules.AddOwn();
+        if (m_rules.IsEmpty())
+            m_rules.AddOwn();
         m_surfaces.resize(MAX_TEXTURES);
         m_knownSurfaces.resize(MAX_TEXTURES);
     }
@@ -929,6 +934,71 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
         m_surfaces[(size_t)texture] = m_rules.Find(m_textures[texture].m_name);
         m_knownSurfaces[(size_t)texture] = 1;
     }
+}
+
+// A pool of lava becomes a few lamps close above it, two parts of a river one.
+void cModernRenderer::FindLava()
+{
+    const float BETWEEN = 60.0f, REACH = 1.6f;          // from one lamp to the next, and how much further each shines
+    const int   MOST = 3;                               // each way
+    if (m_lavaNumber == cMemoryVertexBuffer::s_waters)
+        return;
+    m_lavaNumber = cMemoryVertexBuffer::s_waters;
+    m_lava.clear();
+    bool isAlone = false;                               // the last lamp stands for a single part
+    if (m_rules.IsEmpty())
+        m_rules.AddOwn();
+    for (const cMemoryVertexBuffer &buffer : m_vertexBuffers) {
+        if (buffer.m_isWater != 2 || buffer.m_waterTexture < 0 || !(buffer.m_waterWidth > 0.0f) || !(buffer.m_waterLength > 0.0f))
+            continue;
+        const float glow = m_rules.Find(m_textures[buffer.m_waterTexture].m_name).glow;
+        if (glow <= 0.0f)
+            continue;
+        const float sizes[2] = { buffer.m_waterWidth, buffer.m_waterLength };
+        int counts[2];
+        for (int i = 0; i < 2; i++)
+            counts[i] = std::clamp((int)(sizes[i] / BETWEEN + 0.5f), 1, MOST);
+        float between = std::max(sizes[0] / (float)counts[0], sizes[1] / (float)counts[1]);
+        Vector middle = buffer.m_waterMiddle;
+        const bool isSmall = counts[0] * counts[1] == 1;
+        if (isSmall && isAlone) {
+            const Vector &last = m_lava.back().position;
+            const float x = last.x - middle.x, z = last.z - middle.z, distance = sqrtf(x * x + z * z);
+            if (distance < BETWEEN) {
+                middle = Vector((last.x + middle.x) * 0.5f, middle.y, (last.z + middle.z) * 0.5f);
+                between = std::max(between, distance) * 1.4f;
+                m_lava.pop_back();
+                isAlone = false;
+            }
+        } else {
+            isAlone = isSmall;
+        }
+        sLightSettings lamp = {};
+        lamp.type = LIGHT_POINT;
+        lamp.ambient = lamp.specular = sColour(0.0f, 0.0f, 0.0f, 0.0f);
+        lamp.diffuse = sColour(1.0f * glow, 0.32f * glow, 0.07f * glow, 1.0f);
+        lamp.range = between * REACH;
+        lamp.attenuation = 1.0f / (between * 0.4f);     // so far away it is as bright as the lava says
+        for (int i = 0; i < counts[0]; i++)
+            for (int j = 0; j < counts[1]; j++) {
+                lamp.position = middle;
+                lamp.position.x += (((float)i + 0.5f) / (float)counts[0] - 0.5f) * sizes[0];
+                lamp.position.y += between * 0.1f;
+                lamp.position.z += (((float)j + 0.5f) / (float)counts[1] - 0.5f) * sizes[1];
+                m_lava.push_back(lamp);
+            }
+    }
+}
+
+void cModernRenderer::AddOwnLamps(cScene &scene)
+{
+    // A path of light finds the lava itself. A chip in the processor needs a sixth more time for it.
+    if (m_followsRays || CmdLine_HasArg("/nolava") || (!IsLarge() && !CmdLine_HasArg("/lava")))
+        return;
+    FindLava();
+    int number = MAX_LIGHTS + 1;                        // one more than "/testlamp"
+    for (const sLightSettings &lamp : m_lava)
+        scene.AddLight(number++, lamp);
 }
 
 static const float LEAST_LAMP = 0.1f;       // a lamp that is darker needs no shadows

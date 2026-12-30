@@ -36,7 +36,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 **D. Bells and whistles**
 - [ ] D2b Reflections by rays where `m_hasRays` and the picture does not show it (`FindOnPicture` in `reflect.glsl` finds nothing): what is hit needs its light (`hit.glsl`, `GetLight`). It is wrong now where trees or hills hide the sky, as on the bamboo of Dino Island. Compare the time; an option if it costs too much
-- [ ] D3b Lava and energy that light their surroundings (as lamps in `cScene::m_allLights`, then they reach everything and throw shadows by themselves); ice that is smooth and lets light in
+- [ ] D3c Ice that is smooth and lets light in: it is ground, whose shader mirrors nothing yet
 - [ ] D4 Haze lit by sun and lights (froxels); sun rays through it
 - [ ] D5 Bloom, lens flares of the game kept, motion blur and depth of field as options that start off
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
@@ -132,3 +132,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - D3a Water: `water.glsl` in `object.frag`. The game says which vertices are water (`cVertexBuffer::SetWater`: sea, lakes, rivers; not by the name of the texture, lakes have that of their ground); lava has a glow and is left out. Five sizes of moving hills give the waves, those smaller than a pixel only make it rougher.
   It mirrors like D2a. Seen from the side it mirrors less than flat water would (`WATER_TILT`), else far water is only a grey horizon. The depth of "Solid" says how much water one looks through: clear and foaming where it is shallow. Where the sea of 2001 ends in the painted one it still fades out. Time is that of the game's steps.
   `/nowater`; needs what D2a needs. GeForce MX130, 1280 x 720, World: nothing but sea 6.4 to 8.0 ms, at a lake 13.9 to 14.5; Intel UHD, where it is off: 9.3 to 9.7 and 20.2 to 22.2. Not measured on the RX 9060 XT. Not there: light that bends, the path tracer (C5)
+- D3b Lava: `cModernRenderer::FindLava` puts lamps in its place, up to 3 x 3 for a pool and one for two parts of a river, and adds them to `cScene::m_allLights` (`AddOwnLamps`), so they reach everything and may throw the shadows of the lamp. `SetWater` tells the renderer once where a surface is and its texture; the rule for that
+  (`glow`) tells lava from water. So the light stays when nobody looks at the lava. The path tracer gets none of these lamps. Things now take 64 lamps in place of 32, Xalax has most of them itself. Signs for the player get none of it. Energy on Mars is painted on models and has no lamps. `/nolava`; on chips in the processor only with `/lava`.
+  Intel UHD, 1280 x 720, all passes, beside lava: Dino Island 13.6 to 15.7 ms, Mars 18.6 to 22.0, Xalax 27.3 to 30.9. GeForce and RX 9060 XT not measured: the one was stuck at a sixth of its speed, the other is away

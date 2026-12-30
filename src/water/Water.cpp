@@ -100,13 +100,13 @@ void cWaterSheet::InitialiseObject()
     m_texture0 = -1;
     m_texture1 = -1;
     m_vertexBuffer = gpRenderer->CreateVertexBuffer(0xf, m_lodCountB[0], 1, 1);
-    m_vertexBuffer->SetWater();     // port
     m_vertexBuffer->SetDirectAccess(1);
     m_renderGroup->SetVertexBuffer(m_vertexBuffer);
     m_renderGroup->SetPrimitiveBuffer(m_buffers[0]);
     m_renderGroup->SetNumPrimitives(m_lodCountA[0] - 2);
     m_renderGroup->SetNumVertices(m_lodCountB[0]);
     m_texture1 = gpRenderer->LoadTexture(m_init.m_texture.name, 0, -1, 1, 1);
+    m_vertexBuffer->SetWater(m_texture1, &m_init.m_centre, m_width, m_length);     // port
     m_renderGroup->SetMaterial(m_material);
     m_renderGroup->m_textureBlends.Clear();
     m_renderGroup->m_textureBlends.AddBlend(0, m_texture1, 0, 3);

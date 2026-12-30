@@ -156,14 +156,14 @@ private:
         cVulkanStream::sPlace commands;
         sTables     tables;
     };
-    struct sLightSet { int chosen; uint32_t lamps, first; int32_t count; };     // `chosen`: in cScene::m_lights, `lamps`: bits for m_allLights
+    struct sLightSet { int chosen; uint64_t lamps; uint32_t first; int32_t count; };    // `chosen`: in cScene::m_lights, `lamps`: bits for m_allLights
     struct sTerrainPart { uint32_t first, count; sBall ball; int tiles; };
 
     int   MakePipelines();
     // All lamps that reach a ball, and what shines everywhere of those the game has chosen. `ball` 0 = all
     // that `camera` sees. Returns the number in m_lightSets.
     bool   IsByLamp(const sLightSet &set, int camera) const;
-    size_t FindLights(const cScene &scene, int chosen, int camera, const sBall *ball);
+    size_t FindLights(const cScene &scene, int chosen, int camera, const sBall *ball, bool isSign);
     bool   Sees(int camera, const Vector &middle, float radius) const;
     VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
     static bool IsSolid(const sStep &step);             // all of it hides what is behind it

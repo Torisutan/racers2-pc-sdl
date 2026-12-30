@@ -69,7 +69,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 ## Now
 
 - RASTER D2b is written and waits for a graphics card that follows rays
-- RASTER D3b
+- RASTER D3c
 
 ## Waiting for the owner
 

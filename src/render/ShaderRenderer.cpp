@@ -1175,6 +1175,7 @@ void cShaderRenderer::CompleteScene()
     for (int i = 0; i < MAX_LIGHTS; i++)
         if (m_lights[i].inUse && m_lights[i].on)
             m_scene.AddLight(i, m_lights[i].settings);
+    AddOwnLamps(m_scene);
     const auto ground = std::find_if(m_scene.m_items.begin(), m_scene.m_items.end(), [](const sSceneItem &item) { return item.kind == SCENE_TERRAIN; });
     if (CmdLine_HasArg("/testlamp") && ground != m_scene.m_items.end()) {       // above the camera and to its side
         const float (&m)[4][4] = m_scene.m_cameras[(size_t)ground->camera].view.m;

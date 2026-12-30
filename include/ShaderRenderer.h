@@ -123,6 +123,7 @@ protected:
     virtual int  CanDrawScene() const { return 0; }
     // Does it always do so, and needs what no camera sees and all lights as well?
     virtual int  NeedsWholeScene() const { return 0; }
+    virtual void AddOwnLamps(cScene &) {}       // to those of the game, before a whole scene is drawn
     // The scene of the picture before, whose places cScene::Connect has found.
     const cScene &GetSceneBefore() const { return m_sceneBefore; }
     // All of it at once, in place of the calls above for each thing. It may change the area of the current viewport. 0 = it does not do that

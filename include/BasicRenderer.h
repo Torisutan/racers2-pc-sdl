@@ -26,9 +26,13 @@ struct cMemoryVertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     unsigned m_revision;
     int      m_openFor;       // 0 closed, 1 reading, 2 writing
     int      m_watched;       // eBufferWatch
-    int      m_isWater;       // SetWater
+    int      m_isWater;       // SetWater: 0 no, 1 yes, 2 and it is known where
+    int      m_waterTexture;
+    Vector   m_waterMiddle;
+    float    m_waterWidth, m_waterLength;
+    static unsigned s_waters; // another number whenever there is more or less of it
 
-    cMemoryVertexBuffer() : m_inUse(0), m_revision(0), m_openFor(0), m_watched(0), m_isWater(0) { m_modifiable = 0; m_ownsData = 0; }
+    cMemoryVertexBuffer() : m_inUse(0), m_revision(0), m_openFor(0), m_watched(0), m_isWater(0), m_waterTexture(-1), m_waterMiddle(0.0f, 0.0f, 0.0f), m_waterWidth(0.0f), m_waterLength(0.0f) { m_modifiable = 0; m_ownsData = 0; }
     ~cMemoryVertexBuffer() {}
     void Create(unsigned flags, int vertices, int uvCount, int dynamic);
 
@@ -42,7 +46,7 @@ struct cMemoryVertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     void  SetDirectAccess(int /*value*/) override {}
     void  Optimise() override {}
     void *GetHardwareBuffer() override { return 0; }
-    void  SetWater() override { m_isWater = 1; }
+    void  SetWater(int texture, const Vector *middle, float width, float length) override;
     int   GetFlags() override { return flags18; }
     int   GetVertexSize() override { return size10; }
     int   GetNumVertices() override { return field1a; }

@@ -174,7 +174,9 @@ struct cVertexBuffer {
     virtual void SetTextureCoord(int, const cTextureUV &) = 0;
     virtual void SetTextureCoord(int, int, const cTextureUV &) = 0;
     virtual ~cVertexBuffer() = default;
-    virtual void SetWater() {}    // port: the surface of water, or of lava
+    // port: the surface of water, or of lava, with this texture. If it is known where: its middle, how wide and how long it is. For renderers that have
+    // to know that even if nobody sees it.
+    virtual void SetWater(int /*texture*/, const Vector * /*middle*/, float /*width*/, float /*length*/) {}
 
     int m_modifiable;             // +4, PC 0x4e9df0 [inferred member name]
 };

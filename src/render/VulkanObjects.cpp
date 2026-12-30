@@ -793,11 +793,13 @@ bool cVulkanObjects::Sees(int camera, const Vector &middle, float radius) const
 
 // The original lets at most four lights reach a thing, suns among them, and for the ground the nearest ones to the camera: lamps went on and off
 // as one drove by.
-size_t cVulkanObjects::FindLights(const cScene &scene, int chosen, int camera, const sBall *ball)
+size_t cVulkanObjects::FindLights(const cScene &scene, int chosen, int camera, const sBall *ball, bool isSign)
 {
-    uint32_t lamps = 0;
-    for (size_t i = 0; m_throwsShadows && i < scene.m_allLights.size() && i < 32; i++) {
+    uint64_t lamps = 0;
+    for (size_t i = 0; m_throwsShadows && i < scene.m_allLights.size() && i < 64; i++) {
         const sLightSettings &light = scene.m_allLights[i].settings;
+        if (isSign && scene.m_allLights[i].number > cBasicRenderer::MAX_LIGHTS)        // see cShaderRenderer::AddOwnLamps
+            continue;
         if (light.type == LIGHT_DIRECTIONAL || (light.diffuse.r == 0.0f && light.diffuse.g == 0.0f && light.diffuse.b == 0.0f && light.ambient.r == 0.0f &&
                                                 light.ambient.g == 0.0f && light.ambient.b == 0.0f))
             continue;
@@ -809,7 +811,7 @@ size_t cVulkanObjects::FindLights(const cScene &scene, int chosen, int camera, c
         } else if (!Sees(camera, light.position, light.range)) {
             continue;
         }
-        lamps |= 1u << i;
+        lamps |= (uint64_t)1 << i;
     }
     for (size_t i = m_lightSets.size(); i-- > 0;)
         if (m_lightSets[i].chosen == chosen && m_lightSets[i].lamps == lamps)
@@ -822,7 +824,7 @@ size_t cVulkanObjects::FindLights(const cScene &scene, int chosen, int camera, c
         m_lights.push_back(GetShaderLight(lights.lights[i], s_same));
         m_lights.back().cone.w = m_throwsShadows && IsSun(scene, m_lights.back()) ? 1.0f : 0.0f;
     }
-    for (size_t i = 0; lamps >> i; i++)
+    for (size_t i = 0; i < 64; i++)
         if (lamps >> i & 1) {
             m_lights.push_back(GetShaderLight(scene.m_allLights[i].settings, s_same));
             m_lights.back().cone.w = (float)(i + 2);
@@ -1114,7 +1116,7 @@ void cVulkanObjects::AddModel(const cScene &scene, const sSceneItem &item, int o
         const sBall &own = m_balls[model.points];
         sBall ball = {};
         MoveBall(object.world, own.middle, own.radius, ball.middle, ball.radius);
-        const sLightSet &set = m_lightSets[FindLights(scene, model.lights, item.camera, own.radius < 0.0f ? 0 : &ball)];
+        const sLightSet &set = m_lightSets[FindLights(scene, model.lights, item.camera, own.radius < 0.0f ? 0 : &ball, IsSign(item))];
         object.firstLight = set.first;
         object.numLights = set.count;
         look.byLamp = !over && IsByLamp(set, item.camera);
@@ -1166,7 +1168,7 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
     object.camera = (uint32_t)item.camera;
     bool byLamp = false;
     if (terrain.lights >= 0) {
-        const sLightSet &set = m_lightSets[FindLights(scene, terrain.lights, item.camera, 0)];
+        const sLightSet &set = m_lightSets[FindLights(scene, terrain.lights, item.camera, 0, false)];
         object.firstLight = set.first;
         object.numLights = set.count;
         byLamp = !over && IsByLamp(set, item.camera);
