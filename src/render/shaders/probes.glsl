@@ -3,14 +3,18 @@
 const int PROBE_GRIDS = 4;                  // LightProbes.h knows these
 const ivec3 PROBES = ivec3(24, 12, 24);     // in each grid
 const int PROBE_WAYS = 8;                   // the distances are kept for so many times so many directions
-const int PROBE_SIZE = 16 + PROBE_WAYS * PROBE_WAYS;        // numbers of four bytes for each. First the light: the average, then times x, y, z of where it comes from. Then its
-                                            // place in the endless grid, and how often it has looked around, 0 = never, or PROBE_INSIDE. Then two distances in each number: average, and of the squares
 const uint PROBE_INSIDE = 0x80000000u;      // it stands inside of something
 
-layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeData { uint all[]; };
+struct sProbe {
+    uint light[6];                          // two numbers in each: the average, then times x, y, z of where it comes from
+    uint cell;                              // GetCellKey
+    uint state;                             // how often it has looked around, 0 = never, or PROBE_INSIDE
+    uint away[PROBE_WAYS * PROBE_WAYS];     // how far it is that way: the average, and of the squares
+};
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeData { sProbe all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Probes {        // sProbeValues, LightProbes.cpp
-    uvec2 data, fresh;                      // `fresh`: what the rays of this picture have found
-    uvec2 lamps;
+    uvec2 data, rays;                       // `rays`: of ProbeRays in probes.comp, what those of this picture have found
+    uvec2 lamps, list;                      // `list`: of ProbeList in probes.comp
     uint  numLamps;
     uint  number;                           // of the picture
     uint  skyCube;                          // in the table of cubes, NOTHING = there is none
@@ -23,8 +27,10 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pro
 int FindProbe(int grid, ivec3 cell)         // where it is in `data`. The grid moves with the camera, but a probe stays in its place
 {
     const ivec3 at = cell - PROBES * ivec3(floor(vec3(cell) / vec3(PROBES)));
-    return (((grid * PROBES.z + at.z) * PROBES.y + at.y) * PROBES.x + at.x) * PROBE_SIZE;
+    return (((grid * PROBES.z + at.z) * PROBES.y + at.y) * PROBES.x + at.x);
 }
+
+uint GetCellKey(ivec3 cell) { return uint(cell.x & 1023) | uint(cell.y & 1023) << 10 | uint(cell.z & 1023) << 20; }
 
 // Directions on a square: the eight sides of an octahedron, unfolded
 vec2 Fold(vec3 way)
@@ -40,9 +46,13 @@ vec3 Unfold(vec2 at)
     return normalize(way);
 }
 
-vec3 ReadProbe(ProbeData data, int at) { return uintBitsToFloat(uvec3(data.all[at], data.all[at + 1], data.all[at + 2])); }
-
 struct sProbeLight { vec3 all, x, y, z; };
+
+sProbeLight UnpackLight(uint light[6])
+{
+    const vec2 a = unpackHalf2x16(light[0]), b = unpackHalf2x16(light[1]), c = unpackHalf2x16(light[2]), d = unpackHalf2x16(light[3]), e = unpackHalf2x16(light[4]), f = unpackHalf2x16(light[5]);
+    return sProbeLight(vec3(a, b.x), vec3(b.y, c), vec3(d, e.x), vec3(e.y, f));
+}
 
 // Light that falls on a matt surface which faces `normal`, 1 = white is white. Hazel: "Reconstructing Diffuse Lighting from Spherical Harmonic Data", 2017: never below 0, unlike the plain sum
 vec3 GetFrom(sProbeLight light, vec3 normal)
@@ -74,8 +84,8 @@ sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 
     for (int i = 0; i < 8; i++) {
         const ivec3 side = ivec3(i, i >> 1, i >> 2) & 1, cell = ivec3(corner) + side;
         const int probe = FindProbe(grid, cell);
-        const uint state = data.all[probe + 15];
-        if (state == 0 || (state & PROBE_INSIDE) != 0 || ivec3(data.all[probe + 12], data.all[probe + 13], data.all[probe + 14]) != cell)
+        const uint state = data.all[probe].state;
+        if (state == 0 || (state & PROBE_INSIDE) != 0 || data.all[probe].cell != GetCellKey(cell))
             continue;
         const vec3 stands = vec3(cell) * size, toProbe = stands - place, toPlace = from - stands;
         const vec3 near = mix(1.0 - part, part, vec3(side));
@@ -94,7 +104,7 @@ sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 
                 one = ivec2(PROBE_WAYS - 1 - one.x, clamp(one.y, 0, PROBE_WAYS - 1));
             one = clamp(one, ivec2(0), ivec2(PROBE_WAYS - 1));
             const vec2 share = mix(1.0 - between, between, vec2(more));
-            seen += unpackHalf2x16(data.all[probe + 16 + one.y * PROBE_WAYS + one.x]) * (share.x * share.y);
+            seen += unpackHalf2x16(data.all[probe].away[one.y * PROBE_WAYS + one.x]) * (share.x * share.y);
         }
         const float reached = away / size;              // the distances are counted in steps
         if (reached > seen.x) {
@@ -105,10 +115,11 @@ sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 
         if (weight < 0.2)
             weight *= weight * weight * 25.0;           // a little light through a wall is seen in the dark
         weight *= near.x * near.y * near.z;
-        light.all += ReadProbe(data, probe) * weight;
-        light.x += ReadProbe(data, probe + 3) * weight;
-        light.y += ReadProbe(data, probe + 6) * weight;
-        light.z += ReadProbe(data, probe + 9) * weight;
+        const sProbeLight its = UnpackLight(data.all[probe].light);
+        light.all += its.all * weight;
+        light.x += its.x * weight;
+        light.y += its.y * weight;
+        light.z += its.z * weight;
         all += weight;
     }
     sure = smoothstep(0.0, 0.01, all);

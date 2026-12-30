@@ -108,6 +108,7 @@
 #define LR2_VULKAN_MODERN_FUNCTIONS(F) \
     F(CmdBeginRendering) \
     F(CmdDispatch) \
+    F(CmdDispatchIndirect) \
     F(CmdDrawIndexedIndirect) \
     F(CmdEndRendering) \
     F(CmdPipelineBarrier2) \

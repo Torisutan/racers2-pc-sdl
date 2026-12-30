@@ -56,7 +56,8 @@ PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sOutputFragmentCode', 'o
           ('sGlowFragmentCode', 'glow.frag', []), ('sBloomFragmentCode', 'bloom.frag', []),
           ('sFastestFragmentCode', 'fastest.frag', []), ('sMotionFragmentCode', 'motion.frag', []), ('sFocusFragmentCode', 'focus.frag', [])]
 REFERENCE = [('sPathsComputeCode', 'paths.comp', []), ('sSumsFragmentCode', 'sums.frag', [])]
-PROBES = [('sProbeRaysComputeCode', 'probes.comp', ['-DFOLLOW=1']), ('sProbeMixComputeCode', 'probes.comp', ['-DFOLLOW=0'])]
+PROBES = [('sProbeListComputeCode', 'probes.comp', ['-DSTEP=0']), ('sProbeRaysComputeCode', 'probes.comp', ['-DSTEP=1']),
+          ('sProbeMixComputeCode', 'probes.comp', ['-DSTEP=2'])]
 # The passes of AMD's FSR 3.1. What fsr.comp includes from third_party is never changed, so it is not in the checksum.
 FSR = [('sFsrComputeCode%d' % i, 'fsr.comp', ['-DPASS=%d' % i]) for i in range(7)]
 HEADERS = [('VulkanShaders.h', 'vulkan1.1', OLD), ('ModernShaders.h', 'vulkan1.3', MODERN), ('ScreenShaders.h', 'vulkan1.3', SCREEN),

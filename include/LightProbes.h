@@ -6,7 +6,7 @@
 #include "Reference.h"
 
 struct cLightProbes {
-    enum { GRIDS = 4, WIDE = 24, HIGH = 12, SIZE = 80, MOST_CAMERAS = 2 };     // SIZE: numbers of four bytes for each probe
+    enum { GRIDS = 4, WIDE = 24, HIGH = 12, SIZE = 72, MOST_CAMERAS = 2 };     // SIZE: numbers of four bytes for each probe
 
     explicit cLightProbes(cVulkanDevice &device);
     int  Start(VkDescriptorSetLayout textures);     // 0 = failed
@@ -19,9 +19,9 @@ struct cLightProbes {
     VkDeviceSize GetTaken() const { return m_memory.GetTaken() + m_stream.GetTaken(); }
 
 private:
-    cVulkanComputePass           m_follow, m_mix;
+    cVulkanComputePass           m_choose, m_follow, m_mix;
     cVulkanMemory                m_memory;
-    sVulkanPart                  m_probes;          // of each camera, then room for what the rays of one picture find
+    sVulkanPart                  m_probes;          // of each camera, then room for what the rays of one picture find, and the lists of whose turn it is
     cVulkanStream                m_stream;
     std::vector<VkDeviceAddress> m_places;          // what AddCamera has returned in this picture
     int                          m_known;           // so many cameras had probes in the picture before

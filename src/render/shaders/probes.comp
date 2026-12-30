@@ -1,8 +1,9 @@
 #version 460
-// Probes look around with rays (FOLLOW 1), and what they have found is mixed with what they knew (FOLLOW 0). Two steps, as they also take light from each other.
+// STEP 0 lists the probes whose turn it is, 1 lets them look around with rays, and 2 mixes what they have found with what they knew. The last two are apart, as probes also take
+// light from each other.
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
-#if FOLLOW
+#if STEP == 1
 #extension GL_EXT_ray_query : require
 #endif
 #define NO_PLACES
@@ -17,17 +18,22 @@ layout(push_constant, scalar) uniform Values {      // sProbePlaces, LightProbes
 };
 #include "probes.glsl"
 
-const int RAYS = 64;
+const int RAYS = 32;
 const float LONGEST = 1.8;          // further than that the distance does not matter, in steps
-const uint TURNS[PROBE_GRIDS] = uint[](4, 8, 16, 16);       // in so many pictures each probe looks around once
-const float LEAST_NEW = 0.05;       // so much what is new counts at least
+const uint TURNS[PROBE_GRIDS] = uint[](8, 16, 32, 32);       // in so many pictures each probe looks around once
+const float LEAST_NEW = 0.1;        // so much what is new counts at least
+
+const uint MOST_PROBES = 6144;      // in one picture. In a new world all want to look around at once: the others wait for the next picture
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeList { uint rayGroups[3], count, groups[3], unused, all[MOST_PROBES]; };      // for vkCmdDispatchIndirect: one for each ray, one for each probe
+struct sProbeRay { vec3 light, way; float away; uint isBack; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeRays { sProbeRay all[]; };
 
 bool IsIts(Probes probes, int grid, ivec3 cell, uint state)
 {
     return state == 0 || (uint(cell.x + cell.y * 3 + cell.z * 5) + probes.number) % TURNS[grid] == 0;
 }
 
-#if FOLLOW
+#if STEP == 1
 #include "hit.glsl"
 #include "solid.glsl"
 #include "mirror.glsl"
@@ -59,50 +65,75 @@ vec3 GetLight(Probes probes, vec3 from, vec3 way, out float distance, out bool i
 void main()
 {
     Probes probes = Probes(more);
-    const uint number = gl_GlobalInvocationID.x;
+    ProbeList list = ProbeList(probes.list);
     const uint each = uint(PROBES.x * PROBES.y * PROBES.z);
+#if STEP == 0
+    const uint number = gl_GlobalInvocationID.x;
     if (number >= each * uint(PROBE_GRIDS))
         return;
+#else
+    const uint turn = gl_GlobalInvocationID.x / (STEP == 1 ? uint(RAYS) : 1);       // each ray by itself, or most of the card would wait for the few that go far
+    if (turn >= min(list.count, MOST_PROBES))
+        return;
+    const uint number = list.all[turn];
+#endif
     const int grid = int(number / each);
     const uint left = number % each;
     const ivec3 at = ivec3(left % uint(PROBES.x), left / uint(PROBES.x) % uint(PROBES.y), left / uint(PROBES.x * PROBES.y));
     const ivec3 from = probes.corners[grid], cell = from + (at - from + PROBES * 1048576) % PROBES;       // the one of the grid that has this place
-    const int place = int(number) * PROBE_SIZE;
-    ProbeData data = ProbeData(probes.data), fresh = ProbeData(probes.fresh);
-    uint state = data.all[place + 15];
-    if (probes.forget != 0 || ivec3(data.all[place + 12], data.all[place + 13], data.all[place + 14]) != cell)
+    const int place = int(number);
+    ProbeData data = ProbeData(probes.data);
+    uint state = data.all[place].state;
+    if (probes.forget != 0 || data.all[place].cell != GetCellKey(cell))
         state = 0;
+#if STEP == 0
+    data.all[place].state = state;
     if (!IsIts(probes, grid, cell, state))
         return;
-#if FOLLOW
+    const uint next = atomicAdd(list.count, 1);
+    if (next >= MOST_PROBES)
+        return;
+    list.all[next] = number;
+    atomicMax(list.groups[0], next / gl_WorkGroupSize.x + 1);
+    atomicMax(list.rayGroups[0], (next * uint(RAYS) + uint(RAYS) - 1) / gl_WorkGroupSize.x + 1);
+#elif STEP == 1
     const float size = probes.steps[grid];
-    chance = uvec4(cell, probes.number * 8u + uint(grid) * 0x10000000u);
+    const uint seed = probes.number * 8u + uint(grid) * 0x10000000u;
     // Evenly to all sides, turned another way each time
+    chance = uvec4(cell, seed);
     const vec2 by = GetChance();
     const float high = 1.0 - 2.0 * by.y, flatPart = sqrt(max(1.0 - high * high, 0.0));
     const vec3 up = vec3(flatPart * cos(6.28318530718 * by.x), high, flatPart * sin(6.28318530718 * by.x));
     const vec3 side = normalize(abs(up.x) > 0.5 ? vec3(up.y, -up.x, 0.0) : vec3(0.0, up.z, -up.y)), other = cross(up, side);
-    const float start = GetChance().x;
-    vec3 all = vec3(0.0), x = vec3(0.0), y = vec3(0.0), z = vec3(0.0);
+    const uint ray = gl_GlobalInvocationID.x % uint(RAYS);
+    const float round = (float(ray) * 0.61803398875 + GetChance().x) * 6.28318530718, h = 1.0 - (2.0 * float(ray) + 1.0) / float(RAYS), f = sqrt(1.0 - h * h);
+    const vec3 way = normalize(side * (f * cos(round)) + other * (f * sin(round)) + up * h);
+    chance = uvec4(cell.xy, uint(cell.z) ^ (ray + 1) * 0x9e3779b9u, seed);
+    float distance;
+    bool isBack;
+    const vec3 light = GetLight(probes, vec3(cell) * size, way, distance, isBack);
+    ProbeRays(probes.rays).all[gl_GlobalInvocationID.x] = sProbeRay(light, way, min(distance / size, LONGEST) * (isBack ? 0.2 : 1.0), isBack ? 1 : 0);
+#else
+    ProbeRays rays = ProbeRays(probes.rays);
+    const uint first = gl_GlobalInvocationID.x * uint(RAYS);
+    vec3 sums[4] = vec3[](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     vec4 ways[RAYS];
-    int numBack = 0;
+    uint numBack = 0;
     for (int i = 0; i < RAYS; i++) {
-        const float round = (float(i) * 0.61803398875 + start) * 6.28318530718, h = 1.0 - (2.0 * float(i) + 1.0) / float(RAYS), f = sqrt(1.0 - h * h);
-        const vec3 way = normalize(side * (f * cos(round)) + other * (f * sin(round)) + up * h);
-        float distance;
-        bool isBack;
-        const vec3 light = GetLight(probes, vec3(cell) * size, way, distance, isBack);
-        numBack += isBack ? 1 : 0;
-        ways[i] = vec4(way, min(distance / size, LONGEST) * (isBack ? 0.2 : 1.0));
-        all += light;
-        x += light * way.x;
-        y += light * way.y;
-        z += light * way.z;
+        const sProbeRay ray = rays.all[first + uint(i)];
+        ways[i] = vec4(ray.way, ray.away);
+        numBack += ray.isBack;
+        sums[0] += ray.light;
+        sums[1] += ray.light * ray.way.x;
+        sums[2] += ray.light * ray.way.y;
+        sums[3] += ray.light * ray.way.z;
     }
-    const vec3 sums[4] = vec3[](all, x, y, z);
-    for (int i = 0; i < 12; i++)
-        fresh.all[place + i] = floatBitsToUint(sums[i / 3][i % 3] / float(RAYS));
-    fresh.all[place + 15] = numBack * 4 > RAYS ? PROBE_INSIDE : 0;
+    const uint times = min((state & ~PROBE_INSIDE) + 1, 255);
+    const float part = max(1.0 / float(times), LEAST_NEW);
+    for (int i = 0; i < 6; i++) {
+        const vec2 found = vec2(sums[2 * i / 3][2 * i % 3], sums[(2 * i + 1) / 3][(2 * i + 1) % 3]) / float(RAYS);
+        data.all[place].light[i] = packHalf2x16(times == 1 ? found : mix(unpackHalf2x16(data.all[place].light[i]), found, part));
+    }
     for (int i = 0; i < PROBE_WAYS * PROBE_WAYS; i++) {
         const vec3 way = Unfold((vec2(i % PROBE_WAYS, i / PROBE_WAYS) + 0.5) / float(PROBE_WAYS) * 2.0 - 1.0);
         vec3 sum = vec3(0.0);
@@ -115,18 +146,10 @@ void main()
             weight *= weight;           // to the power of 32
             sum += vec3(ways[j].w, ways[j].w * ways[j].w, 1.0) * weight;
         }
-        fresh.all[place + 16 + i] = packHalf2x16(sum.xy / max(sum.z, 1.0e-9));
+        const vec2 found = sum.xy / max(sum.z, 1.0e-9);
+        data.all[place].away[i] = packHalf2x16(times == 1 ? found : mix(unpackHalf2x16(data.all[place].away[i]), found, part));
     }
-#else
-    const uint times = min((state & ~PROBE_INSIDE) + 1, 255);
-    const float part = max(1.0 / float(times), LEAST_NEW);
-    for (int i = 0; i < 12; i++)
-        data.all[place + i] = floatBitsToUint(times == 1 ? uintBitsToFloat(fresh.all[place + i]) : mix(uintBitsToFloat(data.all[place + i]), uintBitsToFloat(fresh.all[place + i]), part));
-    for (int i = 16; i < PROBE_SIZE; i++)
-        data.all[place + i] = times == 1 ? fresh.all[place + i] : packHalf2x16(mix(unpackHalf2x16(data.all[place + i]), unpackHalf2x16(fresh.all[place + i]), part));
-    data.all[place + 12] = uint(cell.x);
-    data.all[place + 13] = uint(cell.y);
-    data.all[place + 14] = uint(cell.z);
-    data.all[place + 15] = times | fresh.all[place + 15];
+    data.all[place].cell = GetCellKey(cell);
+    data.all[place].state = times | (numBack * 4 > uint(RAYS) ? PROBE_INSIDE : 0);
 #endif
 }

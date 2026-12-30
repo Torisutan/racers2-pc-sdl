@@ -39,10 +39,21 @@ void cVulkanComputePass::Stop()
     m_layout = VK_NULL_HANDLE;
 }
 
-void cVulkanComputePass::Run(VkCommandBuffer commands, VkDescriptorSet textures, const void *values, int groupsX, int groupsY) const
+void cVulkanComputePass::Bind(VkCommandBuffer commands, VkDescriptorSet textures, const void *values) const
 {
     vk.CmdBindPipeline(commands, VK_PIPELINE_BIND_POINT_COMPUTE, m_pipeline);
     vk.CmdBindDescriptorSets(commands, VK_PIPELINE_BIND_POINT_COMPUTE, m_layout, 0, 1, &textures, 0, 0);
     vk.CmdPushConstants(commands, m_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, m_size, values);
+}
+
+void cVulkanComputePass::Run(VkCommandBuffer commands, VkDescriptorSet textures, const void *values, int groupsX, int groupsY) const
+{
+    Bind(commands, textures, values);
     vk.CmdDispatch(commands, (uint32_t)groupsX, (uint32_t)groupsY, 1);
+}
+
+void cVulkanComputePass::RunIndirect(VkCommandBuffer commands, VkDescriptorSet textures, const void *values, VkBuffer buffer, VkDeviceSize offset) const
+{
+    Bind(commands, textures, values);
+    vk.CmdDispatchIndirect(commands, buffer, offset);
 }
