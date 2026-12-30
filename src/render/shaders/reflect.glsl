@@ -3,6 +3,7 @@ const float MOST_LOOKS = 32.0;      // along the ray, close together at first
 const float LOOK_PIXELS = 12.0;     // of the small picture, from one to the next on average
 const int   LOOKS_BETWEEN = 6;      // and then to find the place where it goes in
 const float THICK_PART = 0.03;      // a thing is thought to be so thick, as a part of how far away it is
+const float ICE = 0.02;             // of the light from straight ahead that ice and water mirror
 const float ROUGHEST = 0.6;         // above that it only gets the sky
 const float CLEAR = 0.2;            // below that one sees what is mirrored, however little it is
 const float MOST_MIRRORED = 4.0;    // one bright spot would flicker on everything that mirrors it
@@ -105,12 +106,11 @@ vec4 FindOnPicture(vec3 way, float roughness)
     return vec4(light / 8.0, sure);
 }
 
-// `free`: how much of its surroundings the place sees. `everywhere`: the light from there. `part`: how much of the light it mirrors, the rest gets below its surface.
-vec3 GetReflected(vec3 straight, float roughness, float free, vec3 everywhere, out vec3 part)
+// `flatNormal`: across the triangle, which has to be worked out outside of any condition. `free`: how much of its surroundings the place sees. `everywhere`: the light from there. `part`: how much of the light it mirrors, the rest gets below its surface.
+vec3 GetReflected(vec3 flatNormal, vec3 straight, float roughness, float free, vec3 everywhere, out vec3 part)
 {
     const vec3 toEye = normalize(camera.eye - seen);
     // Many things are seen from behind, as they have only one side, and some have no normals. The triangle knows better then.
-    vec3 flatNormal = cross(dFdx(seen), dFdy(seen));
     flatNormal *= dot(flatNormal, toEye) < 0.0 ? -1.0 : 1.0;
     vec3 normal = dot(facing, facing) > 0.0001 ? normalize(facing) * (dot(facing, flatNormal) < 0.0 ? -1.0 : 1.0) : normalize(flatNormal + toEye * 1.0e-9);
     float up = dot(normal, toEye);

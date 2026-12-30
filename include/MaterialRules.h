@@ -10,6 +10,7 @@ struct sSurface {
     float roughness;            // 0 a mirror to 1 chalk, -1 = follows from the shine of the old material
     float metal;                // 0 to 1
     float glow;                 // so many times its colour shines by itself, whatever light it gets
+    float clear;                // 0 to 1: so much light goes in and comes out elsewhere, as in ice and snow
     bool  isShadow;             // it is the picture of a shadow, which real ones replace
 };
 
@@ -17,7 +18,7 @@ struct sSurface {
 //     *TYRE*   roughness 0.9
 //     *LAVA*   roughness 1  glow 2
 // The first word is compared with the name of a texture without its folder: * stands for anything, ? for one character, big and small letters are the
-// same, and a name with spaces is written in quotation marks. Each line counts for what it names; a later one wins. # begins a remark.
+// same, and a name with spaces is written in quotation marks. A first word with a \ in it is compared with the folder as well. Each line counts for what it names; a later one wins. # begins a remark.
 struct cMaterialRules {
     void     AddText(const char *text);
     void     AddBuiltIn();                      // those of this renderer
@@ -26,7 +27,7 @@ struct cMaterialRules {
     bool     IsEmpty() const { return m_rules.empty(); }
 
 private:
-    enum { ROUGHNESS, METAL, GLOW, NUM_VALUES };
+    enum { ROUGHNESS, METAL, GLOW, CLEAR, NUM_VALUES };
     struct sRule {
         std::string pattern;
         float       values[NUM_VALUES];

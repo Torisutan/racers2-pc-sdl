@@ -257,7 +257,7 @@ private:
         uint32_t       combine, secondFrom, secondIsCube, picture, pictureSampler, second, secondSampler, darkens, haze, numLayers, layers[4];
         float          roughness, metal, shines;
         uint32_t       isClear, sun, blend;
-        float          bias, polish, straight;
+        float          bias, polish, straight, polishes[4], clears[4];
     };
     cSystemVector<char>            m_rayCameras;        // for each: GetRayCamera
     struct sCoat { size_t points, order; int count; };

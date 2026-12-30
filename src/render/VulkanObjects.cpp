@@ -20,7 +20,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
       m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0)
 {
-    static_assert(sizeof(sCardCamera) == 264 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 212 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 264 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 244 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -628,7 +628,7 @@ void cVulkanObjects::FindPolish(const sSceneItem &item, const sSceneModel &model
         return;
     }
     const bool hasCoat = std::any_of(m_coats.begin(), m_coats.end(), [&model](const sCoat &coat) { return coat.points == model.points && coat.order == model.order && coat.count == model.count; });
-    if (!hasCoat && !Shines(item, model))
+    if (!hasCoat && !Shines(item, model) && !(material.polishes[0] > 0.0f && !item.state.blend))
         return;
     material.polish = 1.0f - (hasCoat ? std::min(material.roughness, SMOOTH) : material.roughness);
     material.straight = PLASTIC;
@@ -655,7 +655,7 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     }
     material.darkens = Darkens(item.state);
     material.haze = GetHaze(item);
-    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f, false };
+    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, false };
     sVector4 &diffuse = material.material.diffuse;
     if (model.material.glow.w != 0.0f && model.lights >= 0) {       // somebody painted light into the vertices
         material.sun = 1;
@@ -669,6 +669,8 @@ uint32_t cVulkanObjects::AddModelMaterial(const sSceneItem &item, const sSceneMo
     material.isClear = item.state.blend && item.state.blendSource == BLEND_SOURCE_ALPHA;
     material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(model.material.specular.w);
     material.metal = surface.metal;
+    material.clears[0] = surface.clear;
+    material.polishes[0] = surface.clear > 0.0f && surface.roughness >= 0.0f ? 1.0f - surface.roughness : 0.0f;
     material.shines = Adds(item.state) ? -surface.glow : surface.glow;
     material.blend = GetBlend(item.state);
     material.bias = (float)item.state.depthBias / 65536.0f;
@@ -1186,8 +1188,16 @@ void cVulkanObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int
         if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
         material.numLayers = (uint32_t)strip.numLayers;
-        for (int layer = 0; layer < 4; layer++)
-            material.layers[layer] = (uint32_t)m_textures.GetPlace(layer < strip.numLayers ? strip.textures[layer] : -1, 0);
+        look.mirrors = 0;
+        for (int layer = 0; layer < 4; layer++) {
+            const int texture = layer < strip.numLayers ? strip.textures[layer] : -1;
+            material.layers[layer] = (uint32_t)m_textures.GetPlace(texture, 0);
+            const sSurface surface = texture >= 0 ? (*m_surfaces)[(size_t)texture] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, false };
+            material.clears[layer] = surface.clear;
+            material.polishes[layer] = m_mirrors && surface.roughness >= 0.0f ? 1.0f - surface.roughness : 0.0f;
+            if (material.polishes[layer] > 0.0f && !over && GetRayCamera(item.camera))
+                look.mirrors = 1;
+        }
         object.material = AddMaterial(material);
         AddDraw(item, over, object, look, place.buffer, (uint32_t)(place.offset / sizeof(unsigned int)) + (uint32_t)strip.first, (uint32_t)strip.numIndices);
     }

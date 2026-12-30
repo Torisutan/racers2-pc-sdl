@@ -101,8 +101,8 @@ vec3 GetBounced(float free, vec3 own)
     return max(vec3(free), ((free * (2.0404 * own - 0.3324) + (0.6417 - 4.7951 * own)) * free + (2.7552 * own + 0.6903)) * free);
 }
 
-#if !TERRAIN
 #include "reflect.glsl"
+#if !TERRAIN
 layout(constant_id = 10) const bool water = false;
 #include "water.glsl"
 #endif
@@ -137,7 +137,18 @@ void main()
     const vec4 around = GetFree();
     const vec3 own = plain / max(all, 0.001), before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
-    colour = vec4(own * (there + more * shadow) * haze.a + haze.rgb, 1.0);
+    vec3 light = own * (there + more * shadow);
+    if (mirrors) {
+        const vec3 across = cross(dFdx(seen), dFdy(seen));
+        const vec4 smoothParts = weights * vec4(greaterThan(surface.polishes, vec4(0.0)));
+        const float smoothPart = dot(smoothParts, vec4(1.0));
+        if (smoothPart > 0.02) {
+            vec3 part;
+            const vec3 mirrored = GetReflected(across, vec3(ICE), 1.0 - dot(smoothParts, surface.polishes) / smoothPart, around.x, there, part);
+            light += (mirrored - light * max(part.r, max(part.g, part.b))) * min(smoothPart, 1.0);
+        }
+    }
+    colour = vec4(light * haze.a + haze.rgb, 1.0);
 }
 #else
 vec3 FromTexture(vec3 light) { return onScreen ? ToSeen(light) : light; }
@@ -174,12 +185,13 @@ void main()
             // Without `mirrors` metal sends back what it gets from everywhere.
             // Together the lights are often far brighter than white. The original cut that off, and without it red turns pink.
             const vec3 dark = GetDark(lit), bright = clamp(lit.light + lit.sun, 0.0, 1.0);
-            light.rgb = clamp(mix(mix(dark, bright, shadow), lit.around * mix(SKY, 1.0, shadow), surface.metal) + around.yzw, 0.0, 1.0);
+            const vec3 through = around.yzw + sun;               // and from close by
+            light.rgb = clamp(mix(mix(dark, bright, shadow), lit.around * mix(SKY, 1.0, shadow), surface.metal) + through, 0.0, 1.0);
             shine = lit.shine;
             if (mirrors) {
                 vec3 part;
-                shine += GetReflected(mix(vec3(surface.straight), clamp(plain.rgb, 0.0, 1.0), surface.metal), roughness, around.x, ToLight(gloss), part);
-                light.rgb = clamp(mix(dark, bright, shadow) + around.yzw, 0.0, 1.0) * (1.0 - surface.metal) * (1.0 - max(part.r, max(part.g, part.b)));
+                shine += GetReflected(cross(dFdx(seen), dFdy(seen)), mix(vec3(surface.straight), clamp(plain.rgb, 0.0, 1.0), surface.metal), roughness, around.x, ToLight(gloss), part);
+                light.rgb = clamp(mix(dark, bright, shadow) + through, 0.0, 1.0) * (1.0 - surface.metal) * (1.0 - max(part.r, max(part.g, part.b)));
             }
         }
     }

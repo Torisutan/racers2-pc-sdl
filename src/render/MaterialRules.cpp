@@ -32,6 +32,12 @@ TENT_PACKED*      roughness 0.9
 *FLAME*           roughness 1     glow 1
 *SCREEN*          roughness 0.15  glow 0.3
 *HINGESCREEN*     glow 0                      # of a car
+ICE.TGA           roughness 0.15  clear 1
+ICEY*             roughness 0.3   clear 1
+ICETOP*           clear 0.5
+*\ARCTIC\*\TEXTURE5.TGA  roughness 0.18  clear 1       # the ground: ice, and two kinds of snow
+*\ARCTIC\*\TEXTURE1.TGA  clear 0.4
+*\ARCTIC\*\TEXTURE8.TGA  clear 0.4
 )";
 
 // One word, or what is between quotation marks. Empty = the line is at its end.
@@ -77,8 +83,8 @@ static bool Matches(const char *pattern, const char *name)
 
 void cMaterialRules::AddLine(const std::string &line)
 {
-    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow" };
-    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f };
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f };
     size_t at = 0;
     sRule rule = {};
     rule.pattern = ReadWord(line, at);
@@ -139,13 +145,13 @@ sSurface cMaterialRules::Find(const char *texture) const
     for (const char *at = texture; *at; at++)
         if (*at == '\\' || *at == '/')
             name = at + 1;
-    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f };
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f };
     for (const sRule &rule : m_rules)
-        if (Matches(rule.pattern.c_str(), name))
+        if (Matches(rule.pattern.c_str(), rule.pattern.find('\\') == std::string::npos ? name : texture))
             for (size_t i = 0; i < NUM_VALUES; i++)
                 if (rule.given[i])
                     values[i] = rule.values[i];
-    return { values[ROUGHNESS], values[METAL], values[GLOW], Matches("*\\SHADOW\\*", texture) };
+    return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], Matches("*\\SHADOW\\*", texture) };
 }
 
 float GetRoughness(float power)
