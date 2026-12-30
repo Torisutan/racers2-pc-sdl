@@ -17,14 +17,22 @@ The game starts in full screen, in the size of your screen and with the best gra
 
 Windows may warn about a program it does not know, because the files are not signed.
 
-## New since beta.4
+## New since beta.5
 
-- **The game writes a log**, for everybody who gets only a black screen or a crash: `Documents\Games\LEGO Racers 2\logs\game.log`, on Linux in the same folder below your
-  documents, and with RecompLauncher or `--data` in `logs` of that folder. After a crash `crash.log` lies beside it. How to report a fault is below
-- **F10 saves the picture again** instead of a black one
-- The renderer to try, `racers2 /renderer modern`: smooth things mirror their surroundings, things throw light onto what is next to them, and hills throw shadows. `/upscale quality`,
-  `balanced` or `performance` draws the world with fewer pixels and is faster, `/fsr` takes AMD's FSR 3.1 for that. It needs a graphics card with Vulkan 1.3; where that is missing the game takes the
-  usual one. It is not finished, the look of 2001 stays the default, and races are the same with both
+- **Races over the internet**, with "Internet" in the menu under "2 Player": one opens a game, the others find it in the list. It needs a server that somebody runs. Enter its name in `settings.ini` at
+  `Server`; the game says so if there is none or if it does not answer. The server has [releases of its own](https://github.com/Torisutan/racers2-pc-sdl/releases) with instructions, for Linux, Docker and Windows
+- **Gamepads work at once**, for both players and beside the keyboard. Before, they had to be chosen under "Controls". The buttons are where the PlayStation 2 version has them, and the triggers accelerate and
+  reverse. The list is in the [README](https://github.com/Torisutan/racers2-pc-sdl#readme). If you have changed buttons in an older beta, please look at them again
+- **`settings.ini` is created at the first start**, in `Documents\Games\LEGO Racers 2`, with all settings and what they mean
+- The renderer to try, `racers2 /renderer modern`, has got much further:
+  - Water with waves, reflections and foam, ice with depth, bumps on ground, rock and snow, lava that lights what is around it
+  - Rain that can be seen and makes the ground wet; puddles begin small and grow
+  - Haze with rays of the sun and of lamps, glow, soft smoke and snow, better shadows of far hills
+  - `/hdr` for screens with HDR, `/motionblur` and `/depthoffield` for those who want them
+  - `/probes` lets light bounce between things, only on graphics cards with ray tracing
+- `/bumps` gives the usual renderers with Vulkan and OpenGL bumps as well
+
+The look of 2001 stays the default, and races are the same with every renderer. The modern one needs a graphics card with Vulkan 1.3; where that is missing the game takes the usual one.
 
 For races over the network everybody should have the same version.
 
@@ -37,9 +45,10 @@ For races over the network everybody should have the same version.
 
 ## What does not work yet, or is hardly tested
 
-- Races over the internet are not in this release: "Internet" in the menu is grey
+- Races over the internet have been tested in simulated networks only, not yet between real connections. A server that has only IPv6 can only be reached by players with IPv6
+- `/hdr` has been tested without looking at a real HDR screen
 - The modern renderer has been tested on three graphics cards (Radeon RX 9060 XT, GeForce MX130, Intel UHD), and by programs and pictures only
-- Saving, bonus games and two players on one screen have hardly been tested, and nobody has tried real controllers and steering wheels yet
+- Saving, bonus games and two players on one screen have hardly been tested, and real controllers and steering wheels not at all: how does it feel?
 - Saved games go into the same folder as those of the original, `Documents\Games\LEGO Racers 2`. Make a copy of yours first, or use another folder with `--data`
 
 What is different from the original is in [docs/DIVERGENCES.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/DIVERGENCES.md).
