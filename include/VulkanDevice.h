@@ -50,6 +50,7 @@ struct cVulkanDevice {
     VkQueue          m_queue;           // draws and shows
     sVulkanAbilities m_abilities;
     int              m_hasRays;         // it was made for them
+    int              m_wantsHdr;        // "/hdr", and the system knows windows with other colours
 
 private:
     int StartInstance();

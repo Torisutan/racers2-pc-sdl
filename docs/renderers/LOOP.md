@@ -68,13 +68,14 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- RASTER D8
+- RASTER E1
 
 ## Waiting for the owner
 
 - Whether `/bumps` becomes the default in the OpenGL and Vulkan renderers, or gets a menu entry. It is off, so that they look as in 2001
 - Later: which renderer starts by default on a fast graphics card, and whether the menu gets an entry for it
 - Listing the game on the site of RecompLauncher; then the badge in the README needs the address of its page
+- Looking at `/renderer modern /hdr` on a screen with HDR switched on: whether snow, lamps and the sun are too bright or too dark. Then whether it is on by itself there
 - Trying it on a card of NVIDIA's RTX series or Intel Arc: there is none here
 
 ## Later

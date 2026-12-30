@@ -15,19 +15,22 @@ layout(push_constant, scalar) uniform Values {
     float      glow;            // how much is added of what bloom.frag has made, 0 = there is nothing
     ivec4      area;            // of this camera there, in its pixels, which are twice as large
     uint       bloom;           // in the table of textures
+    float      peak;            // the brightest the screen shows, 1 = white. More only with HDR
 };
 layout(location = 0) out vec4 colour;
 
 // Up to 0.8 every colour stays as it is, so that bricks have the colour of bricks. Above that the brightest of the three comes ever closer to
-// 1, the others keep their proportion to it, and what is very bright turns white. The shape is that of "PBR Neutral" by Khronos, without
+// `peak`, the others keep their proportion to it, and what is very bright turns white. The shape is that of "PBR Neutral" by Khronos, without
 // what that takes away for the reflection of modern materials.
 vec3 Compress(vec3 light)
 {
-    const float start = 0.8, room = 1.0 - start, whitening = 0.15;
+    const float start = 0.8, room = peak - start, whitening = 0.15;
     const float most = max(light.r, max(light.g, light.b));
     if (most <= start)
         return light;
-    const float now = 1.0 - room * room / (most + room - start);
+    // With HDR the steps get smaller above that, as the eye has them: snow in the sun covers half a picture and must not blind, but a glint can be far brighter.
+    const float above = peak > 1.0 ? 0.4 * log(1.0 + (most - start) / 0.4) : most - start;
+    const float now = peak - room * room / (above + room);
     return mix(vec3(now), light * (now / most), 1.0 / (whitening * (most - now) + 1.0));
 }
 
@@ -61,6 +64,10 @@ void main()
             seen += textureLod(sampler2D(pictures[bloom], samplers[0]), at / vec2(textureSize(pictures[bloom], 0)), 0.0).rgb * glow;
         }
         seen = Compress(seen);
+    }
+    if (peak > 1.0) {               // output.frag does the rest, with finer steps. A menu is never brighter than white
+        colour = vec4(ToSeenBeyond(min(seen, vec3(camera >= 0 ? peak : 1.0))), 1.0);
+        return;
     }
     // Less than half a step of the 256 up or down: no bands in the sky, and what is exactly one of them stays that.
     colour = vec4(ToSeen(seen) + (Noise(floor(gl_FragCoord.xy)) - 0.5) * (0.98 / 255.0), 1.0);

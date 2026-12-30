@@ -34,9 +34,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 ## Steps
 
-**D. Bells and whistles**
-- [ ] D8 HDR screens (HDR10, scRGB)
-
 **E. Bounced light and speed**
 - [ ] E1 Light probes in the world, updated by ray queries. Compare a plain grid (DDGI) with split radiance cascades, against the reference picture
 - [ ] E2 The same without ray hardware: fewer probes, traced on the processor or baked at loading
@@ -156,3 +153,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - D7 Rain (`wet.glsl`): it rains on Sandy Bay 2 and Dino Island 1 (snow: Arctic 2 and 4, done with D6). Whether it does is known from the texture of `cWorldRain`, which is there as long as the level. The drops in the air are lines of a model (`RAIN` in `sLook::effect`); as light they could hardly be seen, now they cover as much as they were bright in 2001.
   Ground (`sLook::wet`) and models with `wet` in `cMaterialRules` (roads) are darker and mirror the sky; puddles lie where it is flat, by a fixed pattern of the place, begin small and grow for 150 s of a race (the owner's wish; `/puddles PERCENT` for tests), and mirror the picture (`FindOnPicture`), with rings. That search starts elsewhere for each pixel, so puddles take the mean of four, or edges have dots. The drops on the lens were right already. `/norain` leaves the level dry.
   RX 9060 XT, 1920 x 1080: 0.16 and 0.22 ms, only in these two races. Small graphics chips get `wet` 1, without rings and without the search, as all of it cost an Intel UHD 5 to 7.5 ms at 1280 x 720; now 1.5 to 2.4. Not in the path tracer yet, nor in what rays meet. Puddles do not know roofs. `arch/rain.sh`, `arch/rainlook.sh`
+- D8 HDR (`/hdr`, off without it): `cVulkanScreen::ChooseFormat` takes HDR10. "Finish" writes half floats with the curve of sRGB going on above 1, overlays are drawn over that as ever, and "Output" (`output.frag`) makes ST 2084 with the colours of BT.2020 of it. White is as bright as the system says (`PlatformWindowHdr`, asked for every picture), 203 on Wayland, which moves it itself. Up to 0.8 the picture is the same as without HDR; above that brightness rises by its logarithm up to the peak of the screen, or snow in the sun would be three times as bright as white over half a picture. Menus are never brighter than white. A photo is drawn as without HDR ("Still"), so the window shows one such picture then. RX 9060 XT, 1920 x 1080: 0.06 ms
+  Checked on an invisible desktop (`arch/hdr.sh`, mutter), where the colours come back out of ST 2084 right. Nobody has looked at it on a real screen yet. No scRGB: no system here offers it, and Windows has HDR10 wherever it has that

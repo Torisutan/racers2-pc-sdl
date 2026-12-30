@@ -46,9 +46,9 @@ struct cModernRenderer : cShaderRenderer {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -146,7 +146,10 @@ private:
     int  StartOutput();         // all but the window. 0 = failed
     void StopOutput();
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
-    void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then
+    void DrawPicture(VkCommandBuffer commands);     // m_shown can be copied then, or with HDR m_sent and m_still
+    void FindBrightness();                          // of the screen
+    void DrawOutput(VkCommandBuffer commands);
+    int  WriteOutput(const char *name);             // m_sent as it is, for tests
     void DrawSunShadows(VkCommandBuffer commands);
     void DrawWorld(VkCommandBuffer commands);
     void PlaceSunShadows(const cScene &scene);
@@ -185,7 +188,8 @@ private:
     void Restart();
     VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
     int  Finish();                      // sends all and waits until it is done. 0 = failed
-    int  ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels);     // in TRANSFER_SRC_OPTIMAL. The same
+    float GetPeak() const { return m_isHdr && !m_showsPlain ? m_peak : 1.0f; }
+    int  ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels, size_t pixelSize = 4);     // in TRANSFER_SRC_OPTIMAL. The same
 
     const int      m_followsRays;
     cVulkanDevice  m_device;
@@ -195,6 +199,7 @@ private:
     cVulkanObjects m_objects;
     cVulkanGraph   m_graph;
     cVulkanScreenPass m_finish;         // from light to m_shown
+    cVulkanScreenPass m_output;         // from m_shown to m_sent
     cVulkanScreenPass m_enclose, m_smooth;      // how free each place is, see sWorldViews
     cVulkanScreenPass m_stay;           // smooth edges from many pictures (steady.frag)
     cVulkanScreenPass m_beams, m_shine; // sunlight in the haze, and how it gets into the picture
@@ -250,6 +255,12 @@ private:
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
     int            m_light, m_depth;    // its images: the light that reaches the camera, and how far away it comes from
     int            m_shown;             // the finished picture
+    // With a window for HDR: m_shown has half floats and may be brighter than white, m_sent is what the window gets, and m_still what photos are made of, as without HDR.
+    int            m_isHdr;
+    int            m_showsPlain;        // this picture is for m_still, so nothing is brighter than white
+    int            m_shownPlace;        // of m_shown in the table of textures
+    int            m_still, m_sent;
+    float          m_white, m_peak;     // PlatformWindowHdr
     int            m_shadowMap;         // what the sun sees
     int            m_lightPlace, m_shadowPlace;         // of the light and of m_shadowMap in the table of textures
     int            m_solid, m_raw, m_free;      // of half the size: the depth of what is solid, how free it is, and the same smoothed
@@ -341,7 +352,13 @@ struct sFinishValues {                  // finish.frag
     int32_t         camera;
     float           sharpness, glow;
     int32_t         area[4];
-    uint32_t        bloom, unused;
+    uint32_t        bloom;
+    float           peak;
+};
+struct sOutputValues {                  // output.frag
+    uint32_t        picture;
+    int32_t         kind;
+    float           white, peak;
 };
 struct sLensValues {                    // lens.glsl
     VkDeviceAddress movements;
@@ -411,10 +428,15 @@ int cModernRenderer::StartOutput()
     }
     if (WantsFsr() && !HasFsr())
         LogError("The graphics card \"%s\" cannot use FSR 3.1.", m_device.m_properties.deviceName);
+    m_isHdr = m_window.Colours() != cVulkanScreen::COLOURS_PLAIN;
+    if (CmdLine_HasArg("/hdr") && !m_isHdr)
+        LogError("The window cannot have HDR, so the picture is as without it.");
+    const VkFormat shown = m_isHdr ? LIGHT_FORMAT : SHOWN_FORMAT;
     Log("Making the shaders of the modern renderer");
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, SHOWN_FORMAT, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? &m_rays : 0) ||
-        !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), SHOWN_FORMAT) ||
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, shown, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? &m_rays : 0) ||
+        !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), shown) ||
+        (m_isHdr && !m_output.Start(sOutputFragmentCode, sizeof(sOutputFragmentCode), m_textureTable.m_layout, sizeof(sOutputValues), LIGHT_FORMAT)) ||
         !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free,
                          { 2, 4, HasBounces() ? 1u : 0u }) ||
         !m_smooth.Start(sSmoothFragmentCode, sizeof(sSmoothFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free) ||
@@ -456,6 +478,7 @@ void cModernRenderer::StopOutput()
         m_exposures.Delete(m_device);
         m_measure.Stop();
         m_finish.Stop();
+        m_output.Stop();
         m_enclose.Stop();
         m_smooth.Stop();
         m_stay.Stop();
@@ -481,7 +504,7 @@ void cModernRenderer::StopOutput()
         m_textureTable.Stop();
         m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = m_worldViews.ice = -1;
         m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
-        m_beamsPlace = m_tilesPlace = m_clearPlace = -1;
+        m_beamsPlace = m_tilesPlace = m_clearPlace = m_shownPlace = -1;
         m_bloom.clear();
         m_lenses.clear();
         m_hasLast = 0;
@@ -694,11 +717,11 @@ int cModernRenderer::MakePicture(int width, int height)
     m_textureTable.RemoveView(m_shadowPlace);
     m_textureTable.RemoveView(m_worldViews.occlusion);
     m_textureTable.RemoveView(m_worldViews.solid);
-    for (const int place : { m_rawPlace, m_depthPlace, m_movedPlace, m_lightNowPlace, m_lastPlace, m_smallPlace, m_beamsPlace, m_tilesPlace, m_clearPlace })
+    for (const int place : { m_rawPlace, m_depthPlace, m_movedPlace, m_lightNowPlace, m_lastPlace, m_smallPlace, m_beamsPlace, m_tilesPlace, m_clearPlace, m_shownPlace })
         m_textureTable.RemoveView(place);
     m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
     m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
-    m_beamsPlace = m_beamsMap = m_tilesPlace = m_tiles = m_clearPlace = -1;
+    m_beamsPlace = m_beamsMap = m_tilesPlace = m_tiles = m_clearPlace = m_shownPlace = -1;
     for (const sLens &lens : m_lenses)
         m_textureTable.RemoveView(lens.place);
     m_lenses.clear();
@@ -712,7 +735,9 @@ int cModernRenderer::MakePicture(int width, int height)
     m_usesFsr = HasFsr();
     m_light = m_usesFsr ? m_graph.AddLasting("light", LIGHT_FORMAT, width, height, GRAPH_SAMPLED) : m_graph.AddImage("light", LIGHT_FORMAT, width, height);
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
-    m_shown = m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
+    m_shown = m_isHdr ? m_graph.AddImage("shown", LIGHT_FORMAT, width, height) : m_graph.AddLasting("shown", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM);
+    m_still = m_isHdr ? m_graph.AddLasting("still", SHOWN_FORMAT, width, height, GRAPH_COPY_FROM) : m_shown;
+    m_sent = m_isHdr ? m_graph.AddLasting("sent", LIGHT_FORMAT, width, height, GRAPH_COPY_FROM) : m_shown;
     m_shadowMap = m_graph.AddImage("sun shadows", VK_FORMAT_D32_SFLOAT, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
     if (m_device.m_hasRays)
         m_graph.AddPass("Structures for rays", {}, [this](VkCommandBuffer commands) { m_rays.Build(commands); });
@@ -825,6 +850,13 @@ int cModernRenderer::MakePicture(int width, int height)
     }
     m_graph.AddPass("Finish", finished, [this](VkCommandBuffer commands) { FinishLight(commands); });
     m_graph.AddPass("Overlays", { { m_shown, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawOver(commands); });
+    if (m_isHdr) {
+        m_graph.AddPass("Output", { { m_shown, GRAPH_SAMPLED }, { m_sent, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawOutput(commands); });
+        m_graph.AddPass("Still", { { m_shown, GRAPH_COPY_FROM }, { m_still, GRAPH_COPY_TO } }, [this](VkCommandBuffer commands) {
+            if (m_showsPlain)
+                CopyWhole(commands, m_shown, m_still);
+        });
+    }
     m_fsr.SetOutput(VK_NULL_HANDLE);
     if (!m_graph.Make())
         return 0;
@@ -834,6 +866,11 @@ int cModernRenderer::MakePicture(int width, int height)
     m_shadowPlace = m_textureTable.AddView(m_graph.GetView(m_shadowMap));
     if (m_lightPlace < 0 || m_shadowPlace < 0)
         return 0;
+    if (m_isHdr) {
+        m_shownPlace = m_textureTable.AddView(m_graph.GetView(m_shown));
+        if (m_shownPlace < 0)
+            return 0;
+    }
     if (m_large >= 0 && !m_usesFsr) {
         m_smallPlace = m_textureTable.AddView(m_graph.GetView(small));
         if (m_smallPlace < 0)
@@ -1431,16 +1468,16 @@ void cModernRenderer::FinishLight(VkCommandBuffer commands)
     std::vector<cVulkanScreenPass::sPart> parts;
     values.reserve(m_views.size() + 1);         // `parts` points into it
     if (m_views.empty() || memcmp(&m_views[0], &whole, sizeof(whole)) != 0) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1, 0.0f, 0.0f, {}, 0, 0 });
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1, 0.0f, 0.0f, {}, 0, GetPeak() });
         parts.push_back({ whole, &values.back() });
     }
     for (size_t i = 0; i < m_views.size(); i++) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f, {}, 0, 0 });
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f, {}, 0, GetPeak() });
         if (!m_bloom.empty()) {
             const float GLOW = 2.5f;
             const VkRect2D area = GetSmallArea(m_views[i], 1, m_width, m_height);
             values.back() = { m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, values.back().sharpness, GLOW / (float)m_bloom.size(),
-                              { area.offset.x, area.offset.y, (int32_t)area.extent.width, (int32_t)area.extent.height }, (uint32_t)m_bloom[0].place, 0 };
+                              { area.offset.x, area.offset.y, (int32_t)area.extent.width, (int32_t)area.extent.height }, (uint32_t)m_bloom[0].place, GetPeak() };
         }
         parts.push_back({ m_views[i], &values.back() });
     }
@@ -2026,10 +2063,10 @@ void cModernRenderer::CopyWhole(VkCommandBuffer commands, int from, int to)
                     VK_FILTER_NEAREST);
 }
 
-int cModernRenderer::ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels)
+int cModernRenderer::ReadImage(VkImage image, int side, int level, int width, int height, unsigned char *pixels, size_t pixelSize)
 {
     const VkCommandBuffer commands = Commands();
-    const size_t size = (size_t)width * (size_t)height * 4;
+    const size_t size = (size_t)width * (size_t)height * pixelSize;
     sVulkanMapped buffer;
     if (commands == VK_NULL_HANDLE || !buffer.Make(m_device, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_MEMORY_PROPERTY_HOST_CACHED_BIT))
         return 0;
@@ -2060,21 +2097,68 @@ unsigned char *cModernRenderer::ReadPicture(unsigned char *pixels, int &pitch)
     const VkCommandBuffer commands = Commands();
     if (commands == VK_NULL_HANDLE || !m_graph.IsMade())
         return 0;
+    m_showsPlain = m_isHdr;
     DrawPicture(commands);
+    m_showsPlain = 0;
     pitch = m_width * 4;
-    return ReadImage(m_graph.GetImage(m_shown), 0, 0, m_width, m_height, pixels) ? pixels : 0;
+    return ReadImage(m_graph.GetImage(m_still), 0, 0, m_width, m_height, pixels) ? pixels : 0;
+}
+
+// Asked for every picture: the owner of the screen can change it at any time, and move the window to another one.
+void cModernRenderer::FindBrightness()
+{
+    const float MOST = 10.0f;           // of any use: nothing in the worlds is so much brighter than white
+    const float before[2] = { m_white, m_peak };
+    PlatformWindowHdr(m_white, m_peak);
+    if (CmdLine_HasArg("/hdrwhite"))
+        m_white = (float)CmdLine_GetArgInt("/hdrwhite");
+    if (CmdLine_HasArg("/hdrpeak"))     // also in candela per square metre
+        m_peak = (float)CmdLine_GetArgInt("/hdrpeak") / std::max(m_white, 1.0f);
+    m_white = std::clamp(m_white, 40.0f, 1000.0f);
+    m_peak = std::clamp(m_peak, 1.0f, MOST);
+    if (m_white != before[0] || m_peak != before[1])
+        Log("HDR: white has %.0f and the brightest light %.0f candela per square metre", (double)m_white, (double)(m_white * m_peak));
+    m_window.TellBrightness(m_white * m_peak);
+}
+
+void cModernRenderer::DrawOutput(VkCommandBuffer commands)
+{
+    const sOutputValues values = { (uint32_t)m_shownPlace, (int32_t)m_window.Colours(), m_white, m_peak };
+    m_output.Draw(commands, m_graph.GetView(m_sent), m_width, m_height, m_textureTable.m_set, { { { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } }, &values } });
+}
+
+int cModernRenderer::WriteOutput(const char *name)
+{
+    const VkCommandBuffer commands = Commands();
+    if (commands == VK_NULL_HANDLE || !m_isHdr || !m_graph.IsMade())
+        return 0;
+    DrawPicture(commands);
+    std::vector<unsigned char> pixels((size_t)m_width * (size_t)m_height * 8);
+    if (!ReadImage(m_graph.GetImage(m_sent), 0, 0, m_width, m_height, pixels.data(), 8))
+        return 0;
+    FILE *const file = fopen(name, "wb");
+    if (file == 0)
+        return 0;
+    const int good = fwrite(pixels.data(), 1, pixels.size(), file) == pixels.size();
+    return fclose(file) == 0 && good;
 }
 
 int cModernRenderer::DisplayBackSurface()
 {
+    if (m_isHdr)
+        FindBrightness();
     CompleteScene();
     FinishScene();
     m_hidesOver = IsPhotoWanted() && StandsStill() && IsPhotoReady();
     char name[32];
     if (StateHash_PictureDue(name)) {
         WriteScene(name);
+        char output[256];
+        if (CmdLine_GetArgValue("/hdrfile", output, (int)sizeof(output)) && !WriteOutput(output))
+            fprintf(stderr, "HDR: \"%s\" could not be written\n", output);
         m_isSaved = 1;
-        SavePicture(name);
+        if (!CmdLine_HasArg("/hdrfile"))        // the scene is drawn once, for one of them
+            SavePicture(name);
         m_isSaved = 0;
         char light[256];
         if (WantsReference() && CmdLine_GetArgValue("/light", light, (int)sizeof(light)) && !m_reference.Write(light))
@@ -2099,7 +2183,7 @@ int cModernRenderer::DisplayBackSurface()
         cRect area(0, 0, 0, 0);         // stays empty while the window is minimised
         PlacePicture(area);
         m_sender.Send();
-        m_window.Show(m_graph.GetImage(m_shown), m_width, m_height, { area.x, area.y, area.w, area.h });
+        m_window.Show(m_graph.GetImage(m_sent), m_width, m_height, { area.x, area.y, area.w, area.h });
         m_drawn = 0;
         if (gTimesActive) {             // otherwise its time would be lost in whichever call has to wait for it
             cTimed timed("Waiting for the graphics chip");

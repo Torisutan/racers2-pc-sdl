@@ -9,7 +9,7 @@ static const uint64_t PATIENCE = 100000000;     // a tenth of a second, in nanos
 
 cVulkanScreen::cVulkanScreen(cVulkanDevice &device)
     : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_number(1), m_done(0), m_vSync(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
-      m_windowHeight(0), m_outdated(0)
+      m_windowHeight(0), m_outdated(0), m_colours(COLOURS_PLAIN), m_peak(0.0f)
 {
 }
 
@@ -65,8 +65,15 @@ void cVulkanScreen::DeleteWindowPictures()
 }
 
 // Colours are shown as they are, as with DirectX 8 and OpenGL: no format that calculates with them (SRGB).
-static VkSurfaceFormatKHR ChooseFormat(const std::vector<VkSurfaceFormatKHR> &formats)
+static VkSurfaceFormatKHR ChooseFormat(const std::vector<VkSurfaceFormatKHR> &formats, bool hdr, cVulkanScreen::eColours &colours)
 {
+    for (const VkSurfaceFormatKHR &format : formats)
+        if (hdr && format.colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT &&
+            (format.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || format.format == VK_FORMAT_A2R10G10B10_UNORM_PACK32)) {
+            colours = cVulkanScreen::COLOURS_HDR10;
+            return format;
+        }
+    colours = cVulkanScreen::COLOURS_PLAIN;
     for (const VkSurfaceFormatKHR &format : formats)
         if ((format.format == VK_FORMAT_B8G8R8A8_UNORM || format.format == VK_FORMAT_R8G8B8A8_UNORM || format.format == VK_FORMAT_A8B8G8R8_UNORM_PACK32) &&
             format.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR)
@@ -119,7 +126,7 @@ int cVulkanScreen::Resize()
         !m_device.Check(limits.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT ? VK_SUCCESS : VK_ERROR_FEATURE_NOT_PRESENT, "copying to the window"))
         return 0;
 
-    const VkSurfaceFormatKHR format = ChooseFormat(formats);
+    const VkSurfaceFormatKHR format = ChooseFormat(formats, m_device.m_wantsHdr != 0, m_colours);
     VkSwapchainCreateInfoKHR info = {};
     info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
     info.surface = m_device.m_surface;
@@ -166,8 +173,26 @@ int cVulkanScreen::Resize()
         m_drawn.push_back(drawn);
     }
     m_outdated = 0;
+    m_peak = 0.0f;                          // the new ones have to be told
     Log("Vulkan shows %d x %d pixels in the window, with %u pictures, format %d, mode %d", m_width, m_height, count, (int)format.format, (int)info.presentMode);
+    if (m_colours != COLOURS_PLAIN)
+        Log("They are for HDR");
     return 1;
+}
+
+void cVulkanScreen::TellBrightness(float peak)
+{
+    if (m_colours != COLOURS_HDR10 || vk.SetHdrMetadataEXT == 0 || m_swapchain == VK_NULL_HANDLE || peak == m_peak)
+        return;
+    m_peak = peak;
+    VkHdrMetadataEXT data = {};
+    data.sType = VK_STRUCTURE_TYPE_HDR_METADATA_EXT;
+    data.displayPrimaryRed = { 0.64f, 0.33f };          // no other colours than those of an ordinary screen
+    data.displayPrimaryGreen = { 0.30f, 0.60f };
+    data.displayPrimaryBlue = { 0.15f, 0.06f };
+    data.whitePoint = { 0.3127f, 0.3290f };
+    data.maxLuminance = data.maxContentLightLevel = peak;
+    vk.SetHdrMetadataEXT(m_device.m_device, 1, &m_swapchain, &data);
 }
 
 VkCommandBuffer cVulkanScreen::Commands()

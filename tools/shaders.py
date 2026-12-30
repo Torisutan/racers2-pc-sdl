@@ -48,7 +48,7 @@ MODERN = [
 ]
 # For passes over a whole image: the first is the same for all, the others belong to who draws
 SCREEN = [('sScreenVertexCode', 'screen.vert', [])]
-PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sExposureComputeCode', 'exposure.comp', []),
+PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sOutputFragmentCode', 'output.frag', []), ('sExposureComputeCode', 'exposure.comp', []),
           ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', []),
           ('sSteadyFragmentCode', 'steady.frag', []), ('sEnlargeFragmentCode', 'enlarge.frag', []), ('sRayCheckComputeCode', 'raycheck.comp', []),
           ('sHitsComputeCode', 'hits.comp', []), ('sSurfacesFragmentCode', 'surfaces.frag', []),
