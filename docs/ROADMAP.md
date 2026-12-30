@@ -82,7 +82,7 @@ from them. DirectInput is gone.
 
 ## Waiting for the user
 
-- Playing the release `v0.1.0-beta.4`, and listing the game on the site of RecompLauncher if wanted; then the badge in the README gets the address of its page
+- Playing the release `v0.1.0-beta.5`, and listing the game on the site of RecompLauncher if wanted; then the badge in the README gets the address of its page
 - Full screen with DirectX 8 at the size of the screen (32-bit build made by hand): only tried in a window so far
 - RecompLauncher itself: add an unpacked package under Settings, Developers, "Add a build", pick the folder of the game and press Play
 - The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
