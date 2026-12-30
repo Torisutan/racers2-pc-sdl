@@ -35,7 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
 
@@ -151,3 +150,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   `/nobumps`; on small chips only with `/bumps`. RX 9060 XT, 1920 x 1080: 0.14 to 0.21 ms; MX130, 1280 x 720: 2.4; Intel UHD: 6 to 9 where much rock or snow is near
 - D3f `/bumps` in OpenGL and Vulkan too, off unless asked for: `relief.frag`, and the same as text in `OpenGLRenderer.cpp`, with shaders of their own, so without the switch nothing changes, neither pixels nor compiled shaders. The first directional light moves from the vertices to the pixels, the rest is lit as in 2001. Heights come from the same material rules. DirectX 8 has none of it.
   Intel UHD, 1280 x 720, OpenGL, much snow: 4 to 5 ms more; MX130 1 to 6 (its clock jumps); Raspberry Pi 4, 640 x 480: 9. `arch/regb.sh` compares
+- D6 Particles: `sLook::effect` picks them out in `object.vert` and `object.frag`. The texture says what they are (`mist` in `cMaterialRules`: smoke, drops, snow, geysers), as smoke and lens flares were mixed the same way in 2001. Mist gets sun, its shadow (one look), sky and lamps as if each were a ball, and gets
+  thinner close to what is solid behind it (needs C6). In the open sun it is as bright as before. All else is light itself: halos sit right on their lamp, so they must not get thinner. Known: their haze was worked out from places in pixels, so far lamps were too dark; flames are smoke of a strong colour and get no light; many layers have to
+  settle at their own colour (`part` is the strongest of the three), or flames turn pale. The marks of tyres take as much away as in 2001 and shine a little, never more than they are dark, or they look like chalk on grass. `/flatparticles` shows all of it as before.
+  RX 9060 XT, 1920 x 1080, and Intel UHD, 1280 x 720: nothing that can be measured. The path tracer has none of it yet. `arch/smoke.sh`, `arch/falls.sh` compare; the waterfall of Mars, second track, at -320 60 -270 shows it best

@@ -96,6 +96,10 @@ void LightParticle(sObject object, sMaterial surface)
     const float part = min(direct / (direct + everywhere + 0.001), IN_SUN);
     gloss = (1.0 - part) * SKY_LIGHT(Cameras(cameras).all[object.normal], normal, 1.0) + lamps;
     sun = vec3(part * (1.0 + ROUND * towards));
+    // Flames are drawn as smoke of a strong colour. That is light again, and gets none.
+    const float most = max(shade.r, max(shade.g, shade.b)), flame = smoothstep(0.3, 0.6, (most - min(shade.r, min(shade.g, shade.b))) / max(most, 0.001));
+    gloss = mix(gloss, vec3(1.0), flame);
+    sun *= 1.0 - flame;
 }
 #endif
 

@@ -146,7 +146,7 @@ vec4 GetMark(vec3 picture)
                               surface.roughness, 0.0, true);
     const float past = 1.0 - max(dot(off, toEye), 0.0), past2 = past * past;
     const vec3 sheen = lit.shine + camera.horizon * ((PLASTIC + (1.0 - PLASTIC) * past2 * past2 * past) * (1.0 - surface.roughness) * mix(0.4, 1.0, shadow));
-    return vec4(min(sheen, 0.5) * dark, dark) * haze.a;        // never paler than a wet road, or marks on grass look like chalk
+    return vec4(min(sheen, 0.25) * dark, dark) * haze.a;        // never paler than a wet road, or marks on grass look like chalk
 }
 #endif
 
@@ -268,7 +268,7 @@ void main()
     }
     if (effect == MIST) {
         const vec3 own = clamp(plain.rgb * light.rgb, 0.0, 1.0);
-        const float part = dot(own, vec3(0.2126, 0.7152, 0.0722));
+        const float part = max(own.r, max(own.g, own.b));       // so many of them over each other get this colour, and never brighter than white
         const vec3 lit = own * (gloss + (viewer.numTiles == 0 ? sun : sun * GetSunInAir(viewer.firstTile, viewer.numTiles, viewer.shadowMap, seen)));
         colour = vec4(lit * haze.a + haze.rgb * part, part) * GetThickness();
         return;
@@ -358,5 +358,7 @@ void main()
         if (surface.darkens == 2)
             colour.a *= haze.a;
     }
+    if (effect == PARTICLES)
+        colour.rgb = clamp(colour.rgb, 0.0, 1.0);       // so much is taken away of what is behind it
 }
 #endif

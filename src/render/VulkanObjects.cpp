@@ -1296,6 +1296,9 @@ void cVulkanObjects::AddFlat(const cScene &scene, const sSceneItem &item, int ov
     sSceneItem drawn = item;
     if (look.effect == MIST)
         drawn.state.blendThere = BLEND_NOT_SOURCE_ALPHA;
+    // Many sparks over each other were cut off at white in 2001, each colour for itself, so flames stayed yellow. Here they would go on getting brighter, and pale.
+    else if (look.effect == PARTICLES && item.state.blendSource == BLEND_ONE && item.state.blendThere == BLEND_ONE)
+        drawn.state.blendThere = BLEND_NOT_SOURCE_COLOUR;
     AddDraw(drawn, over, object, look, m_memory.GetBuffer(m_strip), (uint32_t)(m_strip.offset / sizeof(unsigned short)), (uint32_t)(flat.count - 2) * 3);
 }
 
