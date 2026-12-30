@@ -13,7 +13,7 @@ struct cLightProbes {
     void Stop();
     void Begin(int turn) { m_stream.Begin(turn); m_known = (int)m_places.size(); m_places.clear(); }           // each picture first, as cVulkanStream::Begin
     // Where a camera is that shows a world, in the order of their numbers. Returns what the shaders need to know, 0 = this one has no probes.
-    VkDeviceAddress AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, int skyCube, const float (&horizon)[3], int isNew);
+    VkDeviceAddress AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, const float (&skyFrom)[3], const float (&horizon)[3], int isNew);
     // After the structures for rays are built, and before the world is drawn
     void Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials) const;
     VkDeviceSize GetTaken() const { return m_memory.GetTaken() + m_stream.GetTaken(); }

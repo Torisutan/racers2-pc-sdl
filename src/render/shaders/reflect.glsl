@@ -160,7 +160,7 @@ vec4 FollowRay(vec3 way, vec3 off, float roughness, vec3 everywhere)
     // As object.vert lights what does not shine
     const uint kind = GetSunKind(its.sun);
     const float inside = GetOpen(kind, painted.rgb);
-    vec3 glow = its.glow.rgb + (probed ? vec3(0.0) : its.glow.a * painted.rgb), toLight;
+    vec3 glow = !probed ? its.glow.rgb + its.glow.a * painted.rgb : its.numLayers != 0 ? vec3(0.0) : its.glow.rgb, toLight;
     float strength;
     for (int i = 0; i < object.numLights && !probed; i++)
         if (Meet(object.firstLight + uint(i), there, toLight, strength))

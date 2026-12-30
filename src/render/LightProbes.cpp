@@ -7,8 +7,8 @@
 
 struct sProbeValues {               // probes.glsl
     VkDeviceAddress data, rays, lamps, list;
-    uint32_t        numLamps, number, skyCube;
-    float           horizon[3];
+    uint32_t        numLamps, number;
+    float           skyFrom[3], horizon[3];
     int32_t         forget;
     int32_t         corners[cLightProbes::GRIDS][3];
     float           steps[cLightProbes::GRIDS];
@@ -44,7 +44,7 @@ void cLightProbes::Stop()
     m_places.clear();
 }
 
-VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, int skyCube, const float (&horizon)[3], int isNew)
+VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, const float (&skyFrom)[3], const float (&horizon)[3], int isNew)
 {
     const size_t camera = m_places.size();
     if (camera >= MOST_CAMERAS || m_probes.block < 0)
@@ -65,7 +65,7 @@ VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector
     values.list = m_memory.GetAddress(m_probes) + (BYTES + RAYS) * MOST_CAMERAS + LIST * camera;
     values.numLamps = (uint32_t)lamps.size();
     values.number = m_number;
-    values.skyCube = skyCube < 0 ? ~0u : (uint32_t)skyCube;
+    memcpy(values.skyFrom, skyFrom, sizeof(skyFrom));
     memcpy(values.horizon, horizon, sizeof(horizon));
     values.forget = isNew || (int)camera >= m_known;
     float step = FIRST_STEP;

@@ -91,8 +91,8 @@ sLit GetLight(uint first, int count, vec3 around, vec3 sky, vec3 own, float open
               vec3 facing, vec3 seen, vec3 eye,
               vec3 base, float unevenness, float roughness, float metal, bool shiny)
 {
-    const float size = length(facing);          // some models are bright or dark because of it
-    const vec3 normal = size > 0.0 ? facing / size : vec3(0.0);
+    const float reach = length(facing), size = probed ? 1.0 : reach;        // some models are bright or dark because of it
+    const vec3 normal = reach > 0.0 ? facing / reach : vec3(0.0);
     const vec3 toEye = normalize(eye - seen);
     sLit lit;
     lit.light = lit.around = ToLight(around);
@@ -126,7 +126,8 @@ sLit GetLight(uint first, int count, vec3 around, vec3 sky, vec3 own, float open
         if (isLamp)
             strength *= lampShadow;
         const vec3 more = clamp(own * LIGHT(light).diffuse.rgb * strength, -MOST, MOST);
-        const vec3 added = (ToLight(max(around + more, 0.0)) - everywhere) * (towards * size);
+        // The original added its lights as numbers for the screen, where two together are far more than each for itself. With probes light is light.
+        const vec3 added = (probed ? ToLight(max(more, 0.0)) : ToLight(max(around + more, 0.0)) - everywhere) * (towards * size);
         if (isSun)
             lit.sun += added;
         else

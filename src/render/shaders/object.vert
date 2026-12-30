@@ -171,7 +171,11 @@ void main()
     if (!onScreen) {
         const uint kind = GetSunKind(surface.sun);
         open = GetOpen(kind, colour.rgb);
+#if TERRAIN
+        gloss = probed ? vec3(0.0) : GetAround(object, surface, surface.glow.rgb + surface.glow.a * colour.rgb, seen);      // the ground gives off no light
+#else
         gloss = GetAround(object, surface, surface.glow.rgb + (probed ? vec3(0.0) : surface.glow.a * colour.rgb), seen);
+#endif
 #if TERRAIN
         const vec3 through = GetThrough(object.firstLight, object.numLights, facing, dot(weights, surface.clears));
 #else
@@ -182,7 +186,11 @@ void main()
             return;
         }
         // Without shine the vertices are enough. That is the ground, the sky, stone and leaves: most of the picture.
+#if TERRAIN
+        const vec3 own = probed ? vec3(1.0) : mix(surface.diffuse, colour, surface.ambient.w).rgb;      // the colour is only counted for each pixel then
+#else
         const vec3 own = probed && (surface.sun == 1 || surface.sun == 2) ? surface.diffuse.rgb : mix(surface.diffuse, colour, surface.ambient.w).rgb;
+#endif
         const sLit lit = GetLight(object.firstLight, object.numLights, gloss, probed || kind > 1 ? vec3(1.0) : SKY_LIGHT(camera, facing, open), own, open, camera.numTiles != 0 && kind < 2, kind == 1, 1.0,
                                   byLamp ? camera.lamp : 0.0, 1.0, facing, seen, vec3(0.0), vec3(0.0), 0.0, 1.0, 0.0, false);
 #if TERRAIN

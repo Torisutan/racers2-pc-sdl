@@ -1,4 +1,4 @@
-// What a path of light meets, and the light of the sun and the lamps there. For paths.comp and probes.comp, after hit.glsl, solid.glsl and mirror.glsl.
+// What a path of light meets, and the light of the sun and the lamps there. For paths.comp and probes.comp, after hit.glsl, layers.glsl, solid.glsl and mirror.glsl.
 // IS_WHITE: a test, see paths.comp.
 struct sLamp {                  // cReference::sLamp. A ball that shines, or the sun
     vec3  place;                // of the sun: the direction to it
@@ -212,4 +212,26 @@ vec3 GetDirect(sPlace place, vec3 from, vec3 toEye, uvec2 lamps, uint numLamps)
     // From a disc that is not small the light comes at an angle for the most part, and that would count for less than the formula of the lamp says.
     const float slanted = 2.0 / (1.0 + sqrt(max(1.0 - wide * wide, 0.0)));
     return back * light * (slanted * all / share) * GetOpen(from, way, max(distance - LAMP_NEAR, 0.0));
+}
+
+// All the layers of the painted sky. Wants layers.glsl, and SKY_FROM: its middle.
+vec3 GetSky(vec3 way, vec3 wayRight, vec3 wayDown)
+{
+    if (IS_WHITE)
+        return vec3(WHITE_LIGHT);
+    vec3 light = vec3(0.0), through = vec3(1.0);
+    float after = -1.0e30;
+    for (int times = 0; times < MOST_TIMES; times++) {
+        FindLayers(0, 8, SKY_FROM, 0.0, way, 1.0e9, after);
+        for (int i = 0; i < numLayers; i++) {
+            const sHit hit = layers[i].hit;
+            const sPlace place = GetPlace(hit, SKY_FROM, way, wayRight, wayDown);
+            light += through * (place.light + place.colour);         // lit or not, it is painted as it looks
+            through *= place.through;
+        }
+        if (numLayers < MOST || Most(through) <= 0.0)
+            break;
+        after = layers[MOST - 1].place;
+    }
+    return light;
 }

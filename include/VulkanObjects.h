@@ -239,6 +239,7 @@ private:
     int                    m_rain;              // sWorldViews::rain, the same
     int                    m_particles;         // sWorldViews::particles, the same
     int                    m_raysMirror;        // sWorldViews::raysMirror, while Add works
+    int                    m_probesNeedSky;     // their rays also see the sky. The same
     int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces, m_mirrors;       // what the shaders are made for
     VkShaderModule         m_shaders[12];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved; objects, ground with rays
     VkPipeline             m_shadowPipelines[2][2];     // ground, holes

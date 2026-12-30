@@ -17,7 +17,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pro
     uvec2 lamps, list;                      // `list`: of ProbeList in probes.comp
     uint  numLamps;
     uint  number;                           // of the picture
-    uint  skyCube;                          // in the table of cubes, NOTHING = there is none
+    vec3  skyFrom;                          // the middle of the painted sky: the camera
     vec3  horizon;                          // the light of the sky then
     int   forget;                           // it is another world: all of them begin anew
     ivec3 corners[PROBE_GRIDS];             // of each grid, counted in its own steps

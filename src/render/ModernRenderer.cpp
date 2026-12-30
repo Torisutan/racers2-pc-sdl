@@ -1036,13 +1036,13 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_worldViews.puddles = std::min((float)(gStepNumber - m_rainBegan) * cAtomPhysics::PhysicsDeltaTime / FULL, 1.0f);
     if (CmdLine_HasArg("/puddles"))                     // percent, for tests
         m_worldViews.puddles = std::clamp((float)CmdLine_GetArgInt("/puddles") / 100.0f, 0.0f, 1.0f);
-    m_worldViews.skyCube = HasMirrors() || m_worldViews.rain || HasProbes() ? FindSkyCube() : -1;
+    m_worldViews.skyCube = HasMirrors() || m_worldViews.rain ? FindSkyCube() : -1;
     const sSkyLight sky = FindSky(scene);
     m_worldViews.probes.clear();
     if (HasProbes()) {
         FindLamps(scene);
         for (const sEye &eye : m_eyes)
-            m_worldViews.probes.push_back(m_probes.AddCamera(eye.place, m_lamps, m_worldViews.skyCube, sky.horizon, m_newProbes));
+            m_worldViews.probes.push_back(m_probes.AddCamera(eye.place, m_lamps, m_eyes[0].place, sky.horizon, m_newProbes));
         m_newProbes = 0;
     }
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, sky, m_worldViews, GetSceneBefore());
