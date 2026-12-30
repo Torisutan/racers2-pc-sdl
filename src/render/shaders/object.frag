@@ -117,6 +117,39 @@ layout(constant_id = 10) const bool water = false;
 #include "water.glsl"
 #endif
 
+#if !TERRAIN
+#define viewer Cameras(cameras).all[object.normal]           // for particles, see scene.glsl
+// A particle ends where something solid goes through it, and one would see that line. So it gets thinner the closer that is behind it. Places in front of it are those of something else.
+float GetThickness()
+{
+    if (!hasOcclusion || viewer.occlusion == NOTHING)
+        return 1.0;
+    const vec2 nearness = viewer.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
+    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[viewer.solid], samplers[0]), 0));
+    const vec4 there = textureGather(sampler2D(pictures[viewer.solid], samplers[0]), place) * nearness.x + nearness.y;
+    const vec4 behind = 1.0 / max(there, 1.0e-6) - 1.0 / max(nearness.x * gl_FragCoord.z + nearness.y, 1.0e-6);
+    const vec4 weights = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y)) * step(0.0, behind);
+    const float all = dot(weights, vec4(1.0));
+    return all < 0.001 ? 1.0 : dot(weights, smoothstep(0.0, 1.0, behind / max(open, 1.0e-6))) / all;
+}
+
+// Rubber on the road is smoother than the road: it is dark, but shines towards the sun, and far away in the colour of the sky.
+vec4 GetMark(vec3 picture)
+{
+    // The original took this part away from the numbers of the screen.
+    const vec3 taken = 1.0 - ToLinear(1.0 - clamp(ToSeen(picture) * shade.rgb, 0.0, 1.0));
+    const float dark = dot(taken, vec3(1.0 / 3.0));
+    const vec3 across = cross(dFdx(seen), dFdy(seen)), toEye = normalize(camera.eye - seen);
+    const vec3 off = normalize(across * (dot(across, toEye) < 0.0 ? -1.0 : 1.0) + vec3(0.0, 1.0e-12, 0.0));
+    const float shadow = camera.numTiles == 0 ? 1.0 : GetSunInAir(camera.firstTile, camera.numTiles, camera.shadowMap, seen + off * 0.1);
+    const sLit lit = GetLight(object.firstLight, object.numLights, vec3(0.0), vec3(1.0), vec3(0.0), 1.0, camera.numTiles != 0, false, shadow, 0.0, 1.0, off, seen, camera.eye, vec3(0.0), 0.0,
+                              surface.roughness, 0.0, true);
+    const float past = 1.0 - max(dot(off, toEye), 0.0), past2 = past * past;
+    const vec3 sheen = lit.shine + camera.horizon * ((PLASTIC + (1.0 - PLASTIC) * past2 * past2 * past) * (1.0 - surface.roughness) * mix(0.4, 1.0, shadow));
+    return vec4(min(sheen, 0.5) * dark, dark) * haze.a;        // never paler than a wet road, or marks on grass look like chalk
+}
+#endif
+
 // How much of the lamp's light stays away
 float GetLampLoss() { return byLamp && max(lamp.r, max(lamp.g, lamp.b)) > 0.004 ? 1.0 - GetLamp() : 0.0; }
 
@@ -229,6 +262,17 @@ void main()
     vec4 around = surface.secondIsCube != 0 ? cubeSecond : flatSecond;
     plain.rgb = FromTexture(plain.rgb);
     around.rgb = FromTexture(around.rgb);
+    if (effect == MARKS) {
+        colour = GetMark(plain.rgb);
+        return;
+    }
+    if (effect == MIST) {
+        const vec3 own = clamp(plain.rgb * light.rgb, 0.0, 1.0);
+        const float part = dot(own, vec3(0.2126, 0.7152, 0.0722));
+        const vec3 lit = own * (gloss + (viewer.numTiles == 0 ? sun : sun * GetSunInAir(viewer.firstTile, viewer.numTiles, viewer.shadowMap, seen)));
+        colour = vec4(lit * haze.a + haze.rgb * part, part) * GetThickness();
+        return;
+    }
     if (iceLooks > 0) {
         const mat3 turned = mat3(object.world);
         const float size = max(length(turned[0]), 1.0e-6);
