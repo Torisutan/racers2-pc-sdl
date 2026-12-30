@@ -1,10 +1,11 @@
 // The server that introduces players over the internet to each other (include/NetServer.h, docs/INTERNET.md). It needs no files of the game.
-//   racers2-server [port [relay]]
+//   racers2-server [port [relay]], racers2-server --version
 // `relay`: kilobytes per second that it may pass on for players who cannot reach each other; 0 = none.
 #include <chrono>
 #include <memory>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "NetServer.h"
 #include "PlatformNetwork.h"
 
@@ -30,6 +31,9 @@ static bool ReadNumber(const char *text, long least, long most, long &number)
 
 int main(int argc, char **argv)
 {
+    printf("racers2-server %s, for games with network version %d\n", LR2_SERVER_VERSION, NET_PROTOCOL);
+    if (argc == 2 && strcmp(argv[1], "--version") == 0)
+        return 0;
     long port = NET_SERVER_PORT, relay = 1000;
     if (argc > 3 || (argc > 1 && !ReadNumber(argv[1], 1, 65535, port)) || (argc > 2 && !ReadNumber(argv[2], 0, 1000000, relay))) {
         fprintf(stderr, "racers2-server [port [relay]]\nport: %d if it is left out\nrelay: kilobytes per second passed on for players who cannot reach each other, 0 = none, 1000 if it is left out\n",

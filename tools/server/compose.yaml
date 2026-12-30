@@ -1,0 +1,20 @@
+# docker compose up -d --build -- starts the server for games over the internet, also after a restart of the computer (docs/SERVER.md)
+services:
+  racers2-server:
+    build: .
+    image: racers2-server
+    container_name: racers2-server
+    # port, and kilobytes per second that may be relayed for all players together
+    command: ["2310", "1000"]
+    # The network of the computer itself. With one of Docker's own the server sees Docker's address instead of the players' and cannot introduce them to each other.
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 16
+    logging:
+      driver: json-file
+      options: { max-size: 1m, max-file: "3" }

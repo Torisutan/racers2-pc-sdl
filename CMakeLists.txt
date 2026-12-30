@@ -27,12 +27,6 @@ else()
     set(LR2_DIRECTX OFF)
 endif()
 
-find_package(SDL3 CONFIG REQUIRED)
-
-if(LR2_DIRECTX)
-    include(cmake/DirectX8.cmake)
-endif()
-
 # The encryption of the network game. As C++, so that every target uses the one compiler; the code is made for both.
 add_library(monocypher STATIC third_party/monocypher/monocypher.c)
 set_source_files_properties(third_party/monocypher/monocypher.c PROPERTIES LANGUAGE CXX)
@@ -41,6 +35,40 @@ if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     # With /O2 the compiler (19.52) makes a wrong program: in crypto_eddsa_trim_scalar it reads a byte before the loop that copies it, and the rest
     # of that copy overwrites the changed byte. Half of all keys are wrong then. /O1 leaves such loops as they are.
     target_compile_options(monocypher PRIVATE /O1)
+endif()
+
+# The compiler says everything it can. In the original a char has a sign; on ARM and PowerPC it has none by default.
+if(MSVC)
+    set(LR2_STRICT /permissive- /Zc:wchar_t-
+        /fp:precise /W3 /w34100 /w34244 /w34365 /w34456 /w34457 /w34458 /w34459 /Zi)
+else()
+    set(LR2_STRICT -fsigned-char -Wall -Wextra -pedantic-errors -Wformat=2 -Woverloaded-virtual -Wnon-virtual-dtor -Wcast-qual -Wshadow -Wdouble-promotion -Wconversion -Wsign-conversion
+        $<$<CXX_COMPILER_ID:GNU>:-Wduplicated-branches -Wcast-align=strict> $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wcast-align>)
+endif()
+
+# The server for games over the internet, without the game (docs/SERVER.md). With LR2_ONLY_SERVER there is nothing else, and it needs no SDL.
+option(LR2_ONLY_SERVER "Build only racers2-server" OFF)
+set(LR2_SERVER_VERSION "own build" CACHE STRING "What racers2-server says about its version")
+add_executable(racers2-server tools/server/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/platform/sockets/Network.cpp)
+if(NOT LR2_ONLY_SERVER)
+    set_target_properties(racers2-server PROPERTIES EXCLUDE_FROM_ALL ON)
+endif()
+set_source_files_properties(tools/server/main.cpp PROPERTIES COMPILE_DEFINITIONS "LR2_SERVER_VERSION=\"${LR2_SERVER_VERSION}\"")
+target_include_directories(racers2-server PRIVATE include)
+target_compile_options(racers2-server PRIVATE ${LR2_STRICT})
+target_link_libraries(racers2-server PRIVATE monocypher)
+if(WIN32)
+    target_compile_definitions(racers2-server PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_WARNINGS)
+    target_link_libraries(racers2-server PRIVATE ws2_32 bcrypt)
+endif()
+if(LR2_ONLY_SERVER)
+    return()
+endif()
+
+find_package(SDL3 CONFIG REQUIRED)
+
+if(LR2_DIRECTX)
+    include(cmake/DirectX8.cmake)
 endif()
 
 include(cmake/Sources.cmake)
@@ -107,13 +135,10 @@ if(MSVC)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         target_compile_options(racers2_settings INTERFACE /arch:SSE2)
     endif()
-    target_compile_options(racers2_settings INTERFACE /MP /permissive- /Zc:wchar_t-
-        /fp:precise /W3 /w34100 /w34244 /w34365 /w34456 /w34457 /w34458 /w34459 /Zi)
+    target_compile_options(racers2_settings INTERFACE /MP ${LR2_STRICT})
     target_link_options(racers2 PRIVATE /DEBUG /INCREMENTAL:NO /OPT:REF /MAP)
 else()
-    # In the original a char has a sign; on ARM and PowerPC it has none by default.
-    target_compile_options(racers2_settings INTERFACE -fsigned-char -Wall -Wextra -pedantic-errors -Wformat=2 -Woverloaded-virtual -Wnon-virtual-dtor -Wcast-qual -Wshadow -Wdouble-promotion -Wconversion -Wsign-conversion
-        $<$<CXX_COMPILER_ID:GNU>:-Wduplicated-branches -Wcast-align=strict> $<$<CXX_COMPILER_ID:Clang,AppleClang>:-Wcast-align>)
+    target_compile_options(racers2_settings INTERFACE ${LR2_STRICT})
 endif()
 target_link_libraries(racers2 PRIVATE racers2_settings)
 
@@ -145,14 +170,6 @@ add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetCi
     src/network/NetIntroduction.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/network/NetSession.cpp)
 target_include_directories(nettest PRIVATE include)
 target_link_libraries(nettest PRIVATE monocypher)
-
-# The server for games over the internet, without the game (docs/INTERNET.md).
-add_executable(racers2-server EXCLUDE_FROM_ALL tools/server/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/platform/sockets/Network.cpp)
-target_include_directories(racers2-server PRIVATE include)
-target_link_libraries(racers2-server PRIVATE monocypher)
-if(WIN32)
-    target_link_libraries(racers2-server PRIVATE ws2_32 bcrypt)
-endif()
 
 # Tests what the port has beyond the original.
 add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)
