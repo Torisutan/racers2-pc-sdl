@@ -128,10 +128,10 @@ sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 
 }
 
 // The finest grid that has the place, and between two of them something of both
-vec3 GetProbeLight(uvec2 from, vec3 place, vec3 normal, vec3 toEye)
+sProbeLight ReadProbes(uvec2 from, vec3 place, vec3 normal, vec3 toEye)
 {
     Probes probes = Probes(from);
-    vec3 light = vec3(0.0);
+    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     float left = 1.0;
     for (int grid = 0; grid < PROBE_GRIDS && left > 0.01; grid++) {
         const vec3 at = place / probes.steps[grid] - vec3(probes.corners[grid]), inside = min(at, vec3(PROBES - 1) - at);
@@ -143,8 +143,16 @@ vec3 GetProbeLight(uvec2 from, vec3 place, vec3 normal, vec3 toEye)
         part *= sure * left;
         if (part <= 0.0)
             continue;
-        light += GetFrom(here, normal) * part;
+        light.all += here.all * part;
+        light.x += here.x * part;
+        light.y += here.y * part;
+        light.z += here.z * part;
         left -= part;
     }
-    return left > 0.99 ? probes.horizon : light / (1.0 - left);
+    if (left > 0.99)
+        return sProbeLight(probes.horizon, vec3(0.0), vec3(0.0), vec3(0.0));
+    const float share = 1.0 / (1.0 - left);
+    return sProbeLight(light.all * share, light.x * share, light.y * share, light.z * share);
 }
+
+vec3 GetProbeLight(uvec2 from, vec3 place, vec3 normal, vec3 toEye) { return GetFrom(ReadProbes(from, place, normal, toEye), normal); }
