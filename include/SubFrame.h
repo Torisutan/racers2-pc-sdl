@@ -9,6 +9,8 @@
 
 // How far back the picture is from the last step: 0 = the step itself, 1 = the one before. Set before each picture.
 extern float gSubFrame;
+// The number of the last step.
+extern unsigned gStepNumber;
 
 // A value that grows by `perStep` with each step, `perSecond` with each second.
 inline float InSubFrame(float now, float perStep) { return now - perStep * gSubFrame; }

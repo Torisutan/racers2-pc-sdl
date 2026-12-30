@@ -26,6 +26,7 @@
 #include "Times.h"
 
 float gSubFrame;    // port
+unsigned gStepNumber;       // port
 #include "StateHash.h"
 
 // --- master object list ----------------------------------------------------------------------------
@@ -123,6 +124,7 @@ void AppMainLoop()
         if (cApplication::GetApp()->IsEditor())
             list->InitialiseAllObjects();
         StateHash_Step(s_loopTimer.m_f4);
+        gStepNumber = s_loopTimer.m_f4;     // port
         Times_Step(s_loopTimer.m_f4);
         s_loopTimer.m_f4++;
         TimeBar_Stop(hUpdate);

@@ -100,6 +100,7 @@ void cWaterSheet::InitialiseObject()
     m_texture0 = -1;
     m_texture1 = -1;
     m_vertexBuffer = gpRenderer->CreateVertexBuffer(0xf, m_lodCountB[0], 1, 1);
+    m_vertexBuffer->SetWater();     // port
     m_vertexBuffer->SetDirectAccess(1);
     m_renderGroup->SetVertexBuffer(m_vertexBuffer);
     m_renderGroup->SetPrimitiveBuffer(m_buffers[0]);

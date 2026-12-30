@@ -23,6 +23,7 @@ struct sCamera {
     vec2   smallStart, smallStep;       // -1 to 1 on the picture for the pixel 0 0 of `solid`, and from one to the next
     uint   last;                // the light of the picture before, in the table of textures, if `movement` is known
     uint   skyCube;             // the sky all around, in the table of cubes. NOTHING = there is none
+    float  time;                // of the game, in seconds, for waves
 };
 struct sObject {
     mat4x3 world;

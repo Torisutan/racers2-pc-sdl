@@ -14,7 +14,7 @@ $null = New-Item -ItemType Directory -Force $Folder
 $Folder = (Resolve-Path $Folder).Path
 
 cmake -S $source -B $build -A $platform "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" "-DVCPKG_TARGET_TRIPLET=$Processor-windows-static" `
-    -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DLR2_DIRECTX=$directX" "-DCMAKE_EXE_LINKER_FLAGS=/PDBALTPATH:%_PDB%" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
+    -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DLR2_DIRECTX=$directX" "-DCMAKE_EXE_LINKER_FLAGS=/PDBALTPATH:racers2.pdb" -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
 cmake --build $build --config RelWithDebInfo --target racers2 retailtest nettest platformtest
 
 # Only what every Windows has may be asked for.
