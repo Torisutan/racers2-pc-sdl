@@ -47,8 +47,8 @@ struct sLightSettings;
 sShaderLight GetShaderLight(const sLightSettings &from, const sMatrix4 &view);        // from the world to where `view` leads (ShaderRenderer.cpp)
 
 // The shaders for models and terrain: SECOND has a second texture, HOLES leaves out what is more transparent than the least alpha. Each model
-// gets the simplest one that will do. TERRAIN: with one layer, then with two ...
-enum { MODEL_SECOND = 1, MODEL_HOLES = 2, MODEL_TERRAIN = 4, NUM_MODEL_SHADERS = 8 };
+// gets the simplest one that will do. TERRAIN: with one layer, then with two ... BUMPS: "/bumps", never together with SECOND
+enum { MODEL_SECOND = 1, MODEL_HOLES = 2, MODEL_TERRAIN = 4, MODEL_BUMPS = 8, NUM_MODEL_SHADERS = 16 };
 
 // What all of them need for the model that is drawn next.
 struct sModelValues {
@@ -61,11 +61,13 @@ struct sModelValues {
 
 // One time that a model is drawn.
 struct sModelDraw {
-    int      shader;            // MODEL_SECOND, MODEL_HOLES
+    int      shader;            // MODEL_SECOND, MODEL_HOLES, MODEL_BUMPS
     int      coordinates;       // which of those in the vertices
     int      combine;           // eTextureCombine
     int      secondFrom;        // the second texture shows: 0 nothing (there is none), 1 where the normal points, 2 what is mirrored
     int      secondIsCube;
+    int      isMapped;          // for MODEL_BUMPS: texture 1 is a normal map
+    float    bump;              // sSurface::bump
     sMatrix4 secondTransform;
 };
 

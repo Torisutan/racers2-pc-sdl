@@ -127,6 +127,7 @@ void cShaderRenderer::ResetStates()
     m_pixelShift = CmdLine_HasArg("/halfpixel") ? 0.5f - 1.0f / 256.0f : 0.0f;
     m_showBefore = CmdLine_HasArg("/scenebefore");
     m_showBehind = CmdLine_HasArg("/scenebehind");
+    m_hasBumps = WantsBumps();
     m_wholeScene = NeedsWholeScene() || m_showBehind || CmdLine_HasArg("/scenewhole") || CmdLine_HasArg("/scene");
     m_viaScene = CanDrawScene() && (m_showBefore || m_wholeScene || CmdLine_HasArg("/viascene"));
     if (m_viaScene)
@@ -673,7 +674,8 @@ void cShaderRenderer::DrawModelLines(cRenderGroup &group)
     cVertexBuffer &vertices = *group.GetVertexBuffer();
     sModelDraw draw;
     draw.shader = m_leastAlpha > 0.0f ? MODEL_HOLES : 0;
-    draw.coordinates = draw.secondFrom = draw.secondIsCube = 0;
+    draw.coordinates = draw.secondFrom = draw.secondIsCube = draw.isMapped = 0;
+    draw.bump = 0.0f;
     draw.combine = COMBINE_PLAIN;
     if (type > 2) {
         PutModel(group, draw, 0, 0);
@@ -741,6 +743,32 @@ int cShaderRenderer::HasHoles(cRenderGroup &group, const sTexturePass &pass) con
     return m_model.material.diffuse.w < 0.51f;
 }
 
+int cShaderRenderer::WantsBumps() const { return !NeedsWholeScene() && CmdLine_HasArg("/bumps") && !CmdLine_HasArg("/nobumps"); }
+
+float cShaderRenderer::GetBump(int texture)
+{
+    if (!m_hasBumps || texture < 0)
+        return 0.0f;
+    if (m_bumps.empty())
+        m_bumps.resize(MAX_TEXTURES, -1.0f);
+    if (m_bumpRules.IsEmpty())
+        m_bumpRules.AddOwn();
+    float &bump = m_bumps[(size_t)texture];
+    if (bump < 0.0f)
+        bump = m_bumpRules.Find(m_textures[texture].m_name).bump;
+    return bump;
+}
+
+int cShaderRenderer::GetBumps(const sTerrainStrip &strip, float (&heights)[4])
+{
+    int any = 0;
+    for (int layer = 0; layer < 4; layer++) {
+        heights[layer] = layer < strip.numLayers ? GetBump(strip.textures[layer]) : 0.0f;
+        any |= heights[layer] > 0.0f;
+    }
+    return any;
+}
+
 // Sets up the textures and draws the model once.
 void cShaderRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
 {
@@ -750,7 +778,8 @@ void cShaderRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
     draw.shader = (second || pass.combine >= COMBINE_SECOND ? MODEL_SECOND : 0) | (HasHoles(group, pass) ? MODEL_HOLES : 0);
     draw.coordinates = plain ? plain->m_state.m_b6 & 0xf : 0;
     draw.combine = pass.combine;
-    draw.secondFrom = draw.secondIsCube = 0;
+    draw.secondFrom = draw.secondIsCube = draw.isMapped = 0;
+    draw.bump = 0.0f;
     BindTexture(0, plain ? plain->m_state.m_texture : -1, plain ? plain->m_state.m_b7 : 0);
     if (second) {
         const int texture = second->m_state.m_texture;
@@ -758,6 +787,19 @@ void cShaderRenderer::DrawPass(cRenderGroup &group, const sTexturePass &pass)
         draw.secondFrom = second->m_state.m_b6 >> 4 == 1 ? 1 : 2;
         GetTextureTransform(pass.second, draw.secondIsCube, draw.secondTransform);
         BindTexture(draw.secondIsCube ? 2 : 1, texture, second->m_state.m_b7);
+    }
+    if (m_hasBumps && plain && !second && pass.combine == COMBINE_PLAIN && pass.blend == TEXTURE_BLEND_MATERIAL && m_model.numLights >= 0) {
+        const cCardTexture *const shown = GetShownTexture(plain->m_state.m_texture, 1);
+        draw.bump = shown ? GetBump(shown->m_number) : 0.0f;
+        if (draw.bump > 0.0f)
+            draw.shader |= MODEL_BUMPS;
+        for (int i = 0; draw.bump > 0.0f && i < group.m_textureBlends.m_count; i++) {
+            const cTextureBlend &blend = group.m_textureBlends.m_blends[i];
+            if (blend.m_mapType == MAP_TYPE_3 && GetShownTexture(blend.m_state.m_texture, 1)) {
+                draw.isMapped = 1;
+                BindTexture(1, blend.m_state.m_texture, blend.m_state.m_b7);
+            }
+        }
     }
     if (pass.blend != TEXTURE_BLEND_MATERIAL) {
         m_state.blend = 1;
@@ -1505,6 +1547,8 @@ int cShaderRenderer::UploadCubeTexture(int texture, cTGABitmap &bitmap, const ch
 
 void cShaderRenderer::RemoveTexture(int texture)
 {
+    if (texture != -1 && !m_bumps.empty())
+        m_bumps[(size_t)texture] = -1.0f;
     if (texture != -1 && m_textures[texture].m_made) {
         FinishEarly();
         for (sSceneTexture &unit : m_units)

@@ -34,7 +34,7 @@ They say what the next round needs, not what happened; that is in git.
 - **As fast as possible.** Every step measures the time of a picture before and after, average and longest. The old renderers do not get slower, and an effect that costs much is
   made cheaper or becomes an option for fast cards. It is not left out for that.
 - **Network games stay stable.** The picture never holds up the race or the network, however long it takes.
-- **The old renderers stay** as they are: DirectX 8, OpenGL and Vulkan show the look of 2001 and run on small computers. Their pictures do not change through this work.
+- **The old renderers stay** as they are: DirectX 8, OpenGL and Vulkan show the look of 2001 and run on small computers. Their pictures do not change through this work, except with a switch the owner asked for (`/bumps`).
 - Neither new renderer becomes the default, and nothing new appears in the game's menus, without the owner's decision. They are chosen with `/renderer`.
 - **Licences.** The repository is public. Code from outside only under MIT, BSD, Apache 2 or the like, noted in `third_party/LICENSES.txt`. NVIDIA's RTX SDKs (NRD, RTXDI, RTXPT, DLSS) are
   out: their licence forbids use that puts them under an open source licence (section 4e). Papers may be implemented, their sample code not copied unless its licence allows it.
@@ -68,10 +68,11 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- RASTER D3f
+- RASTER D6
 
 ## Waiting for the owner
 
+- Whether `/bumps` becomes the default in the OpenGL and Vulkan renderers, or gets a menu entry. It is off, so that they look as in 2001
 - Later: which renderer starts by default on a fast graphics card, and whether the menu gets an entry for it
 - Listing the game on the site of RecompLauncher; then the badge in the README needs the address of its page
 - Trying it on a card of NVIDIA's RTX series or Intel Arc: there is none here

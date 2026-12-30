@@ -35,7 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D3f The bumps of D3e in the regular renderers as well (OpenGL and Vulkan), wanted by the owner on 2026-12-30: behind a switch and off at first, so that their pictures stay as they are without it. Whether it becomes the default: the owner decides
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
@@ -150,3 +149,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - D3e Bumps: `bump.glsl` in `object.frag`. `bump` in `cMaterialRules` = how high what is bright in a texture stands; ground, rock, snow, stone and igloos have it. As high as in the original's `CreateNormalMap`, worked out in the shader from the texture itself, without directions in the vertices (Mikkelsen 2010).
   They change how much of the sun and of the sky gets there, and the shine; large shapes also shift the texture (parallax). Far away they fade. The game's only normal map, IGLOO_NM.MIP on IGLOO_SMALL.MD2, is seen for the first time (`sSceneModel::bumps`; DirectX had no combination for it): world 1, at 344 77 -120. The path tracer has none of it yet.
   `/nobumps`; on small chips only with `/bumps`. RX 9060 XT, 1920 x 1080: 0.14 to 0.21 ms; MX130, 1280 x 720: 2.4; Intel UHD: 6 to 9 where much rock or snow is near
+- D3f `/bumps` in OpenGL and Vulkan too, off unless asked for: `relief.frag`, and the same as text in `OpenGLRenderer.cpp`, with shaders of their own, so without the switch nothing changes, neither pixels nor compiled shaders. The first directional light moves from the vertices to the pixels, the rest is lit as in 2001. Heights come from the same material rules. DirectX 8 has none of it.
+  Intel UHD, 1280 x 720, OpenGL, much snow: 4 to 5 ms more; MX130 1 to 6 (its clock jumps); Raspberry Pi 4, 640 x 480: 9. `arch/regb.sh` compares
