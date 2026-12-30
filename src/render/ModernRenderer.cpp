@@ -48,7 +48,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -262,6 +262,7 @@ private:
     int            m_smallPlace;        // of what is enlarged: m_lightPlace is that of m_large then. With FSR it is m_lightNowPlace
     int            m_hasLast;           // there is a view of a world in m_last
     unsigned int   m_numPictures;       // with such a view
+    unsigned       m_rainBegan;         // gStepNumber then
     sWorldViews    m_worldViews;         // for each of its rays
     cSystemVector<VkRect2D> m_steadyViews;              // the part of the picture, as it is drawn,
     cSystemVector<VkRect2D> m_seenViews;                // and on the screen
@@ -973,7 +974,14 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_worldViews.particles = !CmdLine_HasArg("/flatparticles");
     m_worldViews.time = InSubFramePerSecond((float)gStepNumber * cAtomPhysics::PhysicsDeltaTime, 1.0f);
     m_worldViews.raysMirror = m_device.m_hasRays && HasMirrors() && WantsRayMirrors();
+    const int wasRaining = m_worldViews.rain;
     m_worldViews.rain = !m_followsRays && !CmdLine_HasArg("/norain") && IsRaining();
+    if (!wasRaining || gStepNumber < m_rainBegan)       // another race, or the same from its start
+        m_rainBegan = gStepNumber;
+    const float FULL = 150.0f;                          // seconds, most of a race
+    m_worldViews.puddles = std::min((float)(gStepNumber - m_rainBegan) * cAtomPhysics::PhysicsDeltaTime / FULL, 1.0f);
+    if (CmdLine_HasArg("/puddles"))                     // percent, for tests
+        m_worldViews.puddles = std::clamp((float)CmdLine_GetArgInt("/puddles") / 100.0f, 0.0f, 1.0f);
     m_worldViews.skyCube = HasMirrors() || m_worldViews.rain ? FindSkyCube() : -1;
     m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, m_shadowPlace, FindSky(scene), m_worldViews, GetSceneBefore());
     if (m_reference.IsOn()) {

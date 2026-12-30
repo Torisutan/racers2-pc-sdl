@@ -31,6 +31,7 @@ struct sWorldViews {
     int raysMirror;                                 // rays find what the picture does not show of what is mirrored. Only with cVulkanObjects::Start's `rays`
     int ice;                                        // what is inside of it (IcePattern.h), in the table of textures. -1 = there is no ice
     int rain;                                       // it rains: the ground is wet (wet.glsl)
+    float puddles;                                  // how far they have grown, 0 to 1
     int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
     cSystemVector<sScreenRays>     rays;            // sCameraShadows::rays is the number in this and the next two
@@ -252,7 +253,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;
