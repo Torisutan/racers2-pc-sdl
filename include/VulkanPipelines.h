@@ -8,7 +8,8 @@
 #include <atomic>
 #include <vector>
 
-enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL, VULKAN_TERRAIN, VULKAN_VOLUME };
+enum eVulkanShader { VULKAN_FLAT, VULKAN_MODEL, VULKAN_TERRAIN, VULKAN_VOLUME,
+                     VULKAN_MODEL_BUMPS, VULKAN_TERRAIN_BUMPS };      // last, as VulkanLooks.h has numbers
 
 // What a pipeline is made for. Only of type int, so that two can be compared as memory.
 struct sVulkanLook {
@@ -33,7 +34,8 @@ struct sVulkanMissing {
 
 // The block "Values" of the shaders for models.
 struct sModelBlock {
-    sMatrix4       toCamera, secondTransform;
+    sMatrix4       toCamera;
+    sMatrix4       secondTransform;     // for bumps, which have no second texture: the heights of the layers, then 1 if there is a normal map
     float          turnNormal[3][4];
     sModelMaterial material;
     float          materialAlpha;
@@ -74,7 +76,7 @@ private:
     cVulkanDevice         &m_device;
     VkRenderPass           m_pass;
     VkShaderModule         m_flatVertex, m_flatFragment, m_modelVertex[2], m_modelFragment[3];     // by sVulkanLook::second
-    VkShaderModule         m_terrainVertex, m_terrainFragment, m_volumeVertex;
+    VkShaderModule         m_terrainVertex, m_terrainFragment, m_volumeVertex, m_bumpsVertex[2], m_bumpsFragment[2];     // the last two: model, terrain
     std::vector<sPipeline> m_pipelines;             // made while drawing
 
     std::vector<std::atomic<VkPipeline>> m_known;   // like the list in VulkanLooks.h; VK_NULL_HANDLE = not made yet

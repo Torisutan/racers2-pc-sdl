@@ -106,7 +106,7 @@ private:
     VkCommandBuffer PrepareDrawing(sVulkanLook &look);          // with m_state. VK_NULL_HANDLE = nothing can be drawn
     void BindSet(VkCommandBuffer commands, uint32_t number, VkDescriptorSet set);
     void PushValues(VkCommandBuffer commands, const sMatrix4 &transform);
-    int  BindBlock(VkCommandBuffer commands, const sModelDraw &draw);
+    int  BindBlock(VkCommandBuffer commands, const sModelDraw &draw, const float *heights = 0);    // heights: of the bumps of four layers
     void Retire(sVulkanPart &part);     // free it when no picture uses it any more
     // `lasting`: to stay on the graphics card. The buffer is VK_NULL_HANDLE if there is no memory left
     cVulkanStream::sPlace GetCopy(sVulkanCopy &copy, unsigned revision, const void *data, size_t size, bool lasting);
@@ -791,12 +791,16 @@ int cVulkanRenderer::SetLoadingState(int state)
 }
 
 // Material, matrices and lights. 0 = no memory left
-int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw)
+int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw, const float *heights)
 {
     sModelBlock block = {};
     block.toCamera = m_model.toCamera;
     if (draw.secondFrom)
         block.secondTransform = draw.secondTransform;
+    for (int i = 0; heights && i < 4; i++)
+        block.secondTransform.m[0][i] = heights[i];
+    if (draw.isMapped)
+        block.secondTransform.m[1][0] = 1.0f;
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
             block.turnNormal[i][j] = m_model.turnNormal[i][j];
@@ -818,7 +822,7 @@ int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw)
                                  (!newLights && m_model.numLights > 0 && place.buffer != m_lightsPlace.buffer);
         if (otherBuffer) {
             m_blockPlace.buffer = m_lightsPlace.buffer = VK_NULL_HANDLE;
-            return BindBlock(commands, draw);
+            return BindBlock(commands, draw, heights);
         }
         if (newBlock) {
             memcpy(room, &block, sizeof(block));
@@ -889,12 +893,13 @@ void cVulkanRenderer::DrawModel(const sModelPoints &model, const sModelDraw &dra
 
     const int flags = vertices.GetFlags(), numCoordinates = (flags & 8) ? vertices.GetNumTextureCoords() : 0;
     sVulkanLook look = {};
-    look.shader = VULKAN_MODEL;
+    const bool bumps = (draw.shader & MODEL_BUMPS) != 0;
+    look.shader = bumps ? VULKAN_MODEL_BUMPS : VULKAN_MODEL;
     look.holes = (draw.shader & MODEL_HOLES) != 0;
     look.shape = model.lines ? VK_PRIMITIVE_TOPOLOGY_LINE_LIST : shapes[type];
     look.second = !(draw.shader & MODEL_SECOND) ? 0 : draw.secondIsCube ? 2 : 1;
     look.secondFrom = look.second ? draw.secondFrom : 0;
-    look.combine = draw.combine;
+    look.combine = draw.combine;                // which is COMBINE_PLAIN for bumps
     look.lit = m_model.numLights >= 0;
     look.size = vertices.GetVertexSize();
     look.position = vertices.GetVectorOffset();
@@ -918,15 +923,19 @@ void cVulkanRenderer::DrawModel(const sModelPoints &model, const sModelDraw &dra
         order = GetCopy(m_indexCopies[&indices - m_primitiveBuffers], model.orderRevision, model.order,
                         (size_t)indices.GetNumIndices() * sizeof(unsigned short), true);
     }
-    if (points.buffer == VK_NULL_HANDLE || order.buffer == VK_NULL_HANDLE || !BindBlock(commands, draw))
+    const float heights[4] = { draw.bump, 0.0f, 0.0f, 0.0f };
+    if (points.buffer == VK_NULL_HANDLE || order.buffer == VK_NULL_HANDLE || !BindBlock(commands, draw, bumps ? heights : 0))
         return;
     const VkBuffer buffers[2] = { points.buffer, m_pointMemory.GetBuffer(m_missing) };
     const VkDeviceSize offsets[2] = { points.offset, m_missing.offset };
     vk.CmdBindVertexBuffers(commands, 0, 2, buffers, offsets);
     vk.CmdBindIndexBuffer(commands, order.buffer, order.offset, VK_INDEX_TYPE_UINT16);
     BindSet(commands, 0, m_shown[0]);
-    if (look.second)
+    if (look.second || bumps)
         BindSet(commands, 1, second);
+    for (const uint32_t set : { 3u, 4u })       // relief.frag has them for the terrain; there must be something, though it is not looked at
+        if (bumps && m_sent.sets[set] == VK_NULL_HANDLE)
+            BindSet(commands, set, m_shown[0]);
     PushValues(commands, m_model.transform);
     vk.CmdDrawIndexed(commands, (uint32_t)count, 1, 0, 0, 0);
 }
@@ -971,18 +980,23 @@ void cVulkanRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndi
     look.place = (int)offsetof(sTerrainPoint, uv);
     const sModelDraw draw = {};
     cVulkanStream::sPlace order = {};
+    bool isBound = false;                                   // the block; without bumps it is the same for all strips
     for (int i = 0; i < numStrips; i++) {
         const sTerrainStrip &strip = strips[i];
         if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
         look.combine = strip.numLayers;
+        float heights[4];
+        const int bumps = GetBumps(strip, heights);
+        look.shader = bumps ? VULKAN_TERRAIN_BUMPS : VULKAN_TERRAIN;
         const VkCommandBuffer commands = PrepareDrawing(look);
         if (commands == VK_NULL_HANDLE)
             return;
         if (order.buffer == VK_NULL_HANDLE) {               // the first one
             void *const room = m_stream.Take(size, 4, order);
-            if (room == 0 || !BindBlock(commands, draw))
+            if (room == 0 || (!bumps && !BindBlock(commands, draw)))
                 return;
+            isBound = !bumps;
             memcpy(room, indices, size);
             const VkBuffer buffers[2] = { m_pointMemory.GetBuffer(m_terrainPoints), m_pointMemory.GetBuffer(m_missing) };
             const VkDeviceSize offsets[2] = { m_terrainPoints.offset, m_missing.offset };
@@ -990,6 +1004,9 @@ void cVulkanRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndi
             vk.CmdBindIndexBuffer(commands, order.buffer, order.offset, VK_INDEX_TYPE_UINT32);
             PushValues(commands, m_model.transform);
         }
+        if ((bumps || !isBound) && !BindBlock(commands, draw, bumps ? heights : 0))
+            return;
+        isBound = !bumps;
         for (int layer = 0; layer < strip.numLayers; layer++) {
             const unsigned int unit = s_layerUnits[layer];
             UseSeenTexture(unit, { strip.textures[layer], 1, 1 });

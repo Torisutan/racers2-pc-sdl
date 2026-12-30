@@ -94,7 +94,11 @@ uniform int  secondFrom;        // the second texture shows: 0 nothing (there is
 uniform mat4 secondTransform;
 out highp vec3 secondPlace;
 #endif
-#if LAYERS
+#if BUMPS                       // the pixels do the light of the sun, see shaders/relief.frag
+out vec4 shade, weights;
+out vec3 gloss, sunlit, across, there;
+flat out vec3 toSun;
+#elif LAYERS
 out vec3 layerShade[LAYERS];    // the light times one of the four numbers in vertexColour
 #else
 out vec4 shade;
@@ -115,6 +119,9 @@ void main()
         }
         secondPlace = (secondTransform * vec4(direction, 1.0)).xyz;
     }
+#endif
+#if BUMPS
+    sunlit = toSun = vec3(0.0);
 #endif
     vec3 shine = vec3(0.0);
 #if !LAYERS
@@ -149,14 +156,30 @@ void main()
         }
         colour += material[1].rgb * ambient.rgb * strength;
         float towards = dot(facing, toLight);
+#if BUMPS
+        bool isSun = source.w == 0.0 && toSun == vec3(0.0);
+        if (isSun) {                                    // the pixels do that
+            toSun = toLight;
+            sunlit = surface.rgb * diffuse.rgb;
+        }
+#endif
         if (towards > 0.0) {
+#if BUMPS
+            if (!isSun)
+#endif
             colour += surface.rgb * diffuse.rgb * (towards * strength);
             float mirrored = dot(facing, normalize(toLight - normalize(seen)));
             if (material[3].w != 0.0 && mirrored > 0.0)
                 shine += material[3].rgb * specular.rgb * (pow(mirrored, material[3].w) * strength);
         }
     }
-#if LAYERS
+#if BUMPS
+    shade = vec4(colour, clamp(surface.a, 0.0, 1.0));
+    gloss = clamp(shine, 0.0, 1.0);
+    weights = vertexColour;
+    across = facing;
+    there = seen;
+#elif LAYERS
     for (int i = 0; i < LAYERS; i++)
         layerShade[i] = clamp(colour * vertexColour[i], 0.0, 1.0);
 #else
@@ -232,6 +255,108 @@ void main()
 #endif
 )";
 
+// "/bumps", in place of the one above.
+static const char sReliefFragmentShader[] = R"(
+precision highp float;
+uniform sampler2D picture, picture1, picture2, picture3, second;       // `second`: the normal map of a model
+uniform vec4  heights;          // of the bumps of each layer
+uniform bool  isMapped;
+uniform float leastAlpha;
+in vec4 shade, weights;
+in vec3 gloss, sunlit, across, there;
+flat in vec3 toSun;
+in vec2 place;
+out vec4 colour;
+
+const float HIGH = 10.0, DEEP = 10.0, FURTHEST = 6.0;   // see shaders/relief.frag, the same for Vulkan
+
+float GetHeight(sampler2D from, vec2 at, vec2 right, vec2 down) { return dot(textureGrad(from, at, right, down).rgb, vec3(0.2126, 0.7152, 0.0722)); }
+
+float GetGround(vec2 at, vec2 right, vec2 down)
+{
+#if LAYERS
+    vec4 high = heights * weights;
+    float sum = 0.0;
+    if (high.x > 0.0)
+        sum += GetHeight(picture, at, right, down) * high.x;
+#if LAYERS > 1
+    if (high.y > 0.0)
+        sum += GetHeight(picture1, at, right, down) * high.y;
+#endif
+#if LAYERS > 2
+    if (high.z > 0.0)
+        sum += GetHeight(picture2, at, right, down) * high.z;
+#endif
+#if LAYERS > 3
+    if (high.w > 0.0)
+        sum += GetHeight(picture3, at, right, down) * high.w;
+#endif
+    return sum;
+#else
+    return GetHeight(picture, at, right, down) * heights.x;
+#endif
+}
+
+void main()
+{
+    vec2 right = dFdx(place), down = dFdy(place), at = place, size = vec2(textureSize(picture, 0));
+    vec3 x = dFdx(there), y = dFdy(there);
+    float away = max(length(right * size), length(down * size)), fade = clamp(1.5 - away * 0.4, 0.0, 1.0), strong = length(across);
+    vec3 normal = strong > 0.0 ? across / strong : vec3(0.0);
+    if (fade > 0.0 && strong > 0.0) {
+        // Where the texture goes on the surface, see FindLie in bump.glsl
+        vec3 off = normalize(cross(x, y) + vec3(0.0, 1.0e-12, 0.0));
+        if (dot(off, there) > 0.0)
+            off = -off;
+        vec3 a = cross(y, off), b = cross(off, x);
+        float whole = dot(x, a);
+        whole = abs(whole) < 1.0e-12 ? 1.0e-12 : whole;
+        vec3 u = (a * right.x + b * down.x) / whole, v = (a * right.y + b * down.y) / whole;
+        u /= max(length(u), 1.0e-8);
+        v /= max(length(v), 1.0e-8);
+
+        float wide = max(4.0 / max(away, 0.001), 1.0);
+        float higher = GetGround(place, right * wide, down * wide) - GetGround(place, vec2(1.0, 0.0), vec2(0.0, 1.0));
+        vec3 toEye = -normalize(there);
+        vec2 way = vec2(dot(u, toEye), dot(v, toEye)) / max(dot(off, toEye), 0.3) * (higher * DEEP);
+        at -= way * min(1.0, FURTHEST / max(length(way), 1.0e-6)) / size * fade;
+
+        vec2 slope;
+#if !LAYERS
+        if (isMapped) {
+            vec3 n = textureGrad(second, at, right, down).rgb * 2.0 - 1.0;
+            slope = vec2(n.x, -n.y) / max(n.z, 0.2) * 0.4;
+        } else
+#endif
+        {
+            float apart = max(away, 1.0), here = GetGround(at, right, down);
+            slope = vec2(GetGround(at + vec2(apart / size.x, 0.0), right, down) - here, GetGround(at + vec2(0.0, apart / size.y), right, down) - here) / apart * HIGH;
+        }
+        normal = normalize(normal - (u * slope.x + v * slope.y) * fade);
+    }
+    vec3 light = shade.rgb + sunlit * (max(dot(normal, toSun), 0.0) * strong);
+#if LAYERS
+    colour = vec4(textureGrad(picture, at, right, down).rgb * clamp(light * weights.x, 0.0, 1.0), 1.0);
+#if LAYERS > 1
+    colour.rgb += textureGrad(picture1, at, right, down).rgb * clamp(light * weights.y, 0.0, 1.0);
+#endif
+#if LAYERS > 2
+    colour.rgb += textureGrad(picture2, at, right, down).rgb * clamp(light * weights.z, 0.0, 1.0);
+#endif
+#if LAYERS > 3
+    colour.rgb += textureGrad(picture3, at, right, down).rgb * clamp(light * weights.w, 0.0, 1.0);
+#endif
+#else
+    colour = textureGrad(picture, at, right, down) * vec4(clamp(light, 0.0, 1.0), shade.a);
+#if HOLES
+    if (colour.a < leastAlpha)
+        discard;
+#endif
+    colour.rgb += gloss;
+#endif
+}
+)";
+
 // A copy of vertices or indices in the memory of the graphics card.
 struct sCardBuffer {
     GLuint   object;
@@ -258,7 +383,8 @@ struct sModelShader {
     GLuint program;
     cOpenGLUniform<16> transform, toCamera, secondTransform, material;
     cOpenGLUniform<9>  turnNormal;
-    cOpenGLUniform<1>  numLights, leastAlpha, secondFrom, isCube, combine, materialAlpha;
+    cOpenGLUniform<1>  numLights, leastAlpha, secondFrom, isCube, combine, materialAlpha, isMapped;
+    cOpenGLUniform<4>  heights;
     GLint    lights;
     unsigned lightsNumber;      // of the lights it has, see m_lightsNumber
 };
@@ -746,12 +872,14 @@ int cOpenGLRenderer::PrepareModels()
 {
     static_assert(sizeof(sModelMaterial) == 4 * 4 * sizeof(float) && sizeof(sShaderLight) == 6 * 4 * sizeof(float), "as in the shader");
     for (int kind = 0; kind < NUM_MODEL_SHADERS; kind++) {
-        const int layers = kind < MODEL_TERRAIN ? 0 : kind - MODEL_TERRAIN + 1;
-        char settings[64];
-        snprintf(settings, sizeof(settings), "#define SECOND %d\n#define HOLES %d\n#define LAYERS %d\n", !layers && (kind & MODEL_SECOND) ? 1 : 0,
-                 !layers && (kind & MODEL_HOLES) ? 1 : 0, layers);
+        const int bumps = kind & MODEL_BUMPS, layers = kind & MODEL_TERRAIN ? (kind & 3) + 1 : 0;
+        if (bumps && (!WantsBumps() || (!layers && (kind & MODEL_SECOND))))
+            continue;
+        char settings[96];
+        snprintf(settings, sizeof(settings), "#define SECOND %d\n#define HOLES %d\n#define LAYERS %d\n#define BUMPS %d\n", !layers && (kind & MODEL_SECOND) ? 1 : 0,
+                 !layers && (kind & MODEL_HOLES) ? 1 : 0, layers, bumps ? 1 : 0);
         sModelShader &shader = m_modelShaders[kind];
-        const GLuint program = shader.program = BuildOpenGLProgram(layers ? "terrain" : "model", sModelVertexShader, sModelFragmentShader, settings);
+        const GLuint program = shader.program = BuildOpenGLProgram(layers ? "terrain" : "model", sModelVertexShader, bumps ? sReliefFragmentShader : sModelFragmentShader, settings);
         if (program == 0)
             return 0;
         glState.UseProgram(program);
@@ -772,6 +900,8 @@ int cOpenGLRenderer::PrepareModels()
         shader.material.Find(program, "material");
         shader.numLights.Find(program, "numLights");
         shader.leastAlpha.Find(program, "leastAlpha");
+        shader.heights.Find(program, "heights");
+        shader.isMapped.Find(program, "isMapped");
         shader.lights = gl.GetUniformLocation(program, "lights");
         shader.lightsNumber = 0;
     }
@@ -979,6 +1109,11 @@ void cOpenGLRenderer::DrawModel(const sModelPoints &model, const sModelDraw &dra
     shader.isCube.Set(draw.secondIsCube);
     shader.combine.Set(draw.combine);
     shader.leastAlpha.Set(m_leastAlpha);
+    if (draw.shader & MODEL_BUMPS) {
+        const float heights[4] = { draw.bump, 0.0f, 0.0f, 0.0f };
+        shader.heights.SetVectors(heights, 1);
+        shader.isMapped.Set(draw.isMapped);
+    }
     SendState();
     if (model.lines) {
         gl.BindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_lineBuffer);
@@ -1008,7 +1143,11 @@ void cOpenGLRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndi
         const sTerrainStrip &strip = strips[i];
         if (strip.numIndices == 0 || strip.numLayers == 0)
             continue;
-        UseModelShader(MODEL_TERRAIN + strip.numLayers - 1);
+        float heights[4];
+        const int bumps = GetBumps(strip, heights);
+        sModelShader &shader = UseModelShader(MODEL_TERRAIN + strip.numLayers - 1 + (bumps ? MODEL_BUMPS : 0));
+        if (bumps)
+            shader.heights.SetVectors(heights, 1);
         for (int layer = 0; layer < strip.numLayers; layer++)
             UseSeenTexture(s_layerUnits[layer], { strip.textures[layer], 1, 1 });
         gl.DrawElements(GL_TRIANGLE_STRIP, strip.numIndices, GL_UNSIGNED_INT, (const void *)((size_t)strip.first * sizeof(unsigned int)));

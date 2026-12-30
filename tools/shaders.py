@@ -26,6 +26,10 @@ OLD = [
     ('sTerrainVertexCode', 'model.vert', ['-DSECOND=0', '-DTERRAIN=1']),
     ('sTerrainFragmentCode', 'terrain.frag', []),
     ('sVolumeVertexCode', 'volume.vert', []),
+    ('sModelBumpsVertexCode', 'model.vert', ['-DSECOND=0', '-DTERRAIN=0', '-DBUMPS=1']),
+    ('sModelBumpsFragmentCode', 'relief.frag', ['-DTERRAIN=0']),
+    ('sTerrainBumpsVertexCode', 'model.vert', ['-DSECOND=0', '-DTERRAIN=1', '-DBUMPS=1']),
+    ('sTerrainBumpsFragmentCode', 'relief.frag', ['-DTERRAIN=1']),
 ]
 # The same for the modern renderer
 MODERN = [

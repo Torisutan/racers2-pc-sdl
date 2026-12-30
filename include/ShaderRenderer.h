@@ -4,6 +4,7 @@
 // What the renderers for graphics cards with shaders have in common (OpenGL, Vulkan): which states something is drawn with, its textures,
 // materials and lights, and how often a model is drawn. They only draw, and keep the copies on the graphics card. Port only.
 #include "DrawValues.h"
+#include "MaterialRules.h"
 #include "NoRenderer.h"
 #include "RenderEnums.h"
 #include "Scene.h"
@@ -150,6 +151,11 @@ protected:
     sMatrix4 FromPixels() const;
     void     PutWholePicture(int texture);      // over all of it, for movies
     sMatrix4 ShiftPixels(const sMatrix4 &toClipSpace) const;        // for ToCard: "/halfpixel"
+    // "/bumps" (not in the modern renderer, which has its own): how high those of a texture are, 0 = it has none. The number is that of the one that is seen.
+    float GetBump(int texture);
+    int   GetBumps(const sTerrainStrip &strip, float (&heights)[4]);      // 0 = none in all of its layers
+    int   WantsBumps() const;
+    int   m_hasBumps;                           // the answer, for each model
     static const unsigned int s_layerUnits[4];      // of the textures of the terrain; 2 is for cubes
 
     sDrawState    m_state;
@@ -202,6 +208,8 @@ private:
     void DrawPass(cRenderGroup &group, const sTexturePass &pass);
     void DrawModelLines(cRenderGroup &group);
 
+    cMaterialRules m_bumpRules;                 // for the bumps, read when the first is needed
+    std::vector<float> m_bumps;                 // of each texture, -1 = not known yet
     float       m_pixelShift;                   // "/halfpixel"
     cRGBA       m_background;
     sFlatVertex m_particles[512 * 6];           // with the same texture and transparency

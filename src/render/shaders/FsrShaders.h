@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 7bf4261b07cf72063e1539fc7729430820dfee1bc96905bae09b298169413f53
+// checksum: f9e4ee1c2d6b7cfe9fa1b79bd503699e715e8fc66a52995f710f0d51f89b265b
 #include <stdint.h>
 
 // fsr.comp -DPASS=0
