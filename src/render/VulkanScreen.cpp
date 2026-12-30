@@ -58,7 +58,8 @@ void cVulkanScreen::DeleteWindowPictures()
         vk.DestroySemaphore(m_device.m_device, semaphore, 0);
     m_drawn.clear();
     m_windowPictures.clear();
-    vk.DestroySwapchainKHR(m_device.m_device, m_swapchain, 0);
+    if (m_swapchain != VK_NULL_HANDLE)      // Vulkan allows none, but programs that work inside the game may not expect it
+        vk.DestroySwapchainKHR(m_device.m_device, m_swapchain, 0);
     m_swapchain = VK_NULL_HANDLE;
     m_width = m_height = 0;
 }
