@@ -211,7 +211,7 @@ void main()
     float puddle = 0.0;
     const vec3 level = normalize(facing + vec3(0.0, 0.00001, 0.0));
     const float pixel = max(length(dFdx(seen.xz)), length(dFdy(seen.xz)));
-    if (wet) {
+    if (wet > 0) {
         puddle = GetPuddle(level);
         own *= mix(SOAKED, SUNK, puddle);
     }
@@ -228,7 +228,7 @@ void main()
             light += (mirrored - light * max(part.r, max(part.g, part.b))) * min(smoothPart, 1.0);
         }
     }
-    if (wet) {
+    if (wet > 0) {
         float part;
         const vec3 mirrored = GetWetShine(level, puddle, pixel, around.x, there, part);
         light = light * (1.0 - part) + mirrored;
@@ -303,7 +303,7 @@ void main()
     }
     vec3 shine = vec3(0.0), level = vec3(0.0, 1.0, 0.0);
     float puddle = 0.0, pixel = 0.0;
-    if (wet) {
+    if (wet > 0) {
         pixel = max(length(dFdx(seen.xz)), length(dFdy(seen.xz)));
         level = normalize(facing + vec3(0.0, 0.00001, 0.0));
         puddle = GetPuddle(level);
@@ -316,7 +316,7 @@ void main()
             shadow = GetSun(surface.sun, open, GetShadow());
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
         const vec4 around = GetFree();
-        if (wet)
+        if (wet > 0)
             plain.rgb *= mix(SOAKED, SUNK, puddle);
         const vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0));
         light = vec4((gloss - (shines ? vec3(0.0) : (gloss - lamp.rgb) * (1.0 - free))) * (shines ? vec3(1.0) : change.rgb) + (shines ? vec3(0.0) : around.yzw) - lost + (sun + lost * lamp.a) * shadow * change.a, clamp(own.a, 0.0, 1.0));
@@ -337,7 +337,7 @@ void main()
             }
         }
     }
-    if (wet && isLit != 0) {
+    if (wet > 0 && isLit != 0) {
         float part;
         shine += GetWetShine(level, puddle, pixel, open, ToLight(gloss), part);
         light.rgb *= 1.0 - part;

@@ -118,7 +118,7 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
 
     const VkBool32 values[13] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
                                  look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE,
-                                 look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect, look.wet ? VK_TRUE : VK_FALSE };
+                                 look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect, look.wet ? m_softShadows ? 2u : 1u : 0u };
     const float finer = m_isSteady && !look.over ? (look.small ? log2f(m_smallPart) : 0.0f) - 0.5f : 0.0f;
     const int32_t shown = look.over ? 0 : m_shown;
     unsigned char data[sizeof(values) + sizeof(finer) + sizeof(shown)];

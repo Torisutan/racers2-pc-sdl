@@ -1,5 +1,5 @@
 // Ground and roads in the rain: darker than dry, mirroring the sky far away, with puddles where it is flat. For object.frag, after water.glsl.
-layout(constant_id = 14) const bool wet = false;
+layout(constant_id = 14) const int wet = 0;        // 1 = as a small graphics chip can do it: puddles have no rings and show only the sky, 2 = all of it
 const float SOAKED = 0.72, SUNK = 0.5;  // so much of the light the ground still sends back: wet, and under a puddle
 const float FILM = 0.4;                 // the roughness of wet ground
 const float ROUGH_PART = 0.55;          // grass and gravel hide a part of the film on them from each other
@@ -29,7 +29,12 @@ vec2 GetRings(vec2 at, float pixel)
 float GetPuddle(vec3 normal)
 {
     const float level = smoothstep(0.93, 0.985, normal.y);
-    return level <= 0.0 ? 0.0 : level * smoothstep(0.57, 0.63, GetHills(seen.xz / 11.0).x * 0.7 + GetHills(seen.zx / 3.7 + 7.0).x * 0.3);
+    if (level <= 0.0)
+        return 0.0;
+    const float large = GetHills(seen.xz / 11.0).x;
+    if (wet == 1)
+        return level * smoothstep(0.62, 0.68, large);
+    return level * smoothstep(0.57, 0.63, large * 0.7 + GetHills(seen.zx / 3.7 + 7.0).x * 0.3);
 }
 
 // What is added on top, and in `part` how much of the light from below that takes away. `free` and `everywhere` as in GetReflected
@@ -38,13 +43,15 @@ vec3 GetWetShine(vec3 normal, float puddle, float pixel, float free, vec3 everyw
     const vec3 toEye = normalize(camera.eye - seen);
     vec3 off = normal;
     if (puddle > 0.0) {
-        const vec2 rings = GetRings(seen.xz, pixel);
+        const vec2 rings = wet > 1 ? GetRings(seen.xz, pixel) : vec2(0.0);
         off = normalize(mix(normal, vec3(-rings.x, 1.0, -rings.y), puddle));
     }
     const float up = max(dot(off, toEye), 0.002), roughness = mix(FILM, PUDDLE, puddle);
     part = GetMirrored(vec3(ICE), roughness, up).x * mix(ROUGH_PART, 1.0, puddle);
     vec3 way = reflect(-toEye, off);
     way = normalize(vec3(way.x, max(way.y, 0.02), way.z));
+    if (wet == 1)
+        return (puddle > 0.3 ? GetSurroundings(way, roughness, everywhere) : everywhere * SKY_LIGHT(camera, way, 1.0)) * (free * part);
     // Only puddles are clear enough to show more than the sky.
     vec4 shown_ = puddle > 0.3 && part > 0.03 ? FindOnPicture(way, roughness) : vec4(0.0);
     shown_.rgb *= shown_.a;
