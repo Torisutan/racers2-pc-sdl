@@ -35,7 +35,6 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D3e Bumps, wanted by the owner. The game has one normal map: IGLOO_NM.MIP, for one part of IGLOO_SMALL.MD2 (map types 0 and 3 of 5380 parts; `cTexture::LoadNormalMapFile`). DirectX had no combination for it, so nobody ever saw it, and on the PlayStation 2 the functions for it are empty. Show that one, and work out bumps for ground, rock, snow and stone from the brightness of their own textures, as the original's `CreateNormalMap` does; how high they are belongs into the material rules. Then parallax where they are high enough to be seen, if the time allows. Off on chips in the processor if it costs too much; the old renderers stay as they are
 - [ ] D3f The bumps of D3e in the regular renderers as well (OpenGL and Vulkan), wanted by the owner on 2026-12-30: behind a switch and off at first, so that their pictures stay as they are without it. Whether it becomes the default: the owner decides
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
@@ -148,3 +147,6 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   RX 9060 XT, 1920 x 1080: 0.8 to 0.9 and 0.4 to 0.6 ms. Intel UHD, 1280 x 720, half as many looks: 11 and 9 ms where all of it is soft
 - D3d Inside the ice: `ice.glsl` in `object.frag`, for what has `clear` above `IS_ICE`. The view is bent at the surface and looks for cracks in 6 depths (3 on small chips) down to 1.6 units, for bubbles in 2 (1), and it gets bluer. It changes the colour of the ice before any light, so shadows and mirrors need nothing. Models use places of their own, so nothing swims.
   The pattern is drawn by our own code (`IcePattern.cpp`) when the first ice is seen, for only one place in the table. In dark ice cracks are not white, else cave walls look like nets. `/noice`. RX 9060 XT, 1920 x 1080: 0.16 ms with the rest of D3c; Intel UHD, 1280 x 720, on the lake: 2 more than the 13.0 to 15.3 ms without
+- D3e Bumps: `bump.glsl` in `object.frag`. `bump` in `cMaterialRules` = how high what is bright in a texture stands; ground, rock, snow, stone and igloos have it. As high as in the original's `CreateNormalMap`, worked out in the shader from the texture itself, without directions in the vertices (Mikkelsen 2010).
+  They change how much of the sun and of the sky gets there, and the shine; large shapes also shift the texture (parallax). Far away they fade. The game's only normal map, IGLOO_NM.MIP on IGLOO_SMALL.MD2, is seen for the first time (`sSceneModel::bumps`; DirectX had no combination for it): world 1, at 344 77 -120. The path tracer has none of it yet.
+  `/nobumps`; on small chips only with `/bumps`. RX 9060 XT, 1920 x 1080: 0.14 to 0.21 ms; MX130, 1280 x 720: 2.4; Intel UHD: 6 to 9 where much rock or snow is near
