@@ -178,6 +178,7 @@ set(LR2_SOURCES
     src/object/ObjectRendering.cpp
     src/debug/DebugHandling.cpp
     src/render/RenderBackends.cpp
+    src/render/IcePattern.cpp
     src/render/Images.cpp
     src/render/TerrainGeometry.cpp
     src/render/BasicRenderer.cpp

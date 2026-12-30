@@ -25,6 +25,7 @@ struct sCamera {
     uint   skyCube;             // the sky all around, in the table of cubes. NOTHING = there is none
     float  time;                // of the game, in seconds, for waves
     uvec2  rayScene, things;    // for rays, see hit.glsl. 0 = there is none
+    uint   ice;                 // what is inside of it (ice.glsl), in the table of textures
 };
 struct sObject {
     mat4x3 world;
