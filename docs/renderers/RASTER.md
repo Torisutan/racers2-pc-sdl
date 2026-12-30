@@ -35,7 +35,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 ## Steps
 
 **D. Bells and whistles**
-- [ ] D3d Depth inside the ice, wanted by the owner: cracks and bubbles below the surface that shift with the view (parallax), bluer further down. Patterns made by our own code, no game data. `/noice` turns it off too
+- [ ] D3e Bumps, wanted by the owner. The game has one normal map: IGLOO_NM.MIP, for one part of IGLOO_SMALL.MD2 (map types 0 and 3 of 5380 parts; `cTexture::LoadNormalMapFile`). DirectX had no combination for it, so nobody ever saw it, and on the PlayStation 2 the functions for it are empty. Show that one, and work out bumps for ground, rock, snow and stone from the brightness of their own textures, as the original's `CreateNormalMap` does; how high they are belongs into the material rules. Then parallax where they are high enough to be seen, if the time allows. Off on chips in the processor if it costs too much; the old renderers stay as they are
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
@@ -145,3 +145,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - D5b `/motionblur` and `/depthoffield`, off unless asked for: `lens.glsl` for `fastest.frag`, `motion.frag` and `focus.frag`, between the smooth edges (or the upscaling) and the exposure, so display and menus stay sharp. Both turn the smooth edges on.
   Motion: half of the way since the last picture, at most a 60th of the height each way; the fastest thing of each tile smears over its edges, the own car stays sharp. Focus: sharp from 3 to 60 units, so that it never searches; soft things do not spread over sharp ones.
   RX 9060 XT, 1920 x 1080: 0.8 to 0.9 and 0.4 to 0.6 ms. Intel UHD, 1280 x 720, half as many looks: 11 and 9 ms where all of it is soft
+- D3d Inside the ice: `ice.glsl` in `object.frag`, for what has `clear` above `IS_ICE`. The view is bent at the surface and looks for cracks in 6 depths (3 on small chips) down to 1.6 units, for bubbles in 2 (1), and it gets bluer. It changes the colour of the ice before any light, so shadows and mirrors need nothing. Models use places of their own, so nothing swims.
+  The pattern is drawn by our own code (`IcePattern.cpp`) when the first ice is seen, for only one place in the table. In dark ice cracks are not white, else cave walls look like nets. `/noice`. RX 9060 XT, 1920 x 1080: 0.16 ms with the rest of D3c; Intel UHD, 1280 x 720, on the lake: 2 more than the 13.0 to 15.3 ms without

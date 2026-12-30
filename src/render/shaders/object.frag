@@ -110,6 +110,7 @@ vec3 GetBounced(float free, vec3 own)
 }
 
 #include "reflect.glsl"
+#include "ice.glsl"
 #if !TERRAIN
 layout(constant_id = 10) const bool water = false;
 #include "water.glsl"
@@ -143,7 +144,10 @@ void main()
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
     }
     const vec4 around = GetFree();
-    const vec3 own = plain / max(all, 0.001), before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
+    vec3 own = plain / max(all, 0.001);
+    if (iceLooks > 0)
+        own = GetIce(own, clamp(dot(weights, step(vec4(0.9), surface.clears)), 0.0, 1.0), seen, dFdx(seen), dFdy(seen), normalize(cross(dFdx(seen), dFdy(seen)) + vec3(0.0, 1.0e-12, 0.0)), normalize(camera.eye - seen));
+    const vec3 before = ToLinear(dark), there = before * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw, more = ToLinear(all) - before;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
     vec3 light = own * (there + more * shadow);
     if (mirrors) {
@@ -175,6 +179,14 @@ void main()
     vec4 around = surface.secondIsCube != 0 ? cubeSecond : flatSecond;
     plain.rgb = FromTexture(plain.rgb);
     around.rgb = FromTexture(around.rgb);
+    if (iceLooks > 0) {
+        const mat3 turned = mat3(object.world);
+        const float size = max(length(turned[0]), 1.0e-6);
+        const mat3 back = transpose(turned) / (size * size);        // things have the same size every way
+        const vec3 right = dFdx(seen), down = dFdy(seen);
+        plain.rgb = GetIce(plain.rgb, 0.75, back * (seen - object.world[3]) * size, back * right * size, back * down * size, normalize(back * cross(right, down) + vec3(0.0, 1.0e-12, 0.0)),
+                           normalize(back * (camera.eye - seen)));
+    }
     vec3 shine = vec3(0.0);
     if (!onScreen && isLit != 0) {
         const vec4 own = mix(surface.diffuse, shade, surface.ambient.w);

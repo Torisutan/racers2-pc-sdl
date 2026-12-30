@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 8c6c8eb981fabd28267cf4bcf5b6740fe9c9ae7d46ca40a95862a80683675685
+// checksum: b4196134cba867feae4fb6430153aca22a3844fc6185349f75c2d47f101004ec
 #include <stdint.h>
 
 // finish.frag

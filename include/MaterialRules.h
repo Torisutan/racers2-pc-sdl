@@ -13,6 +13,7 @@ struct sSurface {
     float clear;                // 0 to 1: so much light goes in and comes out elsewhere, as in ice and snow
     bool  isShadow;             // it is the picture of a shadow, which real ones replace
 };
+const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow less
 
 // Lines like
 //     *TYRE*   roughness 0.9

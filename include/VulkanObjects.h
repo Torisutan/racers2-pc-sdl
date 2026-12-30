@@ -29,6 +29,7 @@ struct sWorldViews {
     float time;                                     // of the game, in seconds
     int water;                                      // it gets waves and the like (water.glsl). Only with cVulkanObjects::Start's `mirrors`
     int raysMirror;                                 // rays find what the picture does not show of what is mirrored. Only with cVulkanObjects::Start's `rays`
+    int ice;                                        // what is inside of it (IcePattern.h), in the table of textures. -1 = there is no ice
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
     cSystemVector<sScreenRays>     rays;            // sCameraShadows::rays is the number in this and the next two
     cSystemVector<sScreenMovement> movements;
@@ -100,7 +101,7 @@ private:
     struct sOld { uint64_t picture; sVulkanPart part; };
     struct sOrder { VkBuffer buffer; uint32_t first; VkDeviceAddress address; };
     // All that needs another pipeline. Only of type int, like the next one, so that two can be compared as memory.
-    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors, water, rays; };
+    struct sLook { int ground, shape, holes, over, shines, colourWrite, blend, blendSource, blendThere, onlyDepth, byLamp, small, mirrors, water, rays, ice; };
     struct sPipeline { sLook look; VkPipeline pipeline; };
     // All that needs another command.
     struct sWay {
@@ -229,6 +230,7 @@ private:
     VkPipelineLayout       m_layout;
     VkFormat               m_light, m_depth, m_seen;
     int                    m_water;             // sWorldViews::water, while Add works
+    int                    m_ice;               // is sWorldViews::ice there? The same
     int                    m_raysMirror;        // sWorldViews::raysMirror, while Add works
     int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces, m_mirrors;       // what the shaders are made for
     VkShaderModule         m_shaders[12];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved; objects, ground with rays
@@ -246,7 +248,7 @@ private:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2]; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;

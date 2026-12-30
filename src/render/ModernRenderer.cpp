@@ -5,6 +5,7 @@
 #include "Log.h"
 #include "DebugHandling.h"
 #include "Fsr.h"
+#include "IcePattern.h"
 #include "MaterialRules.h"
 #include "MovieFile.h"
 #include "PlatformTime.h"
@@ -46,7 +47,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -174,6 +175,7 @@ private:
     void DrawLens(VkCommandBuffer commands, int number);        // of m_lenses. -1 = m_fastest
     sSkyLight FindSky(const cScene &scene);
     void FindSurfaces(const cScene &scene);
+    void MakeIcePattern();              // for sWorldViews::ice
     void MeasureLight(VkCommandBuffer commands);
     void FinishLight(VkCommandBuffer commands);
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
@@ -294,7 +296,7 @@ private:
 
 static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
                       SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM, BEAMS_FORMAT = VK_FORMAT_R16_SFLOAT;
-enum { MOVIE = cBasicRenderer::MAX_TEXTURES };       // its number in the table of textures
+enum { MOVIE = cBasicRenderer::MAX_TEXTURES, ICE_PATTERN, NUM_TEXTURES };       // their numbers in the table of textures
 enum { MAX_VIEWS = 4 };
 
 struct sExposureValues {                // exposure.comp
@@ -374,7 +376,7 @@ int cModernRenderer::StartOutput()
     if (!m_device.Start(VULKAN_MODERN, WantsRays()) ||
         !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
-    if (!m_sender.Start() || !m_textureTable.Start(MAX_TEXTURES + 1)) {
+    if (!m_sender.Start() || !m_textureTable.Start(NUM_TEXTURES)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
@@ -474,7 +476,7 @@ void cModernRenderer::StopOutput()
         m_objects.Stop();
         m_rays.Stop();
         m_textureTable.Stop();
-        m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
+        m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = m_worldViews.ice = -1;
         m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
         m_beamsPlace = m_tilesPlace = m_clearPlace = -1;
         m_bloom.clear();
@@ -1100,6 +1102,8 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
             surface.roughness = -1.0f;
         }
         m_knownSurfaces[(size_t)texture] = 1;
+        if (surface.clear > IS_ICE && m_worldViews.ice < 0)
+            MakeIcePattern();
     };
     for (const sSceneItem &item : scene.m_items)
         if (item.kind == SCENE_MODEL)
@@ -1107,6 +1111,18 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
     for (const sTerrainStrip &strip : scene.m_strips)
         for (int layer = 0; layer < strip.numLayers; layer++)
             look(strip.textures[layer]);
+}
+
+void cModernRenderer::MakeIcePattern()
+{
+    m_textureTable.Make(ICE_PATTERN, cIcePattern::SIZE, cIcePattern::SIZE, cIcePattern::LEVELS, 1, m_window.Number());
+    const VkImage image = m_textureTable.GetImage(ICE_PATTERN);
+    if (image == VK_NULL_HANDLE)
+        return;                         // no memory left: ice stays as it is
+    const std::vector<std::vector<unsigned char>> levels = cIcePattern::Make();
+    for (int i = 0; i < cIcePattern::LEVELS; i++)
+        m_sender.SendImage(image, 0, i, cIcePattern::SIZE >> i, cIcePattern::SIZE >> i, levels[(size_t)i].data());
+    m_worldViews.ice = m_textureTable.GetPlace(ICE_PATTERN, 0);
 }
 
 // A pool of lava becomes a few lamps close above it, two parts of a river one.
