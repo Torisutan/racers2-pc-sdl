@@ -68,6 +68,7 @@ struct cVulkanObjects {
     // What has moved itself since `before`, into the image of movement (moved.glsl)
     void DrawMoved(VkCommandBuffer commands, int width, int height);
     VkDeviceAddress GetMovements() const { return m_movements; }        // of what was added last
+    VkDeviceAddress GetTiles() const { return m_tiles; }                // the same: cSunShadows::m_tiles
     // The depth of what is solid in views with occlusion, into a picture of half the size
     void DrawSolid(VkCommandBuffer commands, int width, int height);
     // What is drawn of the world, in place of all of it: NO_COATS leaves out what mirrors its surroundings on top of a thing, SOLID_ONLY
@@ -291,7 +292,7 @@ private:
     const cSunShadows             *m_sun;               // while Add works, like the next one
     const cSystemVector<sSurface> *m_surfaces;          // while Add works
     const cScene                  *m_before;            // the scene of the last picture
-    VkDeviceAddress                m_movements;         // stays until the next picture
+    VkDeviceAddress                m_movements, m_tiles;        // stay until the next picture
     cSystemVector<sCardMove>       m_moves;
     cSystemVector<VkDeviceAddress> m_pointsBefore;      // for each of m_before->m_vertices, 0 = not sent yet
     cSystemVector<char>            m_over;              // for each of cScene::m_items: it lies over the finished picture
