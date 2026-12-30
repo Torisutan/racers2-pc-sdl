@@ -36,7 +36,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 
 **D. Bells and whistles**
 - [ ] D2b Reflections by rays where `m_hasRays` and the picture does not show it (`FindOnPicture` in `reflect.glsl` finds nothing): what is hit needs its light (`hit.glsl`, `GetLight`). It is wrong now where trees or hills hide the sky, as on the bamboo of Dino Island. Compare the time; an option if it costs too much
-- [ ] D5 Bloom, lens flares of the game kept, motion blur and depth of field as options that start off
+- [ ] D5b Motion blur and depth of field, as options that start off
 - [ ] D6 Particles that are soft where they touch things and take light; skid marks as decals with a sheen
 - [ ] D7 Rain and snow: wet ground, puddles, drops on the lens as in the original
 - [ ] D8 HDR screens (HDR10, scRGB)
@@ -139,3 +139,5 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
   Only towards the sun. The arrow for the player writes its depth now, or it would get the haze of the sky behind it. Needs C6 and C7. `/nobeams`. Facing the sun, 1280 x 720, before what is turned away was left out: GeForce MX130 14 of 75 ms, but it ran at about a sixth of its speed; Intel UHD with all effects 14 ms, off there
 - D4b Lamps in the haze: pass "Glow" (`glow.frag`), one draw for each lamp and camera, only over the part of the picture that the lamp reaches (`FindBallOnPicture`). Point lamps, lava too, are worked out exactly; for spotlights (four turning ones above the stadium of Xalax) the line of sight is cut to the cone and looked at in 10 places. Walls between lamp and haze are not asked for.
   `/nobeams`. In the volcano with its nine lamps, 1280 x 720: Intel UHD 8.6 ms, off there
+- D5a Bloom (`bloom.frag`), after "Exposure": what is brighter than 0.92 on the screen is halved until the picture is 12 pixels high, then each is added to the next larger one, and "Finish" adds the sum. Each camera keeps to its part. The lens flares and halos of the game stay. Not in the path tracer, so compare light with `/nobloom`.
+  `/nobloom`, `/bloom`. 1280 x 720: GeForce MX130 0.8 ms, Intel UHD 3.1 ms, off there

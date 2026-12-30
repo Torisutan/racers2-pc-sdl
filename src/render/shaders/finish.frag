@@ -6,11 +6,15 @@
 #include "colour.glsl"
 #include "exposure.glsl"
 layout(set = 0, binding = 0) uniform texture2D pictures[];
+layout(set = 0, binding = 2) uniform sampler samplers[9];
 layout(push_constant, scalar) uniform Values {
     sExposures exposures;
     uint       light;           // its place in the table of textures
     int        camera;          // -1 = this is no view of a world, like a menu: as it is
     float      sharpness;       // 0 = none is needed
+    float      glow;            // how much is added of what bloom.frag has made, 0 = there is nothing
+    ivec4      area;            // of this camera there, in its pixels, which are twice as large
+    uint       bloom;           // in the table of textures
 };
 layout(location = 0) out vec4 colour;
 
@@ -50,8 +54,14 @@ void main()
     vec3 seen = max(texelFetch(pictures[light], ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0));
     if (sharpness > 0.0)
         seen = max(Sharpen(seen), vec3(0.0));
-    if (camera >= 0)
-        seen = Compress(seen * exposures.values[camera]);
+    if (camera >= 0) {
+        seen *= exposures.values[camera];
+        if (glow > 0.0) {
+            const vec2 at = clamp(gl_FragCoord.xy * 0.5, vec2(area.xy) + 0.5, vec2(area.xy + area.zw) - 0.5);
+            seen += textureLod(sampler2D(pictures[bloom], samplers[0]), at / vec2(textureSize(pictures[bloom], 0)), 0.0).rgb * glow;
+        }
+        seen = Compress(seen);
+    }
     // Less than half a step of the 256 up or down: no bands in the sky, and what is exactly one of them stays that.
     colour = vec4(ToSeen(seen) + (Noise(floor(gl_FragCoord.xy)) - 0.5) * (0.98 / 255.0), 1.0);
 }

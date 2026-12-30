@@ -44,7 +44,7 @@ struct cModernRenderer : cShaderRenderer {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
@@ -125,6 +125,8 @@ private:
     int  HasMirrors() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/noreflections"); }
     // The sun shines through the haze, and what throws a shadow does so there as well.
     int  HasBeams() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobeams"); }
+    // What shines glows around itself.
+    int  HasBloom() const { return !m_followsRays && !Shown() && !CmdLine_HasArg("/nobloom") && (IsLarge() || CmdLine_HasArg("/bloom")); }
     int  FindSkyCube() const;           // in the table of cubes. -1 = there is none
     // "/upscale quality": the world is drawn with fewer pixels than the screen has, so many of them each way. 1 = with all
     float GetWantedPart() const;
@@ -163,6 +165,7 @@ private:
     void AddBeams(VkCommandBuffer commands);
     void FindGlows(const cScene &scene);            // lamps in the haze
     void AddGlows(VkCommandBuffer commands);
+    void DrawBloom(VkCommandBuffer commands, size_t to, int isLarger);
     sSkyLight FindSky(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MeasureLight(VkCommandBuffer commands);
@@ -186,6 +189,7 @@ private:
     cVulkanScreenPass m_stay;           // smooth edges from many pictures (steady.frag)
     cVulkanScreenPass m_beams, m_shine; // sunlight in the haze, and how it gets into the picture
     cVulkanScreenPass m_glow;           // light of a lamp in the haze
+    cVulkanScreenPass m_dim, m_spread;  // what shines, half as large, and added to the next larger picture again (bloom.frag)
     cVulkanScreenPass m_enlarge;        // from the pixels that were drawn to those of the screen
     cFsr              m_fsr;            // or both at once
     int               m_usesFsr;        // HasFsr, for this size of the picture
@@ -224,6 +228,8 @@ private:
     int            m_beamsMap, m_beamsPlace;    // the image of m_beams, and where it is in the table
     struct sGlow { VkRect2D area; sGlowValues values; };
     std::vector<sGlow> m_glows;         // lamps in the haze, where they are on the picture
+    struct sBloom { int image, place, width, height; };
+    std::vector<sBloom> m_bloom;        // each half as large as the one before, the first half as large as the picture. place: in the table of textures
     int            m_newWorld;          // it need not get used to the light slowly
     unsigned int   m_measured;          // the time of that
     uint64_t       m_begun;             // the number of the picture that Commands was last called for
@@ -317,9 +323,17 @@ struct sFinishValues {                  // finish.frag
     VkDeviceAddress exposures;
     uint32_t        light;
     int32_t         camera;
-    float           sharpness, unused;
+    float           sharpness, glow;
+    int32_t         area[4];
+    uint32_t        bloom, unused;
 };
-static_assert(sizeof(sExposureValues) == 40 && sizeof(sFinishValues) == 24, "as in the shaders");
+struct sBloomValues {                   // bloom.frag
+    VkDeviceAddress exposures;
+    int32_t         area[4];
+    uint32_t        from;
+    int32_t         camera;
+};
+static_assert(sizeof(sExposureValues) == 40 && sizeof(sFinishValues) == 48 && sizeof(sBloomValues) == 32, "as in the shaders");
 
 // A light of the game as a part of what is white, linear. ToLight in light.glsl
 static float ToLight(float seen)
@@ -387,6 +401,8 @@ int cModernRenderer::StartOutput()
         (HasBeams() && (!m_beams.Start(sBeamsFragmentCode, sizeof(sBeamsFragmentCode), m_textureTable.m_layout, sizeof(sBeamsValues), BEAMS_FORMAT) ||
                         !m_shine.Start(sShineFragmentCode, sizeof(sShineFragmentCode), m_textureTable.m_layout, sizeof(sShineValues), LIGHT_FORMAT, {}, true) ||
                         !m_glow.Start(sGlowFragmentCode, sizeof(sGlowFragmentCode), m_textureTable.m_layout, sizeof(sGlowValues), LIGHT_FORMAT, {}, true))) ||
+        (HasBloom() && (!m_dim.Start(sBloomFragmentCode, sizeof(sBloomFragmentCode), m_textureTable.m_layout, sizeof(sBloomValues), LIGHT_FORMAT, { 0 }) ||
+                        !m_spread.Start(sBloomFragmentCode, sizeof(sBloomFragmentCode), m_textureTable.m_layout, sizeof(sBloomValues), LIGHT_FORMAT, { 1 }, true))) ||
         (HasFsr() && !m_fsr.Start(m_textureTable.m_layout)) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
@@ -422,6 +438,8 @@ void cModernRenderer::StopOutput()
         m_beams.Stop();
         m_shine.Stop();
         m_glow.Stop();
+        m_dim.Stop();
+        m_spread.Stop();
         m_fsr.Stop();
         m_checkRays.Stop();
         m_findHits.Stop();
@@ -436,6 +454,7 @@ void cModernRenderer::StopOutput()
         m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
         m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
         m_beamsPlace = -1;
+        m_bloom.clear();
         m_hasLast = 0;
         m_sentTerrain = 0;
         m_sender.Stop();
@@ -651,6 +670,9 @@ int cModernRenderer::MakePicture(int width, int height)
     m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = -1;
     m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
     m_beamsPlace = m_beamsMap = -1;
+    for (const sBloom &bloom : m_bloom)
+        m_textureTable.RemoveView(bloom.place);
+    m_bloom.clear();
     m_hasLast = 0;
     ClearViews();
     m_sun.m_tiles.clear();
@@ -740,7 +762,18 @@ int cModernRenderer::MakePicture(int width, int height)
             last = next;
         }
     m_graph.AddPass("Exposure", { { last, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { MeasureLight(commands); });
-    m_graph.AddPass("Finish", { { last, GRAPH_SAMPLED }, { m_shown, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { FinishLight(commands); });
+    std::vector<cVulkanGraph::sUse> finished = { { last, GRAPH_SAMPLED }, { m_shown, GRAPH_COLOUR } };
+    if (HasBloom()) {
+        const int SMALLEST = 12;                // the glow is as wide as a part of the picture, however many pixels it has
+        for (int w = (width + 1) / 2, h = (height + 1) / 2; m_bloom.empty() || std::min(w, h) >= SMALLEST; w = (w + 1) / 2, h = (h + 1) / 2)
+            m_bloom.push_back({ m_graph.AddImage("bloom", LIGHT_FORMAT, w, h), -1, w, h });
+        for (size_t i = 0; i < m_bloom.size(); i++)
+            m_graph.AddPass("Bloom", { { i == 0 ? last : m_bloom[i - 1].image, GRAPH_SAMPLED }, { m_bloom[i].image, GRAPH_COLOUR } }, [this, i](VkCommandBuffer commands) { DrawBloom(commands, i, 0); });
+        for (size_t i = m_bloom.size() - 1; i-- > 0;)
+            m_graph.AddPass("Bloom", { { m_bloom[i + 1].image, GRAPH_SAMPLED }, { m_bloom[i].image, GRAPH_COLOUR } }, [this, i](VkCommandBuffer commands) { DrawBloom(commands, i, 1); });
+        finished.push_back({ m_bloom[0].image, GRAPH_SAMPLED });
+    }
+    m_graph.AddPass("Finish", finished, [this](VkCommandBuffer commands) { FinishLight(commands); });
     m_graph.AddPass("Overlays", { { m_shown, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawOver(commands); });
     m_fsr.SetOutput(VK_NULL_HANDLE);
     if (!m_graph.Make())
@@ -779,6 +812,11 @@ int cModernRenderer::MakePicture(int width, int height)
     if (m_beamsMap >= 0) {
         m_beamsPlace = m_textureTable.AddView(m_graph.GetView(m_beamsMap));
         if (m_beamsPlace < 0)
+            return 0;
+    }
+    for (sBloom &bloom : m_bloom) {
+        bloom.place = m_textureTable.AddView(m_graph.GetView(bloom.image));
+        if (bloom.place < 0)
             return 0;
     }
     m_width = width;
@@ -1206,6 +1244,39 @@ void cModernRenderer::MeasureLight(VkCommandBuffer commands)
                      VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_HOST_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_HOST_READ_BIT);
 }
 
+// A part of the picture in the one that was halved so many times. Neighbours stay neighbours, and the last pixel counts at the edge of the picture.
+static VkRect2D GetSmallArea(const VkRect2D &area, int halved, int width, int height)
+{
+    const int from[2] = { area.offset.x, area.offset.y }, to[2] = { from[0] + (int)area.extent.width, from[1] + (int)area.extent.height }, sizes[2] = { width, height };
+    int low[2], high[2];
+    for (int i = 0; i < 2; i++) {
+        low[i] = from[i] >> halved;
+        high[i] = to[i] >= sizes[i] ? (sizes[i] + (1 << halved) - 1) >> halved : to[i] >> halved;
+        low[i] = std::min(low[i], high[i]);
+    }
+    return { { low[0], low[1] }, { (uint32_t)(high[0] - low[0]), (uint32_t)(high[1] - low[1]) } };
+}
+
+void cModernRenderer::DrawBloom(VkCommandBuffer commands, size_t to, int isLarger)
+{
+    std::vector<sBloomValues> values;
+    std::vector<cVulkanScreenPass::sPart> parts;
+    values.reserve(m_views.size());             // `parts` points into it
+    const bool isFirst = to == 0 && !isLarger;
+    const int halved = (int)to + 1, before = isLarger ? halved + 1 : halved - 1;
+    for (size_t i = 0; i < m_views.size(); i++) {
+        const VkRect2D from = GetSmallArea(m_views[i], before, m_width, m_height), area = GetSmallArea(m_views[i], halved, m_width, m_height);
+        if (from.extent.width == 0 || from.extent.height == 0 || area.extent.width == 0 || area.extent.height == 0)
+            continue;
+        values.push_back({ m_exposures.address, { from.offset.x, from.offset.y, (int32_t)from.extent.width, (int32_t)from.extent.height },
+                           (uint32_t)(isFirst ? m_lightPlace : m_bloom[isLarger ? to + 1 : to - 1].place), isFirst ? (int32_t)i : -1 });
+        parts.push_back({ area, &values.back() });
+    }
+    const sBloom &bloom = m_bloom[to];
+    if (!parts.empty())
+        (isLarger ? m_spread : m_dim).Draw(commands, m_graph.GetView(bloom.image), bloom.width, bloom.height, m_textureTable.m_set, parts, isLarger != 0);
+}
+
 void cModernRenderer::FinishLight(VkCommandBuffer commands)
 {
     const VkRect2D whole = { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } };
@@ -1213,11 +1284,17 @@ void cModernRenderer::FinishLight(VkCommandBuffer commands)
     std::vector<cVulkanScreenPass::sPart> parts;
     values.reserve(m_views.size() + 1);         // `parts` points into it
     if (m_views.empty() || memcmp(&m_views[0], &whole, sizeof(whole)) != 0) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1, 0.0f, 0.0f });
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1, 0.0f, 0.0f, {}, 0, 0 });
         parts.push_back({ whole, &values.back() });
     }
     for (size_t i = 0; i < m_views.size(); i++) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f });
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f, {}, 0, 0 });
+        if (!m_bloom.empty()) {
+            const float GLOW = 2.5f;
+            const VkRect2D area = GetSmallArea(m_views[i], 1, m_width, m_height);
+            values.back() = { m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, values.back().sharpness, GLOW / (float)m_bloom.size(),
+                              { area.offset.x, area.offset.y, (int32_t)area.extent.width, (int32_t)area.extent.height }, (uint32_t)m_bloom[0].place, 0 };
+        }
         parts.push_back({ m_views[i], &values.back() });
     }
     m_finish.Draw(commands, m_graph.GetView(m_shown), m_width, m_height, m_textureTable.m_set, parts);
