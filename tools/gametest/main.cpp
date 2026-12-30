@@ -2072,6 +2072,16 @@ static void TestDataFolder()
     cGameManager::GetLR2DirectoryPath(path, 1);
     CHECK(strcmp(path.path, DATA_FOLDER) == 0);
     int value = 0;
+    char server[8] = "none";
+    char settings[256];
+    snprintf(settings, sizeof(settings), "%s/settings.ini", folder);
+    remove(settings);                           // of the last run
+    cGameManager::CreateSettings();
+    CHECK(cGameManager::ReadSetting("Rendering", "GraphicsDetail", &value) && value == 10 && cGameManager::ReadSetting("Game", "CarBricks", &value) && value == 36);
+    CHECK(!cGameManager::ReadSetting("Game", "Language", &value) && !cGameManager::ReadSettingText("Network", "Server", server, sizeof(server)));
+    CHECK(cGameManager::WriteSetting("Game", "Language", 4) && cGameManager::WriteSetting("Rendering", "FrameRate", 60));
+    cGameManager::CreateSettings();             // one that is there stays as it is
+    CHECK(cGameManager::ReadSetting("Game", "Language", &value) && value == 4 && cGameManager::ReadSetting("Rendering", "FrameRate", &value) && value == 60);
     CHECK(cGameManager::WriteSetting("Test", "Number", 47) && cGameManager::ReadSetting("Test", "Number", &value) && value == 47);
     gTheGameManager.SetUpPhotoDirectory();
     const unsigned char pixels[4 * 2 * 2] = {};

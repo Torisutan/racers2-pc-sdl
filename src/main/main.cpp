@@ -149,6 +149,7 @@ int GameMain(int argc, char **argv)
     if (!CheckGameFiles())
         return ShowStartError();
     LogFolder();
+    cGameManager::CreateSettings();
     cApplication::GetApp()->LoadConfigFile();       // port: not before main, since it also loads the list of the game's files
     if (InitialiseEngine() == 0) {
         PlatformCloseWindow();          // it may cover the screen

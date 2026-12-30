@@ -247,6 +247,7 @@ struct cGameManager : cObject {
     // "Language" REG_DWORD. ret 8, `this` unused. Callers 0x0040a970, 0x00427a00, 0x00428270, 0x00429580.
     // Evidence: docs/ai/discovery/Secondaries.md s4.
     int  LanguageSetting(int write, int *language);                // 0x0040a540 [inferred name]
+    static void CreateSettings();      // port: settings.ini with the defaults, if there is none
     static int ReadSetting(const char *section, const char *name, int *value);    // port: settings.ini; 0 = not there
     static int ReadSettingText(const char *section, const char *name, char *value, int size);     // 0 = not there, empty or too long
     static int WriteSetting(const char *section, const char *name, int value);    // 0 = failed
