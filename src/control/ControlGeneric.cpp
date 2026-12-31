@@ -450,6 +450,8 @@ int cControlInterface::PollInputDevices(int force)
             if (c->f178 == 0) {
                 c->sample.ClearData();
                 PollInputDevice(c, (unsigned int)numFrames);
+                if (m_menuTakesInputs != 0 && c->isNull == 0)       // port; isNull: a controller of the menus
+                    c->sample.ClearData();
             }
         }
     }
@@ -493,6 +495,13 @@ void cControlInterface::AlignInputFrames()
     const int elapsed = (int)(now.m_elapsed.m_sec * field8 + now.m_elapsed.m_usec * field8 / 1000000);
     m_startTime.m_ticks += now.m_elapsedTicks - elapsed;
 }
+
+void cControlInterface::SetMenuTakesInputs(int takes)
+{
+    const cControlLock lock(this);
+    m_menuTakesInputs = takes;
+}
+
 // The absolute value by clearing the sign bit, as in Menu.cpp and MenuBox.cpp. [inferred]
 static inline float FloatAbs(float value)
 {

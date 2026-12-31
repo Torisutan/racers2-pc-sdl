@@ -203,6 +203,8 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void PrepareAgain(int present);
     void TakeOwnPlace();                            // our car and figure back to the first record, where the menus have them
     void EndLostRace();                             // the host has gone
+    void LeaveRace();                               // the player wants to go, the others go on
+    void QuitToMenus();                             // a piece of BackToLobby and LeaveRace
     void BeginRace();                               // port: all have loaded the level
     int  CountReady();                              // port: m_finished of those who are there
     bool IsHostHere() const;                        // port

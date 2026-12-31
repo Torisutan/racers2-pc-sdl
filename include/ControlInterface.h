@@ -88,6 +88,7 @@ struct cControlInterface {
     cPhysicsTimeInfo m_startTime;        // +0x84  recorded start; GetTime subtracts its time and its ticks [inferred]
     cPhysicsTimeInfo m_stopWatchStart;   // +0x9c [inferred]
     cPhysicsTimeInfo m_stopWatchTime;    // +0xb4 [inferred]
+    int              m_menuTakesInputs = 0;     // port: the menu of a network race is open, so the players of this computer do nothing
 
     // Slot names are PS2-attested via the derived cPS2ControlInterface::__vt (0x0039a6b8); the base's own
     // table (0x0039a6d8) is all pure. Lock returns the token Unlock takes back.
@@ -137,6 +138,7 @@ struct cControlInterface {
 
     void TakeNewestData(cController &controller, unsigned int frame);      // port
     void AlignInputFrames();                   // port: after a pause in a network race, see there
+    void SetMenuTakesInputs(int takes);        // port
 
     // The wall-clock timing trio, all PS2-attested (Control Generic.cpp; LR2.MAP):
     //   GetTime__17cControlInterfaceFR16cPhysicsTimeInfo        -> 0x004b8460
@@ -180,7 +182,7 @@ struct cPS2ControlInterface : public cControlInterface {
     struct cPlatformLock *m_pollMutex;    // +0xd8 [inferred] held while polling
     int          fieldDC;        // +0xdc  not touched by any known body
 };
-LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0 + MORE_RACERS * 4);   // the next object is 0x00679e28
+LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0 + MORE_RACERS * 4 + sizeof(int));   // the next object is 0x00679e28; port: and m_menuTakesInputs
 
 extern cPS2ControlInterface ControlInterface;   // 0x00679d48 [inferred name]
 

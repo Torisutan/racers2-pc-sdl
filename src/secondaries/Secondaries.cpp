@@ -749,6 +749,36 @@ void cSecondaryManager::StartMenu(int menuType)
     m_cheatDetector->Clear();
 }
 
+// Port: the menu of the pause while the network race goes on. UpdateObject runs it, as the one after a race.
+void cSecondaryManager::OpenRaceMenu()
+{
+    g_controlInterface->SetMenuTakesInputs(1);
+    StartMenu(0x23);
+}
+
+void cSecondaryManager::CloseRaceMenu()
+{
+    if (!IsRaceMenuOpen())
+        return;
+    g_controlInterface->SetMenuTakesInputs(0);
+    cMenuManager &menus = *gTheGameManager.m_menuMgr;
+    if (menus.GetRootMenuType() == 0x23)    // else it is just fading out, and below it is the page of the lobby
+        menus.FinishMenu(1);
+    menus.UpdateMenuFade(1.0f);
+    m_state = 9;
+    m_background->SetMode(0);
+    m_menuBox->SwitchOnOff(0);
+    m_circularThing->SwitchOnOff(0);
+    m_mouse->End();
+    m_menuBox->Update(0.0f);
+    m_circularThing->Update(0.0f);
+}
+
+bool cSecondaryManager::IsRaceMenuOpen() const
+{
+    return g_controlInterface->m_menuTakesInputs != 0;
+}
+
 // cSecondaryManager::RestartMenu()  (OG 0x00427df0, 0x42 bytes; PS2 0x2a2520) — return to the front-end menu:
 // state(+0x58) = 2, restart the menu manager (controllers = 0, menu = -1), put the background (+0x80) in mode 2
 // and switch the menu-box (+0x84) and circular selector (+0x88) on. Twin of StartMenu without the cheat-detector
@@ -883,7 +913,10 @@ void cSecondaryManager::UpdateMenu(sEdgeControlData *control, float dt)
         if (g_pauseMode.m_active)
             g_pauseMode.UnpauseGame(0);
         gameMode = gTheGameManager.m_gameMode;
-        if (gTheGameManager.m_networkControl->m_netMode != 3)
+        if (IsRaceMenuOpen()) {         // port: only this player leaves
+            g_controlInterface->SetMenuTakesInputs(0);
+            gTheGameManager.m_networkControl->LeaveRace();
+        } else if (gTheGameManager.m_networkControl->m_netMode != 3)
             gTheGameManager.m_networkControl->ThatsItManGameOverManGameOver();
         else if (gameMode == 5)
             gTheGameManager.m_battleMgr->QuitBattle();
@@ -907,6 +940,10 @@ void cSecondaryManager::UpdateMenu(sEdgeControlData *control, float dt)
     }
     if (m_state == 9 && !m_frontEndLoaded)
         m_mouse->End();         // port
+    if (m_state == 9 && IsRaceMenuOpen()) {     // port: a button that is still held must not open it again
+        g_controlInterface->SetMenuTakesInputs(0);
+        g_pauseMode.SetTimeBlock(0.3f);
+    }
     m_menuBox->Update(dt);
     m_circularThing->Update(dt);
 }
