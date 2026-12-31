@@ -3,6 +3,7 @@
 #include "CmdLine.h"
 #include "Lighting.h"
 #include "ModernLooks.h"
+#include "Log.h"
 #include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "Times.h"
@@ -22,7 +23,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_raysMirror(0), m_probesNeedSky(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_prepared(NUM_SHADOW_PIPELINES), m_nextPrepared(0), m_stopThreads(0), m_threads(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_raysMirror(0), m_probesNeedSky(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_prepared(NUM_SHADOW_PIPELINES), m_nextPrepared(0), m_numPrepared(0), m_stopThreads(0), m_threads(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
 {
     static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 264 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
@@ -144,7 +145,7 @@ void cVulkanObjects::Prepare(int level)
             look.small = !look.over && m_smallPart < 1.0f;
         }
     m_prepared.swap(all);                       // nothing is made before the first picture
-    m_nextPrepared = 0;
+    m_nextPrepared = m_numPrepared = 0;
     m_stopThreads = 0;
     for (cPlatformThread *&thread : m_threads)
         thread = PlatformStartThread(PrepareThread, this, "Pipelines", PRIORITY_NORMAL);    // without it each is made when it is needed
@@ -161,13 +162,15 @@ void cVulkanObjects::PrepareThread(void *objects)
     }
 }
 
-int cVulkanObjects::MakePrepared(sPrepared &prepared) const
+int cVulkanObjects::MakePrepared(sPrepared &prepared)
 {
     int state = NOT_MADE;
     if (!prepared.state.compare_exchange_strong(state, IN_WORK))
         return 0;
     prepared.result = prepared.isShadow ? MakeShadowPipeline(prepared.ground, prepared.holes, prepared.pipeline) : MakePipeline(prepared.look, prepared.pipeline);
     prepared.state = MADE;
+    if (++m_numPrepared == m_prepared.size())
+        Log("The %u known pipelines are ready", (unsigned)m_prepared.size());
     return 1;
 }
 

@@ -193,7 +193,7 @@ private:
     };
     VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
     VkResult   MakePipeline(const sLook &look, VkPipeline &pipeline) const;
-    int        MakePrepared(sPrepared &prepared) const;     // 0 = somebody else does or did
+    int        MakePrepared(sPrepared &prepared);     // 0 = somebody else does or did
     VkPipeline TakePrepared(sPrepared &prepared);           // waits for it, or makes it
     static void PrepareThread(void *objects);
     static bool IsSolid(const sStep &step);             // all of it hides what is behind it
@@ -270,7 +270,7 @@ private:
     VkShaderModule         m_shaders[12];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved; objects, ground with rays
     enum { NUM_SHADOW_PIPELINES = 4, NUM_THREADS = 2 };
     cSystemVector<sPrepared> m_prepared;                // first those of the shadows: ground * 2 + holes
-    std::atomic<size_t>    m_nextPrepared;              // the next one for a thread
+    std::atomic<size_t>    m_nextPrepared, m_numPrepared;   // the next one for a thread; how many are made
     std::atomic<int>       m_stopThreads;
     struct cPlatformThread *m_threads[NUM_THREADS];
     cSystemVector<sPipeline> m_pipelines;               // all others, made while drawing

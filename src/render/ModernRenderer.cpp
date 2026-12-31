@@ -204,6 +204,7 @@ private:
     sSkyLight FindSky(const cScene &scene);
     void FindSurfaces(const cScene &scene);
     void MakeIcePattern();              // for sWorldViews::ice
+    cIcePattern       m_icePattern;
     void MeasureLight(VkCommandBuffer commands);
     void FinishLight(VkCommandBuffer commands);
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
@@ -547,6 +548,7 @@ int cModernRenderer::StartOutput()
         SetStartError("Vulkan cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
     }
+    m_icePattern.Start();
     m_objects.SetPart(m_part);
     m_objects.Prepare((m_device.m_hasRays ? LEVEL_HIGHEST : std::min(GetLevel(), (int)LEVEL_HIGH)) + 1);
     Log("The modern renderer is ready.");
@@ -1347,7 +1349,7 @@ void cModernRenderer::MakeIcePattern()
     const VkImage image = m_textureTable.GetImage(ICE_PATTERN);
     if (image == VK_NULL_HANDLE)
         return;                         // no memory left: ice stays as it is
-    const std::vector<std::vector<unsigned char>> levels = cIcePattern::Make();
+    const cSystemVector<cSystemVector<unsigned char>> &levels = m_icePattern.Get();
     for (int i = 0; i < cIcePattern::LEVELS; i++)
         m_sender.SendImage(image, 0, i, cIcePattern::SIZE >> i, cIcePattern::SIZE >> i, levels[(size_t)i].data());
     m_worldViews.ice = m_textureTable.GetPlace(ICE_PATTERN, 0);
