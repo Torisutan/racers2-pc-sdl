@@ -443,7 +443,11 @@ Tried on a MacBook with an Intel processor and macOS 26, with Apple's Clang 21 a
 - [x] macOS sends from an IPv4 address the computer has lost, so a network game would have stopped when it changed. The game asks before now
 - [x] Menus, both builders, a movie, weapons, the bonus game and split screen, looked at as pictures
 - [ ] Sound, controllers, full screen and a network race against the other systems
-- [ ] An application (`.app`) with an icon, made by GitHub for Intel and Apple processors
+- [x] An application (`.app`) looks for the game's files beside itself, as the AppImage does
+- [x] macOS blocks packets to the own network until the player allows them. A program without a certificate is known to it by its code, so each new version was blocked again. Signed with
+  `codesign -s - -i racers2-pc-sdl -r='designated => identifier "racers2-pc-sdl"'` the permission stays. The program itself has to be the main one of the application, no script
+- [x] A network race of an application against Linux, through the server
+- [ ] An application with an icon, made by GitHub for Intel and Apple processors. So far it is made by hand
 - [ ] A Mac with an Apple processor
 - [ ] `/renderer vulkan` and `modern` with MoltenVK
 

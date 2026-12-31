@@ -255,6 +255,17 @@ int PlatformProgramFolder(char *path, int size)
         return *path != 0;
     }
 #endif
+#ifdef SDL_PLATFORM_MACOS
+    // SDL names a folder in the application, "Name.app/Contents/Resources/". Nobody would put files there.
+    const char *contents = strstr(base, ".app/Contents/");
+    if (contents) {
+        if (!CopyPath(path, base, (size_t)size))
+            return 0;
+        path[contents - base] = 0;
+        *FindName(path) = 0;
+        return *path != 0;
+    }
+#endif
     return CopyPath(path, base, (size_t)size);
 }
 
