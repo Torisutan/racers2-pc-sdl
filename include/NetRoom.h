@@ -8,7 +8,6 @@
 #include "NetStepRace.h"
 
 const unsigned char NET_STEP_BEGIN = 134;       // first byte: 4 bytes race, 1 byte number of cars, for each 2 bytes player and 1 byte whether it is still there
-const unsigned char NET_STEP_END = 135;         // 4 bytes race
 
 struct cNetRoomUser {
     virtual void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) = 0;
@@ -17,10 +16,9 @@ protected:
     ~cNetRoomUser() = default;
 };
 
-// Both messages of the player who chooses the race. The size, at most NET_BEGIN_SIZE.
+// From the player who chooses the race. Returns the size, at most NET_BEGIN_SIZE. Nobody says when a race is over: it is when nobody sends inputs any more.
 const int NET_BEGIN_SIZE = 1 + 4 + 1 + 3 * NET_MOST_PLAYERS;
 int WriteNetStepBegin(unsigned char *message, unsigned int race, const int *ids, const bool *arePresent, int count);
-int WriteNetStepEnd(unsigned char *message, unsigned int race);
 
 class cNetRoom final : private cNetSessionUser, private cStepPacketUser {
 public:
@@ -52,7 +50,7 @@ private:
     cNetSession   m_session{ *this, 0 };
     cStepServer   m_steps{ *this };
     bool          m_isRacing = false;
-    unsigned int  m_race = 0, m_now = 0;
+    unsigned int  m_now = 0, m_heardAt = 0;             // the last inputs of anybody
     int           m_ids[NET_MOST_PLAYERS] = {};         // by the place in the steps
     int           m_count = 0;
 };

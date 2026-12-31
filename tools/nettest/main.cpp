@@ -1330,12 +1330,9 @@ static void TestRoomRace()
             CHECK(isSame);
         }
         CHECK(all.empty() || (all.back().sources[1] == STEP_GONE && all[0].sources[1] != (race == 6 ? STEP_GONE : STEP_CAME)));
-        drivers[(size_t)first]->computer.session.Send(NET_ROOM, message, WriteNetStepEnd(message, race), NET_SURELY);
-        if (race == 6) {                                // the next one has the right to end it
-            drivers[1]->computer.session.Send(NET_ROOM, message, WriteNetStepEnd(message, race), NET_SURELY);
-        }
-        Run(100);
-        CHECK(!network.room->IsRacing());
+        CHECK(network.room->IsRacing());
+        network.Step(1100);         // nobody drives any more
+        CHECK(!network.room->IsRacing() && network.List().size() == 3);
     }
 }
 
@@ -1370,7 +1367,7 @@ static void TestRoomNonsense()
         CHECK(network.List() == std::vector<int>({ 1, 2, 3 }));
         const auto Nonsense = [&](int count) {
             for (int i = 0; i < count; i++) {
-                Bytes message = { 6, 0xff, 0xff, (unsigned char)(132 + dice.Below(4)), 0, 0, 0, 9 };
+                Bytes message = { 6, 0xff, 0xff, (unsigned char)(132 + dice.Below(3)), 0, 0, 0, 9 };
                 message.resize((size_t)(dice.Below(3) == 0 ? 3 + dice.Below(6) : 8 + dice.Below(34)));
                 for (size_t at = 8; at < message.size(); at++)
                     message[at] = (unsigned char)(dice.Below(3) ? dice.Next() & 3 : dice.Next());

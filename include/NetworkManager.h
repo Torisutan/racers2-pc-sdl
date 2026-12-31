@@ -83,6 +83,8 @@ struct cNetworkManager {
 
     int  GetLocalPlayerGameID() const { return m_localGameId; }         // 0 = none
     int  GetHostPlayerGameID() const { return m_hostGameId; }           // also after the host has gone
+    bool IsRoom() const;                                        // the game is on a server, so another player takes over when the host leaves
+    void SetHostCallback(void (*callback)()) { m_hostCallback = callback; }     // called in Update when that has happened
     void GetActiveGameIDs(int *ids, int &outCount) const;
 
     void RegisterController(int gameId, cController *controller);
@@ -130,7 +132,9 @@ private:
     int                m_serverIsReady = 0;
     int                m_isBroadcasting = 0;
     bool               m_isInRace = false;
-    bool               m_isAlone = false;       // the host has gone
+    bool               m_isAlone = false;       // nobody closes the steps any more: the host has gone, or in a room we have
+    bool               m_isInRoom = false;      // the race
+    void (*m_hostCallback)() = nullptr;
     cController       *m_ownController = nullptr;
     int                m_places[MOST_PLAYERS] = {};     // GameIDs, as in the steps
     int                m_placeCount = 0;

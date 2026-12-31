@@ -2,6 +2,7 @@
 #include "NetRoom.h"
 
 static const unsigned int LONGEST_REST = 10;        // milliseconds, for the connections
+static const unsigned int RACE_OVER = 10000;        // after the last inputs. As long as a silent connection lives, and well before anybody counts as lost
 
 int WriteNetStepBegin(unsigned char *message, unsigned int race, const int *ids, const bool *arePresent, int count)
 {
@@ -13,13 +14,6 @@ int WriteNetStepBegin(unsigned char *message, unsigned int race, const int *ids,
         message[8 + 3 * i] = arePresent[i];
     }
     return 6 + 3 * count;
-}
-
-int WriteNetStepEnd(unsigned char *message, unsigned int race)
-{
-    message[0] = NET_STEP_END;
-    WriteNet32(message + 1, race);
-    return 5;
 }
 
 void cNetRoom::TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now)
@@ -39,7 +33,7 @@ void cNetRoom::Update(unsigned int now)
         }
     }
     m_session.Update(now);
-    if (m_session.GetPlayerCount() == 0)
+    if (m_session.GetPlayerCount() == 0 || now - m_heardAt > RACE_OVER)
         m_isRacing = false;
 }
 
@@ -74,14 +68,12 @@ void cNetRoom::TakeMessage(int from, const unsigned char *message, int size)
 {
     if (size < 5)
         return;
-    if (message[0] == NET_STEP_INPUTS && m_isRacing)
-        m_steps.Take(FindPlace(from), message, size, m_now);
-    else if (m_session.GetPlayerCount() == 0 || m_session.GetPlayer(0).number != from)
-        return;
-    else if (message[0] == NET_STEP_BEGIN)
+    if (message[0] == NET_STEP_INPUTS && m_isRacing) {
+        if (m_steps.Take(FindPlace(from), message, size, m_now))
+            m_heardAt = m_now;
+    } else if (message[0] == NET_STEP_BEGIN && m_session.GetPlayerCount() > 0 && m_session.GetPlayer(0).number == from) {
         Begin(message, size);
-    else if (message[0] == NET_STEP_END && size == 5 && ReadNet32(message + 1) == m_race)
-        m_isRacing = false;
+    }
 }
 
 void cNetRoom::Begin(const unsigned char *message, int size)
@@ -95,9 +87,9 @@ void cNetRoom::Begin(const unsigned char *message, int size)
                 return;
         }
     }
-    m_race = ReadNet32(message + 1);
     m_count = count;
-    m_steps.Start(m_race, m_now);
+    m_heardAt = m_now;
+    m_steps.Start(ReadNet32(message + 1), m_now);
     for (int i = 0; i < count; i++) {
         m_ids[i] = ReadNet16(message + 6 + 3 * i);
         bool isHere = false;
