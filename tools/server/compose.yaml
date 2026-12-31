@@ -4,8 +4,8 @@ services:
     build: .
     image: racers2-server
     container_name: racers2-server
-    # port, and kilobytes per second that may be relayed for all players together
-    command: ["2310", "1000"]
+    # port, kilobytes per second that may be relayed for all players together, and races that can run on the server at once
+    command: ["2310", "1000", "16"]
     # The network of the computer itself. With one of Docker's own the server sees Docker's address instead of the players' and cannot introduce them to each other.
     network_mode: host
     init: true

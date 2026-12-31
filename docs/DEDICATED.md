@@ -46,8 +46,9 @@ None of the pages says how long to wait for a late player. That number has to co
 - [x] S2 The clock of the client (`cStepClock`): how far ahead it sends, and how it moves. In the same tests
 - [x] S3a The packets and both sides without sockets (`include/NetStepRace.h`), for the server and the game alike
 - [x] S3 Protocol 8 in the game, with a player as host. Raced against beta.9, see below; the state stays the same on all computers
-- [ ] S4 Rooms in `tools/server`: lobby, start, race, results, the next race. A copy of the game without pictures as a player for tests
-- [ ] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
+- [x] S4 Rooms in `tools/server`: lobby, start, race, results, the next race. Raced with real copies without pictures on the Raspberry Pi; the first player left in the lobby, at ten moments around the loading, in
+  the race and at the results, and the others went on with the same state
+- [x] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
 - [ ] S6 Coming back into a race, and somebody whose computer is too slow for a while
 - [ ] S7 Protection: limits for each address as today, wrong packets (the mutation tests of `nettest`), a room whose players all vanish, a server that is stopped during a race
 - [ ] S8 A night of races with 16 rooms on the Raspberry Pi; Docker, systemd, SERVER.md; release of the server first, then of the game
