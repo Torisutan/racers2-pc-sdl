@@ -26,12 +26,12 @@ cLightProbes::cLightProbes(cVulkanDevice &device)
 {
 }
 
-int cLightProbes::Start(VkDescriptorSetLayout textures)
+int cLightProbes::Start(VkDescriptorSetLayout textures, int softRays)
 {
     m_known = 0;
     m_number = 0;
     return m_choose.Start(sProbeListComputeCode, sizeof(sProbeListComputeCode), textures, sizeof(sProbePlaces)) &&
-           m_follow.Start(sProbeRaysComputeCode, sizeof(sProbeRaysComputeCode), textures, sizeof(sProbePlaces)) &&
+           m_follow.Start(softRays ? sSoftProbeRaysComputeCode : sProbeRaysComputeCode, softRays ? sizeof(sSoftProbeRaysComputeCode) : sizeof(sProbeRaysComputeCode), textures, sizeof(sProbePlaces)) &&
            m_mix.Start(sProbeMixComputeCode, sizeof(sProbeMixComputeCode), textures, sizeof(sProbePlaces)) &&
            m_spread.Start(sAroundComputeCode, sizeof(sAroundComputeCode), textures, sizeof(sAroundValues)) && m_memory.TakeForBuffer(TAKEN, m_probes);
 }

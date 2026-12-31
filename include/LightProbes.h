@@ -10,7 +10,7 @@ struct cLightProbes {
     enum { GRIDS = 4, WIDE = 24, HIGH = 12, SIZE = 72, MOST_CAMERAS = 2 };     // SIZE: numbers of four bytes for each probe
 
     explicit cLightProbes(cVulkanDevice &device);
-    int  Start(VkDescriptorSetLayout textures);     // 0 = failed
+    int  Start(VkDescriptorSetLayout textures, int softRays);     // `softRays`: the scene is one of cSoftRays. 0 = failed
     void Stop();
     void Begin(int turn) { m_stream.Begin(turn); m_known = (int)m_places.size(); m_places.clear(); }           // each picture first, as cVulkanStream::Begin
     // Where a camera is that shows a world, in the order of their numbers. Returns what the shaders need to know, 0 = this one has no probes.

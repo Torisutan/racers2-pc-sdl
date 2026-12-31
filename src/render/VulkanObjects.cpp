@@ -24,10 +24,10 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
-int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, int mirrors, cVulkanRays *rays)
+int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, int mirrors, cRayScene *rays)
 {
     m_rays = rays;
-    if (rays) {
+    if (m_device.m_hasRays) {
         m_memory.AddUsage(VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
         m_stream.AddUsage(VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
     }
@@ -99,7 +99,7 @@ int cVulkanObjects::MakePipelines()
                                                                             { sMovedFragmentCode, sizeof(sMovedFragmentCode) },
                                                                             { sObjectRaysFragmentCode, sizeof(sObjectRaysFragmentCode) },
                                                                             { sGroundRaysFragmentCode, sizeof(sGroundRaysFragmentCode) } };
-    for (int i = 0; i < (m_rays ? 12 : 10); i++) {      // the last two only work on a card that follows rays
+    for (int i = 0; i < (m_device.m_hasRays ? 12 : 10); i++) {      // the last two only work on a card that follows rays
         VkShaderModuleCreateInfo info = {};
         info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
         info.pCode = codes[i].code;
@@ -425,7 +425,8 @@ void cVulkanObjects::SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips,
         return;
     m_sender.SendBuffer(m_memory, m_wholeTerrain, both.data(), size);
     if (m_rays) {
-        cSystemVector<uint32_t> list;
+        cSystemVector<uint32_t> &list = m_terrainCorners;
+        list.clear();
         m_terrainListParts.clear();
         for (const sTerrainStrip &strip : strips) {
             const size_t before = list.size();
@@ -939,8 +940,22 @@ int cVulkanObjects::AddForRays(const cScene &scene, const sSceneItem &item, cons
     const sSceneVertices &vertices = scene.m_vertices[model.points];
     const sSceneIndices &indices = scene.m_indices[model.order];
     cMemoryVertexBuffer &buffer = *vertices.buffer;
-    const sRayMesh mesh = { vertices.number, indices.number, vertices.revision, indices.revision, count, m_points[model.points] + (VkDeviceAddress)buffer.GetVectorOffset(), order.address,
-                            (uint32_t)buffer.GetVertexSize(), (uint32_t)buffer.GetNumVertices(), VK_INDEX_TYPE_UINT16, 0, 0, 0, state.blend };
+    sRayMesh mesh = { vertices.number, indices.number, vertices.revision, indices.revision, count, m_points[model.points] + (VkDeviceAddress)buffer.GetVectorOffset(), order.address,
+                            (uint32_t)buffer.GetVertexSize(), (uint32_t)buffer.GetNumVertices(), VK_INDEX_TYPE_UINT16, 0, 0, 0, state.blend, 0, 0 };
+    if (m_rays->Lacks(mesh)) {
+        const char *const points = vertices.isCopy ? reinterpret_cast<const char *>(&scene.m_bytes[vertices.first]) : buffer.GetVertexOffset(0);
+        m_rayCorners.resize((size_t)buffer.GetNumVertices() * 3);
+        for (size_t i = 0; i < (size_t)buffer.GetNumVertices(); i++)
+            memcpy(&m_rayCorners[i * 3], points + i * (size_t)buffer.GetVertexSize() + (size_t)buffer.GetVectorOffset(), 3 * sizeof(float));
+        const cMemoryPrimitiveBuffer &list = *indices.buffer;
+        MakeList(list.GetType(), indices.isCopy ? &scene.m_order[indices.first] : list.GetIndices(), (size_t)list.GetNumIndices());
+        m_rayTriangles.assign(m_list.begin(), m_list.begin() + (ptrdiff_t)std::min<size_t>(count, m_list.size()));
+        m_rayTriangles.resize(count, 0);
+        for (uint32_t &corner : m_rayTriangles)         // no point of another thing
+            corner = std::min(corner, mesh.numPoints - 1);
+        mesh.corners = m_rayCorners.data();
+        mesh.triangles = m_rayTriangles.data();
+    }
     m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), sky ? RAY_SKY : state.blend || !state.depthWrite ? RAY_CLEAR : look.holes ? RAY_HOLES : RAY_SOLID,
                 !state.cull ? RAY_BOTH_SIDES : state.cullFront ? RAY_BACK : RAY_FRONT);
     return 1;
@@ -957,7 +972,7 @@ void cVulkanObjects::AddTerrainForRays(const cScene &scene)
     object.place = offsetof(sTerrainPoint, uv) / 4;
     const sRayMesh mesh = { cVulkanRays::MAX_MESHES - 1, 0, m_terrainNumber, 0, m_terrainListCount, m_memory.GetAddress(m_terrain) + offsetof(sTerrainPoint, position),
                             m_memory.GetAddress(m_terrainList), (uint32_t)sizeof(sTerrainPoint), (uint32_t)(m_terrainPlaces.size() / 3), VK_INDEX_TYPE_UINT32,
-                            m_terrainListParts.data(), m_terrainListParts.size(), 0, 0 };
+                            m_terrainListParts.data(), m_terrainListParts.size(), 0, 0, m_terrainPlaces.data(), m_terrainCorners.data() };
     m_rays->Add(mesh, object.world, (uint32_t)m_objects.size(), RAY_SOLID, RAY_BOTH_SIDES);
     sCardMaterial material = {};
     material.material = scene.m_terrains[0].material;
@@ -1037,7 +1052,7 @@ void cVulkanObjects::AddFlatsForRays(const cScene &scene, const sWorldViews &vie
             return;
         m_flatNumber++;
         const sRayMesh mesh = { cVulkanRays::MAX_MESHES - 2, (size_t)camera, m_flatNumber, m_flatNumber, (uint32_t)room * 3, points + offsetof(sFlatVertex, x), list,
-                                (uint32_t)sizeof(sFlatVertex), (uint32_t)m_flatPoints.size(), VK_INDEX_TYPE_UINT32, 0, 0, (uint32_t)room * 3, 1 };
+                                (uint32_t)sizeof(sFlatVertex), (uint32_t)m_flatPoints.size(), VK_INDEX_TYPE_UINT32, 0, 0, (uint32_t)room * 3, 1, 0, 0 };
         m_rays->Add(mesh, m_objects[start].world, start, (eRayKind)(RAY_FLAT << (camera - 1)), RAY_BOTH_SIDES);
     }
 }
@@ -1511,7 +1526,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
     m_sun = &sun;
     m_water = m_mirrors && views.water;
     m_ice = views.ice >= 0;
-    m_raysMirror = m_rays && views.raysMirror;
+    m_raysMirror = m_device.m_hasRays && views.raysMirror;
     m_probesNeedSky = !views.probes.empty();
     m_rain = views.rain && m_only == EVERYTHING && m_shown == 0;
     m_particles = views.particles && m_only == EVERYTHING && m_shown == 0;

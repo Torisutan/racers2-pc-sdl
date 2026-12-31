@@ -170,6 +170,7 @@ void cRayTree::SetTriangle(size_t place, const float *places, size_t step, const
 {
     sRayTriangle &triangle = m_triangles[place];
     triangle.number = m_order[place];
+    triangle.part = 0;
     const uint32_t *const own = corners + (size_t)triangle.number * 3;
     const float *const a = GetPoint(places, step, own[0]), *const b = GetPoint(places, step, own[1]), *const c = GetPoint(places, step, own[2]);
     for (int i = 0; i < 3; i++) {
@@ -179,13 +180,30 @@ void cRayTree::SetTriangle(size_t place, const float *places, size_t step, const
     }
 }
 
-void cRayTree::Build(const float *places, size_t step, const uint32_t *corners, size_t numTriangles)
+void cRayTree::Build(const float *places, size_t step, const uint32_t *corners, size_t numTriangles, size_t together)
 {
-    cSystemVector<sRayBox> boxes(numTriangles, NO_BOX);
+    cSystemVector<sRayBox> boxes((numTriangles + together - 1) / together, NO_BOX);
     for (size_t i = 0; i < numTriangles; i++)
         for (size_t k = 0; k < 3; k++)
-            Widen(boxes[i], GetPoint(places, step, corners[i * 3 + k]));
-    Split(boxes, MOST_IN_LEAF);
+            Widen(boxes[i / together], GetPoint(places, step, corners[i * 3 + k]));
+    Split(boxes, together > 1 ? 1 : MOST_IN_LEAF);
+    if (together > 1 && numTriangles > 0) {         // from boxes to triangles. Only the last box may have less than the others
+        const cSystemVector<uint32_t> order = m_order;
+        cSystemVector<uint32_t> firsts;
+        m_order.clear();
+        for (const uint32_t box : order) {
+            firsts.push_back((uint32_t)m_order.size());
+            for (size_t i = box * together; i < std::min((box + 1) * together, numTriangles); i++)
+                m_order.push_back((uint32_t)i);
+        }
+        firsts.push_back((uint32_t)numTriangles);
+        for (sRayNode &node : m_nodes)
+            for (uint32_t &child : node.child)
+                if (child >= RAY_LEAF) {
+                    const uint32_t box = child & RAY_FIRST;
+                    child = RAY_LEAF + (firsts[box + 1] - firsts[box] - 1) * RAY_COUNT + firsts[box];
+                }
+    }
     m_triangles.resize(numTriangles);
     for (size_t i = 0; i < numTriangles; i++)
         SetTriangle(i, places, step, corners);

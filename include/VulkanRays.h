@@ -21,6 +21,8 @@ struct sRayMesh {
     size_t          numParts;
     uint32_t        each;                           // sRayThing
     int             scatters;                       // its points move far apart, like drops of rain: adapting would make its structure slow
+    const float    *corners;                        // the same for this program, see cRayScene::Lacks: x, y and z of each point without gaps, and numbers of points
+    const uint32_t *triangles;
 };
 
 // For shaders (hit.glsl): what the custom index of an instance and the number of the geometry are together
@@ -43,18 +45,37 @@ enum { MOST_RAY_CAMERAS = 4 };
 // Which side of the triangles a ray with gl_RayFlagsCullBackFacingTrianglesEXT goes through. Others meet both.
 enum eRaySides { RAY_BOTH_SIDES, RAY_FRONT, RAY_BACK };
 
-struct cVulkanRays {
+// All things of a scene, for rays: with structures of the graphics card, or with trees of our own (SoftRays.h).
+struct cRayScene {
     enum { MAX_MESHES = 1 << 13 };
+
+    virtual ~cRayScene() {}
+    // Does Add want `corners` and `triangles` of this mesh? They cost time, so they need not be there otherwise.
+    virtual int  Lacks(const sRayMesh &mesh) = 0;
+    // One thing of the scene. `world`: rows, for vectors on the left. `object`: its number for the shaders, that of the first part
+    virtual void Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind, eRaySides sides) = 0;
+    virtual VkDeviceAddress Finish(cVulkanStream &stream) = 0;              // the scene is complete. For shaders, 0 = failed
+    VkDeviceAddress GetThings() const { return m_thingsPlace; }             // of what was finished last: sRayThing
+
+protected:
+    cRayScene() : m_thingsPlace(0) {}
+    void AddThings(const sRayMesh &mesh, uint32_t object);                  // to m_things
+    int  SendThings(cVulkanStream &stream);                                 // sets m_thingsPlace. 0 = failed
+
+    cSystemVector<sRayThing> m_things;
+    VkDeviceAddress          m_thingsPlace;
+};
+
+struct cVulkanRays : cRayScene {
 
     explicit cVulkanRays(cVulkanDevice &device);
     int  Start();                       // 0 = failed
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first, as cVulkanObjects::Begin
-    // One thing of the scene. `world`: rows, for vectors on the left. `object`: its number for the shaders, that of the first part
-    void Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind, eRaySides sides);
-    VkDeviceAddress Finish(cVulkanStream &stream);              // the scene is complete. For shaders, 0 = failed
-    VkDeviceAddress GetThings() const { return m_thingsPlace; }         // of what was finished last: sRayThing
+    int  Lacks(const sRayMesh &) override { return 0; }
+    void Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind, eRaySides sides) override;
+    VkDeviceAddress Finish(cVulkanStream &stream) override;
     void Build(VkCommandBuffer commands);                       // all that was added, before the first ray of the picture
 
     // Of the last picture that had something, for "/times" and the like
@@ -112,8 +133,6 @@ private:
     cSystemVector<VkAccelerationStructureGeometryKHR>       m_geometries;
     cSystemVector<VkAccelerationStructureBuildRangeInfoKHR> m_ranges;
     cSystemVector<uint32_t>     m_most;         // room to ask with
-    cSystemVector<sRayThing>    m_things;
-    VkDeviceAddress             m_thingsPlace;
     cSystemVector<sCopy>        m_copies;
     cSystemVector<sOld>         m_old;
     struct sOldScratch { uint64_t picture; sVulkanPart part; };

@@ -2466,7 +2466,7 @@ static void TestRayTree()
         const float *const data = places.empty() ? 0 : places.data();
         const size_t step = 5, count = corners.size() / 3;
         cRayTree tree;
-        tree.Build(data, step, corners.data(), count);
+        tree.Build(data, step, corners.data(), count, shape == GROUND || shape == TWO_LEAVES ? 4 : 1);
         for (int moved = 0; moved < 2; moved++) {
             if (moved) {
                 for (size_t i = 0; i < places.size(); i++)

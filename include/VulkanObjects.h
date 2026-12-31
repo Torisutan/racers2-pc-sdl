@@ -49,7 +49,7 @@ struct cVulkanObjects {
     // `softShadows`: their edges get wider with the distance, which costs a small graphics chip too much.
     // `mirrors`: what is smooth mirrors its surroundings (reflect.glsl)
     // `rays`: gets the whole world of each scene, started before this. 0 = nobody follows rays
-    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, int mirrors, cVulkanRays *rays);
+    int  Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, int mirrors, cRayScene *rays);
     void Stop();                        // nothing may be in use by the graphics card any more
 
     void Begin(uint64_t picture, int turn, uint64_t done);      // each picture first: its number, whose turn it is, so many are done
@@ -222,7 +222,7 @@ private:
     const cVulkanTextures &m_textures;
     cVulkanMemory          m_memory;            // for what stays
     cVulkanStream          m_stream;            // for what changes with every picture
-    cVulkanRays           *m_rays;              // 0 = nobody follows any
+    cRayScene             *m_rays;              // 0 = nobody follows any
     VkDeviceAddress        m_rayScene;
     sRayTables             m_rayTables;
     eOnly                  m_only;
@@ -230,6 +230,9 @@ private:
     float                  m_part, m_smallPart;     // 1 = all pixels. The last one below that: what pipelines are made for
     cSystemVector<int>     m_terrainTextures;
     cSystemVector<uint32_t> m_terrainListParts;     // the indices of each strip in m_terrainList
+    cSystemVector<uint32_t> m_terrainCorners;       // what is in m_terrainList
+    cSystemVector<float>    m_rayCorners;           // sRayMesh::corners and triangles, while something is added
+    cSystemVector<uint32_t> m_rayTriangles;
     sVulkanPart            m_terrainList;       // all of it as a list of triangles, for them
     uint32_t               m_terrainListCount;
     unsigned               m_terrainNumber;     // another one for each terrain

@@ -11,6 +11,7 @@
 #include "PlatformTime.h"
 #include "PlatformWindow.h"
 #include "LightProbes.h"
+#include "SoftRays.h"
 #include "Reference.h"
 #include "RenderBackends.h"
 #include "ShaderRenderer.h"
@@ -47,7 +48,7 @@ struct cModernRenderer : cShaderRenderer {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_softRays(m_device, m_sender), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_probes(m_device), m_newProbes(1), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
           m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
@@ -109,7 +110,9 @@ private:
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     // "/probes": the light from everywhere is found with rays, by points that stand in the world
     int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && CmdLine_HasArg("/probes"); }
-    int  HasProbes() const { return WantsProbes() && m_device.m_hasRays; }
+    int  HasProbes() const { return WantsProbes(); }
+    // Without the help of the graphics card, or with "/softrays", the rays of the probes go through trees of our own
+    int  HasSoftRays() const { return !m_device.m_hasRays && !m_followsRays && (WantsProbes() || ChecksRays()); }
     int  HalvesProbes() const { return HasProbes() && HasOcclusion() && !CmdLine_HasArg("/wholeprobes"); }
     int  WantsRays() const { return WantsProbes() || m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
@@ -221,6 +224,7 @@ private:
     std::vector<cFsr::sView> m_fsrViews;
     float             m_part;           // GetWantedPart
     cVulkanRays       m_rays;           // only with cVulkanDevice::m_hasRays
+    cSoftRays         m_softRays;       // only with HasSoftRays
     cVulkanComputePass m_checkRays;
     int                m_numChecked;    // pictures
     cVulkanComputePass m_findHits;
@@ -400,7 +404,7 @@ int cModernRenderer::OpenOutput()
 
 int cModernRenderer::StartOutput()
 {
-    if (!m_device.Start(VULKAN_MODERN, WantsRays()) ||
+    if (!m_device.Start(VULKAN_MODERN, WantsRays() && (m_followsRays || !CmdLine_HasArg("/softrays"))) ||
         !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
     if (!m_sender.Start() || !m_textureTable.Start(NUM_TEXTURES)) {
@@ -422,15 +426,17 @@ int cModernRenderer::StartOutput()
         SetStartError("Vulkan cannot use the shaders of the path tracer.");
         return 0;
     }
-    if (m_device.m_hasRays) {
-        if (!m_rays.Start() || (ChecksRays() && (!m_checkRays.Start(sRayCheckComputeCode, sizeof(sRayCheckComputeCode), m_textureTable.m_layout, sizeof(sRayCheckValues)) ||
+    if (m_device.m_hasRays || HasSoftRays()) {
+        const int soft = HasSoftRays();
+        if ((!soft && !m_rays.Start()) || (ChecksRays() && (!m_checkRays.Start(soft ? sSoftRayCheckComputeCode : sRayCheckComputeCode, soft ? sizeof(sSoftRayCheckComputeCode) : sizeof(sRayCheckComputeCode), m_textureTable.m_layout, sizeof(sRayCheckValues)) ||
             !m_rayCounts.Make(m_device, 6 * sizeof(uint32_t), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, 0)))) {
             SetStartError("Vulkan cannot follow rays.");
             return 0;
         }
         if (ChecksRays())
             memset(m_rayCounts.data, 0, 6 * sizeof(uint32_t));
-    } else if (WantsRays()) {
+    }
+    if (!m_device.m_hasRays && (WantsRayMirrors() || (WantsRays() && !HasSoftRays()))) {
         LogError("The graphics card \"%s\" cannot follow rays.", m_device.m_properties.deviceName);
     }
     if (WantsFsr() && !HasFsr())
@@ -439,13 +445,13 @@ int cModernRenderer::StartOutput()
     if (CmdLine_HasArg("/hdr") && !m_isHdr)
         LogError("The window cannot have HDR, so the picture is as without it.");
     const VkFormat shown = m_isHdr ? LIGHT_FORMAT : SHOWN_FORMAT;
-    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout)) {
+    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout, HasSoftRays())) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
     Log("Making the shaders of the modern renderer");
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, shown, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? &m_rays : 0) ||
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, shown, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? static_cast<cRayScene *>(&m_rays) : HasSoftRays() ? &m_softRays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), shown) ||
         (m_isHdr && !m_output.Start(sOutputFragmentCode, sizeof(sOutputFragmentCode), m_textureTable.m_layout, sizeof(sOutputValues), LIGHT_FORMAT)) ||
         !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free,
@@ -513,6 +519,7 @@ void cModernRenderer::StopOutput()
         m_rayCounts.Delete(m_device);
         m_objects.Stop();
         m_rays.Stop();
+        m_softRays.Stop();
         m_textureTable.Stop();
         m_lightPlace = m_shadowPlace = m_rawPlace = m_worldViews.occlusion = m_worldViews.solid = m_worldViews.ice = -1;
         m_depthPlace = m_movedPlace = m_lightNowPlace = m_lastPlace = m_smallPlace = -1;
@@ -586,6 +593,8 @@ VkCommandBuffer cModernRenderer::Commands()
         m_objects.Begin(m_begun, m_window.Turn(), m_window.Done());
         if (m_device.m_hasRays)
             m_rays.Begin(m_begun, m_window.Turn(), m_window.Done());
+        else
+            m_softRays.Begin(m_begun, m_window.Done());
         m_probes.Begin(m_window.Turn());
     }
     return commands;
@@ -821,7 +830,7 @@ int cModernRenderer::MakePicture(int width, int height)
         m_graph.AddPass("First hits", {}, [this](VkCommandBuffer commands) { FindHits(commands); });
         m_graph.AddPass("Surfaces", { { m_light, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { ShowHits(commands); });
     }
-    const bool checks = m_device.m_hasRays && ChecksRays();
+    const bool checks = ChecksRays();
     if (checks)
         m_graph.AddPass("Check rays", { { m_depth, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) { CheckRays(commands); });
     int last = m_light;
@@ -1353,7 +1362,7 @@ void cModernRenderer::PlaceSunShadows(const cScene &scene)
         m_objects.SetWholeTerrain(m_wholeStrips, m_wholeIndices, m_coarseStrips, m_coarseIndices);
         m_sentTerrain = m_wholeRevision;
     }
-    if (m_device.m_hasRays) {
+    if (m_device.m_hasRays || HasSoftRays()) {
         cSystemVector<int> textures;
         for (const sTerrainStrip &strip : m_wholeStrips)
             for (int layer = 0; layer < 4; layer++) {
@@ -1818,6 +1827,10 @@ void cModernRenderer::TellRays() const
     fprintf(stderr, "Rays:");
     for (int i = 0; i < 6 && all > 0.0; i++)
         fprintf(stderr, " %s %.3f%%%s", names[i], counts[i] * 100.0 / all, i < 5 ? "," : "");
+    if (HasSoftRays()) {
+        fprintf(stderr, ". %d things, %d meshes, %d built, %d adapted, by ourselves\n", m_softRays.m_numThings, m_softRays.m_numMeshes, m_softRays.m_numBuilt, m_softRays.m_numAdapted);
+        return;
+    }
     fprintf(stderr, ". %d things, %d meshes, %d built, %d adapted, %.1f MB\n", m_rays.m_numThings, m_rays.m_numMeshes, m_rays.m_numBuilt, m_rays.m_numAdapted,
             (double)m_rays.m_size / 1048576.0);
 }
@@ -1833,6 +1846,8 @@ void cModernRenderer::TellMemory() const
     m_objects.TellMemory();
     if (m_device.m_hasRays)
         m_rays.TellMemory();
+    if (HasSoftRays())
+        m_softRays.TellMemory();
     if (m_hitMemory.GetTaken() != 0)
         Times_Memory("What rays meet", m_hitMemory.GetUsed(), m_hitMemory.GetTaken());
 }

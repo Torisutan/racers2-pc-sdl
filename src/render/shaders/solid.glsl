@@ -19,16 +19,13 @@ bool IsThere(uint number, uint triangleNumber, vec2 at, vec3 from, vec3 wayRight
 // `distance` is 1e9
 sHit FindSolid(uint flags, vec3 from, float least, vec3 way, vec3 wayRight, vec3 wayDown, float most, out float distance)
 {
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), flags, 1 | 2, from, least, way, most);
-    while (rayQueryProceedEXT(ray))
-        if (IsThere(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false), rayQueryGetIntersectionPrimitiveIndexEXT(ray, false),
-                    rayQueryGetIntersectionBarycentricsEXT(ray, false), from, wayRight, wayDown))
-            rayQueryConfirmIntersectionEXT(ray);
+    StartRay(flags, 1 | 2, from, least, way, most);
+    while (NextMet())
+        if (IsThere(GetMetThing(false), GetMetTriangle(false), GetMetPlace(false), from, wayRight, wayDown))
+            KeepMet();
     distance = 1.0e9;
-    if (rayQueryGetIntersectionTypeEXT(ray, true) != gl_RayQueryCommittedIntersectionTriangleEXT)
+    if (!IsKept())
         return sHit(NOTHING, 0, vec2(0.0));
-    distance = rayQueryGetIntersectionTEXT(ray, true);
-    return sHit(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, true) + rayQueryGetIntersectionGeometryIndexEXT(ray, true), rayQueryGetIntersectionPrimitiveIndexEXT(ray, true),
-                rayQueryGetIntersectionBarycentricsEXT(ray, true));
+    distance = GetMetDistance(true);
+    return sHit(GetMetThing(true), GetMetTriangle(true), GetMetPlace(true));
 }

@@ -11,7 +11,7 @@ static const VkDeviceSize MOST_SCRATCH = 16 << 20;      // for what is built at 
 cVulkanRays::cVulkanRays(cVulkanDevice &device)
     : m_numThings(0), m_numMeshes(0), m_numBuilt(0), m_numAdapted(0), m_size(0), m_device(device),
       m_memory(device, 8 << 20, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
-      m_scratchAlignment(256), m_thingsPlace(0), m_queries(VK_NULL_HANDLE), m_picture(0), m_done(0), m_turn(0), m_numScenes(0)
+      m_scratchAlignment(256), m_queries(VK_NULL_HANDLE), m_picture(0), m_done(0), m_turn(0), m_numScenes(0)
 {
 }
 
@@ -259,6 +259,29 @@ int cVulkanRays::Find(const sRayMesh &mesh)
     return NOTHING;
 }
 
+void cRayScene::AddThings(const sRayMesh &mesh, uint32_t object)
+{
+    VkDeviceAddress order = mesh.list;
+    for (size_t i = 0; i < (mesh.parts ? mesh.numParts : 1); i++) {
+        m_things.push_back({ order, object + (uint32_t)i, mesh.type == VK_INDEX_TYPE_UINT32 ? 1u : 0u, mesh.each, 0 });
+        order += mesh.parts ? (VkDeviceAddress)mesh.parts[i] * (mesh.type == VK_INDEX_TYPE_UINT32 ? 4 : 2) : 0;
+    }
+}
+
+int cRayScene::SendThings(cVulkanStream &stream)
+{
+    cVulkanStream::sPlace place = {};
+    const size_t size = std::max<size_t>(m_things.size(), 1) * sizeof(sRayThing);
+    void *const room = stream.Take(size, 16, place);
+    if (room == 0)
+        return 0;
+    if (!m_things.empty())
+        memcpy(room, m_things.data(), size);
+    m_things.clear();
+    m_thingsPlace = place.address;
+    return 1;
+}
+
 void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t object, eRayKind kind, eRaySides sides)
 {
     if (mesh.count < 3 || mesh.numPoints == 0 || mesh.points >= MAX_MESHES || mesh.places == 0 || mesh.list == 0)
@@ -273,11 +296,7 @@ void cVulkanRays::Add(const sRayMesh &mesh, const float (&world)[4][3], uint32_t
         for (int i = 0; i < 4; i++)
             instance.transform.matrix[row][i] = world[i][row];
     instance.instanceCustomIndex = (uint32_t)m_things.size() & 0xffffffu;
-    VkDeviceAddress order = mesh.list;
-    for (size_t i = 0; i < (mesh.parts ? mesh.numParts : 1); i++) {
-        m_things.push_back({ order, object + (uint32_t)i, mesh.type == VK_INDEX_TYPE_UINT32 ? 1u : 0u, mesh.each, 0 });
-        order += mesh.parts ? (VkDeviceAddress)mesh.parts[i] * (mesh.type == VK_INDEX_TYPE_UINT32 ? 4 : 2) : 0;
-    }
+    AddThings(mesh, object);
     instance.mask = (uint32_t)kind & 0xffu;
     // Unlike what is drawn, a mirrored thing keeps its sides.
     const float mirrored = world[0][0] * (world[1][1] * world[2][2] - world[1][2] * world[2][1]) - world[0][1] * (world[1][0] * world[2][2] - world[1][2] * world[2][0]) +
@@ -330,15 +349,8 @@ VkDeviceAddress cVulkanRays::Finish(cVulkanStream &stream)
     if (count > 0)
         memcpy(room, m_instances.data(), size);
     m_instances.clear();
-    cVulkanStream::sPlace thingsPlace = {};
-    const size_t thingsSize = std::max<size_t>(m_things.size(), 1) * sizeof(sRayThing);
-    void *const thingsRoom = stream.Take(thingsSize, 16, thingsPlace);
-    if (thingsRoom == 0)
+    if (!SendThings(stream))
         return 0;
-    if (!m_things.empty())
-        memcpy(thingsRoom, m_things.data(), thingsSize);
-    m_things.clear();
-    m_thingsPlace = thingsPlace.address;
     cSystemVector<sTop> &tops = m_tops[m_turn];
     if (m_numScenes == tops.size())
         tops.push_back({ { VK_NULL_HANDLE, sVulkanPart(), 0 }, 0 });

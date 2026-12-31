@@ -134,14 +134,12 @@ vec3 GetOpen(vec3 from, vec3 toSun, float away)
     vec3 wayRight, wayDown;
     Widen(toSun, WIDE, wayRight, wayDown);
     float distance;
-    if (FindSolid(gl_RayFlagsTerminateOnFirstHitEXT, from, 0.0, toSun, wayRight, wayDown, away, distance).thing != NOTHING)
+    if (FindSolid(FIRST_MET, from, 0.0, toSun, wayRight, wayDown, away, distance).thing != NOTHING)
         return vec3(0.0);
     vec3 through = vec3(1.0);
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsNoOpaqueEXT, 4, from, 0.0, toSun, away);
-    while (rayQueryProceedEXT(ray)) {
-        const sHit hit = sHit(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false),
-                              rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false));
+    StartRay(ASK_ALL, 4, from, 0.0, toSun, away);
+    while (NextMet()) {
+        const sHit hit = sHit(GetMetThing(false), GetMetTriangle(false), GetMetPlace(false));
         through *= GetPlace(hit, from, toSun, wayRight, wayDown).through;
     }
     return through;
