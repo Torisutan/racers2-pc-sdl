@@ -4,13 +4,16 @@
 // if the window is covered, and in full screen the screen keeps its mode.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "KeyDelay.h"
 #include "PortOptions.h"
 #include "Log.h"
 #include "MovieFile.h"
 #include "OpenGLState.h"
+#include "PlatformTime.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
 #include "RenderGroup.h"
+#include "ScreenPace.h"
 #include "ShaderRenderer.h"
 #include "Terrain2.h"
 #include "Texture.h"
@@ -395,7 +398,8 @@ struct cOpenGLRenderer : cShaderRenderer {
           m_movieHeight(0), m_moviePixels(0), m_checking(0), m_copyFrames(), m_white(0), m_whiteCube(0), m_samplers(),
           m_flatProgram(0), m_flatVertices(0), m_flatBuffer(0), m_volumeVertices(0), m_volumePoints(0), m_volumeIndices(0), m_modelShaders(),
           m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0), m_lineBuffer(0), m_vertexCopies(), m_indexCopies(), m_sharedBuffers(),
-          m_sentState(), m_stateSent(0), m_objects() {}
+          m_sentState(), m_stateSent(0), m_objects(),
+          m_pace(), m_keyDelay(), m_keysRead(0), m_lastShown(0), m_work(0.0f), m_previous(0) {}
 
     void Shutdown() override;
     int  SetLoadingState(int state) override;
@@ -412,12 +416,14 @@ protected:
     int  OpenOutput() override;
     int  ResizeOutput() override;
     int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
-    void WaitForTurn() override { gl.Finish(); }       // else the driver lets pictures wait
+    void WaitForTurn() override;
     void UseOptions(unsigned) override
     {
         g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
-        PlatformSetVSync(WaitsForScreen());
+        SetVSync();
     }
+    void SetVSync();
+    void ShowInWindow();
     void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override { GetWindowScreen(width, height, roomWidth, roomHeight); }
     void ClearPicture(unsigned int what, const float (&colour)[4]) override;
     unsigned char *ReadPicture(unsigned char *pixels, int &pitch) override;
@@ -472,6 +478,11 @@ private:
     sDrawState m_sentState;                             // the one OpenGL has
     int    m_stateSent;                                 // 0 = not all of it: something has changed it without m_state
     GLuint m_objects[MAX_TEXTURES];                     // of the textures, 0 = none
+    cScreenPace m_pace;                                 // when to read the keys
+    cKeyDelay   m_keyDelay;
+    unsigned long long m_keysRead, m_lastShown;         // when; 0 = not for this picture
+    float       m_work;                                 // milliseconds from the keys to the end of drawing, 0 = not known
+    GLsync      m_previous;                             // the end of the last picture, if one may wait for the screen
 };
 
 int cOpenGLRenderer::ResizeOutput()
@@ -505,7 +516,8 @@ int cOpenGLRenderer::OpenOutput()
     m_checking = CmdLine_HasArg("/checkopengl");
     if (m_checking)
         fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
-    PlatformSetVSync(WaitsForScreen());
+    SetVSync();
+    m_keyDelay.Start(VK_NULL_HANDLE, VK_NULL_HANDLE);
 
     gl.GenTextures(1, &m_frameColour);
     glState.OpenTexture(GL_TEXTURE_2D, m_frameColour);
@@ -583,6 +595,10 @@ int cOpenGLRenderer::OpenOutput()
 
 void cOpenGLRenderer::Shutdown()
 {
+    m_keyDelay.Stop();
+    if (m_previous)
+        gl.DeleteSync(m_previous);
+    m_previous = 0;
     EndMovie();
     DeleteAllTextures();
     gl.DeleteFramebuffers(2, m_copyFrames);
@@ -668,6 +684,74 @@ unsigned char *cOpenGLRenderer::ReadPicture(unsigned char *pixels, int &pitch)
     return pixels + (ptrdiff_t)(height - 1) * (width * 4);
 }
 
+// ---- the keys as late as the screen allows, see ScreenPace.h
+
+static float Milliseconds(unsigned long long from, unsigned long long to)
+{
+    return (float)((double)(to - from) * 1000.0 / (double)PlatformTicksPerSecond());
+}
+
+// For tests, "/ahead": 9 = the driver lets pictures wait, as it was; 0 = no pause before the keys. -1: as it is best
+static int TestedPace()
+{
+    static const int wanted = CmdLine_HasArg("/ahead") ? CmdLine_GetArgInt("/ahead") : -1;
+    return wanted;
+}
+static bool LetsDriverQueue() { return TestedPace() >= 9; }
+
+void cOpenGLRenderer::SetVSync()
+{
+    const int waits = WaitsForScreen();
+    PlatformSetVSync(waits);
+    const float rate = PlatformScreenRate();
+    m_pace.Start(waits && rate > 0.0f ? 1000.0f / rate : 0.0f);
+    m_keysRead = m_lastShown = 0;
+}
+
+// Without waiting for the end of drawing, the driver lets pictures wait for the screen.
+void cOpenGLRenderer::ShowInWindow()
+{
+    const bool mayWait = LetsDriverQueue() || m_pace.MostWaiting() > 0;
+    m_work = 0.0f;
+    if (m_keysRead && !mayWait && WaitsForScreen()) {
+        gl.Finish();
+        m_work = Milliseconds(m_keysRead, PlatformTicks());
+    }
+    m_keysRead = 0;             // a movie or a picture while loading comes without WaitForTurn
+    PlatformShowPicture();
+    m_keyDelay.Shown(0);
+}
+
+void cOpenGLRenderer::WaitForTurn()
+{
+    if (!LetsDriverQueue()) {
+        if (m_pace.MostWaiting() > 0) {         // the graphics card may still draw the last one, but no other
+            const GLsync last = gl.FenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (m_previous) {
+                gl.ClientWaitSync(m_previous, GL_SYNC_FLUSH_COMMANDS_BIT, 1000000000);
+                gl.DeleteSync(m_previous);
+            }
+            m_previous = last;
+            m_pace.Count(0.0f, 0.0f);
+            m_lastShown = 0;
+        } else {
+            gl.Finish();
+            if (m_previous)
+                gl.DeleteSync(m_previous);
+            m_previous = 0;
+            const unsigned long long now = PlatformTicks();
+            if (m_lastShown && m_work > 0.0f)
+                m_pace.Count(Milliseconds(m_lastShown, now), m_work);
+            m_lastShown = now;
+            const float pause = TestedPace() == 0 ? 0.0f : m_pace.GetPause();
+            if (pause > 0.0f)
+                PlatformSleepUntil(now + (unsigned long long)((double)pause * (double)PlatformTicksPerSecond() / 1000.0));
+        }
+    }
+    m_keysRead = PlatformTicks();
+    m_keyDelay.ReadKeys();
+}
+
 int cOpenGLRenderer::DisplayBackSurface()
 {
     char name[32];
@@ -691,7 +775,7 @@ int cOpenGLRenderer::DisplayBackSurface()
         gl.Clear(GL_COLOR_BUFFER_BIT);         // what is beside it stays black
         gl.BlitFramebuffer(0, 0, width, height, area.x, area.y, area.x + area.w, area.y + area.h, GL_COLOR_BUFFER_BIT,
                            area.w == width && area.h == height ? GL_NEAREST : GL_LINEAR);
-        PlatformShowPicture();
+        ShowInWindow();
         gl.BindFramebuffer(GL_FRAMEBUFFER, m_frame);
     }
     CheckErrors("picture");

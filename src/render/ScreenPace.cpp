@@ -5,7 +5,8 @@
 static const float FIRST_SPARE = 4.0f, LEAST_SPARE = 2.5f;      // milliseconds
 static const int   GOOD_TIME = 300;             // so many pictures without a late one are a good sign
 static const int   FIRST_PATIENCE = 300, MOST_PATIENCE = 7200;
-static const int   LATE = 3, MOST_LATE = 30;    // each late one counts so much, each good one takes 1 off: with more, one has to wait. Loading is not enough for it
+static const float LONG_WORK = 0.8f;             // of the period: no pause is to blame, and it will happen again
+static const int   LATE = 30, VERY_LATE = 120, GOOD = 2, MOST_LATE = 300;    // each late one counts so much, each good one takes GOOD off: with more, one has to wait. Loading is not enough for it
 
 cScreenPace::cScreenPace() : m_period(0.0f), m_work(0.0f), m_spare(FIRST_SPARE), m_numGood(0), m_lateness(0), m_numQueued(0), m_patience(FIRST_PATIENCE)
 {
@@ -40,14 +41,15 @@ void cScreenPace::Count(float interval, float work)
     if (isLate) {
         m_numGood = 0;
         // Something that took long by itself, like loading, says nothing about the pause.
-        if (pause > 0.0f && work < m_period)
+        const bool isLong = work > m_period * LONG_WORK;
+        if (pause > 0.0f && !isLong)
             m_spare = std::min(m_spare + 2.0f, m_period);
-        else if ((m_lateness += LATE) >= MOST_LATE) {
+        else if ((m_lateness += isLong ? VERY_LATE : LATE) >= MOST_LATE) {
             m_numQueued = m_patience;
             m_patience = std::min(m_patience * 2, MOST_PATIENCE);
         }
     } else {
-        m_lateness = std::max(m_lateness - 1, 0);
+        m_lateness = std::max(m_lateness - GOOD, 0);
         m_numGood++;
     }
     if (m_numGood >= GOOD_TIME) {

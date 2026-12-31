@@ -7,10 +7,12 @@
 #include <cstddef>
 #include <stdint.h>
 #include <stdlib.h>
+#include <type_traits>
 #include <vector>
 
 template <class T> struct cSystemMemory {
     typedef T value_type;
+    typedef std::true_type propagate_on_container_move_assignment;      // else the library of macOS wants to move each element
     static_assert(alignof(T) <= alignof(std::max_align_t), "malloc does not align it");
 
     cSystemMemory() {}

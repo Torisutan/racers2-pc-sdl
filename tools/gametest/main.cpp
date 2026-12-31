@@ -2724,6 +2724,14 @@ static void TestScreenPace()
     CHECK(screen.late <= 1 && screen.delay < 14.0f && screen.pace.MostWaiting() == 0);
     screen.Run(20, 20.0f);                      // it cannot be done in time: one waits
     CHECK(screen.pace.MostWaiting() == 1);
+    int numLate = 0;                            // every second one a little too late is enough, too
+    cScreenPace slow;
+    slow.Start(16.0f);
+    for (int i = 0; i < 20; i++) {
+        numLate += slow.MostWaiting() == 0 && i % 2;
+        slow.Count(i % 2 ? 32.0f : 16.0f, 15.0f);
+    }
+    CHECK(slow.MostWaiting() == 1 && numLate == 3);
     screen.Run(20000, 20.0f);                   // and it is tried again seldom
     CHECK(screen.late < 40);
     screen.Run(8000, 5.0f);
@@ -2785,10 +2793,12 @@ int main(int argc, char **argv)
     else if (argc > 1 && strcmp(argv[1], "/gamemovies") == 0)
         TestGameMovies();
     else {
+        remove("gametest.tmp/settings.ini");
+        CHECK(PlatformSetDataFolder("gametest.tmp"));       // neither reads nor changes the settings of whoever runs this
         TestNetMessages();
         TestRandomBytes();
-    TestNetInbox();
-    TestNetworkManager();
+        TestNetInbox();
+        TestNetworkManager();
         TestLeavingARace();
         TestNetValues();
         TestLobby();
@@ -2797,17 +2807,17 @@ int main(int argc, char **argv)
         TestMovieButtons();
         TestNewControllers();
         TestReadAgain();
-    TestGamepadLayout();
+        TestGamepadLayout();
         TestPlaceTexts();
         TestVulkanMemory();
         TestExpectedPlace();
-    TestScreenPace();
-    TestGraphMemory();
+        TestScreenPace();
+        TestGraphMemory();
         TestMaterialRules();
-    TestSunShadows();
-    TestSkyLight();
-    TestScreenRays();
-    TestRayTree();
+        TestSunShadows();
+        TestSkyLight();
+        TestScreenRays();
+        TestRayTree();
         TestMemoryInMovies();
         TestGameFolder();
         TestDataFolder();
