@@ -38,7 +38,10 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 - [x] E1a Light probes in the world, updated by ray queries: `/probes`, see "How it is built"
 - [x] E1b Reading the probes costs 0.25 to 0.45 ms at 1080p instead of 0.6 to 1.1 (Radeon): in a picture of half the size, see "How it is built"
 - [x] E1c What is left of E1 is small and stays: the green beside the light strip on Xalax (place 2, -15 %) is narrower than the probes stand apart, and the ice in the Arctic (place 2, +27 %) has cracks that the reference does not have. A higher limit for the light from close by changes nothing (0.1393 to 0.1395), nor does leaving it out (0.1389). Compare with `/nobeams /norain`, the reference has neither. Whether `/probes` is on by itself on fast cards with rays belongs to the levels, E3
-- [ ] E2 The same without ray hardware: fewer probes, traced on the processor or baked at loading
+- [ ] E2 The same without ray hardware: rays are followed in an ordinary compute shader, through a tree of our own. Only `solid.glsl`, `layers.glsl` and the sun in `path.glsl` ask the hardware; all else (materials, textures, sky, probes) stays one code, so the light is the same, and Metal can use it as well. Not on the processor: some 55000 rays in each picture are too many beside the game
+  - [ ] E2a The tree: one for each mesh, built once on the processor (`cVulkanRays::Add` knows the meshes), and a small one over all things in each picture. What bends or scatters stays out at first. Check: on a card with ray hardware the same first hit for the same rays, `raycheck.comp`
+  - [ ] E2b The probes with it: `probes.comp` compiled a second time, `/probes` without `m_hasRays`; `/softrays` takes this way on every card. Same error at the twenty places
+  - [ ] E2c Cheap enough for a chip in the processor (Iris Xe): fewer probes and rays in each picture, measured; the goal is 2 ms
 - [ ] E3 Levels low, middle, high, highest from measurements (is `/fsr` worth its time by then?); the first start picks one by a short test
 - [ ] E4 Steady pictures: pipelines made in advance, no picture over twice the average in ten races, small delay from key to picture
 
