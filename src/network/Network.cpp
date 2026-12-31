@@ -525,6 +525,8 @@ private:
         events.push_back({ PLAYER_CAME, player, isHost, player == session.GetOwnNumber(), {} });
     }
 
+    void HostChanged(int) override {}
+
     void PlayerGone(int player) override
     {
         if (m_isClosing)

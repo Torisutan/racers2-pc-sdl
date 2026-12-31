@@ -13,6 +13,7 @@
 #include "NetIntroduction.h"
 #include "NetServer.h"
 #include "NetSession.h"
+#include "NetRoom.h"
 #include "NetStepRace.h"
 #include "NetSteps.h"
 #include "PlatformNetwork.h"
@@ -549,6 +550,8 @@ struct cNetwork {
     unsigned int time;
     std::vector<sFlying> flying;
     std::vector<cComputer *> computers;
+    cNetRoom *room = nullptr;           // on a server
+    const sPlatformAddress roomAddress = { { 0, 0, 0xffff, 0x0a0000ffu }, 0, 2310 };
 
     cNetwork(unsigned int seed, const sNetworkQuality &quality_) : dice(seed), quality(quality_), time(0) {}
     unsigned int Now() const { return 0xffffff00u + time; }
@@ -574,6 +577,7 @@ struct cComputer final : cNetSessionUser {
     sPlatformAddress address;
     bool isDead;                    // sends and takes nothing any more
     bool isLocked;
+    int  hostNow = 0;               // as told by HostChanged
     int  callsHeard = -1;           // so many packets to everyone still arrive, -1 = all
     std::vector<int> players;       // as told by PlayerCame and PlayerGone
     std::vector<sMessage> messages;
@@ -603,7 +607,10 @@ struct cComputer final : cNetSessionUser {
             if (computer != this)
                 SendPacket(computer->address, packet, size);
         }
+        if (network.room != nullptr)
+            SendPacket(network.roomAddress, packet, size);
     }
+    void HostChanged(int player) override { hostNow = player; }
     void GetRandomBytes(unsigned char *bytes, int size) override { network.dice.Fill(bytes, size); }
     void PlayerCame(int player) override { players.push_back(player); }
     void PlayerGone(int player) override
@@ -668,7 +675,11 @@ void cNetwork::Step(int count)
                 if (computer->address == packet.to && !computer->isDead)
                     computer->session.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), Now());
             }
+            if (room != nullptr && packet.to == roomAddress)
+                room->TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), Now());
         }
+        if (room != nullptr)
+            room->Update(Now());
         for (cComputer *computer : computers)
             computer->session.Update(Now());
     }
@@ -1105,6 +1116,287 @@ static void TestSession()
     host.session.Leave();
     network.Step(10);
     CHECK(stays.IsOver(NET_END_HOST_LEFT) && host.IsOver(NET_END_LEFT));
+}
+
+// A room on a server: who is in it, who chooses the race, and what only that one may do.
+struct cRoomNetwork final : cNetwork, cNetRoomUser {
+    const std::unique_ptr<cNetRoom> memory;
+
+    cRoomNetwork(unsigned int seed, const sNetworkQuality &quality_, int mostPlayers) : cNetwork(seed, quality_), memory(new cNetRoom(*this))
+    {
+        room = memory.get();
+        room->Open("room", mostPlayers);
+    }
+    void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override { Send(roomAddress, to, packet, size); }
+    void GetRandomBytes(unsigned char *bytes, int size) override { dice.Fill(bytes, size); }
+    std::vector<int> List() const
+    {
+        std::vector<int> list;
+        for (int i = 0; i < room->GetSession().GetPlayerCount(); i++)
+            list.push_back(room->GetSession().GetPlayer(i).number);
+        return list;
+    }
+};
+
+static bool FindRoom(cComputer &computer, sNetGame &game)
+{
+    computer.session.StartSearch(computer.network.Now());
+    computer.network.Step(20);
+    for (int i = 0; i < computer.session.GetGameCount(); i++) {
+        game = computer.session.GetGame(i);
+        if (game.address == computer.network.roomAddress)
+            return true;
+    }
+    return false;
+}
+
+static void TestRoom()
+{
+    cRoomNetwork network(23, GoodNetwork, 3);
+    cComputer a(network), b(network), c(network), d(network), stranger(network, 78);
+    const auto Join = [&](cComputer &computer) {
+        sNetGame game;
+        if (!FindRoom(computer, game))
+            return false;
+        computer.session.Join(game, network.Now());
+        network.Step(20);
+        return computer.session.GetState() == NET_SESSION_JOINED;
+    };
+    const auto HostOf = [](const cComputer &computer) {         // as in the list
+        int host = 0;
+        for (int i = 0; i < computer.session.GetPlayerCount(); i++) {
+            if (computer.session.GetPlayer(i).isHost)
+                host = host == 0 ? computer.session.GetPlayer(i).number : -1;
+        }
+        return host;
+    };
+    sNetGame game;
+    CHECK(FindRoom(a, game) && game.players == 0 && game.mostPlayers == 3 && !game.otherData && FindRoom(stranger, game) && !game.otherData);
+    CHECK(Join(a) && a.session.IsRoom() && a.List() == std::vector<int>({ 1 }) && a.hostNow == 1 && HostOf(a) == 1 && network.List() == a.List());
+    CHECK(FindRoom(stranger, game) && game.otherData);          // now it is for the race data of the first one
+    stranger.session.Join(game, network.Now());
+    network.Step(20);
+    CHECK(stranger.IsOver(NET_END_OTHER_DATA));
+    CHECK(Join(b) && Join(c) && b.List() == std::vector<int>({ 1, 2, 3 }) && a.List() == b.List() && c.List() == b.List());
+    CHECK(HostOf(a) == 1 && HostOf(b) == 1 && HostOf(c) == 1 && b.session.GetOwnNumber() == 2);
+    CHECK(!Join(d) && d.IsOver(NET_END_FULL));
+
+    // Messages reach the players as in any game. Those for the server alone reach nobody else.
+    CHECK(a.session.Send(NET_EVERYONE, "e", 1, NET_SURELY) && b.session.Send(3, "3", 1, NET_SURELY) && c.session.Send(NET_ROOM, "r", 1, NET_SURELY));
+    network.Step(20);
+    CHECK(a.messages.empty() && b.messages.size() == 1 && b.messages[0].from == 1 && c.messages.size() == 2);
+
+    // Only the host locks the room and sends somebody away.
+    sNetGame open;
+    b.session.SetLocked(true);
+    b.session.Dismiss(3);
+    network.Step(20);
+    CHECK(network.List().size() == 3 && FindRoom(d, open));
+    a.session.Dismiss(3);
+    a.session.Dismiss(1);
+    network.Step(20);
+    CHECK(c.IsOver(NET_END_HOST_LEFT) && network.List() == std::vector<int>({ 1, 2 }) && b.List() == network.List());
+    a.session.SetLocked(true);
+    network.Step(700);
+    CHECK(!FindRoom(d, game));
+    d.session.Join(open, network.Now());
+    network.Step(20);
+    CHECK(d.IsOver(NET_END_LOCKED));
+
+    // The host goes, and the next one takes over the room as it is.
+    b.session.SetLocked(false);
+    a.session.Leave();
+    network.Step(20);
+    CHECK(b.List() == std::vector<int>({ 2 }) && b.hostNow == 2 && HostOf(b) == 2 && b.session.IsLocked() && !FindRoom(d, game));
+    b.session.SetLocked(false);
+    network.Step(20);
+    CHECK(Join(c) && Join(d) && HostOf(c) == 2 && HostOf(d) == 2);
+    b.isDead = true;            // without a word
+    network.Step(1100);
+    CHECK(c.hostNow == c.session.GetOwnNumber() && d.hostNow == c.hostNow && HostOf(d) == c.hostNow && d.List().size() == 2);
+
+    // An empty room is for everybody again, open and for any race data.
+    c.session.SetLocked(true);
+    network.Step(20);
+    CHECK(network.room->GetSession().IsLocked());
+    c.session.Leave();
+    d.session.Leave();
+    network.Step(20);
+    CHECK(network.List().empty() && Join(stranger) && HostOf(stranger) == stranger.session.GetOwnNumber());
+    // In an ordinary game nobody can speak to a server.
+    cComputer host(network), guest(network);
+    host.session.Host("game", 4);
+    guest.Join(host);
+    network.Step(20);
+    CHECK(guest.session.GetState() == NET_SESSION_JOINED && !guest.session.IsRoom() && !guest.session.Send(NET_ROOM, "x", 1, NET_SURELY));
+    guest.session.SetLocked(true);
+    guest.session.Dismiss(1);
+    network.Step(20);
+    CHECK(guest.session.GetState() == NET_SESSION_JOINED && !host.session.IsLocked());
+}
+
+// Races in a room over a bad network: all have the same steps, whoever leaves, and the race goes on without the one who began it.
+static void TestRoomRace()
+{
+    struct sDriver final : cStepPacketUser {
+        cComputer                computer;
+        cStepClient              steps{ *this };
+        std::vector<sClosedStep> closed;
+
+        explicit sDriver(cNetwork &network) : computer(network) {}
+        void SendStepPacket(int, const unsigned char *packet, int size) override { computer.session.Send(NET_ROOM, packet, size, NET_ONCE_AT_MOST); }
+        void Update(unsigned int now)
+        {
+            for (const cComputer::sMessage &message : computer.messages) {
+                if (message.from == NET_ROOM && !message.message.empty() && message.message[0] == NET_STEP_CLOSED)
+                    steps.Take(message.message.data(), (int)message.message.size(), now);
+            }
+            computer.messages.clear();
+            unsigned int step;
+            while (steps.MustSend(now, step)) {
+                cControlData inputs;
+                inputs.ClearData();
+                inputs.m_buttons[1] = (unsigned char)(step * 7 + (unsigned int)computer.session.GetOwnNumber());
+                steps.Send(inputs, now);
+            }
+            steps.Update(now);
+            while (steps.Has((unsigned int)closed.size()))
+                closed.push_back(steps.Get((unsigned int)closed.size()));
+        }
+    };
+    cRoomNetwork network(24, { 5, 5, 10, 60 }, NET_MOST_PLAYERS);
+    std::vector<std::unique_ptr<sDriver>> drivers;
+    for (int i = 0; i < 4; i++) {
+        drivers.push_back(std::make_unique<sDriver>(network));
+        sNetGame game;
+        for (int tries = 0; tries < 20 && drivers.back()->computer.session.GetState() != NET_SESSION_JOINED; tries++) {
+            if (FindRoom(drivers.back()->computer, game))
+                drivers.back()->computer.session.Join(game, network.Now());
+            network.Step(100);
+        }
+    }
+    CHECK(network.List().size() == 4);
+    const std::vector<int> players = network.List();
+    if (players.size() != 4)
+        return;
+    int ids[4] = { players[2], players[0], players[3], players[1] };         // the order on the grid
+    const bool present[4] = { true, true, true, true };
+    unsigned char message[NET_BEGIN_SIZE];
+    // Not from anybody else, and nothing that is not a race.
+    drivers[1]->computer.session.Send(NET_ROOM, message, WriteNetStepBegin(message, 5, ids, present, 4), NET_SURELY);
+    const int twice[2] = { players[0], players[0] };
+    drivers[0]->computer.session.Send(NET_ROOM, message, WriteNetStepBegin(message, 5, twice, present, 2), NET_SURELY);
+    drivers[0]->computer.session.Send(NET_ROOM, message, WriteNetStepBegin(message, 5, ids, present, 4) - 1, NET_SURELY);
+    network.Step(100);
+    CHECK(!network.room->IsRacing());
+
+    const auto Run = [&](int rounds) {
+        for (int i = 0; i < rounds; i++) {
+            network.Step();
+            for (const std::unique_ptr<sDriver> &driver : drivers) {
+                if (driver->computer.session.GetState() == NET_SESSION_JOINED)
+                    driver->Update(network.Now());
+            }
+        }
+    };
+    for (unsigned int race = 6; race < 8; race++) {
+        const int first = race == 6 ? 0 : 1;            // who chooses it
+        for (int place = 0; place < 4; place++) {
+            for (const std::unique_ptr<sDriver> &driver : drivers) {
+                if (driver->computer.session.GetOwnNumber() == ids[place])
+                    driver->steps.Start(place, race, 60);
+            }
+        }
+        for (const std::unique_ptr<sDriver> &driver : drivers)
+            driver->closed.clear();
+        drivers[(size_t)first]->computer.session.Send(NET_ROOM, message, WriteNetStepBegin(message, race, ids, present, 4), NET_SURELY);
+        Run(1000);
+        CHECK(network.room->IsRacing());
+        if (race == 6) {
+            drivers[0]->computer.session.Leave();       // the one who began it
+            Run(1000);
+        }
+        const std::vector<sClosedStep> &all = drivers[1]->closed;
+        CHECK(all.size() > (race == 6 ? 500u : 250u) && network.room->GetNextStep() - all.size() < 20);
+        for (size_t i = 2; i < 4; i++) {
+            const std::vector<sClosedStep> &same = drivers[i]->closed;
+            bool isSame = same.size() + 20 > all.size();
+            for (size_t step = 0; step < same.size() && step < all.size(); step++) {
+                for (int place = 0; place < 4; place++) {
+                    isSame = isSame && same[step].sources[place] == all[step].sources[place]
+                          && memcmp(same[step].inputs[place].m_buttons, all[step].inputs[place].m_buttons, sizeof(all[step].inputs[place].m_buttons)) == 0;
+                }
+            }
+            CHECK(isSame);
+        }
+        CHECK(all.empty() || (all.back().sources[1] == STEP_GONE && all[0].sources[1] != (race == 6 ? STEP_GONE : STEP_CAME)));
+        drivers[(size_t)first]->computer.session.Send(NET_ROOM, message, WriteNetStepEnd(message, race), NET_SURELY);
+        if (race == 6) {                                // the next one has the right to end it
+            drivers[1]->computer.session.Send(NET_ROOM, message, WriteNetStepEnd(message, race), NET_SURELY);
+        }
+        Run(100);
+        CHECK(!network.room->IsRacing());
+    }
+}
+
+// Somebody in a room who has the keys, but not the manners: first as a guest, then as the one who chooses the race.
+static void TestRoomNonsense()
+{
+    cDice dice(61);
+    int races = 0;
+    for (int round = 0; round < 40; round++) {
+        cRoomNetwork network((unsigned int)round + 1, GoodNetwork, NET_MOST_PLAYERS);
+        cComputer a(network), b(network), rude(network);
+        sNetGame game;
+        CHECK(FindRoom(a, game));
+        a.session.Join(game, network.Now());
+        network.Step(5);
+        b.session.Join(game, network.Now());
+        network.Step(5);
+        unsigned char fresh[NET_KEY_SIZE];
+        dice.Fill(fresh, NET_KEY_SIZE);
+        cHand hand(true, { 1, 1, 0, (unsigned char)round }, game.key, fresh);
+        unsigned short sequence = 0;
+        const auto Give = [&](const Bytes &packet) { network.room->TakePacket(rude.address, packet.data(), (int)packet.size(), network.Now()); };
+        const auto Say = [&](const Bytes &message) {
+            Bytes content = { 0, 0, 0, 0, 0, 0, 7, (unsigned char)(sequence >> 8), (unsigned char)sequence, 0, (unsigned char)message.size() };
+            content.insert(content.end(), message.begin(), message.end());
+            sequence++;
+            Give(hand.Seal(content));
+        };
+        Give(hand.Greet());
+        CHECK(!network.flying.empty() && network.flying.back().to == rude.address && hand.Take(network.flying.back().packet));
+        Say({ 1, 0, 0, 0, 77 });
+        CHECK(network.List() == std::vector<int>({ 1, 2, 3 }));
+        const auto Nonsense = [&](int count) {
+            for (int i = 0; i < count; i++) {
+                Bytes message = { 6, 0xff, 0xff, (unsigned char)(132 + dice.Below(4)), 0, 0, 0, 9 };
+                message.resize((size_t)(dice.Below(3) == 0 ? 3 + dice.Below(6) : 8 + dice.Below(34)));
+                for (size_t at = 8; at < message.size(); at++)
+                    message[at] = (unsigned char)(dice.Below(3) ? dice.Next() & 3 : dice.Next());
+                if (message.size() > 8 && dice.Below(2))    // as long as it says
+                    message[8] = (unsigned char)((message.size() - 9) / 3), message.resize(9 + (message.size() - 9) / 3 * 3);
+                Say(message);
+                races += network.room->IsRacing();
+                if (i % 8 == 0)
+                    network.Step();
+            }
+        };
+        Say({ 8, 0, 1 });           // lock it
+        Say({ 9, 0, 1 });           // and out with the host
+        network.Step(5);
+        CHECK(network.List().size() == 3 && !network.room->GetSession().IsLocked());
+        Nonsense(100);
+        CHECK(!network.room->IsRacing() && a.session.GetState() == NET_SESSION_JOINED && b.session.GetState() == NET_SESSION_JOINED);
+        a.session.Leave();
+        b.session.Leave();
+        network.Step(5);
+        if (network.List() == std::vector<int>({ 3 }))      // unless it was thrown out for what it said
+            Nonsense(100);
+        network.Step(1100);
+        CHECK(network.List().empty() && !network.room->IsRacing());
+    }
+    CHECK(races > 100);         // else this has not tested much
 }
 
 // Eight players in a bad network, one comes and goes. Each gets all sure messages of the others in order.
@@ -1760,6 +2052,7 @@ struct cHome final : cNetSessionUser, cNetIntroductionUser {
     void GetRandomBytes(unsigned char *bytes, int size) override;
     void PlayerCame(int) override {}
     void PlayerGone(int) override {}
+    void HostChanged(int) override {}
     void TakeMessage(int, const unsigned char *, int) override {}
     bool LetsIn(const sPlatformAddress &from, unsigned short port) const
     {
@@ -2336,12 +2629,23 @@ static void TestCipherChanges()
     CHECK(fromHost.Open(taken, sealed, NET_TAG_SIZE, open, 2, 0));
 }
 
-int main()
+// "nettest rooms": only those, while they are worked on
+int main(int argc, char **argv)
 {
+    if (argc > 1 && strcmp(argv[1], "rooms") == 0) {
+        TestRoom();
+        TestRoomRace();
+        TestRoomNonsense();
+        puts(failed ? "network: FAILED" : "network: ok");
+        return failed;
+    }
     TestCipherValues();
     TestCipherChanges();
     TestSessionFormat();
     TestSession();
+    TestRoom();
+    TestRoomRace();
+    TestRoomNonsense();
     TestLostCalls();
     TestSteps();
     TestSessionStrays();

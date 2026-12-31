@@ -152,7 +152,7 @@ target_link_libraries(soundtest PRIVATE SDL3::SDL3)
 
 # Tests include/NetConnection.h with a calculated network, without the game and without a real network.
 add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp
-    src/network/NetIntroduction.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/network/NetSession.cpp src/network/NetSteps.cpp src/network/NetStepRace.cpp)
+    src/network/NetIntroduction.cpp src/network/NetRoom.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/network/NetSession.cpp src/network/NetSteps.cpp src/network/NetStepRace.cpp)
 target_include_directories(nettest PRIVATE include)
 target_link_libraries(nettest PRIVATE monocypher)
 
