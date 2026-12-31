@@ -423,8 +423,8 @@ int cModernRenderer::OpenOutput()
     return 1;
 }
 
-static const float SPEED_TO_LOW = 1.0f;         // milliseconds of the low level for each of the test
-static const float MOST_TIME = 16.0f;           // milliseconds for a picture
+static const float SPEED_TO_LOW = 1.1f;         // milliseconds of the low level for each of the test: 0.8 to 1.5 on four chips
+static const float MOST_TIME = 16.7f;           // milliseconds for a picture: 60 in a second
 
 // "Quality: automatic": how long each level would take on this graphics card, as the parts of the picture cost nearly the same compared to each other on all of
 // them (RASTER.md E3). It is asked once and kept in settings.ini. Not in tests, whose pictures must not depend on the clock; "/speedtest" asks there as well, and again.
