@@ -21,7 +21,7 @@ struct sCamera {
     vec2   jitter;              // so far everything but overlays is moved on the picture (-1 to 1), to get smooth edges over time
     uint   movement;            // in movements, NOTHING = there is no picture before
     vec2   smallStart, smallStep;       // -1 to 1 on the picture for the pixel 0 0 of `solid`, and from one to the next
-    uint   last;                // the light of the picture before, in the table of textures, if `movement` is known
+    uint   last;                // the light of the picture before, in the table of textures. NOTHING = there is none, or `movement` or `solid` is not known
     uint   skyCube;             // the sky all around, in the table of cubes. NOTHING = there is none
     float  time;                // of the game, in seconds, for waves
     uvec2  rayScene, things;    // for rays, see hit.glsl. 0 = there is none

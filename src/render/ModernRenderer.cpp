@@ -113,7 +113,8 @@ private:
     int  HasProbes() const { return WantsProbes(); }
     // Without the help of the graphics card, or with "/softrays", the rays of the probes go through trees of our own
     int  HasSoftRays() const { return !m_device.m_hasRays && !m_followsRays && (WantsProbes() || ChecksRays()); }
-    int  HalvesProbes() const { return HasProbes() && HasOcclusion() && !CmdLine_HasArg("/wholeprobes"); }
+    int  HalvesProbes() const { return HasProbes() && !CmdLine_HasArg("/wholeprobes"); }
+    int  HasSmallDepth() const { return HasOcclusion() || HalvesProbes(); }
     int  WantsRays() const { return WantsProbes() || m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
     int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays && !WantsReference() ? 4 : 0; }
@@ -779,25 +780,27 @@ int cModernRenderer::MakePicture(int width, int height)
         m_graph.WillSwap(m_usesFsr ? m_light : m_steady, m_last);
     }
     std::vector<cVulkanGraph::sUse> used = { { m_shadowMap, GRAPH_SAMPLED }, { m_light, GRAPH_COLOUR }, { m_depth, GRAPH_DEPTH } };
-    if (HasOcclusion()) {
-        const int halfWidth = (width + 1) / 2, halfHeight = (height + 1) / 2;
+    const int halfWidth = (width + 1) / 2, halfHeight = (height + 1) / 2;
+    if (HasSmallDepth()) {
         m_solid = m_graph.AddImage("solid", VK_FORMAT_D32_SFLOAT, halfWidth, halfHeight);
+        m_graph.AddPass("Solid", { { m_solid, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSolid(commands); });
+        used.push_back({ m_solid, GRAPH_SAMPLED });
+    }
+    if (HasOcclusion()) {
         const VkFormat format = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
         m_raw = m_graph.AddImage("occlusion", format, halfWidth, halfHeight);
         m_free = m_graph.AddImage("smooth occlusion", format, halfWidth, halfHeight);
-        m_graph.AddPass("Solid", { { m_solid, GRAPH_DEPTH } }, [this](VkCommandBuffer commands) { DrawSolid(commands); });
         std::vector<cVulkanGraph::sUse> seen = { { m_solid, GRAPH_SAMPLED }, { m_raw, GRAPH_COLOUR } };
         if (HasBounces())
             seen.push_back({ m_last, GRAPH_SAMPLED });
         m_graph.AddPass("Occlusion", seen, [this](VkCommandBuffer commands) { DrawOcclusion(commands, 0); });
         m_graph.AddPass("Smooth", { { m_solid, GRAPH_SAMPLED }, { m_raw, GRAPH_SAMPLED }, { m_free, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) { DrawOcclusion(commands, 1); });
-        used.push_back({ m_solid, GRAPH_SAMPLED });
         used.push_back({ m_free, GRAPH_SAMPLED });
         if (HasMirrors())
             used.push_back({ m_last, GRAPH_SAMPLED });
     }
     if (HalvesProbes()) {
-        if (!m_probes.Resize((width + 1) / 2, (height + 1) / 2))
+        if (!m_probes.Resize(halfWidth, halfHeight))
             return 0;
         m_graph.AddPass("Probe light", { { m_solid, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) {
             std::vector<cLightProbes::sView> views;
@@ -915,9 +918,13 @@ int cModernRenderer::MakePicture(int width, int height)
     }
     if (m_solid >= 0) {
         m_worldViews.solid = m_textureTable.AddView(m_graph.GetView(m_solid));
+        if (m_worldViews.solid < 0)
+            return 0;
+    }
+    if (m_free >= 0) {
         m_worldViews.occlusion = m_textureTable.AddView(m_graph.GetView(m_free));
         m_rawPlace = m_textureTable.AddView(m_graph.GetView(m_raw));
-        if (m_worldViews.solid < 0 || m_worldViews.occlusion < 0 || m_rawPlace < 0)
+        if (m_worldViews.occlusion < 0 || m_rawPlace < 0)
             return 0;
     }
     if (checks) {

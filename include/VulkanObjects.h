@@ -76,7 +76,7 @@ struct cVulkanObjects {
     void DrawMoved(VkCommandBuffer commands, int width, int height);
     VkDeviceAddress GetMovements() const { return m_movements; }        // of what was added last
     VkDeviceAddress GetTiles() const { return m_tiles; }                // the same: cSunShadows::m_tiles
-    // The depth of what is solid in views with occlusion, into a picture of half the size
+    // The depth of what is solid in views with sWorldViews::solid, into a picture of half the size
     void DrawSolid(VkCommandBuffer commands, int width, int height);
     // What is drawn of the world, in place of all of it: NO_COATS leaves out what mirrors its surroundings on top of a thing, SOLID_ONLY
     // also what is mixed with what is behind it, NO_WORLD everything that rays meet. `shown`: see surfaces.glsl

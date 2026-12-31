@@ -1470,7 +1470,7 @@ void cVulkanObjects::AddSteps(const cScene &scene, const sTables &tables)
                 step.tables = tables;
                 step.area = scene.m_cameras[(size_t)step.way.camera].area;
                 const sLook &look = step.way.look;
-                step.solid = m_cameras[(size_t)step.way.camera].occlusion != NOTHING && !step.way.sky && !look.over && !look.holes &&
+                step.solid = m_cameras[(size_t)step.way.camera].solid != NOTHING && !step.way.sky && !look.over && !look.holes &&
                              (look.shape == TRIANGLES || look.shape == STRIP) && IsSolid(step);
                 m_steps.push_back(step);
                 m_numCommands++;
@@ -1537,7 +1537,7 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         CopyRows(camera.view, view);
         FindEye(view, camera.eye);
         camera.sky = sky;
-        camera.occlusion = camera.movement = NOTHING;
+        camera.occlusion = camera.solid = camera.movement = camera.last = NOTHING;
         camera.time = views.time;
         camera.puddles = views.puddles;
         camera.ice = (uint32_t)std::max(views.ice, 0);
@@ -1549,18 +1549,20 @@ void cVulkanObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toP
         if (i < numCameras && shadows[i].rays >= 0) {
             const size_t number = (size_t)shadows[i].rays;
             memcpy(camera.nearness, views.rays[number].nearness, sizeof(camera.nearness));
-            if (views.occlusion >= 0) {
+            if (views.occlusion >= 0)
                 camera.occlusion = (uint32_t)views.occlusion;
+            if (views.solid >= 0) {
                 camera.solid = (uint32_t)views.solid;
                 camera.places = views.places[number];
             }
             if (number < views.probes.size())
                 PutAddress(camera.probes, views.probes[number]);
-            if (views.occlusion >= 0)
+            if (views.solid >= 0)
                 PutAddress(camera.probeLights, views.probeLights);
             if (views.known[number]) {
                 camera.movement = (uint32_t)number;
-                camera.last = (uint32_t)std::max(views.last, 0);
+                if (m_mirrors && views.last >= 0 && views.solid >= 0)
+                    camera.last = (uint32_t)views.last;
             }
         }
         if (i >= numCameras && i - numCameras < numCameras && shadows[i - numCameras].rays >= 0) {
