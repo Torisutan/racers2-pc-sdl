@@ -604,19 +604,6 @@ static int Transmit(cNetComputer &computer, int number, int type, int dest)
     return computer.network.TransmitMessage(bytes, sizeof(bytes), type, dest, tracker);
 }
 
-struct sUpdateThread {
-    cNetComputer     *computer;
-    std::atomic<bool> end;
-};
-static void UpdateAlone(void *data)
-{
-    sUpdateThread &thread = *(sUpdateThread *)data;
-    while (!thread.end) {
-        thread.computer->Update();
-        PlatformSleep(1);
-    }
-}
-
 // Whether they are good cannot be seen, but a buffer that is only filled in part can.
 static void TestRandomBytes()
 {
