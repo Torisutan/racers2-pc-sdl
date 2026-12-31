@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 0fa98740592bb55c3e98ce3029333587e91f099b31539483cf71224fa636d549
+// checksum: 963811bc07207910972f9ef6f4cf1d14991b30407e9e3240f390177d5aff7232
 #include <stdint.h>
 
 // paths.comp
