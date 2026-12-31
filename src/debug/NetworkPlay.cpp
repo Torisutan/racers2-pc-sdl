@@ -276,7 +276,7 @@ void NetworkPlay_Step()
         return;
     }
     ReleaseKeys();
-    if (IsHost() && ((isRace && (gTheGameManager.m_raceMgr->m_state == 6 || gTheGameManager.m_raceMgr->m_state == 8)) ||
+    if ((IsHost() || gTheGameManager.m_networkControl->m_netMode == 1) && ((isRace && (gTheGameManager.m_raceMgr->m_state == 6 || gTheGameManager.m_raceMgr->m_state == 8)) ||
                      (isBattle && (gTheGameManager.m_battleMgr->m_state == 6 || gTheGameManager.m_battleMgr->m_state == 7))))
         ChooseAfterwards();
 }

@@ -2064,7 +2064,7 @@ struct cHome final : cNetSessionUser, cNetIntroductionUser {
     }
 };
 
-struct cInternet final : cNetServerUser {
+struct cInternet final : cNetServerUser, cNetRoomUser {
     struct sFlying {
         unsigned int time;
         sPlatformAddress from, to;
@@ -2075,22 +2075,26 @@ struct cInternet final : cNetServerUser {
     unsigned int time;
     std::vector<sFlying> flying;
     std::vector<cHome *> homes;
+    std::unique_ptr<cNetRooms> rooms;       // of the server, if it has any
     std::unique_ptr<cNetServer> server;
     bool hasServer;
     const unsigned int relaySpeed;
     const sPlatformAddress places[2];       // of the server
 
-    cInternet(unsigned int seed, const sNetworkQuality &quality_, unsigned int relaySpeed_ = 1000)
+    cInternet(unsigned int seed, const sNetworkQuality &quality_, unsigned int relaySpeed_ = 1000, int roomCount = 0)
         : dice(seed), quality(quality_), time(0xffff0000u), hasServer(true), relaySpeed(relaySpeed_),
           places{ { { 0, 0, 0xffff, 0x01010101 }, 0, 2310 }, { { 0x20010db8, 0, 0, 1 }, 0, 2310 } }
     {
+        if (roomCount > 0)
+            rooms.reset(new cNetRooms(*this, roomCount));
         StartServer();
     }
+    void GetRandomBytes(unsigned char *bytes, int size) override { dice.Fill(bytes, size); }
     void StartServer()
     {
         unsigned char secret[NET_KEY_SIZE];
         dice.Fill(secret, NET_KEY_SIZE);
-        server.reset(new cNetServer(*this, secret, relaySpeed, time));
+        server.reset(new cNetServer(*this, secret, relaySpeed, time, rooms.get()));
     }
     void Fly(const sPlatformAddress &from, const sPlatformAddress &to, const unsigned char *packet, int size)
     {
@@ -2110,7 +2114,8 @@ struct cInternet final : cNetServerUser {
             }
             const sFlying packet = flying[i];
             flying.erase(flying.begin() + (std::ptrdiff_t)i);
-            if (hasServer && (packet.to == places[0] || packet.to == places[1]))
+            if (hasServer && (packet.to == places[0] || packet.to == places[1])
+                && !(rooms && rooms->TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time)))
                 server->TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time);
             for (cHome *home : homes) {
                 sPlatformAddress to = packet.to;
@@ -2125,6 +2130,8 @@ struct cInternet final : cNetServerUser {
                     home->session.TakePacket(packet.from, packet.packet.data(), (int)packet.packet.size(), time);
             }
         }
+        if (rooms)
+            rooms->Update(time);
         server->Update(time);
         for (cHome *home : homes) {
             home->session.Update(time);
@@ -2245,8 +2252,99 @@ static void TestPublicGame(const sNetworkQuality &quality, unsigned int seed, bo
     CHECK(internet.server->GetHostCount() == 1);
 }
 
+static const unsigned char ANY_ROOM[NET_CODE_SIZE] = {};
+
+// Asks the server for a room and goes in. Milliseconds, or -1.
+static int EnterRoom(cInternet &internet, cHome &home, const unsigned char *code, int most)
+{
+    home.introduction.StartAsking(internet.places + (IsNetIPv4(home.address) ? 0 : 1), 1, code, internet.time);
+    sNetGame game = {};
+    const int asked = internet.StepUntil(most, [&] { return home.introduction.GetRoom(game.address, game.key, game.ticket); });
+    home.introduction.Stop();
+    if (asked < 0)
+        return -1;
+    home.session.Join(game, internet.time);
+    const int joined = internet.StepUntil(most, [&] { return home.session.GetState() == NET_SESSION_JOINED && home.session.GetPlayerCount() > 0; });
+    return joined < 0 ? -1 : asked + joined;
+}
+
+// The first one gets a free room of the server, names it, and the others find it in the list.
+static void TestServerRooms(const sNetworkQuality &quality, unsigned int seed, eRouter router)
+{
+    cInternet internet(seed, quality, 1000, 2);
+    const cNetRooms &rooms = *internet.rooms;
+    const std::unique_ptr<cHome> first(new cHome(internet, HOME4, router)), second(new cHome(internet, AWAY6, router)), third(new cHome(internet, AWAY4, router)),
+        fourth(new cHome(internet, HOME6, router));
+    const int time = EnterRoom(internet, *first, ANY_ROOM, 30000);
+    CHECK(time >= 0 && (quality.lost > 0 || time < 1000) && first->session.IsRoom() && first->session.GetOwnNumber() == 1 && rooms.GetUsedCount() == 1);
+    unsigned char code[NET_CODE_SIZE];
+    sNetListing game;
+    CHECK(!rooms.GetListing(0, code, game) && !rooms.GetListing(1, code, game));       // without a name it is nobody's business
+    first->session.NameRoom("Mine", true);
+
+    second->introduction.StartListing(internet.places + 1, 1, 7, internet.time);
+    CHECK(internet.StepUntil(30000, [&] { return second->introduction.GetListedCount() == 1; }) >= 0);
+    const sNetListed listed = second->introduction.GetListed(0);
+    CHECK(strcmp(listed.game.name, "Mine") == 0 && listed.game.players == 1 && listed.game.mostPlayers == 8 && listed.game.dataSum == 7 && listed.protocol == NET_PROTOCOL);
+    CHECK(EnterRoom(internet, *second, listed.code, 30000) >= 0 && second->session.GetOwnNumber() == 2 && rooms.GetUsedCount() == 1 && rooms.GetPlayerCount() == 2);
+    second->session.NameRoom("Theirs", true);       // only the first one may
+
+    // Another room for the next one. A third there is not, but the known one can still be entered.
+    CHECK(EnterRoom(internet, *third, ANY_ROOM, 30000) >= 0 && third->session.GetOwnNumber() == 1 && rooms.GetUsedCount() == 2 && rooms.GetPlayerCount() == 3);
+    CHECK(EnterRoom(internet, *fourth, ANY_ROOM, 5000) < 0);
+    CHECK(internet.StepUntil(30000, [&] { return rooms.GetListing(0, code, game) || rooms.GetListing(1, code, game); }) >= 0 && strcmp(game.name, "Mine") == 0 && game.players == 2);
+
+    // A locked room is in no list, and nobody comes in.
+    first->session.SetLocked(true);
+    CHECK(internet.StepUntil(10000, [&] { return !rooms.GetListing(0, code, game) && !rooms.GetListing(1, code, game); }) >= 0);
+    CHECK(EnterRoom(internet, *fourth, listed.code, 5000) < 0);
+    first->session.SetLocked(false);
+
+    // The room goes on without the first one, and once all have left it is free for others, with another code.
+    first->session.Leave();
+    CHECK(internet.StepUntil(30000, [&] { return rooms.GetPlayerCount() == 2; }) >= 0);
+    CHECK(internet.StepUntil(30000, [&] { return second->session.GetPlayerCount() == 1 && second->session.GetPlayer(0).isHost; }) >= 0);
+    second->session.Leave();
+    CHECK(internet.StepUntil(30000, [&] { return rooms.GetUsedCount() == 1; }) >= 0);
+    CHECK(EnterRoom(internet, *fourth, listed.code, 5000) < 0);
+    CHECK(EnterRoom(internet, *fourth, ANY_ROOM, 30000) >= 0 && fourth->session.GetOwnNumber() == 1 && rooms.GetUsedCount() == 2);
+}
+
+// Who only wants to keep the server busy.
+static void TestRoomTickets()
+{
+    cInternet internet(5, GoodNetwork, 1000, 8);
+    cNetRooms &rooms = *internet.rooms;
+    unsigned char key[NET_KEY_SIZE], packet[NET_OPEN_SIZE] = {};
+    unsigned int number = 0, again = 0;
+    sPlatformAddress from = AWAY4;
+    CHECK(rooms.GetTicket(from, ANY_ROOM, internet.time, key, number) && number != 0 && rooms.GetTicket(from, ANY_ROOM, internet.time, key, again) && again == number);
+    for (int i = 1; i < 20; i++) {                      // many at one address do not get all rooms
+        from.port++;
+        CHECK(rooms.GetTicket(from, ANY_ROOM, internet.time, key, number) == (i < cNetRooms::MOST_RESERVED_AT_ONE_PLACE));
+    }
+    CHECK(rooms.GetTicket(HOME4, ANY_ROOM, internet.time, key, number));
+    // Without the number, or from elsewhere, the server does not answer.
+    internet.flying.clear();
+    WriteNetHeader(packet, { NET_PROTOCOL, NET_PACKET_OPEN, number + 2 });
+    CHECK(rooms.TakePacket(HOME4, packet, sizeof(packet), internet.time));
+    WriteNetHeader(packet, { NET_PROTOCOL, NET_PACKET_OPEN, number });
+    CHECK(rooms.TakePacket(HOME6, packet, sizeof(packet), internet.time));
+    WriteNetHeader(packet, { NET_PROTOCOL, NET_PACKET_SEARCH, number });
+    CHECK(!rooms.TakePacket(HOME4, packet, sizeof(packet), internet.time));
+    CHECK(internet.flying.empty() && rooms.GetPlayerCount() == 0);
+    // Rooms that nobody came for are free again.
+    rooms.Update(internet.time + cNetRooms::TICKET_VALID);
+    CHECK(rooms.GetTicket(from, ANY_ROOM, internet.time + cNetRooms::TICKET_VALID, key, number));
+}
+
 static void TestIntroduction()
 {
+    for (eRouter router : { ROUTER_OPEN, ROUTER_PORT, ROUTER_OTHER_PORTS })
+        TestServerRooms({ 0, 0, 20, 60 }, 700 + (unsigned int)router, router);
+    for (unsigned int seed = 710; seed < 720; seed++)
+        TestServerRooms({ 20, 10, 10, 200 }, seed, ROUTER_PORT);
+    TestRoomTickets();
     unsigned int next = 90;
     for (int i = 0; i < 4; i++) {
         TestPublicGame({ 0, 0, 20, 60 }, next++, i % 2 == 0, i % 2 == 0, i < 2 ? ROUTER_PORT : ROUTER_OTHER_PORTS);
@@ -2633,6 +2731,7 @@ int main(int argc, char **argv)
         TestRoom();
         TestRoomRace();
         TestRoomNonsense();
+        TestIntroduction();
         puts(failed ? "network: FAILED" : "network: ok");
         return failed;
     }

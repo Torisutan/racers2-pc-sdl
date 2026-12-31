@@ -41,6 +41,7 @@ struct sNetGame {               // a game that was found
     unsigned int     seenAt;
     unsigned int     addressSeenAt; // the last answer from `address`
     unsigned char    key[NET_KEY_SIZE];     // the public one of the host, for the connection; zeros if it has another version
+    unsigned int     ticket;        // the number that the connection has to have, from the server whose room it is; 0 = any
 };
 struct sNetPlayerNumber {
     int  number;                // from 1 on; the same for everyone, not used again soon
@@ -71,6 +72,10 @@ struct cNetSession final : private cNetConnectionUser {
     // Until somebody is in it, it is for any race data.
     void HostRoom(const char *name, int mostPlayers);
     bool IsRoom() const { return m_isRoom; }                    // also for the players in it
+    void NameRoom(const char *name, bool isPublic);             // by its first player; before that it has no name and is in no list
+    bool IsPublic() const { return m_isPublic; }
+    bool Knows(const sPlatformAddress &from, unsigned int connection) const;       // it is one of its connections, or was a short while ago
+    const unsigned char *GetPublicKey() const { return m_publicKey; }
     void Join(const sNetGame &game, unsigned int now);
     const unsigned char *GetSecretKey() const { return m_secretKey; }       // of the host, NET_KEY_SIZE bytes
     unsigned int GetDataSum() const { return m_dataSum; }
@@ -136,7 +141,7 @@ private:
     bool IsOwnHost() const;         // in a room
     void StartHosting(const char *name, int mostPlayers);
     void NameHost(int number);
-    void TakeOrder(const sPeer &peer, const unsigned char *message);
+    void TakeOrder(const sPeer &peer, const unsigned char *message, int size);
     void OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigned int number, const unsigned char *hostKey, unsigned int now);
     unsigned int GetRandom();
     void ClosePeer(sPeer &peer);
@@ -150,7 +155,7 @@ private:
     int              m_ownNumber;
     int              m_nextNumber;
     bool             m_isLocked;
-    bool             m_isRoom;
+    bool             m_isRoom, m_isPublic;
     int              m_mostPlayers;
     unsigned int     m_gameId;
     char             m_name[NET_NAME_SIZE];

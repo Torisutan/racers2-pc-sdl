@@ -13,16 +13,8 @@ static_assert(NET_CHECK_SIZE <= NET_SIGN_IN_SIZE && NET_SIGNED_IN_SIZE <= NET_PR
               && NET_RELAY_SIZE <= NET_ASK_SIZE && NET_COOKIE_ANSWER_SIZE <= NET_GAMES_SIZE,
               "nobody can be made to get more than somebody else has sent");
 
-// A house has one IPv4 address, or at least one IPv6 network of 64 bits, in which it can choose the rest.
-static bool IsSamePlace(const sPlatformAddress &a, const sPlatformAddress &b)
-{
-    if (IsNetIPv4(a) || IsNetIPv4(b))
-        return IsNetIPv4(a) && IsNetIPv4(b) && a.host[3] == b.host[3];
-    return a.host[0] == b.host[0] && a.host[1] == b.host[1];
-}
-
-cNetServer::cNetServer(cNetServerUser &user, const unsigned char *secret, unsigned int relaySpeed, unsigned int now)
-    : m_user(user), m_secret(), m_period(1), m_periodAt(now), m_hosts(), m_senders(), m_relays(), m_relaysOpened(0), m_relaySpeed(relaySpeed),
+cNetServer::cNetServer(cNetServerUser &user, const unsigned char *secret, unsigned int relaySpeed, unsigned int now, cNetRooms *rooms)
+    : m_user(user), m_rooms(rooms), m_secret(), m_period(1), m_periodAt(now), m_hosts(), m_senders(), m_relays(), m_relaysOpened(0), m_relaySpeed(relaySpeed),
       m_relayBudget{ relaySpeed * RELAY_AT_ONCE, now }
 {
     memcpy(m_secret, secret, sizeof(m_secret));
@@ -100,7 +92,7 @@ void cNetServer::TakePacket(const sPlatformAddress &from, const unsigned char *p
     else if (isProof)
         TakeProof(from, header, packet, now);
     else if (isAsk)
-        TakeAsk(from, header, packet);
+        TakeAsk(from, header, packet, now);
     else if (isGame)
         TakeGame(from, header, packet, now);
     else if (isAskGames)
@@ -157,7 +149,7 @@ eNetAnswer cNetServer::Remember(const sPlatformAddress &from, const sNetHeader &
             found = &host;
         } else {
             for (const sPlace &place : host.places)
-                neighbours += place.isUsed && IsSamePlace(place.address, from);
+                neighbours += place.isUsed && IsSameNetPlace(place.address, from);
         }
     }
     if (found == 0) {
@@ -213,7 +205,7 @@ cNetServer::sHost *cNetServer::FindHost(const unsigned char *code)
     return 0;
 }
 
-void cNetServer::TakeAsk(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet)
+void cNetServer::TakeAsk(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now)
 {
     const unsigned char *code = packet + NET_PACKET_HEADER;
     if (!HasCookie(from, header, code + NET_CODE_SIZE))
@@ -222,7 +214,11 @@ void cNetServer::TakeAsk(const sPlatformAddress &from, const sNetHeader &header,
     const sNetHeader answerHeader = { header.protocol, NET_PACKET_FOUND, header.connection };
     WriteNetHeader(found, answerHeader);
     found[NET_PACKET_HEADER] = NET_ANSWER_UNKNOWN;
-    if (const sHost *const host = FindHost(code)) {
+    unsigned int ticket;
+    if (m_rooms != 0 && header.protocol == NET_PROTOCOL && m_rooms->GetTicket(from, code, now, found + NET_PACKET_HEADER + 1, ticket)) {
+        found[NET_PACKET_HEADER] = NET_ANSWER_ROOM;
+        WriteNet32(found + NET_PACKET_HEADER + 1 + NET_KEY_SIZE, ticket);
+    } else if (const sHost *const host = FindHost(code)) {
         memcpy(found + NET_PACKET_HEADER + 1, host->key, sizeof(host->key));
         const sPlace &place = host->places[IsNetIPv4(from) ? 0 : 1];
         found[NET_PACKET_HEADER] = place.isUsed ? NET_ANSWER_YES : NET_ANSWER_OTHER_NETWORK;
@@ -262,17 +258,24 @@ void cNetServer::TakeAskGames(const sPlatformAddress &from, const sNetHeader &he
     WriteNetHeader(answer, answerHeader);
     int count = 0;
     for (const bool isForOpen : { true, false }) {
-        for (const sHost &host : m_hosts) {
-            if (!host.isPublic || count == NET_MOST_LISTED)
-                continue;
-            const unsigned char protocol = host.places[host.places[0].isUsed ? 0 : 1].protocol;
-            const bool isOpen = protocol == header.protocol && host.game.dataSum == dataSum && host.game.players < host.game.mostPlayers;
-            if (isOpen != isForOpen)
-                continue;
+        const auto Add = [&](const unsigned char *code, unsigned char protocol, const sNetListing &game) {
+            const bool isOpen = protocol == header.protocol && game.dataSum == dataSum && game.players < game.mostPlayers;
+            if (isOpen != isForOpen || count == NET_MOST_LISTED)
+                return;
             unsigned char *const at = answer + NET_PACKET_HEADER + 1 + count++ * NET_LISTED_SIZE;
-            memcpy(at, host.code, sizeof(host.code));
+            memcpy(at, code, (size_t)NET_CODE_SIZE);
             at[NET_CODE_SIZE] = protocol;
-            WriteNetListing(at + NET_CODE_SIZE + 1, host.game);
+            WriteNetListing(at + NET_CODE_SIZE + 1, game);
+        };
+        for (const sHost &host : m_hosts) {
+            if (host.isPublic)
+                Add(host.code, host.places[host.places[0].isUsed ? 0 : 1].protocol, host.game);
+        }
+        for (int room = 0; m_rooms != 0 && room < m_rooms->GetCount(); room++) {
+            unsigned char code[NET_CODE_SIZE];
+            sNetListing game;
+            if (m_rooms->GetListing(room, code, game))
+                Add(code, NET_PROTOCOL, game);
         }
     }
     answer[NET_PACKET_HEADER] = (unsigned char)count;
@@ -315,7 +318,7 @@ cNetServer::sRelay *cNetServer::OpenRelay(const sPlatformAddress &host, const sP
             relay.usedAt = now;
             return &relay;
         }
-        neighbours += IsSamePlace(relay.guest, guest);
+        neighbours += IsSameNetPlace(relay.guest, guest);
     }
     if (!unused || neighbours >= MOST_RELAYS_AT_ONE_PLACE)
         return 0;

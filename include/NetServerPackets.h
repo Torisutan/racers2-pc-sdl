@@ -33,7 +33,8 @@ enum eNetAnswer : unsigned char {
     NET_ANSWER_YES = 0,
     NET_ANSWER_UNKNOWN = 1,         // no host with this code is signed in
     NET_ANSWER_OTHER_NETWORK = 2,   // the host can only be reached over the other one of IPv4 and IPv6
-    NET_ANSWER_SERVER_FULL = 3
+    NET_ANSWER_SERVER_FULL = 3,
+    NET_ANSWER_ROOM = 4             // a room on this server: instead of the address come 4 bytes, the number that the connection has to have (NetRooms.h)
 };
 
 // What a host tells everybody about its game.
@@ -53,6 +54,7 @@ bool ReadNetListing(sNetListing &game, const unsigned char *from);      // false
 void NetCode(unsigned char *code, const unsigned char *publicKey);
 void WriteNetAddress(unsigned char *to, const sPlatformAddress &address);
 sPlatformAddress ReadNetAddress(const unsigned char *from);
+bool IsSameNetPlace(const sPlatformAddress &a, const sPlatformAddress &b);     // probably the same house
 inline bool IsNetIPv4(const sPlatformAddress &address) { return address.host[0] == 0 && address.host[1] == 0 && address.host[2] == 0xffff; }
 
 // The code as players write it: K7QM-2XPA-9RTD-4HWE. There is no I, L, O or U in it, but who reads I or L for 1 and O for 0 is understood, and so

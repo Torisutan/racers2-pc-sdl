@@ -42,7 +42,7 @@ endif()
 # The server for games over the internet, without the game (docs/SERVER.md). With LR2_ONLY_SERVER there is nothing else, and it needs no SDL.
 option(LR2_ONLY_SERVER "Build only racers2-server" OFF)
 set(LR2_SERVER_VERSION "own build" CACHE STRING "What racers2-server says about its version")
-add_executable(racers2-server tools/server/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/platform/sockets/Network.cpp)
+add_executable(racers2-server tools/server/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp src/network/NetRoom.cpp src/network/NetRooms.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/network/NetSession.cpp src/network/NetStepRace.cpp src/network/NetSteps.cpp src/platform/sockets/Network.cpp)
 if(NOT LR2_ONLY_SERVER)
     set_target_properties(racers2-server PROPERTIES EXCLUDE_FROM_ALL ON)
 endif()
@@ -152,7 +152,7 @@ target_link_libraries(soundtest PRIVATE SDL3::SDL3)
 
 # Tests include/NetConnection.h with a calculated network, without the game and without a real network.
 add_executable(nettest EXCLUDE_FROM_ALL tools/nettest/main.cpp src/network/NetCipher.cpp src/network/NetConnection.cpp
-    src/network/NetIntroduction.cpp src/network/NetRoom.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/network/NetSession.cpp src/network/NetSteps.cpp src/network/NetStepRace.cpp)
+    src/network/NetIntroduction.cpp src/network/NetRoom.cpp src/network/NetRooms.cpp src/network/NetServer.cpp src/network/NetServerPackets.cpp src/network/NetSession.cpp src/network/NetSteps.cpp src/network/NetStepRace.cpp)
 target_include_directories(nettest PRIVATE include)
 target_link_libraries(nettest PRIVATE monocypher)
 

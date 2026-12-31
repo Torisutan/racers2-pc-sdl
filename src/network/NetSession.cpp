@@ -13,7 +13,8 @@ enum eSessionMessage : unsigned char {
     // Only in a room on a server:
     SESSION_ROOM = 7,       // to a player: this is one
     SESSION_LOCK = 8,       // 1 or 0; from the host of the room, and to a new one how it is
-    SESSION_DISMISS = 9     // from the host of the room: whom
+    SESSION_DISMISS = 9,    // from the host of the room: whom
+    SESSION_NAME = 10       // from the host of the room: 1 = for everybody, 0 = not in the list; then the name, NET_NAME_SIZE bytes
 };
 
 static const unsigned int SILENCE_LIMIT = 10000;
@@ -28,7 +29,7 @@ static const int HIGHEST_NUMBER = NET_ROOM - 1;
 static_assert(NET_DATA_HEADER == 3, "kind and player");
 
 cNetSession::cNetSession(cNetSessionUser &user, unsigned int dataSum)
-    : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false), m_isRoom(false),
+    : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false), m_isRoom(false), m_isPublic(false),
       m_mostPlayers(0), m_gameId(0), m_name(), m_secretKey(), m_publicKey(), m_ended(), m_nextEnded(0), m_players(), m_playerCount(0), m_isSearching(false), m_search(0),
       m_searchedAt(0), m_games(), m_gameCount(0)
 {
@@ -126,9 +127,33 @@ void cNetSession::HostRoom(const char *name, int mostPlayers)
     StartHosting(name, mostPlayers);
     m_isRoom = true;
     m_isLocked = false;
+    m_isPublic = false;
     m_dataSum = 0;
     m_ownNumber = NET_ROOM;
     m_nextNumber = 1;
+}
+
+void cNetSession::NameRoom(const char *name, bool isPublic)
+{
+    unsigned char message[NET_DATA_HEADER + NET_NAME_SIZE] = { SESSION_NAME };
+    if (m_state != NET_SESSION_JOINED || !IsOwnHost())
+        return;
+    WriteNet16(message + 1, isPublic);
+    CopyName((char *)message + NET_DATA_HEADER, name);
+    SendSurely(m_peers[0], message, sizeof(message));
+}
+
+bool cNetSession::Knows(const sPlatformAddress &from, unsigned int connection) const
+{
+    for (const sPeer &peer : m_peers) {
+        if (peer.connection && peer.address == from && peer.connection->GetNumber() == connection)
+            return true;
+    }
+    for (const sEnded &ended : m_ended) {
+        if (ended.address == from && ended.number == connection && connection != 0)
+            return true;
+    }
+    return false;
 }
 
 bool cNetSession::IsOwnHost() const
@@ -164,7 +189,7 @@ void cNetSession::Join(const sNetGame &game, unsigned int now)
     sPeer &host = m_peers[0];
     unsigned char message[5] = { SESSION_JOIN };
     WriteNet32(message + 1, m_dataSum);
-    OpenPeer(host, game.address, GetRandom(), game.key, now);
+    OpenPeer(host, game.address, game.ticket != 0 ? game.ticket : GetRandom(), game.key, now);
     host.connection->Send(message, sizeof(message), NET_SURELY);
     m_state = NET_SESSION_JOINING;
     m_end = NET_END_NONE;
@@ -419,12 +444,16 @@ void cNetSession::TakeJoin(sPeer &peer, const unsigned char *message, int size)
 }
 
 // From the host of a room. One that has lost this part meanwhile, or never had it, is not listened to.
-void cNetSession::TakeOrder(const sPeer &peer, const unsigned char *message)
+void cNetSession::TakeOrder(const sPeer &peer, const unsigned char *message, int size)
 {
     if (m_playerCount == 0 || m_players[0].number != peer.number)
         return;
     const int what = ReadNet16(message + 1);
-    if (message[0] == SESSION_LOCK)
+    if (size == NET_DATA_HEADER + NET_NAME_SIZE) {
+        memcpy(m_name, message + NET_DATA_HEADER, sizeof(m_name));
+        m_name[NET_NAME_SIZE - 1] = 0;
+        m_isPublic = what != 0;
+    } else if (message[0] == SESSION_LOCK)
         m_isLocked = what != 0;
     else if (what != peer.number)
         Dismiss(what);
@@ -432,8 +461,9 @@ void cNetSession::TakeOrder(const sPeer &peer, const unsigned char *message)
 
 void cNetSession::TakeFromPlayer(sPeer &peer, const unsigned char *message, int size, eNetDelivery delivery)
 {
-    if (m_isRoom && size == NET_DATA_HEADER && (message[0] == SESSION_LOCK || message[0] == SESSION_DISMISS)) {
-        TakeOrder(peer, message);
+    if (m_isRoom && ((size == NET_DATA_HEADER && (message[0] == SESSION_LOCK || message[0] == SESSION_DISMISS))
+                     || (size == NET_DATA_HEADER + NET_NAME_SIZE && message[0] == SESSION_NAME))) {
+        TakeOrder(peer, message, size);
         return;
     }
     if (size < NET_DATA_HEADER || message[0] != SESSION_DATA) {
