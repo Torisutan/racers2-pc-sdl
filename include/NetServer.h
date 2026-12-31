@@ -26,12 +26,12 @@ protected:
 
 // Large: not for the stack.
 struct cNetServer {
-    static const int MOST_HOSTS = 1024;
-    static const int MOST_HOSTS_AT_ONE_PLACE = 16;              // behind one IPv4 address or in one IPv6 network
+    static constexpr int MOST_HOSTS = 1024;
+    static constexpr int MOST_HOSTS_AT_ONE_PLACE = 16;              // behind one IPv4 address or in one IPv6 network
     static const unsigned int REMEMBERED = 60000;               // milliseconds; a host signs in again every 20 seconds
     static const unsigned int LISTED = 20000;                   // milliseconds; a host says every 5 seconds that its game is still open
-    static const int MOST_RELAYS = 256;
-    static const int MOST_RELAYS_AT_ONE_PLACE = 16;             // for the guests there
+    static constexpr int MOST_RELAYS = 256;
+    static constexpr int MOST_RELAYS_AT_ONE_PLACE = 16;             // for the guests there
     static const unsigned int RELAY_REMEMBERED = 30000;         // after the last packet of the guest
 
     // `secret`: NET_KEY_SIZE random bytes. `relaySpeed`: bytes per millisecond that all relays together may pass on; 0 = none.
@@ -74,7 +74,7 @@ private:
         unsigned int     usedAt;
         sBudget          budget;
     };
-    static const int SENDERS = 4096;
+    static constexpr int SENDERS = 4096;
 
     void TakeSignIn(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
     void TakeProof(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);

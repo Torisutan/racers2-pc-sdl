@@ -1,5 +1,6 @@
 #ifndef LR2_CONTROLINTERFACE_H
 #define LR2_CONTROLINTERFACE_H
+#include "ControlData.h"
 #include "LayoutCheck.h"
 #include "MostRacers.h"
 
@@ -90,6 +91,7 @@ struct cControlInterface {
     cPhysicsTimeInfo m_stopWatchTime;    // +0xb4 [inferred]
     int              m_menuTakesInputs = 0;     // port: the menu of a network race is open, so the players of this computer do nothing
     int              m_freshFrame = -1;         // port: the last step that ReadAgain was called for
+    int              m_readUpTo = -1;           // port: the last cell that ReadNow has looked at
 
     // Slot names are PS2-attested via the derived cPS2ControlInterface::__vt (0x0039a6b8); the base's own
     // table (0x0039a6d8) is all pure. Lock returns the token Unlock takes back.
@@ -137,9 +139,10 @@ struct cControlInterface {
     void Shutdown();                           // FUN_004b7d40 [inferred name]
     void SetPaused(int paused);                // 0x004b8f40 (PS2 SetPaused__17cControlInterfacei 0x0021eeb0)
 
-    void TakeNewestData(cController &controller, unsigned int frame);      // port
     bool ReadAgain(unsigned int frame);        // port
-    void AlignInputFrames();                   // port: after a pause in a network race, see there
+    // Port, for a network race. The inputs of this controller now, with every button pressed since the last call. Also from another thread.
+    cControlData ReadNow(const cController *controller);
+    void FollowTime(unsigned int frame, unsigned int at);      // this step was to begin at this time, PlatformMilliseconds
     void SetMenuTakesInputs(int takes);        // port
 
     // The wall-clock timing trio, all PS2-attested (Control Generic.cpp; LR2.MAP):
@@ -152,7 +155,6 @@ struct cControlInterface {
     void StartRetry();                                       // 0x004b9030 (LR2.MAP name): notes the time in +0x9c
     void GetRetryTime(unsigned int &sec, unsigned int &usec);    // 0x004b9040 (LR2.MAP name): time since then
     int  GetInputDelay() { return field1c; }   // [inferred]
-    void SetInputDelay(int frames) { field1c = frames; }   // port
     unsigned int GetStepFrame() const { return (unsigned int)field18 / fieldC; }   // port: of the physics step, whatever the clock says
     void ChangeMapping(struct cObject *, int, int, const cControllerMapper &);  // LR2.MAP, unused; return type [inferred]
     void GetCompletelyRealTimePhysicsFrame(unsigned int &, unsigned int &, unsigned int &);  // LR2.MAP, unused; return type [inferred]
@@ -184,7 +186,7 @@ struct cPS2ControlInterface : public cControlInterface {
     struct cPlatformLock *m_pollMutex;    // +0xd8 [inferred] held while polling
     int          fieldDC;        // +0xdc  not touched by any known body
 };
-LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0 + MORE_RACERS * 4 + 2 * sizeof(int));   // the next object is 0x00679e28; port: and m_menuTakesInputs, m_freshFrame
+LR2_CHECK(sizeof(cPS2ControlInterface) == 0xe0 + MORE_RACERS * 4 + 3 * sizeof(int));   // the next object is 0x00679e28; port: and m_menuTakesInputs, m_freshFrame, m_readUpTo
 
 extern cPS2ControlInterface ControlInterface;   // 0x00679d48 [inferred name]
 

@@ -1,6 +1,8 @@
 // Network.cpp -- include/NetworkManager.h. The class, its functions and what they do for the game are those of retail; the connections are
 // the port's.
 #include "NetworkManager.h"
+#include <algorithm>
+#include <atomic>
 #include <deque>
 #include <vector>
 #include <stdio.h>
@@ -12,8 +14,11 @@
 #include "NetIntroduction.h"
 #include "NetMessages.h"
 #include "NetSession.h"
+#include "NetStepRace.h"
 #include "PS2Network.h"
+#include "PlatformThread.h"
 #include "PlatformTime.h"
+#include "SystemVector.h"
 
 cNetworkManager  NetworkManager;
 cNetworkManager *gpNetworkManager = &NetworkManager;
@@ -23,7 +28,7 @@ static const int            PORTS = 4;
 static const int            MOST_NETWORKS = 16;
 static const int            MOST_PLACES = 8;       // addresses of one name
 static const int            MOST_PACKETS = 1000;    // in one Update, so that nobody can hold up the game with packets
-static const unsigned int   ASK_AGAIN = 90;
+static const unsigned int   LONGEST_REST = 10;      // milliseconds: then the thread of a race looks again
 static const unsigned int   JOIN_PUBLIC = 20000;    // milliseconds: until then a game from the list has to answer
 static const unsigned int   SERVER_SILENT_AFTER = 6000;
 static const unsigned int   NOT_LISTED = 3000;      // or the server has to know it
@@ -34,18 +39,25 @@ static_assert(NET_LONGEST_MESSAGE <= NET_LONGEST_DATA, "every message of the gam
 
 // The session with its socket. What happens in it waits here until the manager can take it, because the game answers with calls that the
 // session does not allow at that moment.
+// In a race a thread of its own takes the packets, closes the steps and reads our inputs just before they go out, whatever the picture does. So all that
+// can happen in a race is done with the lock, and what is kept has its memory from the system.
 struct cNetworkTransport final : private cNetSessionUser, private cNetIntroductionUser {
     enum eEvent { PLAYER_CAME, PLAYER_GONE, MESSAGE };
     struct sEvent {
         eEvent                     kind;
         int                        player;
         bool                       isHost, isLocal;     // PLAYER_CAME
-        std::vector<unsigned char> message;
-        unsigned int               cameAt = 0;      // MESSAGE: PlatformMilliseconds
+        cSystemVector<unsigned char> message;
     };
+    typedef std::deque<sEvent, cSystemMemory<sEvent>> cEvents;
 
     cNetworkTransport(ePlatformReach reach, unsigned int (*findDataSum)()) : session(*this, 0), introduction(*this), m_findDataSum(findDataSum), m_reach(reach), m_socket(0) {}
-    ~cNetworkTransport() { Close(); }
+    ~cNetworkTransport()
+    {
+        Close();
+        PlatformDestroySignal(m_stepCame);
+        PlatformDestroyLock(m_lock);
+    }
     cNetworkTransport(const cNetworkTransport &) = delete;
     cNetworkTransport &operator=(const cNetworkTransport &) = delete;
 
@@ -66,6 +78,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
     // The socket stays: the routers on the way let in only what comes to the port that the search was sent from.
     void Leave()
     {
+        StopRace();
         session.Leave();
         session.StopSearch();
         introduction.Stop();
@@ -240,7 +253,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
             return session.Send(to, message, size, delivery) != 0;
         if (waiting.size() == MOST_WAITING)
             return false;
-        waiting.push_back({ MESSAGE, to, false, false, std::vector<unsigned char>(message, message + size) });
+        waiting.push_back({ MESSAGE, to, false, false, cSystemVector<unsigned char>(message, message + size) });
         return true;
     }
 
@@ -251,6 +264,8 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
             waiting.pop_front();
             session.Send(next.player, next.message.data(), (int)next.message.size(), NET_SURELY);     // 0: that player has gone
         }
+        if (m_isRacing && m_thread == 0)
+            UpdateRace();
         session.Update(PlatformMilliseconds());
         for (int i = 0; i < session.GetGameCount(); i++) {
             if (m_hasCode && IsWanted(session.GetGame(i)))
@@ -268,19 +283,186 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
 
     void TakeMessage(int from, const unsigned char *message, int size) override
     {
-        events.push_back({ MESSAGE, from, false, false, std::vector<unsigned char>(message, message + size), m_cameAt });
+        if (size > 0 && (message[0] == NET_STEP_INPUTS || message[0] == NET_STEP_CLOSED)) {     // never one for the game
+            if (m_isRacing && m_isClosing && message[0] == NET_STEP_INPUTS)
+                m_stepServer.steps.Take(FindPlace(from), message, size, m_cameAt);
+            else if (m_isRacing && !m_isHost && from == m_hostId)
+                m_stepClient.steps.Take(message, size, m_cameAt);
+            return;
+        }
+        events.push_back({ MESSAGE, from, false, false, cSystemVector<unsigned char>(message, message + size) });
     }
+
+    void BeginRace(unsigned int race, const int *ids, int count, int ownId, int hostId)
+    {
+        StopRace();
+        m_raceNumber = race;
+        m_idCount = count;
+        memcpy(m_ids, ids, (size_t)count * sizeof(ids[0]));
+        m_hostId = hostId;
+        m_isHost = ownId == hostId;
+        m_isClosing = false;
+        m_isDriving = false;
+        m_stepClient.steps.Start(FindPlace(ownId), race, session.GetSlowestRoundTrip());
+        m_isRacing = true;
+        m_mustStop = false;
+        m_thread = PlatformStartThread(Run, this, "network race", PRIORITY_HIGH);
+        if (m_thread == 0)
+            MyPrintf("Network: no thread for the race\n");      // Update does it with each picture then
+    }
+
+    // The host. Step 0 is closed now.
+    void CloseSteps(const int *present, int count)
+    {
+        const cHold hold(this);
+        if (!m_isRacing || !m_isHost || m_isClosing)
+            return;
+        m_stepServer.steps.Start(m_raceNumber, PlatformMilliseconds());
+        for (int place = 0; place < m_idCount; place++) {
+            m_stepServer.steps.Join(place);
+            if (std::find(present, present + count, m_ids[place]) == present + count)       // has left while the level was loaded
+                m_stepServer.steps.Leave(place);
+        }
+        m_isClosing = true;
+        UpdateRace();
+    }
+
+    void StopRace()
+    {
+        m_mustStop = true;
+        PlatformJoinThread(m_thread);
+        m_thread = 0;
+        m_isRacing = false;
+    }
+
+    void SetController(const cController *controller)
+    {
+        const cHold hold(this);
+        m_controller = controller;
+    }
+
+    bool GetStep(unsigned int step, sClosedStep &inputs)
+    {
+        const cHold hold(this);
+        if (!m_stepClient.steps.Has(step))
+            return false;
+        inputs = m_stepClient.steps.Get(step);
+        return true;
+    }
+
+    void GoOnAlone(const cControlData &inputs)
+    {
+        const cHold hold(this);
+        m_stepClient.steps.GoOnAlone(inputs);
+    }
+
+    bool GetClock(cStepClock &clock)
+    {
+        const cHold hold(this);
+        clock = m_stepClient.steps.GetClock();
+        return m_stepClient.steps.HasBegun();
+    }
+
+    void SetDriving(bool isDriving) { m_isDriving = isDriving; }
+
+    void WaitForStep()
+    {
+        if (m_thread != 0)
+            PlatformWaitFor(m_stepCame, 5);
+        else
+            Wait(5);
+    }
+
+    // As long as it lives nobody else changes anything here. Not to be held while the handlers of the game run or the thread is stopped.
+    class cHold {
+    public:
+        explicit cHold(const cNetworkTransport *transport) : m_lock(transport != nullptr ? transport->m_lock : nullptr) { if (m_lock != nullptr) PlatformLock(m_lock); }
+        ~cHold() { if (m_lock != nullptr) PlatformUnlock(m_lock); }
+        cHold(const cHold &) = delete;
+        cHold &operator=(const cHold &) = delete;
+
+    private:
+        cPlatformLock *m_lock;
+    };
 
     cNetSession        session;
     cNetIntroduction   introduction;
-    std::deque<sEvent> events;
-    std::deque<sEvent> waiting;
+    cEvents            events;
+    cEvents            waiting;
     sNetGame           listed[NET_MOST_GAMES] = {};     // the games that GetSessions gave out
     int                listedCount = 0;
     eNetGames          games = NET_GAMES_BY_CODE;
     sNetListed         listedPublic[NET_MOST_GAMES] = {};       // the same for public ones
 
 private:
+    struct sServerSide final : cStepPacketUser {
+        explicit sServerSide(cNetworkTransport &owner) : transport(owner), steps(*this) {}
+        void SendStepPacket(int place, const unsigned char *packet, int size) override
+        {
+            if (transport.m_ids[place] == transport.m_hostId)
+                transport.m_stepClient.steps.Take(packet, size, PlatformMilliseconds());
+            else
+                transport.session.Send(transport.m_ids[place], packet, size, NET_ONCE_AT_MOST);
+        }
+        cNetworkTransport &transport;
+        cStepServer        steps;
+    };
+    struct sClientSide final : cStepPacketUser {
+        explicit sClientSide(cNetworkTransport &owner) : transport(owner), steps(*this) {}
+        void SendStepPacket(int place, const unsigned char *packet, int size) override
+        {
+            if (transport.m_isHost)
+                transport.m_stepServer.steps.Take(place, packet, size, PlatformMilliseconds());
+            else
+                transport.session.Send(transport.m_hostId, packet, size, NET_ONCE_AT_MOST);
+        }
+        cNetworkTransport &transport;
+        cStepClient        steps;
+    };
+
+    int FindPlace(int id) const
+    {
+        for (int i = 0; i < m_idCount; i++) {
+            if (m_ids[i] == id)
+                return i;
+        }
+        return -1;
+    }
+
+    // Returns the milliseconds until there is something to do.
+    unsigned int UpdateRace()
+    {
+        const unsigned int now = PlatformMilliseconds(), had = m_stepClient.steps.GetWanted();
+        if (m_isClosing)
+            m_stepServer.steps.Update(now);
+        unsigned int step;
+        while (m_stepClient.steps.MustSend(now, step))
+            m_stepClient.steps.Send(m_isDriving ? g_controlInterface->ReadNow(m_controller) : cControlData(), now);
+        m_stepClient.steps.Update(now);
+        for (int i = 0; m_isClosing && i < m_idCount; i++) {
+            if (m_stepServer.steps.IsLost(i))
+                session.Dismiss(m_ids[i]);
+        }
+        if (m_stepClient.steps.GetWanted() != had || m_stepClient.steps.GetWanted() != m_toldStep)
+            PlatformSignal(m_stepCame);
+        m_toldStep = m_stepClient.steps.GetWanted();
+        const unsigned int wait = m_stepClient.steps.GetWait(now);
+        return m_isClosing ? std::min(wait, m_stepServer.steps.GetWait(now)) : wait;
+    }
+
+    static void Run(void *data)
+    {
+        cNetworkTransport &transport = *static_cast<cNetworkTransport *>(data);
+        unsigned int wait = 0;
+        while (!transport.m_mustStop) {
+            transport.m_inbox.Wait(std::min(wait, LONGEST_REST));
+            const cHold hold(&transport);
+            transport.Receive();
+            wait = transport.UpdateRace();
+            transport.session.Update(PlatformMilliseconds());
+        }
+    }
+
     void SendPacket(const sPlatformAddress &to, const unsigned char *packet, int size) override
     {
         if (cNetIntroduction::IsRelayed(to))
@@ -343,7 +525,12 @@ private:
         events.push_back({ PLAYER_CAME, player, isHost, player == session.GetOwnNumber(), {} });
     }
 
-    void PlayerGone(int player) override { events.push_back({ PLAYER_GONE, player, false, false, {} }); }
+    void PlayerGone(int player) override
+    {
+        if (m_isClosing)
+            m_stepServer.steps.Leave(FindPlace(player));
+        events.push_back({ PLAYER_GONE, player, false, false, {} });
+    }
 
     unsigned int   (*m_findDataSum)();      // until it has been called
     ePlatformReach   m_reach;
@@ -365,41 +552,23 @@ private:
     unsigned int     m_joiningSince = 0;
     unsigned char    m_joining[NET_CODE_SIZE] = {};
     eNetEnd          m_publicEnd = NET_END_NONE;        // why a game from the list could not be joined
+
+    // The race. The thread is not there without one.
+    cPlatformLock     *m_lock = PlatformCreateLock();
+    cPlatformSignal   *m_stepCame = PlatformCreateSignal();
+    cPlatformThread   *m_thread = nullptr;
+    std::atomic<bool>  m_mustStop{ false };
+    std::atomic<bool>  m_isDriving{ false };
+    bool               m_isRacing = false, m_isHost = false, m_isClosing = false;
+    unsigned int       m_raceNumber = 0, m_toldStep = 0;
+    int                m_ids[NET_MOST_PLAYERS] = {};        // GameIDs, by the place in the steps
+    int                m_idCount = 0, m_hostId = 0;
+    const cController *m_controller = nullptr;              // our own
+    sServerSide        m_stepServer{ *this };
+    sClientSide        m_stepClient{ *this };
 };
 
-static const unsigned int NO_FRAME = 0xffffffffu;
-
-void cNetFrames::Reset()
-{
-    for (unsigned int &frame : m_frames)
-        frame = NO_FRAME;
-    m_cursor = 0;
-}
-
-void cNetFrames::Add(unsigned int frame)
-{
-    m_frames[m_cursor] = frame;
-    m_cursor = (m_cursor + 1) % 0x40;
-}
-
-bool cNetFrames::Has(unsigned int frame) const
-{
-    for (unsigned int known : m_frames) {
-        if (known == frame)
-            return true;
-    }
-    return false;
-}
-
-unsigned int cNetFrames::GetNewest() const
-{
-    unsigned int newest = 0;
-    for (unsigned int frame : m_frames) {
-        if (frame > newest && frame != NO_FRAME)
-            newest = frame;
-    }
-    return newest;
-}
+typedef cNetworkTransport::cHold cHold;
 
 void cNetworkManager::Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int (*findDataSum)())
 {
@@ -415,7 +584,11 @@ void cNetworkManager::Shutdown()
     m_transport = nullptr;
 }
 
-eNetEnd cNetworkManager::GetEnd() const { return m_transport != nullptr ? m_transport->GetEnd() : NET_END_NONE; }
+eNetEnd cNetworkManager::GetEnd() const
+{
+    const cHold hold(m_transport);
+    return m_transport != nullptr ? m_transport->GetEnd() : NET_END_NONE;
+}
 
 void cNetworkManager::SearchOnlyAt(const char *name)
 {
@@ -455,6 +628,7 @@ int cNetworkManager::SearchForCode(const char *text)
 
 int cNetworkManager::GetCode(char *text) const
 {
+    const cHold hold(m_transport);
     text[0] = 0;
     if (m_transport == nullptr || m_transport->session.GetState() != NET_SESSION_HOSTING)
         return 0;
@@ -578,14 +752,13 @@ void cNetworkManager::CloseSession()
 void cNetworkManager::ForgetSession()
 {
     TellWaits();
+    if (m_transport != nullptr)
+        m_transport->StopRace();
     while (m_playerCount > 0)
         RemoveRecord(&m_players[m_playerCount - 1]);
     m_isInRace = false;
-    m_race = 0;
-    m_startDelay = 0;
     m_localGameId = 0;
     m_hostGameId = 0;
-    m_stopGameId = 0;
     m_serverIsReady = 0;
 }
 
@@ -594,12 +767,14 @@ void cNetworkManager::CloseServer() { CloseSession(); }
 
 void cNetworkManager::Dismiss(int gameId)
 {
+    const cHold hold(m_transport);
     if (m_transport != nullptr)
         m_transport->session.Dismiss(gameId);
 }
 
 void cNetworkManager::ServerIsReady(int ready)
 {
+    const cHold hold(m_transport);
     m_serverIsReady = ready;
     if (m_transport != nullptr)
         m_transport->session.SetLocked(ready == 0);
@@ -607,6 +782,7 @@ void cNetworkManager::ServerIsReady(int ready)
 
 int cNetworkManager::GetConnectionStatus() const
 {
+    const cHold hold(m_transport);
     if (m_transport != nullptr && m_transport->IsJoiningPublic())
         return 1;
     if (m_transport == nullptr || m_transport->session.GetState() == NET_SESSION_NONE)
@@ -616,6 +792,7 @@ int cNetworkManager::GetConnectionStatus() const
 
 int cNetworkManager::TransmitMessage(const unsigned char *msg, int len, int type, int dest, unsigned int &tracker)
 {
+    const cHold hold(m_transport);
     unsigned char sent[NET_LONGEST_MESSAGE];
     tracker = ++m_lastTracker;
     if (GetConnectionStatus() != 2 || m_localGameId == 0)
@@ -640,10 +817,12 @@ int cNetworkManager::Update()
 {
     if (m_transport == nullptr)
         return 0;
-    m_transport->Receive();
+    KeepAlive();
     HandleEvents();
-    if (m_transport != nullptr)         // a handler may have ended it
+    if (m_transport != nullptr) {       // a handler may have ended it
+        const cHold hold(m_transport);
         m_transport->Update();
+    }
     HandleEvents();
     return 1;
 }
@@ -652,16 +831,22 @@ void cNetworkManager::KeepAlive()
 {
     if (m_transport == nullptr)
         return;
+    const cHold hold(m_transport);
     m_transport->Receive();
     m_transport->Update();
 }
 
 void cNetworkManager::HandleEvents()
 {
-    while (m_transport != nullptr && !m_transport->events.empty()) {
-        const cNetworkTransport::sEvent event = std::move(m_transport->events.front());
-        m_transport->events.pop_front();
-        m_cameAt = event.cameAt;
+    while (m_transport != nullptr) {
+        cNetworkTransport::sEvent event;
+        {
+            const cHold hold(m_transport);
+            if (m_transport->events.empty())
+                return;
+            event = std::move(m_transport->events.front());
+            m_transport->events.pop_front();
+        }
         switch (event.kind) {
         case cNetworkTransport::PLAYER_CAME:
             AddPlayer(event.player, event.isHost, event.isLocal);
@@ -680,17 +865,8 @@ void cNetworkManager::HandleMessage(int sender, const unsigned char *sent, int s
 {
     int message[NET_LONGEST_MESSAGE / (int)sizeof(int)];
     const int length = ReadNetMessage(sent, size, message, sizeof(message));
-    if (length == 0 || FindPlayer(sender) == nullptr)
-        return;
-    if (message[0] == NET_MESSAGE_CONTROLS) {
-        sNetworkControlMessage controls;
-        memcpy(&controls, message, sizeof(controls));
-        ReceiveControlData(controls, sender);
-    } else if (message[0] == NET_MESSAGE_REPEAT_CONTROLS) {
-        SendRequestedControlData(message[2], (unsigned int)message[1], sender);
-    } else if (m_messageHandler != nullptr) {
+    if (length != 0 && FindPlayer(sender) != nullptr && m_messageHandler != nullptr)
         m_messageHandler(message, length, sender);
-    }
 }
 
 void cNetworkManager::GetActiveGameIDs(int *ids, int &outCount) const
@@ -736,10 +912,7 @@ void cNetworkManager::AddPlayer(int gameId, bool isHost, bool isLocal)
     cNetPlayerRecord &player = m_players[m_playerCount++];
     player.gameId = gameId;
     player.controller = nullptr;
-    player.received.Reset();
-    player.sent.Reset();
     player.hasGone = false;
-    player.emptyFrom = NO_FRAME;
     if (isHost)
         m_hostGameId = gameId;
     if (isLocal)
@@ -751,24 +924,15 @@ void cNetworkManager::RemovePlayer(int gameId)
     cNetPlayerRecord *player = FindPlayer(gameId);
     if (player == nullptr)
         return;
-    unsigned int lastFrame = player->received.GetNewest();
     if (m_isInRace) {
         if (gameId == m_localGameId)        // the game is over, but not the race
             return;
-        lastFrame = FindFirstMissing(*player);
         player->hasGone = true;
-        m_meter.Gone((int)(player - m_players));
-        if (m_localGameId == m_hostGameId)
-            player->emptyFrom = lastFrame;
-        else if (gameId == m_hostGameId)
+        if (gameId == m_hostGameId)
             LoseHost();
     } else {
         RemoveRecord(player);
     }
-    if (m_localGameId == gameId)
-        m_localGameId = 0;
-    else if (m_deadPlayerCallback != nullptr)
-        m_deadPlayerCallback(gameId, lastFrame);
 }
 
 void cNetworkManager::RemoveRecord(cNetPlayerRecord *player)
@@ -777,128 +941,133 @@ void cNetworkManager::RemoveRecord(cNetPlayerRecord *player)
         const cControlLock lock(g_controlInterface);
         player->controller->f178 = 0;
     }
+    if (player->gameId == m_localGameId)
+        m_localGameId = 0;
     m_playerCount--;
     for (; player < &m_players[m_playerCount]; player++)
         player[0] = player[1];
 }
 
-// Whoever uses a step has all inputs before it, and all of them come from the host. So there are none missing before the first one that the host
-// does not have, counted from the one that it uses now.
-unsigned int cNetworkManager::FindFirstMissing(const cNetPlayerRecord &player) const
-{
-    const cNetPlayerRecord *own = FindPlayer(m_localGameId);
-    const unsigned int newest = own != nullptr ? own->sent.GetNewest() : 0;
-    const unsigned int delay = (unsigned int)g_controlInterface->GetInputDelay();
-    unsigned int frame = newest > delay ? newest - delay : 0;
-    while (player.received.Has(frame))
-        frame++;
-    return frame;
-}
-
-// Without the host nobody hears of the others any more. The race goes on here alone.
+// Without the host nobody hears of the others any more. The race goes on here alone, after the last step that has come.
 void cNetworkManager::LoseHost()
 {
-    for (int i = 0; i < m_playerCount; i++) {
-        cNetPlayerRecord &player = m_players[i];
-        if (player.gameId == m_localGameId)
-            continue;
-        player.hasGone = true;
-        if (player.emptyFrom == NO_FRAME)
-            player.emptyFrom = FindFirstMissing(player);
-    }
+    for (int i = 0; i < m_playerCount; i++)
+        m_players[i].hasGone = m_players[i].gameId != m_localGameId;
+    m_transport->StopRace();
+    m_isAlone = true;
 }
 
-int cNetworkManager::FindStartDelay() const
-{
-    if (m_transport == nullptr)
-        return 1;
-    const unsigned int slowest = m_transport->session.GetSlowestRoundTrip();
-    return cNetDelayMeter::For(slowest, m_playerCount > 2 ? slowest : 0);
-}
-
-void cNetworkManager::SetStartDelay(int delay)
-{
-    m_startDelay = delay;
-    g_controlInterface->SetInputDelay(delay);
-}
-
-// The first one again: at the end of the last race not everybody has used the same inputs.
-void cNetworkManager::BeginControlData(unsigned int race)
+void cNetworkManager::BeginControlData(unsigned int race, const int *ids, int count)
 {
     TellWaits();
     m_isInRace = true;
-    m_race = race;
-    if (m_startDelay != 0)
-        g_controlInterface->SetInputDelay(m_startDelay);
-    m_meter.Reset(g_controlInterface->GetInputDelay());
-    memset(m_delays, 0, sizeof(m_delays));
-    m_nextDelay = 0;
-    m_nextDelayAfter = 0;
-    m_waitsToldAt = 0;
-    m_heardStep = 0;
-    MyPrintf("Network: the inputs count %d steps later\n", g_controlInterface->GetInputDelay());
-    for (int i = 0; i < m_playerCount; i++) {
-        m_players[i].received.Reset();
-        m_players[i].sent.Reset();
-    }
-}
-
-void cNetworkManager::EndControlData(int gameId, unsigned int frame)
-{
-    cNetPlayerRecord *player = FindPlayer(gameId);
-    if (m_isInRace && player != nullptr && gameId != m_localGameId)
-        player->emptyFrom = frame;
+    m_isAlone = false;
+    m_placeCount = std::min(count, MOST_PLAYERS);
+    std::copy(ids, ids + m_placeCount, m_places);
+    m_begunStep = m_step = 0;
+    if (m_transport != nullptr)
+        m_transport->BeginRace(race, m_places, m_placeCount, m_localGameId, m_hostGameId);
 }
 
 // For the log: with it one can tell a slow network from a slow computer.
 void cNetworkManager::TellWaits()
 {
     if (m_waits != 0)
-        MyPrintf("Network: waited %u times for the inputs of the others, %u milliseconds in all, %u at most\n", m_waits, m_waited, m_longestWait);
+        MyPrintf("Network: waited %u times for our own connection, %u milliseconds in all, %u at most\n", m_waits, m_waited, m_longestWait);
     m_waits = m_waited = m_longestWait = 0;
 }
 
-unsigned char cNetworkManager::GetWantedDelay(unsigned int frame) const
-{
-    return m_delaySteps[frame % DELAYS] == frame ? m_delays[frame % DELAYS] : (unsigned char)0;
-}
-
-// If the delay gets shorter, one step of the inputs is left out, and if it gets longer, one is used twice: by everybody the same ones.
 void cNetworkManager::BeginStep(unsigned int step)
 {
     const unsigned int OFTEN = 900;     // steps, half a minute
-    if (m_isInRace && step >= m_waitsToldAt + OFTEN) {
-        m_waitsToldAt = step;
-        TellWaits();
-    }
-    if (!m_isInRace || m_nextDelay == 0 || step <= m_nextDelayAfter)
+    cStepClock clock;
+    if (m_begunStep == step + 1 || m_transport == nullptr || !m_transport->GetClock(clock))
         return;
-    if (m_nextDelay != g_controlInterface->GetInputDelay()) {
-        MyPrintf("Network: from step %u on the inputs count %d steps later\n", step, m_nextDelay);
-        g_controlInterface->SetInputDelay(m_nextDelay);
-    }
-    m_nextDelay = 0;
-}
-
-bool cNetworkManager::HasSentInputs(unsigned int step) const
-{
-    const cNetPlayerRecord *own = FindPlayer(m_localGameId);
-    return own != nullptr && own->sent.Has(step);
-}
-
-void cNetworkManager::UsedInputs(const cController *controller, unsigned int step, unsigned int frame)
-{
-    const cNetPlayerRecord *player = FindPlayer(controller);
-    if (!m_isInRace || player == nullptr || player->gameId != m_hostGameId || frame >= player->emptyFrom || GetWantedDelay(frame) == 0)
+    m_begunStep = step + 1;
+    g_controlInterface->FollowTime(step, clock.PlayAt(step));
+    if (step % OFTEN != 90)             // not at once: the first steps say little
         return;
-    m_nextDelay = GetWantedDelay(frame);
-    m_nextDelayAfter = step;
+    TellWaits();
+    if (!m_isAlone)
+        MyPrintf("Network: step %u, the inputs count %d milliseconds later\n", step, clock.GetDelay());
 }
 
-bool cNetworkManager::IsFrameEmpty(const cController *controller, unsigned int frame) const
+bool cNetworkManager::WaitForStep(unsigned int step)
 {
+    if (m_step == step + 1)
+        return true;
+    const unsigned int since = PlatformMilliseconds();
+    bool hasWaited = false;
+    while (m_isInRace && m_transport != nullptr && !m_transport->GetStep(step, m_inputs)) {
+        if (m_isLeaving)
+            return false;
+        if (m_isAlone) {
+            m_transport->GoOnAlone(g_controlInterface->ReadNow(m_ownController));
+            continue;
+        }
+        if (hasWaited)
+            m_transport->WaitForStep();
+        hasWaited = true;
+        // It ends at the latest when the session takes the host as lost.
+        if (m_heldCallback != nullptr && m_heldCallback() == 0)
+            m_isLeaving = true;
+        else
+            Update();
+    }
+    if (!m_isInRace || m_transport == nullptr)
+        return false;
+    m_step = step + 1;
+    const unsigned int waited = PlatformMilliseconds() - since;
+    if (hasWaited && waited > 0) {
+        m_waits++;
+        m_waited += waited;
+        m_longestWait = std::max(m_longestWait, waited);
+    }
+    return true;
+}
+
+bool cNetworkManager::IsRacing(const cController *controller) const
+{
+    return m_isBroadcasting && m_isInRace && FindPlayer(controller) != nullptr;
+}
+
+const cControlData &cNetworkManager::ReadStep(const cController *controller, unsigned int step)
+{
+    static const cControlData none;
     const cNetPlayerRecord *player = FindPlayer(controller);
-    return player == nullptr || frame >= player->emptyFrom;
+    const int gameId = player != nullptr ? player->gameId : 0;
+    KeepInStep(step);
+    if (m_step != step + 1)
+        return none;
+    for (int i = 0; i < m_placeCount; i++) {
+        if (m_places[i] == gameId)
+            return m_inputs.inputs[i];
+    }
+    return none;
+}
+
+void cNetworkManager::KeepInStep(unsigned int step)
+{
+    if (m_isBroadcasting && WaitForStep(step))
+        BeginStep(step);
+}
+
+void cNetworkManager::SetDriving(bool isDriving) const
+{
+    if (m_transport != nullptr)
+        m_transport->SetDriving(isDriving);
+}
+
+bool cNetworkManager::HasLeft(int gameId, unsigned int step)
+{
+    sClosedStep inputs;
+    if (!m_isInRace || m_transport == nullptr || !m_transport->GetStep(step, inputs))
+        return false;
+    for (int i = 0; i < m_placeCount; i++) {
+        if (m_places[i] == gameId)
+            return inputs.sources[i] == STEP_GONE;
+    }
+    return false;
 }
 
 void cNetworkManager::RegisterController(int gameId, cController *controller)
@@ -907,178 +1076,30 @@ void cNetworkManager::RegisterController(int gameId, cController *controller)
     if (player == nullptr || controller == nullptr)
         return;
     player->controller = controller;
+    if (gameId == m_localGameId) {
+        m_ownController = controller;
+        if (m_transport != nullptr)
+            m_transport->SetController(controller);
+    }
     const cControlLock lock(g_controlInterface);
     controller->f178 = gameId != m_localGameId;
 }
 
 void cNetworkManager::SetBroadcastingControlData(int isBroadcasting)
 {
-    m_stopGameId = 0;
     m_isBroadcasting = isBroadcasting;
-    if (isBroadcasting)
+    if (isBroadcasting) {
+        int ids[MOST_PLAYERS], count;
+        GetActiveGameIDs(ids, count);
+        if (m_isInRace && m_transport != nullptr)
+            m_transport->CloseSteps(ids, count);
         return;
+    }
+    if (m_transport != nullptr)
+        m_transport->StopRace();
     m_isInRace = false;
     for (int i = m_playerCount - 1; i >= 0; i--) {
         if (m_players[i].hasGone)
             RemoveRecord(&m_players[i]);
     }
-}
-
-void cNetworkManager::SendControlData(int gameId, const cControlData &data, unsigned int frame, int type, int dest)
-{
-    sNetworkControlMessage message;
-    unsigned char bytes[sizeof(message)];
-    unsigned int tracker;
-    const cNetPlayerRecord *player = FindPlayer(gameId);
-    const bool isHost = gameId == m_hostGameId;
-    message.gameId = gameId;
-    message.data = data;
-    message.frame = frame;
-    message.race = m_race;
-    message.delays[0] = isHost ? GetWantedDelay(frame) : (unsigned char)1;
-    for (unsigned int i = 1; i <= (unsigned int)NET_INPUTS_AGAIN && i <= frame && player != nullptr && player->controller != nullptr; i++) {
-        const cNetFrames &known = gameId == m_localGameId ? player->sent : player->received;
-        if (!known.Has(frame - i))
-            continue;
-        message.before[i - 1] = player->controller->dataBuffer[(frame - i) & 0x3fff];
-        message.delays[i] = isHost ? GetWantedDelay(frame - i) : (unsigned char)1;
-    }
-    if (gameId == m_localGameId && m_heardStep != 0) {
-        const unsigned int held = PlatformMilliseconds() - m_heardAt;
-        message.heard = m_heardStep;
-        message.held = (unsigned char)(held < NET_NOT_HELD ? held : NET_NOT_HELD);
-    }
-    memcpy(bytes, &message, sizeof(message));
-    TransmitMessage(bytes, sizeof(bytes), type, dest, tracker);
-}
-
-// Sends our inputs of a step, once. The host also stops for a player who is further behind than the input delay.
-void cNetworkManager::BroadcastControlData(cController * /*controller*/, cControlData &data, unsigned int frame)
-{
-    cNetPlayerRecord *own = FindPlayer(m_localGameId);
-    if (own == nullptr || GetConnectionStatus() != 2)
-        return;
-    const bool isHost = m_localGameId == m_hostGameId;
-    if (!own->sent.Has(frame)) {
-        if (isHost) {
-            m_delaySteps[frame % DELAYS] = frame;
-            m_delays[frame % DELAYS] = (unsigned char)m_meter.Update();
-            m_meter.Sent(frame, PlatformMilliseconds());
-        }
-        SendControlData(m_localGameId, data, frame, isHost ? 0x4a : 0x12, 0);
-        own->sent.Add(frame);
-        m_transport->Update();        // on their way now, not with the next step
-    }
-    if (!isHost)
-        return;
-    const unsigned int newest = own->sent.GetNewest();
-    const unsigned int delay = (unsigned int)g_controlInterface->GetInputDelay();
-    for (int i = 0; i < m_playerCount; i++) {
-        const int gameId = m_players[i].gameId;
-        const unsigned int received = m_players[i].received.GetNewest();
-        if (gameId == m_hostGameId || m_players[i].hasGone || newest <= delay || received >= newest - delay)
-            continue;
-        StopForData(m_players[i].controller, received + 1);
-        if (i >= m_playerCount || m_players[i].gameId != gameId)
-            break;      // somebody has gone meanwhile; the next step looks after the others
-    }
-}
-
-void cNetworkManager::RequestControlData(cController *controller, unsigned int frame)
-{
-    const cNetPlayerRecord *player = FindPlayer(controller);
-    if (player == nullptr)
-        return;
-    // Retail asks the player, who may have gone. The host needs the step too, and has it at last when it goes on.
-    const int message[3] = { NET_MESSAGE_REPEAT_CONTROLS, (int)frame, player->gameId };
-    unsigned int tracker;
-    TransmitMessage((const unsigned char *)message, sizeof(message), 2, m_localGameId == m_hostGameId ? player->gameId : m_hostGameId, tracker);
-}
-
-// Takes the inputs of a player. The host passes them on to everyone else.
-void cNetworkManager::ReceiveControlData(const sNetworkControlMessage &message, int sender)
-{
-    cNetPlayerRecord *player = FindPlayer(message.gameId);
-    if (player == nullptr || player->controller == nullptr || message.gameId == m_localGameId || message.race != m_race || message.frame >= player->emptyFrom
-        || (sender != message.gameId && sender != m_hostGameId))        // nobody else speaks for a player
-        return;
-    if (message.gameId == m_hostGameId && message.frame > m_heardStep) {
-        m_heardStep = message.frame;
-        m_heardAt = m_cameAt;
-    }
-    if (m_localGameId == m_hostGameId)
-        m_meter.Answered((int)(player - m_players), message.heard, message.held, m_cameAt);
-    for (unsigned int i = NET_INPUTS_AGAIN; i > 0; i--) {
-        if (i <= message.frame && message.delays[i] != 0 && !player->received.Has(message.frame - i))
-            TakeControlData(*player, message.before[i - 1], message.frame - i, message.delays[i]);
-    }
-    TakeControlData(*player, message.data, message.frame, message.delays[0]);
-}
-
-void cNetworkManager::TakeControlData(cNetPlayerRecord &player, const cControlData &inputs, unsigned int frame, unsigned char delay)
-{
-    if (player.gameId == m_hostGameId) {
-        if (delay == 0 || delay > NET_LONGEST_INPUT_DELAY)
-            return;
-        m_delaySteps[frame % DELAYS] = frame;
-        m_delays[frame % DELAYS] = delay;
-    }
-    cControlData data = inputs;
-    player.controller->AddNewData(data, frame, frame);
-    if (!player.received.Has(frame))
-        player.received.Add(frame);
-    if (m_localGameId != m_hostGameId || player.sent.Has(frame))
-        return;
-    SendControlData(player.gameId, data, frame, 0x4a, 0);
-    player.sent.Add(frame);
-}
-
-void cNetworkManager::SendRequestedControlData(int gameId, unsigned int frame, int sender)
-{
-    const cNetPlayerRecord *player = FindPlayer(gameId);
-    if (player == nullptr || player->controller == nullptr)
-        return;
-    if (gameId == m_localGameId ? player->sent.GetNewest() < frame : m_localGameId != m_hostGameId || !player->received.Has(frame))
-        return;
-    // Not with GetData: it gives empty inputs for a step that this computer has not got to yet.
-    SendControlData(gameId, player->controller->dataBuffer[frame & 0x3fff], frame, 2, sender);
-}
-
-int cNetworkManager::IsFrameAvailable(cController *controller, unsigned int frame) const
-{
-    const cNetPlayerRecord *player = FindPlayer(controller);
-    return player == nullptr || frame >= player->emptyFrom || player->received.Has(frame);
-}
-
-void cNetworkManager::StopForData(cController *controller, unsigned int frame)
-{
-    const cNetPlayerRecord *player = FindPlayer(controller);
-    if (player == nullptr || m_isLeaving)
-        return;
-    m_stopGameId = player->gameId;
-    g_controlInterface->SetPaused(1);
-    const unsigned int since = PlatformMilliseconds();
-    unsigned int askedAt = since - ASK_AGAIN;
-    // It ends at the latest when the session takes this player as lost, and the host has said from which step on nothing comes any more.
-    while (m_stopGameId != 0 && !IsFrameAvailable(controller, frame)) {
-        if (PlatformMilliseconds() - askedAt >= ASK_AGAIN) {
-            RequestControlData(controller, frame);
-            askedAt = PlatformMilliseconds();
-        }
-        if (m_heldCallback != nullptr && m_heldCallback() == 0) {
-            m_isLeaving = true;
-            break;
-        }
-        Update();
-        if (m_transport != nullptr && m_stopGameId != 0 && !IsFrameAvailable(controller, frame))
-            m_transport->Wait(5);
-    }
-    m_stopGameId = 0;
-    g_controlInterface->SetPaused(0);
-    g_controlInterface->AlignInputFrames();
-    const unsigned int waited = PlatformMilliseconds() - since;
-    m_waits++;
-    m_waited += waited;
-    if (waited > m_longestWait)
-        m_longestWait = waited;
 }

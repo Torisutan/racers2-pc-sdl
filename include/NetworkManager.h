@@ -4,7 +4,7 @@
 // cNetworkManager: the network as the game sees it. The names are those of the PS2 version. Retail had DirectPlay 8 below it, the port has
 // include/NetSession.h, which is described in docs/NETWORK.md.
 
-#include "NetDelay.h"
+#include "NetSteps.h"
 #include "ControlData.h"        // cControlData
 #include "NetSession.h"         // eNetEnd
 #include "MostRacers.h"
@@ -20,43 +20,10 @@ struct cNetworkSessionDescription {     // 0x8c, cNetworkControl has five of the
     int  reserved88;                    // always 0
 };
 
-const int NET_INPUTS_AGAIN = 2;
-
-// The inputs of one player in one step.
-struct sNetworkControlMessage {
-    sNetworkControlMessage() : type(-100), gameId(0), frame(0), race(0), delays(), held(0), heard(0) {}
-
-    int          type;
-    int          gameId;                // whose inputs
-    cControlData data;
-    unsigned int frame;
-    unsigned int race;                  // port: of BeginControlData
-    // Port: the two steps before once more, in case their packets got lost. And what the host needs to find the delay, see NetDelay.h.
-    cControlData  before[NET_INPUTS_AGAIN];     // one step before, two steps before
-    unsigned char delays[1 + NET_INPUTS_AGAIN]; // that the host wants, with this step and with those before; 0 = that one is not here
-    unsigned char held;                 // milliseconds since the inputs `heard` have come
-    unsigned int  heard;                // to the host: the newest step that came from there, 0 = none
-};
-
-// The last steps that came from a player, or that went out for one.
-struct cNetFrames {
-    void         Reset();
-    void         Add(unsigned int frame);
-    bool         Has(unsigned int frame) const;
-    unsigned int GetNewest() const;     // 0 = none
-
-private:
-    unsigned int m_frames[0x40];
-    int          m_cursor;
-};
-
 struct cNetPlayerRecord {
     int          gameId;                // from 1 on, the same on every computer
     cController *controller;            // 0 until RegisterController
-    cNetFrames   received;
-    cNetFrames   sent;
     bool         hasGone;               // during a race the record stays
-    unsigned int emptyFrom;             // the first step without inputs of somebody who has gone; all computers need the same one
 };
 
 enum eTransmitResult { TRANSMIT_SENT = 2, TRANSMIT_FAILED = 3 };
@@ -78,9 +45,7 @@ struct cNetworkManager {
     // Shutdown the other functions do nothing.
     void Initialise(void (*handler)(void *, int, int), ePlatformReach reach, unsigned int (*findDataSum)());
     void Shutdown();
-    // Called with the GameID of a player who has gone, and the newest step that came from there. In a race it is the first step without inputs.
     eNetEnd GetEnd() const;             // why the last game is over, or could not be joined
-    void SetDeadPlayerCallback(void (*callback)(int, unsigned int)) { m_deadPlayerCallback = callback; }
 
     // Searches ask only this computer then, which may be outside of the local networks. A name or an address, with or without a port. "" = everyone
     // in the local networks again. After Initialise.
@@ -121,30 +86,24 @@ struct cNetworkManager {
     void GetActiveGameIDs(int *ids, int &outCount) const;
 
     void RegisterController(int gameId, cController *controller);
-    void BroadcastControlData(cController *controller, cControlData &data, unsigned int frame);
-    void RequestControlData(cController *controller, unsigned int frame);
-    int  IsFrameAvailable(cController *controller, unsigned int frame) const;
-    void StopForData(cController *controller, unsigned int frame);      // holds the game until this step has come
-    // Asked again and again while the game is held. 0 = the program is to end: StopForData returns without the step, now and from then on.
-    void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
     int  AreWeBroadcastingControlData() const { return m_isBroadcasting; }
-    void SetBroadcastingControlData(int isBroadcasting);        // 0 also ends the race
-    // The steps of a race count from 0 again. `race` is another number for each one and the same on all computers: inputs of the last race
-    // that come late, and those of a player who has begun the next one already, do not count. From here on somebody who leaves is waited
-    // for until EndControlData says up to which step there are inputs. The host finds that out by itself; it has everything that anybody
-    // has used already.
-    void BeginControlData(unsigned int race);
-    void EndControlData(int gameId, unsigned int frame);
-    // The delay of the inputs, see NetDelay.h. The first one comes from the host with the start of the race.
-    int  FindStartDelay() const;
-    void SetStartDelay(int delay);
-    void BeginStep(unsigned int step);                          // before its inputs are read; may change the delay
-    bool HasSentInputs(unsigned int step) const;                // our own
-    void UsedInputs(const cController *controller, unsigned int step, unsigned int frame);     // in `step` those of `frame`
-    bool IsFrameEmpty(const cController *controller, unsigned int frame) const;     // nobody drives any more
+    // 1: the race begins here, with step 0. The host closes the steps from now on (docs/DEDICATED.md). 0 also ends the race.
+    void SetBroadcastingControlData(int isBroadcasting);
+    // Before a race, and before the host begins it. `race` is another number for each one and the same on all computers: packets of the last race do not
+    // count. `ids`: the GameIDs of the players in the order that all computers have, also of those who have gone since the last race.
+    void BeginControlData(unsigned int race, const int *ids, int count);
+    bool IsRacing(const cController *controller) const;         // it belongs to a player of the race that runs
+    // The inputs of all in this step, the same on all computers. Waits until they are here, only for our own connection, never for a player. The clock of the
+    // race follows that of the host. Asked for as often as wanted.
+    const cControlData &ReadStep(const cController *controller, unsigned int step);
+    void KeepInStep(unsigned int step);
+    void SetDriving(bool isDriving) const;                      // false: from now on our own inputs are empty
+    bool HasLeft(int gameId, unsigned int step);                // the computer drives in this step
+    // Asked again and again while the game waits. 0 = the program is to end: nothing is waited for from then on.
+    void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
 
 private:
-    static const int MOST_PLAYERS = NET_MOST_PLAYERS;
+    static constexpr int MOST_PLAYERS = NET_MOST_PLAYERS;
     static_assert(MOST_PLAYERS <= MOST_RACERS, "each player has a car");
 
     cNetPlayerRecord *FindPlayer(int gameId);
@@ -156,19 +115,14 @@ private:
     void ForgetSession();
     void HandleEvents();
     void HandleMessage(int sender, const unsigned char *sent, int size);
-    void SendControlData(int gameId, const cControlData &data, unsigned int frame, int type, int dest);
-    void ReceiveControlData(const sNetworkControlMessage &message, int sender);
-    void TakeControlData(cNetPlayerRecord &player, const cControlData &data, unsigned int frame, unsigned char delay);
-    unsigned char GetWantedDelay(unsigned int frame) const;
-    void SendRequestedControlData(int gameId, unsigned int frame, int sender);
-    unsigned int FindFirstMissing(const cNetPlayerRecord &player) const;
     void LoseHost();
+    void BeginStep(unsigned int step);
+    bool WaitForStep(unsigned int step);
     void TellWaits();
     void RemoveRecord(cNetPlayerRecord *player);
 
     cNetworkTransport *m_transport = nullptr;
     void (*m_messageHandler)(void *, int, int) = nullptr;
-    void (*m_deadPlayerCallback)(int, unsigned int) = nullptr;
     cNetPlayerRecord   m_players[MOST_PLAYERS] = {};
     int                m_playerCount = 0;
     int                m_localGameId = 0;
@@ -176,23 +130,17 @@ private:
     int                m_serverIsReady = 0;
     int                m_isBroadcasting = 0;
     bool               m_isInRace = false;
-    unsigned int       m_race = 0;
-    int                m_stopGameId = 0;        // whose step StopForData waits for, 0 = nobody's
+    bool               m_isAlone = false;       // the host has gone
+    cController       *m_ownController = nullptr;
+    int                m_places[MOST_PLAYERS] = {};     // GameIDs, as in the steps
+    int                m_placeCount = 0;
+    unsigned int       m_begunStep = 0;         // + 1
+    unsigned int       m_step = 0;              // that m_inputs has, + 1
+    sClosedStep        m_inputs;
     unsigned int       m_lastTracker = 0;
     int (*m_heldCallback)() = nullptr;
     bool               m_isLeaving = false;     // what the held callback has said
-    // The delay that the host wants, by the step whose inputs said so.
-    static const int   DELAYS = 64;
-    unsigned int       m_delaySteps[DELAYS] = {};
-    unsigned char      m_delays[DELAYS] = {};
-    cNetDelayMeter     m_meter;                 // of the host
-    int                m_startDelay = 0;
-    int                m_nextDelay = 0;         // from the step after m_nextDelayAfter on, 0 = no other one
-    unsigned int       m_nextDelayAfter = 0;
-    unsigned int       m_cameAt = 0;                        // the message that is looked at
-    unsigned int       m_heardStep = 0, m_heardAt = 0;      // the newest inputs of the host
     unsigned int       m_waits = 0, m_waited = 0, m_longestWait = 0;        // for inputs since the log was told: how often, and milliseconds
-    unsigned int       m_waitsToldAt = 0;                   // the step
 };
 
 #endif // LR2_NETWORKMANAGER_H

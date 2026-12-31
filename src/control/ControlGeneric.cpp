@@ -30,7 +30,8 @@ cControllerMapper *cController::GetMapping(unsigned int index)
     return &mappings[index];
 }
 
-#include "ControlInterface.h"   // cControlInterface spine
+#include "ControlInterface.h"
+#include "PlatformTime.h"   // cControlInterface spine
 #include "KeyScript.h"
 // Device resolver singleton (pointer stored at 0x549e80); virtual slot 4 (vtable+0x10) resolves.
 #include "InputManager.h"   // g_inputManager @0x00549e80 -- GetDevice (virtual slot 4)
@@ -130,7 +131,7 @@ int cControlInterface::Restart(int arg)
     m_startTime.m_sec = 0;
     m_startTime.m_usec = 0;
     field18 = 0;
-    m_freshFrame = -1;
+    m_freshFrame = m_readUpTo = -1;
     for (int i = 0; i < count; ++i) {
         if (arg == 1 || controllers[i]->isNull == 1) {
             controllers[i]->deviceId = 0;
@@ -486,15 +487,25 @@ void cControlInterface::SetPaused(int paused)
         field64 = paused;
     }
 }
-// Port: a pause moves the start of the ticks by whole ones, so each may be wrong by one. In a network race there can be hundreds, whenever the inputs of
-// the others are late, and then the own ones would be taken from longer and longer ago. They are counted from the time that passed again.
-void cControlInterface::AlignInputFrames()
+// Port: the time of the race runs a little faster or slower until its steps begin when the network says. Nobody sees an eighth of a few milliseconds. If it is
+// far off, as after a wait, it is set at once.
+void cControlInterface::FollowTime(unsigned int frame, unsigned int at)
 {
+    const long long SECOND = 1000000, FAR_OFF = 100000;
     const cControlLock lock(this);
     cPhysicsTimeInfo now;
     GetTime(now);
+    const long long passed = (long long)now.m_elapsed.m_sec * SECOND + now.m_elapsed.m_usec - (long long)frame * fieldC * SECOND / field8;    // since this step
+    const long long ahead = passed - (long long)(int)(PlatformMilliseconds() - at) * 1000;
+    long long start = (long long)m_startTime.m_sec * SECOND + m_startTime.m_usec;
+    start += ahead > FAR_OFF || ahead < -FAR_OFF ? ahead : ahead / 8;
+    if (start < 0)
+        return;
+    m_startTime.m_sec = (unsigned int)(start / SECOND);
+    m_startTime.m_usec = (unsigned int)(start % SECOND);
+    GetTime(now);
     const int elapsed = (int)(now.m_elapsed.m_sec * field8 + now.m_elapsed.m_usec * field8 / 1000000);
-    m_startTime.m_ticks += now.m_elapsedTicks - elapsed;
+    m_startTime.m_ticks += now.m_elapsedTicks - elapsed;        // the ticks go with the time
 }
 
 void cControlInterface::SetMenuTakesInputs(int takes)
@@ -796,19 +807,28 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
     return 1;
 }
 
-// Port: after a wait the clock can be ahead of the steps. What is sent for a step is then the newest that is known, with every button that was pressed
-// since. Before it is sent only: everybody has to use the same.
-void cControlInterface::TakeNewestData(cController &controller, unsigned int frame)
+cControlData cControlInterface::ReadNow(const cController *wanted)
 {
-    const unsigned int MOST = 8, newest = (unsigned int)field4;
-    if (newest <= frame || newest > frame + MOST)
-        return;
-    cControlData data = controller.dataBuffer[newest & 0x3fff];
-    for (unsigned int i = frame; i < newest; i++) {
-        for (int j = 0; j < 2; j++)
-            data.m_buttons[j] |= controller.dataBuffer[i & 0x3fff].m_buttons[j];
+    const int MOST = 8;
+    const cControlLock lock(this);
+    cControlData data;
+    for (int i = 0; i < count; i++) {
+        if (controllers[i] != wanted || wanted == 0 || wanted->deviceId != 1)      // it may be gone already
+            continue;
+        cController &controller = *controllers[i];
+        if (KeyScript_Active()) {           // only the main thread reads then
+            data = *(const cControlData *)controller.GetLastUsedData();
+        } else {
+            PollInputDevices(1);
+            data = controller.sample;
+        }
+        for (int cell = field4 - m_readUpTo > MOST || m_readUpTo > field4 ? field4 : m_readUpTo + 1; cell >= 0 && cell <= field4; cell++) {
+            for (int j = 0; j < 2; j++)
+                data.m_buttons[j] |= controller.dataBuffer[cell & 0x3fff].m_buttons[j];
+        }
+        m_readUpTo = field4;
     }
-    controller.dataBuffer[frame & 0x3fff] = data;
+    return data;
 }
 
 // Port: the inputs of a step were stored when the time of the step before had come, so they are up to one step old. Now that the step begins, they are read
@@ -852,53 +872,31 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
     cController *controller = GetController(obj, mode, 0, 1);
     cControlData &out = *(cControlData *)data;
     out = neutral;
-    if (gpNetworkManager->AreWeBroadcastingControlData())
-        gpNetworkManager->BeginStep(frame);     // port: may change field1c
-    if (controller != 0) {
-        if (controller->f178 != 0 && frame >= (unsigned int)field1c &&      // port: retail does not wait for step 0
-            gpNetworkManager->AreWeBroadcastingControlData() &&
-            !gpNetworkManager->IsFrameAvailable(controller, frame - (unsigned int)field1c)) {
-            gpNetworkManager->StopForData(controller, frame - (unsigned int)field1c);
-        }
-        const bool broadcast = gpNetworkManager->AreWeBroadcastingControlData() && controller->f178 == 0;
-        cControlData ownData;
-        bool send = false;
-        {
+    if (controller != 0 && force == 0 && gpNetworkManager->IsRacing(controller)) {      // port: retail reads, sends and waits here
+        if (controller->f178 == 0) {
+            gpNetworkManager->SetDriving(true);
             const cControlLock lock(this);
-            if (field64 == 1 || controller->isNull == 1 || force == 1) {
-                PollInputDevices(1);
-                out = controller->sample;
-            } else {
-                if (controller->f178 == 0) {
-                    while (frame > (unsigned int)field4 || field4 == -1) {
-                        if (controller->deviceId != 1)
-                            return;
-                        PollInputDevices(0);
-                    }
-                }
-                unsigned int wanted = frame;
-                if (controller->deviceId == 1) {
-                    send = broadcast;
-                    // port. What was sent stays: everybody has to use the same.
-                    if (controller->f178 == 0 && !(send && gpNetworkManager->HasSentInputs(frame)) && !ReadAgain(frame) && send && !KeyScript_Active() &&
-                        m_freshFrame != (int)frame)
-                        TakeNewestData(*controller, frame);
-                    if (send)
-                        ownData = *(const cControlData *)controller->GetData(frame);
-                    wanted = frame - (unsigned int)field1c;
-                }
-                const bool isEmpty = controller->f178 != 0 && gpNetworkManager->AreWeBroadcastingControlData()
-                    && gpNetworkManager->IsFrameEmpty(controller, wanted);      // port: the buffer still has what was there before
-                if (isEmpty)
-                    ;
-                else if (controller->deviceId != 1 || frame >= (unsigned int)field1c)
-                    out = *(const cControlData *)controller->GetData(wanted);
-            }
+            while (KeyScript_Active() && controller->deviceId == 1 && (frame > (unsigned int)field4 || field4 == -1))
+                PollInputDevices(0);
         }
-        if (controller->deviceId == 1 && frame >= (unsigned int)field1c && gpNetworkManager->AreWeBroadcastingControlData())
-            gpNetworkManager->UsedInputs(controller, frame, frame - (unsigned int)field1c);
-        if (send)       // port: after the lock is released; retail sends before it reads the delayed frame
-            gpNetworkManager->BroadcastControlData(controller, ownData, frame);
+        out = gpNetworkManager->ReadStep(controller, frame);
+    } else if (controller != 0) {
+        const cControlLock lock(this);
+        if (field64 == 1 || controller->isNull == 1 || force == 1) {
+            PollInputDevices(1);
+            out = controller->sample;
+        } else {
+            if (controller->f178 == 0) {
+                while (frame > (unsigned int)field4 || field4 == -1) {
+                    if (controller->deviceId != 1)
+                        return;
+                    PollInputDevices(0);
+                }
+            }
+            if (controller->deviceId == 1 && controller->f178 == 0)
+                ReadAgain(frame);           // port
+            out = *(const cControlData *)controller->GetData(frame);
+        }
     }
     if (field68 == 1) {
         float steer = (float)out.m_axis[0] * (1.0f / 127.0f) * -1.0f;

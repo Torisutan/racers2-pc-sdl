@@ -187,11 +187,52 @@ static void TestReadAgain()
     controller.f178 = 1;                            // somebody else's
     controller.dataBuffer[11] = nothing;
     CHECK(controls.ReadAgain(11) && controller.dataBuffer[11].m_buttons[1] == 0);
+
+    // For the network: what is down now, and every button since the last time.
+    controller.f178 = 0;
+    controls.field18 = 0;
+    controller.AddNewData(nothing, 0, 11);
+    controller.dataBuffer[9] = other;
+    controls.m_readUpTo = 8;
+    input.keyboard.button = 28;
+    const int cell = controls.field4;
+    controls.SetPaused(1);                          // the clock stands still
+    cControlData read = controls.ReadNow(&controller);
+    CHECK((read.m_buttons[1] & 1 << 2) != 0 && controls.m_readUpTo == controls.field4 && (cell != controls.field4 || read.m_buttons[1] == ((1 << 5) | (1 << 2))));
+    input.keyboard.button = -1;
+    read = controls.ReadNow(&controller);
+    CHECK((read.m_buttons[1] & 1 << 2) == 0 && (read.m_buttons[1] & 1 << 5) == 0);
+    CHECK(controls.ReadNow(&controller + 1).m_buttons[1] == 0 && controls.ReadNow(nullptr).m_buttons[1] == 0);      // not one of ours
+    controls.SetPaused(0);
+
     controls.controllers[0] = first;
     controls.count = count;
     controls.field4 = newest;
-    controls.m_freshFrame = -1;
+    controls.m_freshFrame = controls.m_readUpTo = -1;
     g_inputManager = manager;
+}
+
+// The clock of a race goes to where the network wants it: at once if it is far off, else little by little.
+static void TestFollowTime()
+{
+    cControlInterface &controls = *g_controlInterface;
+    const cPhysicsTimeInfo start = controls.m_startTime;
+    const auto Ahead = [&](unsigned int step, unsigned int at) {        // milliseconds
+        cPhysicsTimeInfo now;
+        controls.GetTime(now);
+        return (int)(now.m_elapsed.m_sec * 1000 + now.m_elapsed.m_usec / 1000 - step * controls.fieldC * 1000 / controls.field8) - (int)(PlatformMilliseconds() - at);
+    };
+    cPhysicsTimeInfo now;
+    controls.GetTime(now);
+    const unsigned int step = (now.m_elapsed.m_sec + 1) * controls.field8 / controls.fieldC, at = PlatformMilliseconds();
+    controls.FollowTime(step, at - 500);
+    CHECK(abs(Ahead(step, at - 500)) <= 3);
+    controls.FollowTime(step, at - 540);
+    CHECK(abs(Ahead(step, at - 540) + 35) <= 3);
+    for (int i = 0; i < 60; i++)
+        controls.FollowTime(step, at - 540);
+    CHECK(abs(Ahead(step, at - 540)) <= 3);
+    controls.m_startTime = start;
 }
 
 // A gamepad drives without a choice in the menu, beside the keyboard: the layout of the PlayStation 2, and the triggers.
@@ -407,26 +448,6 @@ static void TestNetMessages()
 {
     const int loaded[2] = { NET_MESSAGE_LOADED, -2 };
     CheckMessage(loaded, sizeof(loaded), { 5, 0xff, 0xff, 0xff, 0xfe });
-    const int repeat[3] = { NET_MESSAGE_REPEAT_CONTROLS, 0x12345678, 5 };
-    CheckMessage(repeat, sizeof(repeat), { 131, 0x12, 0x34, 0x56, 0x78, 0, 0, 0, 5 });
-    const int gone[3] = { NET_MESSAGE_PLAYER_GONE, 3, 0x01020304 };
-    CheckMessage(gone, sizeof(gone), { 10, 0, 0, 0, 3, 1, 2, 3, 4 });
-    sNetworkControlMessage controls;
-    controls.gameId = 7;
-    controls.frame = 0x00010203;
-    controls.race = 0x04050607;
-    controls.data.m_buttons[0] = 0x81;
-    controls.data.m_buttons[1] = 2;
-    controls.data.m_axis[0] = -127;
-    controls.data.m_axis[1] = 5;
-    controls.before[0].m_buttons[0] = 9;
-    controls.before[1].m_axis[1] = 10;
-    controls.delays[0] = 3;
-    controls.delays[2] = 4;
-    controls.held = 200;
-    controls.heard = 0x00010201;
-    CheckMessage(&controls, sizeof(controls), { 130, 0, 0, 0, 7, 0x81, 2, 0x81, 5, 0, 1, 2, 3, 4, 5, 6, 7, 9, 0, 0, 0, 0, 0, 0, 10, 3, 0, 4, 200, 0, 1, 2, 1 });
-
     const int small[] = { NET_MESSAGE_ALL_FINISHED, NET_MESSAGE_PREPARE_RACE, NET_MESSAGE_SYNC_PULSE, NET_MESSAGE_GAME_OVER, NET_MESSAGE_NEXT_RACE,
                           NET_MESSAGE_SAME_RACE, NET_MESSAGE_SEND_AGAIN };
     const unsigned char smallSent[] = { 6, 7, 9, 11, 12, 13, 14 };
@@ -483,7 +504,7 @@ static void TestNetMessages()
     start.m_gameMode = 2;
     start.m_ids[7] = 0x01020304;
     start.m_entryC[9] = 5;
-    start.m_inputDelay = 6;
+    start.m_inputDelay = 6;     // nobody uses it, but it is on its way
     start.m_time = 0xfffffffeu;
     start.m_catchUp = 7;
     start.m_numComputers = 3;
@@ -504,7 +525,7 @@ static void TestNetMessages()
     unsigned char bytes[16] = {};
     const int unknown[2] = { 0x7f, 0 };
     CHECK(WriteNetMessage(unknown, sizeof(unknown), bytes, sizeof(bytes)) == 0 && WriteNetMessage(unknown, 3, bytes, sizeof(bytes)) == 0);
-    for (int type : { 0, 17, 127, 132, 255 }) {
+    for (int type : { 0, 10, 17, 127, 130, 131, 132, 133, 255 }) {
         unsigned char come[16];
         bytes[0] = (unsigned char)type;
         CHECK(ReadNetMessage(bytes, 5, come, sizeof(come)) == 0 && ReadNetMessage(bytes, 0, come, sizeof(come)) == 0);
@@ -519,14 +540,11 @@ struct cNetComputer {
     };
     cNetworkManager     network;
     std::vector<sTaken> taken;
-    int                 gone;           // of the last call for a player who has gone
     static unsigned int sDataSum;
-    unsigned int        lastFrame;
 
-    cNetComputer() : gone(0), lastFrame(0)
+    cNetComputer()
     {
         network.Initialise(Take, REACH_THIS_COMPUTER, [] { return sDataSum; });
-        network.SetDeadPlayerCallback(Gone);
     }
     void Update()
     {
@@ -540,17 +558,13 @@ struct cNetComputer {
         return std::vector<int>(ids, ids + count);
     }
 
-private:
     static thread_local cNetComputer *sUpdating;
+
+private:
     static void Take(void *message, int size, int sender)
     {
         const unsigned char *bytes = (const unsigned char *)message;
         sUpdating->taken.push_back({ sender, Bytes(bytes, bytes + size) });
-    }
-    static void Gone(int player, unsigned int frame)
-    {
-        sUpdating->gone = player;
-        sUpdating->lastFrame = frame;
     }
 };
 thread_local cNetComputer *cNetComputer::sUpdating;
@@ -588,26 +602,6 @@ static int Transmit(cNetComputer &computer, int number, int type, int dest)
     unsigned int tracker;
     memcpy(bytes, message, sizeof(message));
     return computer.network.TransmitMessage(bytes, sizeof(bytes), type, dest, tracker);
-}
-
-struct sUpdateThread {
-    cNetComputer     *computer;
-    std::atomic<bool> end;
-};
-static void UpdateAlone(void *data)
-{
-    sUpdateThread &thread = *(sUpdateThread *)data;
-    while (!thread.end) {
-        thread.computer->Update();
-        PlatformSleep(1);
-    }
-}
-
-static void LeaveSoon(void *data)
-{
-    cNetComputer &computer = *(cNetComputer *)data;
-    PlatformSleep(100);
-    computer.network.CloseClient();
 }
 
 // Whether they are good cannot be seen, but a buffer that is only filled in part can.
@@ -767,102 +761,10 @@ static void TestNetworkManager()
     CHECK(client.taken.size() == 2 && Got(client, 10) && Got(client, 23));
     CHECK(other.taken.size() == 3 && Got(other, 10) && Got(other, 20) && Got(other, 22));
 
-    // Inputs. Each computer has a controller for every player.
-    std::vector<cController> *const controllers[3] = { &hostControllers, &clientControllers, &otherControllers };
-    static cControlData buffers[3][3][0x4000];
-    cNetComputer *const computers[3] = { &host, &client, &other };
-    for (int i = 0; i < 3; i++) {
-        for (int player = 0; player < 3; player++) {
-            (*controllers[i])[(size_t)player].dataBuffer = buffers[i][player];
-            (*controllers[i])[(size_t)player].mapMax = 0;        // what comes from the others counts before this computer has got there
-        }
-    }
-    const auto Input = [](int player, unsigned int frame) {
-        cControlData data;
-        data.m_buttons[0] = (unsigned char)frame;
-        data.m_buttons[1] = (unsigned char)(200 + player);
-        data.m_axis[0] = (signed char)(player * 30 + (int)frame);
-        data.m_axis[1] = (signed char)-(int)frame;
-        return data;
-    };
-    const auto Same = [](const cControlData &a, const cControlData &b) { return memcmp(&a, &b, sizeof(a)) == 0; };
-    const auto Play = [&](int i, unsigned int frame) {
-        cController &own = (*controllers[i])[(size_t)i];
-        cControlData data = Input(i, frame);
-        own.AddNewData(data, frame, frame);
-        computers[i]->network.BroadcastControlData(&own, data, frame);
-    };
-    CHECK(client.network.IsFrameAvailable(&clientControllers[0], 1));        // not registered: nothing to wait for
-    // The host does not know the controllers yet, so the first step of the others is lost.
-    client.network.RegisterController(2, &clientControllers[1]);
-    other.network.RegisterController(3, &otherControllers[2]);
-    Play(1, 1);
-    Play(2, 1);
-    for (int i = 0; i < 50; i++) {
-        UpdateUntil({ &host, &client, &other }, [] { return true; });
-        PlatformSleep(1);
-    }
-    for (int i = 0; i < 3; i++) {
-        for (int player = 0; player < 3; player++)
-            computers[i]->network.RegisterController(player + 1, &(*controllers[i])[(size_t)player]);
-        for (int player = 0; player < 3; player++)
-            CHECK((*controllers[i])[(size_t)player].f178 == (player != i));
-    }
-    CHECK(!host.network.IsFrameAvailable(&hostControllers[1], 1));
-    {
-        sUpdateThread thread = { &client, { false } };
-        cPlatformThread *running = PlatformStartThread(UpdateAlone, &thread, "other computer", PRIORITY_NORMAL);
-        host.network.StopForData(&hostControllers[1], 1);
-        thread.end = true;
-        PlatformJoinThread(running);
-    }
-    CHECK(host.network.IsFrameAvailable(&hostControllers[1], 1) && Same(buffers[0][1][1], Input(1, 1)));
-    {
-        // From one who is not the host: the question and the answer go through the host.
-        sUpdateThread thread[2] = { { &host, { false } }, { &client, { false } } };
-        cPlatformThread *const running[2] = { PlatformStartThread(UpdateAlone, &thread[0], "other computer", PRIORITY_NORMAL), PlatformStartThread(UpdateAlone, &thread[1], "other computer", PRIORITY_NORMAL) };
-        other.network.StopForData(&otherControllers[1], 1);
-        for (int i = 0; i < 2; i++) {
-            thread[i].end = true;
-            PlatformJoinThread(running[i]);
-        }
-    }
-    CHECK(Same(buffers[2][1][1], Input(1, 1)));
-    for (unsigned int frame = 2; frame < 12; frame++) {
-        Play(1, frame);
-        Play(2, frame);
-        CHECK(UpdateUntil({ &host, &client, &other }, [&] { return host.network.IsFrameAvailable(&hostControllers[1], frame) && host.network.IsFrameAvailable(&hostControllers[2], frame); }));
-        Play(0, frame);
-        CHECK(UpdateUntil({ &host, &client, &other }, [&] {
-            return client.network.IsFrameAvailable(&clientControllers[0], frame) && client.network.IsFrameAvailable(&clientControllers[2], frame)
-                && other.network.IsFrameAvailable(&otherControllers[0], frame) && other.network.IsFrameAvailable(&otherControllers[1], frame);
-        }));
-        for (int i = 0; i < 3; i++) {
-            for (int player = 0; player < 3; player++)
-                CHECK(Same(buffers[i][player][frame], Input(player, frame)));
-        }
-    }
-
-    // Nobody speaks for somebody else.
-    sNetworkControlMessage forged;
-    unsigned char bytes[sizeof(forged)];
-    forged.gameId = 3;
-    forged.frame = 50;
-    memcpy(bytes, &forged, sizeof(forged));
-    CHECK(client.network.TransmitMessage(bytes, sizeof(bytes), 0x4b, 0, tracker) == TRANSMIT_SENT && Transmit(client, 24, 0x4b, 0) == TRANSMIT_SENT);
-    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return Got(host, 24) && Got(other, 24); }));
-    CHECK(!host.network.IsFrameAvailable(&hostControllers[2], 50));
-    // Nor do the inputs of another race count.
-    for (unsigned int race = 1; race < 3; race++) {
-        forged.gameId = 2;
-        forged.race = race - 1;
-        forged.frame = 50 + race;
-        memcpy(bytes, &forged, sizeof(forged));
-        CHECK(client.network.TransmitMessage(bytes, sizeof(bytes), 0x4b, 0, tracker) == TRANSMIT_SENT);
-    }
-    CHECK(UpdateUntil({ &host, &client, &other }, [&] { return host.network.IsFrameAvailable(&hostControllers[1], 51); }));
-    CHECK(Transmit(client, 25, 0x4b, 0) == TRANSMIT_SENT && UpdateUntil({ &host, &client, &other }, [&] { return Got(host, 25) && Got(other, 25); }));
-    CHECK(!host.network.IsFrameAvailable(&hostControllers[1], 52));
+    // Inputs only count in a race, and the game does not get them.
+    host.taken.clear();
+    const unsigned char forged[] = { 132, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1 };
+    CHECK(client.network.TransmitMessage(forged, sizeof(forged), 3, 1, tracker) == TRANSMIT_FAILED);
 
     // More than a connection takes at once. Nothing gets lost, and nothing overtakes.
     host.taken.clear();
@@ -885,34 +787,17 @@ static void TestNetworkManager()
     }
     CHECK(host.taken.empty() && UpdateUntil({ &host, &client, &other }, [&] { return host.taken.size() == 1; }));
 
-    // The program is to end while the host waits: it stops at once, and does not wait for anything else.
-    static int timesAsked;
-    timesAsked = 0;
-    host.network.SetHeldCallback([] { return ++timesAsked < 3 ? 1 : 0; });
-    host.network.StopForData(&hostControllers[1], 500);
-    CHECK(timesAsked == 3 && !host.network.IsFrameAvailable(&hostControllers[1], 500));
-    host.network.StopForData(&hostControllers[2], 500);
-    CHECK(timesAsked == 3 && host.List().size() == 3);
-    host.network.SetHeldCallback(nullptr);
-
-    // One leaves while the host waits for a step, then the host.
-    UpdateUntil({ &host }, [] { return true; });
-    cPlatformThread *leaving = PlatformStartThread(LeaveSoon, &client, "other computer", PRIORITY_NORMAL);
-    host.network.StopForData(&hostControllers[1], 500);
-    PlatformJoinThread(leaving);
-    CHECK(client.List().empty() && client.network.GetConnectionStatus() == 0 && client.gone == 0);
+    // One leaves, then the host.
+    client.network.CloseClient();
+    CHECK(client.List().empty() && client.network.GetConnectionStatus() == 0);
     CHECK(UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; }));
-    CHECK(host.List() == std::vector<int>({ 1, 3 }) && other.List().size() == 2 && host.gone == 2 && host.lastFrame == 51 && other.gone == 2);
+    CHECK(host.List() == std::vector<int>({ 1, 3 }));
     host.network.CloseServer();
     CHECK(UpdateUntil({ &other }, [&] { return other.network.GetConnectionStatus() == 0 && other.List().empty(); }));
-    CHECK(other.gone == 1 && other.network.GetHostPlayerGameID() == 1);      // cNetworkControl recognises the host by it afterwards
-    for (std::vector<cController> *list : controllers) {
-        for (cController &controller : *list)
-            controller.dataBuffer = 0;      // not from the game's memory
-    }
+    CHECK(other.network.GetHostPlayerGameID() == 1);        // cNetworkControl recognises the host by it afterwards
 }
 
-// During a race: one leaves whose last inputs have not come to everyone, then the host.
+// During a race: one leaves, then the host. Each computer only looks after itself here, and waits for the steps in between.
 static void TestLeavingARace()
 {
     char name[24];
@@ -936,99 +821,74 @@ static void TestLeavingARace()
         CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return host.List().size() == (size_t)i + 1 && computer.List().size() == (size_t)i + 1; }));
     }
 
-    static cControlData buffers[3][3][0x4000];
-    const auto Input = [](size_t player, unsigned int frame) {
-        cControlData data;
-        data.m_buttons[0] = (unsigned char)(frame + 1);
-        data.m_buttons[1] = (unsigned char)(100 + player);
-        return data;
+    const auto Wait = [&](size_t i, unsigned int step) {
+        cNetComputer::sUpdating = computers[i];
+        computers[i]->network.ReadStep(&controllers[i][i], step);
+        return !computers[i]->network.HasLeft((int)i + 1, step);
     };
-    const auto Play = [&](size_t i, unsigned int frame) {
-        cControlData data = Input(i, frame);
-        controllers[i][i].AddNewData(data, frame, frame);
-        computers[i]->network.BroadcastControlData(&controllers[i][i], data, frame);
-    };
-    const auto Has = [&](size_t i, size_t player, unsigned int frame) { return computers[i]->network.IsFrameAvailable(&controllers[i][player], frame) != 0; };
-    const auto IsEmpty = [&](size_t i, size_t player, unsigned int frame) { return computers[i]->network.IsFrameEmpty(&controllers[i][player], frame); };
-    g_controlInterface->SetInputDelay(2);
+    const int ids[4] = { 3, 1, 2, 9 };                      // in the order of the race; the last one has gone before it
     for (size_t i = 0; i < 3; i++) {
         for (size_t player = 0; player < 3; player++) {
-            controllers[i][player].dataBuffer = buffers[i][player];
-            controllers[i][player].mapMax = 1000;
-            if (i != 2 || player != 1)      // so the third one misses everything from the second one
-                computers[i]->network.RegisterController((int)player + 1, &controllers[i][player]);
+            computers[i]->network.RegisterController((int)player + 1, &controllers[i][player]);
+            CHECK(controllers[i][player].f178 == (player != i));
+        }
+        CHECK(!computers[i]->network.IsRacing(&controllers[i][i]));
+    }
+    for (unsigned int race = 7; race < 9; race++) {         // steps of the race before do not count in the next one
+        for (cNetComputer *computer : computers)
+            computer->network.BeginControlData(race, ids, 4);
+        for (const size_t i : { (size_t)1, (size_t)2, (size_t)0 }) {
+            computers[i]->network.SetBroadcastingControlData(1);
+            CHECK(computers[i]->network.IsRacing(&controllers[i][0]));
+        }
+        for (unsigned int step = 0; step < 40; step++) {
+            for (size_t i = 0; i < 3; i++) {
+                CHECK(Wait(i, step) && computers[i]->network.HasLeft(9, step));
+                for (int id = 1; id <= 3; id++)
+                    CHECK(!computers[i]->network.HasLeft(id, step));
+            }
+        }
+        CHECK(!host.network.HasLeft(9, 5000));              // that step is not there yet
+        if (race == 7) {
+            for (cNetComputer *computer : computers)
+                computer->network.SetBroadcastingControlData(0);
         }
     }
 
-    // Steps from the race before do not count in the next one.
-    Play(0, 1);
-    CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return Has(1, 0, 1) && Has(2, 0, 1); }));
-    for (cNetComputer *computer : computers) {
-        computer->network.BeginControlData(7);
-        computer->network.SetBroadcastingControlData(1);
-    }
-    CHECK(!Has(1, 0, 1) && !Has(2, 0, 1) && host.List().size() == 3);
-
-    for (unsigned int frame = 0; frame < 10; frame++) {
-        Play(1, frame);
-        Play(2, frame);
-        CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return Has(0, 1, frame) && Has(0, 2, frame) && Has(1, 2, frame); }));
-        Play(0, frame);
-        CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return Has(1, 0, frame) && Has(2, 0, frame); }));
-    }
-    Play(1, 10);
-    Play(1, 11);
-    Play(1, 13);        // there is a gap before this one, so nobody has used it
-    CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return Has(0, 1, 13) && Has(0, 1, 11) && Has(0, 1, 10); }));
-    for (int i = 0; i < 50; i++) {
-        UpdateUntil({ &host, &leaver, &other }, [] { return true; });
-        PlatformSleep(1);
-    }
-    other.network.RegisterController(2, &controllers[2][1]);
-
+    // The same step is the first one without a player for all.
     leaver.network.CloseClient();
-    CHECK(controllers[1][0].f178 == 0);
-    CHECK(UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; }));
-    CHECK(host.List() == std::vector<int>({ 1, 3 }) && other.List().size() == 2 && host.gone == 2 && host.lastFrame == 12 && other.gone == 2);
-    CHECK(Has(0, 1, 12) && IsEmpty(0, 1, 12) && !IsEmpty(0, 1, 11));
-    CHECK(!Has(2, 1, 11) && !Has(2, 1, 12) && !Has(2, 1, 500) && !IsEmpty(2, 1, 500));     // the host has not said it yet
-    other.network.EndControlData(2, host.lastFrame);
-    CHECK(!Has(2, 1, 11) && Has(2, 1, 12) && IsEmpty(2, 1, 12) && !IsEmpty(2, 1, 11));
-    {
-        // What is missing before that comes from the host.
-        sUpdateThread thread = { &host, { false } };
-        cPlatformThread *running = PlatformStartThread(UpdateAlone, &thread, "other computer", PRIORITY_NORMAL);
-        for (unsigned int frame = 7; frame < 12; frame++)
-            other.network.StopForData(&controllers[2][1], frame);
-        thread.end = true;
-        PlatformJoinThread(running);
+    CHECK(controllers[1][0].f178 == 0 && leaver.List().empty());
+    unsigned int first[3] = {};
+    for (unsigned int step = 40; step < 100; step++) {
+        for (const size_t i : { (size_t)0, (size_t)2 }) {
+            CHECK(Wait(i, step));
+            if (first[i] == 0 && computers[i]->network.HasLeft(2, step))
+                first[i] = step;
+            CHECK((first[i] != 0) == computers[i]->network.HasLeft(2, step) && !computers[i]->network.HasLeft(1, step) && !computers[i]->network.HasLeft(3, step));
+        }
     }
-    for (unsigned int frame = 7; frame < 12; frame++) {
-        const cControlData expected = Input(1, frame);
-        CHECK(memcmp(&buffers[2][1][frame], &expected, sizeof(expected)) == 0);
-    }
-    // The host waits for nobody who has gone.
-    for (unsigned int frame = 10; frame < 20; frame++) {
-        Play(2, frame);
-        CHECK(UpdateUntil({ &host, &other }, [&] { return Has(0, 2, frame); }));
-        Play(0, frame);
-        CHECK(UpdateUntil({ &host, &other }, [&] { return Has(2, 0, frame); }));
-    }
+    CHECK(first[0] != 0 && first[0] == first[2]);
+    CHECK(UpdateUntil({ &host, &other }, [&] { return host.List() == std::vector<int>({ 1, 3 }) && other.List().size() == 2; }));
 
-    // Without the host the race goes on alone.
+    // The program is to end while it waits: it stops at once, and does not wait for anything else.
+    static int timesAsked;
+    timesAsked = 0;
+    host.network.SetHeldCallback([] { return ++timesAsked < 3 ? 1 : 0; });
+    Wait(0, 5000);
+    CHECK(timesAsked == 3);
+    Wait(0, 5001);
+    CHECK(timesAsked == 3);
+    host.network.SetHeldCallback(nullptr);
+
+    // Without the host the race goes on alone, and at once.
     host.network.CloseServer();
     CHECK(UpdateUntil({ &other }, [&] { return other.network.GetConnectionStatus() == 0 && other.List() == std::vector<int>({ 3 }); }));
-    CHECK(other.network.GetLocalPlayerGameID() == 3 && Has(2, 0, 20) && IsEmpty(2, 0, 20) && !IsEmpty(2, 0, 19));
-    Play(2, 20);
+    for (unsigned int step = 100; step < 5000; step++)
+        CHECK(Wait(2, step));
+    CHECK(other.network.HasLeft(1, 4999) && other.network.HasLeft(2, 4999) && other.network.GetLocalPlayerGameID() == 3);
     CHECK(controllers[2][0].f178 == 1);
     other.network.SetBroadcastingControlData(0);
-    CHECK(controllers[2][0].f178 == 0 && controllers[2][1].f178 == 0 && other.List() == std::vector<int>({ 3 }));
-
-    g_controlInterface->SetInputDelay(0);
-    for (std::vector<cController> &list : controllers) {
-        for (cController &controller : list)
-            controller.dataBuffer = 0;      // not from the game's memory
-    }
+    CHECK(controllers[2][0].f178 == 0 && controllers[2][1].f178 == 0 && other.List() == std::vector<int>({ 3 }) && !other.network.IsRacing(&controllers[2][2]));
 }
 
 static sBrickCreationWrapper MakeCar(int number)
@@ -1106,15 +966,13 @@ static void TestNetValues()
         sPacket_RaceStarting start = {};
         start.m_raceSetting27f8 = start.m_laps = start.m_catchUp = 1;
         start.m_numPlayers = 8;
-        start.m_inputDelay = NET_LONGEST_INPUT_DELAY;
         for (int i = 0; i < 8; i++)
             start.m_ids[i] = 7 - i;
         change(start);
         return IsNetStartUsable(start);
     };
-    CHECK(Start([](sPacket_RaceStarting &) {}) && Start([](sPacket_RaceStarting &start) { start.m_inputDelay = 1; start.m_catchUp = 0; }));
+    CHECK(Start([](sPacket_RaceStarting &) {}) && Start([](sPacket_RaceStarting &start) { start.m_catchUp = 0; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 9; }) && !Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 0; }));
-    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_inputDelay++; }) && !Start([](sPacket_RaceStarting &start) { start.m_inputDelay = 0; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; }) && Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; start.m_numPlayers = 7; }));
     CHECK(Start([](sPacket_RaceStarting &start) { start.m_strength = NET_STRENGTH_HARD; }) && !Start([](sPacket_RaceStarting &start) { start.m_strength = NET_STRENGTHS; })
           && !Start([](sPacket_RaceStarting &start) { start.m_strength = -1; }));
@@ -1165,7 +1023,6 @@ struct cLobbyComputer {
     static int      messages;       // that have come, at all computers
     bool            hasStarted = false, hasClosedMenu = false, hasBadCar = false;
     sRaceData       race;           // as it was then
-    int             inputDelay = 0;
 
     cLobbyComputer(const char *letters, int seed)
         : control(MakeInit()), name(letters), number(seed)
@@ -1219,13 +1076,11 @@ struct cLobbyComputer {
     void Update()
     {
         Use();
-        g_controlInterface->SetInputDelay(0);
         network.Update();
         if (!hasStarted && (control.m_serverState == 5 || control.m_clientState == 7)) {
             hasStarted = true;
             hasClosedMenu = gTheGameManager.m_menuMgr->m_depth == 1 && gTheGameManager.m_menuMgr->m_nextMenu == -1 && gTheGameManager.m_menuMgr->m_pendingAction == 1;
             race = *gpRaceData;
-            inputDelay = g_controlInterface->GetInputDelay();
         }
         control.m_tracker.UpdateTrackers();
         if (control.m_netMode == 1)
@@ -1424,13 +1279,12 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
 
     for (const sNetPlayer &player : host.control.m_players)
         CHECK(player.m_id == -1 || player.m_timerArmed == 0);
-    CHECK(host.inputDelay >= 1 && host.inputDelay < NET_LONGEST_INPUT_DELAY);
     CHECK(host.control.m_players[host.control.FindPlayer(host.network.GetLocalPlayerGameID())].m_timer == 0.0f);
     CHECK(host.control.m_frameCounter != 0);
 
     for (cLobbyComputer *computer : all) {
         const sRaceData &race = computer->race;
-        CHECK(computer->hasClosedMenu && computer->inputDelay == host.inputDelay && computer->control.m_frameCounter == host.control.m_frameCounter);
+        CHECK(computer->hasClosedMenu && computer->control.m_frameCounter == host.control.m_frameCounter);
         CHECK(race.m_mode == 2 && race.m_storyActive == 0 && race.m_gameMode == 2 && race.m_catchUp == 1 && race.m_numRacers == 4);
         CHECK(race.m_world == 0 && race.m_track == 1 && race.m_numLaps == 2 && race.m_numLeagueRaces == 3 && race.m_leagueRace == 0);
         CHECK(race.m_leagueKind[2] == 2 && race.m_leagueTrack[2] == 3 && race.m_leagueLaps[2] == 4);
@@ -1504,7 +1358,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     late.Use();
     sPacket_RaceStarting start = {};
     start.m_type = NET_MESSAGE_START_RACE;
-    start.m_raceSetting27f8 = start.m_laps = start.m_inputDelay = 1;
+    start.m_raceSetting27f8 = start.m_laps = 1;
     start.m_numPlayers = 4;
     for (int i = 0; i < 4; i++)
         start.m_ids[i] = host.race.m_players[i].m_unk04;
@@ -1538,7 +1392,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     host.control.m_timer = 0.0f;
     host.hasStarted = false;
     host.control.ServerStartingRace();
-    CHECK(UpdateLobby(all, [&] { return host.hasStarted; }) && host.inputDelay >= 1 && host.inputDelay < NET_LONGEST_INPUT_DELAY);
+    CHECK(UpdateLobby(all, [&] { return host.hasStarted; }));
 
     // With computer drivers up to the number of cars that the host wants, but not in a battle.
     const auto Computers = [&](const char *option, int mode) {
@@ -1592,24 +1446,26 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     all[1]->Use();
     all[1]->control.StopClient();
     CHECK(UpdateLobby({ &host, all[2], &late }, [&] { return host.control.m_serverState == 7 && all[2]->control.m_clientState == 9 && late.control.m_clientState == 9; }));
+    const int step = (int)g_controlInterface->fieldC;
+    for (cLobbyComputer *computer : { &late, all[2], &host }) {
+        computer->network.BeginControlData(5, start.m_ids, 4);      // the last one had a start of its own above
+        computer->network.SetBroadcastingControlData(1);
+    }
     for (cLobbyComputer *computer : { &host, all[2], &late }) {
         const sNetPlayer &gone = computer->control.m_players[computer->control.FindPlayer(leaver)];
-        CHECK(gone.m_deathTime == 0 && gone.m_finished == 0 && computer->control.m_numPlayers == 3);
-        g_controlInterface->SetInputDelay(3);
-        g_controlInterface->field18 = 7;
-        CHECK(!computer->control.HasLeftTheRace(gone));
-        g_controlInterface->field18 = 8;
-        CHECK(computer->control.HasLeftTheRace(gone));
-        sNetPlayer atFive = gone;
-        atFive.m_deathTime = 5;
-        g_controlInterface->field18 = 17;       // uses step 5, which not everyone may know to be empty yet
-        CHECK(!computer->control.HasLeftTheRace(atFive));
-        g_controlInterface->field18 = 18;
-        CHECK(computer->control.HasLeftTheRace(atFive));
-        g_controlInterface->field18 = 2;        // earlier than the delay
-        CHECK(!computer->control.HasLeftTheRace(gone));
-        g_controlInterface->field18 = 0;
+        CHECK(gone.m_finished == 0 && computer->control.m_numPlayers == 3);
+        computer->Use();
+        computer->network.KeepInStep(0);
+        const auto HasLeft = [&](int now) {
+            g_controlInterface->field18 = now * step;
+            return computer->control.HasLeftTheRace(gone);
+        };
+        CHECK(!HasLeft(0) && HasLeft(1));           // the step before the first one is not looked at
         CHECK(!computer->control.HasLeftTheRace(computer->control.m_players[computer->control.FindPlayer(late.network.GetLocalPlayerGameID())]));
+        sNetPlayer done = gone;
+        done.m_deathTime = 0;
+        CHECK(!computer->control.HasLeftTheRace(done));
+        g_controlInterface->field18 = 0;
     }
 
     // Without the host nobody says when to begin.
@@ -2795,6 +2651,8 @@ int main(int argc, char **argv)
     else {
         remove("gametest.tmp/settings.ini");
         CHECK(PlatformSetDataFolder("gametest.tmp"));       // neither reads nor changes the settings of whoever runs this
+        g_controlInterface->field8 = 60;        // steps in a second, and how many for each input, as in the game
+        g_controlInterface->fieldC = 2;
         TestNetMessages();
         TestRandomBytes();
         TestNetInbox();
@@ -2807,6 +2665,7 @@ int main(int argc, char **argv)
         TestMovieButtons();
         TestNewControllers();
         TestReadAgain();
+        TestFollowTime();
         TestGamepadLayout();
         TestPlaceTexts();
         TestVulkanMemory();

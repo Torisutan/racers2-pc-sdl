@@ -72,7 +72,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   Without a server there, or with one that does not answer for 6 seconds, a box says so in the language of the game; retail has no such texts.
   The computer can drive cars in a network race if the host asks for it ("Race options" in the lobby, `/cars`, `/racers`); retail has the players only.
   The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.
-  The delay of the inputs is measured during the race and changes with the network; retail always has 5 steps.
+  The host closes the steps of the race and waits for nobody, and each player has a delay of its own that follows the network; retail waits for the slowest and always has 5 steps.
   Escape, or the pause button of a controller, opens a menu during a network race: resume, the volumes, and leaving the race alone. Retail does nothing there and has no way out.
 - "Port" in the game options, a line retail does not have, opens three pages for what the port adds: picture (renderer, quality, upscaling, FSR, HDR, motion blur, depth of field,
   ray traced reflections), screen (full screen, vertical sync, pictures per second) and game (restored content, smart bosses, everything open with several players, bricks per car).
@@ -94,7 +94,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   calculated as before. From the keys to the screen at 60 Hz with vertical sync 67 ms before, 8 to 13 now (Vulkan and modern, Radeon RX 9060 XT), and with OpenGL
   23 instead of 33. Where drawing takes about as long as the screen gives, one picture waits, so that they come evenly.
 - Input lag in network races: a thread takes the packets from the network when they come (`NetInbox.h`), so the time until the game looks for them does not count as time of the network;
-  a network that stands still for a moment does not make the input delay longer, and it grows by one step at a time (`NetDelay.cpp`). Plays with older versions of the port.
+  each player has a delay of its own, as short as its own network allows, and nobody waits for the connection of another one (`NetSteps.h`). Protocol 8: does not play with 0.1.0-beta.9 and older.
 - `SmartBosses = 1` in `settings.ini` or `/smartbosses`: the bosses of Mars and the Arctic steer around obstacles and use the checkpoints
   ([BUGS.md](BUGS.md)). Off by default. It changes only the races against these two
 - `/racers N` takes up to 16 cars in a race, retail has 8 at most. Without the option everything is as in retail. The 9th and further

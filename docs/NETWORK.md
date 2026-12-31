@@ -11,7 +11,7 @@ All numbers are unsigned with the highest byte first. Byte positions count from 
 | Byte | Content |
 |---|---|
 | 0, 1 | `L`, `R` |
-| 2 | version of the protocol, at present 7 |
+| 2 | version of the protocol, at present 8 |
 | 3 | kind: 0 data, 1 the connection ends, 2 search, 3 offer, 4 refused, 5 open, 6 answer, 7 to 14 with the server for the internet, 15 hello, 16 to 18 the relay, 19 to 21 the list of public games |
 | 4–7 | number of the connection, or of the search |
 
@@ -181,18 +181,15 @@ its 32 bits. `tools/gametest` has every message byte by byte. The numbers in the
 | 5 | 0x0c | 5 | level loaded (to the host) |
 | 6 | 0x0e | 5 | all have finished (to the host) |
 | 7 | 0x15 | 5 | prepare the race |
-| 8 | 0x16 | 197 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up, computer drivers, their strength (0 to 2) |
+| 8 | 0x16 | 197 | start: mode, world, track, laps, players, order of 8, league (number, 3 × 10), input delay, time, catch-up, computer drivers, their strength (0 to 2). The input delay is always 0 since version 8 |
 | 9 | 0x17 | 5 | sync pulse |
-| 10 | 0x19 | 9 | player gone: who, the first step without inputs |
 | 11 | 0x1b | 5 | the end, back to the lobby |
 | 12, 13 | 0x1c, 0x1e | 5 | next race, the same race again: bit n is set if the car with number n still has its player |
 | 14 | 0x29 | 5 | send again: 1 name, 2 car, 4 figure |
 | 15 | 0x100 | 197 | the race the host has chosen, form as in 8, without players, delay and time; again after each change |
 | 16 | 0x101 | 5 | answer to 7 (to the host) |
-| 130 | −100 | 33 | inputs: player, 2 bytes buttons, 2 bytes axes, step, race; those of the two steps before, 4 bytes each; the delay the host wants with each of the three, 1 byte each, 0 = this one is missing; 1 byte milliseconds since the newest inputs of the host came, 255 = longer; their step |
-| 131 | −1000 | 9 | repeat the inputs: step, player |
 
-A message of another length or with an unknown first byte is not read.
+A message of another length or with an unknown first byte is not read. 10, 130 and 131 were in use up to version 7. 132 and 133 belong to the race, see "The race".
 
 Different from retail, whose network game cannot be reached: it sent the structures as they are in memory, and in the start of a race
 without a league whatever happened to be in the league's tables. Here those are 0.
@@ -219,8 +216,7 @@ Different from the senders of retail: a chat line has to arrive (retail lets it 
 2. Everyone asks for the data of the others that is missing, then says 5, "ready".
    The host waits 10 seconds for the data of all, and then 10 more until all are ready. After that it ends the connection of those who are late or whose data
    are not allowed, and the others start without them. If nobody else is left, the host is back in the open lobby. Retail waits for ever.
-3. When all are ready, the host mixes the places on the grid and sends 8. The first delay of the inputs comes from the
-   slowest connection, see "The delay of the inputs".
+3. When all are ready, the host mixes the places on the grid and sends 8.
 4. Everyone checks the start: the race, 1 to 8 different players who are all known and complete, oneself among them. Who finds it wrong leaves the game.
    The racers get the order of the message on every computer, and the random numbers begin with the time in it.
 5. The level loads, and everyone says 5 again. A car with a block that is not on the list, or whose last brick is not the only chassis, becomes the first
@@ -236,7 +232,7 @@ picture follows the setting.
 
 The cheats that change the race (Martian, mirror, super speed) are switched off. The options of the host count, at present the catch-up.
 
-Different from the sender of retail: message 16, the catch-up and the computer drivers in 8 are new, and the delay is really calculated (docs/BUGS.md).
+Different from the sender of retail: message 16, the catch-up and the computer drivers in 8 are new, and each player has a delay of its own.
 
 ## The race
 
@@ -244,40 +240,46 @@ Different from the sender of retail: message 16, the catch-up and the computer d
    Somebody who leaves meanwhile is not waited for. If the host goes, the others begin without it, each alone.
 2. The steps count from 0 when the race begins and only go up from there. Retail begins again at 0 after the picture of the start, and then inputs that are
    still on the way could not be told apart from new ones.
-3. Everyone sends its inputs of a step at once (130), and uses them, like those of the others, only after the delay. The host passes them on. If
-   the inputs of somebody are missing, the game stops until they are there and asks the host for them again (131); the host asks the player.
-   The host has everything that anybody has used: it does not go on without it either.
-   Meanwhile the window still answers, so the game can be closed.
-4. If a player leaves, the host looks which step is the first that it has no inputs of, and sends 10 with it. The others wait for this number before
-   they go on without the player. In that step the car gets no inputs, and from the next one on the computer drives it, on all computers in the same step.
-5. Without the host nobody hears of the others any more. The race goes on alone, the computer drives all others.
-6. A car that has finished or is out belongs to the computer, but as long as anybody drives, its player goes on sending inputs, empty ones, and the
-   others wait for them. So nobody falls behind.
+3. The host closes the steps, 30 a second, and waits for nobody. Everyone sends it the inputs of a step (132) so that they are there just before the step is
+   closed. The host sends everyone the closed step with the inputs of all (133), and every computer calculates with exactly these.
+   If the inputs of a player are missing, those of the step before count once more. After a second of that the car gets empty ones until the player is heard again.
+   A button that was pressed in inputs that came too late counts once in the next step.
+4. If a player leaves, the host marks the car in the next step that it closes, and from that step on the computer drives it, on all computers.
+5. Without the host nobody hears of the others any more. The race goes on alone, the computer drives all others. A host that vanishes without a word is
+   noticed after 10 seconds, and the race of the others stands still until then.
+6. A car that has finished or is out belongs to the computer. Its player goes on sending inputs, empty ones.
 7. Each computer sees by itself who has finished, and says 6 when all have. The host ends the race when it has heard that from everyone.
    From the last finish on the computers no longer wait for each other, so what the cars do behind the results may differ.
 
 The camera and the arrow on the screen belong to the own car. Everything else is the same on every computer.
 
-Different from retail: 131 also says which player, and goes to the host. The number in 10 is the step itself; retail adds the delay to it on both sides and
-compares it with the clock, so every computer would hand the car over in another step.
+Different from retail: there everyone sends its inputs to all, and all wait for the slowest. So it was here up to version 7, too.
+
+### The packets of the race
+
+Both may get lost, and each goes out once more after 6 ms (`include/NetStepRace.h`).
+
+| From | Content |
+|---|---|
+| player | 132, 4 bytes race, 4 bytes the first step that it has not got, 4 bytes step of the newest inputs, 1 byte number of inputs (1 to 4), for each 4 bytes (2 buttons, 2 axes), the newest first |
+| host | 133, 4 bytes race, 4 bytes first step, 1 byte number of steps, then how early the player's inputs came: 1 byte whether that is known, 4 bytes step, 2 bytes milliseconds + 32768; then the steps |
+
+A step: 2 bytes with 2 bits for each place, the lowest for the first one (0 no inputs, 1 in time, 2 those of the step before again, 3 the player has left), then 4 bytes inputs for each place with 1 or 2. A packet has all
+steps that the player has not confirmed, as far as they fit into 480 bytes. Who is further behind gets the first ones and in the next packets those behind them, up to four packets' worth.
+Measured with calculated networks: 3.4 kilobytes a second for each player in a race of two and 6.1 in one of eight, both directions together, without the headers of the connection.
 
 ### The delay of the inputs
 
-A step is a thirtieth of a second. The inputs of step n are used in step n + delay, so that they have reached everybody by then. `include/NetDelay.h` keeps the
-delay as short as the network allows:
+Each player has a delay of its own, in milliseconds and not in steps (`cStepClock` in `include/NetSteps.h`). Who is near does not wait for who is far.
 
-- Every player sends with its inputs which step of the host it had last, and for how long. From that the host knows the way there and back, 30 times a second.
-- It takes the way that only 2 of the last 64 exceed, half of it, with more players also half of the second longest, and 8 ms for the pictures. In steps, from
-  1 to 20, that is the delay. It gets longer at once, and shorter by one step after three seconds in which less would have been enough. This time doubles
-  whenever the delay has to go up again, to at most a minute.
-- The host sends the delay with its own inputs. Everybody changes to it in the step after the one that uses these inputs, so all change in the same step.
-- The inputs of the two steps before are sent again each time, so that a lost packet does not stop the race.
-- Each computer counts its inputs from the time that has passed. Retail moves the count by whole steps at each pause, which can be one too many or too few. After a wait the
-  newest input is sent, with every button pressed since.
+- A step is calculated when it has usually come: of the last 64 only 2 may have come later. The clock of the race moves there by an eighth of the difference in
+  each step, so nothing jumps in the picture. Only a difference over 100 ms is made up for at once.
+- The inputs go out so early that they have usually arrived 8 ms before their step is closed; the host says how early they came. Here 5 of 64 may be later, because that
+  costs little: the inputs before count once more, and no press is lost.
+- Both times grow by at most 4 ms in a step. They shrink by 1 ms every four steps after three calm seconds, and faster when they are over 30 ms too long.
+- A thread takes the packets when they come, closes the steps and reads the keys right before they are sent, whatever the picture is doing.
 
-Measured between two copies at real speed, over half a minute of a race: 2 ms there and back need 1 to 2 steps, 50 ms 2 to 3, 90 ms with much change and 5 % loss 3.
-The game waited at most 11 times, 0.25 s in all. Before, it was at least 5 steps, and a single slow answer in the lobby could make it 20 for the whole race.
-`game.log` says how long the delay is and how much the game has waited.
+`game.log` says how long the delay is, and how often and how long the game has waited for its own connection.
 
 ### The menu during the race
 
@@ -292,11 +294,11 @@ The host chooses in its menu, and the others see the results until its message c
 - The same race again (13), or the next one of a league (12; if there is none, it is the end). The host sends who is still there, because it alone knows. The cars
   of the others who have left are driven by the computer from the beginning, the places on the grid stay. A track that is still there is not loaded again. Everyone says 5
   as after loading, and it goes on as in "The race".
-- The number of the race, at first the time in 8, goes up by one. The random numbers begin with it, and inputs (130) of another race do not count.
+- The number of the race, at first the time in 8, goes up by one. The random numbers begin with it, and packets (132, 133) of another race do not count.
 - The end (11). All go back to the lobby and stay together, the data of the others are still known, and the host lets new players in. A guest without
   its host goes back to the list of games.
 
-Different from retail: the number of the race in 130 and the players in 12 and 13 (retail always sends 1).
+Different from retail: the number of the race in 132 and 133 and the players in 12 and 13 (retail always sends 1).
 
 ### Trying it without the menu
 

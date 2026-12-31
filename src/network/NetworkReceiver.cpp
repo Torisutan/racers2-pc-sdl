@@ -77,16 +77,6 @@ void cNetworkControl::MessageHandler(void *message, int, int sender)
         if (isFromHost && IsRaceOver())
             BackToLobby();
         return;
-    case NET_MESSAGE_PLAYER_GONE:
-        if (isFromHost && m_netMode == 2 && m_clientState >= 7 && m_clientState <= 11) {
-            struct sGone {
-                int          type, player;
-                unsigned int frame;
-            };
-            const sGone gone = GetPacket<sGone>(message);
-            ReceivePlayerGone(gone.player, gone.frame);
-        }
-        return;
     }
 
     const bool inLobby = (m_netMode == 1 && m_serverState >= 1 && m_serverState <= 4) || (m_netMode == 2 && m_clientState >= 2 && m_clientState <= 6);
@@ -288,15 +278,25 @@ bool cNetworkControl::ReceiveStart(sPacket_RaceStarting *packet)
         gpRaceData->m_players[i].m_unk04 = i < packet->m_numPlayers ? packet->m_ids[i] : -1;
     gpRaceData->m_catchUp = packet->m_catchUp;
     m_frameCounter = (int)packet->m_time;       // LoadingComplete begins the random numbers with it
-    gpNetworkManager->SetStartDelay(packet->m_inputDelay);
     return true;
+}
+
+// The players stand before the computer drivers. All computers have them in the same order, in the next races of the same players as well.
+void cNetworkControl::BeginInputs() const
+{
+    int ids[NET_MOST_PLAYERS], count = 0;
+    for (int i = 0; i < gpRaceData->m_numRacers && count < NET_MOST_PLAYERS; i++) {
+        if (gpRaceData->m_players[i].m_unk04 != -1)
+            ids[count++] = gpRaceData->m_players[i].m_unk04;
+    }
+    gpNetworkManager->BeginControlData((unsigned int)m_frameCounter, ids, count);
 }
 
 // Fills in what cSecondaryManager::SetRaceData leaves alone in a network race, and closes the lobby.
 void cNetworkControl::StartTheRace()
 {
     m_forceEndRace = 0;
-    gpNetworkManager->BeginControlData((unsigned int)m_frameCounter);       // before anybody can send the first inputs
+    BeginInputs();      // before the first ones can come
     gpRaceData->m_mode = 2;
     gpRaceData->m_storyActive = 0;
     gpRaceData->m_gameMode = m_gameMode;
@@ -402,21 +402,12 @@ bool cNetworkControl::IsHostHere() const
     return false;
 }
 
-// The host says it in time: nobody can use the first empty step before (StopForData). One step later all know it, whichever of the objects comes
-// first, so the computer takes over in the same physics step everywhere.
-void cNetworkControl::ReceivePlayerGone(int player, unsigned int frame)
-{
-    const int idx = FindPlayer(player);
-    if (idx == -1 || player == gpNetworkManager->GetLocalPlayerGameID())
-        return;
-    m_players[idx].m_deathTime = frame;
-    gpNetworkManager->EndControlData(player, frame);
-}
-
+// From the step after the first one without the player on. In the first one it has empty inputs. Whichever of the objects comes first, all computers know it
+// in the same step.
 bool cNetworkControl::HasLeftTheRace(const sNetPlayer &player) const
 {
-    const unsigned int frame = g_controlInterface->GetStepFrame(), delay = (unsigned int)g_controlInterface->GetInputDelay();
-    return player.m_deathTime != 0xffffffffu && frame > delay && frame - delay > player.m_deathTime;
+    const unsigned int frame = g_controlInterface->GetStepFrame();
+    return player.m_deathTime != 0 && frame > 0 && gpNetworkManager->HasLeft(player.m_id, frame - 1);
 }
 
 bool cNetworkControl::IsRaceOver() const
@@ -450,7 +441,7 @@ void cNetworkControl::PrepareAgain(int present)
         player.m_deathTime = 0xffffffffu;
     }
     m_frameCounter = (int)((unsigned int)m_frameCounter + 1);       // other random numbers, and the number of the race for the inputs
-    gpNetworkManager->BeginControlData((unsigned int)m_frameCounter);
+    BeginInputs();
 }
 
 // Nothing has to be loaded, but nobody may begin before all others have ended the last race.
@@ -515,7 +506,6 @@ void cNetworkControl::BackToLobby()
         player.m_finished = 0;
         player.m_deathTime = 0xffffffffu;
     }
-    g_controlInterface->SetInputDelay(0);
     if (m_netMode == 1)
         m_serverState = 1;
     else

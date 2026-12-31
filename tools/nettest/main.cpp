@@ -10,10 +10,11 @@
 #include <vector>
 #include "NetCipher.h"
 #include "NetConnection.h"
-#include "NetDelay.h"
 #include "NetIntroduction.h"
 #include "NetServer.h"
 #include "NetSession.h"
+#include "NetStepRace.h"
+#include "NetSteps.h"
 #include "PlatformNetwork.h"
 
 static int failed;
@@ -692,89 +693,299 @@ static void TestLostCalls()
     CHECK(guest.session.GetGameCount() == 0);
 }
 
-// The host and its players with a network that is only calculated: each step the answers to the step before, `way` milliseconds there and back.
-struct cDelayRace {
-    cNetDelayMeter meter;
-    unsigned int   now = 1000, step = 0;
-    int            delay;
-    explicit cDelayRace(int start) : delay(start) { meter.Reset(start); }
-    void Run(int steps, const std::vector<unsigned int> &ways, unsigned int late = 0, int lateEvery = 0)
+// A race in which a server closes the steps (include/NetSteps.h), with a calculated network and clock. Each player has a connection of its own.
+struct sLine {
+    int          shortest, longest;     // milliseconds one way
+    int          lost;                  // of 1000 packets
+    unsigned int stillEvery, stillFor;  // milliseconds: nothing gets through, then all of it at once
+};
+
+struct cStepRace {
+    static constexpr unsigned int TAP_EVERY = 41, TAP = 3;      // steps: a button is pressed for a moment
+    static constexpr unsigned int BEGINNING = 90;               // steps that do not count for the numbers
+    struct sFlying {
+        unsigned int arrives;
+        Bytes        packet;
+    };
+    struct sPlayer final : cStepPacketUser {
+        sPlayer(cStepRace &owner, const sLine &quality) : race(owner), line(quality), client(*this) {}
+        void SendStepPacket(int, const unsigned char *packet, int size) override { race.Travel(toServer, line, packet, size); }
+        cStepRace           &race;
+        sLine                line;
+        cStepClient          client;
+        std::vector<sFlying> toServer, toPlayer;
+        unsigned int         nextPlay = 0, waited = 0, longestWait = 0, wait = 0, taps = 0, repeated = 0, absent = 0;
+        unsigned long long   delays = 0;
+        bool                 wasDown = false, isOff = false;
+    };
+    struct sServer final : cStepPacketUser {
+        explicit sServer(cStepRace &owner) : race(owner), steps(*this) {}
+        void SendStepPacket(int place, const unsigned char *packet, int size) override
+        {
+            sPlayer &player = *race.players[(size_t)place];
+            race.Travel(player.toPlayer, player.line, packet, size);
+        }
+        cStepRace  &race;
+        cStepServer steps;
+    };
+    cDice                                 dice;
+    std::unique_ptr<sServer>              server = std::make_unique<sServer>(*this);
+    std::vector<std::unique_ptr<sPlayer>> players;
+    std::vector<sClosedStep>              closed;       // as the first player has it, who has the best line
+    unsigned int                          now = 0xffff0000u;    // it wraps around in the race
+    unsigned int                          begin = now;
+    size_t                                bytes = 0, longest = 0;
+
+    cStepRace(unsigned int seed, const std::vector<sLine> &lines) : dice(seed)
     {
-        while (steps-- > 0) {
-            step++;
-            now += 33;
-            delay = meter.Update();
-            meter.Sent(step, now);
-            for (size_t i = 0; i < ways.size(); i++) {
-                const unsigned int held = step % 33;
-                meter.Answered((int)i + 1, step, held, now + ways[i] + held + (lateEvery != 0 && step % (unsigned int)lateEvery == 0 ? late : 0));
+        server->steps.Start(seed, now);
+        for (const sLine &line : lines) {
+            server->steps.Join((int)players.size());
+            players.push_back(std::make_unique<sPlayer>(*this, line));
+            players.back()->client.Start((int)players.size() - 1, seed, (unsigned int)line.longest * 2);
+        }
+    }
+    static cControlData Input(size_t player, unsigned int step)
+    {
+        cControlData inputs;
+        inputs.m_buttons[0] = step % TAP_EVERY < TAP ? 1 : 0;
+        inputs.m_axis[0] = (signed char)(step % 100);
+        inputs.m_axis[1] = (signed char)-(int)player;
+        return inputs;
+    }
+    void Travel(std::vector<sFlying> &way, const sLine &line, const unsigned char *packet, int size)
+    {
+        bytes += (size_t)size;
+        longest = std::max(longest, (size_t)size);
+        unsigned int arrives = now + (unsigned int)(line.shortest + dice.Below(line.longest - line.shortest + 1));
+        const unsigned int phase = line.stillEvery != 0 ? (arrives - begin) % line.stillEvery : line.stillFor;
+        if (phase < line.stillFor)
+            arrives += line.stillFor - phase;
+        if (dice.Below(1000) >= line.lost)
+            way.push_back({ arrives, Bytes(packet, packet + size) });
+    }
+    template <typename F> void Arrive(std::vector<sFlying> &way, F take)
+    {
+        for (size_t i = 0; i < way.size();) {
+            if ((int)(now - way[i].arrives) < 0) {
+                i++;
+                continue;
+            }
+            const Bytes packet = way[i].packet;
+            way.erase(way.begin() + (std::ptrdiff_t)i);
+            take(packet);
+        }
+    }
+    void PlayerTick(size_t place, sPlayer &player)
+    {
+        Arrive(player.toPlayer, [&](const Bytes &packet) { CHECK(player.client.Take(packet.data(), (int)packet.size(), now)); });
+        unsigned int step;
+        while (player.client.MustSend(now, step))
+            player.client.Send(Input(place, step), now);
+        player.client.Update(now);
+        CHECK(!player.client.HasBegun() || player.client.GetWait(now) > 0);
+        while (player.client.HasBegun() && (int)(now - player.client.GetClock().PlayAt(player.nextPlay)) >= 0) {
+            if (!player.client.Has(player.nextPlay)) {
+                if (player.nextPlay >= BEGINNING) {
+                    player.waited++;
+                    player.longestWait = std::max(player.longestWait, ++player.wait);
+                }
+                break;
+            }
+            Play(place, player, player.client.Get(player.nextPlay));
+            player.wait = 0;
+            player.nextPlay++;
+            player.delays += (unsigned int)std::max(player.client.GetClock().GetDelay(), 0);
+        }
+    }
+    void Play(size_t place, sPlayer &player, const sClosedStep &step)
+    {
+        if (player.nextPlay == closed.size())
+            closed.push_back(step);
+        const sClosedStep &first = closed[player.nextPlay];     // whoever has a step has the same one
+        CHECK(memcmp(first.inputs, step.inputs, sizeof(step.inputs)) == 0 && memcmp(first.sources, step.sources, sizeof(step.sources)) == 0);
+        const cControlData &own = step.inputs[place];
+        CHECK(step.sources[place] != STEP_CAME || own.m_axis[0] == Input(place, player.nextPlay).m_axis[0]);
+        if (player.nextPlay < BEGINNING)
+            return;
+        player.repeated += step.sources[place] == STEP_REPEATED;
+        player.absent += step.sources[place] == STEP_ABSENT;
+        const bool isDown = own.m_buttons[0] != 0;
+        player.taps += isDown && !player.wasDown;
+        player.wasDown = isDown;
+    }
+    void Run(unsigned int milliseconds)
+    {
+        for (const unsigned int end = now + milliseconds; now != end; now++) {
+            for (size_t i = 0; i < players.size(); i++)
+                Arrive(players[i]->toServer, [&](const Bytes &packet) { CHECK(server->steps.Take((int)i, packet.data(), (int)packet.size(), now) || players[i]->isOff); });
+            server->steps.Update(now);
+            CHECK(server->steps.GetWait(now) > 0);
+            for (size_t i = 0; i < players.size(); i++) {
+                if (!players[i]->isOff)
+                    PlayerTick(i, *players[i]);
             }
         }
     }
+    // Of 10000 steps after the beginning.
+    unsigned int OfAll(unsigned int count) const { return count * 10000 / (unsigned int)(closed.size() - BEGINNING); }
+    unsigned int GetDelay(size_t place) const { return (unsigned int)(players[place]->delays / std::max(players[place]->nextPlay, 1u)); }
+    void Tell(const char *name) const
+    {
+        for (size_t i = 0; i < players.size(); i++) {
+            const sPlayer &player = *players[i];
+            printf("steps closed, %s, player %d: %u ms delay, of 10000 inputs %u replaced and %u absent, waited %u ms, %u at most\n", name, (int)i, GetDelay(i),
+                OfAll(player.repeated), OfAll(player.absent), player.waited, player.longestWait);
+        }
+        printf("steps closed, %s: %u bytes a second for each player, packets of at most %u\n", name,
+            (unsigned int)(bytes * 1000 / (now - begin) / players.size()), (unsigned int)longest);
+    }
+    unsigned int CountTaps(unsigned int end) const
+    {
+        unsigned int count = 0;
+        for (unsigned int step = BEGINNING; step < end; step++)
+            count += step % TAP_EVERY == 0;
+        return count;
+    }
 };
 
-static void TestDelay()
+// The rules of the one who closes the steps, one by one.
+static void TestStepCloser()
 {
-    CHECK(cNetDelayMeter::For(0, 0) == 1 && cNetDelayMeter::For(30, 0) == 1 && cNetDelayMeter::For(60, 0) == 2 && cNetDelayMeter::For(60, 60) == 3);
-    CHECK(cNetDelayMeter::For(100000, 100000) == NET_LONGEST_INPUT_DELAY);
-    cDelayRace race(9);
-    race.Run(2000, { 10 });
-    CHECK(race.delay == 1);                 // a bad beginning does not last
-    race.Run(100, { 10 }, 400, 40);         // one that is late now and then is no reason: one of 40
-    CHECK(race.delay == 1);
-    race.Run(100, { 120 });
-    CHECK(race.delay == 3);
-    race.Run(60, { 10 });
-    CHECK(race.delay == 3);                 // not at once
-    race.Run(400, { 10, 120 });
-    CHECK(race.delay == 3);
-    race.Run(10, { 100, 120 });
-    race.Run(100, { 100, 120 });
-    CHECK(race.delay == 5);                 // from one player to the other, and the host passes it on
-    race.meter.Gone(2);
-    race.Run(3000, { 10 });
-    CHECK(race.delay == 1);
-    int changes = 0;                        // on the border between two delays it does not go to and fro all the time
-    for (int i = 0, last = race.delay; i < 300; i++) {
-        race.Run(100, { i % 3 == 0 ? 56u : 40u });
-        changes += race.delay != last;
-        last = race.delay;
-    }
-    CHECK(changes > 0 && changes < 40);
-    race.Run(3000, { 10 });
-    // The network stands still for 220 ms every seven seconds, and then all comes at once.
-    for (int i = 0; i < 10; i++) {
-        race.Run(200, { 10 });
-        const unsigned int first = race.step + 1, then = race.now + 33 + 220;
-        for (int j = 0; j < 7; j++) {
-            race.now += 33;
-            race.meter.Update();
-            race.meter.Sent(++race.step, race.now);
+    cStepCloser closer;
+    sClosedStep closed;
+    sStepMargin margin;
+    cControlData inputs;
+    CHECK(NetStepTime(0) == 0 && NetStepTime(1) == 33 && NetStepTime(3) == 100 && NetStepTime(3000000) == 100000000);
+    unsigned int now = 0xffffffc0u;
+    closer.Start(now);
+    closer.Join(2);
+    closer.Join(-1);
+    closer.Join(NET_MOST_PLAYERS);
+    CHECK(!closer.Close(now - 1, closed) && closer.GetWait(now - 1) == 1);
+    CHECK(closer.Close(now, closed) && closer.GetNextStep() == 1 && closer.GetWait(now) == 33 && !closer.Close(now, closed));
+    CHECK(closed.sources[2] == STEP_ABSENT && closed.sources[0] == STEP_ABSENT && !closer.TakeMargin(2, margin));
+    inputs.m_axis[1] = -50;
+    inputs.m_buttons[1] = 1;
+    closer.Take(2, 1, inputs, now + 13);
+    closer.Take(0, 1, inputs, now + 13);            // nobody is there
+    closer.Take(-1, 1, inputs, now + 13);
+    closer.Take(NET_MOST_PLAYERS, 1, inputs, now + 13);
+    CHECK(closer.TakeMargin(2, margin) && margin.step == 1 && margin.milliseconds == 20 && !closer.TakeMargin(2, margin));
+    CHECK(!closer.TakeMargin(0, margin) && !closer.TakeMargin(-1, margin) && !closer.TakeMargin(NET_MOST_PLAYERS, margin));
+    CHECK(closer.Close(now + 33, closed) && closed.sources[2] == STEP_CAME && closed.inputs[2].m_axis[1] == -50 && closed.inputs[2].m_buttons[1] == 1);
+    CHECK(closed.sources[0] == STEP_ABSENT && closed.inputs[0].m_buttons[1] == 0);
+    CHECK(closer.Close(now + 66, closed) && closed.sources[2] == STEP_REPEATED && closed.inputs[2].m_axis[1] == -50 && closed.inputs[2].m_buttons[1] == 1);
+    inputs.m_buttons[1] = 4;                        // step 2, too late: what is pressed in it counts once, in step 3
+    closer.Take(2, 2, inputs, now + 70);
+    closer.Take(2, 2, inputs, now + 71);
+    CHECK(closer.TakeMargin(2, margin) && margin.step == 2 && margin.milliseconds == -4);
+    CHECK(closer.Close(now + 100, closed) && closed.sources[2] == STEP_REPEATED && closed.inputs[2].m_buttons[1] == 5);
+    CHECK(closer.Close(now + 133, closed) && closed.inputs[2].m_buttons[1] == 1);
+    closer.Take(2, 5 + cStepCloser::MOST_AHEAD, inputs, now + 134);             // too far ahead
+    CHECK(!closer.TakeMargin(2, margin));
+    unsigned int step = 5;
+    for (; closer.Close(now + NetStepTime(step), closed) && closed.sources[2] == STEP_REPEATED; step++)
+        CHECK(closed.inputs[2].m_axis[1] == -50);
+    CHECK(step == 2 + cStepCloser::LONGEST_REPEAT && closed.sources[2] == STEP_ABSENT && closed.inputs[2].m_axis[1] == 0);
+    closer.Take(2, step - 1, inputs, now + NetStepTime(step));                  // too late does not bring it back
+    CHECK(closer.Close(now + NetStepTime(step + 1), closed) && closed.sources[2] == STEP_ABSENT && closed.inputs[2].m_buttons[1] == 0);
+    closer.Take(2, step + 2, inputs, now + NetStepTime(step + 1));
+    CHECK(closer.Close(now + NetStepTime(step + 2), closed) && closed.sources[2] == STEP_CAME && closed.inputs[2].m_buttons[1] == 4);
+    now += NetStepTime(step + 3) + 5000;            // the computer that closes them stood still: one step, not 150
+    CHECK(closer.Close(now, closed) && !closer.Close(now + 32, closed) && closer.Close(now + 34, closed));
+    closer.Leave(2);
+    CHECK(closer.Close(now + 67, closed) && closed.sources[2] == STEP_GONE && closed.sources[1] == STEP_ABSENT);
+    closer.Join(2);
+    CHECK(closer.Close(now + 100, closed) && closed.sources[2] == STEP_ABSENT);
+}
+
+static void TestSteps()
+{
+    // For each player: the longest delay in milliseconds, of 10000 inputs the most that are replaced, and the longest time that it waits altogether in three minutes.
+    struct sLimit {
+        unsigned int delay, replaced, waited;
+    };
+    const struct {
+        const char         *name;
+        std::vector<sLine>  lines;
+        std::vector<sLimit> limits;
+    } races[] = {
+        { "cable", { { 1, 1, 0, 0, 0 }, { 1, 3, 0, 0, 0 } }, { { 12, 0, 0 }, { 16, 0, 0 } } },
+        { "internet", { { 10, 14, 0, 0, 0 }, { 20, 26, 5, 0, 0 }, { 40, 60, 10, 0, 0 } }, { { 38, 0, 0 }, { 62, 2, 150 }, { 130, 20, 300 } } },
+        { "one is far", { { 5, 6, 0, 0, 0 }, { 5, 6, 0, 0, 0 }, { 75, 80, 0, 0, 0 } }, { { 22, 0, 0 }, { 22, 0, 0 }, { 170, 0, 0 } } },
+        { "one stands still", { { 2, 5, 0, 0, 0 }, { 2, 5, 0, 0, 0 }, { 2, 5, 0, 7000, 220 } }, { { 20, 0, 0 }, { 20, 0, 0 }, { 45, 300, 5720 } } },       // 26 times 220 ms: not longer than nothing gets through
+        { "one for 2 seconds", { { 2, 5, 0, 0, 0 }, { 2, 5, 0, 20000, 2000 } }, { { 20, 0, 0 }, { 150, 600, 18000 } } },
+        { "2 % lost", { { 20, 24, 20, 0, 0 }, { 20, 24, 0, 0, 0 } }, { { 62, 10, 800 }, { 58, 0, 0 } } },       // 108 packets come 6 ms later, a few a step later
+        { "10 % lost", { { 20, 40, 100, 0, 0 }, { 20, 24, 0, 0, 0 } }, { { 110, 120, 1500 }, { 58, 0, 0 } } },
+    };
+    TestStepCloser();
+    for (const auto &race : races) {
+        cStepRace steps(77, race.lines);
+        steps.Run(180000);
+        steps.Tell(race.name);
+        for (size_t i = 0; i < race.limits.size(); i++) {
+            const cStepRace::sPlayer &player = *steps.players[i];
+            CHECK(steps.GetDelay(i) <= race.limits[i].delay);
+            CHECK(steps.OfAll(player.repeated) <= race.limits[i].replaced);
+            CHECK(player.waited <= race.limits[i].waited);
+            CHECK(player.taps == steps.CountTaps(player.nextPlay) || player.absent != 0);      // no press gets lost
+            CHECK(steps.closed.size() - player.nextPlay < 80);                  // nobody falls behind
         }
-        for (unsigned int step = first; step <= race.step; step++)
-            race.meter.Answered(1, step, 0, then + (step - first) % 3);
-        race.now = then;
-        CHECK(race.meter.Update() == 1);
     }
-    race.Run(1, { 10 });
-    for (int i = 0, last = race.delay; i < 60; i++) {       // never two steps more at once
-        race.Run(1, { 400 });
-        CHECK(race.delay == last || race.delay == last + 1);
-        last = race.delay;
+
+    // Eight players. One vanishes, one leaves, and the others go on without a pause.
+    cStepRace full(78, std::vector<sLine>(8, sLine{ 10, 20, 10, 0, 0 }));
+    full.Run(10000);
+    full.players[7]->isOff = true;
+    full.Run(3000);
+    CHECK(full.closed.back().sources[7] == STEP_ABSENT && full.closed.back().sources[6] == STEP_CAME);
+    full.server->steps.Leave(7);
+    full.players[6]->isOff = true;
+    full.server->steps.Leave(6);
+    full.Run(10000);
+    CHECK(full.closed.back().sources[7] == STEP_GONE && full.closed.back().sources[6] == STEP_GONE && full.closed.back().sources[5] == STEP_CAME);
+    full.Tell("eight");
+    for (size_t i = 0; i < 6; i++)
+        CHECK(full.players[i]->longestWait < 50 && full.players[i]->nextPlay + 5 > full.closed.size());
+    full.players[5]->isOff = true;                      // nothing heard for longer than the steps are kept
+    full.Run(NetStepTime(cStepServer::KEPT - 40));
+    CHECK(!full.server->steps.IsLost(5));
+    full.Run(NetStepTime(80));
+    CHECK(full.server->steps.IsLost(5) && !full.server->steps.IsLost(4) && !full.server->steps.IsLost(-1) && !full.server->steps.IsLost(NET_MOST_PLAYERS));
+
+    // Changed packets: nothing breaks, and one with a wrong length or of another race is not taken.
+    cStepRace broken(79, { { 1, 5, 0, 0, 0 }, { 1, 5, 0, 0, 0 } });
+    for (int round = 0; round < 3000; round++) {
+        broken.Run(20);
+        cStepRace::sPlayer &player = *broken.players[0];
+        cStepServer &server = broken.server->steps;
+        for (const bool isToServer : { true, false }) {
+            const std::vector<cStepRace::sFlying> &way = isToServer ? player.toServer : player.toPlayer;
+            if (way.empty())
+                continue;
+            const Bytes packet = way[0].packet;
+            const auto Take = [&](const Bytes &bytes) {
+                return isToServer ? server.Take(0, bytes.data(), (int)bytes.size(), broken.now) : player.client.Take(bytes.data(), (int)bytes.size(), broken.now);
+            };
+            Bytes other = packet;
+            other.pop_back();
+            CHECK(!Take(other));
+            other = packet;
+            other.push_back(0);
+            CHECK(!Take(other));
+            other = packet;
+            other[4] ^= 1;
+            CHECK(!Take(other) && !Take({}) && !Take(Bytes(packet.begin(), packet.begin() + 1)));
+            Bytes noise((size_t)broken.dice.Below(100));
+            broken.dice.Fill(noise.data(), (int)noise.size());
+            for (size_t i = 0; i < std::min(noise.size(), (size_t)5); i++)
+                noise[i] = packet[i];
+            if (isToServer)
+                server.Take(1, noise.data(), (int)noise.size(), broken.now);
+        }
     }
-    CHECK(race.delay == cNetDelayMeter::For(400, 0));
-    race.Run(12000, { 10 });
-    // What cannot be does not count.
-    for (int i = 0; i < 100; i++) {
-        race.meter.Answered(1, race.step, 200, race.now + 100);
-        race.meter.Answered(1, race.step + 5, 0, race.now + 500);
-        race.meter.Answered(1, race.step, 0, race.now + 5000);
-        race.meter.Answered(1, race.step, NET_NOT_HELD, race.now + 900);
-        race.meter.Answered(1, 0, 0, race.now + 900);
-        race.meter.Answered(-1, race.step, 0, race.now + 900);
-        race.meter.Answered(NET_MOST_PLAYERS, race.step, 0, race.now + 900);
-    }
-    CHECK(race.meter.Update() == 1);
+    CHECK(broken.players[0]->nextPlay > 1700);
 }
 
 static void TestSession()
@@ -2132,7 +2343,7 @@ int main()
     TestSessionFormat();
     TestSession();
     TestLostCalls();
-    TestDelay();
+    TestSteps();
     TestSessionStrays();
     TestSessionNonsense();
     TestFullGame("cable", GoodNetwork);
