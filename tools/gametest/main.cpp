@@ -850,7 +850,7 @@ static void TestLeavingARace()
     for (unsigned int race = 7; race < 9; race++) {         // steps of the race before do not count in the next one
         for (cNetComputer *computer : computers)
             computer->network.BeginControlData(race, ids, 4);
-        for (size_t i : { 1, 2, 0 }) {
+        for (const size_t i : { (size_t)1, (size_t)2, (size_t)0 }) {
             computers[i]->network.SetBroadcastingControlData(1);
             CHECK(computers[i]->network.IsRacing(&controllers[i][0]));
         }
@@ -873,7 +873,7 @@ static void TestLeavingARace()
     CHECK(controllers[1][0].f178 == 0 && leaver.List().empty());
     unsigned int first[3] = {};
     for (unsigned int step = 40; step < 100; step++) {
-        for (size_t i : { 0, 2 }) {
+        for (const size_t i : { (size_t)0, (size_t)2 }) {
             CHECK(Wait(i, step));
             if (first[i] == 0 && computers[i]->network.HasLeft(2, step))
                 first[i] = step;
