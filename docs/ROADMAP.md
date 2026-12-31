@@ -85,12 +85,10 @@ from them. DirectInput is gone.
 ## Waiting for the user
 
 - Playing the release `v0.1.0-beta.5`, and listing the game on the site of RecompLauncher if wanted; then the badge in the README gets the address of its page
-- Full screen with DirectX 8 at the size of the screen (32-bit build made by hand): only tried in a window so far
 - RecompLauncher itself: add an unpacked package under Settings, Developers, "Add a build", pick the folder of the game and press Play
-- The 32-bit Windows zip of a release: the one from GitHub, with Vulkan and OpenGL, or one built by hand on the PC with DirectX 8 (`tools/package.ps1`)? GitHub's is used until then
 - Trying a keyboard and a real controller in the 32-bit Windows build (the others should be the same): order of the buttons, feel of the stick,
   strength of the rumble
-- Trying the mouse in the menus, also in full screen with DirectX 8, where the pointer has to be under the hand at every size
+- Trying the mouse in the menus, also in full screen, where the pointer has to be under the hand at every size
 - Trying a wheel or joystick with force feedback, best on Windows: does it pull back to the middle and not away from it, more so at high speed, and do
   bumps push it
 - Listening to the new sound in the 32-bit Windows build: engines, loops without clicks, left and right, the volume settings of the menu, music
@@ -421,7 +419,7 @@ Decided beforehand:
 - [x] Speed against OpenGL on all three, above all the 500 draw calls on the Raspberry Pi 4. Then decide which is the default
   - Vulkan is faster: Raspberry Pi 4 9.0 instead of 13.1 ms for a picture, Windows laptop 1.7 instead of 3.0, Arch Linux 0.67 instead of 0.71 (640 x 480, [SPEED.md](SPEED.md))
   - Points and indices are written straight into the memory of the graphics card where that is possible. Before, each race on the Raspberry Pi 4 stopped once for 0.1 s
-  - Decided: Vulkan becomes the default where there is no DirectX 8, that is on Linux and 64-bit Windows, once the next box is done. 32-bit Windows stays with DirectX 8
+  - Decided: Vulkan becomes the default where there is no DirectX 8, that is on Linux and 64-bit Windows, once the next box is done. 32-bit Windows stayed with DirectX 8 until 2026-12-31, when that renderer was taken out
 - [x] Losing the graphics card or the window (driver restarted, computer asleep, window made as small as it gets)
   - Before, the last picture stayed for good while the game went on. Now Vulkan starts again from nothing: files are read again, points and terrain come from the game's memory, only the
     letters of the fonts are kept as a copy. If that fails, the game goes on without a picture and tries again each second, ten times in a row at most

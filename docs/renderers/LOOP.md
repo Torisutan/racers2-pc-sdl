@@ -34,7 +34,7 @@ They say what the next round needs, not what happened; that is in git.
 - **As fast as possible.** Every step measures the time of a picture before and after, average and longest. The old renderers do not get slower, and an effect that costs much is
   made cheaper or becomes an option for fast cards. It is not left out for that.
 - **Network games stay stable.** The picture never holds up the race or the network, however long it takes.
-- **The old renderers stay** as they are: DirectX 8, OpenGL and Vulkan show the look of 2001 and run on small computers. Their pictures do not change through this work, except with a switch the owner asked for (`/bumps`).
+- **The old renderers stay** as they are: OpenGL and Vulkan show the look of 2001 and run on small computers. Their pictures do not change through this work, except with a switch the owner asked for (`/bumps`).
 - Neither new renderer becomes the default, and nothing new appears in the game's menus, without the owner's decision. They are chosen with `/renderer`.
 - **Licences.** The repository is public. Code from outside only under MIT, BSD, Apache 2 or the like, noted in `third_party/LICENSES.txt`. NVIDIA's RTX SDKs (NRD, RTXDI, RTXPT, DLSS) are
   out: their licence forbids use that puts them under an open source licence (section 4e). Papers may be implemented, their sample code not copied unless its licence allows it.

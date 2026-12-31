@@ -1248,7 +1248,7 @@ void cGameManager::CreateSettings()
                                "UnlockMultiplayer = 0\n"
                                "\n"
                                "[Rendering]\n"
-                               "; 0 = automatic, 1 = modern, 2 = Vulkan, 3 = OpenGL, 4 = DirectX 8 (32-bit Windows)\n"
+                               "; 0 = automatic, 1 = modern, 2 = Vulkan, 3 = OpenGL\n"
                                "Renderer = 0\n"
                                "; Of the modern renderer: 0 = as fits the graphics card, 1 = low, 2 = middle, 3 = high, 4 = highest\n"
                                "Quality = 0\n"

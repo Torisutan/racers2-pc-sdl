@@ -20,13 +20,6 @@ if(LR2_SANITIZE)
     add_compile_definitions(LR2_SEPARATE_BLOCKS)
 endif()
 
-# The original's renderer needs DirectX 8 and a 32-bit Windows compiler. OpenGL is there on every system.
-if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-    option(LR2_DIRECTX "Build with DirectX 8" ON)
-else()
-    set(LR2_DIRECTX OFF)
-endif()
-
 # The encryption of the network game. As C++, so that every target uses the one compiler; the code is made for both.
 add_library(monocypher STATIC third_party/monocypher/monocypher.c)
 set_source_files_properties(third_party/monocypher/monocypher.c PROPERTIES LANGUAGE CXX)
@@ -66,10 +59,6 @@ if(LR2_ONLY_SERVER)
 endif()
 
 find_package(SDL3 CONFIG REQUIRED)
-
-if(LR2_DIRECTX)
-    include(cmake/DirectX8.cmake)
-endif()
 
 include(cmake/Sources.cmake)
 
@@ -117,10 +106,6 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${LR2_SOURCES} ${LR2_HEADERS
 target_include_directories(racers2_settings INTERFACE include)
 target_include_directories(racers2_settings SYSTEM INTERFACE third_party/khronos third_party/pl_mpeg third_party/minimp3)
 target_link_libraries(racers2_settings INTERFACE SDL3::SDL3 monocypher ${CMAKE_DL_LIBS})
-if(LR2_DIRECTX)
-    target_compile_definitions(racers2_settings INTERFACE LR2_DIRECTX)
-    target_link_libraries(racers2_settings INTERFACE LR2::DirectX8)
-endif()
 if(WIN32)
     target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32 ws2_32 bcrypt)
 endif()

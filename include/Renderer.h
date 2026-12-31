@@ -163,7 +163,7 @@ struct cRenderer {
     virtual void SetFogRange(float start, float end) = 0;   // slot  67  -> PC 0x004dc790 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (2) is measured]
     virtual int GetAdditionalVertexFlags(unsigned int mapTypes) = 0;   // slot  68  -> PC 0x004aeb50; PS2 EraseBackSurface__12cPS2RendererFUi
     virtual struct cTexture *GetTexture(int texture) = 0;   // slot  69 (returns the texture record: SetDefaultEnvironmentMap strlen()s its name at +8)  -> PC 0x004ac040; PS2 EraseBackSurface__12cPS2RendererFUi
-    virtual struct cAVIVideoFile *CreateAVIVideoFile(char *, int) = 0;   // slot  70  -> PC 0x004ea460 [naming: PS2 cPS2Renderer override; argument types from the PS2 signature]
+    virtual struct cBaseTexture *CreateAVIVideoFile(char *, int) = 0;   // slot  70  -> PC 0x004ea460 [naming: PS2 cPS2Renderer override; argument types from the PS2 signature]
     virtual void SetupTextureRedirection(int from, int to) = 0;   // slot  71  -> PC 0x004db900 [naming: PS2 cPS2Renderer override; PC arg types TODO -- only the arg COUNT (2) is measured]
     virtual void SetTextureCoordModifier(cTextureBlend *, eTextureModifier) = 0; // slot 72 -> PC 0x004dfd10; PAL 0x227700
     virtual void SetRenderPipeline(eRenderPipeline) = 0;   // slot 73, PC 0x004e0560

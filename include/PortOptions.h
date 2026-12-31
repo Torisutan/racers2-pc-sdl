@@ -24,7 +24,7 @@ enum ePortOption {
     PORT_OPTIONS
 };
 
-enum ePortRenderer { PORT_RENDERER_AUTOMATIC, PORT_RENDERER_MODERN, PORT_RENDERER_VULKAN, PORT_RENDERER_OPENGL, PORT_RENDERER_DIRECTX8 };
+enum ePortRenderer { PORT_RENDERER_AUTOMATIC, PORT_RENDERER_MODERN, PORT_RENDERER_VULKAN, PORT_RENDERER_OPENGL };
 
 int  PortOption_Get(ePortOption option);        // what counts now
 int  PortOption_GetChosen(ePortOption option);  // what the menu shows. Not the same for those that wait for the next start

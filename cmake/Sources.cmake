@@ -220,7 +220,6 @@ set(LR2_SOURCES
     src/render/TestScene.cpp
     src/render/ModernRenderer.cpp
     src/render/VulkanRenderer.cpp
-    src/render/PCRendererSetup.cpp
     src/input/Input.cpp
     src/sound/SoundEngine.cpp
     src/sound/SoundFile.cpp
@@ -266,9 +265,6 @@ set(LR2_SOURCES
     src/particles/Particles.cpp
     src/render/Renderer.cpp
     src/lighting/Lights.cpp
-    src/lighting/PS2Lighting.cpp
-    src/render/ScreenshotDirectX8.cpp
-    src/render/MovieDirectX8.cpp
     src/textures/Textures.cpp
     src/laptimer/LapTimer.cpp
     src/nvr/NVRsystem.cpp
@@ -292,9 +288,6 @@ set(LR2_SOURCES
     src/splinelinker/SplineLinker.cpp
     src/spinner/cSpinner.cpp
     src/collision/ScShell.cpp
-    src/render/PCTextures.cpp
-    src/render/Rendering.cpp
-    src/unknown/tu_004e2850.cpp
     src/world/World.cpp
     src/loadworld/Layers.cpp
     src/motion/ObjectMotion.cpp
@@ -307,9 +300,6 @@ set(LR2_SOURCES
     src/skinprocess/SkinProcess.cpp
     src/viz/VisualizationObjects.cpp
     src/skybox/Skybox.cpp
-    src/render/VertexBuffers.cpp
-    src/render/AVIVideoFile.cpp
-    src/render/TerrainRendering.cpp
     src/sound/MixerMusic.cpp
     src/sound/SoundOutputMixer.cpp
     src/sound/SoundEngineExternal.cpp
@@ -334,7 +324,6 @@ set(LR2_SOURCES
     src/collision/ScTerrain.cpp
     src/collision/ScMesh.cpp
     src/partitioner/scPartitionerInfo.cpp
-    src/render/DeviceMaterial.cpp
     src/render/OverlayRenderer.cpp
     src/force/ForceObjects.cpp
     src/collision/CollisionPhysics.cpp
@@ -360,11 +349,3 @@ set(LR2_SOURCES
     src/collision/ScDebugOutput.cpp
     src/unknown/tu_00487860.cpp
 )
-
-# Without DirectX these files stay out.
-if(NOT LR2_DIRECTX)
-    list(REMOVE_ITEM LR2_SOURCES
-        src/render/PCRendererSetup.cpp src/render/PCTextures.cpp src/render/Rendering.cpp src/render/VertexBuffers.cpp
-        src/render/AVIVideoFile.cpp src/render/TerrainRendering.cpp src/render/DeviceMaterial.cpp
-        src/render/ScreenshotDirectX8.cpp src/render/MovieDirectX8.cpp src/lighting/PS2Lighting.cpp src/unknown/tu_004e2850.cpp)
-endif()

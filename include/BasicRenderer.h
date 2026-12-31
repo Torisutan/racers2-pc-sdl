@@ -3,7 +3,7 @@
 
 // What a renderer needs whatever draws the picture: matrices, viewports, the lights' settings, vertices, indices and textures as the
 // game sees them, all in ordinary memory. A renderer derives from it and adds the drawing. Port only; the calculations are those of
-// the DirectX renderer (Rendering.cpp), which does not use this class.
+// the original's DirectX renderer, which is no longer here.
 #include "ObjectAt.h"
 #include "Camera.h"            // cRect
 #include "Lighting.h"
@@ -198,7 +198,7 @@ struct cBasicRenderer : cRenderer {
     void      CreateRenderSetup(cRenderGroup &group) override;
     void      SetMapTypeTransform(eMapType type, Matrix &rotation, Vector &position) override;
     int       GetMaxTextureSize() override { return 1024; }
-    cAVIVideoFile *CreateAVIVideoFile(char * /*name*/, int /*load*/) override { return 0; }
+    cBaseTexture *CreateAVIVideoFile(char * /*name*/, int /*load*/) override { return 0; }
 
     int  DoesMapTypeUseAlphaChannel(int mapType) override { return mapType == 2; }
     int  DoesMapTypeHaveCoordSet(int mapType) override { return mapType != 1 && mapType != 3 && mapType != 9; }

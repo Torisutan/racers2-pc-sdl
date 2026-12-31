@@ -70,7 +70,7 @@ const char16_t *GetPortStartNote() { return GetTexts().startNote; }
 
 static std::u16string GetValueText(ePortOption option, int value)
 {
-    static const char16_t *const Renderers[] = { u"", u"Modern", u"Vulkan", u"OpenGL", u"DirectX 8" };         // as in ePortRenderer
+    static const char16_t *const Renderers[] = { u"", u"Modern", u"Vulkan", u"OpenGL" };         // as in ePortRenderer
     const sPortTexts &texts = GetTexts();
     switch (option) {
     case OPTION_RENDERER:

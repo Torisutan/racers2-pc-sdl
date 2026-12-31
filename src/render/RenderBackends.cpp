@@ -22,9 +22,6 @@ static const struct {
     const char *next;            // is tried if it does not start. 0 = none
     int always;                  // even if the player asked for this one: many cards cannot do it
 } sRenderers[] = {               // the first is the default
-#ifdef LR2_DIRECTX
-    { "directx8", GetDirectX8Renderer, 0, 0 },
-#endif
     { "vulkan", GetVulkanRenderer, "opengl", 0 },
     { "opengl", GetOpenGLRenderer, 0, 0 },
     { "none", GetNoRenderer, 0, 0 },
@@ -35,7 +32,7 @@ static const struct {
 // What was chosen in the menu, or the default
 static cRenderer *GetChosenRenderer()
 {
-    static const char *const names[] = { sRenderers[0].name, "modern", "vulkan", "opengl", "directx8" };       // as in ePortRenderer
+    static const char *const names[] = { sRenderers[0].name, "modern", "vulkan", "opengl" };       // as in ePortRenderer
     for (const auto &renderer : sRenderers)
         if (strcmp(renderer.name, names[PortOption_Get(OPTION_RENDERER)]) == 0)
             return renderer.get();
@@ -122,13 +119,12 @@ int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing d
     window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
     window.drawing = drawing;
     window.onlyOpenGLES = drawing == DRAWING_OPENGL && CmdLine_HasArg("/opengles");
-    static const char *const NAMES[] = { "DirectX 8", "OpenGL", "Vulkan" };
+    static const char *const NAMES[] = { "OpenGL", "Vulkan" };
     Log("Opening a window for %s: %d x %d%s (0 = as large as fits)%s", NAMES[drawing], width, height, fullScreen ? ", full screen" : "", window.background ? ", in the background" : "");
     if (!PlatformOpenWindow(window)) {
         Log("The window could not be opened: %s", PlatformLastError());
-        SetStartError(drawing == DRAWING_OPENGL   ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened."
-                      : drawing == DRAWING_VULKAN ? "No window with Vulkan could be opened."
-                                                  : "The window could not be opened.");
+        SetStartError(drawing == DRAWING_OPENGL ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened."
+                                                 : "No window with Vulkan could be opened.");
         return 0;
     }
     int screenWidth, screenHeight, roomWidth, roomHeight, isWidth, isHeight;
