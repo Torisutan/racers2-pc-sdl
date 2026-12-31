@@ -124,7 +124,7 @@ games with several players, on one computer or over the network, also those you 
 `ComputerDrivers` (0 to 15) and `Strength` (0 easy, 1 medium, 2 hard) are for network races that you open. The host also finds them in the lobby under "Race options".
 
 `Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan, 3 for OpenGL and, on 32-bit Windows, 4 for DirectX 8. If the chosen one does not work, the game takes
-another. These are for the modern renderer: `Quality` (0 as fits the graphics card, 1 low, 2 middle, 3 high, 4 highest), `Upscaling` (0 every pixel, 1 quality, 2 balanced, 3 performance:
+another. These are for the modern renderer: `Quality` (0 as fits the graphics card, which a short test at the first start finds out, 1 low, 2 middle, 3 high, 4 highest), `Upscaling` (0 every pixel, 1 quality, 2 balanced, 3 performance:
 fewer pixels are drawn), `FSR` (AMD's way of doing that and of smoothing edges), `HDR` (for a screen that is set to it), `MotionBlur`, `DepthOfField` and
 `RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.
 

@@ -208,6 +208,7 @@ set(LR2_SOURCES
     src/render/SunShadows.cpp
     src/render/VulkanTextures.cpp
     src/render/VulkanScreenPass.cpp
+    src/render/SpeedTest.cpp
     src/render/VulkanComputePass.cpp
     src/render/Fsr.cpp
     src/render/LightProbes.cpp
