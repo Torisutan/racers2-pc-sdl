@@ -35,13 +35,13 @@ void cParticleManager::StoreOldPlaces()
 sParticlePlace cParticleManager::GetPlace(const cParticle &particle) const
 {
     sParticlePlace place = { particle.m_pos, particle.m_f38, particle.m_f3c };
-    if (gSubFrame == 0.0f || sOldPlaces == 0)
+    if ((gSubFrame == 0.0f && gWorldSubFrame == 0.0f) || sOldPlaces == 0)
         return place;
     const sOldParticlePlace &old = sOldPlaces[&particle - poolBase];
     if (old.isKnown) {
-        place.position.x += (old.place.position.x - place.position.x) * gSubFrame;
-        place.position.y += (old.place.position.y - place.position.y) * gSubFrame;
-        place.position.z += (old.place.position.z - place.position.z) * gSubFrame;
+        place.position.x += (old.place.position.x - place.position.x) * gWorldSubFrame;
+        place.position.y += (old.place.position.y - place.position.y) * gWorldSubFrame;
+        place.position.z += (old.place.position.z - place.position.z) * gWorldSubFrame;
         place.width += (old.place.width - place.width) * gSubFrame;
         place.height += (old.place.height - place.height) * gSubFrame;
     }

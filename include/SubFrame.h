@@ -9,6 +9,10 @@
 
 // How far back the picture is from the last step: 0 = the step itself, 1 = the one before. Set before each picture.
 extern float gSubFrame;
+// With OPTION_LESS_LAG the pictures run ahead: what moves through the world goes from where it was expected after the step before to where it is expected
+// after the next one, so that a key is seen a step earlier. This is gSubFrame for whatever belongs to such an object but has a place of its own in the
+// world: 0 to -1 then. What is relative to an object, like its wheels, stays with gSubFrame.
+extern float gWorldSubFrame;
 // The number of the last step.
 extern unsigned gStepNumber;
 

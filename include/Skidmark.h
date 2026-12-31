@@ -67,7 +67,7 @@ struct sTrackEnd {
     float        m_back;        // how far back the end is in the vertex buffer (0 = as laid, 1 = one step ago)
 
     sTrackEnd();
-    void Store(const sSkidQuad &quad);
+    void Store(const sSkidQuad &quad, cRenderGroup *group);
     void Move(cRenderGroup *group, float back);
 };
 

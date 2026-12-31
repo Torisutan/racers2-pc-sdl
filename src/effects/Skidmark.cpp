@@ -58,7 +58,7 @@ void cEffectSkidmarks::RenderDirectly(void * /*ctx*/)
     // port: the tracks being laid end where the wheels are in this picture
     const unsigned int step = cGameLoopTimeController::GetLoopTimeController().m_f4;
     for (int i = 0; i < quadCount; i++)
-        m_ends[i].Move(m_renderGroup, m_ends[i].m_step + 1 == step ? gSubFrame : 0.0f);
+        m_ends[i].Move(m_renderGroup, m_ends[i].m_step + 1 == step ? gWorldSubFrame : 0.0f);
 
     gpRenderer->SetNoWorldMatrix();                   // slot 13 (+0x34)
     gpRenderer->ProcessAndRenderGeometry(*m_renderGroup);   // slot 19 (+0x4c)
@@ -292,7 +292,7 @@ void cEffectSkidmarks::AddSkidmark(int handle, const Vector &a, const Vector &b,
         m_ends[handle].Move(m_renderGroup, 0.0f);       // port: the piece may be finished and never written again
         if (m_tracks[handle].GenerateStrip(quad, a, b, c, this) != 0
             && quad.SetQuad(m_renderGroup) != 0) {
-            m_ends[handle].Store(quad);                 // port
+            m_ends[handle].Store(quad, m_renderGroup);                 // port
             int n = GetRealNumQuads();
             m_renderGroup->f0 = (unsigned short)(n + n);
             m_renderGroup->f2 = (unsigned short)(n * 4);
@@ -468,7 +468,7 @@ sTrackEnd::sTrackEnd() : m_quad(), m_before(), m_vBefore(0.0f), m_step(0), m_bac
 
 // Remembers the piece that was just written to the vertex buffer. If it is the one of the step before, it has only become longer;
 // otherwise it is new and began where the last one ended.
-void sTrackEnd::Store(const sSkidQuad &quad)
+void sTrackEnd::Store(const sSkidQuad &quad, cRenderGroup *group)
 {
     const unsigned int step = cGameLoopTimeController::GetLoopTimeController().m_f4;
     const bool longer = m_quad.m_index == quad.m_index;
@@ -481,6 +481,7 @@ void sTrackEnd::Store(const sSkidQuad &quad)
             m_before[i] = m_quad.m_pos[2 + i];
         m_vBefore = m_quad.m_uv[2].v;
     } else {
+        Move(group, 0.0f);              // the last one stays as it was laid
         for (int i = 0; i < 2; i++)
             m_before[i] = quad.m_pos[i];
         m_vBefore = quad.m_uv[0].v;

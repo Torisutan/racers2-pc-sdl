@@ -37,6 +37,7 @@
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
 #include "RayTree.h"
+#include "PictureAhead.h"
 #include "ScreenPace.h"
 #include "ScreenRays.h"
 #include "SkyLight.h"
@@ -2605,6 +2606,38 @@ static void TestScreenRays()
     CHECK(!FindScreenRays(sMatrix4{}, rays));
 }
 
+// ---- pictures ahead of the last step
+
+static void TestExpectedPlace()
+{
+    const Quaternion level(Vector(0.0f, 0.0f, 0.0f), 1.0f);
+    sExpectedPlace place = {};
+    const auto step = [&](float before, float now, bool isNew) { FindExpectedPlace(place, Vector(before, 0.0f, 0.0f), Vector(now, 0.0f, 0.0f), level, level, isNew); };
+    step(3.0f, 4.0f, true);
+    CHECK(place.lastPosition.x == 4.0f && place.position.x == 4.0f);
+    step(4.0f, 5.0f, false);
+    CHECK(place.lastPosition.x == 4.0f && place.position.x == 6.0f);
+    step(5.0f, 6.25f, false);
+    CHECK(place.lastPosition.x == 6.0f && place.position.x == 7.5f);       // from the last one on, without a jump
+    step(6.25f, 6.25f, false);
+    CHECK(place.lastPosition.x == 7.5f && place.position.x == 6.25f);      // a wall
+    step(6.25f, 6.0f, false);
+    CHECK(place.lastPosition.x == 6.25f && place.position.x == 5.75f);
+    step(6.0f, 500.0f, false);
+    CHECK(place.position.x == 500.0f);                                      // put somewhere else
+    step(500.0f, 500.0f, false);
+    step(500.0f, 500.0f, false);
+    CHECK(place.lastPosition.x == 500.0f && place.position.x == 500.0f);
+    // It turns evenly, and the same rotation may come with the other sign.
+    const auto turned = [](float angle, float sign) { return Quaternion(Vector(0.0f, sinf(angle) * sign, 0.0f), cosf(angle) * sign); };
+    const Vector here(0.0f, 0.0f, 0.0f);
+    FindExpectedPlace(place, here, here, turned(0.0f, 1.0f), turned(0.05f, 1.0f), true);
+    FindExpectedPlace(place, here, here, turned(0.05f, 1.0f), turned(0.1f, -1.0f), false);
+    CHECK(fabsf(fabsf(place.facing.y) - sinf(0.15f)) < 0.001f && fabsf(fabsf(place.facing.w) - cosf(0.15f)) < 0.001f);
+    FindExpectedPlace(place, here, here, turned(0.1f, 1.0f), turned(1.0f, 1.0f), false);
+    CHECK(place.facing.y == turned(1.0f, 1.0f).y);                          // too far
+}
+
 // ---- when to read the keys
 
 static void TestScreenPace()
@@ -2719,7 +2752,8 @@ int main(int argc, char **argv)
         TestGamepadLayout();
         TestPlaceTexts();
         TestVulkanMemory();
-        TestScreenPace();
+        TestExpectedPlace();
+    TestScreenPace();
     TestGraphMemory();
         TestMaterialRules();
     TestSunShadows();

@@ -179,6 +179,7 @@ set(LR2_SOURCES
     src/models/Models.cpp
     src/renderobject/RenderObject.cpp
     src/object/ObjectRendering.cpp
+    src/object/PictureAhead.cpp
     src/debug/DebugHandling.cpp
     src/render/RenderBackends.cpp
     src/render/IcePattern.cpp
