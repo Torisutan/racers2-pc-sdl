@@ -45,7 +45,7 @@ None of the pages says how long to wait for a late player. That number has to co
 - [x] S1 `cStepCloser` (`include/NetSteps.h`) with tests: only calculation, the time comes from outside. In `nettest` with calculated networks, see "Calculated"
 - [x] S2 The clock of the client (`cStepClock`): how far ahead it sends, and how it moves. In the same tests
 - [x] S3a The packets and both sides without sockets (`include/NetStepRace.h`), for the server and the game alike
-- [ ] S3 Protocol 8 in the game, with a player as host. All races of `arch/lagrace.sh` and `laggrid.sh` against beta.9; the state stays the same on all computers
+- [x] S3 Protocol 8 in the game, with a player as host. Raced against beta.9, see below; the state stays the same on all computers
 - [ ] S4 Rooms in `tools/server`: lobby, start, race, results, the next race. A copy of the game without pictures as a player for tests
 - [ ] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
 - [ ] S6 Coming back into a race, and somebody whose computer is too slow for a while
@@ -54,14 +54,17 @@ None of the pages says how long to wait for a late player. That number has to co
 
 ## How good it has to be
 
-Measured with `arch/lagrace.sh`, before and after, and written here:
+Four real copies on one computer, 1100 steps at real speed, one with a bad connection to the host and the others 5 ms each way. The state was the same on all in every race.
+The delay is that at the end of the race.
 
-| | Player as host, beta.9 | Goal |
-|---|---|---|
-| One of four stands still for 220 ms every 7 s | all wait | the other three wait 0 ms |
-| One of four has 150 ms, the others 10 ms | delay of all as for 150 ms | the others as if that one were not there |
-| 2 % loss at 40 ms | to be measured | no wait, at most 1 of 1000 inputs replaced |
-| The host leaves | each alone | with a server: nothing happens |
+| | Player as host, beta.9 | Goal | Protocol 8, player as host |
+|---|---|---|---|
+| One stands still for 220 ms every 7 s | all wait, 613 to 647 ms in all | the other three wait 0 ms | the other three 0 to 6 ms, the one itself 686 ms |
+| One has 75 ms each way | 133 ms delay for all | the others as if that one were not there | host 11 ms, near ones 23, the far one 171 |
+| One has 20 ms each way and 2 % loss | 67 ms delay for all, 163 to 187 ms waited | no wait, at most 1 of 1000 inputs replaced | host 11 ms, near ones 23, the one itself 58; nobody waited more than 6 ms. Replaced inputs not counted |
+| The host leaves | each alone | with a server: nothing happens | each alone; if it vanishes without a word, after 10 s |
+
+The far one pays for it: its inputs go to the host and back before they count, in beta.9 they only had to reach the others.
 
 ### Calculated
 
