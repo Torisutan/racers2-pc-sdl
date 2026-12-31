@@ -42,8 +42,8 @@ None of the pages says how long to wait for a late player. That number has to co
 
 ## Steps
 
-- [ ] S1 `cStepCloser` with tests: only calculation, the time comes from outside. In `nettest` with simulated networks: way 5 to 150 ms, changes, 0 to 10 % loss, standstills of 200 ms and 2 s
-- [ ] S2 The clock of the client (`cStepClock`): how far ahead it sends, and how it moves. Tests as in S1. The numbers: how often inputs are replaced, and how long from the key to the step
+- [x] S1 `cStepCloser` (`include/NetSteps.h`) with tests: only calculation, the time comes from outside. In `nettest` with calculated networks, see "Calculated"
+- [x] S2 The clock of the client (`cStepClock`): how far ahead it sends, and how it moves. In the same tests
 - [ ] S3 Protocol 8 in the game, with a player as host. All races of `arch/lagrace.sh` and `laggrid.sh` against beta.9; the state stays the same on all computers
 - [ ] S4 Rooms in `tools/server`: lobby, start, race, results, the next race. A copy of the game without pictures as a player for tests
 - [ ] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
@@ -61,6 +61,21 @@ Measured with `arch/lagrace.sh`, before and after, and written here:
 | One of four has 150 ms, the others 10 ms | delay of all as for 150 ms | the others as if that one were not there |
 | 2 % loss at 40 ms | to be measured | no wait, at most 1 of 1000 inputs replaced |
 | The host leaves | each alone | with a server: nothing happens |
+
+### Calculated
+
+`nettest`, three minutes each, no real network yet. The delay is from the inputs to their step; the way is that in one direction.
+
+| Player | Delay | Inputs replaced | Waits in all |
+|---|---|---|---|
+| 5 to 6 ms, while another one has 75 to 80 ms | 20 ms (the other one 168) | none | 0 ms |
+| 2 to 5 ms, while another one stands still for 220 ms every 7 s | 18 ms | none | 0 ms |
+| the one who stands still | 27 ms | 2.8 % | 5254 ms, of 5720 in which nothing got through |
+| 20 to 24 ms, 2 % loss | 58 ms | none | 255 ms, 6 at most |
+| 20 to 40 ms, 10 % loss | 99 ms | 0.8 % | 1065 ms, 37 at most |
+
+Each packet goes out once more after 6 ms. Without that, 2 % loss means 85 ms delay and 1.2 % of the inputs replaced: the inputs of the steps before are in each packet, but come a whole step later.
+What is not covered: if a button is let go and pressed again while nothing gets through, the two presses are one.
 
 ## Not now
 
