@@ -8,6 +8,7 @@
 #include "ControlGeneric.h"
 #include "ControlInterface.h"
 #include "DebugHandling.h"
+#include "NetInbox.h"
 #include "NetIntroduction.h"
 #include "NetMessages.h"
 #include "NetSession.h"
@@ -40,6 +41,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         int                        player;
         bool                       isHost, isLocal;     // PLAYER_CAME
         std::vector<unsigned char> message;
+        unsigned int               cameAt = 0;      // MESSAGE: PlatformMilliseconds
     };
 
     cNetworkTransport(ePlatformReach reach, unsigned int (*findDataSum)()) : session(*this, 0), introduction(*this), m_findDataSum(findDataSum), m_reach(reach), m_socket(0) {}
@@ -57,6 +59,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         m_findDataSum = nullptr;
         for (int i = 0; i < (asHost ? PORTS : 1) && m_socket == 0; i++)
             m_socket = PlatformOpenSocket((unsigned short)(asHost ? FIRST_PORT + i : 0), m_reach);
+        m_inbox.Start(m_socket);
         return m_socket != 0;
     }
 
@@ -77,6 +80,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
     void Close()
     {
         Leave();
+        m_inbox.Stop();
         PlatformCloseSocket(m_socket);
         m_socket = 0;
     }
@@ -218,7 +222,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         unsigned char packet[PLATFORM_PACKET_SIZE];
         sPlatformAddress from;
         for (int i = 0; i < MOST_PACKETS && m_socket != 0; i++) {
-            const int size = PlatformReceivePacket(m_socket, from, packet, sizeof(packet));
+            const int size = m_inbox.Take(from, packet, m_cameAt);
             if (size < 0)
                 break;
             int innerSize = size;
@@ -259,13 +263,12 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
 
     void Wait(unsigned int milliseconds)
     {
-        if (m_socket != 0)
-            PlatformWaitForPacket(m_socket, milliseconds);
+        m_inbox.Wait(milliseconds);
     }
 
     void TakeMessage(int from, const unsigned char *message, int size) override
     {
-        events.push_back({ MESSAGE, from, false, false, std::vector<unsigned char>(message, message + size) });
+        events.push_back({ MESSAGE, from, false, false, std::vector<unsigned char>(message, message + size), m_cameAt });
     }
 
     cNetSession        session;
@@ -345,6 +348,8 @@ private:
     unsigned int   (*m_findDataSum)();      // until it has been called
     ePlatformReach   m_reach;
     cPlatformSocket *m_socket;
+    cNetInbox        m_inbox;
+    unsigned int     m_cameAt = 0;      // the packet that the session looks at
     char             m_onlyAt[256] = {};    // empty: everyone in the local networks
     sPlatformAddress m_places[MOST_PLACES] = {};    // of m_onlyAt, the first answer counts; port 0 = the usual ones
     int              m_placeCount = 0;
@@ -656,6 +661,7 @@ void cNetworkManager::HandleEvents()
     while (m_transport != nullptr && !m_transport->events.empty()) {
         const cNetworkTransport::sEvent event = std::move(m_transport->events.front());
         m_transport->events.pop_front();
+        m_cameAt = event.cameAt;
         switch (event.kind) {
         case cNetworkTransport::PLAYER_CAME:
             AddPlayer(event.player, event.isHost, event.isLocal);
@@ -998,10 +1004,10 @@ void cNetworkManager::ReceiveControlData(const sNetworkControlMessage &message, 
         return;
     if (message.gameId == m_hostGameId && message.frame > m_heardStep) {
         m_heardStep = message.frame;
-        m_heardAt = PlatformMilliseconds();
+        m_heardAt = m_cameAt;
     }
     if (m_localGameId == m_hostGameId)
-        m_meter.Answered((int)(player - m_players), message.heard, message.held, PlatformMilliseconds());
+        m_meter.Answered((int)(player - m_players), message.heard, message.held, m_cameAt);
     for (unsigned int i = NET_INPUTS_AGAIN; i > 0; i--) {
         if (i <= message.frame && message.delays[i] != 0 && !player->received.Has(message.frame - i))
             TakeControlData(*player, message.before[i - 1], message.frame - i, message.delays[i]);

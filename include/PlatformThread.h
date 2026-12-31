@@ -25,5 +25,6 @@ cPlatformSignal *PlatformCreateSignal();
 void PlatformDestroySignal(cPlatformSignal *signal);    // 0 is allowed
 void PlatformSignal(cPlatformSignal *signal);           // does not wait itself
 void PlatformWait(cPlatformSignal *signal);
+int  PlatformWaitFor(cPlatformSignal *signal, unsigned int milliseconds);     // not longer than that. 0 = no signal
 
 #endif // LR2_PLATFORMTHREAD_H

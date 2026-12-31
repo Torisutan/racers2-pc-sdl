@@ -31,6 +31,8 @@
 #include "Music.h"
 #include "MenuCtor.h"
 #include "Localisation.h"
+#include "NetInbox.h"
+#include "PlatformNetwork.h"
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
@@ -576,6 +578,42 @@ static void TestRandomBytes()
     CHECK(empty == 0 && bytes[SIZE] == 0);
     PlatformRandomBytes(bytes, 0);
     CHECK(PlatformRandomNumber() != PlatformRandomNumber() || PlatformRandomNumber() != PlatformRandomNumber());
+}
+
+// A packet counts from when it came, not from when the game looks for it.
+static void TestNetInbox()
+{
+    cPlatformSocket *const socket = PlatformOpenSocket(0, REACH_THIS_COMPUTER);
+    CHECK(socket != 0);
+    if (socket == 0)
+        return;
+    const sPlatformAddress here = PlatformThisComputer(PlatformSocketPort(socket));
+    cNetInbox inbox;
+    inbox.Start(socket);
+    sPlatformAddress from;
+    unsigned char packet[PLATFORM_PACKET_SIZE];
+    unsigned int cameAt = 0;
+    CHECK(inbox.Take(from, packet, cameAt) == -1);
+    for (unsigned char i = 0; i < 20; i++)
+        CHECK(PlatformSendPacket(socket, here, &i, 1));
+    const unsigned int sentAt = PlatformMilliseconds();
+    PlatformSleepUntil(PlatformTicks() + PlatformTicksPerSecond() / 2);
+    for (unsigned char i = 0; i < 20; i++)
+        CHECK(inbox.Take(from, packet, cameAt) == 1 && packet[0] == i && from == here && (int)(cameAt - sentAt) < 400);
+    CHECK(inbox.Take(from, packet, cameAt) == -1);
+    CHECK(PlatformSendPacket(socket, here, "abc", 3));
+    int size = -1;
+    for (int i = 0; i < 100 && size < 0; i++) {
+        inbox.Wait(100);
+        size = inbox.Take(from, packet, cameAt);
+    }
+    CHECK(size == 3 && memcmp(packet, "abc", 3) == 0);
+    inbox.Wait(1);                      // nothing comes
+    inbox.Stop();
+    CHECK(inbox.Take(from, packet, cameAt) == -1);
+    inbox.Start(socket);                // again, as for the next game
+    inbox.Stop();
+    PlatformCloseSocket(socket);
 }
 
 static void TestNetworkManager()
@@ -2669,6 +2707,7 @@ int main(int argc, char **argv)
     else {
         TestNetMessages();
         TestRandomBytes();
+    TestNetInbox();
     TestNetworkManager();
         TestLeavingARace();
         TestNetValues();

@@ -86,6 +86,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 - `Restored = 1` in `settings.ini` or `/restored`: more cars, drivers, bricks and music from the files of the original, [RESTORED.md](RESTORED.md). Off by default
 - Input lag: retail reads the keys, calculates, draws and then waits for the screen. The port waits first and reads the keys as late as the screen allows (`ScreenPace.h`); the race is
   calculated as before. From the keys to the screen at 60 Hz with vertical sync 67 ms before, 8 to 13 now (Vulkan and modern, Radeon RX 9060 XT). DirectX 8 is as it was.
+- Input lag in network races: a thread takes the packets from the network when they come (`NetInbox.h`), so the time until the game looks for them does not count as time of the network;
+  a network that stands still for a moment does not make the input delay longer, and it grows by one step at a time (`NetDelay.cpp`). Plays with older versions of the port.
 - `SmartBosses = 1` in `settings.ini` or `/smartbosses`: the bosses of Mars and the Arctic steer around obstacles and use the checkpoints
   ([BUGS.md](BUGS.md)). Off by default. It changes only the races against these two
 - `/racers N` takes up to 16 cars in a race, retail has 8 at most. Without the option everything is as in retail. The 9th and further
