@@ -2,7 +2,7 @@
 #define LR2_KEYDELAY_H
 
 // "/keydelay": how long it takes from reading the keys until the picture that is made with them is on the screen. A thread waits for each picture,
-// and the log gets the result. Port only, with Vulkan. Without sVulkanAbilities::presentWait only until the picture is handed over.
+// and the log gets the result. Port only. With OpenGL or without sVulkanAbilities::presentWait only until the picture is handed over.
 #include "SystemVector.h"
 #include "Vulkan.h"
 #include <atomic>
