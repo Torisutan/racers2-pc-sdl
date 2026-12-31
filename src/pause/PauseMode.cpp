@@ -25,7 +25,7 @@
 int cLegoPauseDetector::UpdateObject(float /*dt*/)
 {
     if (gpRaceData->m_mode == 2)
-        return 0;
+        return UpdateNetworkRace();     // port: retail 0
     if (g_pauseMode.m_active)
         return 0;
     if (g_pauseMode.IsPauseTimeBlockOn())
@@ -80,6 +80,36 @@ int cLegoPauseDetector::UpdateObject(float /*dt*/)
         }
     }
     return ret;
+}
+
+// Port: nobody can stop the race of the others, so in retail there is no menu and no way out. Here it opens while the race goes on, also for somebody who has
+// finished and waits. It has to be away before the menu after the race comes.
+static bool CanOpenRaceMenu()
+{
+    const bool isGuest = gTheGameManager.m_networkControl->m_netMode == 2;
+    if (gTheGameManager.m_gameMode == 4) {
+        const int state = gTheGameManager.m_raceMgr->m_state;
+        return state == 1 || state == 2 || state == 5 || (state == 8 && isGuest);
+    }
+    if (gTheGameManager.m_gameMode == 5) {
+        const int state = gTheGameManager.m_battleMgr->m_state;
+        return state == 3 || state == 5 || (state == 7 && isGuest);
+    }
+    return false;
+}
+
+int cLegoPauseDetector::UpdateNetworkRace()
+{
+    cSecondaryManager &secondaries = *gTheGameManager.m_secondaryMgr;
+    if (!CanOpenRaceMenu()) {
+        secondaries.CloseRaceMenu();
+        return 0;
+    }
+    if (secondaries.m_state != 9 || cEventList::m_bAnyScriptActive || gTheGameManager.m_secondaryFxMgr->m_effect->m_state != 0
+        || g_pauseMode.IsPauseTimeBlockOn() || !secondaries.GetButtonPressed(0x40))
+        return 0;
+    secondaries.OpenRaceMenu();
+    return 1;
 }
 
 // cLegoPauseController::Initialise() (PC 0x0040b670, PS2 0x002db770)

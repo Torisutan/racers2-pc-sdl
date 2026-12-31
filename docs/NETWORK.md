@@ -279,6 +279,12 @@ Measured between two copies at real speed, over half a minute of a race: 2 ms th
 The game waited at most 11 times, 0.25 s in all. Before, it was at least 5 steps, and a single slow answer in the lobby could make it 20 for the whole race.
 `game.log` says how long the delay is and how much the game has waited.
 
+### The menu during the race
+
+Escape opens the menu of the pause, but the race goes on: nobody can stop it for the others. While it is open the own car gets empty inputs, which are sent as all others,
+so the others need to know nothing of it. It closes by itself when the race ends. Who leaves in it closes the connection, and the others go on as in
+points 4 and 5 above. A guest who has finished can leave here too, while it waits for the others or for the host.
+
 ## After the race
 
 The host chooses in its menu, and the others see the results until its message comes. Nothing of it counts before the race is over.

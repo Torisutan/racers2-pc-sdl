@@ -3845,7 +3845,8 @@ void cMenuManager::CreateMenu(int type, int option)
         titleColour = 1;
         m_text[6]->SetText(0x16, 0, 0.0f);
         m_text[0]->SetText(0x17, 0, 0.0f);
-        m_text[1]->SetText(0x18, 0, 0.0f);
+        if (gpRaceData->m_mode != 2)        // port: nobody begins the race of the others again
+            m_text[1]->SetText(0x18, 0, 0.0f);
         m_text[2]->SetText(8, 0, 0.0f);
         m_text[3]->SetText(9, 0, 0.0f);
         if (gpRaceData->m_storyActive != 0 && gpRaceData->m_gameMode == 7)
@@ -3926,7 +3927,7 @@ void cMenuManager::CreateMenu(int type, int option)
     }
     case 0x28: {
         int text = 0x239;
-        if (g_pauseMode.m_active) {
+        if (g_pauseMode.m_active || gTheGameManager.m_secondaryMgr->IsRaceMenuOpen()) {
             titleColour = 1;
             m_text[6]->SetText(0x16, 0, 0.0f);
             switch (gpRaceData->m_gameMode) {
@@ -4134,6 +4135,8 @@ void cMenuManager::CreateMenu(int type, int option)
     m_stack[m_depth - 1].item = option;
     HighlightItem(m_stack[m_depth - 1].item, 1);
 
+    if (gTheGameManager.m_secondaryMgr->IsRaceMenuOpen() && m_text[6]->text[0] != 0)     // port: nothing is paused
+        m_text[6]->SetText((const unsigned short *)GetRaceMenuTitle(), 0, 0.0f);
     sPoint position = m_menuPos;
     position.y += titleOffset;
     m_text[6]->SetScale(titleScale);

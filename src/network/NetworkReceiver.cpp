@@ -456,6 +456,7 @@ void cNetworkControl::PrepareAgain(int present)
 // Nothing has to be loaded, but nobody may begin before all others have ended the last race.
 void cNetworkControl::SameRace(int present)
 {
+    gTheGameManager.m_secondaryMgr->CloseRaceMenu();
     if (gpRaceData->m_gameMode == 3) {
         gTheGameManager.m_battleMgr->RestartBattle();
         gTheGameManager.m_battleMgr->m_state = 8;       // until the sync pulse, as after loading
@@ -469,6 +470,7 @@ void cNetworkControl::SameRace(int present)
 
 void cNetworkControl::NextRace(int present)
 {
+    gTheGameManager.m_secondaryMgr->CloseRaceMenu();
     const int race = gpRaceData->m_leagueRace;          // cSecondaryManager::InformRaceHasFinished has counted it
     if (gpRaceData->m_gameMode != 2 || race < 0 || race >= gpRaceData->m_numLeagueRaces) {
         BackToLobby();
@@ -495,14 +497,20 @@ void cNetworkControl::TakeOwnPlace()
     gpRaceData->m_players[0].m_character = m_players[own].m_character;
 }
 
-// The others are still in the game, and the host opens it for new ones.
-void cNetworkControl::BackToLobby()
+void cNetworkControl::QuitToMenus()
 {
+    gTheGameManager.m_secondaryMgr->CloseRaceMenu();
     if (gpRaceData->m_gameMode == 3)
         gTheGameManager.m_battleMgr->QuitBattle();
     else
         gTheGameManager.m_raceMgr->QuitRace(1);
     TakeOwnPlace();
+}
+
+// The others are still in the game, and the host opens it for new ones.
+void cNetworkControl::BackToLobby()
+{
+    QuitToMenus();
     for (sNetPlayer &player : m_players) {
         player.m_finished = 0;
         player.m_deathTime = 0xffffffffu;
@@ -516,11 +524,17 @@ void cNetworkControl::BackToLobby()
 
 void cNetworkControl::EndLostRace()
 {
-    if (gpRaceData->m_gameMode == 3)
-        gTheGameManager.m_battleMgr->QuitBattle();
-    else
-        gTheGameManager.m_raceMgr->QuitRace(1);
-    TakeOwnPlace();
+    QuitToMenus();
     StopClient();
+    gTheGameManager.m_menuMgr->PopMenu(1, 1);
+}
+
+void cNetworkControl::LeaveRace()
+{
+    QuitToMenus();
+    if (m_netMode == 1)
+        StopServer();
+    else
+        StopClient();
     gTheGameManager.m_menuMgr->PopMenu(1, 1);
 }

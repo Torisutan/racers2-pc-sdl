@@ -12,6 +12,7 @@ struct cOverlay;
 struct cLegoPauseDetector : cPauseModeDetector {
     cLegoPauseDetector(sInitCObject *init) : cPauseModeDetector(init) {}
     virtual int UpdateObject(float dt);         // 0x0040b4e0 (PS2 0x002db500)
+    int UpdateNetworkRace();                    // port
 };
 
 // gTheGameManager.m_pauseController, 0x1c bytes.

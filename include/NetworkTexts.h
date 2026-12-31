@@ -12,6 +12,7 @@ const char16_t *GetNetworkText(eNetEnd why);
 enum eNetworkNotice { NETWORK_NOTICE_NO_SERVER, NETWORK_NOTICE_SERVER_SILENT };
 const char16_t *GetNetworkNotice(eNetworkNotice notice);
 
+const char16_t *GetRaceMenuTitle();         // of the menu during a race, which is not paused
 const char16_t *GetRaceOptionsTitle();
 std::u16string GetRaceOptionText(eRaceOption option, int value, bool isShort = false);     // such as "Laps: 3"; short for the small panel in the lobby
 

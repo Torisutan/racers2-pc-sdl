@@ -92,3 +92,10 @@ std::u16string GetRaceOptionText(eRaceOption option, int value, bool isShort)
         text += (char16_t)digit;
     return text;
 }
+
+const char16_t *GetRaceMenuTitle()
+{
+    static const char16_t *const Titles[] = { u"Menu", u"Menu", u"Menu", u"Menu", u"Menu", u"Men\u00fc", u"Menu", u"Men\u00fa", u"Meny" };     // in the same order
+    const int language = gpGameData->m_language;
+    return Titles[language >= 0 && language < (int)std::size(Titles) ? language : 2];
+}

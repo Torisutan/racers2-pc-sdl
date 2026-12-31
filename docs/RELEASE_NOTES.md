@@ -17,7 +17,13 @@ The game starts in full screen, in the size of your screen and with the best gra
 
 Windows may warn about a program it does not know, because the files are not signed.
 
-## New since beta.6
+## New since beta.7
+
+- **Escape opens a menu during a network race**, and so does the pause button of a controller: resume, the volumes, and "Quit race". The race goes on meanwhile, for you too, because nobody can stop it
+  for the others. If you quit, the others go on racing; without the host each of them alone against the computer. Before, there was no way out of a network race
+- This version plays together with beta.7; only players who have it get the menu
+
+## New in beta.7
 
 Everything here is for games with several players. After the first game between real computers there was a long delay between pressing a key and the car, games vanished from the list,
 and nothing could be chosen.
@@ -29,7 +35,7 @@ and nothing could be chosen.
 - **`UnlockMultiplayer = 1`** in `settings.ini`, under `[Game]`, opens all worlds, tracks and cars in games with several players, also on one screen. If you have a `settings.ini` from beta.6, add the
   line yourself. Saved games do not change
 
-**Everybody needs this version for races over the network**: it cannot play with beta.6. A server for games over the internet can stay as it is.
+**Everybody needs beta.7 or this version for races over the network**: they cannot play with beta.6. A server for games over the internet can stay as it is.
 
 ## What works
 

@@ -124,6 +124,9 @@ struct cSecondaryManager : cObject {
     char *m_languageStrings[9];  // +0x4d4 per-language string handles (end = 0x4f8 = GetObjectSize)
 
     void StartMenu(int menuType);                              // 0x00427d90
+    void OpenRaceMenu();                                       // port: this and the next two, the menu during a network race
+    void CloseRaceMenu();                                      // at once, because the race goes on to something else
+    bool IsRaceMenuOpen() const;
     void StartCharacterBuilder(int a);                         // 0x00429730 (state 6)
     void StartCarBuilder(int a, int b);                        // 0x00429750 (state 7)
     int  GetButtonPressed(unsigned int mask);                  // 0x00429060 (any of 3 controllers hits mask?)
