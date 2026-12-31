@@ -21,8 +21,8 @@ public:
     static int For(unsigned int longest, unsigned int second);
 
 private:
-    static const int WAYS = 64;         // the last ones of each player, about two seconds
-    static const int STEPS = 64;
+    static constexpr int WAYS = 64;         // the last ones of each player, about two seconds
+    static constexpr int STEPS = 64;
     struct sPlayer {
         unsigned short ways[WAYS];
         int            count, next;

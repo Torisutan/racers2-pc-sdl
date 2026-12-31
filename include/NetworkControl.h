@@ -223,6 +223,6 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void StartTheRace();
 };
 void MessageHandlerPassthrough(void *message, int size, int sender);    // LR2.MAP; for cNetworkManager::Initialise
-LR2_CHECK(sizeof(cNetworkControl) == 0x2b0c);
+LR2_CHECK(sizeof(cNetworkControl) == 0x2b0c + 3 * sizeof(int));     // port: and the options of the race
 
 #endif // LR2_NETWORKCONTROL_H
