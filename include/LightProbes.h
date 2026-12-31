@@ -13,11 +13,11 @@ struct cLightProbes {
     int  Start(VkDescriptorSetLayout textures, int softRays, int slower);
                                         // `softRays`: the scene is one of cSoftRays. `slower`: so many times fewer probes look around in each picture, at least 1. 0 = failed
     void Stop();
-    void Begin(int turn) { m_stream.Begin(turn); m_known = (int)m_places.size(); m_places.clear(); }           // each picture first, as cVulkanStream::Begin
+    void Begin(int turn);               // each picture first, as cVulkanStream::Begin
     // Where a camera is that shows a world, in the order of their numbers. Returns what the shaders need to know, 0 = this one has no probes.
     VkDeviceAddress AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, const float (&skyFrom)[3], const float (&horizon)[3], int isNew);
     // After the structures for rays are built, and before the world is drawn
-    void Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials) const;
+    void Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials);
     // Room for the light of each pixel of the picture of half the size. 0 = there is no memory for it
     int  Resize(int halfWidth, int halfHeight);
     VkDeviceAddress GetLights() const { return m_lights.block < 0 ? 0 : m_memory.GetAddress(m_lights); }
@@ -34,6 +34,8 @@ private:
     int                          m_halfWidth;
     cVulkanStream                m_stream;
     std::vector<VkDeviceAddress> m_places;          // what AddCamera has returned in this picture
+    std::vector<VkDeviceAddress> m_before;          // and in the one before, if rays were followed for it
+    int                          m_followed;        // rays were followed in this picture
     int                          m_known;           // so many cameras had probes in the picture before
     uint32_t                     m_number;
     uint32_t                     m_slower;
