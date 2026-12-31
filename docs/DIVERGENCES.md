@@ -73,6 +73,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   The computer can drive cars in a network race if the host asks for it ("Race options" in the lobby, `/cars`, `/racers`); retail has the players only.
   The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.
   The delay of the inputs is measured during the race and changes with the network; retail always has 5 steps.
+  Escape, or the pause button of a controller, opens a menu during a network race: resume, the volumes, and leaving the race alone. Retail does nothing there and has no way out.
 - `UnlockMultiplayer = 1` in `settings.ini` or `/unlockmultiplayer`: all worlds, tracks and cars can be chosen in games with several players. The saved games do not change.
   Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.
