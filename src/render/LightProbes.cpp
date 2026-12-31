@@ -5,15 +5,6 @@
 #include <cmath>
 #include <cstring>
 
-struct sProbeValues {               // probes.glsl
-    VkDeviceAddress data, rays, lamps, list;
-    uint32_t        numLamps, number;
-    float           skyFrom[3], horizon[3];
-    int32_t         forget;
-    int32_t         corners[cLightProbes::GRIDS][3];
-    float           steps[cLightProbes::GRIDS];
-    uint32_t        slower;
-};
 struct sAroundValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, wide, probes[2], lights[2]; float eye[3]; };        // around.comp, rays.glsl
 static_assert(sizeof(sAroundValues) == 112, "as in the shader");
 struct sProbePlaces { VkDeviceAddress scene, things, objects, materials, more; };        // probes.comp
@@ -23,7 +14,7 @@ static const float FIRST_STEP = 2.0f, WIDER = 3.0f;         // from one probe to
 
 cLightProbes::cLightProbes(cVulkanDevice &device)
     : m_choose(device), m_follow(device), m_mix(device), m_spread(device), m_memory(device, TAKEN, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
-      m_halfWidth(0), m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_known(0), m_number(0), m_slower(1)
+      m_halfWidth(0), m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_followed(0), m_known(0), m_number(0), m_slower(1)
 {
 }
 
@@ -48,6 +39,21 @@ void cLightProbes::Stop()
     m_probes = m_lights = sVulkanPart();
     m_stream.Stop();
     m_places.clear();
+    m_values.clear();
+    m_before.clear();
+    m_followed = 0;
+}
+
+void cLightProbes::Begin(int turn)
+{
+    m_stream.Begin(turn);
+    m_known = (int)m_places.size();
+    m_before.clear();
+    if (m_followed)
+        m_before.swap(m_values);
+    m_values.clear();
+    m_places.clear();
+    m_followed = 0;
 }
 
 VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, const float (&skyFrom)[3], const float (&horizon)[3], int isNew)
@@ -87,6 +93,7 @@ VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector
         return 0;
     memcpy(to, &values, sizeof(values));
     m_places.push_back(place.address);
+    m_values.push_back(values);
     return place.address;
 }
 
@@ -105,7 +112,9 @@ static void Wait(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAcces
     vk.CmdPipelineBarrier2(commands, &order);
 }
 
-void cLightProbes::Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials) const
+// The slowest of some thousand rays takes far longer than most, and small chips waited for it with nothing else to do. So the probes learn in the next picture what the rays of this one have found,
+// and these run beside all that is drawn.
+void cLightProbes::Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials)
 {
     if (m_places.empty() || scene == 0)
         return;
@@ -114,21 +123,33 @@ void cLightProbes::Follow(VkCommandBuffer commands, VkDescriptorSet textures, Vk
     const VkAccessFlags2 READ = VK_ACCESS_2_SHADER_STORAGE_READ_BIT, WRITE = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
     const VkBuffer buffer = m_memory.GetBuffer(m_probes);
     const VkDeviceSize lists = m_probes.offset + (BYTES + RAYS) * MOST_CAMERAS;
-    Wait(commands, COMPUTE | DRAW | INDIRECT, WRITE, COMPUTE | COPY, READ | WRITE | VK_ACCESS_2_TRANSFER_WRITE_BIT);       // for the picture before
+    Wait(commands, COMPUTE | DRAW | INDIRECT, WRITE, COMPUTE | INDIRECT, READ | WRITE | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT);       // for the picture before
+    const auto Run = [&](int step, VkDeviceAddress place, size_t camera) {
+        const sProbePlaces values = { scene, things, objects, materials, place };
+        if (step == 0)
+            m_choose.Run(commands, textures, &values, (int)((ALL + 63) / 64), 1);
+        else
+            (step == 1 ? m_follow : m_mix).RunIndirect(commands, textures, &values, buffer, lists + LIST * camera + (step == 1 ? 0 : 16));
+    };
+    for (size_t i = 0; i < m_before.size(); i++) {
+        cVulkanStream::sPlace place;
+        void *const to = m_stream.Take(sizeof(m_before[i]), 16, place);
+        if (to == 0)
+            continue;                   // then these rays were for nothing
+        memcpy(to, &m_before[i], sizeof(m_before[i]));
+        Run(2, place.address, i);
+    }
+    Wait(commands, COMPUTE | INDIRECT, WRITE, COMPUTE | COPY, READ | WRITE | VK_ACCESS_2_TRANSFER_WRITE_BIT);
     const uint32_t empty[8] = { 0, 1, 1, 0, 0, 1, 1, 0 };
     for (size_t i = 0; i < m_places.size(); i++)
         vk.CmdUpdateBuffer(commands, buffer, lists + LIST * i, sizeof(empty), empty);
     Wait(commands, COPY, VK_ACCESS_2_TRANSFER_WRITE_BIT, COMPUTE, READ | WRITE);
-    for (int step = 0; step < 3; step++) {
-        for (size_t i = 0; i < m_places.size(); i++) {
-            const sProbePlaces values = { scene, things, objects, materials, m_places[i] };
-            if (step == 0)
-                m_choose.Run(commands, textures, &values, (int)((ALL + 63) / 64), 1);
-            else
-                (step == 1 ? m_follow : m_mix).RunIndirect(commands, textures, &values, buffer, lists + LIST * i + (step == 1 ? 0 : 16));
-        }
-        Wait(commands, COMPUTE, WRITE, step == 0 ? COMPUTE | INDIRECT : step == 1 ? COMPUTE : COMPUTE | DRAW, step == 0 ? READ | WRITE | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT : READ | WRITE);
-    }
+    for (size_t i = 0; i < m_places.size(); i++)
+        Run(0, m_places[i], i);
+    Wait(commands, COMPUTE, WRITE, COMPUTE | DRAW | INDIRECT, READ | WRITE | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT);
+    for (size_t i = 0; i < m_places.size(); i++)
+        Run(1, m_places[i], i);
+    m_followed = 1;
 }
 
 int cLightProbes::Resize(int halfWidth, int halfHeight)

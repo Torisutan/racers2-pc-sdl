@@ -3,7 +3,8 @@
 
 // The world as trees of boxes, in which ordinary shaders follow rays (follow.glsl), for graphics cards that cannot do it by themselves. Port only, for a device with VULKAN_MODERN.
 //
-// What does not change has a tree that lies on the graphics card. The tree of what bends or moves inside itself is adapted and sent with each picture. What scatters is left out.
+// What does not change has a tree that lies on the graphics card. So has the place of all that stands still a tree over it that stays, and what moves gets a small one in each picture.
+// The tree of what bends or moves inside itself is adapted and sent with each picture. What scatters is left out.
 #include "RayTree.h"
 #include "VulkanRays.h"
 
@@ -38,7 +39,8 @@ private:
         VkDeviceAddress nodes, triangles;
         uint32_t        first, kind;
     };
-    struct sPlaced { int mesh; sRayBox box; sThing thing; };
+    struct sPlaced { int mesh; sRayBox box; sThing thing; uint64_t key; };      // `key`: stands for all but `first` and what is only known in Finish
+    struct sKnown { uint64_t key; uint32_t number; };       // `number`: in m_still. In m_movedKeys: for so many pictures it has been there
     struct sOld { uint64_t picture; sVulkanPart part; };
 
     int  Find(const sRayMesh &mesh, int &old) const;       // `old`: another state of it that this picture does not use. Both NOTHING = there is none
@@ -46,12 +48,21 @@ private:
     void Retire(sVulkanPart &part);
     void Drop(int number);
     int  Place(sMesh &mesh, cVulkanStream &stream);
+    void FindStill();
+    static void BuildOver(cRayTree &tree, const cSystemVector<sPlaced> &placed);
+    void AddTree(const cRayTree &tree, const cSystemVector<sPlaced> &placed);
 
     cVulkanSender          &m_sender;
     cVulkanMemory           m_memory;
     std::vector<sMesh>      m_meshes;
     cSystemVector<int>      m_first;            // for each buffer of points the first in m_meshes
-    cSystemVector<sPlaced>  m_placed;
+    cSystemVector<sPlaced>  m_placed, m_moving, m_sky;
+    cSystemVector<sPlaced>  m_still;            // `kind` 0 = it is not there in this picture
+    cSystemVector<sKnown>   m_stillKeys;        // in order
+    cRayTree                m_stillTree;
+    cSystemVector<sKnown>   m_movedKeys;        // of m_moving in the picture before, in order
+    cSystemVector<sRayNode> m_nodes;            // for the graphics card
+    cSystemVector<sThing>   m_cardThings;
     cSystemVector<sOld>     m_old;
     uint64_t                m_picture;
 };
