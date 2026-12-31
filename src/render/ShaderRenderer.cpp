@@ -937,6 +937,8 @@ void cShaderRenderer::AddItem(eSceneKind kind, size_t number, int inPixels)
     sSceneItem item;
     item.kind = kind;
     item.layer = GetLayer();
+    if (kind == SCENE_TERRAIN && item.layer == SCENE_SKY)       // it is no object, so the one before it still counts as the current one, and that is the sky
+        item.layer = SCENE_WORLD;
     item.number = (int)number;
     item.camera = m_scene.AddCamera({ m_view, m_projection, m_viewports[m_currentViewport].area, m_currentViewport, gCurrentCamera, -1 });
     item.world = inPixels ? -1 : m_scene.AddWorld(m_world);

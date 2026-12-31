@@ -13,14 +13,16 @@ struct sProbeValues {               // probes.glsl
     int32_t         corners[cLightProbes::GRIDS][3];
     float           steps[cLightProbes::GRIDS];
 };
+struct sAroundValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, wide, probes[2], lights[2]; float eye[3]; };        // around.comp, rays.glsl
+static_assert(sizeof(sAroundValues) == 112, "as in the shader");
 struct sProbePlaces { VkDeviceAddress scene, things, objects, materials, more; };        // probes.comp
 static const VkDeviceSize ALL = (VkDeviceSize)cLightProbes::GRIDS * cLightProbes::WIDE * cLightProbes::HIGH * cLightProbes::WIDE, BYTES = ALL * cLightProbes::SIZE * 4,
                           LIST = (8 + 6144) * 4, RAYS = 6144 * 32 * 32, TAKEN = (BYTES + RAYS + LIST) * cLightProbes::MOST_CAMERAS;        // ProbeList and ProbeRays in probes.comp
 static const float FIRST_STEP = 2.0f, WIDER = 3.0f;         // from one probe to the next in the finest grid, and so many times as far in the next
 
 cLightProbes::cLightProbes(cVulkanDevice &device)
-    : m_choose(device), m_follow(device), m_mix(device), m_memory(device, TAKEN, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
-      m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_known(0), m_number(0)
+    : m_choose(device), m_follow(device), m_mix(device), m_spread(device), m_memory(device, TAKEN, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
+      m_halfWidth(0), m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_known(0), m_number(0)
 {
 }
 
@@ -30,7 +32,8 @@ int cLightProbes::Start(VkDescriptorSetLayout textures)
     m_number = 0;
     return m_choose.Start(sProbeListComputeCode, sizeof(sProbeListComputeCode), textures, sizeof(sProbePlaces)) &&
            m_follow.Start(sProbeRaysComputeCode, sizeof(sProbeRaysComputeCode), textures, sizeof(sProbePlaces)) &&
-           m_mix.Start(sProbeMixComputeCode, sizeof(sProbeMixComputeCode), textures, sizeof(sProbePlaces)) && m_memory.TakeForBuffer(TAKEN, m_probes);
+           m_mix.Start(sProbeMixComputeCode, sizeof(sProbeMixComputeCode), textures, sizeof(sProbePlaces)) &&
+           m_spread.Start(sAroundComputeCode, sizeof(sAroundComputeCode), textures, sizeof(sAroundValues)) && m_memory.TakeForBuffer(TAKEN, m_probes);
 }
 
 void cLightProbes::Stop()
@@ -38,8 +41,9 @@ void cLightProbes::Stop()
     m_choose.Stop();
     m_follow.Stop();
     m_mix.Stop();
+    m_spread.Stop();
     m_memory.Stop();
-    m_probes = sVulkanPart();
+    m_probes = m_lights = sVulkanPart();
     m_stream.Stop();
     m_places.clear();
 }
@@ -122,4 +126,29 @@ void cLightProbes::Follow(VkCommandBuffer commands, VkDescriptorSet textures, Vk
         }
         Wait(commands, COMPUTE, WRITE, step == 0 ? COMPUTE | INDIRECT : step == 1 ? COMPUTE : COMPUTE | DRAW, step == 0 ? READ | WRITE | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT : READ | WRITE);
     }
+}
+
+int cLightProbes::Resize(int halfWidth, int halfHeight)
+{
+    m_memory.Free(m_lights);
+    m_lights = sVulkanPart();
+    m_halfWidth = halfWidth;
+    return m_memory.TakeForBuffer((VkDeviceSize)halfWidth * (VkDeviceSize)halfHeight * 24, m_lights);       // sPackedLight in probes.glsl
+}
+
+void cLightProbes::Spread(VkCommandBuffer commands, VkDescriptorSet textures, int depths, const std::vector<sView> &views) const
+{
+    const VkDeviceAddress lights = GetLights();
+    const VkPipelineStageFlags2 COMPUTE = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, DRAW = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+    Wait(commands, DRAW, 0, COMPUTE, 0);            // for the picture before
+    for (size_t i = 0; i < views.size() && i < m_places.size(); i++) {
+        if (m_places[i] == 0)
+            continue;
+        const sView &view = views[i];
+        const sAroundValues values = { view.rays, { view.area.offset.x, view.area.offset.y, (int32_t)view.area.extent.width, (int32_t)view.area.extent.height }, view.places, (uint32_t)depths,
+                                       (uint32_t)m_halfWidth, { (uint32_t)m_places[i], (uint32_t)(m_places[i] >> 32) }, { (uint32_t)lights, (uint32_t)(lights >> 32) },
+                                       { view.eye[0], view.eye[1], view.eye[2] } };
+        m_spread.Run(commands, textures, &values, (values.area[2] + 7) / 8, (values.area[3] + 7) / 8);
+    }
+    Wait(commands, COMPUTE, VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, DRAW, VK_ACCESS_2_SHADER_STORAGE_READ_BIT);
 }

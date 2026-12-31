@@ -4,6 +4,7 @@
 // Points of the world that know how much light comes from where (probes.glsl), so that light also comes from what is not on the picture. They stand in grids around
 // each camera. In every picture some of them look around with rays. Needs a graphics card that can follow rays. Port only.
 #include "Reference.h"
+#include "VulkanObjects.h"
 
 struct cLightProbes {
     enum { GRIDS = 4, WIDE = 24, HIGH = 12, SIZE = 72, MOST_CAMERAS = 2 };     // SIZE: numbers of four bytes for each probe
@@ -16,12 +17,20 @@ struct cLightProbes {
     VkDeviceAddress AddCamera(const float (&eye)[3], const std::vector<cReference::sLamp> &lamps, const float (&skyFrom)[3], const float (&horizon)[3], int isNew);
     // After the structures for rays are built, and before the world is drawn
     void Follow(VkCommandBuffer commands, VkDescriptorSet textures, VkDeviceAddress scene, VkDeviceAddress things, VkDeviceAddress objects, VkDeviceAddress materials) const;
+    // Room for the light of each pixel of the picture of half the size. 0 = there is no memory for it
+    int  Resize(int halfWidth, int halfHeight);
+    VkDeviceAddress GetLights() const { return m_lights.block < 0 ? 0 : m_memory.GetAddress(m_lights); }
+    // around.comp, for the part of that picture which a camera has. `depths`: its depth, in the table of textures
+    struct sView { sScreenRays rays; VkRect2D area; sPixelPlaces places; const float (&eye)[3]; };
+    void Spread(VkCommandBuffer commands, VkDescriptorSet textures, int depths, const std::vector<sView> &views) const;
     VkDeviceSize GetTaken() const { return m_memory.GetTaken() + m_stream.GetTaken(); }
 
 private:
-    cVulkanComputePass           m_choose, m_follow, m_mix;
+    cVulkanComputePass           m_choose, m_follow, m_mix, m_spread;
     cVulkanMemory                m_memory;
     sVulkanPart                  m_probes;          // of each camera, then room for what the rays of one picture find, and the lists of whose turn it is
+    sVulkanPart                  m_lights;          // see Resize
+    int                          m_halfWidth;
     cVulkanStream                m_stream;
     std::vector<VkDeviceAddress> m_places;          // what AddCamera has returned in this picture
     int                          m_known;           // so many cameras had probes in the picture before
