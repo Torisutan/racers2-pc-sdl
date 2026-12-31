@@ -198,7 +198,7 @@ struct cBasicRenderer : cRenderer {
     void      CreateRenderSetup(cRenderGroup &group) override;
     void      SetMapTypeTransform(eMapType type, Matrix &rotation, Vector &position) override;
     int       GetMaxTextureSize() override { return 1024; }
-    cAVIVideoFile *CreateAVIVideoFile(char * /*name*/, int /*load*/) override { return 0; }
+    cBaseTexture *CreateAVIVideoFile(char * /*name*/, int /*load*/) override { return 0; }
 
     int  DoesMapTypeUseAlphaChannel(int mapType) override { return mapType == 2; }
     int  DoesMapTypeHaveCoordSet(int mapType) override { return mapType != 1 && mapType != 3 && mapType != 9; }
