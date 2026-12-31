@@ -745,7 +745,7 @@ int cShaderRenderer::HasHoles(cRenderGroup &group, const sTexturePass &pass) con
     return m_model.material.diffuse.w < 0.51f;
 }
 
-int cShaderRenderer::WantsBumps() const { return !NeedsWholeScene() && CmdLine_HasArg("/bumps") && !CmdLine_HasArg("/nobumps"); }
+int cShaderRenderer::WantsBumps() const { return !NeedsWholeScene() && !CmdLine_HasArg("/nobumps"); }
 
 float cShaderRenderer::GetBump(int texture)
 {

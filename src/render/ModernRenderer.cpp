@@ -99,9 +99,12 @@ private:
     // "/quality low", "middle", "high" or "highest": how much the picture may cost. What single options say comes first. RASTER.md E3 has what each part costs.
     enum eLevel { LEVEL_LOW, LEVEL_MIDDLE, LEVEL_HIGH, LEVEL_HIGHEST, NUM_LEVELS };
     static int WantedLevel();           // -1 = nobody said
-    // Without a wish: high for a card of its own, low for a part of the processor
-    int  GetLevel() const { return WantedLevel() >= 0 ? WantedLevel() : m_device.m_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? LEVEL_HIGH : LEVEL_LOW; }
-    int  IsFine() const { return GetLevel() >= LEVEL_HIGH; }          // soft and large shadows, bumps, light of the lava, all effects
+    // Without a wish: for a card of its own highest if it can follow rays, else high, and low for a part of the processor
+    int  GetLevel() const
+    {
+        return WantedLevel() >= 0 ? WantedLevel() : m_device.m_properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? LEVEL_LOW : m_device.m_hasRays ? LEVEL_HIGHEST : LEVEL_HIGH;
+    }
+    int  IsFine() const { return GetLevel() >= LEVEL_HIGH; }          // soft and large shadows, light of the lava, all effects
     // What needs both the occlusion and the picture before
     int  HasNearLight() const { return HasOcclusion() && HasSteady() && (IsFine() || (CmdLine_HasArg("/occlusion") && CmdLine_HasArg("/antialias"))); }
     // It costs a chip in the processor a sixth of the picture.
@@ -115,12 +118,12 @@ private:
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     // "/probes": the light from everywhere is found with rays, by points that stand in the world
-    int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && !CmdLine_HasArg("/noprobes") && (WantedLevel() == LEVEL_HIGHEST || CmdLine_HasArg("/probes")); }
+    int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && !CmdLine_HasArg("/noprobes") && (GetLevel() == LEVEL_HIGHEST || CmdLine_HasArg("/probes")); }
     int  HasProbes() const { return WantsProbes(); }
     // Without the help of the graphics card, or with "/softrays", the rays of the probes go through trees of our own
     int  HasSoftRays() const { return !m_device.m_hasRays && !m_followsRays && (WantsProbes() || ChecksRays()); }
     // So many times fewer probes look around in each picture. With trees of our own rays are dear, and a quarter of them is nearly as good
-    int  GetSlowerProbes() const { return CmdLine_HasArg("/slowprobes") ? CmdLine_GetArgInt("/slowprobes") : HasSoftRays() && WantedLevel() == LEVEL_HIGHEST ? 4 : 1; }
+    int  GetSlowerProbes() const { return CmdLine_HasArg("/slowprobes") ? CmdLine_GetArgInt("/slowprobes") : HasSoftRays() && !CmdLine_HasArg("/probes") ? 4 : 1; }
     int  HalvesProbes() const { return HasProbes() && !CmdLine_HasArg("/wholeprobes"); }
     int  HasSmallDepth() const { return HasOcclusion() || HalvesProbes(); }
     int  WantsRays() const { return WantsProbes() || m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
@@ -413,8 +416,12 @@ int cModernRenderer::OpenOutput()
 
 int cModernRenderer::StartOutput()
 {
-    if (!m_device.Start(VULKAN_MODERN, WantsRays() && (m_followsRays || !CmdLine_HasArg("/softrays"))) ||
-        !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
+    // Whether the card can follow rays decides about the level, so they are asked for if nobody has chosen one
+    if (!m_device.Start(VULKAN_MODERN, (WantsRays() || (WantedLevel() < 0 && !m_followsRays)) && (m_followsRays || !CmdLine_HasArg("/softrays"))))
+        return 0;
+    if (!m_followsRays && !WantsRays())
+        m_device.m_hasRays = 0;         // it can, but this level has no use for them
+    if (!m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
         return 0;
     if (!m_sender.Start() || !m_textureTable.Start(NUM_TEXTURES)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
@@ -1221,7 +1228,7 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
         m_knownSurfaces.resize(MAX_TEXTURES);
     }
     // For paths of light ice is still like snow.
-    const bool hasBumps = !m_followsRays && !CmdLine_HasArg("/nobumps") && (IsFine() || CmdLine_HasArg("/bumps"));
+    const bool hasBumps = !m_followsRays && !CmdLine_HasArg("/nobumps");
     const bool isClear = !m_followsRays && !CmdLine_HasArg("/noice");
     const auto look = [this, isClear, hasBumps](int texture) {
         if (texture < 0 || m_knownSurfaces[(size_t)texture])

@@ -135,7 +135,7 @@ beside them. The buttons are where the PlayStation 2 version has them, and the t
 | RB | R1 | brick boost |
 | Left stick or directional buttons up, down | the same | next and previous target |
 | Press the right stick | the same | look back |
-| Start | Options | pause |
+| Start | Options | pause, the menu of the race |
 
 In the menus A is yes and B is back. "Controls" in the options changes the buttons if a player chooses "Joystick 1" or "Joystick 2" there; a trigger that gets another task then only does that. Wheels and joysticks have to be
 chosen there.
@@ -149,7 +149,7 @@ A first test version. Finished packages are under [Releases](https://github.com/
 - The whole game runs on Windows (64 and 32 bit) and Linux (PC, and ARM such as a Raspberry Pi 4). It is tested by programs and pictures more than by playing: races of
   the computer and with a script at the wheel, bonus games, two players on one screen, the menus, both builders and the movies. The races run bit for bit the same on all of them.
 - Races over the local network work, also between these systems. Those over the internet need a server, which anybody can run ([docs/SERVER.md](docs/SERVER.md)), and have not been tried from outside yet.
-- The renderers with OpenGL and Vulkan look the same as the one with DirectX 8.
+- The renderers with OpenGL and Vulkan look the same as the one with DirectX 8, but for bumps on ground, rock and snow (`/nobumps` leaves them out).
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation. It also builds and races on macOS, but there is no package yet. Other systems (Wii, PSP) come last.
 
