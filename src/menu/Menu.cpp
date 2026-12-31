@@ -359,7 +359,7 @@ void cMenuManager::PlayMenuSound(int s)
 int cMenuManager::IsOptionValid(int i)
 {
     if (i >= FIRST_MORE_ITEM && i < FIRST_MORE_ITEM + m_moreLines)      // port
-        return m_optionDisabled[GetLine(i)] == 0;
+        return Disabled(GetLine(i)) == 0;
     if (i >= 0 && i <= 5 &&
         m_text[i]->text[0] != 0 &&
         (i > 4 || m_optionDisabled[i] == 0))
@@ -3049,7 +3049,7 @@ void cMenuManager::CreatePortPage(int page)
     for (int line = 0; line < lines; line++) {
         const ePortOption option = PortPages[page].options[line];
         m_text[GetItem(line)]->SetText((const unsigned short *)GetPortOptionText(option, PortOption_GetChosen(option)).c_str(), 0, 0.0f);
-        m_optionDisabled[line] = !PortOption_IsOpen(option);
+        Disabled(line) = !PortOption_IsOpen(option);
         waits = waits || PortOption_WaitsForStart(option);
     }
     m_text[5]->SetText(6, 0, 0.0f);
@@ -3226,7 +3226,7 @@ void cMenuManager::CreateMenu(int type, int option)
     m_highlight = -1;
     int i;
     for (i = 0; i < MOST_LINES; i++)
-        m_optionDisabled[i] = 0;
+        Disabled(i) = 0;
     m_moreLines = 0;
     m_yesNoDirty = 1;
 
@@ -4232,7 +4232,7 @@ void cMenuManager::CreateMenu(int type, int option)
             m_text[i]->SetColour(cBGRA(0xffffffff));
     }
     for (i = 0; i < m_moreLines; i++) {         // port
-        m_text[FIRST_MORE_ITEM + i]->SetColour(m_optionDisabled[LINES_OF_RETAIL + i] ? GreyedOutColour : cBGRA(0xffffffff));
+        m_text[FIRST_MORE_ITEM + i]->SetColour(m_moreDisabled[i] ? GreyedOutColour : cBGRA(0xffffffff));
         m_text[FIRST_MORE_ITEM + i]->SetScale(1.0f);
     }
     titleOffset -= (float)m_moreLines * optionHeight * 0.5f;

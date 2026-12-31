@@ -132,7 +132,7 @@ struct cMenuManager : cObject {
     int        m_yesNoDirty;                 // +0x1e4  latched by StartYesNoSubMenu
     int        m_canCancel;                  // +0x1e8  CanCancelMenu gate
     int        m_unk1ec;                     // +0x1ec  CreateMenu flag (role not attested)
-    int        m_optionDisabled[10];         // +0x1f0  per-option disable (IsOptionValid, options 0..4); port: 5..9 are those of the more lines
+    int        m_optionDisabled[5];          // +0x1f0  per-option disable (IsOptionValid, options 0..4)
     int        m_saveLoadState;              // +0x204  NotifyLoadSaveHasFinished dispatch
     int        m_yesNoActive;                // +0x208  a yes/no sub-menu is up
     cYesNo    *m_yesNo;                      // +0x20c  the owned cYesNo sub-menu widget
@@ -154,7 +154,8 @@ struct cMenuManager : cObject {
     cMenuItem *m_items[18];                  // +0x26c..0x2b3
     // Port: a page has room for five lines and the way back. One with more takes the texts of the box beside the menu, which it must not have then:
     // the lines are the items 0 to 4, then 9 to 13, then 5.
-    int        m_moreLines;
+    int        m_moreLines, m_moreDisabled[5];
+    int       &Disabled(int line) { return line < 5 ? m_optionDisabled[line] : m_moreDisabled[line - 5]; }
 
     cMenuManager(sInitMenuManager *init);    // 0x0041c310 (PS2 __ct__12cMenuManagerFP16sInitMenuManager 0x296580)
     // --- virtual table, exact PC slot order (cObject supplies slots 0..3) ---
@@ -249,7 +250,7 @@ struct cMenuManager : cObject {
 };
 
 // Compile-time layout pins (no code emitted).
-LR2_CHECK(sizeof(cMenuManager) == 0x2b4);
+LR2_CHECK((unsigned)&((cMenuManager *)0)->m_moreLines == 0x2b4);     // the end in retail
 LR2_CHECK(sizeof(sMenuStackEntry) == 0x14);
 
 #endif // MENUCTOR_H
