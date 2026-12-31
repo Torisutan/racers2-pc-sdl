@@ -147,6 +147,53 @@ static void TestNewControllers()
     g_controlInterface->ShutdownThread();
 }
 
+// The inputs of a step are those of the moment when it is calculated, not those of the step before.
+static void TestReadAgain()
+{
+    static cTestInput input;
+    cInputManager *const manager = g_inputManager;
+    g_inputManager = &input;
+    cControlInterface &controls = *g_controlInterface;
+    const int count = controls.count, newest = controls.field4;
+    cController *const first = controls.controllers[0];
+    cController controller(1);
+    cControllerMapper button, left;
+    button.type = 3, button.a = 2, button.key = 1, button.b = 0, button.c = 6, button.d = 28;
+    left.type = 1, left.a = 0, left.key = 1, left.b = 0, left.c = 6, left.d = 28;
+    controller.AddNewMapping(button);
+    controller.AddNewMapping(left);
+    controls.controllers[0] = &controller;
+    controls.count = 1;
+    cControlData nothing, other;
+    nothing.ClearData();
+    other.ClearData();
+    other.m_buttons[1] = 1 << 5;                    // pressed shortly
+    controller.AddNewData(nothing, 0, 9);
+    controller.AddNewData(other, 10, 10);
+    controller.AddNewData(nothing, 11, 11);
+    controller.mapMax = controls.field4 = 11;
+    controls.m_freshFrame = 9;
+    input.keyboard.button = 28;
+    CHECK(controls.ReadAgain(10));
+    CHECK(controller.dataBuffer[10].m_buttons[1] == ((1 << 5) | (1 << 2)) && controller.dataBuffer[10].m_axis[0] < 0);
+    CHECK(controller.dataBuffer[11].m_buttons[1] == 0 && controller.dataBuffer[9].m_buttons[1] == 0 && controller.mapMax == 11 && controls.field4 == 11);
+    const int turned = controller.dataBuffer[10].m_axis[0];
+    CHECK(!controls.ReadAgain(10));                 // once for each step
+    CHECK(controls.ReadAgain(11));                  // it goes on turning, by the same amount
+    CHECK(abs(controller.dataBuffer[11].m_axis[0] - 2 * turned) <= 1);
+    CHECK(!controls.ReadAgain(12));                 // the time of step 12 has not been stored yet
+    controls.m_freshFrame = -1;
+    CHECK(!controls.ReadAgain(5));                  // the clock is far ahead
+    controller.f178 = 1;                            // somebody else's
+    controller.dataBuffer[11] = nothing;
+    CHECK(controls.ReadAgain(11) && controller.dataBuffer[11].m_buttons[1] == 0);
+    controls.controllers[0] = first;
+    controls.count = count;
+    controls.field4 = newest;
+    controls.m_freshFrame = -1;
+    g_inputManager = manager;
+}
+
 // A gamepad drives without a choice in the menu, beside the keyboard: the layout of the PlayStation 2, and the triggers.
 static void TestGamepadLayout()
 {
@@ -2749,7 +2796,8 @@ int main(int argc, char **argv)
         TestTextureImages();
         TestMovieButtons();
         TestNewControllers();
-        TestGamepadLayout();
+        TestReadAgain();
+    TestGamepadLayout();
         TestPlaceTexts();
         TestVulkanMemory();
         TestExpectedPlace();

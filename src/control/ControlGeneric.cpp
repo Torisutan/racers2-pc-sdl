@@ -130,6 +130,7 @@ int cControlInterface::Restart(int arg)
     m_startTime.m_sec = 0;
     m_startTime.m_usec = 0;
     field18 = 0;
+    m_freshFrame = -1;
     for (int i = 0; i < count; ++i) {
         if (arg == 1 || controllers[i]->isNull == 1) {
             controllers[i]->deviceId = 0;
@@ -810,6 +811,38 @@ void cControlInterface::TakeNewestData(cController &controller, unsigned int fra
     controller.dataBuffer[frame & 0x3fff] = data;
 }
 
+// Port: the inputs of a step were stored when the time of the step before had come, so they are up to one step old. Now that the step begins, they are read
+// again. What was pressed shortly in the meantime counts too. false: the clock is further ahead, or it was done already.
+bool cControlInterface::ReadAgain(unsigned int frame)
+{
+    const int newest = field4, wanted = (int)frame;
+    if (m_freshFrame == wanted || newest < wanted || newest > wanted + 1)
+        return false;
+    m_freshFrame = wanted;
+    m_device1 = g_inputManager->GetDevice(0, 1);
+    m_device2 = g_inputManager->GetDevice(0, 2);
+    g_inputManager->Poll();
+    for (int i = 0; i < count; i++) {
+        cController &controller = *controllers[i];
+        if (controller.deviceId != 1 || controller.isNull != 0 || controller.f178 != 0)
+            continue;
+        const int last = controller.mapMax;
+        if (last < wanted)
+            continue;                       // it was only made after that
+        controller.mapMax = wanted - 1;     // a key turns the wheel further from there
+        controller.sample.ClearData();
+        PollInputDevice(&controller, 1);
+        if (m_menuTakesInputs != 0)
+            controller.sample.ClearData();
+        controller.mapMax = last;
+        cControlData &stored = controller.dataBuffer[frame & 0x3fff];
+        for (int j = 0; j < 2; j++)
+            controller.sample.m_buttons[j] |= stored.m_buttons[j];
+        stored = controller.sample;
+    }
+    return true;
+}
+
 // 0x004b8250, PAL 0x0021d140. The local replay path reads a captured cell
 // directly. It does not poll a new device sample once the file has been loaded.
 void cControlInterface::ReadController(void *obj, void *data, int mode, int force)
@@ -846,7 +879,9 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
                 unsigned int wanted = frame;
                 if (controller->deviceId == 1) {
                     send = broadcast;
-                    if (send && !KeyScript_Active() && !gpNetworkManager->HasSentInputs(frame))
+                    // port. What was sent stays: everybody has to use the same.
+                    if (controller->f178 == 0 && !(send && gpNetworkManager->HasSentInputs(frame)) && !ReadAgain(frame) && send && !KeyScript_Active() &&
+                        m_freshFrame != (int)frame)
                         TakeNewestData(*controller, frame);
                     if (send)
                         ownData = *(const cControlData *)controller->GetData(frame);
