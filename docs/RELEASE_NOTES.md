@@ -21,6 +21,7 @@ Windows may warn about a program it does not know, because the files are not sig
 
 - **Escape opens a menu during a network race**, and so does the pause button of a controller: resume, the volumes, and "Quit race". The race goes on meanwhile, for you too, because nobody can stop it
   for the others. If you quit, the others go on racing; without the host each of them alone against the computer. Before, there was no way out of a network race
+- **Menus on a wide screen**: the bricks of the background go on at both sides without a break. Before, the picture was repeated there and did not fit together
 - This version plays together with beta.7; only players who have it get the menu
 
 ## New in beta.7

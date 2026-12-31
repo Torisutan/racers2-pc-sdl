@@ -36,6 +36,7 @@ set(LR2_SOURCES
     src/network/NetworkMenu.cpp
     src/postrace/PostRace.cpp
     src/secondariesbg/SecondariesBackground.cpp
+    src/secondariesbg/BackgroundSides.cpp
     src/secondaries/Secondaries.cpp
     src/control/SecondaryControls.cpp
     src/selectcar/SelectCar.cpp

@@ -14,7 +14,8 @@
                     // `struct cFont { char pad[0x24]; }`; only +0x18/+0x20 are read, and always by raw
                     // offset, so including the real declaration is codegen-neutral.
 #include <string.h>
-#include "Overlay.h"   // cTextString + sPoint (via Point.h) + cBGRA spine defs (attested; owner defs are below)
+#include "Overlay.h"
+#include "BackgroundSides.h"   // cTextString + sPoint (via Point.h) + cBGRA spine defs (attested; owner defs are below)
 #include "Renderer.h"    // gpRenderer @0x00549dfc (oracle-attested singleton; Render uses its vtable)
 #include "SpecialChars.h"// cSpecialCharManager::SetSpecialCharOverlayInfo 0x004c4fc0 (declared, DONE)
 #include "Camera.h"       // gCurrentCamera @0x00679ef0 (RenderOverlay reads its camera type / m_affectsWorld)
@@ -389,11 +390,38 @@ static void KeepShape(sOverlayProps &props, int hold)
     }
 }
 
-// Port: the copies of an overlay with SCREEN_HOLD_CONTINUED beside a 4:3 screen, enough for one four times as wide as it is high.
+// Port: beside a background of the menus the drawn sides of it, on a very wide screen mirrored once more.
+static void RenderSides(const sOverlayProps &props, int sides, cTextureBlends &blends)
+{
+    const float texel = 1.0f / (float)sBackgroundSides::SIZE, overlap = (float)(sBackgroundSides::OVERLAP - 1) * texel, width = 0.5f - 2.0f * texel;
+    blends.m_blends[0].m_state.m_texture = (short)sides;
+    for (int i = 0; i < 6; i++) {
+        const int right = i & 1, count = i / 2;
+        sOverlayProps side = props;
+        side.texture.m_handle = sides;
+        side.corner[0].x = right ? 1.0f - overlap + (float)count * width : overlap - (float)(count + 1) * width;
+        side.corner[1].x = side.corner[0].x + width;
+        side.texture.m_uv[count & 1].u = (float)right * 0.5f + texel;
+        side.texture.m_uv[1 - (count & 1)].u = (float)(right + 1) * 0.5f - texel;
+        side.texture.m_uv[0].v = props.corner[0].y;
+        side.texture.m_uv[1].v = props.corner[1].y;
+        KeepShape(side, SCREEN_HOLD_CONTINUED);
+        if (side.corner[1].x > 0.0f && side.corner[0].x < 1.0f)
+            gpRenderer->RenderOverlay(side, blends);
+    }
+}
+
+// Port: what an overlay with SCREEN_HOLD_CONTINUED has beside a 4:3 screen: its sides, or else copies of it, enough for a screen four times
+// as wide as it is high.
 static void RenderContinued(const sOverlayProps &props, cTextureBlends &blends)
 {
     if (g_screenSize->Widening() == 1.0f)
         return;
+    const int sides = GetBackgroundSides(props.texture.m_handle);
+    if (sides != -1) {
+        RenderSides(props, sides, blends);
+        return;
+    }
     float width = props.corner[1].x - props.corner[0].x;
     for (int i = -3; i <= 2; i++) {
         if (i == -1 || i == 0)

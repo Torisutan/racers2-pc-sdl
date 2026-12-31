@@ -2,6 +2,7 @@
 // Found via tools/worklist.py; body-confirmed vs PS2 0x3114e0.
 
 #include "SecondariesBackground.h"
+#include "BackgroundSides.h"
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
 #include "MathsConstants.h"
 #include "RaceData.h"   // gpRaceData (GetNextMenuBackGround)
@@ -46,6 +47,7 @@ void cSecondaryBackGroundManager::ClearBackGround()
 void cSecondaryBackGroundManager::ShutDown()
 {
     if (m_texturesLoaded != 0) {
+        RemoveBackgroundSides();        // port
         gTheGameManager.m_overlayTextureMgr->RemoveSecondaryBackGroundTextures();
         m_texturesLoaded = 0;
     }
@@ -156,6 +158,7 @@ void cSecondaryBackGroundManager::End()
                 m_overlays[i] = 0;
             }
         m_texturesLoaded = 0;
+        RemoveBackgroundSides();        // port
         gTheGameManager.m_overlayTextureMgr->RemoveSecondaryBackGroundTextures();
     }
 }
