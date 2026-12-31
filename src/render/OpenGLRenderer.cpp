@@ -412,6 +412,7 @@ protected:
     int  OpenOutput() override;
     int  ResizeOutput() override;
     int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
+    void WaitForTurn() override { gl.Finish(); }       // else the driver lets pictures wait
     void UseOptions(unsigned) override
     {
         g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);

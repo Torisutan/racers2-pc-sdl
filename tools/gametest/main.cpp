@@ -35,6 +35,7 @@
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
 #include "RayTree.h"
+#include "ScreenPace.h"
 #include "ScreenRays.h"
 #include "SkyLight.h"
 #include "SunShadows.h"
@@ -2566,6 +2567,54 @@ static void TestScreenRays()
     CHECK(!FindScreenRays(sMatrix4{}, rays));
 }
 
+// ---- when to read the keys
+
+static void TestScreenPace()
+{
+    // A screen that takes a picture every 16 ms, `work` long after its keys, and only those that are there 1.5 ms before.
+    struct sScreen {
+        cScreenPace pace;
+        int         late = 0;
+        float       delay = 0.0f;
+
+        void Run(int pictures, float work)
+        {
+            late = 0;
+            for (int i = 0; i < pictures; i++) {
+                if (pace.MostWaiting()) {
+                    pace.Count(16.0f, 0.0f);
+                    delay = 32.0f;
+                    continue;
+                }
+                const float pause = pace.GetPause(), interval = pause + work + 1.5f <= 16.0f ? 16.0f : 16.0f * ceilf((pause + work + 1.5f) / 16.0f);
+                late += interval > 16.0f;
+                delay = interval - pause;
+                pace.Count(interval, work);
+            }
+        }
+    } screen;
+    screen.pace.Start(16.0f);
+    CHECK(screen.pace.GetPause() == 0.0f && screen.pace.MostWaiting() == 0);
+    screen.Run(2000, 2.0f);
+    CHECK(screen.late == 0 && screen.delay > 3.5f && screen.delay < 6.0f);
+    screen.Run(1, 9.0f);                        // suddenly more to do: one late picture at most, then the keys are read earlier
+    CHECK(screen.late <= 1);
+    screen.Run(100, 9.0f);
+    CHECK(screen.late == 0 && screen.delay < 14.0f);
+    screen.Run(1, 200.0f);                      // loading
+    screen.Run(4000, 9.0f);
+    CHECK(screen.late <= 1 && screen.delay < 14.0f && screen.pace.MostWaiting() == 0);
+    screen.Run(20, 20.0f);                      // it cannot be done in time: one waits
+    CHECK(screen.pace.MostWaiting() == 1);
+    screen.Run(20000, 20.0f);                   // and it is tried again seldom
+    CHECK(screen.late < 40);
+    screen.Run(8000, 5.0f);
+    CHECK(screen.pace.MostWaiting() == 0 && screen.delay < 10.0f);
+    screen.pace.Start(0.0f);                    // nobody knows the screen
+    screen.Run(100, 2.0f);
+    CHECK(screen.pace.GetPause() == 0.0f && screen.pace.MostWaiting() == 0);
+}
+
 // ---- which images of a picture share memory
 
 static void TestGraphMemory()
@@ -2631,7 +2680,8 @@ int main(int argc, char **argv)
         TestGamepadLayout();
         TestPlaceTexts();
         TestVulkanMemory();
-        TestGraphMemory();
+        TestScreenPace();
+    TestGraphMemory();
         TestMaterialRules();
     TestSunShadows();
     TestSkyLight();

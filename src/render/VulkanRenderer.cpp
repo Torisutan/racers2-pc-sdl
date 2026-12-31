@@ -96,6 +96,7 @@ private:
     void ShowPicture();
     void Restart();
     int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
+    void WaitForTurn() override { m_window.WaitForTurn(); }
     void UseOptions(unsigned) override
     {
         g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);

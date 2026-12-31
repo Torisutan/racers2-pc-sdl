@@ -167,7 +167,10 @@ int GameMain(int argc, char **argv)
 
     gpNetworkManager->SetHeldCallback(HandleEvents);
     Log("The game begins.");
-    while (HandleEvents()) {
+    for (;;) {
+        WaitBeforePicture();
+        if (!HandleEvents())
+            break;
         AppMainLoop();
         CountPicture();
         if (CmdLine_HasArg("/crash"))

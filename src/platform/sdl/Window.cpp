@@ -224,6 +224,12 @@ void PlatformSetWindowSize(int width, int height)
     SDL_SetWindowPosition(sWindow, middle, middle);
 }
 
+float PlatformScreenRate()
+{
+    const SDL_DisplayMode *const mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(sWindow));
+    return mode ? mode->refresh_rate : 0.0f;
+}
+
 void PlatformScreenSize(int &width, int &height, int &roomWidth, int &roomHeight)
 {
     SDL_Rect screen = {}, room = {};

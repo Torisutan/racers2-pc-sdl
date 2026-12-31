@@ -283,8 +283,19 @@ static double Megabytes(unsigned long long bytes)
     return (double)bytes / 1048576.0;
 }
 
+static void (*sAtEnd)(void *);
+static void *sAtEndData;
+
+void Times_AtEnd(void (*function)(void *), void *data)
+{
+    sAtEnd = function;
+    sAtEndData = data;
+}
+
 void Times_Write()
 {
+    if (sAtEnd)
+        sAtEnd(sAtEndData);
     WriteEvenness();
     if (gTimesActive)
         Times().Write();

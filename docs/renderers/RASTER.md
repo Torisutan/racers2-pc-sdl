@@ -48,7 +48,8 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
   - [x] E3b The first start picks a level (`SpeedTest.h`): `speed.frag` four times over the whole picture, a quarter of a second, by the clock. Times 1.1 that is about the low level, the others cost 1.55, 2.75 and 4.2 of it; the best below 16.7 ms is taken, highest only with rays. RX 9060 XT 0.85 ms at 1920 x 1080 and 3.4 at 3840 x 2160: highest (which costs 6.5 ms there); Iris Xe 6.8 at 1280 x 720: middle, 14 at 1920 x 1080: low; GeForce MX130 10.4 and Intel UHD 28 at 1280 x 720: low. The levels and all new features of the port have options in the menu (`PortOptions.h`)
 - [ ] E4 Steady pictures
   - [x] E4a Nothing is made in the middle of a race: threads make the known pipelines (`ModernLooks.h`, `tools/modernlooks.py`; 39 to 80 for a level), the kinds of structures for rays and the ice pattern from the start on. `/evenness FILE` measures it. Without the cache of the driver (RX 9060 XT, highest) the longest picture in a race was 1879 ms, now 38 to 63 while the threads still work (1.9 s after the start all is ready; 8 to 11 s on the chips of a small laptop). With it at most 5 of 4500 pictures over twice the average, all below 12 ms
-  - [ ] E4b Ten races; small delay from key to picture
+  - [x] E4b Small delay from key to picture: all waiting comes before the keys (`cVulkanScreen::WaitForTurn`, `ScreenPace.h`; `/keydelay` measures it). RX 9060 XT, 1920 x 1080, highest: 13 ms at 60 Hz, before 67; 7 at 144 Hz, before 28. Without `VK_KHR_present_wait` (Intel on Windows) one picture still waits for the screen
+  - [ ] E4c Ten races
 
 **F. Newest, only if measurements say so**
 - [ ] F1 Culling on the card, mesh shaders, device generated commands: only if the processor or triangles are the limit

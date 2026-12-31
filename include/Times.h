@@ -14,6 +14,7 @@ void Times_Card(const char *name, double milliseconds);     // what the graphics
 void Times_Memory(const char *name, unsigned long long used, unsigned long long taken);      // bytes on the graphics card, of which `used` hold something
 // "/evenness FILE": a line for each picture of a race, with the milliseconds since the one before, and what was made meanwhile. Unlike "/times" it waits for nothing.
 void Times_Made(const char *what, unsigned long long start);    // since PlatformTicks() was `start`
+void Times_AtEnd(void (*function)(void *), void *data);      // Times_Write calls it, for another record. Only one, 0 = none
 void Times_Write();                     // before the program is left without its destructors
 
 class cTimed {

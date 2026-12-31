@@ -139,6 +139,7 @@
 
 struct sVulkan {
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
+    PFN_vkWaitForPresentKHR WaitForPresentKHR;  // 0 without sVulkanAbilities::presentWait
     PFN_vkSetHdrMetadataEXT SetHdrMetadataEXT;  // 0 without cVulkanDevice::m_wantsHdr, and where the driver has none
 #define LR2_DECLARE(name) PFN_vk##name name;
     LR2_VULKAN_START_FUNCTIONS(LR2_DECLARE)

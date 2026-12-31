@@ -17,6 +17,7 @@ struct sVulkanAbilities {
     int halfFloats;     // calculates with 16 bits
     int storageFormats; // compute shaders write images with one or two small numbers for each pixel
     unsigned times;     // so many bits has the clock for commands, in the queue that draws. 0 = none
+    int presentWait;        // one can wait until a picture is on the screen
 };
 
 struct cVulkanDevice {
@@ -60,6 +61,7 @@ private:
 
     VkDebugUtilsMessengerEXT m_messenger;       // "/checkvulkan"
     void FindAbilities();
+    void FindPresentWait();
 
     eVulkanLevel m_level;
     int m_lost;

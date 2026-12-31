@@ -325,9 +325,27 @@ int cVulkanDevice::ChooseCard()
     if (CmdLine_HasArg("/checkvulkan"))
         fprintf(stderr, "Vulkan version: %u.%u, %s\n", VK_API_VERSION_MAJOR(m_properties.apiVersion), VK_API_VERSION_MINOR(m_properties.apiVersion),
                 m_properties.deviceName);
+    FindPresentWait();
     if (m_level == VULKAN_MODERN)
         FindAbilities();
     return 1;
+}
+
+void cVulkanDevice::FindPresentWait()
+{
+    const std::vector<VkExtensionProperties> extensions = GetExtensions(m_card);
+    if (!HasExtension(extensions, VK_KHR_PRESENT_ID_EXTENSION_NAME) || !HasExtension(extensions, VK_KHR_PRESENT_WAIT_EXTENSION_NAME))
+        return;
+    VkPhysicalDevicePresentWaitFeaturesKHR waits = {};
+    waits.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR;
+    VkPhysicalDevicePresentIdFeaturesKHR numbers = {};
+    numbers.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+    numbers.pNext = &waits;
+    VkPhysicalDeviceFeatures2 features = {};
+    features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    features.pNext = &numbers;
+    vk.GetPhysicalDeviceFeatures2(m_card, &features);
+    m_abilities.presentWait = numbers.presentId && waits.presentWait;
 }
 
 void cVulkanDevice::FindAbilities()
@@ -368,8 +386,8 @@ void cVulkanDevice::FindAbilities()
     m_abilities.times = m_family < count ? families[m_family].timestampValidBits : 0;
     if (CmdLine_HasArg("/checkvulkan")) {
         const auto Say = [](int can) { return can ? "yes" : "no"; };
-        fprintf(stderr, "Vulkan can: rays %s, mesh shaders %s, 16 bit floats %s, times %s\n", Say(m_abilities.rays), Say(m_abilities.meshShaders),
-                Say(m_abilities.halfFloats), Say(m_abilities.times != 0));
+        fprintf(stderr, "Vulkan can: rays %s, mesh shaders %s, 16 bit floats %s, times %s, waiting for the screen %s\n", Say(m_abilities.rays), Say(m_abilities.meshShaders),
+                Say(m_abilities.halfFloats), Say(m_abilities.times != 0), Say(m_abilities.presentWait));
     }
 }
 
@@ -416,6 +434,22 @@ int cVulkanDevice::StartDevice()
         structures.pNext = &queries;
         features.since13.pNext = &structures;
     }
+    VkPhysicalDevicePresentIdFeaturesKHR numbers = {};
+    numbers.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR;
+    numbers.presentId = VK_TRUE;
+    VkPhysicalDevicePresentWaitFeaturesKHR waits = {};
+    waits.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR;
+    waits.presentWait = VK_TRUE;
+    const bool mayWait = m_abilities.presentWait != 0;
+    if (mayWait) {
+        extensions.push_back(VK_KHR_PRESENT_ID_EXTENSION_NAME);
+        extensions.push_back(VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
+        info.enabledExtensionCount = (uint32_t)extensions.size();
+        info.ppEnabledExtensionNames = extensions.data();
+        numbers.pNext = &waits;
+        waits.pNext = const_cast<void *>(info.pNext);
+        info.pNext = &numbers;
+    }
     const VkResult result = vk.CreateDevice(m_card, &info, 0, &m_device);
     if (result != VK_SUCCESS) {
         m_device = VK_NULL_HANDLE;
@@ -431,6 +465,7 @@ int cVulkanDevice::StartDevice()
         SetStartError("The graphics driver has no %s.", missing);
         return 0;
     }
+    vk.WaitForPresentKHR = mayWait ? reinterpret_cast<PFN_vkWaitForPresentKHR>(vk.GetDeviceProcAddr(m_device, "vkWaitForPresentKHR")) : 0;
     vk.SetHdrMetadataEXT = hasMetadata ? reinterpret_cast<PFN_vkSetHdrMetadataEXT>(vk.GetDeviceProcAddr(m_device, "vkSetHdrMetadataEXT")) : 0;
     vk.GetDeviceQueue(m_device, m_family, 0, &m_queue);
     return 1;
