@@ -79,6 +79,7 @@ float GetLamp()
 
 layout(constant_id = 5) const bool hasOcclusion = true;
 layout(constant_id = 7) const bool hasBounces = false;
+float depthSlope;       // of this pixel to the next. From the start of main: behind a condition a derivative is undefined, and the driver of the Iris Xe hangs there
 // How much of the light from everywhere gets here, and the light from what is close by, see occlusion.frag. Of the four nearest places in the small picture only those count that are as far
 // away. If none is, this is something that is not in it, like smoke.
 vec4 GetFree()
@@ -86,7 +87,7 @@ vec4 GetFree()
     if (!hasOcclusion || onScreen || camera.occlusion == NOTHING)
         return vec4(1.0, 0.0, 0.0, 0.0);
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
-    const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = fwidth(here);
+    const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = abs(nearness.x) * depthSlope;
     const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0));
     const vec4 free = textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place);
     const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), place) * nearness.x + nearness.y;
@@ -117,7 +118,7 @@ sProbeLight around_ = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));  
 sProbeLight GetHalved(vec3 normal, vec3 toEye)
 {
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
-    const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = fwidth(here);
+    const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = abs(nearness.x) * depthSlope;
     const ivec2 size = textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0);
     const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), (corner + 1.0) / vec2(size)) * nearness.x + nearness.y, away = abs(there - here);
     const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
@@ -198,6 +199,7 @@ float GetLampLoss() { return byLamp && max(lamp.r, max(lamp.g, lamp.b)) > 0.004 
 #if TERRAIN
 void main()
 {
+    depthSlope = fwidth(gl_FragCoord.z);
     vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
     if (shown != 0) {
         vec3 picture = vec3(0.0);
@@ -286,6 +288,7 @@ vec3 FromVertex(vec3 seen) { return onScreen ? seen : ToLinear(seen); }
 
 void main()
 {
+    depthSlope = fwidth(gl_FragCoord.z);
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
     vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place, finer);
