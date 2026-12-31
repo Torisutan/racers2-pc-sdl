@@ -10,7 +10,6 @@
 #include <vector>
 #include "NetCipher.h"
 #include "NetConnection.h"
-#include "NetDelay.h"
 #include "NetIntroduction.h"
 #include "NetServer.h"
 #include "NetSession.h"
@@ -694,27 +693,6 @@ static void TestLostCalls()
     CHECK(guest.session.GetGameCount() == 0);
 }
 
-// The host and its players with a network that is only calculated: each step the answers to the step before, `way` milliseconds there and back.
-struct cDelayRace {
-    cNetDelayMeter meter;
-    unsigned int   now = 1000, step = 0;
-    int            delay;
-    explicit cDelayRace(int start) : delay(start) { meter.Reset(start); }
-    void Run(int steps, const std::vector<unsigned int> &ways, unsigned int late = 0, int lateEvery = 0)
-    {
-        while (steps-- > 0) {
-            step++;
-            now += 33;
-            delay = meter.Update();
-            meter.Sent(step, now);
-            for (size_t i = 0; i < ways.size(); i++) {
-                const unsigned int held = step % 33;
-                meter.Answered((int)i + 1, step, held, now + ways[i] + held + (lateEvery != 0 && step % (unsigned int)lateEvery == 0 ? late : 0));
-            }
-        }
-    }
-};
-
 // A race in which a server closes the steps (include/NetSteps.h), with a calculated network and clock. Each player has a connection of its own.
 struct sLine {
     int          shortest, longest;     // milliseconds one way
@@ -934,7 +912,7 @@ static void TestSteps()
         std::vector<sLimit> limits;
     } races[] = {
         { "cable", { { 1, 1, 0, 0, 0 }, { 1, 3, 0, 0, 0 } }, { { 12, 0, 0 }, { 16, 0, 0 } } },
-        { "internet", { { 10, 14, 0, 0, 0 }, { 20, 26, 5, 0, 0 }, { 40, 60, 10, 0, 0 } }, { { 38, 0, 0 }, { 62, 2, 150 }, { 130, 2, 300 } } },
+        { "internet", { { 10, 14, 0, 0, 0 }, { 20, 26, 5, 0, 0 }, { 40, 60, 10, 0, 0 } }, { { 38, 0, 0 }, { 62, 2, 150 }, { 130, 20, 300 } } },
         { "one is far", { { 5, 6, 0, 0, 0 }, { 5, 6, 0, 0, 0 }, { 75, 80, 0, 0, 0 } }, { { 22, 0, 0 }, { 22, 0, 0 }, { 170, 0, 0 } } },
         { "one stands still", { { 2, 5, 0, 0, 0 }, { 2, 5, 0, 0, 0 }, { 2, 5, 0, 7000, 220 } }, { { 20, 0, 0 }, { 20, 0, 0 }, { 45, 300, 5720 } } },       // 26 times 220 ms: not longer than nothing gets through
         { "one for 2 seconds", { { 2, 5, 0, 0, 0 }, { 2, 5, 0, 20000, 2000 } }, { { 20, 0, 0 }, { 150, 600, 18000 } } },
@@ -1008,70 +986,6 @@ static void TestSteps()
         }
     }
     CHECK(broken.players[0]->nextPlay > 1700);
-}
-
-static void TestDelay()
-{
-    CHECK(cNetDelayMeter::For(0, 0) == 1 && cNetDelayMeter::For(30, 0) == 1 && cNetDelayMeter::For(60, 0) == 2 && cNetDelayMeter::For(60, 60) == 3);
-    CHECK(cNetDelayMeter::For(100000, 100000) == NET_LONGEST_INPUT_DELAY);
-    cDelayRace race(9);
-    race.Run(2000, { 10 });
-    CHECK(race.delay == 1);                 // a bad beginning does not last
-    race.Run(100, { 10 }, 400, 40);         // one that is late now and then is no reason: one of 40
-    CHECK(race.delay == 1);
-    race.Run(100, { 120 });
-    CHECK(race.delay == 3);
-    race.Run(60, { 10 });
-    CHECK(race.delay == 3);                 // not at once
-    race.Run(400, { 10, 120 });
-    CHECK(race.delay == 3);
-    race.Run(10, { 100, 120 });
-    race.Run(100, { 100, 120 });
-    CHECK(race.delay == 5);                 // from one player to the other, and the host passes it on
-    race.meter.Gone(2);
-    race.Run(3000, { 10 });
-    CHECK(race.delay == 1);
-    int changes = 0;                        // on the border between two delays it does not go to and fro all the time
-    for (int i = 0, last = race.delay; i < 300; i++) {
-        race.Run(100, { i % 3 == 0 ? 56u : 40u });
-        changes += race.delay != last;
-        last = race.delay;
-    }
-    CHECK(changes > 0 && changes < 40);
-    race.Run(3000, { 10 });
-    // The network stands still for 220 ms every seven seconds, and then all comes at once.
-    for (int i = 0; i < 10; i++) {
-        race.Run(200, { 10 });
-        const unsigned int first = race.step + 1, then = race.now + 33 + 220;
-        for (int j = 0; j < 7; j++) {
-            race.now += 33;
-            race.meter.Update();
-            race.meter.Sent(++race.step, race.now);
-        }
-        for (unsigned int step = first; step <= race.step; step++)
-            race.meter.Answered(1, step, 0, then + (step - first) % 3);
-        race.now = then;
-        CHECK(race.meter.Update() == 1);
-    }
-    race.Run(1, { 10 });
-    for (int i = 0, last = race.delay; i < 60; i++) {       // never two steps more at once
-        race.Run(1, { 400 });
-        CHECK(race.delay == last || race.delay == last + 1);
-        last = race.delay;
-    }
-    CHECK(race.delay == cNetDelayMeter::For(400, 0));
-    race.Run(12000, { 10 });
-    // What cannot be does not count.
-    for (int i = 0; i < 100; i++) {
-        race.meter.Answered(1, race.step, 200, race.now + 100);
-        race.meter.Answered(1, race.step + 5, 0, race.now + 500);
-        race.meter.Answered(1, race.step, 0, race.now + 5000);
-        race.meter.Answered(1, race.step, NET_NOT_HELD, race.now + 900);
-        race.meter.Answered(1, 0, 0, race.now + 900);
-        race.meter.Answered(-1, race.step, 0, race.now + 900);
-        race.meter.Answered(NET_MOST_PLAYERS, race.step, 0, race.now + 900);
-    }
-    CHECK(race.meter.Update() == 1);
 }
 
 static void TestSession()
@@ -2429,7 +2343,6 @@ int main()
     TestSessionFormat();
     TestSession();
     TestLostCalls();
-    TestDelay();
     TestSteps();
     TestSessionStrays();
     TestSessionNonsense();

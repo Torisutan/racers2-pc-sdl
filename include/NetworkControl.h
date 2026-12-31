@@ -21,7 +21,6 @@
 // This header used to declare its own `char *g_serverNamePrefix` for 0x0053e3bc -- a second symbol on the
 // same pointer. Collapsed 2026-07-30; StartServer now indexes ((char *)gpGameData).
 #include "GameData.h"   // sGameData + gpGameData @0x0053e3bc (ORACLE-ATTESTED name; LR2.MAP .sdata)
-void DeadPlayerCallbackPassthrough(int player, unsigned int time);   // 0x00493740 (PS2 DeadPlayerCallbackPassthrough__FiUi)
 
 #include "ControlInterface.h"   // g_controlInterface + its input delay (DeadPlayerCallback, RemoveDeadPlayers)
 
@@ -142,7 +141,6 @@ public:
     void NeitherServerNorClient();     // 0x00493970
     void UpdateServerList();           // 0x00493990
     void ClearNetPlayerData();         // 0x004936d0
-    void DeadPlayerCallback(int player, unsigned int time);   // 0x00493760 (PS2 0x00303cd0)
 // Broadcast this station's player name. 0x1c-byte message: type 4, the 20-byte sPlayerName, and a flag
 // that is set when a specific destination was given. First of three same-shape siblings
 // (BroadcastMyCar 0x00494170, BroadcastMyMinifig 0x00494220).
@@ -210,8 +208,8 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     bool IsHostHere() const;                        // port
     void TimeAnswers(unsigned int milliseconds);            // port, a piece of ProcessServer: so much time has passed since the last call
     void DismissLatePlayers(unsigned int milliseconds);     // port: so much time has passed since the last call
+    void BeginInputs() const;                               // port
     bool HasLeftTheRace(const sNetPlayer &player) const;    // port: from this step on the computer drives
-    void ReceivePlayerGone(int player, unsigned int frame);     // port
     void ReplaceUnknownCars(const class cLegoUniqueBlocks &blocks);     // port: the list of blocks of the race is there
     void RequestCarData(int);                                           // LR2.MAP, unused; return type [inferred]
     void RequestMinifigData(int);                                       // LR2.MAP, unused; return type [inferred]

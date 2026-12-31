@@ -104,7 +104,7 @@ bool cStepCloser::TakeMargin(int place, sStepMargin &margin)
 
 void cStepTiming::Reset(int guess)
 {
-    *this = cStepTiming();
+    *this = cStepTiming(m_rare);
     m_offset = guess;
 }
 
@@ -128,7 +128,7 @@ int cStepTiming::Update()
     int count = 0;
     for (int i = 0; i < m_count; i++)       // the last ones, whatever place the first one had
         sorted[count++] = m_offsets[(m_newest + WAYS - i) % WAYS];
-    const int wanted = count - 1 - (count == WAYS ? RARE : 0);
+    const int wanted = count - 1 - m_rare * count / WAYS;
     std::nth_element(sorted, sorted + wanted, sorted + count);
     const int enough = sorted[wanted];
     if (m_isGuess) {

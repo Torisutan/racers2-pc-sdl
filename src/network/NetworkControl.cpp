@@ -244,7 +244,6 @@ int cNetworkControl::StartClient()
     m_clientState = 1;
     m_timer = 5.0f;
     UpdateServerList();
-    gpNetworkManager->SetDeadPlayerCallback(0);
     return 1;
 }
 
@@ -253,11 +252,9 @@ int cNetworkControl::StartClient()
 void cNetworkControl::StopServer()
 {
     gpNetworkManager->CloseServer();
-    gpNetworkManager->SetDeadPlayerCallback(0);
     ClearNetPlayerData();
     m_serverState = 0;
     gpNetworkManager->ServerIsReady(0);
-    g_controlInterface->SetInputDelay(0);       // port, also in StopClient: a race alone has no delay
 }
 
 // cNetworkControl::StopClient()  (OG 0x00493930, 0x3c bytes) — if connected (state==1) disconnect, pump once,
@@ -266,11 +263,9 @@ void cNetworkControl::StopClient()
 {
     if (m_clientState == 1)
         gpNetworkManager->CancelSessionEnumeration();
-    gpNetworkManager->SetDeadPlayerCallback(0);
     gpNetworkManager->CloseClient();
     ClearNetPlayerData();
     m_clientState = 0;
-    g_controlInterface->SetInputDelay(0);
 }
 
 // cNetworkControl::ConnectToServer(int)  (OG 0x004939c0, 0x7a bytes) — join the selected LAN server if the
@@ -602,7 +597,7 @@ int cNetworkControl::UpdateObject(float dt)
             if (idx != -1 && HasLeftTheRace(m_players[idx])) {     // port: -1 since the player has gone; retail clears what is before the table
                 gpRaceData->m_racers[i]->SetRacerControl(2);
                 m_players[idx].m_finished = 0;              // port: the record keeps the name for the results; MaintainPlayerData clears it later
-                m_players[idx].m_deathTime = 0xffffffffu;
+                m_players[idx].m_deathTime = 0;             // port: done
             }
         }
     }
@@ -744,8 +739,7 @@ int cNetworkControl::StartServer()
         m_serverState = 1;
         m_chat.ClearLines();
         m_chat.ClearEditLine();
-        gpNetworkManager->SetDeadPlayerCallback(DeadPlayerCallbackPassthrough);
-        WriteCodeFile();
+            WriteCodeFile();
     }
     return r;
 }
@@ -758,38 +752,8 @@ int cNetworkControl::StartServer()
 // Flagged, not silently reconciled -- renaming a global across three TUs is a spine change.
 // g_networkControl: storage is a cGameManager member -- reached as gTheGameManager.<member> (split-variable fix 2026-12-04)
 
-// DeadPlayerCallbackPassthrough(int, unsigned int)  (OG 0x00493740, 0x1a bytes, ends 0x00493759 then six
-// `90`; PS2 DeadPlayerCallbackPassthrough__FiUi 0x00303c90, 0x34) — the __cdecl C-callback shim the
-// network manager is handed via cNetworkManager::SetDeadPlayerCallback(void (*)(int, unsigned int)):
-// forward to the singleton's method, guarded on the singleton existing. A FREE function (no `::` in the
-// PS2 mangling `__FiUi`), so it ends in a bare `ret` and needs no header declaration.
-void DeadPlayerCallbackPassthrough(int player, unsigned int time)
-{
-    if (gTheGameManager.m_networkControl != 0)
-        gTheGameManager.m_networkControl->DeadPlayerCallback(player, time);
-}
-
-// cNetworkControl::DeadPlayerCallback(int, unsigned int)  (OG 0x00493760, 0x8f bytes; PS2 0x00303cd0) —
-// a player died: find their slot in the 8-entry player table (ids @+0xe50, stride 0x334; -1 when absent),
-// stamp their death time @+0xe7c with `time` + the control interface's input delay (cControlInterface
-// +0x1c, PS2 +0x18: the same member ReadController subtracts and the dead-player sweep above reads), then
-// broadcast a 3-word {0x19, player, deathTime} packet. The sum is evaluated TWICE (once for the table
-// store, once into the packet) — the OG does not cache it in a local. Body-confirmed vs PS2 0x303cd0
-// (PS2 net-manager slot +0x50 == PC +0x48, the documented PS2 = PC + 8).
-void cNetworkControl::DeadPlayerCallback(int player, unsigned int time)
-{
-    if (m_serverState < 5)      // port: in the lobby MaintainPlayerData does all
-        return;
-    int idx = FindPlayer(player);
-    if (idx != -1)      // port: retail writes before the table if the player has left before UpdateObject made the record
-        m_players[idx].m_deathTime = time;      // port: the first step without inputs; retail adds the delay here and again when it compares
-
-    int msg[3];
-    msg[0] = NET_MESSAGE_PLAYER_GONE;
-    msg[2] = (int)time;
-    msg[1] = player;
-    gpNetworkManager->TransmitMessage((unsigned char *)msg, 0xc, 0x4b, 0, *m_tracker.GetTracker());
-}
+// Port: DeadPlayerCallbackPassthrough 0x00493740 and cNetworkControl::DeadPlayerCallback 0x00493760 are not needed. Retail stamps the time at which a player has
+// gone and sends it to all; here the steps themselves say it (HasLeftTheRace).
 
 // cNetworkControl::BroadcastMyName(int)  (OG 0x004940c0, 0xa6 bytes; PS2 0x00304a70, 268B) -- send this
 // station's player name to `dest` (-1 = broadcast to everyone). Find our own slot by scanning the 8 player
@@ -964,9 +928,7 @@ void cNetworkControl::ServerStartingRace()
     unsigned int time = gpTimer()->GetTimeInMilliSeconds();
     sPacket_RaceStarting msg = {};     // the original sends what happens to be in the league tables without a league
     msg.m_type = NET_MESSAGE_START_RACE;
-    // Port: retail always comes to 5 (docs/BUGS.md), and a single answer that is late by chance would slow down the whole race. This is only the
-    // delay of the first steps, see NetDelay.h.
-    msg.m_inputDelay = gpNetworkManager->FindStartDelay();
+    // Port: m_inputDelay stays 0. Each player has a delay of its own, see NetSteps.h.
     msg.m_catchUp = m_gameMode == 3 ? 0 : m_catchUp;      // as SetRaceData decides without a network
     msg.m_strength = m_strength;
     msg.m_gameMode = m_gameMode;

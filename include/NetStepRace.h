@@ -62,6 +62,7 @@ public:
     void Send(const cControlData &inputs, unsigned int now);
     void Update(unsigned int now);
     unsigned int GetWait(unsigned int now) const;
+    void GoOnAlone(const cControlData &inputs);             // nobody closes steps any more: the next one that is missing has only these, all others are gone
 
     bool HasBegun() const { return m_hasBegun; }
     bool Has(unsigned int step) const { return step < m_wanted && step + KEPT >= m_wanted; }

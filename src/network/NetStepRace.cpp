@@ -296,3 +296,14 @@ unsigned int cStepClient::GetWait(unsigned int now) const
     const unsigned int send = m_hasBegun ? (unsigned int)std::max((int)(m_clock.SendAt(m_nextSend) - now), 0) : 1000u;
     return std::min(send, GetCopyWait(m_copy, now));
 }
+
+void cStepClient::GoOnAlone(const cControlData &inputs)
+{
+    sClosedStep &step = m_steps[m_wanted % KEPT];
+    for (int place = 0; place < NET_MOST_PLAYERS; place++) {
+        step.sources[place] = place == m_place ? STEP_CAME : STEP_GONE;
+        step.inputs[place] = place == m_place ? inputs : cControlData();
+    }
+    m_known[m_wanted % KEPT] = m_wanted + 1;
+    m_wanted++;
+}

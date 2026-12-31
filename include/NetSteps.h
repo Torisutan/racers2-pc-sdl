@@ -65,6 +65,8 @@ private:
 // has come, and inputs have to leave so early that they come before their step is closed. It moves by so little at once that nobody sees it.
 class cStepTiming {
 public:
+    static constexpr int WAYS = 64;             // the last ones that are remembered, about two seconds
+    explicit cStepTiming(int rare) : m_rare(rare) {}        // so many of them may be later
     void Reset(int guess);                      // until enough is known
     void Take(int offset, unsigned int now);    // milliseconds from the plan at which it would have been just in time; larger = later
     int  Update();                              // once for each step
@@ -72,16 +74,15 @@ public:
     bool IsKnown() const { return m_count >= FEWEST; }
 
 private:
-    static constexpr int WAYS = 64;             // about two seconds
     static constexpr int FEWEST = 8;
-    static constexpr int RARE = 2;              // of the last ones may be later
     static constexpr unsigned int TOGETHER = 16;    // milliseconds: what comes together was held up by the same thing and counts once
     static constexpr int FASTER = 4;            // milliseconds in a step that it becomes later at most
     static constexpr int PATIENCE = 90;         // steps in which earlier would have been enough, before it becomes earlier
     static constexpr int SLOWLY = 4;            // steps for each millisecond that it becomes earlier
-    static constexpr int FAR_OFF = 100;         // milliseconds: if it is later than needed by more than that, then in each step a part of it,
+    static constexpr int FAR_OFF = 30;          // milliseconds: if it is later than needed by more than that, then in each step a part of it,
     static constexpr int QUICKLY = 16;          // this one
 
+    int          m_rare;
     int          m_offsets[WAYS] = {};
     int          m_count = 0, m_newest = 0, m_offset = 0, m_calm = 0;
     bool         m_isGuess = true;
@@ -105,7 +106,9 @@ private:
     static constexpr int SPARE = 8;             // milliseconds earlier than the network needs, more than NET_COPY_AFTER
     static constexpr unsigned int STEPS = 128;
 
-    cStepTiming  m_play, m_send;
+    // A step that is late stops our picture. An input that is late costs little: the last one counts once more, and no press is lost. But each millisecond
+    // of the delay is felt all the time.
+    cStepTiming  m_play{ 2 }, m_send{ 5 };
     unsigned int m_start = 0;
     unsigned int m_sent[STEPS] = {}, m_sentAt[STEPS] = {};              // the step + 1
 };
