@@ -37,7 +37,7 @@ the best level of a mid-range card (Radeon RX 9060 XT: 120), and on a small one 
 **E. Bounced light and speed**
 - [x] E1a Light probes in the world, updated by ray queries: `/probes`, see "How it is built"
 - [x] E1b Reading the probes costs 0.25 to 0.45 ms at 1080p instead of 0.6 to 1.1 (Radeon): in a picture of half the size, see "How it is built"
-- [ ] E1c What is left of E1: the second place on Xalax (-15 %) and in the Arctic (+27 %, of which 16 are the cracks in the ice, which the reference does not have). Compare with `/nobeams /norain`, the reference has neither; whether `/probes` is on by itself on fast cards with rays. Split radiance cascades have not been built: with the light from everywhere right, most of the error is no longer in what they would do better
+- [x] E1c What is left of E1 is small and stays: the green beside the light strip on Xalax (place 2, -15 %) is narrower than the probes stand apart, and the ice in the Arctic (place 2, +27 %) has cracks that the reference does not have. A higher limit for the light from close by changes nothing (0.1393 to 0.1395), nor does leaving it out (0.1389). Compare with `/nobeams /norain`, the reference has neither. Whether `/probes` is on by itself on fast cards with rays belongs to the levels, E3
 - [ ] E2 The same without ray hardware: fewer probes, traced on the processor or baked at loading
 - [ ] E3 Levels low, middle, high, highest from measurements (is `/fsr` worth its time by then?); the first start picks one by a short test
 - [ ] E4 Steady pictures: pipelines made in advance, no picture over twice the average in ten races, small delay from key to picture
