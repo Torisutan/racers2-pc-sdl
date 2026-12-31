@@ -22,6 +22,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pro
     int   forget;                           // it is another world: all of them begin anew
     ivec3 corners[PROBE_GRIDS];             // of each grid, counted in its own steps
     float steps[PROBE_GRIDS];
+    uint  slower;                           // so many times fewer probes look around in each picture
 };
 
 int FindProbe(int grid, ivec3 cell)         // where it is in `data`. The grid moves with the camera, but a probe stays in its place

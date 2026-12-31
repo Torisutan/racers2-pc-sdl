@@ -445,7 +445,7 @@ int cModernRenderer::StartOutput()
     if (CmdLine_HasArg("/hdr") && !m_isHdr)
         LogError("The window cannot have HDR, so the picture is as without it.");
     const VkFormat shown = m_isHdr ? LIGHT_FORMAT : SHOWN_FORMAT;
-    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout, HasSoftRays())) {
+    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout, HasSoftRays(), CmdLine_HasArg("/slowprobes") ? CmdLine_GetArgInt("/slowprobes") : 1)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
