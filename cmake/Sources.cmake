@@ -220,6 +220,7 @@ set(LR2_SOURCES
     src/sound/Sound3D.cpp
     src/network/Network.cpp
     src/network/NetConnection.cpp
+    src/network/NetDelay.cpp
     src/network/NetIntroduction.cpp
     src/network/NetMessages.cpp
     src/network/NetServerPackets.cpp

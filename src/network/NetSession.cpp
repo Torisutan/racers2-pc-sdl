@@ -15,7 +15,8 @@ enum eSessionMessage : unsigned char {
 static const unsigned int SILENCE_LIMIT = 10000;
 static const unsigned int JOIN_LIMIT = 5000;
 static const unsigned int SEARCH_AGAIN = 1000;
-static const unsigned int GAME_FORGOTTEN = 4000;        // since the last answer
+static const unsigned int ADDRESS_SILENT = 2500;
+static const unsigned int GAME_FORGOTTEN = 6000;        // since the last answer
 static const int COMMON_OFFER_SIZE = NET_PACKET_HEADER + 4 + 4 + 2 + NET_NAME_SIZE;       // the same in all versions
 static const int OFFER_SIZE = COMMON_OFFER_SIZE + NET_KEY_SIZE;
 static const int HIGHEST_NUMBER = 0xffff;
@@ -371,6 +372,9 @@ void cNetSession::SendSearch(unsigned int now)
     const sNetHeader header = { NET_PROTOCOL, NET_PACKET_SEARCH, m_search };
     WriteNetHeader(packet, header);
     m_user.SendPacketToEveryone(packet, sizeof(packet));
+    // In a wireless network packets to everyone often get lost, those to one computer hardly ever. So a game that has been found stays in the list.
+    for (int i = 0; i < m_gameCount; i++)
+        m_user.SendPacket(m_games[i].address, packet, sizeof(packet));
     m_searchedAt = now;
 }
 
@@ -407,9 +411,15 @@ void cNetSession::TakeOffer(const sPlatformAddress &from, const unsigned char *p
         m_gameCount++;
         m_games[i].id = id;
         memcpy(m_games[i].key, key, sizeof(key));
-        m_games[i].address = from;      // a computer in two networks answers from both; the first one is as good as the other
+        m_games[i].address = from;
+        m_games[i].addressSeenAt = now;
     }
     sNetGame &game = m_games[i];
+    // A computer in two networks, such as one with a VPN, answers from both, and perhaps only one of them goes on working.
+    if (game.address == from || now - game.addressSeenAt > ADDRESS_SILENT) {
+        game.address = from;
+        game.addressSeenAt = now;
+    }
     game.otherVersion = !sameVersion;
     game.otherData = ReadNet32(at + 4) != m_dataSum;
     game.players = at[8];

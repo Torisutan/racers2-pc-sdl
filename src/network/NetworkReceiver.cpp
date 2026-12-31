@@ -195,6 +195,9 @@ void cNetworkControl::SendRaceInfo(int player)
     msg.m_raceSetting27f4 = m_raceSetting27f4;
     msg.m_raceSetting27f8 = m_raceSetting27f8;
     msg.m_laps = m_laps;
+    msg.m_numComputers = m_numComputers;
+    msg.m_strength = m_strength;
+    msg.m_catchUp = m_catchUp;
     if (m_gameMode == 2) {
         msg.m_numEntries = m_numEntries;
         for (int i = 0; i < m_numEntries; i++) {
@@ -216,6 +219,11 @@ bool cNetworkControl::ReceiveRaceInformation(sPacket_RaceStarting *packet)
     m_raceSetting27f4 = packet->m_raceSetting27f4;
     m_raceSetting27f8 = packet->m_raceSetting27f8;
     m_laps = packet->m_laps;
+    if (m_netMode == 2) {
+        m_numComputers = packet->m_numComputers;
+        m_catchUp = packet->m_catchUp;
+    }
+    m_strength = packet->m_strength;
     m_numEntries = packet->m_numEntries;
     for (int i = 0; i < 10; i++) {
         m_entryA[i] = packet->m_entryA[i];
@@ -280,7 +288,7 @@ bool cNetworkControl::ReceiveStart(sPacket_RaceStarting *packet)
         gpRaceData->m_players[i].m_unk04 = i < packet->m_numPlayers ? packet->m_ids[i] : -1;
     gpRaceData->m_catchUp = packet->m_catchUp;
     m_frameCounter = (int)packet->m_time;       // LoadingComplete begins the random numbers with it
-    g_controlInterface->SetInputDelay(packet->m_inputDelay);
+    gpNetworkManager->SetStartDelay(packet->m_inputDelay);
     return true;
 }
 

@@ -572,10 +572,12 @@ void cNetworkManager::CloseSession()
 
 void cNetworkManager::ForgetSession()
 {
+    TellWaits();
     while (m_playerCount > 0)
         RemoveRecord(&m_players[m_playerCount - 1]);
     m_isInRace = false;
     m_race = 0;
+    m_startDelay = 0;
     m_localGameId = 0;
     m_hostGameId = 0;
     m_stopGameId = 0;
@@ -749,6 +751,7 @@ void cNetworkManager::RemovePlayer(int gameId)
             return;
         lastFrame = FindFirstMissing(*player);
         player->hasGone = true;
+        m_meter.Gone((int)(player - m_players));
         if (m_localGameId == m_hostGameId)
             player->emptyFrom = lastFrame;
         else if (gameId == m_hostGameId)
@@ -799,10 +802,35 @@ void cNetworkManager::LoseHost()
     }
 }
 
+int cNetworkManager::FindStartDelay() const
+{
+    if (m_transport == nullptr)
+        return 1;
+    const unsigned int slowest = m_transport->session.GetSlowestRoundTrip();
+    return cNetDelayMeter::For(slowest, m_playerCount > 2 ? slowest : 0);
+}
+
+void cNetworkManager::SetStartDelay(int delay)
+{
+    m_startDelay = delay;
+    g_controlInterface->SetInputDelay(delay);
+}
+
+// The first one again: at the end of the last race not everybody has used the same inputs.
 void cNetworkManager::BeginControlData(unsigned int race)
 {
+    TellWaits();
     m_isInRace = true;
     m_race = race;
+    if (m_startDelay != 0)
+        g_controlInterface->SetInputDelay(m_startDelay);
+    m_meter.Reset(g_controlInterface->GetInputDelay());
+    memset(m_delays, 0, sizeof(m_delays));
+    m_nextDelay = 0;
+    m_nextDelayAfter = 0;
+    m_waitsToldAt = 0;
+    m_heardStep = 0;
+    MyPrintf("Network: the inputs count %d steps later\n", g_controlInterface->GetInputDelay());
     for (int i = 0; i < m_playerCount; i++) {
         m_players[i].received.Reset();
         m_players[i].sent.Reset();
@@ -814,6 +842,51 @@ void cNetworkManager::EndControlData(int gameId, unsigned int frame)
     cNetPlayerRecord *player = FindPlayer(gameId);
     if (m_isInRace && player != nullptr && gameId != m_localGameId)
         player->emptyFrom = frame;
+}
+
+// For the log: with it one can tell a slow network from a slow computer.
+void cNetworkManager::TellWaits()
+{
+    if (m_waits != 0)
+        MyPrintf("Network: waited %u times for the inputs of the others, %u milliseconds in all, %u at most\n", m_waits, m_waited, m_longestWait);
+    m_waits = m_waited = m_longestWait = 0;
+}
+
+unsigned char cNetworkManager::GetWantedDelay(unsigned int frame) const
+{
+    return m_delaySteps[frame % DELAYS] == frame ? m_delays[frame % DELAYS] : (unsigned char)0;
+}
+
+// If the delay gets shorter, one step of the inputs is left out, and if it gets longer, one is used twice: by everybody the same ones.
+void cNetworkManager::BeginStep(unsigned int step)
+{
+    const unsigned int OFTEN = 900;     // steps, half a minute
+    if (m_isInRace && step >= m_waitsToldAt + OFTEN) {
+        m_waitsToldAt = step;
+        TellWaits();
+    }
+    if (!m_isInRace || m_nextDelay == 0 || step <= m_nextDelayAfter)
+        return;
+    if (m_nextDelay != g_controlInterface->GetInputDelay()) {
+        MyPrintf("Network: from step %u on the inputs count %d steps later\n", step, m_nextDelay);
+        g_controlInterface->SetInputDelay(m_nextDelay);
+    }
+    m_nextDelay = 0;
+}
+
+bool cNetworkManager::HasSentInputs(unsigned int step) const
+{
+    const cNetPlayerRecord *own = FindPlayer(m_localGameId);
+    return own != nullptr && own->sent.Has(step);
+}
+
+void cNetworkManager::UsedInputs(const cController *controller, unsigned int step, unsigned int frame)
+{
+    const cNetPlayerRecord *player = FindPlayer(controller);
+    if (!m_isInRace || player == nullptr || player->gameId != m_hostGameId || frame >= player->emptyFrom || GetWantedDelay(frame) == 0)
+        return;
+    m_nextDelay = GetWantedDelay(frame);
+    m_nextDelayAfter = step;
 }
 
 bool cNetworkManager::IsFrameEmpty(const cController *controller, unsigned int frame) const
@@ -850,10 +923,25 @@ void cNetworkManager::SendControlData(int gameId, const cControlData &data, unsi
     sNetworkControlMessage message;
     unsigned char bytes[sizeof(message)];
     unsigned int tracker;
+    const cNetPlayerRecord *player = FindPlayer(gameId);
+    const bool isHost = gameId == m_hostGameId;
     message.gameId = gameId;
     message.data = data;
     message.frame = frame;
     message.race = m_race;
+    message.delays[0] = isHost ? GetWantedDelay(frame) : (unsigned char)1;
+    for (unsigned int i = 1; i <= (unsigned int)NET_INPUTS_AGAIN && i <= frame && player != nullptr && player->controller != nullptr; i++) {
+        const cNetFrames &known = gameId == m_localGameId ? player->sent : player->received;
+        if (!known.Has(frame - i))
+            continue;
+        message.before[i - 1] = player->controller->dataBuffer[(frame - i) & 0x3fff];
+        message.delays[i] = isHost ? GetWantedDelay(frame - i) : (unsigned char)1;
+    }
+    if (gameId == m_localGameId && m_heardStep != 0) {
+        const unsigned int held = PlatformMilliseconds() - m_heardAt;
+        message.heard = m_heardStep;
+        message.held = (unsigned char)(held < NET_NOT_HELD ? held : NET_NOT_HELD);
+    }
     memcpy(bytes, &message, sizeof(message));
     TransmitMessage(bytes, sizeof(bytes), type, dest, tracker);
 }
@@ -866,6 +954,11 @@ void cNetworkManager::BroadcastControlData(cController * /*controller*/, cContro
         return;
     const bool isHost = m_localGameId == m_hostGameId;
     if (!own->sent.Has(frame)) {
+        if (isHost) {
+            m_delaySteps[frame % DELAYS] = frame;
+            m_delays[frame % DELAYS] = (unsigned char)m_meter.Update();
+            m_meter.Sent(frame, PlatformMilliseconds());
+        }
         SendControlData(m_localGameId, data, frame, isHost ? 0x4a : 0x12, 0);
         own->sent.Add(frame);
         m_transport->Update();        // on their way now, not with the next step
@@ -903,14 +996,35 @@ void cNetworkManager::ReceiveControlData(const sNetworkControlMessage &message, 
     if (player == nullptr || player->controller == nullptr || message.gameId == m_localGameId || message.race != m_race || message.frame >= player->emptyFrom
         || (sender != message.gameId && sender != m_hostGameId))        // nobody else speaks for a player
         return;
-    cControlData data = message.data;
-    player->controller->AddNewData(data, message.frame, message.frame);
-    if (!player->received.Has(message.frame))
-        player->received.Add(message.frame);
-    if (m_localGameId != m_hostGameId || player->sent.Has(message.frame))
+    if (message.gameId == m_hostGameId && message.frame > m_heardStep) {
+        m_heardStep = message.frame;
+        m_heardAt = PlatformMilliseconds();
+    }
+    if (m_localGameId == m_hostGameId)
+        m_meter.Answered((int)(player - m_players), message.heard, message.held, PlatformMilliseconds());
+    for (unsigned int i = NET_INPUTS_AGAIN; i > 0; i--) {
+        if (i <= message.frame && message.delays[i] != 0 && !player->received.Has(message.frame - i))
+            TakeControlData(*player, message.before[i - 1], message.frame - i, message.delays[i]);
+    }
+    TakeControlData(*player, message.data, message.frame, message.delays[0]);
+}
+
+void cNetworkManager::TakeControlData(cNetPlayerRecord &player, const cControlData &inputs, unsigned int frame, unsigned char delay)
+{
+    if (player.gameId == m_hostGameId) {
+        if (delay == 0 || delay > NET_LONGEST_INPUT_DELAY)
+            return;
+        m_delaySteps[frame % DELAYS] = frame;
+        m_delays[frame % DELAYS] = delay;
+    }
+    cControlData data = inputs;
+    player.controller->AddNewData(data, frame, frame);
+    if (!player.received.Has(frame))
+        player.received.Add(frame);
+    if (m_localGameId != m_hostGameId || player.sent.Has(frame))
         return;
-    SendControlData(message.gameId, message.data, message.frame, 0x4a, 0);
-    player->sent.Add(message.frame);
+    SendControlData(player.gameId, data, frame, 0x4a, 0);
+    player.sent.Add(frame);
 }
 
 void cNetworkManager::SendRequestedControlData(int gameId, unsigned int frame, int sender)
@@ -937,7 +1051,8 @@ void cNetworkManager::StopForData(cController *controller, unsigned int frame)
         return;
     m_stopGameId = player->gameId;
     g_controlInterface->SetPaused(1);
-    unsigned int askedAt = PlatformMilliseconds() - ASK_AGAIN;
+    const unsigned int since = PlatformMilliseconds();
+    unsigned int askedAt = since - ASK_AGAIN;
     // It ends at the latest when the session takes this player as lost, and the host has said from which step on nothing comes any more.
     while (m_stopGameId != 0 && !IsFrameAvailable(controller, frame)) {
         if (PlatformMilliseconds() - askedAt >= ASK_AGAIN) {
@@ -954,4 +1069,10 @@ void cNetworkManager::StopForData(cController *controller, unsigned int frame)
     }
     m_stopGameId = 0;
     g_controlInterface->SetPaused(0);
+    g_controlInterface->AlignInputFrames();
+    const unsigned int waited = PlatformMilliseconds() - since;
+    m_waits++;
+    m_waited += waited;
+    if (waited > m_longestWait)
+        m_longestWait = waited;
 }

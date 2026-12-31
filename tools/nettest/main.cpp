@@ -10,6 +10,7 @@
 #include <vector>
 #include "NetCipher.h"
 #include "NetConnection.h"
+#include "NetDelay.h"
 #include "NetIntroduction.h"
 #include "NetServer.h"
 #include "NetSession.h"
@@ -572,6 +573,7 @@ struct cComputer final : cNetSessionUser {
     sPlatformAddress address;
     bool isDead;                    // sends and takes nothing any more
     bool isLocked;
+    int  callsHeard = -1;           // so many packets to everyone still arrive, -1 = all
     std::vector<int> players;       // as told by PlayerCame and PlayerGone
     std::vector<sMessage> messages;
     const std::unique_ptr<cNetSession> memory;      // too large for the stack
@@ -593,6 +595,9 @@ struct cComputer final : cNetSessionUser {
     }
     void SendPacketToEveryone(const unsigned char *packet, int size) override
     {
+        if (callsHeard == 0)
+            return;
+        callsHeard -= callsHeard > 0;
         for (const cComputer *computer : network.computers) {
             if (computer != this)
                 SendPacket(computer->address, packet, size);
@@ -669,6 +674,86 @@ void cNetwork::Step(int count)
 }
 
 static const sNetworkQuality GoodNetwork = { 0, 0, 1, 5 };
+
+// As in a wireless network: of the packets to everyone only the first one arrives. The game stays in the list as long as it is there.
+static void TestLostCalls()
+{
+    cNetwork network(22, GoodNetwork);
+    cComputer host(network), guest(network);
+    host.session.Host("game", 4);
+    guest.callsHeard = 1;
+    guest.session.StartSearch(network.Now());
+    for (int second = 0; second < 60; second++) {
+        network.Step(100);
+        CHECK(guest.session.GetGameCount() == 1);
+    }
+    host.session.Leave();
+    network.Step(1000);
+    CHECK(guest.session.GetGameCount() == 0);
+}
+
+// The host and its players with a network that is only calculated: each step the answers to the step before, `way` milliseconds there and back.
+struct cDelayRace {
+    cNetDelayMeter meter;
+    unsigned int   now = 1000, step = 0;
+    int            delay;
+    explicit cDelayRace(int start) : delay(start) { meter.Reset(start); }
+    void Run(int steps, const std::vector<unsigned int> &ways, unsigned int late = 0, int lateEvery = 0)
+    {
+        while (steps-- > 0) {
+            step++;
+            now += 33;
+            delay = meter.Update();
+            meter.Sent(step, now);
+            for (size_t i = 0; i < ways.size(); i++) {
+                const unsigned int held = step % 33;
+                meter.Answered((int)i + 1, step, held, now + ways[i] + held + (lateEvery != 0 && step % (unsigned int)lateEvery == 0 ? late : 0));
+            }
+        }
+    }
+};
+
+static void TestDelay()
+{
+    CHECK(cNetDelayMeter::For(0, 0) == 1 && cNetDelayMeter::For(30, 0) == 1 && cNetDelayMeter::For(60, 0) == 2 && cNetDelayMeter::For(60, 60) == 3);
+    CHECK(cNetDelayMeter::For(100000, 100000) == NET_LONGEST_INPUT_DELAY);
+    cDelayRace race(9);
+    race.Run(2000, { 10 });
+    CHECK(race.delay == 1);                 // a bad beginning does not last
+    race.Run(100, { 10 }, 400, 40);         // one that is late now and then is no reason: one of 40
+    CHECK(race.delay == 1);
+    race.Run(100, { 120 });
+    CHECK(race.delay == 3);
+    race.Run(60, { 10 });
+    CHECK(race.delay == 3);                 // not at once
+    race.Run(400, { 10, 120 });
+    CHECK(race.delay == 3);
+    race.Run(10, { 100, 120 });
+    race.Run(100, { 100, 120 });
+    CHECK(race.delay == 4);                 // from one player to the other
+    race.meter.Gone(2);
+    race.Run(3000, { 10 });
+    CHECK(race.delay == 1);
+    int changes = 0;                        // on the border between two delays it does not go to and fro all the time
+    for (int i = 0, last = race.delay; i < 300; i++) {
+        race.Run(100, { i % 3 == 0 ? 56u : 40u });
+        changes += race.delay != last;
+        last = race.delay;
+    }
+    CHECK(changes > 0 && changes < 40);
+    race.Run(3000, { 10 });
+    // What cannot be does not count.
+    for (int i = 0; i < 100; i++) {
+        race.meter.Answered(1, race.step, 200, race.now + 100);
+        race.meter.Answered(1, race.step + 5, 0, race.now + 500);
+        race.meter.Answered(1, race.step, 0, race.now + 5000);
+        race.meter.Answered(1, race.step, NET_NOT_HELD, race.now + 900);
+        race.meter.Answered(1, 0, 0, race.now + 900);
+        race.meter.Answered(-1, race.step, 0, race.now + 900);
+        race.meter.Answered(NET_MOST_PLAYERS, race.step, 0, race.now + 900);
+    }
+    CHECK(race.meter.Update() == 1);
+}
 
 static void TestSession()
 {
@@ -757,7 +842,7 @@ static void TestSession()
     host.isLocked = true;
     host.session.SetLocked(true);
     b.session.Leave();
-    network.Step(500);
+    network.Step(700);
     CHECK(a.session.GetGameCount() == 0 && c.session.GetState() == NET_SESSION_JOINED);
     a.Join(host);
     network.Step(20);
@@ -2024,6 +2109,8 @@ int main()
     TestCipherChanges();
     TestSessionFormat();
     TestSession();
+    TestLostCalls();
+    TestDelay();
     TestSessionStrays();
     TestSessionNonsense();
     TestFullGame("cable", GoodNetwork);

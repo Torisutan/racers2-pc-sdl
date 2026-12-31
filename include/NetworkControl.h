@@ -42,10 +42,14 @@ void DeadPlayerCallbackPassthrough(int player, unsigned int time);   // 0x004937
 // and the PC image has exactly one such body. The definition now lives in src/messagebox/MessageBox.cpp.
 #include "Secondaries.h"   // cSecondaryManager + g_secondaryManager @0x00554470
 
+#include "NetMessages.h"   // eNetStrength
 #include "PlayerName.h"    // sPlayerName (20-byte name buffer, record +0x04)
 #include "CharacterInfo.h" // sCharacterInfo (record +0x30)
 #include "Object.h"        // cObject grand-base (vptr @+0, size 0x58) -- consumed, NOT edited
 #include "RaceData.h"      // sBrickCreationWrapper (record +0x40)
+
+// Port: what the host can choose for a network race.
+enum eRaceOption { RACE_OPTION_COMPUTERS, RACE_OPTION_STRENGTH, RACE_OPTION_CATCH_UP, RACE_OPTION_LAPS, RACE_OPTIONS };
 
 // The spawn record (PS2 __ct__15cNetworkControlFP19sInitNetworkControl). Passed straight to the cObject base
 // ctor, so it is (or begins with) an sInitCObject; no own field is read by the ctor.
@@ -104,6 +108,9 @@ public:
     int            m_entryB[10];      // +0x2ab8
     int            m_entryC[10];      // +0x2ae0
     int            m_frameCounter;    // +0x2b08
+    int            m_numComputers = 0;                  // port: the options of the race, chosen by the host and shown to all
+    int            m_strength = NET_STRENGTH_MEDIUM;
+    int            m_catchUp = 1;
 
     // The class's own destructor. Implicit body: restore the vptr, destroy m_chat (-> the empty
     // ~cKeyboardBuffer on +0xdc0), chain ~cObject 0x004a2ed0. Inline: the OG has no out-of-line copy, it is
@@ -207,6 +214,11 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void RequestCarData(int);                                           // LR2.MAP, unused; return type [inferred]
     void RequestMinifigData(int);                                       // LR2.MAP, unused; return type [inferred]
     void SendPingResponse();
+    void ReadRaceOptions();
+    bool HasRaceOption(eRaceOption option) const;
+    int  GetRaceOption(eRaceOption option) const;
+    void ChangeRaceOption(eRaceOption option, int step);
+    float GetStrengthFactor() const;
     void SendRaceInfo(int player);
     void StartTheRace();
 };

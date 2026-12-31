@@ -483,6 +483,16 @@ void cControlInterface::SetPaused(int paused)
         field64 = paused;
     }
 }
+// Port: a pause moves the start of the ticks by whole ones, so each may be wrong by one. In a network race there can be hundreds, whenever the inputs of
+// the others are late, and then the own ones would be taken from longer and longer ago. They are counted from the time that passed again.
+void cControlInterface::AlignInputFrames()
+{
+    const cControlLock lock(this);
+    cPhysicsTimeInfo now;
+    GetTime(now);
+    const int elapsed = (int)(now.m_elapsed.m_sec * field8 + now.m_elapsed.m_usec * field8 / 1000000);
+    m_startTime.m_ticks += now.m_elapsedTicks - elapsed;
+}
 // The absolute value by clearing the sign bit, as in Menu.cpp and MenuBox.cpp. [inferred]
 static inline float FloatAbs(float value)
 {
@@ -776,6 +786,21 @@ int cControlInterface::PollInputDevice(cController *controller, unsigned int fra
     return 1;
 }
 
+// Port: after a wait the clock can be ahead of the steps. What is sent for a step is then the newest that is known, with every button that was pressed
+// since. Before it is sent only: everybody has to use the same.
+void cControlInterface::TakeNewestData(cController &controller, unsigned int frame)
+{
+    const unsigned int MOST = 8, newest = (unsigned int)field4;
+    if (newest <= frame || newest > frame + MOST)
+        return;
+    cControlData data = controller.dataBuffer[newest & 0x3fff];
+    for (unsigned int i = frame; i < newest; i++) {
+        for (int j = 0; j < 2; j++)
+            data.m_buttons[j] |= controller.dataBuffer[i & 0x3fff].m_buttons[j];
+    }
+    controller.dataBuffer[frame & 0x3fff] = data;
+}
+
 // 0x004b8250, PAL 0x0021d140. The local replay path reads a captured cell
 // directly. It does not poll a new device sample once the file has been loaded.
 void cControlInterface::ReadController(void *obj, void *data, int mode, int force)
@@ -785,6 +810,8 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
     cController *controller = GetController(obj, mode, 0, 1);
     cControlData &out = *(cControlData *)data;
     out = neutral;
+    if (gpNetworkManager->AreWeBroadcastingControlData())
+        gpNetworkManager->BeginStep(frame);     // port: may change field1c
     if (controller != 0) {
         if (controller->f178 != 0 && frame >= (unsigned int)field1c &&      // port: retail does not wait for step 0
             gpNetworkManager->AreWeBroadcastingControlData() &&
@@ -810,6 +837,8 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
                 unsigned int wanted = frame;
                 if (controller->deviceId == 1) {
                     send = broadcast;
+                    if (send && !KeyScript_Active() && !gpNetworkManager->HasSentInputs(frame))
+                        TakeNewestData(*controller, frame);
                     if (send)
                         ownData = *(const cControlData *)controller->GetData(frame);
                     wanted = frame - (unsigned int)field1c;
@@ -822,6 +851,8 @@ void cControlInterface::ReadController(void *obj, void *data, int mode, int forc
                     out = *(const cControlData *)controller->GetData(wanted);
             }
         }
+        if (controller->deviceId == 1 && frame >= (unsigned int)field1c && gpNetworkManager->AreWeBroadcastingControlData())
+            gpNetworkManager->UsedInputs(controller, frame, frame - (unsigned int)field1c);
         if (send)       // port: after the lock is released; retail sends before it reads the delayed frame
             gpNetworkManager->BroadcastControlData(controller, ownData, frame);
     }

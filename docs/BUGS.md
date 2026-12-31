@@ -132,7 +132,7 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
   - `BroadcastMyName` (0x004940c0) and `BroadcastMyCar` (0x00494170) also send what happens to be in the memory behind the name and in the unused
     bricks. It is 0 now.
   - `ServerStartingRace` (0x00494420) divides the slowest answer in seconds by the length of an input sample in milliseconds, so the delay of the
-    inputs is always 5 samples (a third of a second), however slow the connection. Nothing answers in retail either, so the time would grow for ever.
+    inputs is always 5 samples (a sixth of a second), however slow the connection. Nothing answers in retail either, so the time would grow for ever.
   - The records of the players are never set at the start (0x004935b0). A place is free when its number is -1, so with other values in the memory
     nobody gets one. Found by the port with the sanitizers.
   - `NetworkRacerFinished` (0x00494d10) writes before the table if the player has left.

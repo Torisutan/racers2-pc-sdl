@@ -49,7 +49,7 @@ static void TestDataFolder(const char *start)
     file = PlatformOpenFile(path, FILE_MODE_READ);
     CHECK(PlatformReadFile(file, text, 3) == 3 && strcmp(text, "abc") == 0 && PlatformCloseFile(file));
     CHECK(!PlatformSetDataFolder("platformtest.tmp/Saved Games/Game.Sav") && PlatformHasDataFolder());      // that is a file
-    CHECK(PlatformEnvironment("PATH") && !PlatformEnvironment("LR2_THIS_IS_NOT_THERE"));
+    CHECK((PlatformEnvironment("PATH") || PlatformEnvironment("Path")) && !PlatformEnvironment("LR2_THIS_IS_NOT_THERE"));
 }
 
 static void TestFiles(const char *program)

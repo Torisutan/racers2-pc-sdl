@@ -46,6 +46,8 @@
 enum eMenuType { eMenuType_unreconstructed };
 enum eMenuControllers { eMenuControllers_unreconstructed };
 
+const int MENU_RACE_OPTIONS = 0x31;      // port: a page after the last one of retail
+
 // The front end's menu or the pause menu. Type from LR2.MAP (9eMenuMode), values from CreateMenuItems 0x0041c710; value names [inferred].
 enum eMenuMode {
     eMenuModeFrontEnd,
@@ -198,6 +200,8 @@ struct cMenuManager : cObject {
     void SetUpNetworkSessionsMenu();         // 0x00422d60
     void LeaveNetworkPage();                 // port
     void ShowNetworkNotice(eNetworkNotice notice);   // port
+    void ShowRaceOption(int item, int flags);     // port
+    void ChangeRaceOption(int step);              // port
     void ShowGameLock(int isOpen);           // port
     void UpdateDynamicMenuOptions(const sEdgeControlData &edge);  // 0x00422c60 (PS2 0x0029fb40)
     int  UpdateLeftRightMenuItems(const sEdgeControlData &edge, int &flagOut, int &valueOut);  // 0x00422b30
