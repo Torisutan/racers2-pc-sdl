@@ -3,11 +3,16 @@
 #define LR2_NETWORKTEXTS_H
 
 #include "NetSession.h"
+#include "NetworkControl.h"
+#include <string>
 
 // Why a game could not be joined, in the language of the game, or nullptr if there is no more to say than that it did not work.
 const char16_t *GetNetworkText(eNetEnd why);
 
 enum eNetworkNotice { NETWORK_NOTICE_NO_SERVER, NETWORK_NOTICE_SERVER_SILENT };
 const char16_t *GetNetworkNotice(eNetworkNotice notice);
+
+const char16_t *GetRaceOptionsTitle();
+std::u16string GetRaceOptionText(eRaceOption option, int value, bool isShort = false);     // such as "Laps: 3"; short for the small panel in the lobby
 
 #endif // LR2_NETWORKTEXTS_H

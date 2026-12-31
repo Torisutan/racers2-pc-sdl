@@ -366,7 +366,13 @@ static void TestNetMessages()
     controls.data.m_buttons[1] = 2;
     controls.data.m_axis[0] = -127;
     controls.data.m_axis[1] = 5;
-    CheckMessage(&controls, sizeof(controls), { 130, 0, 0, 0, 7, 0x81, 2, 0x81, 5, 0, 1, 2, 3, 4, 5, 6, 7 });
+    controls.before[0].m_buttons[0] = 9;
+    controls.before[1].m_axis[1] = 10;
+    controls.delays[0] = 3;
+    controls.delays[2] = 4;
+    controls.held = 200;
+    controls.heard = 0x00010201;
+    CheckMessage(&controls, sizeof(controls), { 130, 0, 0, 0, 7, 0x81, 2, 0x81, 5, 0, 1, 2, 3, 4, 5, 6, 7, 9, 0, 0, 0, 0, 0, 0, 10, 3, 0, 4, 200, 0, 1, 2, 1 });
 
     const int small[] = { NET_MESSAGE_ALL_FINISHED, NET_MESSAGE_PREPARE_RACE, NET_MESSAGE_SYNC_PULSE, NET_MESSAGE_GAME_OVER, NET_MESSAGE_NEXT_RACE,
                           NET_MESSAGE_SAME_RACE, NET_MESSAGE_SEND_AGAIN };
@@ -428,9 +434,10 @@ static void TestNetMessages()
     start.m_time = 0xfffffffeu;
     start.m_catchUp = 7;
     start.m_numComputers = 3;
+    start.m_strength = 2;
     expected = { 8 };
-    for (int i = 1; i < 49; i++)
-        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : i == 47 ? 7u : i == 48 ? 3u : 0u, 4);
+    for (int i = 1; i < 50; i++)
+        AddNumber(expected, i == 1 ? 2u : i == 13 ? 0x01020304u : i == 44 ? 5u : i == 45 ? 6u : i == 46 ? 0xfffffffeu : i == 47 ? 7u : i == 48 ? 3u : i == 49 ? 2u : 0u, 4);
     CheckMessage(&start, sizeof(start), expected);
 
     start.m_type = NET_MESSAGE_RACE_INFO;
@@ -1016,10 +1023,12 @@ static void TestNetValues()
         change(start);
         return IsNetStartUsable(start);
     };
-    CHECK(Start([](sPacket_RaceStarting &) {}) && Start([](sPacket_RaceStarting &start) { start.m_inputDelay = start.m_catchUp = 0; }));
+    CHECK(Start([](sPacket_RaceStarting &) {}) && Start([](sPacket_RaceStarting &start) { start.m_inputDelay = 1; start.m_catchUp = 0; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 9; }) && !Start([](sPacket_RaceStarting &start) { start.m_numPlayers = 0; }));
-    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_inputDelay++; }) && !Start([](sPacket_RaceStarting &start) { start.m_inputDelay = -1; }));
+    CHECK(!Start([](sPacket_RaceStarting &start) { start.m_inputDelay++; }) && !Start([](sPacket_RaceStarting &start) { start.m_inputDelay = 0; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; }) && Start([](sPacket_RaceStarting &start) { start.m_ids[7] = 7; start.m_numPlayers = 7; }));
+    CHECK(Start([](sPacket_RaceStarting &start) { start.m_strength = NET_STRENGTH_HARD; }) && !Start([](sPacket_RaceStarting &start) { start.m_strength = NET_STRENGTHS; })
+          && !Start([](sPacket_RaceStarting &start) { start.m_strength = -1; }));
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_catchUp = 2; }) && !Start([](sPacket_RaceStarting &start) { start.m_laps = 0; }));
 
     CHECK(!Start([](sPacket_RaceStarting &start) { start.m_numComputers = MOST_RACERS - start.m_numPlayers + 1; })
@@ -1324,16 +1333,9 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     host.control.TimeAnswers(300);
     CHECK(UpdateLobby(all, [&] { return all[0]->hasStarted && all[1]->hasStarted && all[2]->hasStarted && all[3]->hasStarted; }));
 
-    float slowest = 0.0f;
-    for (const sNetPlayer &player : host.control.m_players) {
-        if (player.m_id == -1)
-            continue;
-        CHECK(player.m_timerArmed == 0);
-        if (player.m_timer > slowest)
-            slowest = player.m_timer;
-    }
-    const float expected = slowest * 1000.0f / 61.0f + 5.0f;
-    CHECK(slowest >= 0.25f && (host.inputDelay == NET_LONGEST_INPUT_DELAY ? expected > (float)host.inputDelay - 1.0f : fabsf((float)host.inputDelay - expected) <= 1.0f));
+    for (const sNetPlayer &player : host.control.m_players)
+        CHECK(player.m_id == -1 || player.m_timerArmed == 0);
+    CHECK(host.inputDelay >= 1 && host.inputDelay < NET_LONGEST_INPUT_DELAY);
     CHECK(host.control.m_players[host.control.FindPlayer(host.network.GetLocalPlayerGameID())].m_timer == 0.0f);
     CHECK(host.control.m_frameCounter != 0);
 
@@ -1413,7 +1415,7 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     late.Use();
     sPacket_RaceStarting start = {};
     start.m_type = NET_MESSAGE_START_RACE;
-    start.m_raceSetting27f8 = start.m_laps = 1;
+    start.m_raceSetting27f8 = start.m_laps = start.m_inputDelay = 1;
     start.m_numPlayers = 4;
     for (int i = 0; i < 4; i++)
         start.m_ids[i] = host.race.m_players[i].m_unk04;
@@ -1440,14 +1442,14 @@ static void TestStart(const std::string &game, const std::vector<cLobbyComputer 
     }
     CHECK(control.m_clientState == 6);
 
-    // A very slow answer does not make the delay endless.
+    // A single slow answer does not slow down the race.
     host.Use();
     host.control.m_players[host.control.FindPlayer(late.network.GetLocalPlayerGameID())].m_timer = 10.0f;
     host.control.m_serverState = 4;
     host.control.m_timer = 0.0f;
     host.hasStarted = false;
     host.control.ServerStartingRace();
-    CHECK(UpdateLobby(all, [&] { return host.hasStarted; }) && host.inputDelay == NET_LONGEST_INPUT_DELAY);
+    CHECK(UpdateLobby(all, [&] { return host.hasStarted; }) && host.inputDelay >= 1 && host.inputDelay < NET_LONGEST_INPUT_DELAY);
 
     // With computer drivers up to the number of cars that the host wants, but not in a battle.
     const auto Computers = [&](const char *option, int mode) {

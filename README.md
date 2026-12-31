@@ -79,6 +79,7 @@ Language = 3
 CarBricks = 36
 Restored = 0
 SmartBosses = 0
+UnlockMultiplayer = 0
 [Rendering]
 Dithering = 1
 AntiAliasing = 0
@@ -96,13 +97,18 @@ EffectsDetail = 10
 TextureCompression = 1
 [Network]
 Server =
+ComputerDrivers = 0
+Strength = 1
 ```
 
 `Language` is only a comment in a new file: without it the game asks for the language, or takes that of the saved game.
 
 `CarBricks` is how many bricks a car from the builder may have, 20 as in the original up to 36. `Restored = 1` brings back what the original has but does not offer,
 such as eight more cars, the people of the story as drivers and more bricks ([docs/RESTORED.md](docs/RESTORED.md)). With `SmartBosses = 1` the bosses
-of Mars and the Arctic steer around obstacles, which they never do in the original.
+of Mars and the Arctic steer around obstacles, which they never do in the original. `UnlockMultiplayer = 1` opens all worlds, tracks and cars in
+games with several players, on one computer or over the network, also those you have not won yet.
+
+`ComputerDrivers` (0 to 15) and `Strength` (0 easy, 1 medium, 2 hard) are for network races that you open. The host also finds them in the lobby under "Race options".
 
 `VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
 speed of the game depends on neither. `Width` and `Height` are the size of the picture in full screen as chosen in the game's menu, 0 is that of the screen.

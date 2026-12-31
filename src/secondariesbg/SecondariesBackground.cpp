@@ -207,6 +207,7 @@ int cSecondaryBackGroundManager::GetNextMenuBackGround()
         case 0x14: background = 1; break;
         case 0x15: background = 1; break;
         case 0x16: background = 1; break;
+        case MENU_RACE_OPTIONS:         // port
         case 0x17: background = 1; break;
         case 0x19: background = 0; break;
         case 0x1a: background = 0; break;

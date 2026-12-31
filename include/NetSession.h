@@ -38,6 +38,7 @@ struct sNetGame {               // a game that was found
     bool             otherVersion;  // of the protocol
     bool             otherData;
     unsigned int     seenAt;
+    unsigned int     addressSeenAt; // the last answer from `address`
     unsigned char    key[NET_KEY_SIZE];     // the public one of the host, for the connection; zeros if it has another version
 };
 struct sNetPlayerNumber {

@@ -4,6 +4,7 @@
 // cNetworkManager: the network as the game sees it. The names are those of the PS2 version. Retail had DirectPlay 8 below it, the port has
 // include/NetSession.h, which is described in docs/NETWORK.md.
 
+#include "NetDelay.h"
 #include "ControlData.h"        // cControlData
 #include "NetSession.h"         // eNetEnd
 #include "MostRacers.h"
@@ -19,15 +20,22 @@ struct cNetworkSessionDescription {     // 0x8c, cNetworkControl has five of the
     int  reserved88;                    // always 0
 };
 
+const int NET_INPUTS_AGAIN = 2;
+
 // The inputs of one player in one step.
 struct sNetworkControlMessage {
-    sNetworkControlMessage() : type(-100), gameId(0), frame(0), race(0) {}
+    sNetworkControlMessage() : type(-100), gameId(0), frame(0), race(0), delays(), held(0), heard(0) {}
 
     int          type;
     int          gameId;                // whose inputs
     cControlData data;
     unsigned int frame;
     unsigned int race;                  // port: of BeginControlData
+    // Port: the two steps before once more, in case their packets got lost. And what the host needs to find the delay, see NetDelay.h.
+    cControlData  before[NET_INPUTS_AGAIN];     // one step before, two steps before
+    unsigned char delays[1 + NET_INPUTS_AGAIN]; // that the host wants, with this step and with those before; 0 = that one is not here
+    unsigned char held;                 // milliseconds since the inputs `heard` have come
+    unsigned int  heard;                // to the host: the newest step that came from there, 0 = none
 };
 
 // The last steps that came from a player, or that went out for one.
@@ -127,6 +135,12 @@ struct cNetworkManager {
     // has used already.
     void BeginControlData(unsigned int race);
     void EndControlData(int gameId, unsigned int frame);
+    // The delay of the inputs, see NetDelay.h. The first one comes from the host with the start of the race.
+    int  FindStartDelay() const;
+    void SetStartDelay(int delay);
+    void BeginStep(unsigned int step);                          // before its inputs are read; may change the delay
+    bool HasSentInputs(unsigned int step) const;                // our own
+    void UsedInputs(const cController *controller, unsigned int step, unsigned int frame);     // in `step` those of `frame`
     bool IsFrameEmpty(const cController *controller, unsigned int frame) const;     // nobody drives any more
 
 private:
@@ -144,9 +158,12 @@ private:
     void HandleMessage(int sender, const unsigned char *sent, int size);
     void SendControlData(int gameId, const cControlData &data, unsigned int frame, int type, int dest);
     void ReceiveControlData(const sNetworkControlMessage &message, int sender);
+    void TakeControlData(cNetPlayerRecord &player, const cControlData &data, unsigned int frame, unsigned char delay);
+    unsigned char GetWantedDelay(unsigned int frame) const;
     void SendRequestedControlData(int gameId, unsigned int frame, int sender);
     unsigned int FindFirstMissing(const cNetPlayerRecord &player) const;
     void LoseHost();
+    void TellWaits();
     void RemoveRecord(cNetPlayerRecord *player);
 
     cNetworkTransport *m_transport = nullptr;
@@ -164,6 +181,17 @@ private:
     unsigned int       m_lastTracker = 0;
     int (*m_heldCallback)() = nullptr;
     bool               m_isLeaving = false;     // what the held callback has said
+    // The delay that the host wants, by the step whose inputs said so.
+    static const int   DELAYS = 64;
+    unsigned int       m_delaySteps[DELAYS] = {};
+    unsigned char      m_delays[DELAYS] = {};
+    cNetDelayMeter     m_meter;                 // of the host
+    int                m_startDelay = 0;
+    int                m_nextDelay = 0;         // from the step after m_nextDelayAfter on, 0 = no other one
+    unsigned int       m_nextDelayAfter = 0;
+    unsigned int       m_heardStep = 0, m_heardAt = 0;      // the newest inputs of the host
+    unsigned int       m_waits = 0, m_waited = 0, m_longestWait = 0;        // for inputs since the log was told: how often, and milliseconds
+    unsigned int       m_waitsToldAt = 0;                   // the step
 };
 
 #endif // LR2_NETWORKMANAGER_H

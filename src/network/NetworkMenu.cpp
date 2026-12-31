@@ -7,6 +7,7 @@
 #include "Menu.h"          // NiceRedColour, MenuTabOffset
 #include "MathsConstants.h"
 #include "NetworkControl.h"
+#include "NetworkTexts.h"
 #include "OverlayTextures.h"
 
 // Where the parts of the race panel sit. Names from LR2.MAP.
@@ -19,6 +20,7 @@ static const float RaceDetailsHalfWidth = 0.05f;        // 0x0053042c
 static const float RaceDetailsRowHeight = 0.05f;        // 0x00530430
 static const float TrackNameScale = 0.5f;               // 0x00530434
 static const float RaceTypeScale = 0.5f;                // 0x00530438
+static const float RaceOptionsGap = 0.035f, RaceOptionsRowHeight = 0.025f, RaceOptionsScale = 0.4f;     // port: below the name of the track
 static const float PlayerRowHeight = 0.05f;             // 0x0053043c
 static const float ServerDetailsScale = 0.75f;          // 0x00530440
 static const float ChatScale = 0.65f;                   // 0x00530444
@@ -97,6 +99,11 @@ void cLobbyDetailsDisplay::Begin(int item, const sPoint &position, int mode)
         m_texts[9]->SetPosition(typePos, -1);
         m_texts[9]->SetScale(RaceTypeScale);
 
+        for (i = 0; i < 2; i++) {
+            m_texts[10 + i]->SetPosition(sPoint(trackPos.x, trackPos.y + RaceOptionsGap + (float)i * RaceOptionsRowHeight), -1);
+            m_texts[10 + i]->SetScale(RaceOptionsScale);
+        }
+
         // Centre the three on the tab, whose size depends on the texts.
         FindMenuItemBounds();
         float centre = (bounds2Max.x - bounds2Min.x) * 0.5f;
@@ -107,7 +114,7 @@ void cLobbyDetailsDisplay::Begin(int item, const sPoint &position, int mode)
         centred.x = centre;
         centred.y += iconSize.y * 0.5f;
         m_overlay->SetPosition(centred);
-        for (i = 8; i < 10; i++) {
+        for (i = 8; i < 12; i++) {
             centred = m_texts[i]->props.position;
             centred.x = centre;
             m_texts[i]->SetPosition(centred, -1);
@@ -195,6 +202,12 @@ int cLobbyDetailsDisplay::Update(int &result, const sEdgeControlData &/*ec*/)
             }
             m_texts[line++]->SetText(id, 9, 0.0f);
         }
+        for (const eRaceOption option : { RACE_OPTION_COMPUTERS, RACE_OPTION_LAPS }) {       // port: what the host has chosen
+            if (world >= 0 && network->HasRaceOption(option))
+                m_texts[line++]->SetText((const unsigned short *)GetRaceOptionText(option, network->GetRaceOption(option), true).c_str(), 9, 0.0f);
+            else
+                m_texts[line++]->SetText(-1, 0, 0.0f);
+        }
         break;
     }
     case 1: {
@@ -273,6 +286,16 @@ void cLobbyDetailsDisplay::FindRaceDetailsTabBounds(sPoint &mn, sPoint &mx)
     if (textMax.x > mx.x)
         mx.x = textMax.x;
     text->SetText(-1, 0, 0.0f);
+
+    for (const eRaceOption option : { RACE_OPTION_COMPUTERS, RACE_OPTION_LAPS }) {       // port
+        text = m_texts[option == RACE_OPTION_COMPUTERS ? 10 : 11];
+        text->SetText((const unsigned short *)GetRaceOptionText(option, MOST_RACERS - 1, true).c_str(), 9, 0.0f);
+        text->GetStringBounds(textMin, textMax);
+        mn.x = textMin.x < mn.x ? textMin.x : mn.x;
+        mx.x = textMax.x > mx.x ? textMax.x : mx.x;
+        mx.y = textMax.y > mx.y ? textMax.y : mx.y;
+        text->SetText(-1, 0, 0.0f);
+    }
 }
 
 // cLobbyDetailsDisplay::FindMenuItemBounds()  (OG 0x00426330, 0xd9 bytes; PS2 0x0032dc20)

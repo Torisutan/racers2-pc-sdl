@@ -812,7 +812,9 @@ void cLegoRacer::KeepInStep() const
         isAnybodyDriving = isAnybodyDriving || gpRaceData->m_racers[i]->m_racerControl == 1 || gpRaceData->m_racers[i]->m_racerControl == 3;
     if (!isAnybodyDriving)
         return;
-    const unsigned int frame = (unsigned int)g_controlInterface->GetStepFrame(), delay = (unsigned int)g_controlInterface->GetInputDelay();
+    const unsigned int frame = (unsigned int)g_controlInterface->GetStepFrame();
+    gpNetworkManager->BeginStep(frame);
+    const unsigned int delay = (unsigned int)g_controlInterface->GetInputDelay();
     cController *controller = gTheGameManager.m_controllers[m_playerSlot];
     if (m_networkPlayerId == gpNetworkManager->GetLocalPlayerGameID()) {
         cControlData none;
@@ -820,6 +822,8 @@ void cLegoRacer::KeepInStep() const
     } else if (frame >= delay && !gpNetworkManager->IsFrameAvailable(controller, frame - delay)) {
         gpNetworkManager->StopForData(controller, frame - delay);
     }
+    if (frame >= delay)
+        gpNetworkManager->UsedInputs(controller, frame, frame - delay);
 }
 
 // cLegoRacer::UpdateObject(float) (PC 0x00448fc0, 0x678 bytes; PS2

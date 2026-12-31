@@ -77,6 +77,7 @@ void cNetworkControl::InitialiseObject()
     if (CmdLine_GetArgValue("/address", address, sizeof(address)))
         gpNetworkManager->SearchOnlyAt(address);
     ReadServer();
+    ReadRaceOptions();
     if (CmdLine_GetArgValue("/code", address, sizeof(address)) && !gpNetworkManager->SearchForCode(address))
         MyPrintf("Network: %.100s is not a code\n", address);
     m_initialised = 7;
@@ -113,8 +114,73 @@ void cNetworkControl::GetMyDataFromGameManager()
             }
             m_laps = gpRaceData->m_leagueLaps[0];
         }
+        m_catchUp = gpGameData->m_iA4 != 0;
+        ReadRaceOptions();
     }
     m_players[idx].m_dataFlags = 7;
+}
+
+// Port: retail has no options for a network race. The computer drivers and their strength are kept in settings.ini, the rest where it is kept
+// without a network.
+void cNetworkControl::ReadRaceOptions()
+{
+    int value;
+    m_numComputers = cGameManager::ReadSetting("Network", "ComputerDrivers", &value) && value > 0 ? (value < MOST_RACERS ? value : MOST_RACERS - 1) : 0;
+    m_strength = cGameManager::ReadSetting("Network", "Strength", &value) && value >= 0 && value < NET_STRENGTHS ? value : (int)NET_STRENGTH_MEDIUM;
+}
+
+bool cNetworkControl::HasRaceOption(eRaceOption option) const
+{
+    return option == RACE_OPTION_LAPS ? m_gameMode == 0 : m_gameMode != 3;      // each race of a league has its own laps, and a battle has none of all this
+}
+
+int cNetworkControl::GetRaceOption(eRaceOption option) const
+{
+    switch (option) {
+    case RACE_OPTION_COMPUTERS: return m_numComputers;
+    case RACE_OPTION_STRENGTH:  return m_strength;
+    case RACE_OPTION_CATCH_UP:  return m_catchUp;
+    case RACE_OPTION_LAPS:      return m_laps;
+    case RACE_OPTIONS:          break;
+    }
+    return 0;
+}
+
+// By the host in the lobby. After the last value comes the first again.
+void cNetworkControl::ChangeRaceOption(eRaceOption option, int step)
+{
+    const int MOST_LAPS = 5;            // as the page of the laps without a network
+    if (m_netMode != 1 || !HasRaceOption(option))
+        return;
+    const auto Next = [step](int value, int first, int last) { return value + step > last ? first : value + step < first ? last : value + step; };
+    switch (option) {
+    case RACE_OPTION_COMPUTERS:
+        m_numComputers = Next(m_numComputers, 0, MOST_RACERS - 1);
+        cGameManager::WriteSetting("Network", "ComputerDrivers", m_numComputers);
+        break;
+    case RACE_OPTION_STRENGTH:
+        m_strength = Next(m_strength, 0, NET_STRENGTHS - 1);
+        cGameManager::WriteSetting("Network", "Strength", m_strength);
+        break;
+    case RACE_OPTION_CATCH_UP:
+        m_catchUp = gpGameData->m_iA4 = Next(m_catchUp, 0, 1);
+        break;
+    case RACE_OPTION_LAPS:
+        m_laps = gpGameData->m_laps[m_raceSetting27f4][m_raceSetting27f8 - 1] = Next(m_laps, 1, MOST_LAPS);
+        break;
+    case RACE_OPTIONS:
+        return;
+    }
+    for (const sNetPlayer &player : m_players) {
+        if (player.m_id != -1 && player.m_id != gpNetworkManager->GetLocalPlayerGameID())
+            SendRaceInfo(player.m_id);
+    }
+}
+
+float cNetworkControl::GetStrengthFactor() const
+{
+    static const float Factors[NET_STRENGTHS] = { 0.6f, 1.0f, 1.4f };
+    return Factors[m_strength];
 }
 
 // cNetworkControl::GetPlayerName(int)  (OG 0x00494cd0, 0x34 bytes)
@@ -859,7 +925,8 @@ void cNetworkControl::RequestMinifig(unsigned int player)
 
 // cNetworkControl::ServerStartingRace()  (OG 0x00494420, 0x242; PS2 0x00304e50) -- shuffle the players into a grid, work out
 // the input delay from the slowest connection and send the race to everybody.
-// Port: retail has no computer drivers in a network race. The host asks for them with the number of all cars, the same option as without a network.
+// Port: retail has no computer drivers in a network race. The host chooses them in the lobby, or with the number of
+// all cars on the command line, as without a network.
 int cNetworkControl::CountComputers(int numPlayers) const
 {
     int numCars = 0;
@@ -867,6 +934,8 @@ int cNetworkControl::CountComputers(int numPlayers) const
         numCars = CmdLine_GetArgInt("/racers");
     else if (m_gameMode != 3 && CmdLine_HasArg("/cars"))
         numCars = gTheGameManager.m_secondaryMgr->GetNumberOfRacersForANormalRace();
+    else if (m_gameMode != 3)
+        numCars = numPlayers + m_numComputers;
     if (numCars > MOST_RACERS)
         numCars = MOST_RACERS;
     return numCars > numPlayers ? numCars - numPlayers : 0;
@@ -893,21 +962,13 @@ void cNetworkControl::ServerStartingRace()
     }
 
     unsigned int time = gpTimer()->GetTimeInMilliSeconds();
-    float slowest = 0.0f;
-    for (i = 0; i < numPlayers; i++) {
-        int player = FindPlayer(ids[i]);
-        if (player != -1 && m_players[player].m_timer > slowest)
-            slowest = m_players[player].m_timer;
-    }
-
     sPacket_RaceStarting msg = {};     // the original sends what happens to be in the league tables without a league
-    int delay = (int)(g_controlInterface->fieldC * 1000 / g_controlInterface->field8 - 5);
     msg.m_type = NET_MESSAGE_START_RACE;
-    // Port: retail divides the seconds of the timer by these milliseconds, so it always comes to 5. The slowest answer is there and back, as the
-    // way of an input from one player to another over the host.
-    const float samples = slowest * 1000.0f / (float)delay + 5.0f;
-    msg.m_inputDelay = samples < (float)NET_LONGEST_INPUT_DELAY ? FloatToInt(samples) : NET_LONGEST_INPUT_DELAY;
-    msg.m_catchUp = m_gameMode == 3 || gpGameData->m_iA4 == 0 ? 0 : 1;      // as SetRaceData decides without a network
+    // Port: retail always comes to 5 (docs/BUGS.md), and a single answer that is late by chance would slow down the whole race. This is only the
+    // delay of the first steps, see NetDelay.h.
+    msg.m_inputDelay = gpNetworkManager->FindStartDelay();
+    msg.m_catchUp = m_gameMode == 3 ? 0 : m_catchUp;      // as SetRaceData decides without a network
+    msg.m_strength = m_strength;
     msg.m_gameMode = m_gameMode;
     msg.m_raceSetting27f8 = m_raceSetting27f8;
     msg.m_raceSetting27f4 = m_raceSetting27f4;

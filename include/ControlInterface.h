@@ -135,6 +135,9 @@ struct cControlInterface {
     void Shutdown();                           // FUN_004b7d40 [inferred name]
     void SetPaused(int paused);                // 0x004b8f40 (PS2 SetPaused__17cControlInterfacei 0x0021eeb0)
 
+    void TakeNewestData(cController &controller, unsigned int frame);      // port
+    void AlignInputFrames();                   // port: after a pause in a network race, see there
+
     // The wall-clock timing trio, all PS2-attested (Control Generic.cpp; LR2.MAP):
     //   GetTime__17cControlInterfaceFR16cPhysicsTimeInfo        -> 0x004b8460
     //   GetRealTimePhysicsFrame__17cControlInterfaceFRUiRUiRUi  -> 0x004b8520

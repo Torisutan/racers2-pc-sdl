@@ -34,6 +34,8 @@ enum eNetMessage {
 };
 enum eNetPlayerPart { NET_PART_NAME = 1, NET_PART_CAR = 2, NET_PART_MINIFIG = 4 };
 
+enum eNetStrength { NET_STRENGTH_EASY, NET_STRENGTH_MEDIUM, NET_STRENGTH_HARD, NET_STRENGTHS };    // medium is that of a race without a network
+
 struct sPacket_ChatMessage {
     int            type;
     unsigned short text[0x18];
@@ -53,7 +55,7 @@ struct sPacket_MinifigData {
     sCharacterInfo minifig;
     int            direct;
 };
-// The settings, the grid order, the league tables, the input delay in samples, the server's time and whether those behind drive faster.
+// The settings, the grid order, the league tables, the first delay of the inputs in steps, the server's time and whether those behind drive faster.
 struct sPacket_RaceStarting {
     int          m_type;            // +0x00
     int          m_gameMode;        // +0x04
@@ -69,11 +71,11 @@ struct sPacket_RaceStarting {
     int          m_inputDelay;      // +0xb4
     unsigned int m_time;            // +0xb8
     int          m_catchUp;         // port: an option of the host, which changes the race
-    int          m_numComputers;    // port: cars after those of the players which the computer drives
+    int          m_numComputers;    // port: cars after those of the players which the computer drives; in RACE_INFO those the host would like
+    int          m_strength;        // port: of the computer drivers, eNetStrength
 };
 
 const int NET_LONGEST_MESSAGE = (int)sizeof(sPacket_CarData);
-const int NET_LONGEST_INPUT_DELAY = 20;     // samples, of which there are 15 in a second
 
 // Both return the number of bytes written, or 0 if there is no such message, its size is wrong or `room` is too small. ReadNetMessage
 // checks the form only: what the numbers say is for the receiver to check, because they come from outside.

@@ -1048,6 +1048,8 @@ void cGameManager::LoadTrack()
                 gpRaceData->m_difficulty = 0.35f;
                 break;
             }
+            if (gpRaceData->m_mode == 2)        // port: an option of the host
+                gpRaceData->m_difficulty *= m_networkControl->GetStrengthFactor();
         }
     }
 
@@ -1241,6 +1243,8 @@ void cGameManager::CreateSettings()
                                "CarBricks = 36\n"
                                "Restored = 0\n"
                                "SmartBosses = 0\n"
+                               "; 1 = all worlds, tracks and cars in games with several players, also those not yet won\n"
+                               "UnlockMultiplayer = 0\n"
                                "\n"
                                "[Rendering]\n"
                                "Dithering = 1\n"
@@ -1262,7 +1266,10 @@ void cGameManager::CreateSettings()
                                "\n"
                                "[Network]\n"
                                "; The name or the address of a server for games over the internet, such as server.example.org\n"
-                               "Server =\n";
+                               "Server =\n"
+                               "; Of the games that you open, also in the lobby under \"Race options\": 0 to 15, and 0 = easy, 1 = medium, 2 = hard\n"
+                               "ComputerDrivers = 0\n"
+                               "Strength = 1\n";
     sDirectoryName path;
     GetSettingsPath(path, 1);
     if (PlatformPathExists(path.path))
@@ -1300,6 +1307,17 @@ int cGameManager::HasSmartBosses()
         smart = CmdLine_HasArg("/smartbosses") || (ReadSetting("Game", "SmartBosses", &value) && value != 0);
     }
     return smart;
+}
+
+// Everything can be chosen in a game with several players, on one computer or over the network. Only the menus ask, the saved games stay as they are.
+int cGameManager::IsAllUnlocked()
+{
+    static int unlocked = -1;
+    if (unlocked < 0) {
+        int value = 0;
+        unlocked = CmdLine_HasArg("/unlockmultiplayer") || (ReadSetting("Game", "UnlockMultiplayer", &value) && value != 0);
+    }
+    return unlocked && (gpRaceData->m_mode == 1 || gpRaceData->m_mode == 2);
 }
 
 int cGameManager::ReadSettingText(const char *section, const char *name, char *value, int size)

@@ -1466,6 +1466,14 @@ int cMenuManager::SelectMenuItem()
             break;
         }
         break;
+    case MENU_RACE_OPTIONS:
+        if (item == 5)
+            PopMenu(1, 1);
+        else if (item >= 0 && item < RACE_OPTIONS)
+            ChangeRaceOption(1);
+        else
+            ret = 0;
+        break;
     case 0x18:
         switch (item) {
         case 0:
@@ -1502,6 +1510,9 @@ int cMenuManager::SelectMenuItem()
         case 2:
             gTheGameManager.m_networkControl->m_unk2a84 = 1;
             SetControlsActive(0);
+            break;
+        case 3:
+            PushMenu(MENU_RACE_OPTIONS, -1, 0);
             break;
         case 5:
             LeaveNetworkPage();
@@ -1603,7 +1614,7 @@ int cMenuManager::SelectMenuItem()
                     if (i == 0) {
                         int unlocked = 0;
                         for (int world = 0; world < 5; world++) {
-                            if (gpGameData->m_runtimeTrackLock.IsWorldUnlocked(world))
+                            if (gpGameData->m_runtimeTrackLock.IsWorldUnlocked(world) || cGameManager::IsAllUnlocked())
                                 worlds[unlocked++] = world;
                         }
                         num = unlocked;
@@ -2412,6 +2423,11 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
             int playSound;
             int sound;
             handled = UpdateLeftRightMenuItems(edge, playSound, sound);
+            if (m_currentMenu == MENU_RACE_OPTIONS && newItem < RACE_OPTIONS && (edge.analogEdge & 3)) {     // left, right
+                ChangeRaceOption(edge.analogEdge & 1 ? -1 : 1);
+                playSound = handled = 1;
+                sound = 3;
+            }
             if (playSound != 0 && sound != -1)
                 PlayMenuSound(sound);
         }
@@ -2943,6 +2959,21 @@ void cMenuManager::LeaveNetworkPage()
     PopMenu(1, 1);
 }
 
+// Port: the page "Race options" of the host. A line has the name and the value; left and right change it, or the key that chooses.
+void cMenuManager::ShowRaceOption(int item, int flags)
+{
+    const eRaceOption option = (eRaceOption)item;
+    m_text[item]->SetText((const unsigned short *)GetRaceOptionText(option, gTheGameManager.m_networkControl->GetRaceOption(option)).c_str(), flags, 0.0f);
+}
+
+void cMenuManager::ChangeRaceOption(int step)
+{
+    const int item = GetCurrentItem();
+    gTheGameManager.m_networkControl->ChangeRaceOption((eRaceOption)item, step);
+    ShowRaceOption(item, 1);
+    HighlightItem(item, 1);
+}
+
 // "Lock Game" or "Unlock Game" in the lobby of the host.
 void cMenuManager::ShowGameLock(int isOpen)
 {
@@ -3450,6 +3481,9 @@ void cMenuManager::CreateMenu(int type, int option)
         if (gTheGameManager.m_networkControl->m_netMode == 1) {
             m_text[0]->SetText(0xf2, 0, 0.0f);
             m_text[1]->SetText(0xf3, 0, 0.0f);
+            m_menuPos.y -= 0.03f;           // port: one line more than in retail
+            m_text[3]->SetText((const unsigned short *)GetRaceOptionsTitle(), 0, 0.0f);
+            m_optionDisabled[3] = !gTheGameManager.m_networkControl->HasRaceOption(RACE_OPTION_COMPUTERS);
         }
         m_text[2]->SetText(0xf4, 0, 0.0f);
         m_text[5]->SetText(6, 0, 0.0f);
@@ -3539,7 +3573,7 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[8]->SetText(0xa8, 0, 0.0f);
         int item;
         for (int world = 0; world < 5; world++) {
-            if (!gpGameData->m_runtimeTrackLock.IsWorldUnlocked(world)) {
+            if (!gpGameData->m_runtimeTrackLock.IsWorldUnlocked(world) && !cGameManager::IsAllUnlocked()) {
                 switch (world) {
                 case 1:
                     item = 3;
@@ -3614,7 +3648,7 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         for (i = 0; i < numTracks; i++)
-            if (!gpGameData->m_runtimeTrackLock.IsTrackUnlocked(world, i + 1))
+            if (!gpGameData->m_runtimeTrackLock.IsTrackUnlocked(world, i + 1) && !cGameManager::IsAllUnlocked())
                 m_optionDisabled[i] = 1;
         int track = gpGameData->m_lastTrack[world] - 1;
         if (m_optionDisabled[track] == 0)
@@ -3650,7 +3684,7 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         for (i = 0; i < 2; i++)
-            if (!gpGameData->m_runtimeTrackLock.IsBonusUnlocked(gpRaceData->m_world, i))
+            if (!gpGameData->m_runtimeTrackLock.IsBonusUnlocked(gpRaceData->m_world, i) && !cGameManager::IsAllUnlocked())
                 m_optionDisabled[i] = 1;
         break;
     }
@@ -3750,7 +3784,7 @@ void cMenuManager::CreateMenu(int type, int option)
                 sBrickCreationWrapper **cars = gTheGameManager.m_secondaryMgr->m_carCreationData;
                 for (i = 0; i < NumUnlockableCars; i++) {
                     int unlockable = UnlockableCars[i];
-                    if (carLock.IsCarUnlocked(unlockable)) {
+                    if (carLock.IsCarUnlocked(unlockable) || cGameManager::IsAllUnlocked()) {
                         select->AddCar(cars[unlockable]);
                         numCars++;
                     }
@@ -4055,6 +4089,17 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[1]->SetText(0x87, 0, 0.0f);
         m_text[2]->SetText(0x85, 0, 0.0f);
         m_text[3]->SetText(0x88, 0, 0.0f);
+        break;
+    case MENU_RACE_OPTIONS:
+        m_menuPos = sPoint(0.5f, 0.5f);
+        titleColour = 0;
+        m_text[6]->SetText((const unsigned short *)GetRaceOptionsTitle(), 0, 0.0f);
+        for (i = 0; i < RACE_OPTIONS; i++) {
+            ShowRaceOption(i, 0);
+            m_optionDisabled[i] = !gTheGameManager.m_networkControl->HasRaceOption((eRaceOption)i);
+        }
+        m_text[5]->SetText(6, 0, 0.0f);
+        m_text[8]->SetText(0xa8, 0, 0.0f);
         break;
     case 0x30:
         m_menuPos = sPoint(0.5f, 0.5f);

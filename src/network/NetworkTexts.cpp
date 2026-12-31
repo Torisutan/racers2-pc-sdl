@@ -52,3 +52,43 @@ const char16_t *GetNetworkNotice(eNetworkNotice notice)
 {
     return notice == NETWORK_NOTICE_NO_SERVER ? GetTexts().noServer : GetTexts().serverSilent;
 }
+
+struct sRaceOptionTexts {
+    const char16_t *title, *options[RACE_OPTIONS], *strengths[NET_STRENGTHS], *on, *off;
+};
+static const sRaceOptionTexts OptionTexts[] = {     // in the same order
+    { u"L\u00f8bsindstillinger", { u"Computerk\u00f8rere", u"Styrke", u"Indhentning", u"Omgange" }, { u"let", u"middel", u"sv\u00e6r" }, u"til", u"fra" }, // Danish
+    { u"Race-opties", { u"Computerrijders", u"Sterkte", u"Inhaalhulp", u"Ronden" }, { u"makkelijk", u"gemiddeld", u"moeilijk" }, u"aan", u"uit" }, // Dutch
+    { u"Race options", { u"Computer drivers", u"Strength", u"Catch-up", u"Laps" }, { u"easy", u"medium", u"hard" }, u"on", u"off" }, // British
+    { u"Race options", { u"Computer drivers", u"Strength", u"Catch-up", u"Laps" }, { u"easy", u"medium", u"hard" }, u"on", u"off" }, // American
+    { u"Options", { u"Pilotes ordinateur", u"Niveau", u"Rattrapage", u"Tours" }, { u"facile", u"moyen", u"difficile" }, u"oui", u"non" }, // French
+    { u"Rennoptionen", { u"Computerfahrer", u"St\u00e4rke", u"Aufholhilfe", u"Runden" }, { u"leicht", u"mittel", u"schwer" }, u"an", u"aus" }, // German
+    { u"Opzioni gara", { u"Piloti computer", u"Livello", u"Recupero", u"Giri" }, { u"facile", u"medio", u"difficile" }, u"s\u00ec", u"no" }, // Italian
+    { u"Opciones", { u"Pilotos del ordenador", u"Nivel", u"Alcance", u"Vueltas" }, { u"f\u00e1cil", u"medio", u"dif\u00edcil" }, u"s\u00ed", u"no" }, // Spanish
+    { u"Loppinst\u00e4llningar", { u"Datorf\u00f6rare", u"Styrka", u"Upph\u00e4mtning", u"Varv" }, { u"l\u00e4tt", u"medel", u"sv\u00e5r" }, u"p\u00e5", u"av" }, // Swedish
+};
+
+static const sRaceOptionTexts &GetOptionTexts()
+{
+    const int language = gpGameData->m_language;
+    return OptionTexts[language >= 0 && language < (int)std::size(OptionTexts) ? language : 2];
+}
+
+const char16_t *GetRaceOptionsTitle()
+{
+    return GetOptionTexts().title;
+}
+
+std::u16string GetRaceOptionText(eRaceOption option, int value, bool isShort)
+{
+    const sRaceOptionTexts &texts = GetOptionTexts();
+    std::u16string text = option == RACE_OPTION_COMPUTERS && isShort ? u"CPU" : texts.options[option];
+    text += u": ";
+    if (option == RACE_OPTION_STRENGTH)
+        return text + texts.strengths[value];
+    if (option == RACE_OPTION_CATCH_UP)
+        return text + (value ? texts.on : texts.off);
+    for (const char digit : std::to_string(value))
+        text += (char16_t)digit;
+    return text;
+}

@@ -70,7 +70,10 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   that has finished does not turn the disc weapon around in a network race, because only the own computer knows that key.
   In the menu "2 Player" opens the page Splitscreen / Internet / Network, which retail has but never opens; "Internet" is a text that retail does not use. It opens the same pages as "Network", but with the public games of the server in `settings.ini`.
   Without a server there, or with one that does not answer for 6 seconds, a box says so in the language of the game; retail has no such texts.
-  The computer can drive cars in a network race if the host asks for it (`/cars`, `/racers`); retail has the players only.
+  The computer can drive cars in a network race if the host asks for it ("Race options" in the lobby, `/cars`, `/racers`); retail has the players only.
+  The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.
+  The delay of the inputs is measured during the race and changes with the network; retail always has 5 steps.
+- `UnlockMultiplayer = 1` in `settings.ini` or `/unlockmultiplayer`: all worlds, tracks and cars can be chosen in games with several players. The saved games do not change.
   Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.
 - A car from the builder may have 36 bricks with its chassis, retail stops at 20 (`cCarBuilderManager::SetBricksLeftText` 0x00469fc0 and others). The car, the saved game and the network

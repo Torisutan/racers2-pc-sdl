@@ -484,7 +484,7 @@ int cMenuBox::GetNextMenuType(int &type, int &arg)
             type = 1;
     } else if ((next >= 0x23 && next <= 0x28) || next == 0x29) {
         type = 2;
-    } else if (next == 0x2b || next == 0x2d || next == 0x2e || next == 0x2f || next == 0x30) {
+    } else if (next == 0x2b || next == 0x2d || next == 0x2e || next == 0x2f || next == 0x30 || next == MENU_RACE_OPTIONS) {
         type = 0;
     } else if (next == 0x2a) {
         type = 0;
