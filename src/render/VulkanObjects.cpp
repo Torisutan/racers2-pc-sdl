@@ -116,16 +116,16 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
-    const VkBool32 values[15] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
+    const VkBool32 values[16] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
                                  look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE,
-                                 look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect, look.wet ? m_softShadows ? 2u : 1u : 0u, look.probed ? VK_TRUE : VK_FALSE, (uint32_t)look.halved };
+                                 look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect, look.wet ? m_softShadows ? 2u : 1u : 0u, look.probed ? VK_TRUE : VK_FALSE, (uint32_t)look.halved, (CmdLine_HasArg("/oneprobelight") ? CmdLine_GetArgInt("/oneprobelight") != 0 : !m_softShadows) ? VK_TRUE : VK_FALSE };
     const float finer = m_isSteady && !look.over ? (look.small ? log2f(m_smallPart) : 0.0f) - 0.5f : 0.0f;
     const int32_t shown = look.over ? 0 : m_shown;
     unsigned char data[sizeof(values) + sizeof(finer) + sizeof(shown)];
     memcpy(data, values, sizeof(values));
     memcpy(data + sizeof(values), &finer, sizeof(finer));
     memcpy(data + sizeof(values) + sizeof(finer), &shown, sizeof(shown));
-    const VkSpecializationMapEntry places[17] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
+    const VkSpecializationMapEntry places[18] = { { 0, 0, sizeof(VkBool32) }, { 1, sizeof(VkBool32), sizeof(VkBool32) }, { 2, 2 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 3, 3 * sizeof(VkBool32), sizeof(VkBool32) }, { 4, 4 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 5, 5 * sizeof(VkBool32), sizeof(VkBool32) }, { 6, sizeof(values), sizeof(finer) },
                                                 { 7, 6 * sizeof(VkBool32), sizeof(VkBool32) },
@@ -133,8 +133,8 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
                                                 { 9, 7 * sizeof(VkBool32), sizeof(VkBool32) }, { 10, 8 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 11, 9 * sizeof(VkBool32), sizeof(VkBool32) }, { 12, 10 * sizeof(VkBool32), sizeof(VkBool32) },
                                                 { 13, 11 * sizeof(VkBool32), sizeof(VkBool32) }, { 14, 12 * sizeof(VkBool32), sizeof(VkBool32) },
-                                                { 15, 13 * sizeof(VkBool32), sizeof(VkBool32) }, { 16, 14 * sizeof(VkBool32), sizeof(VkBool32) } };
-    const VkSpecializationInfo constants = { 17, places, sizeof(data), data };
+                                                { 15, 13 * sizeof(VkBool32), sizeof(VkBool32) }, { 16, 14 * sizeof(VkBool32), sizeof(VkBool32) }, { 17, 15 * sizeof(VkBool32), sizeof(VkBool32) } };
+    const VkSpecializationInfo constants = { 18, places, sizeof(data), data };
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
         stages[i].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;

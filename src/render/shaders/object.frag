@@ -127,6 +127,11 @@ sProbeLight GetHalved(vec3 normal, vec3 toEye)
         return ReadProbes(camera.probes, seen, normal, toEye);
     vec4 weights = near * max(1.0 - away / limit, 0.0);
     weights += vec4(equal(away, vec4(least))) * 0.001;
+    if (oneHalved) {
+        const float most = max(max(weights.x, weights.y), max(weights.z, weights.w));
+        const ivec2 side = weights.x == most ? ivec2(0, 1) : weights.y == most ? ivec2(1, 1) : weights.z == most ? ivec2(1, 0) : ivec2(0, 0), pixel = clamp(ivec2(corner) + side, ivec2(0), size - 1);
+        return UnpackLight(ProbeLights(camera.probeLights).all[pixel.y * size.x + pixel.x].light);
+    }
     weights /= dot(weights, vec4(1.0));
     sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
     const ivec2 sides[4] = ivec2[](ivec2(0, 1), ivec2(1, 1), ivec2(1, 0), ivec2(0, 0));

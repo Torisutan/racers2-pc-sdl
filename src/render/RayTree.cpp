@@ -70,6 +70,16 @@ size_t cRayTree::FindSplit(const cSystemVector<sRayBox> &boxes, size_t first, si
     const auto GetBin = [&middles](const sRayBox &box, int axis) {
         return std::min((int)((GetMiddle(box, axis) - middles.low[axis]) / (middles.high[axis] - middles.low[axis]) * (float)BINS), (int)BINS - 1);
     };
+    if (m_isEven && depth + needed + 1 < DEEPEST) {
+        int longest = 0;
+        for (int i = 1; i < 3; i++)
+            if (middles.high[i] - middles.low[i] > middles.high[longest] - middles.low[longest])
+                longest = i;
+        const float middle = (middles.low[longest] + middles.high[longest]) * 0.5f;
+        const size_t left = (size_t)(std::partition(order, order + count, [&](uint32_t i) { return GetMiddle(boxes[i], longest) < middle; }) - order);
+        if (left > 0 && left < count)
+            return left;
+    }
     for (int axis = 0; axis < 3 && depth + needed + 1 < DEEPEST; axis++) {
         if (!(middles.high[axis] - middles.low[axis] > 1.0e-6f))
             continue;
@@ -186,7 +196,9 @@ void cRayTree::Build(const float *places, size_t step, const uint32_t *corners, 
     for (size_t i = 0; i < numTriangles; i++)
         for (size_t k = 0; k < 3; k++)
             Widen(boxes[i / together], GetPoint(places, step, corners[i * 3 + k]));
+    m_isEven = together > 1;
     Split(boxes, together > 1 ? 1 : MOST_IN_LEAF);
+    m_isEven = false;
     if (together > 1 && numTriangles > 0) {         // from boxes to triangles. Only the last box may have less than the others
         const cSystemVector<uint32_t> order = m_order;
         cSystemVector<uint32_t> firsts;

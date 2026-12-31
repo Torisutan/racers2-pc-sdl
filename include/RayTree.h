@@ -35,6 +35,7 @@ struct cRayTree {
 
 private:
     struct sWork { uint32_t node; int side; size_t first, count; int depth; };
+    bool   m_isEven = false;            // what comes lies evenly, like the ground: halves of the space are as good as the best split, and faster to find
     void   Split(const cSystemVector<sRayBox> &boxes, size_t most);
     size_t FindSplit(const cSystemVector<sRayBox> &boxes, size_t first, size_t count, size_t most, const sRayBox &middles, int depth);
     void   SetTriangle(size_t place, const float *places, size_t step, const uint32_t *corners);
