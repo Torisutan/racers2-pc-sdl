@@ -27,6 +27,16 @@ struct cLightProbes {
     VkDeviceSize GetTaken() const { return m_memory.GetTaken() + m_stream.GetTaken(); }
 
 private:
+    struct sProbeValues {               // probes.glsl
+        VkDeviceAddress data, rays, lamps, list;
+        uint32_t        numLamps, number;
+        float           skyFrom[3], horizon[3];
+        int32_t         forget;
+        int32_t         corners[cLightProbes::GRIDS][3];
+        float           steps[cLightProbes::GRIDS];
+        uint32_t        slower;
+    };
+
     cVulkanComputePass           m_choose, m_follow, m_mix, m_spread;
     cVulkanMemory                m_memory;
     sVulkanPart                  m_probes;          // of each camera, then room for what the rays of one picture find, and the lists of whose turn it is
@@ -34,7 +44,8 @@ private:
     int                          m_halfWidth;
     cVulkanStream                m_stream;
     std::vector<VkDeviceAddress> m_places;          // what AddCamera has returned in this picture
-    std::vector<VkDeviceAddress> m_before;          // and in the one before, if rays were followed for it
+    std::vector<sProbeValues>    m_values;          // what is there
+    std::vector<sProbeValues>    m_before;          // the same of the picture before, if rays were followed for it. Its memory on the graphics card may be used again already
     int                          m_followed;        // rays were followed in this picture
     int                          m_known;           // so many cameras had probes in the picture before
     uint32_t                     m_number;

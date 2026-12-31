@@ -5,15 +5,6 @@
 #include <cmath>
 #include <cstring>
 
-struct sProbeValues {               // probes.glsl
-    VkDeviceAddress data, rays, lamps, list;
-    uint32_t        numLamps, number;
-    float           skyFrom[3], horizon[3];
-    int32_t         forget;
-    int32_t         corners[cLightProbes::GRIDS][3];
-    float           steps[cLightProbes::GRIDS];
-    uint32_t        slower;
-};
 struct sAroundValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, wide, probes[2], lights[2]; float eye[3]; };        // around.comp, rays.glsl
 static_assert(sizeof(sAroundValues) == 112, "as in the shader");
 struct sProbePlaces { VkDeviceAddress scene, things, objects, materials, more; };        // probes.comp
@@ -48,6 +39,7 @@ void cLightProbes::Stop()
     m_probes = m_lights = sVulkanPart();
     m_stream.Stop();
     m_places.clear();
+    m_values.clear();
     m_before.clear();
     m_followed = 0;
 }
@@ -58,7 +50,8 @@ void cLightProbes::Begin(int turn)
     m_known = (int)m_places.size();
     m_before.clear();
     if (m_followed)
-        m_before.swap(m_places);        // cVulkanStream keeps what they point to for one more picture
+        m_before.swap(m_values);
+    m_values.clear();
     m_places.clear();
     m_followed = 0;
 }
@@ -100,6 +93,7 @@ VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector
         return 0;
     memcpy(to, &values, sizeof(values));
     m_places.push_back(place.address);
+    m_values.push_back(values);
     return place.address;
 }
 
@@ -137,8 +131,14 @@ void cLightProbes::Follow(VkCommandBuffer commands, VkDescriptorSet textures, Vk
         else
             (step == 1 ? m_follow : m_mix).RunIndirect(commands, textures, &values, buffer, lists + LIST * camera + (step == 1 ? 0 : 16));
     };
-    for (size_t i = 0; i < m_before.size(); i++)
-        Run(2, m_before[i], i);
+    for (size_t i = 0; i < m_before.size(); i++) {
+        cVulkanStream::sPlace place;
+        void *const to = m_stream.Take(sizeof(m_before[i]), 16, place);
+        if (to == 0)
+            continue;                   // then these rays were for nothing
+        memcpy(to, &m_before[i], sizeof(m_before[i]));
+        Run(2, place.address, i);
+    }
     Wait(commands, COMPUTE | INDIRECT, WRITE, COMPUTE | COPY, READ | WRITE | VK_ACCESS_2_TRANSFER_WRITE_BIT);
     const uint32_t empty[8] = { 0, 1, 1, 0, 0, 1, 1, 0 };
     for (size_t i = 0; i < m_places.size(); i++)
