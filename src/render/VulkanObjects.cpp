@@ -2,6 +2,8 @@
 #include "VulkanObjects.h"
 #include "CmdLine.h"
 #include "Lighting.h"
+#include "ModernLooks.h"
+#include "PlatformThread.h"
 #include "PlatformTime.h"
 #include "Times.h"
 #include "shaders/ModernShaders.h"
@@ -9,6 +11,7 @@
 #include <algorithm>
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 enum { MOST_STRIP = 512 * 6, STRIP_INDICES = (MOST_STRIP - 2) * 3, RECTANGLE_INDICES = cBasicRenderer::MAX_SHADOW_VERTICES / 4 * 6 };
@@ -19,7 +22,7 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_device(device), m_sender(sender), m_textures(textures),
       m_memory(device, 16 << 20, VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
       m_stream(device, VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f), m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_layout(VK_NULL_HANDLE), m_light(VK_FORMAT_UNDEFINED),
-      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_raysMirror(0), m_probesNeedSky(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_shadowPipelines(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
+      m_depth(VK_FORMAT_UNDEFINED), m_seen(VK_FORMAT_UNDEFINED), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_raysMirror(0), m_probesNeedSky(0), m_softShadows(0), m_hasOcclusion(0), m_isSteady(0), m_hasBounces(0), m_mirrors(0), m_shaders(), m_prepared(NUM_SHADOW_PIPELINES), m_nextPrepared(0), m_stopThreads(0), m_threads(), m_picture(0), m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0), m_movements(0), m_tiles(0)
 {
     static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 264 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
@@ -42,6 +45,12 @@ int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int sof
     m_keptPoints.resize(cBasicRenderer::MAX_BUFFERS);
     m_keptOrders.resize(cBasicRenderer::MAX_BUFFERS);
     m_keptBalls.resize(cBasicRenderer::MAX_BUFFERS);
+    m_prepared = cSystemVector<sPrepared>(NUM_SHADOW_PIPELINES);
+    for (int i = 0; i < NUM_SHADOW_PIPELINES; i++) {
+        m_prepared[(size_t)i].isShadow = 1;
+        m_prepared[(size_t)i].ground = i / 2;
+        m_prepared[(size_t)i].holes = i % 2;
+    }
     return MakePipelines() && MakeOrders();
 }
 
@@ -59,14 +68,17 @@ void cVulkanObjects::Stop()
     m_strip = m_rectangles = m_terrain = m_wholeTerrain = m_terrainList = sVulkanPart();
     m_terrainListCount = 0;
     m_terrainParts.clear();
+    m_stopThreads = 1;
+    for (cPlatformThread *&thread : m_threads) {
+        PlatformJoinThread(thread);
+        thread = 0;
+    }
     for (const sPipeline &made : m_pipelines)
         vk.DestroyPipeline(device, made.pipeline, 0);
     m_pipelines.clear();
-    for (VkPipeline (&pair)[2] : m_shadowPipelines)
-        for (VkPipeline &pipeline : pair) {
-            vk.DestroyPipeline(device, pipeline, 0);
-            pipeline = VK_NULL_HANDLE;
-        }
+    for (const sPrepared &prepared : m_prepared)
+        vk.DestroyPipeline(device, prepared.pipeline, 0);
+    m_prepared.clear();
     for (VkShaderModule &shader : m_shaders) {
         vk.DestroyShaderModule(device, shader, 0);
         shader = VK_NULL_HANDLE;
@@ -110,13 +122,96 @@ int cVulkanObjects::MakePipelines()
     return 1;
 }
 
+void cVulkanObjects::Prepare(int level)
+{
+    static_assert(sizeof(sLook) == sizeof(sModernLook::look), "after a change of sLook: tools/modernlooks.py --new");
+    if (m_only != EVERYTHING || m_shown != 0)
+        return;
+    size_t count = NUM_SHADOW_PIPELINES;
+    for (const sModernLook &known : sModernLooks)
+        count += (known.levels >> level) & 1;
+    cSystemVector<sPrepared> all(count);
+    for (size_t i = 0; i < NUM_SHADOW_PIPELINES; i++) {
+        all[i].isShadow = 1;
+        all[i].ground = m_prepared[i].ground;
+        all[i].holes = m_prepared[i].holes;
+    }
+    size_t next = NUM_SHADOW_PIPELINES;
+    for (const sModernLook &known : sModernLooks)
+        if ((known.levels >> level) & 1) {
+            sLook &look = all[next++].look;
+            memcpy(&look, known.look, sizeof(look));
+            look.small = !look.over && m_smallPart < 1.0f;
+        }
+    m_prepared.swap(all);                       // nothing is made before the first picture
+    m_nextPrepared = 0;
+    m_stopThreads = 0;
+    for (cPlatformThread *&thread : m_threads)
+        thread = PlatformStartThread(PrepareThread, this, "Pipelines", PRIORITY_NORMAL);    // without it each is made when it is needed
+}
+
+void cVulkanObjects::PrepareThread(void *objects)
+{
+    cVulkanObjects &self = *(cVulkanObjects *)objects;
+    while (!self.m_stopThreads) {
+        const size_t i = self.m_nextPrepared++;
+        if (i >= self.m_prepared.size())
+            return;
+        self.MakePrepared(self.m_prepared[i]);
+    }
+}
+
+int cVulkanObjects::MakePrepared(sPrepared &prepared) const
+{
+    int state = NOT_MADE;
+    if (!prepared.state.compare_exchange_strong(state, IN_WORK))
+        return 0;
+    prepared.result = prepared.isShadow ? MakeShadowPipeline(prepared.ground, prepared.holes, prepared.pipeline) : MakePipeline(prepared.look, prepared.pipeline);
+    prepared.state = MADE;
+    return 1;
+}
+
+VkPipeline cVulkanObjects::TakePrepared(sPrepared &prepared)
+{
+    if (prepared.state != MADE) {
+        const unsigned long long start = PlatformTicks();
+        const int made = MakePrepared(prepared);
+        while (prepared.state != MADE)
+            PlatformSleepUntil(PlatformTicks() + PlatformTicksPerSecond() / 5000);
+        Times_Made(made ? "a known pipeline" : "a known pipeline, by a thread that was waited for,", start);
+    }
+    m_device.Check(prepared.result, "vkCreateGraphicsPipelines");
+    return prepared.pipeline;
+}
+
 VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
 {
+    for (size_t i = NUM_SHADOW_PIPELINES; i < m_prepared.size(); i++)
+        if (memcmp(&m_prepared[i].look, &look, sizeof(look)) == 0)
+            return TakePrepared(m_prepared[i]);
     for (const sPipeline &made : m_pipelines)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
+    if (CmdLine_HasArg("/checkvulkan") || CmdLine_HasArg("/evenness")) {       // for tools/modernlooks.py
+        int values[sizeof(look) / sizeof(int)];
+        memcpy(values, &look, sizeof(look));
+        fprintf(stderr, "Modern look:");
+        for (const int value : values)
+            fprintf(stderr, " %d", value);
+        fprintf(stderr, "\n");
+    }
     const unsigned long long start = PlatformTicks();
+    sPipeline made = { look, VK_NULL_HANDLE };
+    if (!m_device.Check(MakePipeline(look, made.pipeline), "vkCreateGraphicsPipelines"))
+        return VK_NULL_HANDLE;
+    m_pipelines.push_back(made);
+    Times_Made("a pipeline of the world", start);
+    return made.pipeline;
+}
+
+VkResult cVulkanObjects::MakePipeline(const sLook &look, VkPipeline &pipeline) const
+{
     const VkBool32 values[16] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
                                  look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE,
                                  look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect, look.wet ? m_softShadows ? 2u : 1u : 0u, look.probed ? VK_TRUE : VK_FALSE, (uint32_t)look.halved, (CmdLine_HasArg("/oneprobelight") ? CmdLine_GetArgInt("/oneprobelight") != 0 : !m_softShadows) ? VK_TRUE : VK_FALSE };
@@ -210,22 +305,16 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
     info.pColorBlendState = &blending;
     info.pDynamicState = &dynamic;
     info.layout = m_layout;
-    sPipeline made = { look, VK_NULL_HANDLE };
-    if (!m_device.Check(vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &made.pipeline), "vkCreateGraphicsPipelines"))
-        return VK_NULL_HANDLE;
-    m_pipelines.push_back(made);
-    Times_Made("a pipeline of the world", start);
-    return made.pipeline;
+    return vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline);
 }
 
 VkPipeline cVulkanObjects::GetShadowPipeline(int ground, int holes)
 {
-    VkPipeline &pipeline = m_shadowPipelines[ground][holes];
-    return pipeline != VK_NULL_HANDLE || MakeShadowPipeline(ground, holes, pipeline) ? pipeline : VK_NULL_HANDLE;
+    return TakePrepared(m_prepared[(size_t)(ground * 2 + holes)]);
 }
 
 // Only depth. Both sides of each triangle count, many models have only one.
-int cVulkanObjects::MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline)
+VkResult cVulkanObjects::MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline) const
 {
     VkPipelineShaderStageCreateInfo stages[2] = {};
     for (int i = 0; i < 2; i++) {
@@ -277,10 +366,7 @@ int cVulkanObjects::MakeShadowPipeline(int ground, int holes, VkPipeline &pipeli
     info.pDepthStencilState = &tested;
     info.pDynamicState = &dynamic;
     info.layout = m_layout;
-    const unsigned long long start = PlatformTicks();
-    const VkResult result = vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline);
-    Times_Made("a pipeline of the shadows", start);
-    return m_device.Check(result, "vkCreateGraphicsPipelines");
+    return vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline);
 }
 
 int cVulkanObjects::MakeOrders()

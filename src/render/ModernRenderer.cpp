@@ -547,6 +547,8 @@ int cModernRenderer::StartOutput()
         SetStartError("Vulkan cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
         return 0;
     }
+    m_objects.SetPart(m_part);
+    m_objects.Prepare((m_device.m_hasRays ? LEVEL_HIGHEST : std::min(GetLevel(), (int)LEVEL_HIGH)) + 1);
     Log("The modern renderer is ready.");
     return 1;
 }
