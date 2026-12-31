@@ -128,7 +128,7 @@ void KeyScript_Step(unsigned int step)
         return;
     }
     const cRaceManager *race = gTheGameManager.m_raceMgr;
-    if (gTheGameManager.m_gameMode == 4 && race != 0 && race->m_state != 0)     // 0: the steps start again
+    if (gTheGameManager.m_gameMode == 4 && race != 0 && race->m_state != 0 && race->m_state != 10)     // the steps start again, 10: after the others have loaded the level
         RaceScript().Send(step);
     if (gTheGameManager.m_gameMode == 5 || gTheGameManager.m_gameMode == 6) {       // a battle or a bonus game, from its first step on
         static unsigned int gameStep = 0;

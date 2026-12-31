@@ -4135,6 +4135,8 @@ void cMenuManager::CreateMenu(int type, int option)
     m_stack[m_depth - 1].item = option;
     HighlightItem(m_stack[m_depth - 1].item, 1);
 
+    if (gTheGameManager.m_secondaryMgr->IsRaceMenuOpen() && m_text[6]->text[0] != 0)     // port: nothing is paused
+        m_text[6]->SetText((const unsigned short *)GetRaceMenuTitle(), 0, 0.0f);
     sPoint position = m_menuPos;
     position.y += titleOffset;
     m_text[6]->SetScale(titleScale);
