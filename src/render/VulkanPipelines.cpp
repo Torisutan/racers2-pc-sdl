@@ -1,5 +1,7 @@
 // VulkanPipelines.cpp -- shaders and settings for Vulkan (VulkanPipelines.h). Port only.
 #include "VulkanPipelines.h"
+#include "PlatformTime.h"
+#include "Times.h"
 #include "CmdLine.h"
 #include "PlatformThread.h"
 #include "VulkanLooks.h"
@@ -273,6 +275,8 @@ VkPipeline cVulkanPipelines::Make(const sVulkanLook &look, VkResult &result) con
     info.layout = m_layout;
     info.renderPass = m_pass;
     VkPipeline pipeline = VK_NULL_HANDLE;
+    const unsigned long long start = PlatformTicks();
     result = vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline);
+    Times_Made("a pipeline", start);
     return result == VK_SUCCESS ? pipeline : VK_NULL_HANDLE;
 }

@@ -2,6 +2,7 @@
 #include "VulkanObjects.h"
 #include "CmdLine.h"
 #include "Lighting.h"
+#include "PlatformTime.h"
 #include "Times.h"
 #include "shaders/ModernShaders.h"
 #include "VertexBuffer.h"
@@ -115,6 +116,7 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
         if (memcmp(&made.look, &look, sizeof(look)) == 0)
             return made.pipeline;
 
+    const unsigned long long start = PlatformTicks();
     const VkBool32 values[16] = { look.holes ? VK_TRUE : VK_FALSE, look.over ? VK_TRUE : VK_FALSE, look.shines ? VK_TRUE : VK_FALSE, m_softShadows ? VK_TRUE : VK_FALSE,
                                  look.byLamp ? VK_TRUE : VK_FALSE, m_hasOcclusion ? VK_TRUE : VK_FALSE, m_hasBounces ? VK_TRUE : VK_FALSE, look.mirrors ? VK_TRUE : VK_FALSE,
                                  look.water ? VK_TRUE : VK_FALSE, look.ice ? m_softShadows ? 6u : 3u : 0u, look.bumps ? m_softShadows ? 2u : 1u : 0u, (uint32_t)look.effect, look.wet ? m_softShadows ? 2u : 1u : 0u, look.probed ? VK_TRUE : VK_FALSE, (uint32_t)look.halved, (CmdLine_HasArg("/oneprobelight") ? CmdLine_GetArgInt("/oneprobelight") != 0 : !m_softShadows) ? VK_TRUE : VK_FALSE };
@@ -212,6 +214,7 @@ VkPipeline cVulkanObjects::GetPipeline(const sLook &look)
     if (!m_device.Check(vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &made.pipeline), "vkCreateGraphicsPipelines"))
         return VK_NULL_HANDLE;
     m_pipelines.push_back(made);
+    Times_Made("a pipeline of the world", start);
     return made.pipeline;
 }
 
@@ -274,7 +277,10 @@ int cVulkanObjects::MakeShadowPipeline(int ground, int holes, VkPipeline &pipeli
     info.pDepthStencilState = &tested;
     info.pDynamicState = &dynamic;
     info.layout = m_layout;
-    return m_device.Check(vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline), "vkCreateGraphicsPipelines");
+    const unsigned long long start = PlatformTicks();
+    const VkResult result = vk.CreateGraphicsPipelines(m_device.m_device, VK_NULL_HANDLE, 1, &info, 0, &pipeline);
+    Times_Made("a pipeline of the shadows", start);
+    return m_device.Check(result, "vkCreateGraphicsPipelines");
 }
 
 int cVulkanObjects::MakeOrders()
