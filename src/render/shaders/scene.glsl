@@ -91,6 +91,7 @@ layout(constant_id = 13) const int effect = 0;
 layout(constant_id = 15) const bool probed = false;
 // There is a picture of half the size that knows that light already (around.comp). 2 = and this thing is in it
 layout(constant_id = 16) const int halved = 0;
+layout(constant_id = 17) const bool oneHalved = false;      // small chips take the best of the four places, not all: that is 2.4 ms on an Iris Xe
 const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4;
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };
