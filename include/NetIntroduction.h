@@ -30,7 +30,7 @@ enum eNetIntroduction {
 };
 
 struct cNetIntroduction {
-    static const int MOST_ADDRESSES = 6;        // of the host, for the guest
+    static constexpr int MOST_ADDRESSES = 6;        // of the host, for the guest
 
     explicit cNetIntroduction(cNetIntroductionUser &user);
 
@@ -86,7 +86,7 @@ private:
         int              hellos;                // still to be sent
         unsigned int     saidAt;
     };
-    static const int MOST_GUESTS = 16;
+    static constexpr int MOST_GUESTS = 16;
 
     void Start(eKind kind, const sPlatformAddress *servers, int count);
     void Ask(sLine &line, unsigned int now);

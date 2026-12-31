@@ -103,7 +103,7 @@ struct cNetworkManager {
     void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
 
 private:
-    static const int MOST_PLAYERS = NET_MOST_PLAYERS;
+    static constexpr int MOST_PLAYERS = NET_MOST_PLAYERS;
     static_assert(MOST_PLAYERS <= MOST_RACERS, "each player has a car");
 
     cNetPlayerRecord *FindPlayer(int gameId);
