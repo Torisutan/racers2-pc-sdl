@@ -1,4 +1,4 @@
-// OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"; the default where there is no DirectX 8). Port only.
+// OpenGLRenderer.cpp -- draws with OpenGL 3.3 ("/renderer opengl"; stands in where Vulkan does not start). Port only.
 //
 // The game draws into a picture of its own with the size it wants; showing it copies that to the window. So a picture can be saved even
 // if the window is covered, and in full screen the screen keeps its mode.

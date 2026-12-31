@@ -12,9 +12,6 @@ cRenderer *GetOpenGLRenderer();     // OpenGL 3.3 (OpenGLRenderer.cpp)
 cRenderer *GetVulkanRenderer();     // Vulkan 1.1 (VulkanRenderer.cpp)
 cRenderer *GetPathRenderer();       // the same, but the picture comes from followed rays. Being built
 cRenderer *GetModernRenderer();     // Vulkan 1.3, does not look like the original (ModernRenderer.cpp)
-#ifdef LR2_DIRECTX
-cRenderer *GetDirectX8Renderer();   // PCRendererSetup.cpp
-#endif
 
 // Sets gpRenderer to the one the command line names ("/renderer none"), else to the first of the list. 0 = there is none with that name.
 int SelectRenderer();

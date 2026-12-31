@@ -3,7 +3,7 @@
   "cmakeMinimumRequired": { "major": 3, "minor": 24, "patch": 0 },
   "configurePresets": [
     {
-      "name": "windows-x86", "displayName": "Windows, 32 bit (DirectX 8)",
+      "name": "windows-x86", "displayName": "Windows, 32 bit",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "architecture": "Win32",

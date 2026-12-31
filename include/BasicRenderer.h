@@ -3,7 +3,7 @@
 
 // What a renderer needs whatever draws the picture: matrices, viewports, the lights' settings, vertices, indices and textures as the
 // game sees them, all in ordinary memory. A renderer derives from it and adds the drawing. Port only; the calculations are those of
-// the DirectX renderer (Rendering.cpp), which does not use this class.
+// the original's DirectX renderer, which is no longer here.
 #include "ObjectAt.h"
 #include "Camera.h"            // cRect
 #include "Lighting.h"

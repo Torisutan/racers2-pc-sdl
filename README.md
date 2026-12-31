@@ -35,28 +35,26 @@ It needs a graphics card with Vulkan 1.3 and only starts if it is chosen, in the
 
 ## Building
 
-For 32-bit Windows, with DirectX 8, Vulkan or OpenGL. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg, and
-the DirectX 8 SDK (for the original's renderer). In a Developer PowerShell for VS:
+For Windows, with Vulkan or OpenGL. Needed: Visual Studio 2022 or newer with "Desktop development with C++" and its vcpkg. In a Developer PowerShell for VS
+(`windows-x86` is the preset for 32 bit):
 
 ```
-$env:LR2_DX8_SDK = "folder with include/d3d8.h and lib/d3d8.lib"
-cmake --preset windows-x86
-cmake --build --preset windows-x86
+cmake --preset windows-x64
+cmake --build --preset windows-x64
 ```
 
 `tools/appimage.sh` makes a package for Linux that runs on every system since Ubuntu 22.04. `tools/package.ps1` makes the zips for Windows.
 GitHub Actions does both for each pull request and keeps the results with the run.
 
-On 64-bit Linux the game draws with Vulkan 1.1 or OpenGL 3.3. Needed: a C++17 compiler, CMake, Ninja and SDL3. For 64-bit Windows the preset is `windows-x64`.
+On 64-bit Linux the game draws with Vulkan 1.1 or OpenGL 3.3. Needed: a C++17 compiler, CMake, Ninja and SDL3.
 
 ```
 cmake --preset linux-x64
 cmake --build --preset linux-x64
 ```
 
-Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. `/width` and `/height` set the size of the picture. It draws with DirectX 8 on 32-bit Windows
-and with Vulkan 1.1 everywhere else, or with OpenGL (3.3, or OpenGL ES 3) where Vulkan does not start. `/renderer vulkan`, `/renderer opengl` and, on 32-bit
-Windows, `/renderer directx8` choose one.
+Start `racers2.exe` in the folder with `GAMEDATA.GTC`. `/windowed` runs it in a window. `/width` and `/height` set the size of the picture. It draws with Vulkan 1.1,
+or with OpenGL (3.3, or OpenGL ES 3) where Vulkan does not start. `/renderer vulkan`, `/renderer opengl` and `/renderer modern` choose one.
 
 If the current folder has none of the game's files, it looks in the folder of the program, or of the AppImage. So a double click is enough if it is in the folder of the game.
 
@@ -124,12 +122,12 @@ games with several players, on one computer or over the network, also those you 
 
 `ComputerDrivers` (0 to 15) and `Strength` (0 easy, 1 medium, 2 hard) are for network races that you open. The host also finds them in the lobby under "Race options".
 
-`Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan, 3 for OpenGL and, on 32-bit Windows, 4 for DirectX 8. If the chosen one does not work, the game takes
+`Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan and 3 for OpenGL. If the chosen one does not work, the game takes
 another. These are for the modern renderer: `Quality` (0 as fits the graphics card, which a short test at the first start finds out, 1 low, 2 middle, 3 high, 4 highest), `Upscaling` (0 every pixel, 1 quality, 2 balanced, 3 performance:
 fewer pixels are drawn), `FSR` (AMD's way of doing that and of smoothing edges), `HDR` (for a screen that is set to it), `MotionBlur`, `DepthOfField` and
 `RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.
 
-`VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. With
+`VSync = 1` waits for the screen. `FrameRate` is the largest number of pictures per second, 0 stands for no limit. With
 `LessLag = 1` the pictures run ahead of the calculation of the race, by one of its 30 steps a second, so that the controls are seen sooner. The
 speed of the game depends on neither. `Width` and `Height` are the size of the picture in full screen as chosen in the game's menu, 0 is that of the screen.
 `GraphicsDetail` and `EffectsDetail` (1 to 10) and `TextureCompression` (1 to 5) are the sliders of the same page.
@@ -169,7 +167,7 @@ A first test version. Finished packages are under [Releases](https://github.com/
 - The whole game runs on Windows (64 and 32 bit) and Linux (PC, and ARM such as a Raspberry Pi 4). It is tested by programs and pictures more than by playing: races of
   the computer and with a script at the wheel, bonus games, two players on one screen, the menus, both builders and the movies. The races run bit for bit the same on all of them.
 - Races over the local network work, also between these systems. Those over the internet need a server, which anybody can run ([docs/SERVER.md](docs/SERVER.md)), and have not been tried from outside yet.
-- The renderers with OpenGL and Vulkan look the same as the one with DirectX 8, but for bumps on ground, rock and snow (`/nobumps` leaves them out).
+- The renderers with OpenGL and Vulkan look the same as the original's with DirectX 8, which the port had up to version 0.1.0-beta.8, but for bumps on ground, rock and snow (`/nobumps` leaves them out).
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
   implementation. It also builds and races on macOS, but there is no package yet. Other systems (Wii, PSP) come last.
 

@@ -18,14 +18,8 @@ struct sPortOption {
     int          alone;                 // what it means alone
 };
 
-#ifdef LR2_DIRECTX
-static const int LAST_RENDERER = PORT_RENDERER_DIRECTX8;
-#else
-static const int LAST_RENDERER = PORT_RENDERER_OPENGL;
-#endif
-
 static const sPortOption Options[] = {      // in the order of ePortOption
-    { "Rendering", "Renderer", 0, LAST_RENDERER, 0, NEXT_START, 0, {}, 0 },         // "/renderer" knows more: RenderBackends.cpp
+    { "Rendering", "Renderer", 0, PORT_RENDERER_OPENGL, 0, NEXT_START, 0, {}, 0 },         // "/renderer" knows more: RenderBackends.cpp
     { "Rendering", "Quality", 0, 4, 0, WITH_RENDERER, "/quality", { "low", "middle", "high", "highest" }, 0 },
     { "Rendering", "Upscaling", 0, 3, 0, WITH_RENDERER, "/upscale", { "quality", "balanced", "performance" }, 0 },
     { "Rendering", "FSR", 0, 1, 0, WITH_RENDERER, "/fsr", {}, 1 },
@@ -81,6 +75,8 @@ static void Read()
             value = option.standard;
         if (option.least == 0 && option.most == 1)
             value = value != 0;
+        if (i == OPTION_RENDERER && value > option.most)        // 4 was DirectX 8 up to version 0.1.0-beta.8
+            value = option.standard;
         s_chosen[i] = s_used[i] = value < option.least ? option.least : value > option.most ? option.most : value;
     }
 }
