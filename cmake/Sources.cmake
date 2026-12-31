@@ -208,6 +208,7 @@ set(LR2_SOURCES
     src/render/VulkanComputePass.cpp
     src/render/Fsr.cpp
     src/render/LightProbes.cpp
+    src/render/RayTree.cpp
     src/render/Reference.cpp
     src/render/TestScene.cpp
     src/render/ModernRenderer.cpp
