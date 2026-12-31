@@ -285,6 +285,19 @@ Escape opens the menu of the pause, but the race goes on: nobody can stop it for
 so the others need to know nothing of it. It closes by itself when the race ends. Who leaves in it closes the connection, and the others go on as in
 points 4 and 5 above. A guest who has finished can leave here too, while it waits for the others or for the host.
 
+### Steps closed by one side
+
+Made and tested (`include/NetStepRace.h`), but **not used by the game yet**: it comes with protocol 8, see [DEDICATED.md](DEDICATED.md). Both messages may get lost, and each goes out once more after 6 ms.
+
+| From | Content |
+|---|---|
+| player | 132, 4 bytes race, 4 bytes the first step that it has not got, 4 bytes step of the newest inputs, 1 byte number of inputs (1 to 4), for each 4 bytes, the newest first |
+| who closes the steps | 133, 4 bytes race, 4 bytes first step, 1 byte number of steps, then how early the player's inputs came: 1 byte whether that is known, 4 bytes step, 2 bytes milliseconds + 32768; then the steps |
+
+A step: 2 bytes with 2 bits for each place, the lowest for the first one (0 no inputs, 1 in time, 2 those of the step before again, 3 the player has left), then 4 bytes inputs for each place with 1 or 2. A packet has all
+steps that the player has not confirmed, as far as they fit into 480 bytes. Who is further behind gets the first ones and in the next packets those behind them, up to four packets' worth.
+Measured with calculated networks: 3.4 kilobytes a second for each player in a race of two and 6.1 in one of eight, both directions together, without the headers of the connection.
+
 ## After the race
 
 The host chooses in its menu, and the others see the results until its message comes. Nothing of it counts before the race is over.

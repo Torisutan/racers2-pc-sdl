@@ -20,8 +20,10 @@ void cStepCloser::Join(int place)
 
 void cStepCloser::Leave(int place)
 {
-    if (IsPlace(place))
-        m_players[place] = sPlayer();
+    if (!IsPlace(place) || !m_players[place].isHere)
+        return;
+    m_players[place] = sPlayer();
+    m_players[place].hasGone = true;
 }
 
 // The same inputs come several times, because each packet has those of the steps before again. Only the first time counts.
@@ -58,8 +60,10 @@ bool cStepCloser::Close(unsigned int now, sClosedStep &closed)
     closed = sClosedStep();
     for (int place = 0; place < NET_MOST_PLAYERS; place++) {
         sPlayer &player = m_players[place];
-        if (!player.isHere)
+        if (!player.isHere) {
+            closed.sources[place] = player.hasGone ? STEP_GONE : STEP_ABSENT;
             continue;
+        }
         const unsigned int slot = m_next % MOST_AHEAD;
         if (player.came[slot] == m_next + 1) {
             player.last = player.waiting[slot];

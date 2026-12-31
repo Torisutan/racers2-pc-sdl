@@ -235,6 +235,7 @@ set(LR2_SOURCES
     src/network/NetServerPackets.cpp
     src/network/NetSession.cpp
     src/network/NetSteps.cpp
+    src/network/NetStepRace.cpp
     src/network/NetCipher.cpp
     src/platform/sdl/File.cpp
     src/platform/sdl/Force.cpp

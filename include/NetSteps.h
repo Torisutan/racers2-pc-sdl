@@ -15,7 +15,8 @@ constexpr unsigned int NetStepTime(unsigned int step) { return (unsigned int)((u
 enum eStepSource : unsigned char {
     STEP_ABSENT,        // no player, or nothing from it for too long: the computer drives
     STEP_CAME,          // the inputs came in time
-    STEP_REPEATED       // they did not: those of the step before once more, and what was pressed in inputs that came too late
+    STEP_REPEATED,      // they did not: those of the step before once more, and what was pressed in inputs that came too late
+    STEP_GONE           // the player has left the race: from the first such step on the computer drives, everywhere
 };
 
 struct sClosedStep {
@@ -46,7 +47,7 @@ public:
 private:
     static constexpr unsigned int LONGEST_PAUSE = 100;      // milliseconds: if this computer stood still for longer, the race did too
     struct sPlayer {
-        bool         isHere, isAbsent, hasMargin;
+        bool         isHere, hasGone, isAbsent, hasMargin;
         cControlData waiting[MOST_AHEAD];
         unsigned int came[MOST_AHEAD];                      // the step + 1 whose inputs have come at this place, also too late
         cControlData last;                                  // used in the step before
