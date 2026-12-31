@@ -120,9 +120,9 @@ The code of these is byte-identical in the decomp, so the retail exe has them to
 - **Several slips in the code for the network**, which could never show because its game cannot be reached (see below). All found by reading:
   - A player who has left has no record any more, so `cNetworkControl::UpdateObject` (0x00493a40) and `DeadPlayerCallback` (0x00493760) read
     and clear the memory before the table of players: chat and timers.
-  - `StopForData` (0x004f4710) keeps a pointer into the list of players, which moves up when somebody leaves. It keeps the number now.
+  - `StopForData` (0x004f4710) keeps a pointer into the list of players, which moves up when somebody leaves. The port has no such function any more, nobody waits for a single player.
   - While it waits it wants to ask for a missing step every 90 ms, but `StartRetry` (0x004b9030) notes the time of the race, which stands still
-    then, and `GetRetryTime` compares it with the clock. So it would ask without a pause. It has its own clock now, and asks at once.
+    then, and `GetRetryTime` compares it with the clock. So it would ask without a pause. Gone from the port as well.
   - A client recognises that the host has gone by its number, which `GetHostPlayerGameID` (0x004b27f0) no longer knows then. The 0 it returns
     is right only because the first player always has the number 0.
   - `MaintainPlayerData` (0x00494670) gives a new player the first free record, but notes "alive" in the record with the number of the player's

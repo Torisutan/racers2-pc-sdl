@@ -707,7 +707,7 @@ struct cStepRace {
         unsigned int arrives;
         Bytes        packet;
     };
-    struct sPlayer : cStepPacketUser {
+    struct sPlayer final : cStepPacketUser {
         sPlayer(cStepRace &owner, const sLine &quality) : race(owner), line(quality), client(*this) {}
         void SendStepPacket(int, const unsigned char *packet, int size) override { race.Travel(toServer, line, packet, size); }
         cStepRace           &race;
@@ -718,7 +718,7 @@ struct cStepRace {
         unsigned long long   delays = 0;
         bool                 wasDown = false, isOff = false;
     };
-    struct sServer : cStepPacketUser {
+    struct sServer final : cStepPacketUser {
         explicit sServer(cStepRace &owner) : race(owner), steps(*this) {}
         void SendStepPacket(int place, const unsigned char *packet, int size) override
         {
