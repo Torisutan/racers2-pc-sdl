@@ -16,6 +16,7 @@ enum ePortOption {
     OPTION_FULL_SCREEN,
     OPTION_VSYNC,
     OPTION_FRAME_RATE,          // pictures per second at most, 0 = no limit
+    OPTION_LESS_LAG,            // pictures ahead of the last step: PictureAhead.h
     OPTION_RESTORED,
     OPTION_SMART_BOSSES,
     OPTION_UNLOCK_MULTIPLAYER,

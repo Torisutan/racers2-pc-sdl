@@ -473,13 +473,13 @@ void cWeaponNemesis::Render()
             Vector oldPosition;
             Quaternion oldFacing, facing;
             car->GetOldPQ(oldPosition, oldFacing);
-            facing.LinearInterpolatation(oldFacing, *car->GetQuaternion(), gSubFrame);
+            facing.LinearInterpolatation(oldFacing, *car->GetQuaternion(), gWorldSubFrame);
             rotation = facing;
             behind *= rotation;
             position += behind;
             centre = position;
         } else {
-            centre = gSubFrame == 0.0f ? *GetPosition() : m_renderObject->m_position;       // port
+            centre = gWorldSubFrame == 0.0f ? *GetPosition() : m_renderObject->m_position;       // port
         }
 
         // port: turned and grown between two steps

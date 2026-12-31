@@ -2,6 +2,7 @@
 #include "Times.h"
 #include "SubFrame.h"
 #include "Waterfalls.h"
+#include "PictureAhead.h"
 #include "ObjectList.h"   // cObjectList spine; GetNumWorldCameras() @0x004ab1c0 / GetWorldCamera(int) @0x004ab220
 #include "MobilePhysics.h"
 #include "Camera.h"
@@ -150,6 +151,12 @@ void cObjectList::MoveRenderObjectsToSubFrame(float subFrame)
                 object->StoreSubFrameState(*physics->GetPosition(), *physics->GetQuaternion());
                 gSubFrame = picture;
                 physics->StoreOldPQ();
+            } else if (const sExpectedPlace *const ahead = PictureAhead_Find(object)) {       // port
+                Vector pos;
+                pos.LinearInterpolation(ahead->lastPosition, ahead->position, subFrame);
+                Quaternion quat;
+                quat.LinearInterpolatation(ahead->lastFacing, ahead->facing, subFrame);
+                object->StoreSubFrameState(pos, quat);
             } else if (whole) {
                 object->StoreSubFrameState(*physics->GetPosition(), *physics->GetQuaternion());
             } else {

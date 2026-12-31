@@ -84,6 +84,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   message have room for 36, and the Outpost Vehicle has as many. `CarBricks = 20` in `settings.ini` is as retail. More bricks do not make a car stronger, they
   only fall off in smaller steps. Such a car can be raced without the setting too
 - `Restored = 1` in `settings.ini` or `/restored`: more cars, drivers, bricks and music from the files of the original, [RESTORED.md](RESTORED.md). Off by default
+- `LessLag = 1` in `settings.ini` (standard; `/nopictureahead` switches it off, `/pictureahead` on in tests): retail shows objects on their way to the last step, a 30th of a second behind the
+  calculation. The port shows them on their way to where they are expected after the next one (`PictureAhead.h`). After a crash an object may be seen up to one step too far. The race stays the same.
 - Input lag: retail reads the keys, calculates, draws and then waits for the screen. The port waits first and reads the keys as late as the screen allows (`ScreenPace.h`); the race is
   calculated as before. From the keys to the screen at 60 Hz with vertical sync 67 ms before, 8 to 13 now (Vulkan and modern, Radeon RX 9060 XT). DirectX 8 is as it was.
 - Input lag in network races: a thread takes the packets from the network when they come (`NetInbox.h`), so the time until the game looks for them does not count as time of the network;

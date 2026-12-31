@@ -21,12 +21,13 @@
 #include "SubFrame.h"
 #include "Overlay.h"
 #include "CmdLine.h"
+#include "PictureAhead.h"
 #include "PortOptions.h"
 #include "GameControl.h"
 #include "PlatformTime.h"
 #include "Times.h"
 
-float gSubFrame;    // port
+float gSubFrame, gWorldSubFrame;    // port
 unsigned gStepNumber;       // port
 #include "StateHash.h"
 
@@ -61,6 +62,13 @@ static int GoesByTheClock()
 {
     static const int does = !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between");
     return does;
+}
+
+// Tests get the pictures of the steps themselves, except with "/pictureahead".
+static bool RunsAhead()
+{
+    static const bool isWanted = CmdLine_HasArg("/pictureahead") != 0;
+    return isWanted || (GoesByTheClock() && !cApplication::GetApp()->IsEditor() && PortOption_Get(OPTION_LESS_LAG));
 }
 
 static void WaitForNextPicture()
@@ -107,6 +115,7 @@ void AppMainLoop()
     cGameLoopTimeController &s_loopTimer = cGameLoopTimeController::GetLoopTimeController();
     FPUSetLowPrecisionMode();
 
+    const bool runsAhead = RunsAhead();     // port
     float frameDelta;
     while (s_loopTimer.UpdateNewFrame(frameDelta)) {
         sTimeBarHandle *hMove = TimeBar_Start(String24("Move All Time"));
@@ -131,6 +140,8 @@ void AppMainLoop()
         }
         if (cApplication::GetApp()->IsEditor())
             list->InitialiseAllObjects();
+        if (runsAhead)
+            PictureAhead_Step(s_loopTimer.m_f4);
         StateHash_Step(s_loopTimer.m_f4);
         gStepNumber = s_loopTimer.m_f4;     // port
         Times_Step(s_loopTimer.m_f4);
@@ -149,12 +160,15 @@ void AppMainLoop()
     g_pauseMode.UpdatePauseMode();
     if (cObjectList::PhysicalAndCollidablesValid != 1)
         list->ValidatePhysicalAndCollidables();
-    gSubFrame = frameDelta;     // port
+    PictureAhead_Use(runsAhead);            // port
+    gSubFrame = frameDelta;
+    gWorldSubFrame = runsAhead ? frameDelta - 1.0f : frameDelta;
     {
         cTimed timed("Drawing");
         list->RenderAllObjects(frameDelta);
     }
-    gSubFrame = 0.0f;           // port: a step places objects as they are
+    gSubFrame = gWorldSubFrame = 0.0f;      // port: a step places objects as they are
+    PictureAhead_Use(false);
     cApplication::GetApp()->EndAppMainLoop();
     g_frameStarted = 0;
     TimeBar_Stop(hTotal);

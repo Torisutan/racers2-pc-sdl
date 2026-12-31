@@ -286,7 +286,7 @@ void cGoldenBrick::Render()
             m_renderObject->m_fadeAmount = (m_alpha);
         m_renderObject->Render();
 
-        Vector centre = gSubFrame == 0.0f ? *GetPosition() : m_renderObject->m_position;       // port
+        Vector centre = gWorldSubFrame == 0.0f ? *GetPosition() : m_renderObject->m_position;       // port
         centre.y += m_ShardOffsetY;
         Vector offset(0.0f, 0.0f, m_ShardRadius);
         Quaternion ring = m_shardOrient;

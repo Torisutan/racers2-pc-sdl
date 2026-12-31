@@ -502,9 +502,9 @@ void cWeaponSlizer::Render()
                 GetSubFrameEdges(old, oldEdgeA, oldEdgeB);
                 v[2].pos = oldEdgeA;
                 v[3].pos = oldEdgeB;
-                if (i == m_curTrailPoly && gSubFrame != 0.0f) {
-                    v[0].pos.LinearInterpolation(oldEdgeA, edgeA, gSubFrame);
-                    v[1].pos.LinearInterpolation(oldEdgeB, edgeB, gSubFrame);
+                if (i == m_curTrailPoly && gWorldSubFrame != 0.0f) {
+                    v[0].pos.LinearInterpolation(oldEdgeA, edgeA, gWorldSubFrame);
+                    v[1].pos.LinearInterpolation(oldEdgeB, edgeB, gWorldSubFrame);
                 }
                 v[2].colour = colour2;
                 v[3].colour = colour2;

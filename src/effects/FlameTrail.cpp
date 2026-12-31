@@ -167,7 +167,7 @@ float cEffectFlameTrails::GetSubFrameEnd(const sFlameTrail &trail, sFlameTrailPo
     const sFlameTrail *last = &trail;
     while (last->m_next != 0)
         last = last->m_next;
-    if (gSubFrame == 0.0f || last->m_count < 2)
+    if (gWorldSubFrame == 0.0f || last->m_count < 2)
         return 0.0f;
     const sFlameTrailPoint &point = last->m_points[last->m_count - 1];
     for (const sFlameTrailEnd &e : m_ends) {
@@ -182,7 +182,7 @@ float cEffectFlameTrails::GetSubFrameEnd(const sFlameTrail &trail, sFlameTrailPo
         const float distance = back.GetLength();
         if (distance < 0.001f)
             return 0.0f;
-        float shorter = distance * gSubFrame;
+        float shorter = distance * gWorldSubFrame;     // below 0: longer
         if (shorter > point.m_length)       // very fast cars lay several points at once
             shorter = point.m_length;
         if (last == &trail) {

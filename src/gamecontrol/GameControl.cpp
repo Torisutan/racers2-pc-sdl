@@ -1271,6 +1271,8 @@ void cGameManager::CreateSettings()
                                "TripleBuffer = 0\n"
                                "; Pictures per second at most, 0 = no limit\n"
                                "FrameRate = 0\n"
+                               "; Pictures run ahead of the calculation, so that the controls are seen sooner\n"
+                               "LessLag = 1\n"
                                "; The picture in full screen, 0 = the size of the screen\n"
                                "Width = 0\n"
                                "Height = 0\n"

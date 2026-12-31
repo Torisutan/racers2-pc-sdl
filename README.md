@@ -103,6 +103,7 @@ NVidia = 0
 VSync = 1
 TripleBuffer = 0
 FrameRate = 0
+LessLag = 1
 Width = 0
 Height = 0
 GraphicsDetail = 10
@@ -128,7 +129,8 @@ another. These are for the modern renderer: `Quality` (0 as fits the graphics ca
 fewer pixels are drawn), `FSR` (AMD's way of doing that and of smoothing edges), `HDR` (for a screen that is set to it), `MotionBlur`, `DepthOfField` and
 `RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.
 
-`VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
+`VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. With
+`LessLag = 1` the pictures run ahead of the calculation of the race, by one of its 30 steps a second, so that the controls are seen sooner. The
 speed of the game depends on neither. `Width` and `Height` are the size of the picture in full screen as chosen in the game's menu, 0 is that of the screen.
 `GraphicsDetail` and `EffectsDetail` (1 to 10) and `TextureCompression` (1 to 5) are the sliders of the same page.
 

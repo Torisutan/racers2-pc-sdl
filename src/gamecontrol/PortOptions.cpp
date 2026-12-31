@@ -36,6 +36,7 @@ static const sPortOption Options[] = {      // in the order of ePortOption
     { "Rendering", "FullScreen", 0, 1, 1, NEXT_START, "/windowed", {}, 0 },
     { "Rendering", "VSync", 0, 1, 1, WITH_RENDERER, 0, {}, 0 },
     { "Rendering", "FrameRate", 0, 1000, 0, AT_ONCE, "/framerate", {}, 0 },
+    { "Rendering", "LessLag", 0, 1, 1, AT_ONCE, "/nopictureahead", {}, 0 },
     { "Game", "Restored", 0, 1, 0, NEXT_START, "/restored", {}, 1 },
     { "Game", "SmartBosses", 0, 1, 0, NEXT_START, "/smartbosses", {}, 1 },
     { "Game", "UnlockMultiplayer", 0, 1, 0, AT_ONCE, "/unlockmultiplayer", {}, 1 },
