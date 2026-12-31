@@ -54,7 +54,8 @@ PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sOutputFragmentCode', 'o
           ('sHitsComputeCode', 'hits.comp', []), ('sSurfacesFragmentCode', 'surfaces.frag', []),
           ('sBeamsFragmentCode', 'beams.frag', []), ('sShineFragmentCode', 'shine.frag', []),
           ('sGlowFragmentCode', 'glow.frag', []), ('sBloomFragmentCode', 'bloom.frag', []),
-          ('sFastestFragmentCode', 'fastest.frag', []), ('sMotionFragmentCode', 'motion.frag', []), ('sFocusFragmentCode', 'focus.frag', [])]
+          ('sFastestFragmentCode', 'fastest.frag', []), ('sMotionFragmentCode', 'motion.frag', []), ('sFocusFragmentCode', 'focus.frag', []),
+          ('sSpeedFragmentCode', 'speed.frag', [])]
 REFERENCE = [('sPathsComputeCode', 'paths.comp', []), ('sSumsFragmentCode', 'sums.frag', [])]
 PROBES = [('sProbeListComputeCode', 'probes.comp', ['-DSTEP=0']), ('sProbeRaysComputeCode', 'probes.comp', ['-DSTEP=1']), ('sSoftProbeRaysComputeCode', 'probes.comp', ['-DSTEP=1', '-DSOFT_RAYS=1']),
           ('sProbeMixComputeCode', 'probes.comp', ['-DSTEP=2']), ('sAroundComputeCode', 'around.comp', [])]

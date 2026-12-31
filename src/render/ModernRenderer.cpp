@@ -17,6 +17,8 @@
 #include "RenderBackends.h"
 #include "ShaderRenderer.h"
 #include "SkyLight.h"
+#include "SpeedTest.h"
+#include "GameControl.h"
 #include "StateHash.h"
 #include "SubFrame.h"
 #include "Times.h"
@@ -51,7 +53,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_softRays(m_device, m_sender), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_probes(m_device), m_newProbes(1), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0), m_makesAnew(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0), m_testedLevel(-1), m_makesAnew(0)
     {
     }
 
@@ -100,10 +102,10 @@ private:
     // "/quality low", "middle", "high" or "highest": how much the picture may cost. What single options say comes first. RASTER.md E3 has what each part costs.
     enum eLevel { LEVEL_LOW, LEVEL_MIDDLE, LEVEL_HIGH, LEVEL_HIGHEST, NUM_LEVELS };
     static int WantedLevel();           // -1 = nobody said
-    // Without a wish: for a card of its own highest if it can follow rays, else high, and low for a part of the processor
+    // Without a wish what the test has found, or, if there was none: for a card of its own highest if it can follow rays, else high, and low for a part of the processor
     int  GetLevel() const
     {
-        return WantedLevel() >= 0 ? WantedLevel() : m_device.m_properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? LEVEL_LOW : m_device.m_hasRays ? LEVEL_HIGHEST : LEVEL_HIGH;
+        return WantedLevel() >= 0 ? WantedLevel() : m_testedLevel >= 0 ? m_testedLevel : m_device.m_properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? LEVEL_LOW : m_device.m_hasRays ? LEVEL_HIGHEST : LEVEL_HIGH;
     }
     int  IsFine() const { return GetLevel() >= LEVEL_HIGH; }          // soft and large shadows, light of the lava, all effects
     // What needs both the occlusion and the picture before
@@ -207,6 +209,7 @@ private:
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
     void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
+    void TestLevel();           // once for each graphics card and size of the picture
     int  MakeAnew();            // the whole output, as after a loss of the graphics card. 0 = failed
     int  CanUseOption(int option) const override;
     void UseOptions(unsigned changed) override;
@@ -333,6 +336,7 @@ private:
     int            m_restarts;          // so many times without 100 pictures in between
     int            m_goodPictures;      // since the last one
     unsigned int   m_restartTime;
+    int            m_testedLevel;       // -1 = there was no test
     int            m_makesAnew;         // other options were chosen in the menu
 };
 
@@ -419,19 +423,59 @@ int cModernRenderer::OpenOutput()
     return 1;
 }
 
+static const float SPEED_TO_LOW = 1.0f;         // milliseconds of the low level for each of the test
+static const float MOST_TIME = 16.0f;           // milliseconds for a picture
+
+// "Quality: automatic": how long each level would take on this graphics card, as the parts of the picture cost nearly the same compared to each other on all of
+// them (RASTER.md E3). It is asked once and kept in settings.ini. Not in tests, whose pictures must not depend on the clock; "/speedtest" asks there as well, and again.
+void cModernRenderer::TestLevel()
+{
+    const int isTest = CmdLine_HasArg("/fast") || CmdLine_HasArg("/between") || CmdLine_HasArg("/statehash") || CmdLine_HasArg("/pictures") || CmdLine_HasArg("/times");
+    m_testedLevel = -1;
+    if (m_followsRays || (!CmdLine_HasArg("/speedtest") && (isTest || WantedLevel() >= 0)))
+        return;
+    const VkPhysicalDeviceProperties &card = m_device.m_properties;
+    const int width = g_screenSize->w, height = g_screenSize->h;
+    unsigned about = 1;                 // another number here makes everybody ask again
+    for (const unsigned part : { card.vendorID, card.deviceID, (unsigned)width, (unsigned)height })
+        about = about * 16777619u + part;
+    const int thisCard = (int)(about & 0x7fffffffu);
+    int level, forCard;
+    if (!CmdLine_HasArg("/speedtest") && cGameManager::ReadSetting("Rendering", "TestedFor", &forCard) && forCard == thisCard &&
+        cGameManager::ReadSetting("Rendering", "TestedQuality", &level) && level >= 1 && level <= NUM_LEVELS) {
+        m_testedLevel = level - 1;
+        return;
+    }
+    const float time = MeasureSpeed(m_device, m_window, m_textureTable, width, height);
+    if (time <= 0.0f)
+        return;
+    static const float costs[NUM_LEVELS] = { 1.0f, 1.55f, 2.75f, 4.2f };       // compared to low
+    const float low = time * SPEED_TO_LOW;
+    m_testedLevel = LEVEL_LOW;
+    for (int i = LEVEL_MIDDLE; i < (m_device.m_hasRays ? NUM_LEVELS : LEVEL_HIGHEST); i++)
+        if (low * costs[i] <= MOST_TIME)
+            m_testedLevel = i;
+    Log("The graphics card needs %.2f ms for the test at %d x %d, so the quality is %d of 4", (double)time, width, height, m_testedLevel + 1);
+    if (!isTest) {
+        cGameManager::WriteSetting("Rendering", "TestedQuality", m_testedLevel + 1);
+        cGameManager::WriteSetting("Rendering", "TestedFor", thisCard);
+    }
+}
+
 int cModernRenderer::StartOutput()
 {
     // Whether the card can follow rays decides about the level, so they are asked for if nobody has chosen one
     if (!m_device.Start(VULKAN_MODERN, (WantsRays() || (WantedLevel() < 0 && !m_followsRays)) && (m_followsRays || !CmdLine_HasArg("/softrays"))))
         return 0;
-    if (!m_followsRays && !WantsRays())
-        m_device.m_hasRays = 0;         // it can, but this level has no use for them
     if (!m_window.Start(WaitsForScreen()))
         return 0;
     if (!m_sender.Start() || !m_textureTable.Start(NUM_TEXTURES)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
+    TestLevel();
+    if (!m_followsRays && !WantsRays())
+        m_device.m_hasRays = 0;         // it can, but this level has no use for them
     if (m_followsRays && !m_device.m_hasRays) {
         SetStartError("The graphics card \"%s\" cannot follow rays.", m_device.m_properties.deviceName);
         return 0;

@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 963811bc07207910972f9ef6f4cf1d14991b30407e9e3240f390177d5aff7232
+// checksum: 4e3ed8f121186a3552e4adea6898e0edd22f59b21b85cb558cc78e6d9678ced6
 #include <stdint.h>
 
 // object.vert -DTERRAIN=0 -DONLY_DEPTH=0
