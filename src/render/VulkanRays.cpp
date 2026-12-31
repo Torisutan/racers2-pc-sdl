@@ -70,115 +70,6 @@ void cVulkanRays::Stop()
     m_size = 0;
 }
 
-void cVulkanRays::WarmUpThread(void *rays)
-{
-    static_cast<const cVulkanRays *>(rays)->WarmUp();
-}
-
-// A driver may make its own shaders for structures when the first of each kind is written into a command buffer: 0.45 s with that of Mesa for AMD, if
-// it has not kept them. So all kinds are written once here, few and many triangles, and then thrown away: the graphics card never sees it.
-// What fails is not reported: it comes again when it is needed.
-void cVulkanRays::WarmUp() const
-{
-    const uint32_t MANY = 4096, MANY_THINGS = 1024, ORDER_SIZE = 3 * MANY * sizeof(uint16_t), NUM_POINTS = 1024;
-    const VkDevice device = m_device.m_device;
-    cVulkanMemory memory(m_device, 4 << 20, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
-                                            VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
-    sVulkanPart input;
-    VkCommandPool pool = VK_NULL_HANDLE;
-    VkCommandBuffer commands = VK_NULL_HANDLE;
-    VkQueryPool queries = VK_NULL_HANDLE;
-    VkCommandPoolCreateInfo poolInfo = {};
-    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-    poolInfo.queueFamilyIndex = m_device.m_family;
-    VkQueryPoolCreateInfo queryInfo = {};
-    queryInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
-    queryInfo.queryType = VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR;
-    queryInfo.queryCount = 1;
-    VkCommandBufferAllocateInfo bufferInfo = {};
-    bufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    bufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    bufferInfo.commandBufferCount = 1;
-    VkCommandBufferBeginInfo begin = {};
-    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-    int good = vk.CreateCommandPool(device, &poolInfo, 0, &pool) == VK_SUCCESS && vk.CreateQueryPool(device, &queryInfo, 0, &queries) == VK_SUCCESS;
-    bufferInfo.commandPool = pool;
-    good = good && vk.AllocateCommandBuffers(device, &bufferInfo, &commands) == VK_SUCCESS && vk.BeginCommandBuffer(commands, &begin) == VK_SUCCESS &&
-           memory.TakeForBuffer(MANY_THINGS * sizeof(VkAccelerationStructureInstanceKHR), input, 256);
-    cSystemVector<VkAccelerationStructureKHR> made;
-    // Like AddJob and Finish: still, moving, adapted, and those over all
-    for (int kind = 0; kind < 8 && good; kind++) {
-        const int isMany = kind & 1, isTop = kind / 2 == 3, moves = kind / 2 == 1 || kind / 2 == 2, adapts = kind / 2 == 2;
-        VkAccelerationStructureGeometryKHR geometry = {};
-        geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
-        geometry.geometryType = isTop ? VK_GEOMETRY_TYPE_INSTANCES_KHR : VK_GEOMETRY_TYPE_TRIANGLES_KHR;
-        if (isTop) {
-            geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
-            geometry.geometry.instances.data.deviceAddress = memory.GetAddress(input);
-        } else {
-            VkAccelerationStructureGeometryTrianglesDataKHR &triangles = geometry.geometry.triangles;
-            triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
-            triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
-            triangles.vertexData.deviceAddress = memory.GetAddress(input) + ORDER_SIZE;
-            triangles.vertexStride = 3 * sizeof(float);
-            triangles.maxVertex = NUM_POINTS - 1;
-            triangles.indexType = VK_INDEX_TYPE_UINT16;
-            triangles.indexData.deviceAddress = memory.GetAddress(input);
-        }
-        VkAccelerationStructureBuildGeometryInfoKHR build = {};
-        build.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
-        build.type = isTop ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
-        build.flags = isTop ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR :
-                      moves ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR :
-                              VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR;
-        build.mode = adapts ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
-        build.geometryCount = 1;
-        build.pGeometries = &geometry;
-        const uint32_t count = isTop ? isMany ? MANY_THINGS : 1 : isMany ? MANY : 2;
-        VkAccelerationStructureBuildSizesInfoKHR sizes = {};
-        sizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
-        vk.GetAccelerationStructureBuildSizesKHR(device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &build, &count, &sizes);
-        sVulkanPart scratch, room;
-        VkAccelerationStructureKHR structure = VK_NULL_HANDLE;
-        good = memory.TakeForBuffer(std::max(sizes.buildScratchSize, sizes.updateScratchSize), scratch, m_scratchAlignment) &&
-               memory.TakeForBuffer(sizes.accelerationStructureSize, room, 256);
-        if (!good)
-            break;
-        VkAccelerationStructureCreateInfoKHR info = {};
-        info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
-        info.buffer = memory.GetBuffer(room);
-        info.offset = room.offset;
-        info.size = sizes.accelerationStructureSize;
-        info.type = build.type;
-        good = vk.CreateAccelerationStructureKHR(device, &info, 0, &structure) == VK_SUCCESS;
-        if (!good)
-            break;
-        made.push_back(structure);
-        build.srcAccelerationStructure = adapts ? structure : VK_NULL_HANDLE;
-        build.dstAccelerationStructure = structure;
-        build.scratchData.deviceAddress = memory.GetAddress(scratch);
-        const VkAccelerationStructureBuildRangeInfoKHR range = { count, 0, 0, 0 };
-        const VkAccelerationStructureBuildRangeInfoKHR *const ranges = &range;
-        vk.CmdBuildAccelerationStructuresKHR(commands, 1, &build, &ranges);
-    }
-    if (good) {                                 // Pack
-        VkCopyAccelerationStructureInfoKHR info = {};
-        info.sType = VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR;
-        info.src = made[0];
-        info.dst = made[1];
-        info.mode = VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR;
-        vk.CmdCopyAccelerationStructureKHR(commands, &info);
-        vk.CmdResetQueryPool(commands, queries, 0, 1);
-        vk.CmdWriteAccelerationStructuresPropertiesKHR(commands, 1, &made[0], VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, queries, 0);
-    }
-    vk.DestroyCommandPool(device, pool, 0);     // with its buffer
-    vk.DestroyQueryPool(device, queries, 0);
-    for (const VkAccelerationStructureKHR structure : made)
-        vk.DestroyAccelerationStructureKHR(device, structure, 0);
-    memory.Stop();
-    Log("The kinds of structures for rays are ready");
-}
-
 // ---- structures
 
 int cVulkanRays::MakeStructure(VkAccelerationStructureTypeKHR type, VkDeviceSize size, sStructure &structure)
@@ -524,6 +415,116 @@ static void Wait(VkCommandBuffer commands, VkPipelineStageFlags2 before, VkAcces
 static const VkPipelineStageFlags2 BUILDING = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR;
 static const VkPipelineStageFlags2 LOOKING = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
 static const VkAccessFlags2 READ = VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR, WRITTEN = VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+
+void cVulkanRays::WarmUpThread(void *rays)
+{
+    static_cast<const cVulkanRays *>(rays)->WarmUp();
+}
+
+// A driver may make its own shaders for structures when the first of each kind is written into a command buffer: 0.45 s with that of Mesa for AMD, if
+// it has not kept them. So all kinds are written once here, few and many triangles, and then thrown away: the graphics card never sees it.
+// What fails is not reported: it comes again when it is needed.
+void cVulkanRays::WarmUp() const
+{
+    const uint32_t MANY = 4096, MANY_THINGS = 1024, ORDER_SIZE = 3 * MANY * sizeof(uint16_t), NUM_POINTS = 1024;
+    const VkDevice device = m_device.m_device;
+    cVulkanMemory memory(m_device, 4 << 20, VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT |
+                                            VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
+    sVulkanPart input;
+    VkCommandPool pool = VK_NULL_HANDLE;
+    VkCommandBuffer commands = VK_NULL_HANDLE;
+    VkQueryPool queries = VK_NULL_HANDLE;
+    VkCommandPoolCreateInfo poolInfo = {};
+    poolInfo.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    poolInfo.queueFamilyIndex = m_device.m_family;
+    VkQueryPoolCreateInfo queryInfo = {};
+    queryInfo.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    queryInfo.queryType = VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR;
+    queryInfo.queryCount = 1;
+    VkCommandBufferAllocateInfo bufferInfo = {};
+    bufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    bufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    bufferInfo.commandBufferCount = 1;
+    VkCommandBufferBeginInfo begin = {};
+    begin.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    int good = vk.CreateCommandPool(device, &poolInfo, 0, &pool) == VK_SUCCESS && vk.CreateQueryPool(device, &queryInfo, 0, &queries) == VK_SUCCESS;
+    bufferInfo.commandPool = pool;
+    good = good && vk.AllocateCommandBuffers(device, &bufferInfo, &commands) == VK_SUCCESS && vk.BeginCommandBuffer(commands, &begin) == VK_SUCCESS &&
+           memory.TakeForBuffer(MANY_THINGS * sizeof(VkAccelerationStructureInstanceKHR), input, 256);
+    cSystemVector<VkAccelerationStructureKHR> made;
+    // Like AddJob and Finish: still, moving, adapted, and those over all
+    for (int kind = 0; kind < 8 && good; kind++) {
+        const int isMany = kind & 1, isTop = kind / 2 == 3, moves = kind / 2 == 1 || kind / 2 == 2, adapts = kind / 2 == 2;
+        VkAccelerationStructureGeometryKHR geometry = {};
+        geometry.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR;
+        geometry.geometryType = isTop ? VK_GEOMETRY_TYPE_INSTANCES_KHR : VK_GEOMETRY_TYPE_TRIANGLES_KHR;
+        if (isTop) {
+            geometry.geometry.instances.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR;
+            geometry.geometry.instances.data.deviceAddress = memory.GetAddress(input);
+        } else {
+            VkAccelerationStructureGeometryTrianglesDataKHR &triangles = geometry.geometry.triangles;
+            triangles.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
+            triangles.vertexFormat = VK_FORMAT_R32G32B32_SFLOAT;
+            triangles.vertexData.deviceAddress = memory.GetAddress(input) + ORDER_SIZE;
+            triangles.vertexStride = 3 * sizeof(float);
+            triangles.maxVertex = NUM_POINTS - 1;
+            triangles.indexType = VK_INDEX_TYPE_UINT16;
+            triangles.indexData.deviceAddress = memory.GetAddress(input);
+        }
+        VkAccelerationStructureBuildGeometryInfoKHR build = {};
+        build.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR;
+        build.type = isTop ? VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR : VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+        build.flags = isTop ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR :
+                      moves ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR :
+                              VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR | VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_COMPACTION_BIT_KHR;
+        build.mode = adapts ? VK_BUILD_ACCELERATION_STRUCTURE_MODE_UPDATE_KHR : VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR;
+        build.geometryCount = 1;
+        build.pGeometries = &geometry;
+        const uint32_t count = isTop ? isMany ? MANY_THINGS : 1 : isMany ? MANY : 2;
+        VkAccelerationStructureBuildSizesInfoKHR sizes = {};
+        sizes.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR;
+        vk.GetAccelerationStructureBuildSizesKHR(device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR, &build, &count, &sizes);
+        sVulkanPart scratch, room;
+        VkAccelerationStructureKHR structure = VK_NULL_HANDLE;
+        good = memory.TakeForBuffer(std::max(sizes.buildScratchSize, sizes.updateScratchSize), scratch, m_scratchAlignment) &&
+               memory.TakeForBuffer(sizes.accelerationStructureSize, room, 256);
+        if (!good)
+            break;
+        VkAccelerationStructureCreateInfoKHR info = {};
+        info.sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR;
+        info.buffer = memory.GetBuffer(room);
+        info.offset = room.offset;
+        info.size = sizes.accelerationStructureSize;
+        info.type = build.type;
+        good = vk.CreateAccelerationStructureKHR(device, &info, 0, &structure) == VK_SUCCESS;
+        if (!good)
+            break;
+        made.push_back(structure);
+        build.srcAccelerationStructure = adapts ? structure : VK_NULL_HANDLE;
+        build.dstAccelerationStructure = structure;
+        build.scratchData.deviceAddress = memory.GetAddress(scratch);
+        const VkAccelerationStructureBuildRangeInfoKHR range = { count, 0, 0, 0 };
+        const VkAccelerationStructureBuildRangeInfoKHR *const ranges = &range;
+        vk.CmdBuildAccelerationStructuresKHR(commands, 1, &build, &ranges);
+    }
+    if (good) {                                 // Pack
+        VkCopyAccelerationStructureInfoKHR info = {};
+        info.sType = VK_STRUCTURE_TYPE_COPY_ACCELERATION_STRUCTURE_INFO_KHR;
+        info.src = made[0];
+        info.dst = made[1];
+        info.mode = VK_COPY_ACCELERATION_STRUCTURE_MODE_COMPACT_KHR;
+        Wait(commands, BUILDING, WRITTEN, BUILDING, READ | WRITTEN);
+        vk.CmdCopyAccelerationStructureKHR(commands, &info);
+        vk.CmdResetQueryPool(commands, queries, 0, 1);
+        vk.CmdWriteAccelerationStructuresPropertiesKHR(commands, 1, &made[0], VK_QUERY_TYPE_ACCELERATION_STRUCTURE_COMPACTED_SIZE_KHR, queries, 0);
+    }
+    vk.DestroyCommandPool(device, pool, 0);     // with its buffer
+    vk.DestroyQueryPool(device, queries, 0);
+    for (const VkAccelerationStructureKHR structure : made)
+        vk.DestroyAccelerationStructureKHR(device, structure, 0);
+    memory.Stop();
+    Log("The kinds of structures for rays are ready");
+}
 
 // As many at once as have room for what they work with.
 void cVulkanRays::RunJobs(VkCommandBuffer commands, cSystemVector<sJob> &jobs)
