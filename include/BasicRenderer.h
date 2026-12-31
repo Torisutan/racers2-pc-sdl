@@ -237,6 +237,7 @@ protected:
     // g_screenSize has changed: a renderer with a picture needs a new one. 0 = failed; then it is called again with the old size.
     virtual int ResizeOutput() { return 1; }
     // The size of the screen, and the largest picture that has room there, for the sizes that the menu offers.
+    static int WaitsForScreen();        // vertical sync, but not for tests, which need not take as long
     virtual void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const { width = roomWidth = 1600, height = roomHeight = 1200; }
     // Nobody has chosen a size yet, so OpenOutput may put one into g_screenSize that suits the screen.
     int m_sizeIsOpen;

@@ -47,6 +47,8 @@ enum eMenuType { eMenuType_unreconstructed };
 enum eMenuControllers { eMenuControllers_unreconstructed };
 
 const int MENU_RACE_OPTIONS = 0x31;      // port: a page after the last one of retail
+const int MENU_PORT = 0x32;              // port: what it adds, see PortOptions.h; behind it one page for each ePortPage
+const int MENU_PORT_PAGES = 0x33;
 
 // The front end's menu or the pause menu. Type from LR2.MAP (9eMenuMode), values from CreateMenuItems 0x0041c710; value names [inferred].
 enum eMenuMode {
@@ -72,6 +74,7 @@ enum eMenuItems {
     eMenuItemLeagueTracks = 17
 };
 
+#include "PortOptionTexts.h"
 #include "LayoutCheck.h"
 
 #include "Object.h"                          // cObject spine base (0x58, polymorphic)
@@ -129,7 +132,7 @@ struct cMenuManager : cObject {
     int        m_yesNoDirty;                 // +0x1e4  latched by StartYesNoSubMenu
     int        m_canCancel;                  // +0x1e8  CanCancelMenu gate
     int        m_unk1ec;                     // +0x1ec  CreateMenu flag (role not attested)
-    int        m_optionDisabled[5];          // +0x1f0  per-option disable (IsOptionValid, options 0..4)
+    int        m_optionDisabled[10];         // +0x1f0  per-option disable (IsOptionValid, options 0..4); port: 5..9 are those of the more lines
     int        m_saveLoadState;              // +0x204  NotifyLoadSaveHasFinished dispatch
     int        m_yesNoActive;                // +0x208  a yes/no sub-menu is up
     cYesNo    *m_yesNo;                      // +0x20c  the owned cYesNo sub-menu widget
@@ -149,6 +152,9 @@ struct cMenuManager : cObject {
     // Base +0x26c / stride 4 / 18 slots: GetMenuItem 0x00420c80 `lea edx,[ecx+eax*4+26Ch]`, jump table of
     // 18 entries; +0x26c + 18*4 = +0x2b4 closes the object. Slot 17 (+0x2b0) is the last widget.
     cMenuItem *m_items[18];                  // +0x26c..0x2b3
+    // Port: a page has room for five lines and the way back. One with more takes the texts of the box beside the menu, which it must not have then:
+    // the lines are the items 0 to 4, then 9 to 13, then 5.
+    int        m_moreLines;
 
     cMenuManager(sInitMenuManager *init);    // 0x0041c310 (PS2 __ct__12cMenuManagerFP16sInitMenuManager 0x296580)
     // --- virtual table, exact PC slot order (cObject supplies slots 0..3) ---
@@ -203,6 +209,9 @@ struct cMenuManager : cObject {
     void ShowRaceOption(int item, int flags);     // port
     void ChangeRaceOption(int step);              // port
     void ShowGameLock(int isOpen);           // port
+    int  GetPortPage() const { return m_currentMenu >= MENU_PORT_PAGES && m_currentMenu < MENU_PORT_PAGES + PORT_PAGES ? m_currentMenu - MENU_PORT_PAGES : -1; }     // port
+    void CreatePortPage(int page);           // port
+    void ChangePortOption(int step);              // port
     void UpdateDynamicMenuOptions(const sEdgeControlData &edge);  // 0x00422c60 (PS2 0x0029fb40)
     int  UpdateLeftRightMenuItems(const sEdgeControlData &edge, int &flagOut, int &valueOut);  // 0x00422b30
     void SetWaitForKeyPress(int p2);         // 0x00422fa0 (PS2 0x002A0000)

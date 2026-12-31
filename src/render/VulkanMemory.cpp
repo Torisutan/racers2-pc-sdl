@@ -13,7 +13,7 @@ static VkDeviceAddress FindAddress(const cVulkanDevice &device, VkBuffer buffer,
 // ---- blocks
 
 cVulkanMemory::cVulkanMemory(cVulkanDevice &device, VkDeviceSize blockSize, VkBufferUsageFlags usage)
-    : m_device(device), m_blockSize(blockSize), m_usage(usage)
+    : m_device(device), m_blockSize(blockSize), m_usage(usage), m_moreUsage(0)
 {
 }
 
@@ -67,7 +67,7 @@ int cVulkanMemory::AddBlock(const VkMemoryRequirements &needs)
             VkBufferCreateInfo info = {};
             info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
             info.size = size;
-            info.usage = m_usage;
+            info.usage = m_usage | m_moreUsage;
             info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
             if (vk.CreateBuffer(m_device.m_device, &info, 0, &block.buffer) != VK_SUCCESS)
                 return -1;
@@ -421,7 +421,7 @@ void *cVulkanStream::Take(VkDeviceSize size, VkDeviceSize alignment, sPlace &pla
     if (m_buffer == buffers.size()) {
         sVulkanMapped more;
         if (!more.Make(m_device, size > SIZE ? size : (VkDeviceSize)SIZE,
-                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | m_usage,
+                       VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | m_usage | m_moreUsage,
                        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))
             return 0;
         buffers.push_back(more);

@@ -8,6 +8,7 @@
 struct cVulkanScreen {
     explicit cVulkanScreen(cVulkanDevice &device);
     int  Start(int vSync);      // 0 = failed, SetStartError has the reason
+    void SetVSync(int vSync) { m_vSync = vSync; m_outdated = 1; }
     void Stop();                // waits until the graphics card is done
 
     VkCommandBuffer Commands(); // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
@@ -20,6 +21,7 @@ struct cVulkanScreen {
     void Show(VkImage picture, int width, int height, const sPlace &place);
     enum eColours { COLOURS_PLAIN, COLOURS_HDR10 };      // output.frag knows the numbers
     eColours Colours() const { return m_colours; }      // what the window takes. Others than PLAIN only with cVulkanDevice::m_wantsHdr
+    int  CanHdr() const { return m_canHdr; }            // could it have been HDR10?
     void TellBrightness(float peak);    // the most in the pictures, in candela per square metre. Only for HDR10
     int  Finish();              // sends the commands and waits until they are done. 0 = failed
 
@@ -43,7 +45,7 @@ private:
     int            m_current;
     int            m_drawing;           // Commands has been called for the current picture
     uint64_t       m_number, m_done;
-    int            m_vSync;
+    int            m_vSync, m_canHdr;
 
     VkSwapchainKHR           m_swapchain;
     int                      m_width, m_height;         // of its pictures

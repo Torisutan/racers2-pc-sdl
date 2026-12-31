@@ -15,6 +15,7 @@ set(LR2_SOURCES
     src/debug/Times.cpp
     src/demo/DemoMode.cpp
     src/gamecontrol/GameControl.cpp
+    src/gamecontrol/PortOptions.cpp
     src/gamedata/GameData.cpp
     src/gamedata/CarLockData.cpp
     src/pause/PauseMode.cpp
@@ -29,6 +30,7 @@ set(LR2_SOURCES
     src/menu_box/MenuBox.cpp
     src/menu_items/MenuItems.cpp
     src/menu/MenuCtor.cpp
+    src/menu/PortOptionTexts.cpp
     src/menu/Menu.cpp
     src/messagebox/MessageBox.cpp
     src/mousecontrol/MouseControl.cpp

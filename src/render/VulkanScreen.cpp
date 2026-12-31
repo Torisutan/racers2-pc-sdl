@@ -8,7 +8,7 @@
 static const uint64_t PATIENCE = 100000000;     // a tenth of a second, in nanoseconds
 
 cVulkanScreen::cVulkanScreen(cVulkanDevice &device)
-    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_number(1), m_done(0), m_vSync(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
+    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_number(1), m_done(0), m_vSync(0), m_canHdr(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
       m_windowHeight(0), m_outdated(0), m_colours(COLOURS_PLAIN), m_peak(0.0f)
 {
 }
@@ -126,6 +126,9 @@ int cVulkanScreen::Resize()
         !m_device.Check(limits.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT ? VK_SUCCESS : VK_ERROR_FEATURE_NOT_PRESENT, "copying to the window"))
         return 0;
 
+    eColours colours;
+    ChooseFormat(formats, true, colours);
+    m_canHdr = colours == COLOURS_HDR10;
     const VkSurfaceFormatKHR format = ChooseFormat(formats, m_device.m_wantsHdr != 0, m_colours);
     VkSwapchainCreateInfoKHR info = {};
     info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;

@@ -69,11 +69,13 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "NameEntry.h"         // cNameEntry (ctor 0x004243b0)
 #include "ControllerConfig.h"  // cControllerConfig (ctor 0x00415760)
 #include "CmdLine.h"
+#include "PortOptionTexts.h"
 #include "NetworkManager.h"
 #include "NetworkMenu.h"       // cLobbyDetailsDisplay (ctor 0x004258d0)
 #include "NetMessages.h"       // CleanNetLetter
 #include "LeagueTracks.h"      // cLeagueTracks (ctor 0x00416b20)
 #include "SecondaryControls.h"  // cSecondaryControls::AreControllersPresent
+#include <algorithm>
 #include <iterator>      // std::size
 
 
@@ -293,11 +295,26 @@ void cMenuManager::SetNextActivePlayers(int v)
 // Count how many of the 6 tab entries (@0x230, each a ptr) have a non-zero short at +4.
 void cMenuManager::FindNumMenuOptions()
 {
-    m_numMenuOptions = 0;
+    m_numMenuOptions = m_moreLines;
     for (int i = 0; i < 6; i++)
         if (m_text[i]->text[0] != 0)
             m_numMenuOptions = m_numMenuOptions + 1;
 }
+
+// Port: see cMenuManager::m_moreLines.
+enum { LINES_OF_RETAIL = 5, MOST_LINES = 10, LINE_BACK = MOST_LINES, FIRST_MORE_ITEM = 9 };
+static int GetLine(int item) { return item == 5 ? LINE_BACK : item < LINES_OF_RETAIL ? item : item - FIRST_MORE_ITEM + LINES_OF_RETAIL; }
+static int GetItem(int line) { return line == LINE_BACK ? 5 : line < LINES_OF_RETAIL ? line : line - LINES_OF_RETAIL + FIRST_MORE_ITEM; }
+
+// Port: the pages behind "Port".
+static const struct sPortPage {
+    int         lines;
+    ePortOption options[MOST_LINES];
+} PortPages[PORT_PAGES] = {
+    { 8, { OPTION_RENDERER, OPTION_QUALITY, OPTION_UPSCALING, OPTION_FSR, OPTION_HDR, OPTION_MOTION_BLUR, OPTION_DEPTH_OF_FIELD, OPTION_RAY_REFLECTIONS } },
+    { 3, { OPTION_FULL_SCREEN, OPTION_VSYNC, OPTION_FRAME_RATE } },
+    { 4, { OPTION_RESTORED, OPTION_SMART_BOSSES, OPTION_UNLOCK_MULTIPLAYER, OPTION_CAR_BRICKS } },
+};
 
 // cMenuManager::GetParentMenuType()  (OG FUN_004231d0, 40B; [inferred])
 // Return the parent menu's type when the parent shares the current menu's controller, else -1.
@@ -341,6 +358,8 @@ void cMenuManager::PlayMenuSound(int s)
 // cMenuManager::IsOptionValid(int)  (OG FUN_00423020, 56B; [inferred])
 int cMenuManager::IsOptionValid(int i)
 {
+    if (i >= FIRST_MORE_ITEM && i < FIRST_MORE_ITEM + m_moreLines)      // port
+        return m_optionDisabled[GetLine(i)] == 0;
     if (i >= 0 && i <= 5 &&
         m_text[i]->text[0] != 0 &&
         (i > 4 || m_optionDisabled[i] == 0))
@@ -901,6 +920,8 @@ void cMenuManager::RemoveMenu(int p2)
         if (st == 0xd || st == 0xe || st == 0x27 || st == 0x26)
             gTheGameManager.m_secondaryMgr->SetSoundSettings();   // 0x00427910 (was the [inferred] view sSecMgr427910::RemoveSecondaryMenu)
     }
+    if (GetPortPage() >= 0)             // port: however it is left, as the lines are already in settings.ini
+        PortOptions_Use();
     int i;
     for (i = 0; i < 0xe; i++)
         HighlightItem(i, 0);
@@ -1172,6 +1193,9 @@ int cMenuManager::SelectMenuItem()
             break;
         case 4:
             PushMenu(0xc, -1, 0);
+            break;
+        case FIRST_MORE_ITEM:           // port
+            PushMenu(MENU_PORT, -1, 0);
             break;
         case 5:
             PopMenu(1, 1);
@@ -1465,6 +1489,20 @@ int cMenuManager::SelectMenuItem()
             ret = 0;
             break;
         }
+        break;
+    case MENU_PORT:
+        if (item == 5)
+            PopMenu(1, 1);
+        else
+            PushMenu(MENU_PORT_PAGES + item, -1, 0);
+        break;
+    case MENU_PORT_PAGES + PORT_PAGE_PICTURE:
+    case MENU_PORT_PAGES + PORT_PAGE_SCREEN:
+    case MENU_PORT_PAGES + PORT_PAGE_GAME:
+        if (item == 5)
+            PopMenu(1, 1);
+        else
+            ChangePortOption(1);
         break;
     case MENU_RACE_OPTIONS:
         if (item == 5)
@@ -2233,6 +2271,8 @@ void cMenuManager::SetMenuClipWindow(const sPoint &mn, const sPoint &mx)
 {
     for (int i = 0; i < 8; i++)
         m_text[i]->SetClipWindow(mn, mx);
+    for (int i = 0; i < m_moreLines; i++)
+        m_text[FIRST_MORE_ITEM + i]->SetClipWindow(mn, mx);
 
     for (int i = 0; i < 0x12; i++) {
         cMenuItem *it = m_items[i];
@@ -2383,7 +2423,8 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
                 leftClick = 1;
             if (mouse->m_buttonsPressed & 2)
                 rightClick = 1;
-            for (i = 0; i <= 5; i++) {
+            for (int line = 0; line <= LINE_BACK; line++) {
+                i = GetItem(line);
                 if (IsOptionValid(i) && mouse->IsCursorWithinStringBounds(m_text[i])) {
                     m_highlight = i;
                     break;
@@ -2393,21 +2434,23 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
             mouse->GetCursorPosition(position);
             if (!(m_cursor == position)) {
                 if (m_highlight != -1)
-                    step = m_highlight - item;
+                    step = GetLine(m_highlight) - GetLine(item);
                 m_cursor = position;
             }
             if (leftClick && m_highlight != -1)
-                step = m_highlight - item;
+                step = GetLine(m_highlight) - GetLine(item);
         }
 
         int changed = 0;
         if (step != 0) {
+            int line = GetLine(item);
             do {
-                newItem += step;
-                if (newItem < 0)
-                    newItem = 5;
-                else if (newItem > 5)
-                    newItem = 0;
+                line += step;
+                if (line < 0)
+                    line = LINE_BACK;
+                else if (line > LINE_BACK)
+                    line = 0;
+                newItem = GetItem(line);
             } while (!IsOptionValid(newItem));
             if (newItem != item) {
                 HighlightItem(item, 0);
@@ -2425,6 +2468,11 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
             handled = UpdateLeftRightMenuItems(edge, playSound, sound);
             if (m_currentMenu == MENU_RACE_OPTIONS && newItem < RACE_OPTIONS && (edge.analogEdge & 3)) {     // left, right
                 ChangeRaceOption(edge.analogEdge & 1 ? -1 : 1);
+                playSound = handled = 1;
+                sound = 3;
+            }
+            if (GetPortPage() >= 0 && newItem != 5 && (edge.analogEdge & 3)) {
+                ChangePortOption(edge.analogEdge & 1 ? -1 : 1);
                 playSound = handled = 1;
                 sound = 3;
             }
@@ -2510,8 +2558,8 @@ void cMenuManager::FindMenuBounds()
     m_menuMin = sPoint(1.0f, 1.0f);
     m_menuMax = sPoint(0.0f, 0.0f);
     int i;
-    for (i = 0; i < 8; i++) {
-        if (m_text[i]->text[0] != 0) {
+    for (i = 0; i < FIRST_MORE_ITEM + m_moreLines; i++) {
+        if (i != 8 && m_text[i]->text[0] != 0) {
             sPoint mn, mx;
             m_text[i]->GetStringBounds(mn, mx);
             if (mn.x < m_menuMin.x)
@@ -2562,6 +2610,23 @@ void cMenuManager::FindMenuBounds()
             m_text[1]->SetText(243, 1, 0.0f);
         }
         break;
+    }
+    if (GetPortPage() >= 0) {           // port: room for the longest value of each line
+        const sPortPage &page = PortPages[GetPortPage()];
+        for (int line = 0; line < page.lines; line++) {
+            const ePortOption option = page.options[line];
+            cTextString *const text = m_text[GetItem(line)];
+            int least, most;
+            PortOption_GetRange(option, least, most);
+            for (int value = least; value <= most && value <= least + 4; value++) {     // a number behind these is not longer
+                text->SetText((const unsigned short *)GetPortOptionText(option, value).c_str(), 1, 0.0f);
+                sPoint mn, mx;
+                text->GetStringBounds(mn, mx);
+                m_menuMin.x = std::min(m_menuMin.x, mn.x);
+                m_menuMax.x = std::max(m_menuMax.x, mx.x);
+            }
+            text->SetText((const unsigned short *)GetPortOptionText(option, PortOption_GetChosen(option)).c_str(), 1, 0.0f);
+        }
     }
     if (low.x >= 0.0f)
         m_menuMin.x = low.x;
@@ -2974,6 +3039,34 @@ void cMenuManager::ChangeRaceOption(int step)
     HighlightItem(item, 1);
 }
 
+// Port: the pages behind "Port", with lines as above.
+void cMenuManager::CreatePortPage(int page)
+{
+    m_text[6]->SetText((const unsigned short *)GetPortPageTitle((ePortPage)page), 0, 0.0f);
+    const int lines = PortPages[page].lines;
+    m_moreLines = lines > LINES_OF_RETAIL ? lines - LINES_OF_RETAIL : 0;
+    bool waits = false;
+    for (int line = 0; line < lines; line++) {
+        const ePortOption option = PortPages[page].options[line];
+        m_text[GetItem(line)]->SetText((const unsigned short *)GetPortOptionText(option, PortOption_GetChosen(option)).c_str(), 0, 0.0f);
+        m_optionDisabled[line] = !PortOption_IsOpen(option);
+        waits = waits || PortOption_WaitsForStart(option);
+    }
+    m_text[5]->SetText(6, 0, 0.0f);
+    if (waits)
+        m_text[7]->SetText((const unsigned short *)GetPortStartNote(), 0, 0.0f);
+    m_text[8]->SetText(0xa8, 0, 0.0f);
+}
+
+void cMenuManager::ChangePortOption(int step)
+{
+    const int item = GetCurrentItem();
+    const ePortOption option = PortPages[GetPortPage()].options[GetLine(item)];
+    PortOption_Change(option, step);
+    m_text[item]->SetText((const unsigned short *)GetPortOptionText(option, PortOption_GetChosen(option)).c_str(), 1, 0.0f);
+    HighlightItem(item, 1);
+}
+
 // "Lock Game" or "Unlock Game" in the lobby of the host.
 void cMenuManager::ShowGameLock(int isOpen)
 {
@@ -3132,8 +3225,9 @@ void cMenuManager::CreateMenu(int type, int option)
     m_controlFlags = 0;
     m_highlight = -1;
     int i;
-    for (i = 0; i < 5; i++)
+    for (i = 0; i < MOST_LINES; i++)
         m_optionDisabled[i] = 0;
+    m_moreLines = 0;
     m_yesNoDirty = 1;
 
     switch (type) {
@@ -3217,6 +3311,8 @@ void cMenuManager::CreateMenu(int type, int option)
         if (!cApplication::GetApp()->IsNTSCBuild())
             m_text[3]->SetText(0x23d, 0, 0.0f);
         m_text[4]->SetText(0xa, 0, 0.0f);
+        m_text[FIRST_MORE_ITEM]->SetText((const unsigned short *)GetPortTitle(), 0, 0.0f);     // port
+        m_moreLines = 1;
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         break;
@@ -4091,6 +4187,22 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[2]->SetText(0x85, 0, 0.0f);
         m_text[3]->SetText(0x88, 0, 0.0f);
         break;
+    case MENU_PORT:
+        m_menuPos = sPoint(0.5f, 0.5f);
+        titleColour = 0;
+        m_text[6]->SetText((const unsigned short *)GetPortTitle(), 0, 0.0f);
+        for (i = 0; i < PORT_PAGES; i++)
+            m_text[i]->SetText((const unsigned short *)GetPortPageTitle((ePortPage)i), 0, 0.0f);
+        m_text[5]->SetText(6, 0, 0.0f);
+        m_text[8]->SetText(0xa8, 0, 0.0f);
+        break;
+    case MENU_PORT_PAGES + PORT_PAGE_PICTURE:
+    case MENU_PORT_PAGES + PORT_PAGE_SCREEN:
+    case MENU_PORT_PAGES + PORT_PAGE_GAME:
+        m_menuPos = sPoint(0.5f, 0.5f);
+        titleColour = 0;
+        CreatePortPage(type - MENU_PORT_PAGES);
+        break;
     case MENU_RACE_OPTIONS:
         m_menuPos = sPoint(0.5f, 0.5f);
         titleColour = 0;
@@ -4119,6 +4231,11 @@ void cMenuManager::CreateMenu(int type, int option)
         else
             m_text[i]->SetColour(cBGRA(0xffffffff));
     }
+    for (i = 0; i < m_moreLines; i++) {         // port
+        m_text[FIRST_MORE_ITEM + i]->SetColour(m_optionDisabled[LINES_OF_RETAIL + i] ? GreyedOutColour : cBGRA(0xffffffff));
+        m_text[FIRST_MORE_ITEM + i]->SetScale(1.0f);
+    }
+    titleOffset -= (float)m_moreLines * optionHeight * 0.5f;
 
     // Start on the wanted option, or on the next one that is open.
     if (m_numMenuOptions != 0) {
@@ -4149,6 +4266,10 @@ void cMenuManager::CreateMenu(int type, int option)
             m_text[i]->SetPosition(position, 1);
             position.y += optionHeight;
         }
+    }
+    for (i = 0; i < m_moreLines; i++) {         // port
+        m_text[FIRST_MORE_ITEM + i]->SetPosition(position, 1);
+        position.y += optionHeight;
     }
     m_text[5]->SetPosition(position, 1);
     position.y += helpTextGap;

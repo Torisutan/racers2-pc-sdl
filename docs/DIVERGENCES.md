@@ -74,6 +74,9 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.
   The delay of the inputs is measured during the race and changes with the network; retail always has 5 steps.
   Escape, or the pause button of a controller, opens a menu during a network race: resume, the volumes, and leaving the race alone. Retail does nothing there and has no way out.
+- "Port" in the game options, a line retail does not have, opens three pages for what the port adds: picture (renderer, quality, upscaling, FSR, HDR, motion blur, depth of field,
+  ray traced reflections), screen (full screen, vertical sync, pictures per second) and game (restored content, smart bosses, everything open with several players, bricks per car).
+  They look and work like the pages of the original. What the renderer or the graphics card cannot do is grey, and a star says that a line counts from the next start
 - `UnlockMultiplayer = 1` in `settings.ini` or `/unlockmultiplayer`: all worlds, tracks and cars can be chosen in games with several players. The saved games do not change.
   Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.

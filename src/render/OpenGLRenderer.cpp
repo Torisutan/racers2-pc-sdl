@@ -4,6 +4,7 @@
 // if the window is covered, and in full screen the screen keeps its mode.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "PortOptions.h"
 #include "Log.h"
 #include "MovieFile.h"
 #include "OpenGLState.h"
@@ -410,6 +411,12 @@ struct cOpenGLRenderer : cShaderRenderer {
 protected:
     int  OpenOutput() override;
     int  ResizeOutput() override;
+    int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
+    void UseOptions(unsigned) override
+    {
+        g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
+        PlatformSetVSync(WaitsForScreen());
+    }
     void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override { GetWindowScreen(width, height, roomWidth, roomHeight); }
     void ClearPicture(unsigned int what, const float (&colour)[4]) override;
     unsigned char *ReadPicture(unsigned char *pixels, int &pitch) override;
@@ -497,7 +504,7 @@ int cOpenGLRenderer::OpenOutput()
     m_checking = CmdLine_HasArg("/checkopengl");
     if (m_checking)
         fprintf(stderr, "OpenGL version: %s\n", (const char *)gl.GetString(GL_VERSION));
-    PlatformSetVSync(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between"));     // not for tests, they need not take as long
+    PlatformSetVSync(WaitsForScreen());
 
     gl.GenTextures(1, &m_frameColour);
     glState.OpenTexture(GL_TEXTURE_2D, m_frameColour);

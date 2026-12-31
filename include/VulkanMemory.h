@@ -19,7 +19,7 @@ struct sVulkanPart {
 struct cVulkanMemory {
     cVulkanMemory(cVulkanDevice &device, VkDeviceSize blockSize, VkBufferUsageFlags usage);     // usage 0 = for textures
     void Stop();
-    void AddUsage(VkBufferUsageFlags usage) { m_usage |= usage; }           // before anything is taken
+    void SetMoreUsage(VkBufferUsageFlags usage) { m_moreUsage = usage; }     // before anything is taken
 
     int      Take(const VkMemoryRequirements &needs, sVulkanPart &part);     // 0 = there is none left
     int      TakeForBuffer(VkDeviceSize size, sVulkanPart &part, VkDeviceSize alignment = 16);
@@ -48,7 +48,7 @@ private:
 
     cVulkanDevice           &m_device;
     const VkDeviceSize       m_blockSize;
-    VkBufferUsageFlags       m_usage;
+    VkBufferUsageFlags       m_usage, m_moreUsage;
     std::vector<sBlock>      m_blocks;
 };
 
@@ -103,9 +103,9 @@ private:
 // What changes with every picture: it is written straight into memory that the graphics card reads, and is gone after that picture.
 struct cVulkanStream {
     // It is for vertices, indices and values, and for `usage` as well.
-    explicit cVulkanStream(cVulkanDevice &device, VkBufferUsageFlags usage = 0) : m_device(device), m_usage(usage), m_turn(0), m_buffer(0), m_used(0) {}
+    explicit cVulkanStream(cVulkanDevice &device, VkBufferUsageFlags usage = 0) : m_device(device), m_usage(usage), m_moreUsage(0), m_turn(0), m_buffer(0), m_used(0) {}
     void Stop();
-    void AddUsage(VkBufferUsageFlags usage) { m_usage |= usage; }           // before anything is taken
+    void SetMoreUsage(VkBufferUsageFlags usage) { m_moreUsage = usage; }     // before anything is taken
     void Begin(int turn);       // the graphics card is done with what was put there in this turn before
 
     struct sPlace { VkBuffer buffer; VkDeviceSize offset; VkDeviceAddress address; };       // the last as in sVulkanMapped
@@ -116,7 +116,7 @@ private:
     enum { TURNS = 2, SIZE = 2 << 20 };
 
     cVulkanDevice             &m_device;
-    VkBufferUsageFlags         m_usage;
+    VkBufferUsageFlags         m_usage, m_moreUsage;
     std::vector<sVulkanMapped> m_buffers[TURNS];
     int                        m_turn;
     size_t                     m_buffer;        // the one that is filled

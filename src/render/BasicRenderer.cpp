@@ -3,6 +3,7 @@
 #include "ActiveLights.h"
 #include "Application.h"
 #include "CmdLine.h"
+#include "PortOptions.h"
 #include "FPUControl.h"
 #include "MemorySystem.h"
 #include "Particles.h"
@@ -191,10 +192,15 @@ cBasicRenderer::cBasicRenderer()
         m_redirection[i] = i;
 }
 
+int cBasicRenderer::WaitsForScreen()
+{
+    return g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between");
+}
+
 int cBasicRenderer::Initialise()
 {
     // The size of the screen, unless another one was chosen in the menu. What the original has saved is left alone: it could only choose among small ones.
-    const int isFullScreen = CmdLine_HasArg("/windowed") == 0;
+    const int isFullScreen = PortOption_Get(OPTION_FULL_SCREEN);
     int width = 640, height = 480;
     m_sizeIsOpen = !CmdLine_HasArg("/width") && !CmdLine_HasArg("/height");
     if (isFullScreen && m_sizeIsOpen) {

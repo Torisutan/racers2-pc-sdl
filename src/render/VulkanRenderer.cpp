@@ -1,6 +1,7 @@
 // VulkanRenderer.cpp -- the renderer with Vulkan 1.1 ("/renderer vulkan"). Port only.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "PortOptions.h"
 #include "Log.h"
 #include "DebugHandling.h"
 #include "MovieFile.h"
@@ -94,6 +95,12 @@ private:
     void StopOutput();
     void ShowPicture();
     void Restart();
+    int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
+    void UseOptions(unsigned) override
+    {
+        g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
+        m_window.SetVSync(WaitsForScreen());
+    }
     VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
     int  Finish();                      // sends all and waits until it is done. 0 = failed
     void DeleteOld(uint64_t done);
@@ -168,7 +175,7 @@ int cVulkanRenderer::OpenOutput()
 int cVulkanRenderer::StartOutput()
 {
     if (!m_device.Start() ||
-        !m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
+        !m_window.Start(WaitsForScreen()))
         return 0;
     if (!m_sender.Start()) {
         SetStartError("The graphics card has no memory left for Vulkan.");

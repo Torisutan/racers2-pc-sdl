@@ -2,6 +2,7 @@
 // It draws each picture from its scene, when that is complete. So far with the materials and the light of 2001.
 #include "Camera.h"      // g_screenSize
 #include "CmdLine.h"
+#include "PortOptions.h"
 #include "Log.h"
 #include "DebugHandling.h"
 #include "Fsr.h"
@@ -50,7 +51,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_softRays(m_device, m_sender), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_probes(m_device), m_newProbes(1), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0), m_makesAnew(0)
     {
     }
 
@@ -110,10 +111,10 @@ private:
     // It costs a chip in the processor a sixth of the picture.
     int  HasOcclusion() const { return !m_followsRays && !CmdLine_HasArg("/noocclusion") && (GetLevel() >= LEVEL_MIDDLE || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
-    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (GetLevel() >= LEVEL_MIDDLE || CmdLine_HasArg("/antialias") || HasFsr() || CmdLine_HasArg("/motionblur") || CmdLine_HasArg("/depthoffield")); }
+    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (GetLevel() >= LEVEL_MIDDLE || CmdLine_HasArg("/antialias") || HasFsr() || PortOption_Get(OPTION_MOTION_BLUR) || PortOption_Get(OPTION_DEPTH_OF_FIELD)); }
     // "/fsr": FSR 3.1 makes smooth edges and all the pixels of the screen, also with "/upscale", instead of steady.frag and enlarge.frag. It flickers less, but
     // costs more than it saves as long as the world is drawn so fast.
-    int  WantsFsr() const { return !m_followsRays && CmdLine_HasArg("/fsr") && !CmdLine_HasArg("/noantialias") && !ChecksRays(); }
+    int  WantsFsr() const { return !m_followsRays && PortOption_Get(OPTION_FSR) && !CmdLine_HasArg("/noantialias") && !ChecksRays(); }
     int  HasFsr() const { return WantsFsr() && cFsr::CanUse(m_device); }
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
@@ -149,11 +150,11 @@ private:
     int  HasBeams() const { return HasNearLight() && !CmdLine_HasArg("/nobeams"); }
     // What shines glows around itself.
     // As the lens of a camera shows it. Both need to know how deep the picture is, and what has moved.
-    int  HasMotionBlur() const { return HasSteady() && !Shown() && CmdLine_HasArg("/motionblur"); }
-    int  HasFocus() const { return HasSteady() && !Shown() && CmdLine_HasArg("/depthoffield"); }
+    int  HasMotionBlur() const { return HasSteady() && !Shown() && PortOption_Get(OPTION_MOTION_BLUR); }
+    int  HasFocus() const { return HasSteady() && !Shown() && PortOption_Get(OPTION_DEPTH_OF_FIELD); }
     int  HasBloom() const { return !m_followsRays && !Shown() && !CmdLine_HasArg("/nobloom") && (IsFine() || CmdLine_HasArg("/bloom")); }
     // "/rayreflections": and rays find what that picture does not show, if the card can.
-    int  WantsRayMirrors() const { return !m_followsRays && CmdLine_HasArg("/rayreflections") && !CmdLine_HasArg("/noreflections"); }
+    int  WantsRayMirrors() const { return !m_followsRays && PortOption_Get(OPTION_RAY_REFLECTIONS) && !CmdLine_HasArg("/noreflections"); }
     int  IsRaining() const;             // is there rain in this level?
     int  FindSkyCube() const;           // in the table of cubes. -1 = there is none
     // "/upscale quality": the world is drawn with fewer pixels than the screen has, so many of them each way. 1 = with all
@@ -206,6 +207,9 @@ private:
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
     void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
+    int  MakeAnew();            // the whole output, as after a loss of the graphics card. 0 = failed
+    int  CanUseOption(int option) const override;
+    void UseOptions(unsigned changed) override;
     VkCommandBuffer Commands();         // for the picture that is being drawn. VK_NULL_HANDLE if the graphics card is lost
     int  Finish();                      // sends all and waits until it is done. 0 = failed
     float GetPeak() const { return m_isHdr && !m_showsPlain ? m_peak : 1.0f; }
@@ -329,6 +333,7 @@ private:
     int            m_restarts;          // so many times without 100 pictures in between
     int            m_goodPictures;      // since the last one
     unsigned int   m_restartTime;
+    int            m_makesAnew;         // other options were chosen in the menu
 };
 
 static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
@@ -421,7 +426,7 @@ int cModernRenderer::StartOutput()
         return 0;
     if (!m_followsRays && !WantsRays())
         m_device.m_hasRays = 0;         // it can, but this level has no use for them
-    if (!m_window.Start(g_screenSize->vSync && !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between")))      // not for tests, they need not take as long
+    if (!m_window.Start(WaitsForScreen()))
         return 0;
     if (!m_sender.Start() || !m_textureTable.Start(NUM_TEXTURES)) {
         SetStartError("The graphics card has no memory left for Vulkan.");
@@ -458,7 +463,7 @@ int cModernRenderer::StartOutput()
     if (WantsFsr() && !HasFsr())
         LogError("The graphics card \"%s\" cannot use FSR 3.1.", m_device.m_properties.deviceName);
     m_isHdr = m_window.Colours() != cVulkanScreen::COLOURS_PLAIN;
-    if (CmdLine_HasArg("/hdr") && !m_isHdr)
+    if (PortOption_Get(OPTION_HDR) && !m_isHdr)
         LogError("The window cannot have HDR, so the picture is as without it.");
     const VkFormat shown = m_isHdr ? LIGHT_FORMAT : SHOWN_FORMAT;
     if (HasProbes() && !m_probes.Start(m_textureTable.m_layout, HasSoftRays(), GetSlowerProbes())) {
@@ -579,19 +584,56 @@ void cModernRenderer::Restart()
     m_restarts++;
     Log("The graphics card was lost. Starting Vulkan again, try %d", m_restarts);
     m_goodPictures = 0;
+    if (MakeAnew())
+        LogError("Vulkan: started again");
+    m_restartTime = PlatformMilliseconds();
+}
+
+int cModernRenderer::MakeAnew()
+{
     const VkPhysicalDeviceProperties properties = m_device.m_properties;
     StopOutput();
-    if (StartOutput()) {
-        SendTexturesAgain();
-        if (!m_moviePixels.empty())
-            MakeTexture(m_movie);           // the next picture of the movie fills it
-        LogError("Vulkan: started again");
-    } else {
+    if (!StartOutput()) {
         StopOutput();
         m_device.m_properties = properties;     // MostTextureSize is asked all the same
         m_device.Check(VK_ERROR_DEVICE_LOST, "starting again");
+        return 0;
     }
-    m_restartTime = PlatformMilliseconds();
+    SendTexturesAgain();
+    if (!m_moviePixels.empty())
+        MakeTexture(m_movie);           // the next picture of the movie fills it
+    return 1;
+}
+
+int cModernRenderer::CanUseOption(int option) const
+{
+    switch (option) {
+    case OPTION_VSYNC:
+        return 1;
+    case OPTION_HDR:
+        return m_window.CanHdr();
+    case OPTION_QUALITY:
+    case OPTION_UPSCALING:
+    case OPTION_MOTION_BLUR:
+    case OPTION_DEPTH_OF_FIELD:
+        return !m_followsRays;
+    case OPTION_FSR:
+        return !m_followsRays && cFsr::CanUse(m_device);
+    case OPTION_RAY_REFLECTIONS:
+        return HasMirrors() && m_device.m_abilities.rays;
+    default:
+        return 0;
+    }
+}
+
+// Which images, shaders and structures there are depends on nearly each of them.
+void cModernRenderer::UseOptions(unsigned changed)
+{
+    g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
+    if (changed == 1u << OPTION_VSYNC)
+        m_window.SetVSync(WaitsForScreen());
+    else
+        m_makesAnew = 1;
 }
 
 int cModernRenderer::MostTextureSize(int sides) const
@@ -1676,32 +1718,13 @@ void cModernRenderer::DrawSteady(VkCommandBuffer commands)
 
 int cModernRenderer::WantedLevel()
 {
-    static const char *const names[NUM_LEVELS] = { "low", "middle", "high", "highest" };
-    static const int wanted = [] {
-        char name[16];
-        if (!CmdLine_GetArgValue("/quality", name, (int)sizeof(name)))
-            return -1;
-        for (int i = 0; i < NUM_LEVELS; i++)
-            if (strcmp(name, names[i]) == 0)
-                return i;
-        fprintf(stderr, "/quality knows low, middle, high and highest, not \"%s\".\n", name);
-        return -1;
-    }();
-    return wanted;
+    return PortOption_Get(OPTION_QUALITY) - 1;
 }
 
 float cModernRenderer::GetWantedPart() const
 {
-    static const struct { const char *name; float part; } steps[3] = { { "quality", 1.0f / 1.5f }, { "balanced", 1.0f / 1.7f }, { "performance", 0.5f } };      // as in FSR
-    char name[16];
-    if (m_followsRays || ChecksRays() || !CmdLine_GetArgValue("/upscale", name, (int)sizeof(name)))
-        return 1.0f;
-    for (const auto &step : steps)
-        if (strcmp(name, step.name) == 0)
-            return step.part;
-    if (strcmp(name, "native") != 0)
-        fprintf(stderr, "/upscale knows native, quality, balanced and performance, not \"%s\".\n", name);
-    return 1.0f;
+    static const float parts[] = { 1.0f, 1.0f / 1.5f, 1.0f / 1.7f, 0.5f };      // quality, balanced and performance as in FSR
+    return m_followsRays || ChecksRays() ? 1.0f : parts[PortOption_Get(OPTION_UPSCALING)];
 }
 
 void cModernRenderer::FindFsrViews()
@@ -2285,10 +2308,15 @@ int cModernRenderer::DisplayBackSurface()
             TellMemory();
         }
     }
-    if (m_device.IsLost())
+    if (m_device.IsLost()) {
         Restart();
-    else if (m_goodPictures < 100)
+    } else if (m_makesAnew) {           // between two pictures, nothing is begun
+        Log("The modern renderer is made anew with other options");
+        MakeAnew();
+    } else if (m_goodPictures < 100) {
         m_goodPictures++;
+    }
+    m_makesAnew = 0;
     return 1;
 }
 
