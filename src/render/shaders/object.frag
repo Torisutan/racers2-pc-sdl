@@ -112,13 +112,41 @@ vec3 GetBounced(float free, vec3 own)
 #include "probes.glsl"
 sProbeLight around_ = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));      // what GetEverywhere has read, for reflect.glsl
 
+// From the picture of half the size: of the four nearest places those that are as far away, as in GetFree, or the one that comes closest to that. What is not in that picture, like leaves with
+// holes, may have nothing there that is as far away: then it reads the probes itself.
+sProbeLight GetHalved(vec3 normal, vec3 toEye)
+{
+    const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
+    const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = fwidth(here);
+    const ivec2 size = textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0);
+    const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), (corner + 1.0) / vec2(size)) * nearness.x + nearness.y, away = abs(there - here);
+    const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
+    const float least = min(min(away.x, away.y), min(away.z, away.w)), limit = abs(here) * 0.02 + slope * 3.0;
+    if (halved == 1 && least > limit)
+        return ReadProbes(camera.probes, seen, normal, toEye);
+    vec4 weights = near * max(1.0 - away / limit, 0.0);
+    weights += vec4(equal(away, vec4(least))) * 0.001;
+    weights /= dot(weights, vec4(1.0));
+    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    const ivec2 sides[4] = ivec2[](ivec2(0, 1), ivec2(1, 1), ivec2(1, 0), ivec2(0, 0));
+    for (int i = 0; i < 4; i++) {
+        const ivec2 pixel = clamp(ivec2(corner) + sides[i], ivec2(0), size - 1);
+        const sProbeLight its = UnpackLight(ProbeLights(camera.probeLights).all[pixel.y * size.x + pixel.x].light);
+        light.all += its.all * weights[i];
+        light.x += its.x * weights[i];
+        light.y += its.y * weights[i];
+        light.z += its.z * weights[i];
+    }
+    return light;
+}
+
 // The light from everywhere that falls on a surface which faces `normal`
 vec3 GetEverywhere(vec3 across, vec3 facing)
 {
     const vec3 toEye = normalize(camera.eye - seen);
     const vec3 off = normalize(across * (dot(across, toEye) < 0.0 ? -1.0 : 1.0) + toEye * 1.0e-9);
     const vec3 normal = dot(facing, facing) > 0.0001 ? normalize(facing) * (dot(facing, off) < 0.0 ? -1.0 : 1.0) : off;
-    around_ = ReadProbes(camera.probes, seen, normal, toEye);
+    around_ = halved != 0 ? GetHalved(normal, toEye) : ReadProbes(camera.probes, seen, normal, toEye);
     return GetFrom(around_, normal);
 }
 

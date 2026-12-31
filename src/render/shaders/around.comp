@@ -1,0 +1,31 @@
+#version 460
+// The light that the probes have for each place in the picture of half the size, from the depth of the solid things. The big picture takes it from there (object.frag): reading the probes for each
+// of its pixels costs as much as all the rest of the world.
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_samplerless_texture_functions : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference_uvec2 : require
+#extension GL_EXT_scalar_block_layout : require
+#define FOR_PROBES 1
+#include "rays.glsl"
+#include "probes.glsl"
+layout(local_size_x = 8, local_size_y = 8) in;
+
+void main()
+{
+    const ivec2 pixel = area.xy + ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(ivec2(gl_GlobalInvocationID.xy), area.zw)))
+        return;
+    const float depth = GetDepth(pixel);
+    if (depth >= 1.0)
+        return;             // nobody asks for the sky
+    const vec3 here = GetPlace(pixel, depth), toEye = -normalize(here);
+    // The neighbour that is less far away belongs to the same surface more likely.
+    const float depths[4] = float[](GetDepth(pixel - ivec2(1, 0)), GetDepth(pixel + ivec2(1, 0)), GetDepth(pixel - ivec2(0, 1)), GetDepth(pixel + ivec2(0, 1)));
+    const vec3 across = abs(depths[0] - depth) < abs(depths[1] - depth) ? here - GetPlace(pixel - ivec2(1, 0), depths[0]) : GetPlace(pixel + ivec2(1, 0), depths[1]) - here;
+    const vec3 below = abs(depths[2] - depth) < abs(depths[3] - depth) ? here - GetPlace(pixel - ivec2(0, 1), depths[2]) : GetPlace(pixel + ivec2(0, 1), depths[3]) - here;
+    vec3 normal = normalize(cross(across, below) + toEye * 1.0e-9);
+    normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0;
+    ProbeLights(lights).all[pixel.y * int(wide) + pixel.x].light = PackLight(ReadProbes(probes, eye + here, normal, toEye));
+}

@@ -28,6 +28,7 @@ struct sCamera {
     uint   ice;                 // what is inside of it (ice.glsl), in the table of textures
     float  puddles;             // how far they have grown, 0 to 1 (wet.glsl)
     uvec2  probes;              // probes.glsl, if the constant below says that there are any
+    uvec2  probeLights;         // around.comp. 0 = there is nothing
 };
 struct sObject {
     mat4x3 world;
@@ -88,6 +89,8 @@ const uint NOTHING = 0xffffffffu;
 layout(constant_id = 13) const int effect = 0;
 // The light from everywhere is what probes have found, not the guess of 2001
 layout(constant_id = 15) const bool probed = false;
+// There is a picture of half the size that knows that light already (around.comp). 2 = and this thing is in it
+layout(constant_id = 16) const int halved = 0;
 const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4;
 
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };

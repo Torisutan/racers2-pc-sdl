@@ -47,11 +47,19 @@ vec3 Unfold(vec2 at)
 }
 
 struct sProbeLight { vec3 all, x, y, z; };
+struct sPackedLight { uint light[6]; };     // as in sProbe
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeLights { sPackedLight all[]; };       // for each pixel of a picture of half the size, see around.comp
 
 sProbeLight UnpackLight(uint light[6])
 {
     const vec2 a = unpackHalf2x16(light[0]), b = unpackHalf2x16(light[1]), c = unpackHalf2x16(light[2]), d = unpackHalf2x16(light[3]), e = unpackHalf2x16(light[4]), f = unpackHalf2x16(light[5]);
     return sProbeLight(vec3(a, b.x), vec3(b.y, c), vec3(d, e.x), vec3(e.y, f));
+}
+
+uint[6] PackLight(sProbeLight light)
+{
+    return uint[](packHalf2x16(light.all.xy), packHalf2x16(vec2(light.all.z, light.x.x)), packHalf2x16(light.x.yz), packHalf2x16(light.y.xy), packHalf2x16(vec2(light.y.z, light.z.x)),
+                  packHalf2x16(light.z.yz));
 }
 
 // Light that falls on a matt surface which faces `normal`, 1 = white is white. Hazel: "Reconstructing Diffuse Lighting from Spherical Harmonic Data", 2017: never below 0, unlike the plain sum

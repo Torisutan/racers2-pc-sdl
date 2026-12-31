@@ -49,7 +49,7 @@ struct cModernRenderer : cShaderRenderer {
         : m_followsRays(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
           m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_probes(m_device), m_newProbes(1), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
+          m_measure(m_device), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_rainBegan(0), m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_smallVersion(0), m_sentTerrain(0), m_worldCamera(0), m_width(0), m_height(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0)
     {
     }
 
@@ -110,6 +110,7 @@ private:
     // "/probes": the light from everywhere is found with rays, by points that stand in the world
     int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && CmdLine_HasArg("/probes"); }
     int  HasProbes() const { return WantsProbes() && m_device.m_hasRays; }
+    int  HalvesProbes() const { return HasProbes() && HasOcclusion() && !CmdLine_HasArg("/wholeprobes"); }
     int  WantsRays() const { return WantsProbes() || m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
     // "/surfaces N", see surfaces.glsl. The path tracer knows nothing else yet.
     int  Shown() const { return CmdLine_HasArg("/surfaces") ? CmdLine_GetArgInt("/surfaces") : m_followsRays && !WantsReference() ? 4 : 0; }
@@ -786,6 +787,16 @@ int cModernRenderer::MakePicture(int width, int height)
         if (HasMirrors())
             used.push_back({ m_last, GRAPH_SAMPLED });
     }
+    if (HalvesProbes()) {
+        if (!m_probes.Resize((width + 1) / 2, (height + 1) / 2))
+            return 0;
+        m_graph.AddPass("Probe light", { { m_solid, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) {
+            std::vector<cLightProbes::sView> views;
+            for (size_t i = 0; i < m_enclosedViews.size(); i++)
+                views.push_back({ m_worldViews.rays[i], m_enclosedViews[i], m_worldViews.places[i], m_eyes[i].place });
+            m_probes.Spread(commands, m_textureTable.m_set, m_worldViews.solid, views);
+        });
+    }
     m_graph.AddPass("World", used, [this](VkCommandBuffer commands) { DrawWorld(commands); });
     if (HasBeams()) {
         m_beamsMap = m_graph.AddImage("beams", BEAMS_FORMAT, (width + 1) / 2, (height + 1) / 2);
@@ -1039,6 +1050,7 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     m_worldViews.skyCube = HasMirrors() || m_worldViews.rain ? FindSkyCube() : -1;
     const sSkyLight sky = FindSky(scene);
     m_worldViews.probes.clear();
+    m_worldViews.probeLights = HalvesProbes() ? m_probes.GetLights() : 0;
     if (HasProbes()) {
         FindLamps(scene);
         for (const sEye &eye : m_eyes)
