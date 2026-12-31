@@ -96,12 +96,18 @@ protected:
     void DrawModel(const sModelPoints &, const sModelDraw &) override {}
 
 private:
-    // A card of its own, not a part of the processor.
-    int  IsLarge() const { return m_device.m_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU; }
+    // "/quality low", "middle", "high" or "highest": how much the picture may cost. What single options say comes first. RASTER.md E3 has what each part costs.
+    enum eLevel { LEVEL_LOW, LEVEL_MIDDLE, LEVEL_HIGH, LEVEL_HIGHEST, NUM_LEVELS };
+    static int WantedLevel();           // -1 = nobody said
+    // Without a wish: high for a card of its own, low for a part of the processor
+    int  GetLevel() const { return WantedLevel() >= 0 ? WantedLevel() : m_device.m_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? LEVEL_HIGH : LEVEL_LOW; }
+    int  IsFine() const { return GetLevel() >= LEVEL_HIGH; }          // soft and large shadows, bumps, light of the lava, all effects
+    // What needs both the occlusion and the picture before
+    int  HasNearLight() const { return HasOcclusion() && HasSteady() && (IsFine() || (CmdLine_HasArg("/occlusion") && CmdLine_HasArg("/antialias"))); }
     // It costs a chip in the processor a sixth of the picture.
-    int  HasOcclusion() const { return !m_followsRays && !CmdLine_HasArg("/noocclusion") && (IsLarge() || CmdLine_HasArg("/occlusion")); }
+    int  HasOcclusion() const { return !m_followsRays && !CmdLine_HasArg("/noocclusion") && (GetLevel() >= LEVEL_MIDDLE || CmdLine_HasArg("/occlusion")); }
     // A third of the picture there.
-    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (IsLarge() || CmdLine_HasArg("/antialias") || HasFsr() || CmdLine_HasArg("/motionblur") || CmdLine_HasArg("/depthoffield")); }
+    int  HasSteady() const { return !m_followsRays && !CmdLine_HasArg("/noantialias") && !ChecksRays() && (GetLevel() >= LEVEL_MIDDLE || CmdLine_HasArg("/antialias") || HasFsr() || CmdLine_HasArg("/motionblur") || CmdLine_HasArg("/depthoffield")); }
     // "/fsr": FSR 3.1 makes smooth edges and all the pixels of the screen, also with "/upscale", instead of steady.frag and enlarge.frag. It flickers less, but
     // costs more than it saves as long as the world is drawn so fast.
     int  WantsFsr() const { return !m_followsRays && CmdLine_HasArg("/fsr") && !CmdLine_HasArg("/noantialias") && !ChecksRays(); }
@@ -109,10 +115,12 @@ private:
     // "/rays": the structures for rays are made, though nothing follows any yet. "/checkrays": some do, and are compared with what was drawn.
     static int ChecksRays() { return CmdLine_HasArg("/checkrays"); }
     // "/probes": the light from everywhere is found with rays, by points that stand in the world
-    int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && CmdLine_HasArg("/probes"); }
+    int  WantsProbes() const { return !m_followsRays && !CmdLine_HasArg("/surfaces") && !CmdLine_HasArg("/noprobes") && (WantedLevel() == LEVEL_HIGHEST || CmdLine_HasArg("/probes")); }
     int  HasProbes() const { return WantsProbes(); }
     // Without the help of the graphics card, or with "/softrays", the rays of the probes go through trees of our own
     int  HasSoftRays() const { return !m_device.m_hasRays && !m_followsRays && (WantsProbes() || ChecksRays()); }
+    // So many times fewer probes look around in each picture. With trees of our own rays are dear, and a quarter of them is nearly as good
+    int  GetSlowerProbes() const { return CmdLine_HasArg("/slowprobes") ? CmdLine_GetArgInt("/slowprobes") : HasSoftRays() && WantedLevel() == LEVEL_HIGHEST ? 4 : 1; }
     int  HalvesProbes() const { return HasProbes() && !CmdLine_HasArg("/wholeprobes"); }
     int  HasSmallDepth() const { return HasOcclusion() || HalvesProbes(); }
     int  WantsRays() const { return WantsProbes() || m_followsRays || CmdLine_HasArg("/rays") || ChecksRays() || WantsRayMirrors(); }
@@ -131,16 +139,16 @@ private:
     void FindLava();
     void FollowPaths();
     // The light one thing throws onto the next, which is taken from the picture before.
-    int  HasBounces() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobounces"); }
+    int  HasBounces() const { return HasNearLight() && !CmdLine_HasArg("/nobounces"); }
     // What is smooth mirrors its surroundings: what the picture before shows of them, else the sky.
-    int  HasMirrors() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/noreflections"); }
+    int  HasMirrors() const { return HasNearLight() && !CmdLine_HasArg("/noreflections"); }
     // The sun shines through the haze, and what throws a shadow does so there as well.
-    int  HasBeams() const { return HasOcclusion() && HasSteady() && !CmdLine_HasArg("/nobeams"); }
+    int  HasBeams() const { return HasNearLight() && !CmdLine_HasArg("/nobeams"); }
     // What shines glows around itself.
     // As the lens of a camera shows it. Both need to know how deep the picture is, and what has moved.
     int  HasMotionBlur() const { return HasSteady() && !Shown() && CmdLine_HasArg("/motionblur"); }
     int  HasFocus() const { return HasSteady() && !Shown() && CmdLine_HasArg("/depthoffield"); }
-    int  HasBloom() const { return !m_followsRays && !Shown() && !CmdLine_HasArg("/nobloom") && (IsLarge() || CmdLine_HasArg("/bloom")); }
+    int  HasBloom() const { return !m_followsRays && !Shown() && !CmdLine_HasArg("/nobloom") && (IsFine() || CmdLine_HasArg("/bloom")); }
     // "/rayreflections": and rays find what that picture does not show, if the card can.
     int  WantsRayMirrors() const { return !m_followsRays && CmdLine_HasArg("/rayreflections") && !CmdLine_HasArg("/noreflections"); }
     int  IsRaining() const;             // is there rain in this level?
@@ -446,28 +454,28 @@ int cModernRenderer::StartOutput()
     if (CmdLine_HasArg("/hdr") && !m_isHdr)
         LogError("The window cannot have HDR, so the picture is as without it.");
     const VkFormat shown = m_isHdr ? LIGHT_FORMAT : SHOWN_FORMAT;
-    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout, HasSoftRays(), CmdLine_HasArg("/slowprobes") ? CmdLine_GetArgInt("/slowprobes") : 1)) {
+    if (HasProbes() && !m_probes.Start(m_textureTable.m_layout, HasSoftRays(), GetSlowerProbes())) {
         SetStartError("The graphics card has no memory left for Vulkan.");
         return 0;
     }
     Log("Making the shaders of the modern renderer");
     const VkFormat free = HasBounces() ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8_UNORM;
-    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, shown, IsLarge(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? static_cast<cRayScene *>(&m_rays) : HasSoftRays() ? &m_softRays : 0) ||
+    if (!m_objects.Start(LIGHT_FORMAT, DEPTH_FORMAT, shown, IsFine(), HasOcclusion(), HasSteady(), HasBounces(), HasMirrors(), m_device.m_hasRays ? static_cast<cRayScene *>(&m_rays) : HasSoftRays() ? &m_softRays : 0) ||
         !m_finish.Start(sFinishFragmentCode, sizeof(sFinishFragmentCode), m_textureTable.m_layout, sizeof(sFinishValues), shown) ||
         (m_isHdr && !m_output.Start(sOutputFragmentCode, sizeof(sOutputFragmentCode), m_textureTable.m_layout, sizeof(sOutputValues), LIGHT_FORMAT)) ||
         !m_enclose.Start(sOcclusionFragmentCode, sizeof(sOcclusionFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free,
                          { 2, 4, HasBounces() ? 1u : 0u }) ||
         !m_smooth.Start(sSmoothFragmentCode, sizeof(sSmoothFragmentCode), m_textureTable.m_layout, sizeof(sOcclusionValues), free) ||
         !m_stay.Start(sSteadyFragmentCode, sizeof(sSteadyFragmentCode), m_textureTable.m_layout, sizeof(sSteadyValues), LIGHT_FORMAT) ||
-        !m_enlarge.Start(sEnlargeFragmentCode, sizeof(sEnlargeFragmentCode), m_textureTable.m_layout, sizeof(sEnlargeValues), LIGHT_FORMAT, { IsLarge() ? 0u : 1u }) ||
+        !m_enlarge.Start(sEnlargeFragmentCode, sizeof(sEnlargeFragmentCode), m_textureTable.m_layout, sizeof(sEnlargeValues), LIGHT_FORMAT, { IsFine() ? 0u : 1u }) ||
         (HasBeams() && (!m_beams.Start(sBeamsFragmentCode, sizeof(sBeamsFragmentCode), m_textureTable.m_layout, sizeof(sBeamsValues), BEAMS_FORMAT) ||
                         !m_shine.Start(sShineFragmentCode, sizeof(sShineFragmentCode), m_textureTable.m_layout, sizeof(sShineValues), LIGHT_FORMAT, {}, true) ||
                         !m_glow.Start(sGlowFragmentCode, sizeof(sGlowFragmentCode), m_textureTable.m_layout, sizeof(sGlowValues), LIGHT_FORMAT, {}, true))) ||
         (HasBloom() && (!m_dim.Start(sBloomFragmentCode, sizeof(sBloomFragmentCode), m_textureTable.m_layout, sizeof(sBloomValues), LIGHT_FORMAT, { 0 }) ||
                         !m_spread.Start(sBloomFragmentCode, sizeof(sBloomFragmentCode), m_textureTable.m_layout, sizeof(sBloomValues), LIGHT_FORMAT, { 1 }, true))) ||
         (HasMotionBlur() && (!m_fastest.Start(sFastestFragmentCode, sizeof(sFastestFragmentCode), m_textureTable.m_layout, sizeof(sLensValues), MOVEMENT_FORMAT) ||
-                             !m_motion.Start(sMotionFragmentCode, sizeof(sMotionFragmentCode), m_textureTable.m_layout, sizeof(sLensValues), LIGHT_FORMAT, { IsLarge() ? 16u : 8u }))) ||
-        (HasFocus() && !m_focus.Start(sFocusFragmentCode, sizeof(sFocusFragmentCode), m_textureTable.m_layout, sizeof(sLensValues), LIGHT_FORMAT, { IsLarge() ? 32u : 16u })) ||
+                             !m_motion.Start(sMotionFragmentCode, sizeof(sMotionFragmentCode), m_textureTable.m_layout, sizeof(sLensValues), LIGHT_FORMAT, { IsFine() ? 16u : 8u }))) ||
+        (HasFocus() && !m_focus.Start(sFocusFragmentCode, sizeof(sFocusFragmentCode), m_textureTable.m_layout, sizeof(sLensValues), LIGHT_FORMAT, { IsFine() ? 32u : 16u })) ||
         (HasFsr() && !m_fsr.Start(m_textureTable.m_layout)) ||
         !m_measure.Start(sExposureComputeCode, sizeof(sExposureComputeCode), m_textureTable.m_layout, sizeof(sExposureValues))) {
         SetStartError("Vulkan cannot use the shaders of the modern renderer.");
@@ -754,7 +762,7 @@ int cModernRenderer::MakePicture(int width, int height)
     m_hasLast = 0;
     ClearViews();
     m_sun.m_tiles.clear();
-    m_shadowSize = IsLarge() ? 4096 : 2048;
+    m_shadowSize = IsFine() ? 4096 : 2048;
     m_usesFsr = HasFsr();
     m_light = m_usesFsr ? m_graph.AddLasting("light", LIGHT_FORMAT, width, height, GRAPH_SAMPLED) : m_graph.AddImage("light", LIGHT_FORMAT, width, height);
     m_depth = m_graph.AddImage("depth", DEPTH_FORMAT, width, height);
@@ -1213,7 +1221,7 @@ void cModernRenderer::FindSurfaces(const cScene &scene)
         m_knownSurfaces.resize(MAX_TEXTURES);
     }
     // For paths of light ice is still like snow.
-    const bool hasBumps = !m_followsRays && !CmdLine_HasArg("/nobumps") && (IsLarge() || CmdLine_HasArg("/bumps"));
+    const bool hasBumps = !m_followsRays && !CmdLine_HasArg("/nobumps") && (IsFine() || CmdLine_HasArg("/bumps"));
     const bool isClear = !m_followsRays && !CmdLine_HasArg("/noice");
     const auto look = [this, isClear, hasBumps](int texture) {
         if (texture < 0 || m_knownSurfaces[(size_t)texture])
@@ -1307,7 +1315,7 @@ void cModernRenderer::FindLava()
 void cModernRenderer::AddOwnLamps(cScene &scene)
 {
     // A path of light finds the lava itself, and so do the rays of the probes. A chip in the processor needs a sixth more time for it.
-    if (m_followsRays || HasProbes() || CmdLine_HasArg("/nolava") || (!IsLarge() && !CmdLine_HasArg("/lava")))
+    if (m_followsRays || HasProbes() || CmdLine_HasArg("/nolava") || (!IsFine() && !CmdLine_HasArg("/lava")))
         return;
     FindLava();
     int number = MAX_LIGHTS + 1;                        // one more than "/testlamp"
@@ -1347,7 +1355,7 @@ int cModernRenderer::GetLamp() const
 // The lamp that shines brightest on what the camera looks at gets a tile. On a small graphics chip that takes 3 to 4 ms of a picture, too much.
 void cModernRenderer::PlaceLampShadows(const cScene &scene, const sSceneCamera &camera, sCameraShadows &shadows)
 {
-    if (CmdLine_HasArg("/nolampshadows") || (!IsLarge() && !CmdLine_HasArg("/testlamp")))
+    if (CmdLine_HasArg("/nolampshadows") || (!IsFine() && !CmdLine_HasArg("/testlamp")))
         return;
     float most = LEAST_LAMP;
     for (size_t i = 0; i < scene.m_allLights.size(); i++) {
@@ -1657,6 +1665,22 @@ void cModernRenderer::DrawSteady(VkCommandBuffer commands)
         parts.push_back({ view, &values[i] });
     }
     m_stay.Draw(commands, m_graph.GetView(m_steady), m_width, m_height, m_textureTable.m_set, parts);
+}
+
+int cModernRenderer::WantedLevel()
+{
+    static const char *const names[NUM_LEVELS] = { "low", "middle", "high", "highest" };
+    static const int wanted = [] {
+        char name[16];
+        if (!CmdLine_GetArgValue("/quality", name, (int)sizeof(name)))
+            return -1;
+        for (int i = 0; i < NUM_LEVELS; i++)
+            if (strcmp(name, names[i]) == 0)
+                return i;
+        fprintf(stderr, "/quality knows low, middle, high and highest, not \"%s\".\n", name);
+        return -1;
+    }();
+    return wanted;
 }
 
 float cModernRenderer::GetWantedPart() const
