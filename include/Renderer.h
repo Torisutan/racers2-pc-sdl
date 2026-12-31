@@ -338,6 +338,8 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     // Port, see PortOptions.h: can this ePortOption be changed while the game runs, and do so (one bit for each)
     virtual int  CanUseOption(int) const { return 0; }
     virtual void UseOptions(unsigned) {}
+    // Before the keys for the next picture are read: waits for whatever would otherwise hold the game between them and the picture.
+    virtual void WaitForTurn() {}
 
     // --- Renderer.cpp / Shadows.cpp ---
     int   InitialiseGeneric();                           // 0x004be0a0 (PS2 0x2f6f80)

@@ -203,6 +203,7 @@ set(LR2_SOURCES
     src/render/VulkanRays.cpp
     src/render/VulkanObjects.cpp
     src/render/MaterialRules.cpp
+    src/render/ScreenPace.cpp
     src/render/ScreenRays.cpp
     src/render/SkyLight.cpp
     src/render/SunShadows.cpp
@@ -211,6 +212,7 @@ set(LR2_SOURCES
     src/render/SpeedTest.cpp
     src/render/VulkanComputePass.cpp
     src/render/Fsr.cpp
+    src/render/KeyDelay.cpp
     src/render/LightProbes.cpp
     src/render/RayTree.cpp
     src/render/Reference.cpp

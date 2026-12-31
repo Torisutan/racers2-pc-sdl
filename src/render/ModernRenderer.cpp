@@ -75,6 +75,7 @@ protected:
     int  DrawWholeScene(const cScene &scene) override;
 
     void MakeTexture(cCardTexture &texture) override;
+    void WaitForTurn() override { m_window.WaitForTurn(); }
     void DeleteTexture(cCardTexture &texture) override { m_textureTable.Delete(texture.m_number, m_window.Number()); }
     void SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels) override;
     void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;

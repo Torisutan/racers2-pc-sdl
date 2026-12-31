@@ -1,22 +1,25 @@
 // VulkanScreen.cpp -- sends commands to the graphics card and shows pictures in the window (VulkanScreen.h). Port only.
 #include "VulkanScreen.h"
+#include "CmdLine.h"
 #include "Log.h"
+#include "PlatformTime.h"
 #include "PlatformWindow.h"
 #include "RenderBackends.h"
+#include <utility>
 
 // How long to wait for a picture of the window. Some systems give none while the window is hidden, and the game must go on.
 static const uint64_t PATIENCE = 100000000;     // a tenth of a second, in nanoseconds
 
 cVulkanScreen::cVulkanScreen(cVulkanDevice &device)
-    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_number(1), m_done(0), m_vSync(0), m_canHdr(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
-      m_windowHeight(0), m_outdated(0), m_colours(COLOURS_PLAIN), m_peak(0.0f)
+    : m_device(device), m_pictures(), m_current(0), m_drawing(0), m_number(1), m_done(0), m_numShown(0), m_vSync(0), m_canHdr(0), m_taken(-1), m_takenWith(0), m_hasAsked(0), m_swapchain(VK_NULL_HANDLE), m_width(0), m_height(0), m_windowWidth(0),
+      m_windowHeight(0), m_outdated(0), m_colours(COLOURS_PLAIN), m_peak(0.0f), m_keysRead(0), m_lastShown(0)
 {
 }
 
 int cVulkanScreen::Start(int vSync)
 {
     m_vSync = vSync;
-    m_current = m_drawing = 0;
+    m_current = m_drawing = m_hasAsked = 0;
     m_number = 1;
     m_done = 0;
     const VkDevice device = m_device.m_device;
@@ -54,6 +57,17 @@ void cVulkanScreen::Stop()
 
 void cVulkanScreen::DeleteWindowPictures()
 {
+    m_keyDelay.Stop();
+    m_numShown = 0;
+    if (m_taken >= 0) {                     // nobody will wait for its semaphore any more
+        VkSemaphore &available = m_pictures[m_takenWith].available;
+        VkSemaphoreCreateInfo info = {};
+        info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+        vk.DestroySemaphore(m_device.m_device, available, 0);
+        available = VK_NULL_HANDLE;
+        m_device.Check(vk.CreateSemaphore(m_device.m_device, &info, 0, &available), "vkCreateSemaphore");
+        m_taken = -1;
+    }
     for (VkSemaphore semaphore : m_drawn)
         vk.DestroySemaphore(m_device.m_device, semaphore, 0);
     m_drawn.clear();
@@ -175,6 +189,10 @@ int cVulkanScreen::Resize()
             return 0;
         m_drawn.push_back(drawn);
     }
+    m_keyDelay.Start(m_device.m_device, m_swapchain);
+    const float rate = PlatformScreenRate();
+    m_pace.Start(rate > 0.0f ? 1000.0f / rate : 0.0f);
+    m_lastShown = 0;
     m_outdated = 0;
     m_peak = 0.0f;                          // the new ones have to be told
     Log("Vulkan shows %d x %d pixels in the window, with %u pictures, format %d, mode %d", m_width, m_height, count, (int)format.format, (int)info.presentMode);
@@ -198,6 +216,50 @@ void cVulkanScreen::TellBrightness(float peak)
     vk.SetHdrMetadataEXT(m_device.m_device, 1, &m_swapchain, &data);
 }
 
+static float Milliseconds(unsigned long long from, unsigned long long to)
+{
+    return (float)((double)(to - from) * 1000.0 / (double)PlatformTicksPerSecond());
+}
+
+void cVulkanScreen::WaitForTurn()
+{
+    static const int wanted = CmdLine_HasArg("/ahead") ? CmdLine_GetArgInt("/ahead") : -1;      // for tests: so many may wait for the screen, 9 = as it was
+    if (!m_device.IsLost() && wanted < 9) {
+        const VkDevice device = m_device.m_device;
+        const bool sees = vk.WaitForPresentKHR && m_vSync && m_swapchain != VK_NULL_HANDLE && m_numShown > 0;       // it learns when a picture is there
+        const uint64_t waiting = wanted >= 0 ? (uint64_t)wanted : (uint64_t)m_pace.MostWaiting();
+        const int last = (m_current + PICTURES - 1) % PICTURES;
+        // Errors come again in Commands and in the next calls for the window.
+        const VkResult done = m_drawing ? VK_SUCCESS : vk.WaitForFences(device, 1, &m_pictures[m_current].done, VK_TRUE, PATIENCE);        // else Commands has waited
+        float pause = 0.0f;
+        if (sees && waiting == 0) {
+            vk.WaitForFences(device, 1, &m_pictures[last].done, VK_TRUE, PATIENCE);
+            const float work = m_keysRead ? Milliseconds(m_keysRead, PlatformTicks()) : 0.0f;
+            const VkResult shown = vk.WaitForPresentKHR(device, m_swapchain, m_numShown, PATIENCE);
+            const unsigned long long now = PlatformTicks();
+            if (shown == VK_SUCCESS && m_lastShown && m_keysRead)
+                m_pace.Count(Milliseconds(m_lastShown, now), work);
+            m_lastShown = shown == VK_SUCCESS ? now : 0;
+            pause = wanted < 0 && m_lastShown ? m_pace.GetPause() : 0.0f;
+        } else if (sees) {
+            if (m_numShown > waiting)
+                vk.WaitForPresentKHR(device, m_swapchain, m_numShown - waiting, PATIENCE);
+            m_pace.Count(0.0f, 0.0f);
+            m_lastShown = 0;
+        } else if (!m_vSync) {
+            vk.WaitForFences(device, 1, &m_pictures[last].done, VK_TRUE, PATIENCE);     // two pictures at once would be a few more in a second, but later
+        }
+        if (done == VK_SUCCESS && m_vSync && !m_hasAsked) {
+            NextWindowPicture();
+            m_hasAsked = 1;
+        }
+        if (pause > 0.0f)
+            PlatformSleepUntil(m_lastShown + (unsigned long long)((double)pause * (double)PlatformTicksPerSecond() / 1000.0));
+    }
+    m_keysRead = PlatformTicks();
+    m_keyDelay.ReadKeys();
+}
+
 VkCommandBuffer cVulkanScreen::Commands()
 {
     if (m_device.IsLost())
@@ -212,8 +274,11 @@ VkCommandBuffer cVulkanScreen::Commands()
     return picture.commands;
 }
 
-int cVulkanScreen::NextWindowPicture(uint32_t &number)
+int cVulkanScreen::NextWindowPicture()
 {
+    if (m_taken >= 0)
+        return 1;
+    uint32_t number = 0;
     int width, height;
     PlatformWindowSize(width, height);
     if (width != m_windowWidth || height != m_windowHeight)     // not every system says so itself
@@ -222,6 +287,10 @@ int cVulkanScreen::NextWindowPicture(uint32_t &number)
         if (m_outdated && !Resize())
             return 0;
         const VkResult result = vk.AcquireNextImageKHR(m_device.m_device, m_swapchain, PATIENCE, m_pictures[m_current].available, VK_NULL_HANDLE, &number);
+        if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
+            m_taken = (int)number;
+            m_takenWith = m_current;
+        }
         if (result == VK_SUCCESS)
             return 1;
         m_outdated = result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR;
@@ -241,7 +310,7 @@ int cVulkanScreen::Send(const VkSubmitInfo &submit)
     if (!m_device.Submit(submit, picture.done))
         return 0;
     picture.number = m_number++;
-    m_drawing = 0;
+    m_drawing = m_hasAsked = 0;
     m_current = (m_current + 1) % PICTURES;
     return 1;
 }
@@ -267,11 +336,15 @@ void cVulkanScreen::Show(VkImage picture, int width, int height, const sPlace &p
     const VkCommandBuffer commands = Commands();
     if (commands == VK_NULL_HANDLE)
         return;
-    const VkSemaphore available = m_pictures[m_current].available;
-    uint32_t number = 0;
-    const int shown = place.width > 0 && place.height > 0 && NextWindowPicture(number);
+    const int shown = place.width > 0 && place.height > 0 && (m_hasAsked ? m_taken >= 0 : NextWindowPicture());
     if (m_device.IsLost())
         return;
+    const uint32_t number = shown ? (uint32_t)m_taken : 0;
+    if (shown && m_takenWith != m_current)          // Finish came between: the semaphore belongs to the picture that waits for it
+        std::swap(m_pictures[m_takenWith].available, m_pictures[m_current].available);
+    const VkSemaphore available = m_pictures[m_current].available;
+    if (shown)
+        m_taken = -1;
     if (shown) {
         const VkImage image = m_windowPictures[number];
         const VkImageSubresourceRange whole = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
@@ -333,7 +406,16 @@ void cVulkanScreen::Show(VkImage picture, int width, int height, const sPlace &p
     present.swapchainCount = 1;
     present.pSwapchains = &m_swapchain;
     present.pImageIndices = &number;
+    const uint64_t shownNumber = m_numShown + 1;
+    VkPresentIdKHR numbered = {};
+    numbered.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR;
+    numbered.swapchainCount = 1;
+    numbered.pPresentIds = &shownNumber;
+    if (vk.WaitForPresentKHR)
+        present.pNext = &numbered;
     const VkResult result = vk.QueuePresentKHR(m_device.m_queue, &present);
+    if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR)
+        m_keyDelay.Shown(m_numShown = shownNumber);
     if (result == VK_SUBOPTIMAL_KHR || result == VK_ERROR_OUT_OF_DATE_KHR)
         m_outdated = 1;
     else

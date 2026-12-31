@@ -57,10 +57,15 @@ static int g_frameStarted = 1;   // 0x005499c0
 
 // port: at most as many pictures per second as "FrameRate" in settings.ini or "/framerate" says; 0 = no limit. It waits before the
 // controls are read for the picture, not after.
+static int GoesByTheClock()
+{
+    static const int does = !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between");
+    return does;
+}
+
 static void WaitForNextPicture()
 {
-    static const int goesByTheClock = !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between");
-    const int frameRate = goesByTheClock ? PortOption_Get(OPTION_FRAME_RATE) : 0;
+    const int frameRate = GoesByTheClock() ? PortOption_Get(OPTION_FRAME_RATE) : 0;
     if (frameRate <= 0)
         return;
     static unsigned long long next;
@@ -71,6 +76,18 @@ static void WaitForNextPicture()
         next = now;
 }
 
+void WaitBeforePicture()
+{
+    if (cApplication::GetApp()->DoNotProcessAppMainLoop())
+        return;
+    Times_Picture();
+    WaitForNextPicture();
+    if (GoesByTheClock()) {
+        cTimed timed("Waiting before the keys");
+        gpRenderer->WaitForTurn();
+    }
+}
+
 // AppMainLoop()  (OG FUN_004a3aa0) -- profile the whole frame, run the fixed-timestep move/update
 // loop, then sound + pause + render, and clear the frame-start flag.
 void AppMainLoop()
@@ -78,8 +95,6 @@ void AppMainLoop()
     sTimeBarHandle *hTotal = TimeBar_Start(String24("Total Time"));
     if (cApplication::GetApp()->DoNotProcessAppMainLoop())
         return;
-    Times_Picture();            // port
-    WaitForNextPicture();       // port
     cTimed picture("Picture");  // port
 
     cObjectList *list = cObjectList::GetpObjList();

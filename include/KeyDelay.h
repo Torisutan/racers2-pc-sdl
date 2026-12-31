@@ -1,0 +1,35 @@
+#ifndef LR2_KEYDELAY_H
+#define LR2_KEYDELAY_H
+
+// "/keydelay": how long it takes from reading the keys until the picture that is made with them is on the screen. A thread waits for each picture,
+// and the log gets the result. Port only, with Vulkan. Without sVulkanAbilities::presentWait only until the picture is handed over.
+#include "SystemVector.h"
+#include "Vulkan.h"
+#include <atomic>
+
+struct cKeyDelay {
+    cKeyDelay();
+    void Start(VkDevice device, VkSwapchainKHR swapchain);      // nothing without the option
+    void Stop();                        // before the swapchain is gone. Writes the result
+    void ReadKeys();                    // now
+    void Shown(uint64_t number);        // the picture with the last keys was sent to the screen
+
+private:
+    static void Write(cSystemVector<float> &delays, const char *until);
+    static void Thread(void *delay);
+    void Wait();
+
+    enum { KEPT = 64 };
+    VkDevice                         m_device;
+    VkSwapchainKHR                   m_swapchain;
+    unsigned long long               m_read;
+    std::atomic<unsigned long long>  m_keys[KEPT];      // when the keys were read, by number
+    std::atomic<uint64_t>            m_last;            // the last number sent
+    std::atomic<int>                 m_stop;
+    int                              m_isOn;
+    cSystemVector<float>             m_delays;          // milliseconds. The thread's until it has ended
+    cSystemVector<float>             m_sent;            // until the picture was sent to the screen
+    struct cPlatformThread          *m_thread;
+};
+
+#endif // LR2_KEYDELAY_H

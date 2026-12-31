@@ -34,6 +34,7 @@ void  PlatformWindowSize(int &width, int &height);        // of the picture, in 
 // 1 = the screen shows more than white now (HDR). `white`: how bright white is for the system, in candela per square metre; `peak`: the most, as a multiple of it
 int   PlatformWindowHdr(float &white, float &peak);
 void  PlatformSetWindowSize(int width, int height);       // not in full screen, not with DirectX. In the middle of the screen
+float PlatformScreenRate();     // pictures in a second where the window is, 0 = not known
 void  PlatformScreenSize(int &width, int &height, int &roomWidth, int &roomHeight);      // where the window is, and the most a window can have
 int   PlatformWindowInFront();                            // has the focus and is not minimised
 void  PlatformShowCursor(int show);
