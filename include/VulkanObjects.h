@@ -15,6 +15,7 @@
 #include "SystemVector.h"
 #include "VulkanRays.h"
 #include "VulkanTextures.h"
+#include <atomic>
 
 const VkFormat MOVEMENT_FORMAT = VK_FORMAT_R16G16_SFLOAT;       // of the image with what moves, moved.glsl
 
@@ -90,7 +91,15 @@ struct cVulkanObjects {
     static void FindEye(const sMatrix4 &view, float (&eye)[3]);         // where a camera is: the place that `view` moves to 0, 0, 0
     int  IsEmpty() const { return m_steps.empty(); }
     // The world is drawn with fewer pixels, `part` of them each way (GetDrawnArea). Before Add; `width` and `height` are then those of what is drawn.
-    void SetPart(float part) { m_part = part; m_smallPart = part < 1.0f ? part : m_smallPart; }
+    void SetPart(float part)
+    {
+        m_part = part;
+        if (part < 1.0f && part != m_smallPart)         // threads read it, see Prepare
+            m_smallPart = part;
+    }
+    // Making a pipeline takes up to 0.5 s if the driver has not kept it from an earlier start. So threads make those the game is known to use
+    // (ModernLooks.h) from now on; what is needed earlier is made or waited for. `level`: of the picture, 1 to 4. After Start and SetPart
+    void Prepare(int level);
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
     void Clear() { m_steps.clear(); m_shadowSteps.clear(); }
@@ -173,13 +182,26 @@ private:
     bool   IsByLamp(const sLightSet &set, int camera) const;
     size_t FindLights(const cScene &scene, int chosen, int camera, const sBall *ball, bool isSign);
     bool   Sees(int camera, const Vector &middle, float radius) const;
+    enum ePrepared { NOT_MADE, IN_WORK, MADE };
+    // A pipeline that a thread or the first who needs it makes.
+    struct sPrepared {
+        std::atomic<int> state{NOT_MADE};
+        int              isShadow = 0, ground = 0, holes = 0;       // for the shadows, else `look`
+        sLook            look = {};
+        VkPipeline       pipeline = VK_NULL_HANDLE;
+        VkResult         result = VK_SUCCESS;
+    };
     VkPipeline GetPipeline(const sLook &look);         // VK_NULL_HANDLE = failed
+    VkResult   MakePipeline(const sLook &look, VkPipeline &pipeline) const;
+    int        MakePrepared(sPrepared &prepared);     // 0 = somebody else does or did
+    VkPipeline TakePrepared(sPrepared &prepared);           // waits for it, or makes it
+    static void PrepareThread(void *objects);
     static bool IsSolid(const sStep &step);             // all of it hides what is behind it
     // `kind`: what is drawn of it, all or for one of the passes below
     enum eKind { ALL, DEPTH, SMALL_DEPTH, MOVEMENT };
     void  DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, eKind kind);
     VkPipeline GetShadowPipeline(int ground, int holes);        // the same
-    int   MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline);
+    VkResult MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline) const;
     void  Retire(sVulkanPart &part);
     const sVulkanPart &Keep(sKept &kept, unsigned revision, const void *data, size_t size);
     VkDeviceAddress PlacePoints(const cScene &scene, const sSceneVertices &vertices);          // 0 = there is no memory left
@@ -246,8 +268,12 @@ private:
     int                    m_probesNeedSky;     // their rays also see the sky. The same
     int                    m_softShadows, m_hasOcclusion, m_isSteady, m_hasBounces, m_mirrors;       // what the shaders are made for
     VkShaderModule         m_shaders[12];       // vertices and pixels of objects, of the ground, of shadows; vertices for depth: objects, ground; what has moved; objects, ground with rays
-    VkPipeline             m_shadowPipelines[2][2];     // ground, holes
-    cSystemVector<sPipeline> m_pipelines;
+    enum { NUM_SHADOW_PIPELINES = 4, NUM_THREADS = 2 };
+    cSystemVector<sPrepared> m_prepared;                // first those of the shadows: ground * 2 + holes
+    std::atomic<size_t>    m_nextPrepared, m_numPrepared;   // the next one for a thread; how many are made
+    std::atomic<int>       m_stopThreads;
+    struct cPlatformThread *m_threads[NUM_THREADS];
+    cSystemVector<sPipeline> m_pipelines;               // all others, made while drawing
     sVulkanPart            m_strip, m_rectangles;       // indices: a list for one long strip, and for one rectangle after the other
     sVulkanPart            m_terrain, m_wholeTerrain;   // points; all indices
     cSystemVector<float>   m_terrainPlaces;             // three for each point

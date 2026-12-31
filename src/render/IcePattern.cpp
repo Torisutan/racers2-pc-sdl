@@ -1,5 +1,6 @@
 // The cracks and bubbles inside the ice, see IcePattern.h.
 #include "IcePattern.h"
+#include "PlatformThread.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -93,9 +94,9 @@ static unsigned char ToByte(float light)
     return (unsigned char)(seen * 255.0f + 0.5f);
 }
 
-std::vector<std::vector<unsigned char>> cIcePattern::Make()
+cSystemVector<cSystemVector<unsigned char>> cIcePattern::Make()
 {
-    std::vector<float> light((size_t)SIZE * SIZE * 3);
+    cSystemVector<float> light((size_t)SIZE * SIZE * 3);
     for (int row = 0; row < SIZE; row++)
         for (int column = 0; column < SIZE; column++) {
             const float x = ((float)column + 0.5f) / (float)SIZE, y = ((float)row + 0.5f) / (float)SIZE;
@@ -108,9 +109,9 @@ std::vector<std::vector<unsigned char>> cIcePattern::Make()
             to[1] = Bubbles(x, y, 41);
             to[2] = Hills(x, y, 4, 51) * 0.5f + Hills(x, y, 9, 52) * 0.3f + Hills(x, y, 21, 53) * 0.2f;
         }
-    std::vector<std::vector<unsigned char>> levels;
+    cSystemVector<cSystemVector<unsigned char>> levels;
     for (int size = SIZE; size > 0; size /= 2) {
-        std::vector<unsigned char> bytes((size_t)size * (size_t)size * 4, 255);
+        cSystemVector<unsigned char> bytes((size_t)size * (size_t)size * 4, 255);
         for (size_t i = 0; i < (size_t)size * (size_t)size; i++)
             for (size_t k = 0; k < 3; k++)
                 bytes[i * 4 + k] = ToByte(light[i * 3 + k]);
@@ -124,4 +125,24 @@ std::vector<std::vector<unsigned char>> cIcePattern::Make()
                 }
     }
     return levels;
+}
+
+void cIcePattern::Start()
+{
+    if (m_levels.empty() && m_thread == 0)
+        m_thread = PlatformStartThread(Thread, this, "Ice", PRIORITY_NORMAL);
+}
+
+void cIcePattern::Stop()
+{
+    PlatformJoinThread(m_thread);
+    m_thread = 0;
+}
+
+const cSystemVector<cSystemVector<unsigned char>> &cIcePattern::Get()
+{
+    Stop();
+    if (m_levels.empty())
+        m_levels = Make();
+    return m_levels;
 }

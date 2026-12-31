@@ -3,6 +3,7 @@
 
 // Memory for Vulkan. A driver allows only some thousand pieces and is slow in giving them, so textures, points and indices lie side by side
 // in few large blocks. Port only.
+#include "SystemVector.h"
 #include "VulkanDevice.h"
 #include <stdint.h>
 #include <vector>
@@ -41,7 +42,7 @@ private:
         uint32_t          type;
         unsigned char    *data;         // 0 = only the graphics card can reach it
         VkDeviceAddress   address;      // 0 = it has none
-        std::vector<sGap> gaps;         // in order, never two that touch
+        cSystemVector<sGap> gaps;         // in order, never two that touch
     };
     int  TakeFrom(int block, const VkMemoryRequirements &needs, sVulkanPart &part);
     int  AddBlock(const VkMemoryRequirements &needs);
@@ -49,7 +50,7 @@ private:
     cVulkanDevice           &m_device;
     const VkDeviceSize       m_blockSize;
     VkBufferUsageFlags       m_usage, m_moreUsage;
-    std::vector<sBlock>      m_blocks;
+    cSystemVector<sBlock>    m_blocks;
 };
 
 // A buffer that this program can write to.

@@ -8,6 +8,7 @@
 #include "CmdLine.h"
 #include "PlatformTime.h"
 #include "Random.h"
+#include "SubFrame.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,8 +151,71 @@ void cTimes::EndPicture()
         now.longest.pop_back();
 }
 
+// "/evenness FILE", kept in memory until the race is over
+struct sEvenPicture {
+    unsigned int step;
+    float        milliseconds, making;      // since the one before; of them for what was made
+    int          made;
+};
+static struct sEvenness {
+    char                      name[260];
+    int                       isRead, inRace, made;
+    float                     making;
+    unsigned long long        last;
+    std::vector<sEvenPicture> pictures;
+} sEven;
+
+static float MillisecondsSince(unsigned long long start)
+{
+    return (float)((double)(PlatformTicks() - start) * 1000.0 / (double)PlatformTicksPerSecond());
+}
+
+void Times_Made(const char *what, unsigned long long start)
+{
+    if (sEven.name[0] == 0)
+        return;
+    const float time = MillisecondsSince(start);
+    sEven.made++;
+    sEven.making += time;
+    if (sEven.inRace)
+        fprintf(stderr, "/evenness: %s made in step %u: %.2f ms\n", what, gStepNumber, (double)time);
+}
+
+static void WriteEvenness()
+{
+    FILE *const file = sEven.pictures.empty() ? 0 : fopen(sEven.name, "a");
+    if (file == 0)
+        return;
+    fprintf(file, "race, step, milliseconds, made, milliseconds for that\n");
+    for (const sEvenPicture &picture : sEven.pictures)
+        fprintf(file, "%u %.3f %d %.3f\n", picture.step, (double)picture.milliseconds, picture.made, (double)picture.making);
+    fclose(file);
+    sEven.pictures.clear();
+}
+
+static void CountEvenness()
+{
+    if (!sEven.isRead) {
+        sEven.isRead = 1;
+        if (!CmdLine_HasArg("/evenness") || !CmdLine_GetArgValue("/evenness", sEven.name, sizeof(sEven.name)))
+            sEven.name[0] = 0;
+    }
+    if (sEven.name[0] == 0)
+        return;
+    const int inRace = cRandomWrapper::GetRandomWrapper()->m_randomEnabled ? 1 : 0;
+    if (inRace && sEven.inRace)
+        sEven.pictures.push_back({ gStepNumber, MillisecondsSince(sEven.last), sEven.making, sEven.made });
+    else if (!inRace)
+        WriteEvenness();
+    sEven.inRace = inRace;
+    sEven.made = 0;
+    sEven.making = 0.0f;
+    sEven.last = PlatformTicks();
+}
+
 void Times_Picture()
 {
+    CountEvenness();
     static bool isRead = false;
     if (!isRead) {
         isRead = true;
@@ -221,6 +285,7 @@ static double Megabytes(unsigned long long bytes)
 
 void Times_Write()
 {
+    WriteEvenness();
     if (gTimesActive)
         Times().Write();
 }

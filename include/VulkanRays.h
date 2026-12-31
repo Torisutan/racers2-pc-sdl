@@ -122,6 +122,8 @@ private:
     void Drop(int number);                      // out of m_bottoms
     void Pack();
     void RunJobs(VkCommandBuffer commands, cSystemVector<sJob> &jobs);
+    static void WarmUpThread(void *rays);
+    void WarmUp() const;
 
     cVulkanDevice              &m_device;
     cVulkanMemory               m_memory;
@@ -141,6 +143,7 @@ private:
     cSystemVector<VkAccelerationStructureInstanceKHR> m_instances;
     cSystemVector<int>          m_freeQueries;
     VkQueryPool                 m_queries;
+    struct cPlatformThread     *m_thread;       // WarmUp
     uint64_t                    m_picture, m_done;
     int                         m_turn;
     size_t                      m_numScenes;    // of this picture
