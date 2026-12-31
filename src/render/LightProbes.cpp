@@ -12,6 +12,7 @@ struct sProbeValues {               // probes.glsl
     int32_t         forget;
     int32_t         corners[cLightProbes::GRIDS][3];
     float           steps[cLightProbes::GRIDS];
+    uint32_t        slower;
 };
 struct sAroundValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, wide, probes[2], lights[2]; float eye[3]; };        // around.comp, rays.glsl
 static_assert(sizeof(sAroundValues) == 112, "as in the shader");
@@ -22,16 +23,17 @@ static const float FIRST_STEP = 2.0f, WIDER = 3.0f;         // from one probe to
 
 cLightProbes::cLightProbes(cVulkanDevice &device)
     : m_choose(device), m_follow(device), m_mix(device), m_spread(device), m_memory(device, TAKEN, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT),
-      m_halfWidth(0), m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_known(0), m_number(0)
+      m_halfWidth(0), m_stream(device, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT), m_known(0), m_number(0), m_slower(1)
 {
 }
 
-int cLightProbes::Start(VkDescriptorSetLayout textures)
+int cLightProbes::Start(VkDescriptorSetLayout textures, int softRays, int slower)
 {
+    m_slower = (uint32_t)std::max(slower, 1);
     m_known = 0;
     m_number = 0;
     return m_choose.Start(sProbeListComputeCode, sizeof(sProbeListComputeCode), textures, sizeof(sProbePlaces)) &&
-           m_follow.Start(sProbeRaysComputeCode, sizeof(sProbeRaysComputeCode), textures, sizeof(sProbePlaces)) &&
+           m_follow.Start(softRays ? sSoftProbeRaysComputeCode : sProbeRaysComputeCode, softRays ? sizeof(sSoftProbeRaysComputeCode) : sizeof(sProbeRaysComputeCode), textures, sizeof(sProbePlaces)) &&
            m_mix.Start(sProbeMixComputeCode, sizeof(sProbeMixComputeCode), textures, sizeof(sProbePlaces)) &&
            m_spread.Start(sAroundComputeCode, sizeof(sAroundComputeCode), textures, sizeof(sAroundValues)) && m_memory.TakeForBuffer(TAKEN, m_probes);
 }
@@ -72,6 +74,7 @@ VkDeviceAddress cLightProbes::AddCamera(const float (&eye)[3], const std::vector
     memcpy(values.skyFrom, skyFrom, sizeof(skyFrom));
     memcpy(values.horizon, horizon, sizeof(horizon));
     values.forget = isNew || (int)camera >= m_known;
+    values.slower = m_slower;
     float step = FIRST_STEP;
     for (int grid = 0; grid < GRIDS; grid++, step *= WIDER) {
         const int half[3] = { WIDE / 2, HIGH / 2, WIDE / 2 };

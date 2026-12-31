@@ -47,7 +47,7 @@ float GetSolidNearness(vec2 at)
 // The light the last picture shows where the ray from here goes. a: how sure that is, 0 = it shows nothing of it
 vec4 FindOnPicture(vec3 way, float roughness)
 {
-    if (camera.movement == NOTHING || roughness > ROUGHEST)
+    if (camera.last == NOTHING || roughness > ROUGHEST)
         return vec4(0.0);
     // On the picture, with its depth, a ray is a straight line as well.
     const vec3 start = vec3(camera.smallStart + camera.smallStep * (gl_FragCoord.xy * 0.5 - 0.5), gl_FragCoord.z);

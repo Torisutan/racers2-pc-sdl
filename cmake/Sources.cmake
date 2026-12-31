@@ -185,6 +185,7 @@ set(LR2_SOURCES
     src/render/BasicRenderer.cpp
     src/render/NoRenderer.cpp
     src/render/Scene.cpp
+    src/render/SoftRays.cpp
     src/render/ShaderRenderer.cpp
     src/render/OpenGL.cpp
     src/render/OpenGLState.cpp
@@ -208,6 +209,7 @@ set(LR2_SOURCES
     src/render/VulkanComputePass.cpp
     src/render/Fsr.cpp
     src/render/LightProbes.cpp
+    src/render/RayTree.cpp
     src/render/Reference.cpp
     src/render/TestScene.cpp
     src/render/ModernRenderer.cpp

@@ -6,7 +6,9 @@
 #extension GL_EXT_scalar_block_layout : require
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_buffer_reference_uvec2 : require
+#if !SOFT_RAYS
 #extension GL_EXT_ray_query : require
+#endif
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(buffer_reference, scalar, buffer_reference_align = 4) buffer Counts { uint same, missed, extra, nearer, farther, nothing; };
@@ -19,6 +21,12 @@ layout(push_constant, scalar) uniform Values {
     uint  depths;               // its place in the table of textures
 };
 
+#if SOFT_RAYS
+struct sHit { uint thing, triangle; vec2 at; };
+const uint NOTHING = 0xffffffffu;
+#endif
+#include "follow.glsl"
+
 void main()
 {
     const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
@@ -28,13 +36,12 @@ void main()
     const vec3 way = middle + right * at.x + down * at.y;       // so long that 1 / nearness is how often it goes to a place
     const float depth = texelFetch(pictures[depths], area.xy + pixel, 0).r;
     const float drawn = 1.0 / (nearness.x * depth + nearness.y), start = 1.0 / nearness.y;
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), gl_RayFlagsNoneEXT, 1 | 2, eye, start, way, 1.0e9);
-    while (rayQueryProceedEXT(ray))         // things with holes count where they were drawn, else the ray goes on
-        if (abs(rayQueryGetIntersectionTEXT(ray, false) - drawn) <= 0.002 * drawn)
-            rayQueryConfirmIntersectionEXT(ray);
-    const bool hit = rayQueryGetIntersectionTypeEXT(ray, true) == gl_RayQueryCommittedIntersectionTriangleEXT;
-    const float found = hit ? rayQueryGetIntersectionTEXT(ray, true) : 0.0;
+    StartRay(0, 1 | 2, eye, start, way, 1.0e9);
+    while (NextMet())         // things with holes count where they were drawn, else the ray goes on
+        if (abs(GetMetDistance(false) - drawn) <= 0.002 * drawn)
+            KeepMet();
+    const bool hit = IsKept();
+    const float found = hit ? GetMetDistance(true) : 0.0;
     Counts sums = Counts(counts);
     if (depth >= 1.0 && hit)
         atomicAdd(sums.extra, 1);

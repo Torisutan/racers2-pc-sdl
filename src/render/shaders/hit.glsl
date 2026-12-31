@@ -106,3 +106,5 @@ sMix GetMix(sMaterial surface, vec3 colour, float alpha)
     }
     return sMix(colour * GetPart(surface.blend, colour, alpha), GetPart(surface.blend >> 3, colour, alpha));
 }
+
+#include "follow.glsl"

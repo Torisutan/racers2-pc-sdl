@@ -50,13 +50,13 @@ MODERN = [
 SCREEN = [('sScreenVertexCode', 'screen.vert', [])]
 PASSES = [('sFinishFragmentCode', 'finish.frag', []), ('sOutputFragmentCode', 'output.frag', []), ('sExposureComputeCode', 'exposure.comp', []),
           ('sOcclusionFragmentCode', 'occlusion.frag', []), ('sSmoothFragmentCode', 'smooth.frag', []),
-          ('sSteadyFragmentCode', 'steady.frag', []), ('sEnlargeFragmentCode', 'enlarge.frag', []), ('sRayCheckComputeCode', 'raycheck.comp', []),
+          ('sSteadyFragmentCode', 'steady.frag', []), ('sEnlargeFragmentCode', 'enlarge.frag', []), ('sRayCheckComputeCode', 'raycheck.comp', []), ('sSoftRayCheckComputeCode', 'raycheck.comp', ['-DSOFT_RAYS=1']),
           ('sHitsComputeCode', 'hits.comp', []), ('sSurfacesFragmentCode', 'surfaces.frag', []),
           ('sBeamsFragmentCode', 'beams.frag', []), ('sShineFragmentCode', 'shine.frag', []),
           ('sGlowFragmentCode', 'glow.frag', []), ('sBloomFragmentCode', 'bloom.frag', []),
           ('sFastestFragmentCode', 'fastest.frag', []), ('sMotionFragmentCode', 'motion.frag', []), ('sFocusFragmentCode', 'focus.frag', [])]
 REFERENCE = [('sPathsComputeCode', 'paths.comp', []), ('sSumsFragmentCode', 'sums.frag', [])]
-PROBES = [('sProbeListComputeCode', 'probes.comp', ['-DSTEP=0']), ('sProbeRaysComputeCode', 'probes.comp', ['-DSTEP=1']),
+PROBES = [('sProbeListComputeCode', 'probes.comp', ['-DSTEP=0']), ('sProbeRaysComputeCode', 'probes.comp', ['-DSTEP=1']), ('sSoftProbeRaysComputeCode', 'probes.comp', ['-DSTEP=1', '-DSOFT_RAYS=1']),
           ('sProbeMixComputeCode', 'probes.comp', ['-DSTEP=2']), ('sAroundComputeCode', 'around.comp', [])]
 # The passes of AMD's FSR 3.1. What fsr.comp includes from third_party is never changed, so it is not in the checksum.
 FSR = [('sFsrComputeCode%d' % i, 'fsr.comp', ['-DPASS=%d' % i]) for i in range(7)]

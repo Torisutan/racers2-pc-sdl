@@ -6,11 +6,9 @@ int numLayers;
 void FindLayers(uint flags, uint kinds, vec3 from, float least, vec3 way, float most, float after)
 {
     numLayers = 0;
-    rayQueryEXT ray;
-    rayQueryInitializeEXT(ray, accelerationStructureEXT(scene), flags | gl_RayFlagsNoOpaqueEXT, kinds, from, least, way, 1.0e9);
-    while (rayQueryProceedEXT(ray)) {
-        const sHit hit = sHit(rayQueryGetIntersectionInstanceCustomIndexEXT(ray, false) + rayQueryGetIntersectionGeometryIndexEXT(ray, false),
-                              rayQueryGetIntersectionPrimitiveIndexEXT(ray, false), rayQueryGetIntersectionBarycentricsEXT(ray, false));
+    StartRay(flags | ASK_ALL, kinds, from, least, way, 1.0e9);
+    while (NextMet()) {
+        const sHit hit = sHit(GetMetThing(false), GetMetTriangle(false), GetMetPlace(false));
         const sThing thing = Things(things).all[hit.thing];
         const uint number = GetObject(thing, hit.triangle);
         float place;
@@ -18,7 +16,7 @@ void FindLayers(uint flags, uint kinds, vec3 from, float least, vec3 way, float 
             place = -float(number);             // the sky is painted: what comes later lies on top
         } else {
             // The same as the depth on a screen, where what lies on the ground gets a little nearer
-            place = 1.0 / rayQueryGetIntersectionTEXT(ray, false) + abs(nearness.x) * Materials(materials).all[Objects(objects).all[number].material].bias;
+            place = 1.0 / GetMetDistance(false) + abs(nearness.x) * Materials(materials).all[Objects(objects).all[number].material].bias;
             if (place * most < 1.0)
                 continue;
             place = 1.0 / place;

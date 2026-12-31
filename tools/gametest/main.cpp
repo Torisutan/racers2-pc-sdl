@@ -1,5 +1,6 @@
 // Tests parts of the game that the original does not have or does differently, so that retailtest cannot compare them. Needs no game
 // data without arguments. Exit code 1: something failed.
+#include <algorithm>
 #include <atomic>
 #include <math.h>
 #include <memory>
@@ -33,6 +34,7 @@
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
 #include "MaterialRules.h"
+#include "RayTree.h"
 #include "ScreenRays.h"
 #include "SkyLight.h"
 #include "SunShadows.h"
@@ -2373,6 +2375,134 @@ static void TestSkyLight()
 }
 
 // From the world to the picture and back again
+// How far away a ray meets a triangle, 1e9 = it does not. As in follow.glsl
+static float MeetTriangle(const sRayTriangle &t, const float (&from)[3], const float (&way)[3])
+{
+    const auto Cross = [](const float *a, const float *b, float (&to)[3]) {
+        for (int i = 0; i < 3; i++)
+            to[i] = a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3];
+    };
+    const auto Dot = [](const float *a, const float *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; };
+    float across[3], other[3];
+    Cross(way, t.third, across);
+    const float size = Dot(t.second, across), to[3] = { from[0] - t.start[0], from[1] - t.start[1], from[2] - t.start[2] };
+    if (size == 0.0f)
+        return 1.0e9f;
+    Cross(to, t.second, other);
+    const float u = Dot(to, across) / size, v = Dot(way, other) / size, distance = Dot(t.third, other) / size;
+    return u >= 0.0f && v >= 0.0f && u + v <= 1.0f && distance > 0.0f ? distance : 1.0e9f;
+}
+
+static float FollowTree(const cRayTree &tree, const float (&from)[3], const float (&way)[3], size_t &most, size_t &visited)
+{
+    std::vector<uint32_t> waiting(1, 0);
+    float best = 1.0e9f;
+    while (!waiting.empty()) {
+        most = std::max(most, waiting.size());
+        const uint32_t number = waiting.back();
+        waiting.pop_back();
+        if (number >= RAY_LEAF) {
+            const uint32_t first = number & RAY_FIRST;
+            for (uint32_t i = first; i <= first + (number - RAY_LEAF) / RAY_COUNT; i++)
+                best = std::min(best, MeetTriangle(tree.m_triangles[i], from, way));
+            continue;
+        }
+        visited++;
+        const sRayNode &node = tree.m_nodes[number];
+        float nearest[2];
+        bool meets[2];
+        for (int side = 0; side < 2; side++) {
+            float in = 0.0f, out = best;
+            for (int i = 0; i < 3; i++) {
+                const float a = (node.low[side][i] - from[i]) / way[i], b = (node.high[side][i] - from[i]) / way[i];
+                in = std::max(in, std::min(a, b));
+                out = std::min(out, std::max(a, b) * 1.000001f);
+            }
+            nearest[side] = in;
+            meets[side] = in <= out && node.low[side][0] <= node.high[side][0];
+        }
+        const int far = meets[0] && meets[1] && nearest[0] > nearest[1] ? 0 : 1;        // the nearer one comes first
+        if (meets[far])
+            waiting.push_back(node.child[far]);
+        if (meets[1 - far])
+            waiting.push_back(node.child[1 - far]);
+    }
+    return best;
+}
+
+static void TestRayTree()
+{
+    uint32_t state = 1;
+    const auto Random = [&state]() {                // 0 to 1
+        state = state * 1664525u + 1013904223u;
+        return (float)(state >> 8) / 16777216.0f;
+    };
+    enum { NOTHING, ONE, LEAF, TWO_LEAVES, CLOUD, GROUND, ONE_PLACE, LINE, NUM_SHAPES };
+    static const size_t counts[NUM_SHAPES] = { 0, 1, 4, 5, 3000, 20000, 1000, 3000 };
+    for (int shape = 0; shape < NUM_SHAPES; shape++) {
+        std::vector<float> places;                  // five numbers for each point, as in a game's mesh
+        std::vector<uint32_t> corners;
+        const auto Put = [&](float x, float y, float z) { places.insert(places.end(), { x, y, z, -1.0e9f, 1.0e9f }); };
+        if (shape == GROUND) {
+            for (int i = 0; i < 101 * 101; i++)
+                Put((float)(i % 101) - 50.0f, Random() * 2.0f - 10.0f, (float)(i / 101) - 50.0f);
+            for (uint32_t i = 0; i < 100 * 100; i++) {
+                const uint32_t a = i / 100 * 101 + i % 100;
+                corners.insert(corners.end(), { a, a + 1, a + 101, a + 1, a + 102, a + 101 });
+            }
+        } else {
+            for (size_t i = 0; i < counts[shape]; i++) {
+                const float x = shape == ONE_PLACE ? 3.0f : shape == LINE ? powf(1.01f, (float)i * 0.3f) : Random() * 100.0f - 50.0f, y = shape <= CLOUD ? Random() * 100.0f - 50.0f : 0.0f;
+                Put(x, y, shape >= ONE_PLACE ? 0.0f : Random() * 100.0f - 50.0f);
+                Put(x + Random() * 5.0f, y + Random() * 5.0f, Random());
+                Put(x - Random() * 5.0f, y + Random() * 5.0f, Random());
+                if (shape == ONE_PLACE)
+                    for (size_t k = 0; k < 15; k++)
+                        places[places.size() - 15 + k] = places[k];
+                const uint32_t first = (uint32_t)i * 3;
+                corners.insert(corners.end(), { first, first + 1, first + 2 });
+            }
+        }
+        const float *const data = places.empty() ? 0 : places.data();
+        const size_t step = 5, count = corners.size() / 3;
+        cRayTree tree;
+        tree.Build(data, step, corners.data(), count, shape == GROUND || shape == TWO_LEAVES ? 4 : 1);
+        for (int moved = 0; moved < 2; moved++) {
+            if (moved) {
+                for (size_t i = 0; i < places.size(); i++)
+                    if (i % 5 < 3)
+                        places[i] = places[i] * 1.5f + sinf((float)i);
+                tree.Adapt(data, step, corners.data());
+            }
+            std::vector<int> found(count);
+            for (const sRayTriangle &triangle : tree.m_triangles)
+                found[triangle.number]++;
+            int wrong = tree.m_triangles.size() != count || std::count(found.begin(), found.end(), 1) != (ptrdiff_t)count, hits = 0;
+            size_t most = 0, visited = 0;
+            const int numRays = shape == GROUND ? 300 : 1000;
+            for (int i = 0; i < numRays; i++) {
+                const float from[3] = { Random() * 100.0f - 50.0f, Random() * 100.0f - 50.0f, Random() * 100.0f - 50.0f };
+                float way[3] = { Random() * 2.0f - 1.0f, Random() * 2.0f - 1.0f, Random() * 2.0f - 1.0f };
+                if (count > 0 && i % 2 == 0) {      // to a triangle, or few would meet anything
+                    const sRayTriangle &t = tree.m_triangles[(size_t)(Random() * (float)count) % count];
+                    for (int k = 0; k < 3; k++)
+                        way[k] = t.start[k] + (t.second[k] + t.third[k]) * 0.3f - from[k];
+                }
+                float best = 1.0e9f;
+                for (const sRayTriangle &triangle : tree.m_triangles)
+                    best = std::min(best, MeetTriangle(triangle, from, way));
+                const float met = FollowTree(tree, from, way, most, visited);
+                wrong += met < best || met > best;
+                hits += best < 1.0e9f;
+            }
+            if (wrong || most > cRayTree::DEEPEST || (count > 0 && hits < numRays / 3)) {
+                printf("game: tree for rays, shape %d, moved %d: %d wrong, %d hits, %d deep, %d wait\n", shape, moved, wrong, hits, tree.m_depth, (int)most);
+                failed = 1;
+            }
+        }
+    }
+}
+
 static void TestScreenRays()
 {
     // Looks along z from 3 4 5, turned about y by 30 degrees; near 1, far 4000
@@ -2506,6 +2636,7 @@ int main(int argc, char **argv)
     TestSunShadows();
     TestSkyLight();
     TestScreenRays();
+    TestRayTree();
         TestMemoryInMovies();
         TestGameFolder();
         TestDataFolder();
