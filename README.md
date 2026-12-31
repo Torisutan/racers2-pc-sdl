@@ -71,8 +71,11 @@ starts an unpacked package the way the launcher does.
 If the game does not start, shows only a black screen or crashes, the folder `logs` in there says why. Please add `game.log` and, if there is one, `crash.log` to the issue. If you
 have started the game once more since, it is `game.old.log`. Have a look at them first: they name your system, your graphics card and the programs that work inside the game, such as overlays. The name of your user folder is left out.
 
-What this port adds can be chosen in the game, under "Port" in the game options. What has a star there counts from the next start. All settings are in
-`Documents\Games\LEGO Racers 2\settings.ini`, which the game creates at its first start. All of them, with their defaults:
+What this port adds can be chosen in the game, under "Port" in the game options. What has a star there counts from the next start.
+
+![The page "Picture" behind "Port" in the game options](docs/images/port-options.jpg)
+
+All settings are in `Documents\Games\LEGO Racers 2\settings.ini`, which the game creates at its first start. All of them, with their defaults:
 
 ```
 [Game]
