@@ -189,6 +189,7 @@ private:
     int                m_startDelay = 0;
     int                m_nextDelay = 0;         // from the step after m_nextDelayAfter on, 0 = no other one
     unsigned int       m_nextDelayAfter = 0;
+    unsigned int       m_cameAt = 0;                        // the message that is looked at
     unsigned int       m_heardStep = 0, m_heardAt = 0;      // the newest inputs of the host
     unsigned int       m_waits = 0, m_waited = 0, m_longestWait = 0;        // for inputs since the log was told: how often, and milliseconds
     unsigned int       m_waitsToldAt = 0;                   // the step

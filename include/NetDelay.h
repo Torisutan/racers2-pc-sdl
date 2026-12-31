@@ -26,12 +26,14 @@ private:
     struct sPlayer {
         unsigned short ways[WAYS];
         int            count, next;
+        unsigned int   cameAt;          // the last answer
     };
     static unsigned int FindUsualWay(const sPlayer &player);
 
     sPlayer      m_players[NET_MOST_PLAYERS] = {};
     unsigned int m_steps[STEPS] = {}, m_sentAt[STEPS] = {};
     int          m_delay = 1;
+    bool         m_isGrowing = false;   // it is on its way to a longer one
     int          m_calm = 0;            // steps for which less would have been enough
     int          m_patience = 90;       // steps of that before it gets less, longer each time that this was wrong
 };

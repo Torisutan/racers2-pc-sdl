@@ -87,3 +87,8 @@ void PlatformWait(cPlatformSignal *signal)
 {
     SDL_WaitSemaphore((SDL_Semaphore *)signal);
 }
+
+int PlatformWaitFor(cPlatformSignal *signal, unsigned int milliseconds)
+{
+    return SDL_WaitSemaphoreTimeout((SDL_Semaphore *)signal, milliseconds < 0x7fffffffu ? (Sint32)milliseconds : 0x7fffffff);
+}

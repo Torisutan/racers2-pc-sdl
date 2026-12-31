@@ -730,7 +730,7 @@ static void TestDelay()
     CHECK(race.delay == 3);
     race.Run(10, { 100, 120 });
     race.Run(100, { 100, 120 });
-    CHECK(race.delay == 4);                 // from one player to the other
+    CHECK(race.delay == 5);                 // from one player to the other, and the host passes it on
     race.meter.Gone(2);
     race.Run(3000, { 10 });
     CHECK(race.delay == 1);
@@ -742,6 +742,28 @@ static void TestDelay()
     }
     CHECK(changes > 0 && changes < 40);
     race.Run(3000, { 10 });
+    // The network stands still for 220 ms every seven seconds, and then all comes at once.
+    for (int i = 0; i < 10; i++) {
+        race.Run(200, { 10 });
+        const unsigned int first = race.step + 1, then = race.now + 33 + 220;
+        for (int j = 0; j < 7; j++) {
+            race.now += 33;
+            race.meter.Update();
+            race.meter.Sent(++race.step, race.now);
+        }
+        for (unsigned int step = first; step <= race.step; step++)
+            race.meter.Answered(1, step, 0, then + (step - first) % 3);
+        race.now = then;
+        CHECK(race.meter.Update() == 1);
+    }
+    race.Run(1, { 10 });
+    for (int i = 0, last = race.delay; i < 60; i++) {       // never two steps more at once
+        race.Run(1, { 400 });
+        CHECK(race.delay == last || race.delay == last + 1);
+        last = race.delay;
+    }
+    CHECK(race.delay == cNetDelayMeter::For(400, 0));
+    race.Run(12000, { 10 });
     // What cannot be does not count.
     for (int i = 0; i < 100; i++) {
         race.meter.Answered(1, race.step, 200, race.now + 100);

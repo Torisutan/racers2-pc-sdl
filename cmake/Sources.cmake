@@ -229,6 +229,7 @@ set(LR2_SOURCES
     src/network/Network.cpp
     src/network/NetConnection.cpp
     src/network/NetDelay.cpp
+    src/network/NetInbox.cpp
     src/network/NetIntroduction.cpp
     src/network/NetMessages.cpp
     src/network/NetServerPackets.cpp
