@@ -6,6 +6,7 @@
 #include "Times.h"
 #include "GameLoopTimeController.h"   // first: its static's guard byte 0x006ff500 is one symbol only if the $S count is equal in all files
 #include "CmdLine.h"          // CmdLine_HasArg
+#include "PortOptions.h"
 #include "SoundInterface.h"   // cSoundInterface::GetSoundSystem(int) @0x004af2f0 -- the canonical getter
 #include "GameControl.h"
 #include "ControlInterface.h"   // cControlInterface::ReassignController 0x004b8010
@@ -1247,6 +1248,19 @@ void cGameManager::CreateSettings()
                                "UnlockMultiplayer = 0\n"
                                "\n"
                                "[Rendering]\n"
+                               "; 0 = automatic, 1 = modern, 2 = Vulkan, 3 = OpenGL, 4 = DirectX 8 (32-bit Windows)\n"
+                               "Renderer = 0\n"
+                               "; Of the modern renderer: 0 = as fits the graphics card, 1 = low, 2 = middle, 3 = high, 4 = highest\n"
+                               "Quality = 0\n"
+                               "; 0 = every pixel, 1 = quality, 2 = balanced, 3 = performance\n"
+                               "Upscaling = 0\n"
+                               "FSR = 0\n"
+                               "HDR = 0\n"
+                               "MotionBlur = 0\n"
+                               "DepthOfField = 0\n"
+                               "RayReflections = 0\n"
+                               "; The next ones are for all renderers\n"
+                               "FullScreen = 1\n"
                                "Dithering = 1\n"
                                "AntiAliasing = 0\n"
                                "WriteOnlyVBs = 1\n"
@@ -1290,34 +1304,19 @@ int cGameManager::ReadSetting(const char *section, const char *name, int *value)
 // What the game was meant to have and does not offer: docs/RESTORED.md. Asked once, so it cannot change in the middle of a game.
 int cGameManager::HasRestoredContent()
 {
-    static int restored = -1;
-    if (restored < 0) {
-        int value = 0;
-        restored = CmdLine_HasArg("/restored") || (ReadSetting("Game", "Restored", &value) && value != 0);
-    }
-    return restored;
+    return PortOption_Get(OPTION_RESTORED);
 }
 
 // The bosses of Mars and the Arctic look for obstacles, as all other drivers do: docs/BUGS.md. Changes their races, so only on request.
 int cGameManager::HasSmartBosses()
 {
-    static int smart = -1;
-    if (smart < 0) {
-        int value = 0;
-        smart = CmdLine_HasArg("/smartbosses") || (ReadSetting("Game", "SmartBosses", &value) && value != 0);
-    }
-    return smart;
+    return PortOption_Get(OPTION_SMART_BOSSES);
 }
 
 // Everything can be chosen in a game with several players, on one computer or over the network. Only the menus ask, the saved games stay as they are.
 int cGameManager::IsAllUnlocked()
 {
-    static int unlocked = -1;
-    if (unlocked < 0) {
-        int value = 0;
-        unlocked = CmdLine_HasArg("/unlockmultiplayer") || (ReadSetting("Game", "UnlockMultiplayer", &value) && value != 0);
-    }
-    return unlocked && (gpRaceData->m_mode == 1 || gpRaceData->m_mode == 2);
+    return PortOption_Get(OPTION_UNLOCK_MULTIPLAYER) && (gpRaceData->m_mode == 1 || gpRaceData->m_mode == 2);
 }
 
 int cGameManager::ReadSettingText(const char *section, const char *name, char *value, int size)

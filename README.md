@@ -22,7 +22,7 @@ Pictures of the port with Vulkan and the best graphics. The game in them belongs
 ### The modern renderer
 
 A second renderer is being built that lights the same game anew: real shadows of sun and lamps, light from the sky, plastic that shines, darker corners, smooth edges.
-It needs a graphics card with Vulkan 1.3 and only starts with `/renderer modern`; the look of 2001 stays the default. The same moments with both:
+It needs a graphics card with Vulkan 1.3 and only starts if it is chosen, in the menu under Game options, Port, Picture or with `/renderer modern`; the look of 2001 stays the default. The same moments with both:
 
 | As in 2001 (`/renderer vulkan`) | `/renderer modern` |
 |---|---|
@@ -71,7 +71,11 @@ starts an unpacked package the way the launcher does.
 If the game does not start, shows only a black screen or crashes, the folder `logs` in there says why. Please add `game.log` and, if there is one, `crash.log` to the issue. If you
 have started the game once more since, it is `game.old.log`. Have a look at them first: they name your system, your graphics card and the programs that work inside the game, such as overlays. The name of your user folder is left out.
 
-Settings that are not in the game's menus are in `Documents\Games\LEGO Racers 2\settings.ini`, which the game creates at its first start. All of them, with their defaults:
+What this port adds can be chosen in the game, under "Port" in the game options. What has a star there counts from the next start.
+
+![The page "Picture" behind "Port" in the game options](docs/images/port-options.jpg)
+
+All settings are in `Documents\Games\LEGO Racers 2\settings.ini`, which the game creates at its first start. All of them, with their defaults:
 
 ```
 [Game]
@@ -81,6 +85,15 @@ Restored = 0
 SmartBosses = 0
 UnlockMultiplayer = 0
 [Rendering]
+Renderer = 0
+Quality = 0
+Upscaling = 0
+FSR = 0
+HDR = 0
+MotionBlur = 0
+DepthOfField = 0
+RayReflections = 0
+FullScreen = 1
 Dithering = 1
 AntiAliasing = 0
 WriteOnlyVBs = 1
@@ -109,6 +122,11 @@ of Mars and the Arctic steer around obstacles, which they never do in the origin
 games with several players, on one computer or over the network, also those you have not won yet.
 
 `ComputerDrivers` (0 to 15) and `Strength` (0 easy, 1 medium, 2 hard) are for network races that you open. The host also finds them in the lobby under "Race options".
+
+`Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan, 3 for OpenGL and, on 32-bit Windows, 4 for DirectX 8. If the chosen one does not work, the game takes
+another. These are for the modern renderer: `Quality` (0 as fits the graphics card, 1 low, 2 middle, 3 high, 4 highest), `Upscaling` (0 every pixel, 1 quality, 2 balanced, 3 performance:
+fewer pixels are drawn), `FSR` (AMD's way of doing that and of smoothing edges), `HDR` (for a screen that is set to it), `MotionBlur`, `DepthOfField` and
+`RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.
 
 `VSync = 1` waits for the screen (with DirectX only in full screen). `FrameRate` is the largest number of pictures per second, 0 stands for no limit. The
 speed of the game depends on neither. `Width` and `Height` are the size of the picture in full screen as chosen in the game's menu, 0 is that of the screen.

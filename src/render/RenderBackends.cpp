@@ -7,6 +7,7 @@
 #include "GameMain.h"
 #include "Log.h"
 #include "PlatformWindow.h"
+#include "PortOptions.h"
 #include "Renderer.h"
 #include <stdarg.h>
 #include <stdio.h>
@@ -31,11 +32,21 @@ static const struct {
     { "modern", GetModernRenderer, "vulkan", 1 },
 };
 
+// What was chosen in the menu, or the default
+static cRenderer *GetChosenRenderer()
+{
+    static const char *const names[] = { sRenderers[0].name, "modern", "vulkan", "opengl", "directx8" };       // as in ePortRenderer
+    for (const auto &renderer : sRenderers)
+        if (strcmp(renderer.name, names[PortOption_Get(OPTION_RENDERER)]) == 0)
+            return renderer.get();
+    return sRenderers[0].get();
+}
+
 int SelectRenderer()
 {
     char name[32] = "opengl";       // these two only mean something there
     if (!CmdLine_HasArg("/renderer") && !CmdLine_HasArg("/opengles") && !CmdLine_HasArg("/checkopengl")) {
-        gpRenderer = sRenderers[0].get();
+        gpRenderer = GetChosenRenderer();
         return 1;
     }
     if (CmdLine_HasArg("/renderer"))
@@ -56,12 +67,14 @@ int SelectNextRenderer()
     for (const auto &failed : sRenderers) {
         if (gpRenderer != failed.get())
             continue;
-        if (failed.next == 0 || (CmdLine_HasArg("/renderer") && !failed.always && !standsIn))
+        // One from the menu must not keep the player out of the game: then it is the default.
+        const char *const nextName = failed.next == 0 && !CmdLine_HasArg("/renderer") && !standsIn && &failed != &sRenderers[0] ? sRenderers[0].name : failed.next;
+        if (nextName == 0 || (CmdLine_HasArg("/renderer") && !failed.always && !standsIn))
             return 0;
         if (failed.always && CmdLine_HasArg("/checkvulkan"))       // a check must not go well because something else was checked
             return 0;
         for (const auto &next : sRenderers) {
-            if (strcmp(next.name, failed.next) != 0)
+            if (strcmp(next.name, nextName) != 0)
                 continue;
             fprintf(stderr, "%s\n", GetStartError());
             LogError("The game tries the renderer \"%s\" instead of \"%s\".", next.name, failed.name);

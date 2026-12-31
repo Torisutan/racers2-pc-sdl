@@ -21,6 +21,7 @@
 #include "SubFrame.h"
 #include "Overlay.h"
 #include "CmdLine.h"
+#include "PortOptions.h"
 #include "GameControl.h"
 #include "PlatformTime.h"
 #include "Times.h"
@@ -58,16 +59,8 @@ static int g_frameStarted = 1;   // 0x005499c0
 // controls are read for the picture, not after.
 static void WaitForNextPicture()
 {
-    static int isRead, frameRate;
-    if (!isRead) {
-        isRead = 1;
-        if (CmdLine_HasArg("/framerate"))
-            frameRate = CmdLine_GetArgInt("/framerate");
-        else if (!cGameManager::ReadSetting("Rendering", "FrameRate", &frameRate))
-            frameRate = 0;
-        if (CmdLine_HasArg("/fast") || CmdLine_HasArg("/between"))      // these do not go by the clock
-            frameRate = 0;
-    }
+    static const int goesByTheClock = !CmdLine_HasArg("/fast") && !CmdLine_HasArg("/between");
+    const int frameRate = goesByTheClock ? PortOption_Get(OPTION_FRAME_RATE) : 0;
     if (frameRate <= 0)
         return;
     static unsigned long long next;

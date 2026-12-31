@@ -1,6 +1,7 @@
 // VulkanDevice.cpp -- starts Vulkan and chooses the graphics card (VulkanDevice.h). Port only.
 #include "VulkanDevice.h"
 #include "CmdLine.h"
+#include "PortOptions.h"
 #include "Log.h"
 #include "PlatformVulkan.h"
 #include "RenderBackends.h"
@@ -165,8 +166,10 @@ int cVulkanDevice::StartInstance()
         info.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
     }
 
-    m_wantsHdr = m_level == VULKAN_MODERN && CmdLine_HasArg("/hdr") && HasExtension(available, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
-    if (m_wantsHdr)
+    // Without a wish for it as well: the menu only offers it if the window could
+    const bool knowsHdr = m_level == VULKAN_MODERN && HasExtension(available, VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+    m_wantsHdr = knowsHdr && PortOption_Get(OPTION_HDR);
+    if (knowsHdr)
         extensions.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
 
     VkDebugUtilsMessengerCreateInfoEXT messages = {};

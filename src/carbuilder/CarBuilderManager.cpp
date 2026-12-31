@@ -216,6 +216,7 @@ static sBuilderLightDesc CarBuilderDirLightInit[3] = {   // 0x005714e8  its thre
 #include "Secondaries.h"    // cSecondaryManager::GetMiniFig (0x00429180)
 #include "CharacterInfo.h" // sCharacterInfo — the 4-int appearance record SetUpMiniFig copies
 #include "GameControl.h"   // gTheGameManager -- owns the sub-manager pointers (split-variable fix)
+#include "PortOptions.h"
 // placement new comes from include/CollisionSystem.h (included below); do not redefine it here.
 // 0x00554490: was `g_npcTextMgr` here, a second symbol on NPCText.h's g_npcTextMgr (included above).
 
@@ -802,6 +803,7 @@ int cCarBuilderManager::GetChooseBrickState()
     return result;
 }
 
+#include <algorithm>
 #include <stdio.h>
 
 // Port: how many bricks a car from the builder may have, with the chassis. In retail 20, though a car, a saved game and a network message hold 36 and
@@ -810,12 +812,7 @@ static int GetMostBricks()
 {
     enum { RETAIL = 20, ROOM = sizeof(sBrickCreationWrapper::m_bricks) / sizeof(sBrickCreationBrick) };
     static_assert(ROOM == 36, "cBrickManager and cCarDisplay have room for 36");
-    static int most = 0;
-    if (most == 0 && (!cGameManager::ReadSetting("Game", "CarBricks", &most) || most > ROOM))
-        most = ROOM;
-    if (most < RETAIL)
-        most = RETAIL;
-    return most;
+    return std::clamp(PortOption_Get(OPTION_CAR_BRICKS), (int)RETAIL, (int)ROOM);
 }
 struct cBricksLeftText { void SetText(const char *s, int a, int b); };   // cTextString::SetText (@this+0x88)
 

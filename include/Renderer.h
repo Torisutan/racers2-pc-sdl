@@ -335,6 +335,10 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     // Port: an object that the camera does not see, called in the place of cRenderObject::Render. For shadows and reflections.
     virtual void RenderUnseen(cRenderObject & /*object*/) {}
 
+    // Port, see PortOptions.h: can this ePortOption be changed while the game runs, and do so (one bit for each)
+    virtual int  CanUseOption(int) const { return 0; }
+    virtual void UseOptions(unsigned) {}
+
     // --- Renderer.cpp / Shadows.cpp ---
     int   InitialiseGeneric();                           // 0x004be0a0 (PS2 0x2f6f80)
     void  InitialiseTextures();                          // [inferred] inline in Renderer.cpp, expanded in InitialiseGeneric

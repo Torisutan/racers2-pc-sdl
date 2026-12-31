@@ -198,6 +198,10 @@ int cSecondaryBackGroundManager::GetNextMenuBackGround()
         case 8: background = 3; break;
         case 0xd: background = 3; break;
         case 0xe: background = 3; break;
+        case MENU_PORT:                 // port
+        case MENU_PORT_PAGES + PORT_PAGE_PICTURE:
+        case MENU_PORT_PAGES + PORT_PAGE_SCREEN:
+        case MENU_PORT_PAGES + PORT_PAGE_GAME:
         case 0xf: background = 3; break;
         case 0xa: background = 3; break;
         case 0xb: background = 3; break;

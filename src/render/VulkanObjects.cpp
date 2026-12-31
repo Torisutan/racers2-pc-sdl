@@ -27,10 +27,9 @@ cVulkanObjects::cVulkanObjects(cVulkanDevice &device, cVulkanSender &sender, con
 int cVulkanObjects::Start(VkFormat light, VkFormat depth, VkFormat seen, int softShadows, int occlusion, int steady, int bounces, int mirrors, cRayScene *rays)
 {
     m_rays = rays;
-    if (m_device.m_hasRays) {
-        m_memory.AddUsage(VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
-        m_stream.AddUsage(VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR);
-    }
+    const VkBufferUsageFlags forRays = m_device.m_hasRays ? VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR : 0;    // not so after every start
+    m_memory.SetMoreUsage(forRays);
+    m_stream.SetMoreUsage(forRays);
     m_softShadows = softShadows;
     m_hasOcclusion = occlusion;
     m_isSteady = steady;

@@ -735,6 +735,7 @@ cRenderer *GetDirectX8Renderer()
 #include "FPUControl.h"   // FPUSaveState / FPUSetLowPrecisionMode / FPURestoreState
 #include "PlatformWindow.h"
 #include "CmdLine.h"
+#include "PortOptions.h"
 
 // [inferred names] The last member of sScreenSize and two of its inlines. They stand here because one more member or
 // inline in Camera.h changes cLegoMechRacer::SetupFootsteps 0x00446790 or cLegoMiniFig::SetupLegodudeFootsteps 0x00450e70.
@@ -805,7 +806,7 @@ int cPS2Renderer::Initialise()
     int BPP = 32;
     int Hz = 60;
     const bool sizeIsGiven = CmdLine_HasArg("/width") || CmdLine_HasArg("/height");
-    const bool sizeIsChosen = !sizeIsGiven && !CmdLine_HasArg("/windowed") && ReadPictureSize(Width, Height);
+    const bool sizeIsChosen = !sizeIsGiven && PortOption_Get(OPTION_FULL_SCREEN) && ReadPictureSize(Width, Height);
     const bool sizeIsOpen = !sizeIsGiven && !sizeIsChosen;
     if (sizeIsChosen)
         Hz = 0;
@@ -835,7 +836,7 @@ int cPS2Renderer::Initialise()
     if (cApplication::GetApp()->IsEditor())
         windowed = 1;
     else
-        windowed = CmdLine_HasArg("/windowed");
+        windowed = !PortOption_Get(OPTION_FULL_SCREEN);
     SetScreenMode(g_screenSize, Width, Height, BPP, windowed == 0);
     ((sScreenSettings *)g_screenSize)->adapter = deviceOrdinal;
     cApplication::GetApp()->RenderingOptions();
