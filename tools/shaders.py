@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compiles the shaders in src/render/shaders for Vulkan and writes them to VulkanShaders.h, ModernShaders.h,
 ScreenShaders.h, PassShaders.h, ReferenceShaders.h and FsrShaders.h beside them. MetalShaders.h has those of the
-old renderers as text in the language of Metal.
+old renderers as text in the language of Metal, MetalModernShaders.h those of the modern one that follow no rays.
 
 Only needed after changing one of them. Wants glslangValidator, spirv-val and spirv-cross (Vulkan SDK, or the packages glslang, spirv-tools
 and spirv-cross). CMake checks
@@ -11,6 +11,7 @@ import array
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -130,6 +131,59 @@ def translate_for_metal(file, settings, folder):
     return text.strip()
 
 
+# The modern ones: what Vulkan pushes is in slot 0, and after it the tables of scene.glsl, by their number there. Each draw call gets its own few textures (METAL.md, B2)
+METAL_TABLES = ['Cameras', 'Objects', 'Materials', 'Lights', 'Points', 'Tiles', 'Moves', 'Movements', 'Exposures', 'OldPoints']
+METAL_PICTURES = 24         # so many flat ones, then as many cubes
+METAL_LEFT_OUT = ('raycheck.comp', 'hits.comp', 'surfaces.frag')
+
+
+def sized_copy(folder):
+    """The shaders with tables of textures that have an end, which Metal wants."""
+    copy = os.path.join(folder, 'sized')
+    shutil.copytree(FOLDER, copy, ignore=shutil.ignore_patterns('*.h'))
+    for name in os.listdir(copy):
+        with open(os.path.join(copy, name), encoding='ascii') as file:
+            text = file.read()
+        with open(os.path.join(copy, name), 'w', encoding='ascii', newline='\n') as file:
+            file.write(re.sub(r'(uniform \w+ (?:pictures|cubes))\[\]', r'\1[%d]' % METAL_PICTURES, text))
+    return copy
+
+
+def translate_modern_for_metal(file, settings, folder, sources):
+    out = os.path.join(folder, 'metal.spv')
+    subprocess.run(['glslangValidator', '--target-env', 'vulkan1.3', '-DBOUND=1', *settings, '-o', out, os.path.join(sources, file)], check=True, stdout=subprocess.DEVNULL)
+    text = subprocess.run(['spirv-cross', '--msl', '--msl-version', '20300', out], check=True, capture_output=True, text=True).stdout
+    if 'reinterpret_cast<device' in text or 'reinterpret_cast<const device' in text:
+        raise SystemExit('%s still wants the address of a buffer' % file)
+
+    def slot(match):
+        name = match[2]
+        return '%s%s& %s [[buffer(%d)]]' % (match[1], name, match[3], 1 + METAL_TABLES.index(name[5:]) if name.startswith('Bound') else 0)
+
+    text = re.sub(r'((?:const )?(?:device|constant) )(\w+)& (\w+) \[\[buffer\(\d+\)\]\]', slot, text)
+    text = re.sub(r'(> \w+) \[\[texture\(\d+\)\]\]', lambda m: '%s [[texture(%d)]]' % (m[1], METAL_PICTURES if m[1].endswith(' cubes') else 0), text)
+    return text.strip()
+
+
+def write_modern_metal_header():
+    with tempfile.TemporaryDirectory() as folder:
+        sources = sized_copy(folder)
+        lines = ['// Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.', '// checksum: ' + checksum(),
+                 'enum { METAL_PICTURES = %d };' % METAL_PICTURES, 'enum eMetalTable { ' + ', '.join('METAL_%s = %d' % (re.sub(r'(?<!^)(?=[A-Z])', '_', name).upper(), i + 1) for i, name in enumerate(METAL_TABLES)) + ' };']
+        for name, file, settings in MODERN + SCREEN + PASSES:
+            if file in METAL_LEFT_OUT or '-DRAYS=1' in settings:
+                continue
+            # In parts, as compilers need not take longer texts in one piece
+            parts = ['']
+            for line in translate_modern_for_metal(file, settings, folder, sources).splitlines():
+                if len(parts[-1]) + len(line) > 60000:
+                    parts.append('')
+                parts[-1] += line.strip() + '\n'
+            lines += ['', ' '.join(['//', file] + settings), 'static const char *const %s[] = {' % name.replace('Code', 'Text')] + ['R"metal(%s)metal",' % part for part in parts] + ['0 };']
+    with open(os.path.join(FOLDER, 'MetalModernShaders.h'), 'w', encoding='ascii', newline='\n') as file:
+        file.write('\n'.join(lines) + '\n')
+
+
 def write_metal_header(shaders):
     with tempfile.TemporaryDirectory() as folder:
         lines = ['// Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.', '// checksum: ' + checksum()]
@@ -143,3 +197,4 @@ def write_metal_header(shaders):
 for one in HEADERS:
     write_header(*one)
 write_metal_header(OLD)
+write_modern_metal_header()

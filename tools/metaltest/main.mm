@@ -1,6 +1,8 @@
 // Tests src/render/shaders/MetalShaders.h without the game and without a window: the graphics card takes every shader with every constant the
 // game uses, the shaders for vertices fit to those for pixels, and a flat thing is drawn with the texture, colour and place it should have.
+// The same for MetalModernShaders.h, without the constants. "metaltest times" says how long each of those takes.
 #include "DrawValues.h"
+#include "shaders/MetalModernShaders.h"
 #include "shaders/MetalShaders.h"
 #include <stddef.h>
 #include <stdio.h>
@@ -18,18 +20,28 @@ enum { PUSHED_SLOT = 0, VERTEX_SLOT = 30, SIZE = 16 };
 
 static id<MTLDevice> sCard;
 
-static id<MTLLibrary> Compile(const char *name, const char *text)
+static id<MTLLibrary> Compile(const char *name, NSString *text)
 {
     MTLCompileOptions *const options = [MTLCompileOptions new];
     options.languageVersion = MTLLanguageVersion2_3;
     options.preserveInvariance = YES;
     NSError *error = nil;
-    const id<MTLLibrary> library = [sCard newLibraryWithSource:@(text) options:options error:&error];
+    const id<MTLLibrary> library = [sCard newLibraryWithSource:text options:options error:&error];
     if (library == nil) {
         printf("FAILED: %s: %s\n", name, error.localizedDescription.UTF8String);
         sFailed++;
     }
     return library;
+}
+
+static id<MTLLibrary> Compile(const char *name, const char *text) { return Compile(name, @(text)); }
+
+static id<MTLLibrary> Compile(const char *name, const char *const *parts)
+{
+    NSMutableString *const text = [NSMutableString new];
+    for (; *parts; parts++)
+        [text appendString:@(*parts)];
+    return Compile(name, text);
 }
 
 static id<MTLFunction> Specialise(id<MTLLibrary> library, bool first, int second)
@@ -184,7 +196,44 @@ static void TestAll()
     sPipelines++;
 }
 
-int main()
+// Those of the modern renderer. They read the vertices from a buffer themselves. 0 for pixels = only the depth
+static void TestModern(bool printsTimes)
+{
+    static const struct { const char *name, *const *vertex, *const *pixel; MTLPixelFormat format = MTLPixelFormatRGBA16Float; } pairs[] = {
+        { "object", sObjectVertexText, sObjectFragmentText }, { "ground", sGroundVertexText, sGroundFragmentText }, { "object, depth", sObjectDepthText, 0 },
+        { "ground, depth", sGroundDepthText, 0 }, { "shadow", sShadowVertexText, sShadowFragmentText }, { "moved", sMovedVertexText, sMovedFragmentText, MTLPixelFormatRG16Float },
+        { "finish", sScreenVertexText, sFinishFragmentText }, { "output", sScreenVertexText, sOutputFragmentText }, { "occlusion", sScreenVertexText, sOcclusionFragmentText },
+        { "smooth", sScreenVertexText, sSmoothFragmentText }, { "steady", sScreenVertexText, sSteadyFragmentText }, { "enlarge", sScreenVertexText, sEnlargeFragmentText },
+        { "beams", sScreenVertexText, sBeamsFragmentText }, { "shine", sScreenVertexText, sShineFragmentText }, { "glow", sScreenVertexText, sGlowFragmentText },
+        { "bloom", sScreenVertexText, sBloomFragmentText }, { "fastest", sScreenVertexText, sFastestFragmentText, MTLPixelFormatRG16Float }, { "motion", sScreenVertexText, sMotionFragmentText },
+        { "focus", sScreenVertexText, sFocusFragmentText }, { "speed", sScreenVertexText, sSpeedFragmentText },
+    };
+    MTLFunctionConstantValues *const none = [MTLFunctionConstantValues new];        // each has a value of its own then
+    NSError *error = nil;
+    for (const auto &pair : pairs) {
+        const CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
+        const id<MTLLibrary> vertex = Compile(pair.name, pair.vertex), pixel = pair.pixel ? Compile(pair.name, pair.pixel) : nil;
+        const CFAbsoluteTime between = CFAbsoluteTimeGetCurrent();
+        MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
+        wanted.vertexFunction = [vertex newFunctionWithName:@"main0" constantValues:none error:&error];
+        wanted.fragmentFunction = [pixel newFunctionWithName:@"main0" constantValues:none error:&error];
+        if (pair.pixel)
+            wanted.colorAttachments[0].pixelFormat = pair.format;
+        wanted.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+        if (wanted.vertexFunction == nil || (pair.pixel && wanted.fragmentFunction == nil) || [sCard newRenderPipelineStateWithDescriptor:wanted error:&error] == nil) {
+            printf("FAILED: pipeline %s: %s\n", pair.name, error.localizedDescription.UTF8String);
+            sFailed++;
+        }
+        sPipelines++;
+        if (printsTimes)
+            printf("  %-14s %5.0f ms from text, %5.0f ms the pipeline\n", pair.name, (between - start) * 1000.0, (CFAbsoluteTimeGetCurrent() - between) * 1000.0);
+    }
+    const id<MTLFunction> measure = [Compile("exposure", sExposureComputeText) newFunctionWithName:@"main0" constantValues:none error:&error];
+    CHECK(measure != nil && [sCard newComputePipelineStateWithFunction:measure error:&error] != nil);
+    sPipelines++;
+}
+
+int main(int argc, char **argv)
 {
     @autoreleasepool {
         sCard = MTLCreateSystemDefaultDevice();
@@ -195,6 +244,7 @@ int main()
         const CFAbsoluteTime start = CFAbsoluteTimeGetCurrent();
         TestAll();
         TestPicture();
+        TestModern(argc > 1 && strcmp(argv[1], "times") == 0);
         printf("%s: %d pipelines in %.1f s\n", sCard.name.UTF8String, sPipelines + 2, CFAbsoluteTimeGetCurrent() - start);
     }
     printf("metal: %s\n", sFailed ? "FAILED" : "ok");

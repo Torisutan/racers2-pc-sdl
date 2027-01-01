@@ -41,14 +41,21 @@ A: classic
 - [x] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
 - [x] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
   Measured, and a choice in the menu (`Renderer=4`). The default on macOS since 2027-01-01 (the owner's decision). Open: full screen
-- [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
+- [x] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
 
 B: modern. Only begins when A is released
 
-- [ ] B1 The way the scene gets to the shaders: on Metal the tables (objects, materials, lights, tiles) are bound buffers, not addresses. In the GLSL behind one macro, so that Vulkan's code stays byte for byte the same
-- [ ] B2 Textures: one table of fixed size for each group of draw calls. First count how many a world has. Tried: with tables of 96 the Mac compiles 35 of the 46 modern shaders, in Metal 2.2. Of the other eleven, seven follow
-  rays of the card, two need at least 2.3 and two stumble over copied arrays (`object.frag` for the ground, `around.comp`)
+- [x] B1 The way the scene gets to the shaders: with `-DBOUND=1` the tables (`scene.glsl`, `movement.glsl`, `exposure.glsl`) are bound buffers in set 1, slots 0 to 9, not addresses. Vulkan's code stays byte for byte the same.
+  The vertices (`Points`) belong to one object, so each is drawn by itself. Without addresses there are no light probes, and nothing that follows rays of our own
+- [x] B2 Textures: as each object is drawn by itself, a draw call gets only its own (two or the four of the ground, bumps, shadows, ice and what the picture itself has: about 15), and its material says which slot. With tables of 24
+  the Iris Pro compiles all 30 shaders without rays, in Metal 2.3, which macOS 11 has
+- [x] B2a `MetalModernShaders.h`: slot 0 what Vulkan pushes, 1 to 10 the tables (`eMetalTable`), textures 0 to 23, cubes 24 to 47, samplers 0 to 8. `metaltest` makes them all
+- [ ] B2b What `VulkanObjects.cpp` gathers of a scene (tables, order of the draw calls) without Vulkan in it, so that both can use it. The pictures of `/renderer modern` stay the same to the last bit
+- [ ] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
+- [ ] B2d The middle level: occlusion and steady edges
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
+  Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
+  size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure
 - [ ] B4 Newer Macs: rays by Metal, MetalFX. Nobody of us has one, so only with somebody who can test
 
 ## How good it is
@@ -73,6 +80,8 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 - In a `.mm` the game's headers come before Apple's, which have an enum with values called `cFile` and `cObject`
 - Slots in all shaders: buffers 0 what Vulkan pushes, 1 the values of a model, 2 the lights, 30 the vertices, 29 what vertices lack; textures and samplers 0 to 3
 - `MTL_SHADER_VALIDATION=1` cannot be used on the Iris Pro: Apple's compiler breaks off with it
+- The modern shaders take 4.5 s the first time on the Iris Pro, all after each other, 1.8 of them for `object.frag`; from then on macOS has them (0.1 s). So threads have to make them from the start on, and the constants must cut off
+  what the level does not use. `spirv-opt -O` before the translation does not help (5.6 instead of 5.8 s for the whole test) and loses a slot
 - All 227 combinations of classic shaders and constants take 6.3 s the first time, 0.1 s after that, as macOS keeps them. So a thread makes them from the start on, as for Vulkan
 - The clip space is that of Direct3D (depth 0 to 1, y up), so `ToCard` changes nothing, unlike for OpenGL and Vulkan. The first row of a texture is its top one
 
@@ -84,6 +93,7 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 
 ## Done
 
+- A7 Released with v0.1.0-beta.11 on 2027-01-01. The app from the release ran the same race on the Intel Mac with `metal`, `opengl` and `none`
 - A5 The bonus game as well, in two worlds: at most 7 pixels, if both pictures are of the same moment (a second run with OpenGL is not always, either). 40 to 57 races in one program in four worlds: the same steps as with `none`,
   memory between 210 and 390 MB without growing
 - A2 to A4 `src/render/MetalRenderer.mm` (`cMetalRenderer`), one file. Pictures of 960 x 540 in five worlds: at most 119 pixels differ from OpenGL by more than 2 of 255, in two of them 2,740 (stripes

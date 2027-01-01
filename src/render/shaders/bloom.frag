@@ -43,7 +43,7 @@ void main()
         float weight = i < 4 ? 4.0 : float((2 - abs(int(to.x)) / 2) * (2 - abs(int(to.y)) / 2));
         vec3 seen = max(Look(gl_FragCoord.xy * 2.0 + to), vec3(0.0));
         if (camera >= 0) {
-            seen *= exposures.values[camera];
+            seen *= Exposure(exposures, camera);
             const float most = max(seen.r, max(seen.g, seen.b)), over = clamp(most - START, 0.0, MOST);
             seen *= over / max(most, 1.0e-4);
             weight /= 1.0 + over;
