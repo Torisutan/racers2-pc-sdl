@@ -70,6 +70,11 @@ B: modern. Only begins when A is released
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
   size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure
+  Measured on 2027-01-01 on the Iris Pro at 1440 x 900, low, with several variants in turn in the same race (26 ms in world 2, 28 to 33 in worlds 0 and 4). About so much of it is:
+  - Ground, pixels 9 to 12 ms. Models, pixels 6 to 8 ms and everything before them 3 to 5. All vertices of the world with their light: 4 ms more than if they only had a place.
+  - Shadows 3 ms: the triangles 1.5, the 1600 to 3500 draw calls 1 (and about 1 ms of the processor). 595 to 1128 of them have points of their own, so joining the others helps a little.
+  - 2 to 3 ms belong to whatever pass is the first, even without any shadows: nothing of ours to save.
+  - No effect: vertices that do not copy the whole object, material and camera; shadows without bias or pixels; the world without drawing its depth first (1 to 2 ms slower).
 - [x] B3a The very first start, when macOS has no compiled shaders yet: no picture of a race hangs any more (longest 37 ms instead of 2300, Iris Pro, 960 x 540). What is not ready when a world was loaded is waited for behind
   the loading screen, 4 s at most; after some seconds in the menus there is nothing to wait for. The modern renderer no longer makes the classic one's pipelines. Two threads make them, as four were slower (3.8 instead of 2.0 s).
   The program itself still takes 3 s until the menu begins then, 0.5 s later on. macOS keeps them by the identifier of an app, and programs outside of apps share one place: a first start can only be repeated in an app with a new one
