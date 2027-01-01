@@ -150,6 +150,8 @@ protected:
     void SetCulling(int enable);
     sMatrix4 FromPixels() const;
     void     PutWholePicture(int texture);      // over all of it, for movies
+    // What the shaders need for m_model. heights: of the bumps of four layers, or 0
+    void     MakeBlock(sModelBlock &block, const sModelDraw &draw, const float *heights) const;
     sMatrix4 ShiftPixels(const sMatrix4 &toClipSpace) const;        // for ToCard: "/halfpixel"
     // "/bumps" (not in the modern renderer, which has its own): how high those of a texture are, 0 = it has none. The number is that of the one that is seen.
     float GetBump(int texture);

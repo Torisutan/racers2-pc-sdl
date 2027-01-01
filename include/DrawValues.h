@@ -71,6 +71,17 @@ struct sModelDraw {
     sMatrix4 secondTransform;
 };
 
+// The block "Values" of the shaders for models.
+struct sModelBlock {
+    sMatrix4       toCamera;
+    sMatrix4       secondTransform;     // for bumps, which have no second texture: the heights of the layers, then 1 if there is a normal map
+    float          turnNormal[3][4];
+    sModelMaterial material;
+    float          materialAlpha;
+    int            numLights;
+    float          unused[2];
+};
+
 // Vertices that have their final colour.
 struct sFlatVertex {
     float      x, y, z, w;

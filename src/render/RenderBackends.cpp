@@ -24,6 +24,9 @@ static const struct {
 } sRenderers[] = {               // the first is the default
     { "vulkan", GetVulkanRenderer, "opengl", 0 },
     { "opengl", GetOpenGLRenderer, 0, 0 },
+#ifdef __APPLE__
+    { "metal", GetMetalRenderer, "opengl", 0 },
+#endif
     { "none", GetNoRenderer, 0, 0 },
     { "pathtracing", GetPathRenderer, "modern", 1 },
     { "modern", GetModernRenderer, "vulkan", 1 },
@@ -119,12 +122,13 @@ int OpenRendererWindow(int width, int height, int fullScreen, ePlatformDrawing d
     window.background = CmdLine_HasArg("/background");      // port: for tests while somebody works at the computer
     window.drawing = drawing;
     window.onlyOpenGLES = drawing == DRAWING_OPENGL && CmdLine_HasArg("/opengles");
-    static const char *const NAMES[] = { "OpenGL", "Vulkan" };
+    static const char *const NAMES[] = { "OpenGL", "Vulkan", "Metal" };
     Log("Opening a window for %s: %d x %d%s (0 = as large as fits)%s", NAMES[drawing], width, height, fullScreen ? ", full screen" : "", window.background ? ", in the background" : "");
     if (!PlatformOpenWindow(window)) {
         Log("The window could not be opened: %s", PlatformLastError());
         SetStartError(drawing == DRAWING_OPENGL ? "No window with OpenGL 3.3 or OpenGL ES 3 could be opened."
-                                                 : "No window with Vulkan could be opened.");
+                     : drawing == DRAWING_VULKAN ? "No window with Vulkan could be opened."
+                                                 : "No window with Metal could be opened.");
         return 0;
     }
     int screenWidth, screenHeight, roomWidth, roomHeight, isWidth, isHeight;

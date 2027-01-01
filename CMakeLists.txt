@@ -61,6 +61,15 @@ endif()
 find_package(SDL3 CONFIG REQUIRED)
 
 include(cmake/Sources.cmake)
+# What is for macOS alone
+if(APPLE)
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    set(CMAKE_OBJCXX_EXTENSIONS OFF)
+    list(APPEND LR2_SOURCES src/render/MetalRenderer.mm)
+    set_source_files_properties(src/render/MetalRenderer.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+endif()
 
 # The compiled shaders for Vulkan are in the repository, so that building needs no Vulkan SDK. Do they belong to the text?
 file(GLOB LR2_SHADERS CONFIGURE_DEPENDS src/render/shaders/*.vert src/render/shaders/*.frag src/render/shaders/*.comp src/render/shaders/*.glsl)
@@ -108,6 +117,8 @@ target_include_directories(racers2_settings SYSTEM INTERFACE third_party/khronos
 target_link_libraries(racers2_settings INTERFACE SDL3::SDL3 monocypher ${CMAKE_DL_LIBS})
 if(WIN32)
     target_link_libraries(racers2_settings INTERFACE ole32 oleaut32 user32 gdi32 advapi32 shell32 ws2_32 bcrypt)
+elseif(APPLE)
+    target_link_libraries(racers2_settings INTERFACE "-framework Metal" "-framework QuartzCore" "-framework Foundation" "-framework CoreGraphics")
 endif()
 
 if(CMAKE_SIZEOF_VOID_P EQUAL 4 AND MSVC)
@@ -162,10 +173,6 @@ target_link_libraries(gametest PRIVATE racers2_settings)
 
 # Does the graphics card take the shaders for Metal, and are they drawn with what they should be?
 if(APPLE)
-    enable_language(OBJCXX)
-    set(CMAKE_OBJCXX_STANDARD 17)
-    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
-    set(CMAKE_OBJCXX_EXTENSIONS OFF)
     add_executable(metaltest EXCLUDE_FROM_ALL tools/metaltest/main.mm)
     target_include_directories(metaltest PRIVATE include src/render)
     target_compile_options(metaltest PRIVATE -fobjc-arc ${LR2_STRICT})

@@ -18,6 +18,7 @@
 
 static SDL_Window   *sWindow;
 static SDL_GLContext sOpenGL;
+static SDL_MetalView sMetal;
 
 // In Windows the window has the icon of the program (src/platform/windows/racers2.rc), which SDL_RegisterApp takes.
 static void SetIcon()
@@ -167,8 +168,23 @@ int PlatformOpenWindow(const sPlatformWindow &window)
     return 1;
 }
 
+int PlatformMetalLayer(void *&layer)
+{
+    layer = 0;
+    const char *const system = SDL_GetCurrentVideoDriver();
+    if (system && strcmp(system, "offscreen") == 0)
+        return 1;
+    if (sMetal == 0)
+        sMetal = SDL_Metal_CreateView(sWindow);
+    layer = sMetal ? SDL_Metal_GetLayer(sMetal) : 0;
+    return layer != 0;
+}
+
 void PlatformCloseWindow()
 {
+    if (sMetal)
+        SDL_Metal_DestroyView(sMetal);
+    sMetal = 0;
     if (sOpenGL)
         SDL_GL_DestroyContext(sOpenGL);
     sOpenGL = 0;
