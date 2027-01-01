@@ -3,18 +3,13 @@
 
 // Memory for Vulkan. A driver allows only some thousand pieces and is slow in giving them, so textures, points and indices lie side by side
 // in few large blocks. Port only.
+#include "CardMemory.h"
 #include "SystemVector.h"
 #include "VulkanDevice.h"
 #include <stdint.h>
 #include <vector>
 
-// A piece of one of the blocks.
-struct sVulkanPart {
-    int          block;         // -1 = nothing
-    VkDeviceSize offset, size;
-
-    sVulkanPart() : block(-1), offset(0), size(0) {}
-};
+typedef sCardPart sVulkanPart;          // of one of the blocks
 
 // Pieces on the graphics card, either for textures or for points and indices: the two must not lie side by side.
 struct cVulkanMemory {

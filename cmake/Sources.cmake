@@ -188,6 +188,7 @@ set(LR2_SOURCES
     src/render/BasicRenderer.cpp
     src/render/NoRenderer.cpp
     src/render/Scene.cpp
+    src/render/SceneObjects.cpp
     src/render/SoftRays.cpp
     src/render/ShaderRenderer.cpp
     src/render/OpenGL.cpp
