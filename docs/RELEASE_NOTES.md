@@ -21,7 +21,16 @@ Windows may warn about a program it does not know, because the files are not sig
 **macOS** does not open programs from the internet that Apple has not checked, and this is one. Put `racers2.app` into the folder of the game, beside `GAMEDATA.GTC`, and enter this once in
 the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the game/racers2.app"`. Then a double click starts it.
 
-## New since beta.11
+## New since beta.12
+
+It plays together with beta.10 to beta.12 in a network, and with the server `server-v0.1.0-beta.2`.
+
+- **Repaired: caves were almost black** with the modern renderer at the quality "highest", which "Automatic" takes on graphics cards that can follow rays. The cave of the first track on Mars
+  was the worst. The walls glow again as they did in 2001, and the road can be seen. It is still darker in there than with the look of 2001
+- Some shaded places outside are a little brighter at this quality, such as in the forest of Dino Island
+- The path tracer, which is still being built, has the same repair
+
+## New in beta.12
 
 It plays together with beta.10 and beta.11 in a network, and with the server `server-v0.1.0-beta.2`.
 
