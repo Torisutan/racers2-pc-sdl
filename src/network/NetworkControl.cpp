@@ -389,7 +389,7 @@ void cNetworkControl::LoadingComplete()
 // race, 6 for a sync pulse) once every player has reported in.
 void cNetworkControl::ProcessServer(float dt)
 {
-    if (m_serverState >= 2 && gpNetworkManager->GetConnectionStatus() == 0) {       // port: we were in a room, and the server has gone
+    if (m_serverState >= 2 && m_serverState <= 9 && gpNetworkManager->GetConnectionStatus() == 0) {       // port: we were in a room, and the server has gone
         if (m_serverState <= 4) {
             LeaveLobby();
             return;

@@ -791,13 +791,16 @@ int cNetworkManager::GetSessions(cNetworkSessionDescription *out, int &count)
 int cNetworkManager::CreateSession(const unsigned char *name)
 {
     CloseSession();
-    if (m_transport == nullptr || !m_transport->Open(true))
+    if (m_transport == nullptr)
+        return 0;
+    const bool isPublic = m_transport->games == NET_GAMES_PUBLIC && m_transport->HasServer();
+    if (!m_transport->Open(true) && !(isPublic && m_transport->Open(false)))       // the others hear of a public game from the server, so it can have any port
         return 0;
     char text[NET_NAME_SIZE] = {};
     for (int i = 0; i < NET_NAME_SIZE - 1 && name[i] != 0; i++)
         text[i] = (char)name[i];
     ServerIsReady(0);
-    if (m_transport->games == NET_GAMES_PUBLIC && m_transport->HasServer()) {
+    if (isPublic) {
         m_transport->OpenPublic(text);
         return 1;
     }
