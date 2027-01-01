@@ -26,6 +26,14 @@ sPlatformAddress ReadNetAddress(const unsigned char *from)
     return address;
 }
 
+// A house has one IPv4 address, or at least one IPv6 network of 64 bits, in which it can choose the rest.
+bool IsSameNetPlace(const sPlatformAddress &a, const sPlatformAddress &b)
+{
+    if (IsNetIPv4(a) || IsNetIPv4(b))
+        return IsNetIPv4(a) && IsNetIPv4(b) && a.host[3] == b.host[3];
+    return a.host[0] == b.host[0] && a.host[1] == b.host[1];
+}
+
 void WriteNetListing(unsigned char *to, const sNetListing &game)
 {
     WriteNet32(to, game.dataSum);

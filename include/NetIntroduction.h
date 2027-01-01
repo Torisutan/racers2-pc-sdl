@@ -37,6 +37,7 @@ struct cNetIntroduction {
     // Of all the addresses of the server, the first one of IPv4 and the first one of IPv6 are used, both at the same time.
     void StartHosting(const sPlatformAddress *servers, int count, const unsigned char *secretKey, unsigned int now);
     void StartAsking(const sPlatformAddress *servers, int count, const unsigned char *code, unsigned int now);
+    // The code of a room on the server leads to the room itself, see GetRoom. Zeros as a code: any free room.
     void StartListing(const sPlatformAddress *servers, int count, unsigned int dataSum, unsigned int now);
     void Stop();
     void Offer(const sNetListing *game);                        // of the host, each round; 0 = not for everybody (any more)
@@ -56,6 +57,8 @@ struct cNetIntroduction {
     int  GetListedCount() const { return m_listedCount; }       // public games
     const sNetListed &GetListed(int i) const { return m_listed[i]; }
     int  GetAddresses(sPlatformAddress *addresses) const;       // of the host, MOST_ADDRESSES at most; for the guest
+    // The room that was asked for: the server's address, the public key and the number for the connection. False: it is no room, or not known yet.
+    bool GetRoom(sPlatformAddress &address, unsigned char *key, unsigned int &ticket) const;
     const unsigned char *GetHostKey() const { return m_hostKey; }       // fits the code; for the guest once there is an address
 
 private:
@@ -72,6 +75,7 @@ private:
         bool             isFound;
         sPlatformAddress host;                  // for the guest: what the server says
         unsigned short   otherPort;             // and the port from which the host really sends, if it is another one; or 0
+        unsigned int     ticket;                // of a room; 0 = it is none
         bool             isRelayNeeded;
         unsigned int     knownAt;               // since when the server knows the host
         bool             isHostKnown;

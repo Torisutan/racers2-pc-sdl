@@ -47,5 +47,6 @@ if ./racers2-server 99999 2> /dev/null; then echo "It takes a port that does not
 ./racers2-server 23117 > output.txt 2>&1 & server=$!
 sleep 2; kill -0 $server || { cat output.txt; exit 1; }
 kill $server; wait $server || true
-grep -x "Listening on port 23117" <(tr -d '\r' < output.txt)
+grep -x "Listening on port 23117, 16 rooms" <(tr -d '\r' < output.txt)
+case $system in Windows*) ;; *) grep -x "The server ends" output.txt;; esac        # Windows has no signal for it here
 echo "$out/$file: $(wc -c < "$out/$file") bytes"

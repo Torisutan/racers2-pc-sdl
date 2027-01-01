@@ -73,6 +73,10 @@ void cNetworkControl::InitialiseObject()
     cObject::InitialiseObject();
     // Port: retail never does this, so its network game cannot be reached. No socket is opened before a game is looked for or opened.
     gpNetworkManager->Initialise(MessageHandlerPassthrough, REACH_NETWORK, GetRaceDataSum);
+    gpNetworkManager->SetHostCallback([] {
+        if (gTheGameManager.m_networkControl != 0)
+            gTheGameManager.m_networkControl->HostHasChanged();
+    });
     char address[256];
     if (CmdLine_GetArgValue("/address", address, sizeof(address)))
         gpNetworkManager->SearchOnlyAt(address);
@@ -385,6 +389,23 @@ void cNetworkControl::LoadingComplete()
 // race, 6 for a sync pulse) once every player has reported in.
 void cNetworkControl::ProcessServer(float dt)
 {
+    if (m_serverState >= 2 && m_serverState <= 9 && gpNetworkManager->GetConnectionStatus() == 0) {       // port: we were in a room, and the server has gone
+        if (m_serverState <= 4) {
+            LeaveLobby();
+            return;
+        }
+        if (m_forceEndRace == 0) {
+            m_forceEndRace = 1;
+            gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10c, sPoint(0.5f, 0.5f), 0.8f);
+            m_connectTimeout = 5.0f;
+        }
+        if (m_serverState == 6)
+            BeginRace();
+        else if (m_serverState >= 8) {
+            EndLostRace();
+            return;
+        }
+    }
     if (m_serverState >= 0)
         MaintainPlayerData(dt);
 
@@ -636,11 +657,7 @@ void cNetworkControl::MaintainPlayerData(float dt)
                     if (m_players[i].m_absentTime > g_2_5342b8) {
                         if (id == gpNetworkManager->GetHostPlayerGameID() && m_netMode == 2) {
                             if (m_clientState <= 6) {      // port: retail 4 only, but there are no racers yet in 5 and 6
-                                StopClient();
-                                gTheGameManager.m_menuMgr->PopMenu(1, 1);
-                                sPoint pt(0.5f, 0.5f);
-                                gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10c, pt, 0.8f);
-                                m_connectTimeout = 5.0f;
+                                LeaveLobby();
                             } else if (m_forceEndRace == 0) {       // port: retail does it again in every step, so the box stays
                                 for (j = 0; j < gpRaceData->m_numRacers; j++) {
                                     if (gpRaceData->m_racers[j]->m_racerControl == 3)

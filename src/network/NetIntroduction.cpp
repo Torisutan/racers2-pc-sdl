@@ -167,6 +167,20 @@ void cNetIntroduction::Prove(const sLine &line, const unsigned char *check)
 void cNetIntroduction::TakeFound(sLine &line, const unsigned char *packet, unsigned int now)
 {
     const unsigned char answer = packet[NET_PACKET_HEADER], *key = packet + NET_PACKET_HEADER + 1;
+    static const unsigned char ANY[NET_CODE_SIZE] = {};
+    if (answer == NET_ANSWER_ROOM) {
+        unsigned char code[NET_CODE_SIZE];
+        NetCode(code, key);
+        if (memcmp(code, m_code, sizeof(code)) != 0 && memcmp(m_code, ANY, sizeof(ANY)) != 0)
+            return;
+        memcpy(m_hostKey, key, sizeof(m_hostKey));
+        for (sLine &other : m_lines)
+            other.ticket = 0;           // the key is of this one
+        line.ticket = ReadNet32(key + NET_KEY_SIZE);
+        line.wait = FOUND_AGAIN;
+        line.state = NET_INTRODUCTION_DONE;
+        return;
+    }
     if (answer != NET_ANSWER_YES) {
         line.isFound = false;
         line.wait = UNKNOWN_AGAIN;
@@ -366,6 +380,19 @@ eNetIntroduction cNetIntroduction::GetState() const
         }
     }
     return NET_INTRODUCTION_NONE;
+}
+
+bool cNetIntroduction::GetRoom(sPlatformAddress &address, unsigned char *key, unsigned int &ticket) const
+{
+    for (const sLine &line : m_lines) {
+        if (m_kind != ASKING || !line.isUsed || line.ticket == 0)
+            continue;
+        address = line.server;
+        memcpy(key, m_hostKey, sizeof(m_hostKey));
+        ticket = line.ticket;
+        return true;
+    }
+    return false;
 }
 
 int cNetIntroduction::GetAddresses(sPlatformAddress *addresses) const

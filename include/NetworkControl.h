@@ -204,6 +204,10 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     void LeaveRace();                               // the player wants to go, the others go on
     void QuitToMenus();                             // a piece of BackToLobby and LeaveRace
     void BeginRace();                               // port: all have loaded the level
+    bool IsHeld();                                  // port: the inputs of the next step are still on the way; says so on the screen if it takes long
+    void HostHasChanged();                          // port: this and the next two, in a room on a server
+    void TakeOver();                                // from the host who has left: this computer chooses the races from now on
+    void TellNewHost();                             // what the old one has heard from us already
     int  CountReady();                              // port: m_finished of those who are there
     bool IsHostHere() const;                        // port
     void TimeAnswers(unsigned int milliseconds);            // port, a piece of ProcessServer: so much time has passed since the last call

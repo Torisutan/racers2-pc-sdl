@@ -114,12 +114,32 @@ The messages inside a connection between a player and the host:
 | 2 | 2 bytes | host | welcome, and the player's own number |
 | 3, 4 | 2 bytes | host | this player is in the game; 4 = it is the host |
 | 5 | 2 bytes | host | this player is gone |
+| 7 | 2 bytes | server | comes before the welcome: this is a room |
+| 8 | 2 bytes | first player, server | 1 = nobody can join any more, 0 = they can again |
+| 9 | 2 bytes | first player, server | this player has to go |
+| 10 | 2 bytes, 32 bytes | first player, server | 1 = the game is for everybody and in the list; its name |
 | 6 | 2 bytes, message | both | to the host: for whom, 0 = all others; from the host: from whom. Then a message of the game |
 
-A sure message that no longer fits into the queue of a player ends that connection, because the player would know less than the others.
-The queue has room for 64 parts, so sure messages are for what happens now and then, not for something in every step. Measured with eight
-players and delays of 5 to 150 ms: two or three sure messages a second from each are fine even if 25 % of the packets get lost. With 20 a
-second, players dropped out in half of the games at 2 % and in all at 10 %. The game sends its inputs as messages that may get lost.
+The queue of a connection has room for 64 parts. The host, or the server in a room, keeps what does not fit for each player, up to 32 KB, and sends it as soon as there is room. So
+somebody who is silent for up to 20 seconds in a race gets everything afterwards, in its order. If it is more, the connection ends, because the player would know less than the others.
+
+Sure messages are for what happens now and then, not for something in every step. Before the host kept them, this was measured with eight players and delays of 5 to 150 ms: two or three
+a second from each were fine even if 25 % of the packets got lost; with 20 a second, players dropped out in half of the games at 2 % and in all at 10 %. The game sends its inputs as
+messages that may get lost.
+
+### Rooms on a server (`include/NetRooms.h`)
+
+A server can be the host of a game without being a player. It then has the number 65535. The players join as with any other host, and 3 and 4 say who chooses the races: the first one, and if that
+one leaves, the next. This player locks the room, sends others away and names the game with 8 to 10; the server ignores these from anybody else. A message of the game to 65535 is for the server alone.
+
+- All rooms of a server have the same port. Who wants to go into one asks for its code (kind 11), and ten zeros are the code of any free room. The answer (kind 13) is 4 = a room, its public key, and
+  4 bytes: the number that the connection has to have. It is good for 10 seconds, from the address that asked. An open packet with another number gets no answer.
+- One address, or one IPv6 network, can have 4 free rooms at a time on hold.
+- A room without a name is not in the list. An empty one gets a new key, so its old code leads nowhere.
+- Before a race the first player sends 134: 4 bytes number of the race, 1 byte number of places, for each 2 bytes the player and 1 byte whether they take part. From then on the server closes the steps as a
+  host does. It reads none of the other messages of the game. A race is over for it when nobody has sent inputs for 10 seconds.
+- If the first player leaves, the next one goes on from the same point: in the lobby, while the race loads, in the race or at the results. All tell the new one again whether they are ready (5) or have finished (6).
+- With "Internet" in the menu the game takes a room for a new game. If the server has none, does not answer for 3 seconds or is older, this computer is the host as before.
 
 ## The server for games over the internet (`include/NetServer.h`)
 
@@ -137,7 +157,7 @@ key `LR2 host` and the public key of the host as content.
 | 10 signed in | server, host | 1 byte answer (0 yes, 3 full), the address the host has from outside |
 | 11 ask | guest, server | 10 bytes code, 16 bytes cookie, 32 zeros |
 | 12 cookie | server, guest | 16 bytes, if the cookie was not the right one: the guest asks again with this one |
-| 13 found | server, guest | 1 byte answer (0 yes, 1 unknown, 2 only over the other one of IPv4 and IPv6), public key of the host, its address; what is not known is 0 |
+| 13 found | server, guest | 1 byte answer (0 yes, 1 unknown, 2 only over the other one of IPv4 and IPv6, 4 a room on this server), public key of the host, its address; what is not known is 0 |
 | 14 guest | server, host | the address of a guest who has just asked. The number is that of the last sign in |
 | 16 ask for a relay | guest, server | as kind 11 |
 | 17 relay | server, guest | 1 byte answer (0 yes, 1 unknown, 3 no room or no relays here), 4 bytes: number of the relay |
@@ -267,6 +287,15 @@ Both may get lost, and each goes out once more after 6 ms (`include/NetStepRace.
 A step: 2 bytes with 2 bits for each place, the lowest for the first one (0 no inputs, 1 in time, 2 those of the step before again, 3 the player has left), then 4 bytes inputs for each place with 1 or 2. A packet has all
 steps that the player has not confirmed, as far as they fit into 480 bytes. Who is further behind gets the first ones and in the next packets those behind them, up to four packets' worth.
 Measured with calculated networks: 3.4 kilobytes a second for each player in a race of two and 6.1 in one of eight, both directions together, without the headers of the connection.
+
+### Somebody whose connection breaks
+
+After 30 steps without inputs in time a place has 0 (no inputs), and all computers let the computer drive this car, with its inputs instead of the player's. It stays the car of the player, also for the finish. As soon as
+inputs come in time again, the player drives. During a race a connection may be silent for 20 seconds (else 10), and 1024 steps are kept. Whoever comes back gets the missing steps and calculates them without waiting.
+
+A computer that is too slow for 30 steps a second falls behind. It keeps what it has not calculated yet and takes no more than 1024 such steps. If it does not catch up, whoever
+closes the steps takes it as lost after another 1024, and it goes on alone. If it is the host, the race waits for it. `game.log` says every 30 seconds how many steps a computer is
+behind, if it is more than a second.
 
 ### The delay of the inputs
 

@@ -1,7 +1,7 @@
 # The server for games over the internet
 
-`racers2-server` introduces players of the LEGO Racers 2 port to each other, keeps the list of open games behind "Internet" in the menu, and passes packets on for those who cannot reach each
-other. Anybody can run one, at home or on a rented computer. It needs no files of the game, keeps nothing on the disk and writes down no addresses, only how many games there are.
+`racers2-server` runs the races behind "Internet" in the menu of the LEGO Racers 2 port and keeps the list of open games. If all its rooms are taken, or with a code for friends, a player is the host: then it
+introduces the players to each other, and passes packets on for those who cannot reach each other. Anybody can run one, at home or on a rented computer. It needs no files of the game, keeps nothing on the disk and writes down no addresses, only how many games there are.
 How it works is in [INTERNET.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/INTERNET.md), the packets are in [NETWORK.md](https://github.com/Torisutan/racers2-pc-sdl/blob/main/docs/NETWORK.md).
 
 Only one person needs the server. The others enter its name in the game: [For the players](#5-for-the-players).
@@ -38,7 +38,7 @@ cd racers2-server-*/
 sudo bash install.sh
 ```
 
-At the end it shows `active (running)` and `Listening on port 2310`. The server now starts with the computer and again after a fault. It runs without rights: it has no user of its own that lasts, sees no home
+At the end it shows `active (running)` and `Listening on port 2310, 16 rooms`. The server now starts with the computer and again after a fault. It runs without rights: it has no user of its own that lasts, sees no home
 folders and may write no files.
 
 - `systemctl status racers2-server`: does it run? `journalctl -u racers2-server`: how many games there were
@@ -56,11 +56,11 @@ docker compose up -d --build
 docker compose logs
 ```
 
-The logs say `Listening on port 2310`. The server now starts with Docker and again after a fault. It runs as `nobody`, without rights and with a file system it cannot write to.
+The logs say `Listening on port 2310, 16 rooms`. The server now starts with Docker and again after a fault. It runs as `nobody`, without rights and with a file system it cannot write to.
 
 - A newer version: unpack it and enter the first line again in its folder
 - `docker compose down` takes it away again
-- Port and relay ([below](#port-and-relay)) are the two numbers at `command` in `compose.yaml`
+- Port, relay and rooms ([below](#port-and-relay)) are the numbers at `command` in `compose.yaml`
 
 The container uses the network of the computer itself (`network_mode: host`), and has to: with a network of Docker's own the server would see Docker's address instead of the players' and could not
 introduce them to each other. So there is no `ports:`, and it is meant for Docker on Linux, not for Docker Desktop on Windows or a Mac.
@@ -70,7 +70,7 @@ cron `*/5 * * * * /path/to/racers2-dns.sh`.
 
 ### Windows
 
-Unpack the `.zip`, for example to `C:\racers2-server`, and start `racers2-server.exe`. It says `Listening on port 2310` and runs until its window is closed. Windows may warn about an unknown program,
+Unpack the `.zip`, for example to `C:\racers2-server`, and start `racers2-server.exe`. It says `Listening on port 2310, 16 rooms` and runs until its window is closed. Windows may warn about an unknown program,
 because it has no signature.
 
 To let it start with the computer, without a window, and to open the port in the firewall of Windows, enter this in a PowerShell that was started as administrator:
@@ -86,7 +86,8 @@ Start-ScheduledTask racers2-server
 
 ### Port and relay
 
-`racers2-server [port [relay]]`: `relay` is how many kilobytes per second it may pass on for all players together who cannot reach each other, so that it does not use up the upload. A guest needs 11 to 18.
+`racers2-server [port [relay [rooms]]]`: `rooms` is how many races can run on the server at once, 16 without a number and 256 at most; 0 leaves that to the players. A player needs 3 to 6 kilobytes per second.
+ `relay` is how many kilobytes per second it may pass on for all players together who cannot reach each other, so that it does not use up the upload. A guest needs 11 to 18.
 Without numbers it is port 2310 and 1000 kilobytes; `racers2-server 2310 0` passes nothing on. With another port the players write it behind the name: `server.example.org:2400`.
 
 For the service on Linux: `sudo systemctl edit racers2-server`, enter this, save, then `sudo systemctl restart racers2-server`. A newer version leaves it as it is.
@@ -130,7 +131,7 @@ If the server can only be reached with IPv6, the name must have an AAAA record o
 ## 4. Does it work?
 
 Try it with one player on another connection, for example through the access point of a phone. In the own network a game reaches the server even if the router is closed to the outside. One opens a game under
-"Internet", and the other one finds it in the list. The server then writes `Hosts: 1, public games: 1, relayed guests: 0`.
+"Internet", and the other one finds it in the list. The server then writes `rooms: 1 with 2 players` at the end of a line.
 
 | | |
 |---|---|
@@ -149,7 +150,7 @@ Server = server.example.org
 ```
 
 Then "2 Player", "Internet": one opens a game, and the others find it in the list. The game need not be started again after a change. `/server server.example.org` on the command line does the same.
-This needs version 0.1.0-beta.6 of the game or newer, and all players need the same version.
+All players need the same version of the game. Up to 0.1.0-beta.9 a player is always the host.
 
 A game that is not in the list for everybody only works from the command line so far:
 
@@ -158,7 +159,12 @@ A game that is not in the list for everybody only works from the command line so
 
 ## What others see
 
-Players who race with each other learn each other's addresses, as in most games without a central server. The list of games contains none. The server sees the addresses of those who ask it, but writes none down.
+If the server is stopped or started again, the races on it go on alone at each player, and lobbies close.
+
+In a room the server is one end of each connection: it sees the inputs, the cars and the names of the players and what they write in the lobby. It keeps none of that after the race and writes none of it down. The players
+of a room do not learn each other's addresses.
+
+The rest is for games in which a player is the host. Players who race with each other learn each other's addresses, as in most games without a central server. The list of games contains none. The server sees the addresses of those who ask it, but writes none down.
 It cannot read the packets that it passes on.
 
 ## Building it

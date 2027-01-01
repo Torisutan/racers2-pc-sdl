@@ -16,6 +16,7 @@
 #include "TimerBars.h"   // TimeBar_Start 0x004e71c0 / TimeBar_Stop 0x004e77f0 (PS2-attested signatures)
 #include "FPUControl.h"
 #include "KeyScript.h"
+#include "NetworkControl.h"
 #include "NetworkPlay.h"
 #include "Particles.h"
 #include "SubFrame.h"
@@ -118,6 +119,10 @@ void AppMainLoop()
     const bool runsAhead = RunsAhead();     // port
     float frameDelta;
     while (s_loopTimer.UpdateNewFrame(frameDelta)) {
+        if (gTheGameManager.m_networkControl != 0 && gTheGameManager.m_networkControl->IsHeld()) {      // port: the step cannot begin yet, but the pictures go on
+            frameDelta = 0.0f;
+            break;
+        }
         sTimeBarHandle *hMove = TimeBar_Start(String24("Move All Time"));
         KeyScript_Step(s_loopTimer.m_f4);
         NetworkPlay_Step();

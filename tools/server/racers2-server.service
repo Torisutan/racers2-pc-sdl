@@ -6,8 +6,8 @@ Wants=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
-# port, and kilobytes per second that may be relayed for all players together
-ExecStart=/usr/local/bin/racers2-server 2310 1000
+# port, kilobytes per second that may be relayed for all players together, and races that can run on the server at once
+ExecStart=/usr/local/bin/racers2-server 2310 1000 16
 Restart=always
 RestartSec=10
 DynamicUser=yes

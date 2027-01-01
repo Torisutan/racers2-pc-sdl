@@ -62,6 +62,10 @@ public:
     void Send(const cControlData &inputs, unsigned int now);
     void Update(unsigned int now);
     unsigned int GetWait(unsigned int now) const;
+    // The game is done with all steps before this one. What it still needs is not overwritten: if it is as far behind as the steps are kept, no more are
+    // taken, and the one who closes them notices that as if nothing had come.
+    void Played(unsigned int before) { m_played = before; }
+    bool IsFull() const { return m_wanted >= m_played + KEPT; }
     void GoOnAlone(const cControlData &inputs);             // nobody closes steps any more: the next one that is missing has only these, all others are gone
 
     bool HasBegun() const { return m_hasBegun; }
@@ -80,7 +84,7 @@ private:
     int              m_place = 0;
     unsigned int     m_race = 0, m_roundTrip = 0;
     bool             m_hasBegun = false;
-    unsigned int     m_wanted = 0, m_nextSend = 0, m_firstSent = 0;
+    unsigned int     m_wanted = 0, m_played = 0, m_nextSend = 0, m_firstSent = 0;
     unsigned int     m_known[KEPT] = {};                // the step + 1
     sClosedStep      m_steps[KEPT];
     cControlData     m_sent[BEFORE + 1];                // by step

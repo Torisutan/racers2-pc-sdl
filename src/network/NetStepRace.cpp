@@ -192,7 +192,7 @@ void cStepClient::Start(int place, unsigned int race, unsigned int roundTrip)
     m_race = race;
     m_roundTrip = roundTrip;
     m_hasBegun = false;
-    m_wanted = m_nextSend = m_firstSent = 0;
+    m_wanted = m_played = m_nextSend = m_firstSent = 0;
     memset(m_known, 0, sizeof(m_known));
     m_copy.size = 0;
 }
@@ -243,7 +243,7 @@ bool cStepClient::Take(const unsigned char *packet, int size, unsigned int cameA
             if (HasInputs(closed.sources[place]))
                 closed.inputs[place] = ReadInputs(at);
         }
-        if (step < m_wanted || m_known[step % KEPT] == step + 1)
+        if (step < m_wanted || step >= m_played + KEPT || m_known[step % KEPT] == step + 1)
             continue;
         m_known[step % KEPT] = step + 1;
         m_steps[step % KEPT] = closed;

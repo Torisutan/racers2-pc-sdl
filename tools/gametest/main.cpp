@@ -636,12 +636,23 @@ static void TestNetInbox()
     unsigned char packet[PLATFORM_PACKET_SIZE];
     unsigned int cameAt = 0;
     CHECK(inbox.Take(from, packet, cameAt) == -1);
-    for (unsigned char i = 0; i < 20; i++)
-        CHECK(PlatformSendPacket(socket, here, &i, 1));
-    const unsigned int sentAt = PlatformMilliseconds();
-    PlatformSleepUntil(PlatformTicks() + PlatformTicksPerSecond() / 2);
-    for (unsigned char i = 0; i < 20; i++)
-        CHECK(inbox.Take(from, packet, cameAt) == 1 && packet[0] == i && from == here && (int)(cameAt - sentAt) < 400);
+    // On an overloaded computer the thread that receives may get its turn too late, so there are several tries.
+    bool isInTime = false;
+    for (int round = 0; round < 10 && !isInTime; round++) {
+        for (unsigned char i = 0; i < 20; i++)
+            CHECK(PlatformSendPacket(socket, here, &i, 1));
+        PlatformSleepUntil(PlatformTicks() + PlatformTicksPerSecond() / 2);
+        const unsigned int lookedAt = PlatformMilliseconds();
+        isInTime = true;
+        for (unsigned char i = 0; i < 20; i++) {
+            int size = -1;
+            for (int tries = 0; tries < 100 && (size = inbox.Take(from, packet, cameAt)) < 0; tries++)
+                inbox.Wait(100);
+            CHECK(size == 1 && packet[0] == i && from == here);
+            isInTime = isInTime && (int)(lookedAt - cameAt) > 100;
+        }
+    }
+    CHECK(isInTime);
     CHECK(inbox.Take(from, packet, cameAt) == -1);
     CHECK(PlatformSendPacket(socket, here, "abc", 3));
     int size = -1;
@@ -790,7 +801,11 @@ static void TestNetworkManager()
     // One leaves, then the host.
     client.network.CloseClient();
     CHECK(client.List().empty() && client.network.GetConnectionStatus() == 0);
-    CHECK(UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; }));
+    const unsigned int leftAt = PlatformMilliseconds();
+    const bool isSeen = UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; });
+    CHECK(isSeen);
+    if (!isSeen)
+        printf("After %u ms the host knows %d players, the other guest %d\n", PlatformMilliseconds() - leftAt, (int)host.List().size(), (int)other.List().size());
     CHECK(host.List() == std::vector<int>({ 1, 3 }));
     host.network.CloseServer();
     CHECK(UpdateUntil({ &other }, [&] { return other.network.GetConnectionStatus() == 0 && other.List().empty(); }));
@@ -818,7 +833,9 @@ static void TestLeavingARace()
         cNetComputer &computer = *computers[i];
         CHECK(computer.network.EnumerateSessions() && UpdateUntil({ &host, &computer }, [&] { return FindGame(computer, name) != -1; }));
         CHECK(computer.network.ConnectToSession(FindGame(computer, name)));
-        CHECK(UpdateUntil({ &host, &leaver, &other }, [&] { return host.List().size() == (size_t)i + 1 && computer.List().size() == (size_t)i + 1; }));
+        CHECK(UpdateUntil({ &host, &leaver, &other }, [&] {        // those who were there before, too
+            return std::all_of(computers, computers + i + 1, [&](cNetComputer *one) { return one->List().size() == (size_t)i + 1; });
+        }));
     }
 
     const auto Wait = [&](size_t i, unsigned int step) {

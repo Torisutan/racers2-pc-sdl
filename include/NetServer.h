@@ -16,6 +16,7 @@
 // Some routers do not let the two through to each other. Then the guest asks for a relay, and the server passes on what they send. It cannot read
 // that; it only knows between whom it goes.
 
+#include "NetRooms.h"
 #include "NetServerPackets.h"
 
 struct cNetServerUser {
@@ -35,7 +36,7 @@ struct cNetServer {
     static const unsigned int RELAY_REMEMBERED = 30000;         // after the last packet of the guest
 
     // `secret`: NET_KEY_SIZE random bytes. `relaySpeed`: bytes per millisecond that all relays together may pass on; 0 = none.
-    cNetServer(cNetServerUser &user, const unsigned char *secret, unsigned int relaySpeed, unsigned int now);
+    cNetServer(cNetServerUser &user, const unsigned char *secret, unsigned int relaySpeed, unsigned int now, cNetRooms *rooms = 0);     // `rooms`: races that this server runs itself; 0 = none
     // Each round: TakePacket for every packet that has come, then Update.
     void TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
@@ -80,7 +81,7 @@ private:
     void TakeProof(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
     bool HasCookie(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *cookie);
     sHost *FindHost(const unsigned char *code);
-    void TakeAsk(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
+    void TakeAsk(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
     void TakeGame(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
     void TakeAskGames(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet);
     void TakeAskRelay(const sPlatformAddress &from, const sNetHeader &header, const unsigned char *packet, unsigned int now);
@@ -96,6 +97,7 @@ private:
                     const unsigned char *key) const;
 
     cNetServerUser &m_user;
+    cNetRooms      *m_rooms;
     unsigned char   m_secret[NET_KEY_SIZE];
     unsigned int    m_period;                   // goes up now and then; what was made in the one before the last is no longer valid
     unsigned int    m_periodAt;

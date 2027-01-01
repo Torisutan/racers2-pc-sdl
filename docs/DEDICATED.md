@@ -26,7 +26,8 @@ None of the pages says how long to wait for a late player. That number has to co
 
 1. **The server closes the steps and does not calculate the race.** Every 30th of a second it takes the inputs it has of all players, gives them the number of the next step and sends them to
    everybody. Whoever is missing gets the inputs of the step before again. Only the server decides that, so all computers calculate the same.
-   - It needs no game data, no graphics card and next to no processor: hundreds of races on a Raspberry Pi. So it can go into the server program there is already, and into its container.
+   - It needs no game data, no graphics card and little processor: about a tenth of one core of a Raspberry Pi for six or seven players, measured while the
+     games ran on the same Pi. 16 rooms take 5 MB of memory, 256 take 26 MB. So it can go into the server program there is already, and into its container.
    - What it cannot do: notice that somebody cheats by calculating. It compares the numbers for the state that all send now and then, and says who is alone with theirs.
 2. **No press is lost.** A button pressed in inputs that came too late counts in the next step, as `TakeNewestData` does today.
 3. **Each player has a delay of its own**: the way to the server and back, plus what its own network needs as a reserve against changes. Who is near does not wait for who is far.
@@ -46,10 +47,15 @@ None of the pages says how long to wait for a late player. That number has to co
 - [x] S2 The clock of the client (`cStepClock`): how far ahead it sends, and how it moves. In the same tests
 - [x] S3a The packets and both sides without sockets (`include/NetStepRace.h`), for the server and the game alike
 - [x] S3 Protocol 8 in the game, with a player as host. Raced against beta.9, see below; the state stays the same on all computers
-- [ ] S4 Rooms in `tools/server`: lobby, start, race, results, the next race. A copy of the game without pictures as a player for tests
-- [ ] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
-- [ ] S6 Coming back into a race, and somebody whose computer is too slow for a while
-- [ ] S7 Protection: limits for each address as today, wrong packets (the mutation tests of `nettest`), a room whose players all vanish, a server that is stopped during a race
+- [x] S4 Rooms in `tools/server`: lobby, start, race, results, the next race. Raced with real copies without pictures on the Raspberry Pi; the first player left in the lobby, at ten moments around the loading, in
+  the race and at the results, and the others went on with the same state
+- [x] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
+- [x] S6 Coming back into a race. In a race a connection may be silent for 20 seconds instead of 10. After one second without inputs the computer drives the car on all computers, and the player takes over again after
+  calculating what was missed: about 3 seconds for 16 on the Raspberry Pi with six copies at once. Checked with 5, 9 and 16 seconds, in a room and with a player as host; after 25 the player goes on alone
+- [x] S6b A message while the own connection is silent. The step does not begin before its inputs are there, so the pictures go on meanwhile
+- [ ] S6c Later, if somebody needs it: coming back after more than 20 seconds, or with the game started again
+- [x] S7 Protection. A connection needs a number that only the address which asked has; four free rooms on hold for one address; wrong packets in `nettest`; a room whose players all vanish is free again.
+  A server that is stopped says so: in a race all go on alone, in the lobby all get back to the menu. If it only vanishes, the same after 20 and 10 seconds
 - [ ] S8 A night of races with 16 rooms on the Raspberry Pi; Docker, systemd, SERVER.md; release of the server first, then of the game
 
 ## How good it has to be

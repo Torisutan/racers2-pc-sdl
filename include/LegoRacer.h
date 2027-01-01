@@ -184,6 +184,9 @@ struct cLegoRacer : cObject {
     // [inferred] name, after cGeneralMobileFadable::ShowInCameraOnly; cWeaponStealth::UpdateObject 0x0048e120.
     void ShowInCameraOnly(struct cCamera *camera) { m_i80 = 0; m_fadeCamera = camera; }
     int GetNetworkPlayerId() const { return m_networkPlayerId; }
+    static constexpr unsigned int RACER_ABSENT = 0x40000000;        // port, in m_flags: nothing comes from its player over the network
+    static bool IsAnybodyDriving();     // port: a player, here or at another computer
+    bool IsDrivenByComputer() const { return m_racerControl == 2 || (m_flags & RACER_ABSENT) != 0; }        // port
     // [inferred] UpdateObject keeps no copy of the mobile: 0x004493f4 and 0x00449408 read it again.
     cGeneralMobile *GetMobile() const { return m_mobile; }
     // [inferred] cLegoCar::InitialiseObject 0x00440d13 reads the whole number before it makes a digit of it.

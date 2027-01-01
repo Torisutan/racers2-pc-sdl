@@ -6,6 +6,7 @@
 // Like NetConnection.h it knows neither sockets nor a clock and needs no thread. It is about half a megabyte large, too much for the stack.
 
 #include <optional>
+#include <vector>
 #include "NetConnection.h"
 #include "PlatformNetwork.h"    // only sPlatformAddress
 
@@ -13,6 +14,7 @@ const int NET_MOST_PLAYERS = 8;
 const int NET_MOST_GAMES = 16;              // in the list of games that were found
 const int NET_NAME_SIZE = 32;               // of a game, with the 0 at the end
 const int NET_EVERYONE = 0;                 // as a player: all others
+const int NET_ROOM = 0xffff;                // as a player: the server whose room it is; nobody else hears that
 const int NET_DATA_HEADER = 3;              // before a message to a player
 const int NET_LONGEST_DATA = NET_MESSAGE_SIZE - NET_DATA_HEADER;
 const int NET_LONGEST_LOSSY_DATA = NET_PART_SIZE - NET_DATA_HEADER;
@@ -40,6 +42,7 @@ struct sNetGame {               // a game that was found
     unsigned int     seenAt;
     unsigned int     addressSeenAt; // the last answer from `address`
     unsigned char    key[NET_KEY_SIZE];     // the public one of the host, for the connection; zeros if it has another version
+    unsigned int     ticket;        // the number that the connection has to have, from the server whose room it is; 0 = any
 };
 struct sNetPlayerNumber {
     int  number;                // from 1 on; the same for everyone, not used again soon
@@ -53,6 +56,7 @@ struct cNetSessionUser {
     // These may call Send, but nothing else.
     virtual void PlayerCame(int player) = 0;
     virtual void PlayerGone(int player) = 0;
+    virtual void HostChanged(int player) = 0;       // in a room: this player chooses the race from now on
     virtual void TakeMessage(int from, const unsigned char *message, int size) = 0;
 protected:
     ~cNetSessionUser() = default;
@@ -65,6 +69,14 @@ struct cNetSession final : private cNetConnectionUser {
 
     // Each of them ends the session there was before.
     void Host(const char *name, int mostPlayers);
+    // A room on a server, which is no player itself. The first player is the host for the others, as far as they can see; if that one leaves, it is the next one.
+    // Until somebody is in it, it is for any race data.
+    void HostRoom(const char *name, int mostPlayers);
+    bool IsRoom() const { return m_isRoom; }                    // also for the players in it
+    void NameRoom(const char *name, bool isPublic);             // by its first player; before that it has no name and is in no list
+    bool IsPublic() const { return m_isPublic; }
+    bool Knows(const sPlatformAddress &from, unsigned int connection) const;       // it is one of its connections, or was a short while ago
+    const unsigned char *GetPublicKey() const { return m_publicKey; }
     void Join(const sNetGame &game, unsigned int now);
     const unsigned char *GetSecretKey() const { return m_secretKey; }       // of the host, NET_KEY_SIZE bytes
     unsigned int GetDataSum() const { return m_dataSum; }
@@ -72,8 +84,12 @@ struct cNetSession final : private cNetConnectionUser {
     int          GetMostPlayers() const { return m_mostPlayers; }
     bool         IsLocked() const { return m_isLocked; }
     void Leave();
-    void Dismiss(int number);                                   // the host ends the connection of this player
-    void SetLocked(bool locked) { m_isLocked = locked; }        // the host is not found then, and nobody can join
+    // Both for the host. In a room the server does it.
+    void Dismiss(int number);                                   // ends the connection of this player
+    // During a race a connection may be silent for longer before it is given up: whoever comes back in time goes on.
+    static constexpr unsigned int LONGEST_SILENCE = 20000;      // milliseconds
+    void SetPatient(bool isPatient);
+    void SetLocked(bool locked);                                // the game is not found then, and nobody can join
 
     void StartSearch(unsigned int now);                         // forgets those found before
     void StopSearch() { m_isSearching = false; }
@@ -81,9 +97,9 @@ struct cNetSession final : private cNetConnectionUser {
     int  GetGameCount() const { return m_gameCount; }
     const sNetGame &GetGame(int i) const { return m_games[i]; }
 
-    // To one player or NET_EVERYONE. 0 = it cannot be sent.
+    // To one player, NET_EVERYONE or NET_ROOM. 0 = it cannot be sent.
     int  Send(int to, const void *message, int size, eNetDelivery delivery);
-    bool MustWait(int size) const;      // for the player of a game: no room for a message that has to arrive. A host gives up a player who is so slow
+    bool MustWait(int size) const;      // for the player of a game: no room for a message that has to arrive. A host keeps some for each player, and gives up one for whom they are too many
     // Each round: TakePacket for every packet that has come, then Update.
     void TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
@@ -102,6 +118,7 @@ private:
         int              number;        // 0 = has not joined yet
         unsigned int     since;
         eNetEnd          refused;       // why it may not join, or NET_END_NONE
+        std::vector<unsigned char> waiting;     // sure messages for which the connection has no room: two bytes for the size of each, then itself
     };
     struct sEnded {
         sPlatformAddress address;
@@ -122,10 +139,15 @@ private:
     void Refuse(const sPlatformAddress &to, unsigned int connection, eNetEnd why);
     void SendSearch(unsigned int now);
     void SendSurely(sPeer &peer, const unsigned char *message, int size);
+    void SendWaiting(sPeer &peer);
     void Announce(sPeer &peer, unsigned char kind, int player);
     void AddPlayer(int number, bool isHost);
     void RemovePlayer(int number);
     bool IsPlayer(int number) const;
+    bool IsOwnHost() const;         // in a room
+    void StartHosting(const char *name, int mostPlayers);
+    void NameHost(int number);
+    void TakeOrder(const sPeer &peer, const unsigned char *message, int size);
     void OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigned int number, const unsigned char *hostKey, unsigned int now);
     unsigned int GetRandom();
     void ClosePeer(sPeer &peer);
@@ -139,6 +161,8 @@ private:
     int              m_ownNumber;
     int              m_nextNumber;
     bool             m_isLocked;
+    bool             m_isPatient;
+    bool             m_isRoom, m_isPublic;
     int              m_mostPlayers;
     unsigned int     m_gameId;
     char             m_name[NET_NAME_SIZE];

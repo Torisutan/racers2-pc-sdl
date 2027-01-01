@@ -83,6 +83,8 @@ struct cNetworkManager {
 
     int  GetLocalPlayerGameID() const { return m_localGameId; }         // 0 = none
     int  GetHostPlayerGameID() const { return m_hostGameId; }           // also after the host has gone
+    bool IsRoom() const;                                        // the game is on a server, so another player takes over when the host leaves
+    void SetHostCallback(void (*callback)()) { m_hostCallback = callback; }     // called in Update when that has happened
     void GetActiveGameIDs(int *ids, int &outCount) const;
 
     void RegisterController(int gameId, cController *controller);
@@ -99,7 +101,9 @@ struct cNetworkManager {
     void KeepInStep(unsigned int step);
     void SetDriving(bool isDriving) const;                      // false: from now on our own inputs are empty
     bool HasLeft(int gameId, unsigned int step);                // the computer drives in this step
+    bool IsAbsent(int gameId, unsigned int step);               // nothing comes from this player at the moment
     // Asked again and again while the game waits. 0 = the program is to end: nothing is waited for from then on.
+    unsigned int WaitForNextStep();     // for the inputs after those read last, a moment. If they are not here by then: for how many milliseconds already, else 0
     void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
 
 private:
@@ -115,6 +119,8 @@ private:
     void ForgetSession();
     void HandleEvents();
     void HandleMessage(int sender, const unsigned char *sent, int size);
+    void CountWait(unsigned int waited);
+    bool IsFrom(eStepSource source, int gameId, unsigned int step);
     void LoseHost();
     void BeginStep(unsigned int step);
     bool WaitForStep(unsigned int step);
@@ -130,7 +136,9 @@ private:
     int                m_serverIsReady = 0;
     int                m_isBroadcasting = 0;
     bool               m_isInRace = false;
-    bool               m_isAlone = false;       // the host has gone
+    bool               m_isAlone = false;       // nobody closes the steps any more: the host has gone, or in a room we have
+    bool               m_isInRoom = false;      // the race
+    void (*m_hostCallback)() = nullptr;
     cController       *m_ownController = nullptr;
     int                m_places[MOST_PLAYERS] = {};     // GameIDs, as in the steps
     int                m_placeCount = 0;
@@ -139,8 +147,11 @@ private:
     sClosedStep        m_inputs;
     unsigned int       m_lastTracker = 0;
     int (*m_heldCallback)() = nullptr;
+    unsigned int       m_behind = 0;            // steps that have come and are not calculated yet
     bool               m_isLeaving = false;     // what the held callback has said
     unsigned int       m_waits = 0, m_waited = 0, m_longestWait = 0;        // for inputs since the log was told: how often, and milliseconds
+    bool         m_isHeld = false;
+    unsigned int m_heldSince = 0;
 };
 
 #endif // LR2_NETWORKMANAGER_H

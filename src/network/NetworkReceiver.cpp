@@ -3,10 +3,12 @@
 #include "GameControl.h"
 #include "Bodyparts.h"
 #include "DebugHandling.h"
+#include "LegoRacer.h"
 #include "BattleManager.h"
 #include "MenuCtor.h"
 #include "NetMessages.h"
 #include "NetworkControl.h"
+#include "NetworkTexts.h"
 #include "RaceControl.h"
 #include "UniqueBlocks.h"
 #include "WheelData.h"
@@ -340,6 +342,7 @@ void cNetworkControl::StartTheRace()
 // As when the host has gone.
 void cNetworkControl::LeaveLobby()
 {
+    MyPrintf("Network: the host or the server has gone, so the lobby is closed\n");
     if (m_netMode == 1)
         StopServer();
     else
@@ -515,7 +518,10 @@ void cNetworkControl::BackToLobby()
 void cNetworkControl::EndLostRace()
 {
     QuitToMenus();
-    StopClient();
+    if (m_netMode == 1)
+        StopServer();
+    else
+        StopClient();
     gTheGameManager.m_menuMgr->PopMenu(1, 1);
 }
 
@@ -527,4 +533,70 @@ void cNetworkControl::LeaveRace()
     else
         StopClient();
     gTheGameManager.m_menuMgr->PopMenu(1, 1);
+}
+
+void cNetworkControl::HostHasChanged()
+{
+    if (m_netMode == 2 && gpNetworkManager->GetHostPlayerGameID() == gpNetworkManager->GetLocalPlayerGameID())
+        TakeOver();
+    TellNewHost();
+}
+
+// The states of host and guest follow each other in the same way, the host's have the lower numbers. The race stays the one that the old host has chosen.
+void cNetworkControl::TakeOver()
+{
+    const int GUEST_TO_HOST = 2;
+    if (m_clientState < 2 || m_clientState > 11)
+        return;
+    if (m_clientState <= 3) {               // the others do not have our data yet
+        if (AddPlayer(gpNetworkManager->GetLocalPlayerGameID()) == -1)
+            return;
+        m_netMode = 1;                      // nobody has told us a race: the one chosen here last, or any
+        if (gpRaceData->m_gameMode != 0 || gpRaceData->m_world < 0 || gpRaceData->m_track < 1) {
+            gpRaceData->m_gameMode = gpRaceData->m_world = 0;
+            gpRaceData->m_track = 1;
+        }
+        HandOverMyData();
+    }
+    MyPrintf("Network: this computer is the host now\n");
+    m_netMode = 1;
+    m_serverState = m_clientState - GUEST_TO_HOST;
+    m_clientState = 0xd;
+    m_timer = 5.0f;
+    for (sNetPlayer &player : m_players)    // who is ready or has finished is said again
+        player.m_finished = 0;
+    if (m_serverState == 2) {
+        gpNetworkManager->ServerIsReady(1);
+        if (gTheGameManager.m_menuMgr->m_currentMenu == 0x17)       // the lobby has more lines for the host
+            gTheGameManager.m_menuMgr->RestartMenu(0, -1);
+    }
+    // The own race is over: as the host does, wait until all have said so, and then choose.
+    if (m_serverState >= 8) {
+        if (gTheGameManager.m_gameMode == 4 && (gTheGameManager.m_raceMgr->m_state == 4 || gTheGameManager.m_raceMgr->m_state == 8))
+            gTheGameManager.m_raceMgr->m_state = 5;
+        else if (gTheGameManager.m_gameMode == 5 && (gTheGameManager.m_battleMgr->m_state == 4 || gTheGameManager.m_battleMgr->m_state == 7))
+            gTheGameManager.m_battleMgr->m_state = 5;
+    }
+}
+
+void cNetworkControl::TellNewHost()
+{
+    const bool isReady = m_netMode == 1 ? m_serverState == 4 || m_serverState == 6 : m_clientState == 6 || m_clientState == 8;
+    if (!isReady && !(m_netMode == 2 && m_clientState == 11))
+        return;
+    const int msg[2] = { isReady ? NET_MESSAGE_LOADED : NET_MESSAGE_ALL_FINISHED, 0 };
+    gpNetworkManager->TransmitMessage((const unsigned char *)msg, sizeof(msg), 0x13, 0, *m_tracker.GetTracker());
+}
+
+bool cNetworkControl::IsHeld()
+{
+    const unsigned int LONG = 1000;         // milliseconds
+    static bool isTold = false;
+    const unsigned int waited = gpRaceData->m_mode == 2 && cLegoRacer::IsAnybodyDriving() ? gpNetworkManager->WaitForNextStep() : 0;
+    if (waited >= LONG && !isTold)
+        gTheGameManager.m_secondaryMgr->m_messageBox->BeginText(GetNetworkNotice(NETWORK_NOTICE_HELD), sPoint(0.5f, 0.5f), 0.8f);
+    else if (waited == 0 && isTold)
+        gTheGameManager.m_secondaryMgr->m_messageBox->End();
+    isTold = waited >= LONG;
+    return waited != 0;
 }

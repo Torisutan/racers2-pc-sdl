@@ -9,22 +9,28 @@ enum eSessionMessage : unsigned char {
     SESSION_PLAYER = 3,     // somebody is in the game
     SESSION_HOST = 4,       // the same, and it is the host
     SESSION_GONE = 5,
-    SESSION_DATA = 6        // to the host: for whom; from the host: from whom. Then the message
+    SESSION_DATA = 6,       // to the host: for whom; from the host: from whom. Then the message
+    // Only in a room on a server:
+    SESSION_ROOM = 7,       // to a player: this is one
+    SESSION_LOCK = 8,       // 1 or 0; from the host of the room, and to a new one how it is
+    SESSION_DISMISS = 9,    // from the host of the room: whom
+    SESSION_NAME = 10       // from the host of the room: 1 = for everybody, 0 = not in the list; then the name, NET_NAME_SIZE bytes
 };
 
 static const unsigned int SILENCE_LIMIT = 10000;
+static const size_t       MOST_WAITING = 32768;     // bytes for one player: enough for somebody who is silent for LONGEST_SILENCE, and a server with all rooms full can bear it
 static const unsigned int JOIN_LIMIT = 5000;
 static const unsigned int SEARCH_AGAIN = 1000;
 static const unsigned int ADDRESS_SILENT = 2500;
 static const unsigned int GAME_FORGOTTEN = 6000;        // since the last answer
 static const int COMMON_OFFER_SIZE = NET_PACKET_HEADER + 4 + 4 + 2 + NET_NAME_SIZE;       // the same in all versions
 static const int OFFER_SIZE = COMMON_OFFER_SIZE + NET_KEY_SIZE;
-static const int HIGHEST_NUMBER = 0xffff;
+static const int HIGHEST_NUMBER = NET_ROOM - 1;
 
 static_assert(NET_DATA_HEADER == 3, "kind and player");
 
 cNetSession::cNetSession(cNetSessionUser &user, unsigned int dataSum)
-    : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false),
+    : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false), m_isPatient(false), m_isRoom(false), m_isPublic(false),
       m_mostPlayers(0), m_gameId(0), m_name(), m_secretKey(), m_publicKey(), m_ended(), m_nextEnded(0), m_players(), m_playerCount(0), m_isSearching(false), m_search(0),
       m_searchedAt(0), m_games(), m_gameCount(0)
 {
@@ -49,11 +55,12 @@ void cNetSession::OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigne
     sNetKeys keys;
     memcpy(keys.host, hostKey, sizeof(keys.host));
     m_user.GetRandomBytes(keys.fresh, sizeof(keys.fresh));
-    peer.connection.emplace(user, number, m_state != NET_SESSION_HOSTING, keys, SILENCE_LIMIT, now);
+    peer.connection.emplace(user, number, m_state != NET_SESSION_HOSTING, keys, m_isPatient ? LONGEST_SILENCE : SILENCE_LIMIT, now);
     peer.address = address;
     peer.number = 0;
     peer.since = now;
     peer.refused = NET_END_NONE;
+    peer.waiting.clear();
 }
 
 void cNetSession::ClosePeer(sPeer &peer)
@@ -68,6 +75,7 @@ void cNetSession::ClosePeer(sPeer &peer)
     m_nextEnded = (m_nextEnded + 1) % (NET_MOST_PLAYERS * 2);
     peer.connection.reset();
     peer.number = 0;
+    std::vector<unsigned char>().swap(peer.waiting);
 }
 
 void cNetSession::EndSession(eNetEnd why)
@@ -81,6 +89,7 @@ void cNetSession::EndSession(eNetEnd why)
     m_state = NET_SESSION_NONE;
     m_end = why;
     m_ownNumber = 0;
+    m_isRoom = false;
     while (m_playerCount > 0)
         RemovePlayer(m_players[m_playerCount - 1].number);
 }
@@ -96,7 +105,7 @@ static void CopyName(char *to, const char *from)
     memcpy(to, from, length);
 }
 
-void cNetSession::Host(const char *name, int mostPlayers)
+void cNetSession::StartHosting(const char *name, int mostPlayers)
 {
     Leave();
     CopyName(m_name, name);
@@ -106,9 +115,82 @@ void cNetSession::Host(const char *name, int mostPlayers)
     NetPublicKey(m_publicKey, m_secretKey);
     m_state = NET_SESSION_HOSTING;
     m_end = NET_END_NONE;
+}
+
+void cNetSession::Host(const char *name, int mostPlayers)
+{
+    StartHosting(name, mostPlayers);
     m_ownNumber = 1;
     m_nextNumber = 2;
     AddPlayer(m_ownNumber, true);
+}
+
+void cNetSession::HostRoom(const char *name, int mostPlayers)
+{
+    StartHosting(name, mostPlayers);
+    m_isRoom = true;
+    m_isLocked = false;
+    m_isPublic = false;
+    m_dataSum = 0;
+    m_ownNumber = NET_ROOM;
+    m_nextNumber = 1;
+}
+
+void cNetSession::SetPatient(bool isPatient)
+{
+    if (m_isPatient == isPatient)
+        return;
+    m_isPatient = isPatient;
+    for (sPeer &peer : m_peers) {
+        if (peer.connection)
+            peer.connection->SetSilenceLimit(isPatient ? LONGEST_SILENCE : SILENCE_LIMIT);
+    }
+}
+
+void cNetSession::NameRoom(const char *name, bool isPublic)
+{
+    unsigned char message[NET_DATA_HEADER + NET_NAME_SIZE] = { SESSION_NAME };
+    if (m_state != NET_SESSION_JOINED || !IsOwnHost())
+        return;
+    WriteNet16(message + 1, isPublic);
+    CopyName((char *)message + NET_DATA_HEADER, name);
+    SendSurely(m_peers[0], message, sizeof(message));
+}
+
+bool cNetSession::Knows(const sPlatformAddress &from, unsigned int connection) const
+{
+    for (const sPeer &peer : m_peers) {
+        if (peer.connection && peer.address == from && peer.connection->GetNumber() == connection)
+            return true;
+    }
+    for (const sEnded &ended : m_ended) {
+        if (ended.address == from && ended.number == connection && connection != 0)
+            return true;
+    }
+    return false;
+}
+
+bool cNetSession::IsOwnHost() const
+{
+    for (int i = 0; i < m_playerCount; i++) {
+        if (m_players[i].isHost)
+            return m_isRoom && m_players[i].number == m_ownNumber;
+    }
+    return false;
+}
+
+void cNetSession::NameHost(int number)
+{
+    for (int i = 0; i < m_playerCount; i++)
+        m_players[i].isHost = m_players[i].number == number;
+    m_user.HostChanged(number);
+}
+
+void cNetSession::SetLocked(bool locked)
+{
+    if (m_state == NET_SESSION_JOINED && IsOwnHost() && m_isLocked != locked)
+        Announce(m_peers[0], SESSION_LOCK, locked);
+    m_isLocked = locked;
 }
 
 void cNetSession::Join(const sNetGame &game, unsigned int now)
@@ -121,7 +203,7 @@ void cNetSession::Join(const sNetGame &game, unsigned int now)
     sPeer &host = m_peers[0];
     unsigned char message[5] = { SESSION_JOIN };
     WriteNet32(message + 1, m_dataSum);
-    OpenPeer(host, game.address, GetRandom(), game.key, now);
+    OpenPeer(host, game.address, game.ticket != 0 ? game.ticket : GetRandom(), game.key, now);
     host.connection->Send(message, sizeof(message), NET_SURELY);
     m_state = NET_SESSION_JOINING;
     m_end = NET_END_NONE;
@@ -162,6 +244,8 @@ void cNetSession::RemovePlayer(int number)
 // Update removes the player and tells the others.
 void cNetSession::Dismiss(int number)
 {
+    if (m_state == NET_SESSION_JOINED && IsOwnHost() && number != m_ownNumber && IsPlayer(number))
+        Announce(m_peers[0], SESSION_DISMISS, number);
     for (sPeer &peer : m_peers) {
         if (m_state == NET_SESSION_HOSTING && peer.connection && number != 0 && peer.number == number)
             peer.connection->End();
@@ -181,8 +265,28 @@ unsigned int cNetSession::GetSlowestRoundTrip() const
 // A player whom a sure message cannot reach any more knows less than the others, so the connection ends. Update removes the player.
 void cNetSession::SendSurely(sPeer &peer, const unsigned char *message, int size)
 {
-    if (!peer.connection->Send(message, size, NET_SURELY))
+    if (peer.connection->GetState() != NET_OPEN || (peer.waiting.empty() && peer.connection->Send(message, size, NET_SURELY)))
+        return;
+    if (peer.waiting.size() + 2 + (size_t)size > MOST_WAITING) {
         peer.connection->End();
+        return;
+    }
+    unsigned char length[2];
+    WriteNet16(length, (unsigned int)size);
+    peer.waiting.insert(peer.waiting.end(), length, length + 2);
+    peer.waiting.insert(peer.waiting.end(), message, message + size);
+}
+
+void cNetSession::SendWaiting(sPeer &peer)
+{
+    size_t at = 0;
+    while (at < peer.waiting.size()) {
+        const int size = ReadNet16(&peer.waiting[at]);
+        if (!peer.connection->Send(&peer.waiting[at] + 2, size, NET_SURELY))
+            break;
+        at += 2 + (size_t)size;
+    }
+    peer.waiting.erase(peer.waiting.begin(), peer.waiting.begin() + (std::ptrdiff_t)at);
 }
 
 void cNetSession::Announce(sPeer &peer, unsigned char kind, int player)
@@ -196,7 +300,7 @@ int cNetSession::Send(int to, const void *message, int size, eNetDelivery delive
 {
     unsigned char data[NET_MESSAGE_SIZE] = { SESSION_DATA };
     if (size < 0 || size > (delivery == NET_SURELY ? NET_LONGEST_DATA : NET_LONGEST_LOSSY_DATA) || to < 0 || to == m_ownNumber
-        || (to != NET_EVERYONE && !IsPlayer(to)))
+        || (to != NET_EVERYONE && !IsPlayer(to) && !(to == NET_ROOM && m_isRoom)))
         return 0;
     if (size > 0)
         memcpy(data + NET_DATA_HEADER, message, (size_t)size);
@@ -242,7 +346,24 @@ void cNetSession::DropPeer(sPeer &peer)
         if (other.connection && other.number != 0)
             Announce(other, SESSION_GONE, number);
     }
+    const bool wasHost = m_playerCount > 0 && m_players[0].number == number;
     RemovePlayer(number);
+    if (!m_isRoom)
+        return;
+    if (m_playerCount == 0) {       // anybody can begin again
+        m_dataSum = 0;
+        m_isLocked = false;
+    } else if (wasHost) {
+        const int next = m_players[0].number;
+        for (sPeer &other : m_peers) {
+            if (!other.connection || other.number == 0)
+                continue;
+            if (other.number == next)
+                Announce(other, SESSION_LOCK, m_isLocked);
+            Announce(other, SESSION_HOST, next);
+        }
+        NameHost(next);
+    }
 }
 
 void cNetSession::TakeMessage(cNetConnection &connection, const unsigned char *message, int size, eNetDelivery delivery)
@@ -270,18 +391,30 @@ void cNetSession::TakeFromHost(cNetConnection &host, const unsigned char *messag
         return;
     const int player = ReadNet16(message + 1);
     if (m_state == NET_SESSION_JOINING) {
-        if (message[0] == SESSION_WELCOME && player != 0) {
+        if (message[0] == SESSION_WELCOME && player != 0 && player != NET_ROOM) {
             m_state = NET_SESSION_JOINED;
             m_ownNumber = player;
+            m_isLocked = false;
             AddPlayer(player, false);
         }
         return;
     }
     switch (message[0]) {
-    case SESSION_PLAYER:
     case SESSION_HOST:
-        if (player != 0)
+        if (m_isRoom && IsPlayer(player)) {
+            NameHost(player);
+            break;
+        }
+        [[fallthrough]];
+    case SESSION_PLAYER:
+        if (player != 0 && player != NET_ROOM)
             AddPlayer(player, message[0] == SESSION_HOST);
+        break;
+    case SESSION_ROOM:
+        m_isRoom = true;
+        break;
+    case SESSION_LOCK:
+        m_isLocked = player != 0;
         break;
     case SESSION_GONE:
         if (player != m_ownNumber)
@@ -289,7 +422,7 @@ void cNetSession::TakeFromHost(cNetConnection &host, const unsigned char *messag
         break;
     case SESSION_DATA:
         // One that may get lost can overtake the news that its sender has come, or come after the news that it has gone.
-        if (player != m_ownNumber && IsPlayer(player))
+        if (player != m_ownNumber && (IsPlayer(player) || (player == NET_ROOM && m_isRoom)))
             m_user.TakeMessage(player, message + NET_DATA_HEADER, size - NET_DATA_HEADER);
         break;
     default:
@@ -313,6 +446,8 @@ void cNetSession::TakeJoin(sPeer &peer, const unsigned char *message, int size)
         peer.connection->End();
         return;
     }
+    if (m_isRoom && m_playerCount == 0)
+        m_dataSum = ReadNet32(message + 1);
     if (ReadNet32(message + 1) != m_dataSum) {
         peer.refused = NET_END_OTHER_DATA;
         Refuse(peer.address, peer.connection->GetNumber(), peer.refused);
@@ -327,6 +462,8 @@ void cNetSession::TakeJoin(sPeer &peer, const unsigned char *message, int size)
         m_nextNumber = m_nextNumber < HIGHEST_NUMBER ? m_nextNumber + 1 : 1;
     } while (IsPlayer(peer.number));
     Announce(peer, SESSION_WELCOME, peer.number);
+    if (m_isRoom)
+        Announce(peer, SESSION_ROOM, 0);
     for (int i = 0; i < m_playerCount; i++)
         Announce(peer, m_players[i].isHost ? SESSION_HOST : SESSION_PLAYER, m_players[i].number);
     for (sPeer &other : m_peers) {
@@ -334,10 +471,35 @@ void cNetSession::TakeJoin(sPeer &peer, const unsigned char *message, int size)
             Announce(other, SESSION_PLAYER, peer.number);
     }
     AddPlayer(peer.number, false);
+    if (m_isRoom && m_playerCount == 1) {
+        Announce(peer, SESSION_HOST, peer.number);
+        NameHost(peer.number);
+    }
+}
+
+// From the host of a room. One that has lost this part meanwhile, or never had it, is not listened to.
+void cNetSession::TakeOrder(const sPeer &peer, const unsigned char *message, int size)
+{
+    if (m_playerCount == 0 || m_players[0].number != peer.number)
+        return;
+    const int what = ReadNet16(message + 1);
+    if (size == NET_DATA_HEADER + NET_NAME_SIZE) {
+        memcpy(m_name, message + NET_DATA_HEADER, sizeof(m_name));
+        m_name[NET_NAME_SIZE - 1] = 0;
+        m_isPublic = what != 0;
+    } else if (message[0] == SESSION_LOCK)
+        m_isLocked = what != 0;
+    else if (what != peer.number)
+        Dismiss(what);
 }
 
 void cNetSession::TakeFromPlayer(sPeer &peer, const unsigned char *message, int size, eNetDelivery delivery)
 {
+    if (m_isRoom && ((size == NET_DATA_HEADER && (message[0] == SESSION_LOCK || message[0] == SESSION_DISMISS))
+                     || (size == NET_DATA_HEADER + NET_NAME_SIZE && message[0] == SESSION_NAME))) {
+        TakeOrder(peer, message, size);
+        return;
+    }
     if (size < NET_DATA_HEADER || message[0] != SESSION_DATA) {
         peer.connection->End();
         return;
@@ -421,7 +583,7 @@ void cNetSession::TakeOffer(const sPlatformAddress &from, const unsigned char *p
         game.addressSeenAt = now;
     }
     game.otherVersion = !sameVersion;
-    game.otherData = ReadNet32(at + 4) != m_dataSum;
+    game.otherData = ReadNet32(at + 4) != m_dataSum && ReadNet32(at + 4) != 0;      // 0: an empty room
     game.players = at[8];
     game.mostPlayers = at[9];
     memcpy(game.name, at + 10, sizeof(game.name));
@@ -497,7 +659,7 @@ void cNetSession::TakePacket(const sPlatformAddress &from, const unsigned char *
         else if (peer.number == 0)
             peer.connection->End();
     }
-    if (m_isLocked || unused == 0 || connections + 1 >= m_mostPlayers) {
+    if (m_isLocked || unused == 0 || connections + (m_isRoom ? 0 : 1) >= m_mostPlayers) {
         Refuse(from, header.connection, m_isLocked ? NET_END_LOCKED : NET_END_FULL);
         return;
     }
@@ -538,8 +700,10 @@ void cNetSession::Update(unsigned int now)
     for (sPeer &peer : m_peers) {
         if (!peer.connection)
             continue;
-        if (peer.refused == NET_END_NONE)
+        if (peer.refused == NET_END_NONE) {
+            SendWaiting(peer);
             peer.connection->Update(now);
+        }
         if (peer.refused == NET_END_NONE && peer.connection->GetState() == NET_OPEN && (peer.number != 0 || now - peer.since <= JOIN_LIMIT))
             continue;
         DropPeer(peer);
