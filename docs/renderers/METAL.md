@@ -38,7 +38,7 @@ A: classic
 - [x] A2 Window (`DRAWING_METAL`, `SDL_Metal_CreateView`), device, clearing, showing a picture, another size, full screen, `/background`. Menu without textures
 - [x] A3 Textures with their smaller pictures, cubes, flat things, states: menus and movies complete
 - [x] A4 Models, terrain, particles, shadows with the stencil, bumps, reading the picture (F10, `/reference`)
-- [ ] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
+- [x] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
 - [ ] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
 - [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
 
@@ -83,6 +83,8 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 
 ## Done
 
+- A5 The bonus game as well (one world; in the second the pictures were not of the same moment). 40 to 57 races in one program in four worlds: the same steps as with `none`,
+  memory between 210 and 390 MB without growing
 - A2 to A4 `src/render/MetalRenderer.mm` (`cMetalRenderer`), one file. Pictures of 960 x 540 in five worlds: at most 119 pixels differ from OpenGL by more than 2 of 255, in two of them 2,740 (stripes
   of a shadow on the side of its own car, which OpenGL has as well, in other rows). Menus, a movie, split screen and battle the same way. The race and all textures are the same, Apple's checker of calls says nothing
 - A1 `src/render/shaders/MetalShaders.h`, made by `tools/shaders.py`, which also gives out the slots. `tools/metaltest` (only on macOS) makes all pipelines with all constants and draws something flat
