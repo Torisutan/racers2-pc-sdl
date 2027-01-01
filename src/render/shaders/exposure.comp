@@ -4,6 +4,7 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_EXT_samplerless_texture_functions : require
+#include "slots.glsl"
 #include "exposure.glsl"
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
@@ -24,7 +25,7 @@ void main()
     for (int y = 0; y < 6; y++)
         for (int x = 0; x < 6; x++) {
             const ivec2 place = area.xy + (2 * (ivec2(gl_GlobalInvocationID.xy) * 6 + ivec2(x, y)) + 1) * area.zw / (2 * grid);
-            const vec3 seen = min(texelFetch(pictures[light], place, 0).rgb, vec3(1000.0));
+            const vec3 seen = min(texelFetch(pictures[SLOT(light, 0)], place, 0).rgb, vec3(1000.0));
             sum += log2(max(dot(seen, vec3(0.2126, 0.7152, 0.0722)), 0.001));      // black must not count for everything
         }
     brightness[gl_LocalInvocationIndex] = sum;

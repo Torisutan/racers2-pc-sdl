@@ -82,7 +82,7 @@ protected:
     void     FitMaterials(cSystemVector<sCardMaterial> &materials) override;
 
 private:
-    enum { NUM_PICTURES = 6, NUM_CUBES = 2, NUM_THREADS = 2, NUM_SHADOW_PIPELINES = 2 };
+    enum { NUM_PICTURES = 6, NUM_CUBES = 2, NUM_FIXED_SAMPLERS = 9, NUM_OWN_SAMPLERS = 2, NUM_THREADS = 2, NUM_SHADOW_PIPELINES = 2 };
     enum eShader { OBJECT_VERTEX, OBJECT_PIXEL, GROUND_VERTEX, GROUND_PIXEL, OBJECT_DEPTH, GROUND_DEPTH, SHADOW_VERTEX, SHADOW_PIXEL, SCREEN_VERTEX, FINISH_PIXEL,
                    MEASURE, NUM_SHADERS };
     enum { NOT_MADE, IN_WORK, MADE };
@@ -93,20 +93,21 @@ private:
 
         sPipeline() : look(), pipeline(nil) {}
     };
-    struct sTextures { int pictures[4], cube; };        // of one material, -1 = it needs none there
+    struct sTextures { int pictures[4], cube, samplers[2]; };       // of one material, -1 = it needs none there
     struct sTextureSet { uint64_t materials; size_t first; };       // for which table, and where its first one is in m_fitted
     // What the commands have so far. A new pass knows nothing.
     struct sBound {
         __unsafe_unretained id<MTLRenderPipelineState> pipeline;
         __unsafe_unretained id<MTLTexture> pictures[NUM_PICTURES], cubes[NUM_CUBES];
         __unsafe_unretained id<MTLBuffer> points;
+        int        samplers[NUM_OWN_SAMPLERS];
         NSUInteger pointsPlace;
         sTables    tables;
         sDrawState state;
         cRect      area;
         bool       hasTables, hasState, hasArea;
 
-        sBound() : pipeline(nil), pictures(), cubes(), points(nil), pointsPlace(0), tables(), state(), area(0, 0, 0, 0), hasTables(false), hasState(false), hasArea(false) {}
+        sBound() : pipeline(nil), pictures(), cubes(), points(nil), samplers{ -1, -1 }, pointsPlace(0), tables(), state(), area(0, 0, 0, 0), hasTables(false), hasState(false), hasArea(false) {}
     };
 
     int  MakeShaders();

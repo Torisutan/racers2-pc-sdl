@@ -15,7 +15,7 @@ layout(constant_id = 3) const bool soft = true;
 float Compare(uint map, vec2 at, float depth, vec2 across)
 {
     const vec2 corner = floor(at - 0.5), part = at - 0.5 - corner;
-    const vec4 lit = step(vec4(depth), textureGather(sampler2D(pictures[map], samplers[4]), (corner + 1.0) / across));
+    const vec4 lit = step(vec4(depth), textureGather(sampler2D(pictures[SLOT(map, 4)], samplers[4]), (corner + 1.0) / across));
     return mix(mix(lit.w, lit.z, part.x), mix(lit.x, lit.y, part.x), part.y);
 }
 
@@ -28,7 +28,7 @@ float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
         const float outside = max(abs(there.x), abs(there.y));
         if (outside > 1.0 - TILE(i).edge || there.z > 1.0)
             continue;
-        const vec2 across = vec2(textureSize(sampler2D(pictures[map], samplers[4]), 0));
+        const vec2 across = vec2(textureSize(sampler2D(pictures[SLOT(map, 4)], samplers[4]), 0));
         const vec2 at = TILE(i).corner + (there.xy * 0.5 + 0.5) * TILE(i).size;
         if (!soft) {
             float light = 0.0;
@@ -41,7 +41,7 @@ float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
         const float reach = clamp(0.4 / TILE(i).pixel, 1.0, MOST_BLUR);
         float sum = 0.0, number = 0.0;
         for (int j = 0; j < 5; j++) {
-            const vec4 depths = textureGather(sampler2D(pictures[map], samplers[4]), (at + SEARCH[j] * reach) / across);
+            const vec4 depths = textureGather(sampler2D(pictures[SLOT(map, 4)], samplers[4]), (at + SEARCH[j] * reach) / across);
             const vec4 before = vec4(lessThan(depths, vec4(there.z)));
             sum += dot(depths, before);
             number += dot(before, vec4(1.0));
@@ -69,7 +69,7 @@ float GetSunInAir(uint first, uint count, uint map, vec3 seen)
         const float outside = max(abs(there.x), abs(there.y));
         if (outside > 1.0 - TILE(i).edge || there.z > 1.0)
             continue;
-        const float light = Compare(map, TILE(i).corner + (there.xy * 0.5 + 0.5) * TILE(i).size, there.z, vec2(textureSize(sampler2D(pictures[map], samplers[4]), 0)));
+        const float light = Compare(map, TILE(i).corner + (there.xy * 0.5 + 0.5) * TILE(i).size, there.z, vec2(textureSize(sampler2D(pictures[SLOT(map, 4)], samplers[4]), 0)));
         return i + 1 == first + count ? mix(light, 1.0, smoothstep(0.8, 1.0 - TILE(i).edge, outside)) : light;
     }
     return 1.0;
@@ -86,7 +86,7 @@ float GetLampShadow(uint number, uint map, vec3 seen, vec3 normal)
     const float outside = max(abs(there.x), abs(there.y));
     if (outside > 1.0 - TILE(number).edge || there.z <= 0.0)
         return 1.0;
-    const vec2 across = vec2(textureSize(sampler2D(pictures[map], samplers[4]), 0));
+    const vec2 across = vec2(textureSize(sampler2D(pictures[SLOT(map, 4)], samplers[4]), 0));
     const vec2 at = TILE(number).corner + (there.xy * 0.5 + 0.5) * TILE(number).size;
     float light = 0.0;
     for (int j = 0; j < 4; j++)

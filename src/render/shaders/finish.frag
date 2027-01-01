@@ -3,6 +3,7 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_EXT_samplerless_texture_functions : require
+#include "slots.glsl"
 #include "colour.glsl"
 #include "exposure.glsl"
 layout(set = 0, binding = 0) uniform texture2D pictures[];
@@ -40,11 +41,11 @@ float Noise(vec2 pixel) { return fract(52.9829189 * fract(dot(pixel, vec2(0.0671
 // What steady.frag has made soft. Never brighter or darker than what is around, so that no edge gets a seam.
 vec3 Sharpen(vec3 seen)
 {
-    const ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(pictures[light], 0) - 1;
+    const ivec2 pixel = ivec2(gl_FragCoord.xy), last = textureSize(pictures[SLOT(light, 0)], 0) - 1;
     vec3 sum = vec3(0.0), low = seen, high = seen;
     const ivec2 around[4] = ivec2[](ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1));
     for (int i = 0; i < 4; i++) {
-        const vec3 other = texelFetch(pictures[light], clamp(pixel + around[i], ivec2(0), last), 0).rgb;
+        const vec3 other = texelFetch(pictures[SLOT(light, 0)], clamp(pixel + around[i], ivec2(0), last), 0).rgb;
         sum += other;
         low = min(low, other);
         high = max(high, other);
@@ -54,14 +55,14 @@ vec3 Sharpen(vec3 seen)
 
 void main()
 {
-    vec3 seen = max(texelFetch(pictures[light], ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0));
+    vec3 seen = max(texelFetch(pictures[SLOT(light, 0)], ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0));
     if (sharpness > 0.0)
         seen = max(Sharpen(seen), vec3(0.0));
     if (camera >= 0) {
         seen *= Exposure(exposures, camera);
         if (glow > 0.0) {
             const vec2 at = clamp(gl_FragCoord.xy * 0.5, vec2(area.xy) + 0.5, vec2(area.xy + area.zw) - 0.5);
-            seen += textureLod(sampler2D(pictures[bloom], samplers[0]), at / vec2(textureSize(pictures[bloom], 0)), 0.0).rgb * glow;
+            seen += textureLod(sampler2D(pictures[SLOT(bloom, 1)], samplers[0]), at / vec2(textureSize(pictures[SLOT(bloom, 1)], 0)), 0.0).rgb * glow;
         }
         seen = Compress(seen);
     }

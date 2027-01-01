@@ -6,6 +6,7 @@
 #if RAYS
 #extension GL_EXT_ray_query : require
 #endif
+#include "slots.glsl"
 #include "scene.glsl"
 #include "colour.glsl"
 layout(constant_id = 0) const bool holes = false;       // what is more transparent than leastAlpha is left out
@@ -17,7 +18,7 @@ layout(constant_id = 4) const bool byLamp = false;
 layout(constant_id = 6) const float finer = 0.0;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 1) uniform textureCube cubes[];
-layout(set = 0, binding = 2) uniform sampler samplers[9];
+layout(set = 0, binding = 2) uniform sampler samplers[NUM_SAMPLERS];
 layout(location = 0) in vec4 shade;
 layout(location = 1) in vec3 gloss;
 layout(location = 2) in vec2 place;
@@ -45,7 +46,15 @@ vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
 #define LAYER(i) i
 #define LayerAt(i, at, right, down) PictureAt(i, at, right, down)
 #define BumpAt(picture, way, at, right, down) PictureAt(picture, at, right, down)
+#elif BOUND             // the texture of a model, or its bumps
+vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
+{
+    return slot == 2 ? textureGrad(sampler2D(pictures[2], samplers[9]), at, right, down) : textureGrad(sampler2D(pictures[0], samplers[9]), at, right, down);
+}
+#define SizeOf(picture, way) (picture == 2 ? textureSize(sampler2D(pictures[2], samplers[9]), 0) : textureSize(sampler2D(pictures[0], samplers[9]), 0))
+#define BumpAt(picture, way, at, right, down) PictureAt(picture, at, right, down)
 #else
+#define SizeOf(picture, way) textureSize(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), 0)
 #define LAYER_0 nonuniformEXT(surface.layers[0])
 #define LAYER(i) surface.layers[i]
 #define LayerAt(i, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), at, right, down)
@@ -104,16 +113,16 @@ vec4 GetFree()
         return vec4(1.0, 0.0, 0.0, 0.0);
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
     const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = abs(nearness.x) * depthSlope;
-    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0));
-    const vec4 free = textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place);
-    const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), place) * nearness.x + nearness.y;
+    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), 0));
+    const vec4 free = textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place);
+    const vec4 there = textureGather(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), place) * nearness.x + nearness.y;
     const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
     const vec4 weights = near * max(1.0 - abs(there - here) / (abs(here) * 0.02 + slope * 3.0), 0.0);
     const float all = dot(weights, vec4(1.0)) + 0.001;
     vec3 light = vec3(0.0);
     if (hasBounces)
-        light = vec3(dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 1), weights), dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 2), weights),
-                     dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 3), weights));
+        light = vec3(dot(textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place, 1), weights), dot(textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place, 2), weights),
+                     dot(textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place, 3), weights));
     return vec4(dot(free, weights) + 0.001, light) / all;
 }
 
@@ -135,8 +144,8 @@ sProbeLight GetHalved(vec3 normal, vec3 toEye)
 {
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
     const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = abs(nearness.x) * depthSlope;
-    const ivec2 size = textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0);
-    const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), (corner + 1.0) / vec2(size)) * nearness.x + nearness.y, away = abs(there - here);
+    const ivec2 size = textureSize(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), 0);
+    const vec4 there = textureGather(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), (corner + 1.0) / vec2(size)) * nearness.x + nearness.y, away = abs(there - here);
     const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
     const float least = min(min(away.x, away.y), min(away.z, away.w)), limit = abs(here) * 0.02 + slope * 3.0;
     if (halved == 1 && least > limit)
@@ -191,8 +200,8 @@ float GetThickness()
     if (!hasOcclusion || viewer.occlusion == NOTHING)
         return 1.0;
     const vec2 nearness = viewer.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
-    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[viewer.solid], samplers[0]), 0));
-    const vec4 there = textureGather(sampler2D(pictures[viewer.solid], samplers[0]), place) * nearness.x + nearness.y;
+    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[SLOT(viewer.solid, 6)], samplers[0]), 0));
+    const vec4 there = textureGather(sampler2D(pictures[SLOT(viewer.solid, 6)], samplers[0]), place) * nearness.x + nearness.y;
     const vec4 behind = 1.0 / max(there, 1.0e-6) - 1.0 / max(nearness.x * gl_FragCoord.z + nearness.y, 1.0e-6);
     const vec4 weights = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y)) * step(0.0, behind);
     const float all = dot(weights, vec4(1.0));
@@ -314,14 +323,14 @@ void main()
     depthSlope = fwidth(gl_FragCoord.z);
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
-    vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place, finer);
+    vec4 plain = texture(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), place, finer);
     vec3 facing = facing;
     vec4 change = vec4(1.0);
     if (bumps > 0) {
         const vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
         const bool isMapped = surface.bumpPicture != NOTHING;
         const uint from = isMapped ? surface.bumpPicture : surface.picture;
-        const vec2 size = vec2(textureSize(sampler2D(pictures[nonuniformEXT(from)], samplers[nonuniformEXT(surface.pictureSampler)]), 0));
+        const vec2 size = vec2(SizeOf(from, surface.pictureSampler));
         const sLie lie = FindLie(right, down, size);
         const float fade = clamp(1.5 - lie.away * 0.4, 0.0, 1.0), high = surface.heights.x;
         vec2 at = place;
@@ -329,7 +338,7 @@ void main()
             const float wide = max(4.0 / max(lie.away, 0.001), 1.0);
             at += Shift(lie, size, GetHeight(surface.picture, surface.pictureSampler, place, right * wide, down * wide) * high,
                         GetHeight(surface.picture, surface.pictureSampler, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * high) * fade;
-            plain = textureGrad(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), at, right, down);
+            plain = textureGrad(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), at, right, down);
         }
         if (fade > 0.0 && dot(facing, facing) > 0.0001) {
             const vec2 slope = isMapped ? GetMapped(from, surface.pictureSampler, at, right, down) * 0.4 : GetSlope(from, surface.pictureSampler, at, right, down, size, lie.away) * HIGH;
@@ -339,9 +348,9 @@ void main()
         }
     }
     // Both outside of any condition, as they need to know how the places change from pixel to pixel.
-    vec4 flatSecond = texture(sampler2D(pictures[nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second)], samplers[nonuniformEXT(surface.secondSampler)]),
+    vec4 flatSecond = texture(sampler2D(pictures[SLOT(nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second), 1)], samplers[SLOT(nonuniformEXT(surface.secondSampler), 10)]),
                               secondPlace.xy);
-    vec4 cubeSecond = texture(samplerCube(cubes[nonuniformEXT(surface.secondIsCube != 0 ? surface.second : 1)], samplers[nonuniformEXT(surface.secondSampler)]),
+    vec4 cubeSecond = texture(samplerCube(cubes[SLOT(nonuniformEXT(surface.secondIsCube != 0 ? surface.second : 1), 0)], samplers[SLOT(nonuniformEXT(surface.secondSampler), 10)]),
                               secondPlace);
     vec4 around = surface.secondIsCube != 0 ? cubeSecond : flatSecond;
     plain.rgb = FromTexture(plain.rgb);

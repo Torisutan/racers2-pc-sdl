@@ -14,7 +14,7 @@
 #include "MetalObjects.h"
 
 static const MTLPixelFormat LIGHT_FORMAT = MTLPixelFormatRGBA16Float;
-enum { PUSHED_SLOT = 0, MAX_CAMERAS = 4, NUM_SAMPLERS = 9 };
+enum { PUSHED_SLOT = 0, MAX_CAMERAS = 4 };
 
 // ---- what both renderers need
 
@@ -460,7 +460,7 @@ void cMetalObjects::FitMaterials(cSystemVector<sCardMaterial> &materials)
 {
     m_firstFitted = m_fitted.size();
     for (sCardMaterial &material : materials) {
-        sTextures textures = { { -1, -1, -1, -1 }, -1 };
+        sTextures textures = { { -1, -1, -1, -1 }, -1, { -1, -1 } };
         if (material.numLayers > 0) {
             for (int i = 0; i < 4; i++) {
                 textures.pictures[i] = (int)material.layers[i];
@@ -468,6 +468,8 @@ void cMetalObjects::FitMaterials(cSystemVector<sCardMaterial> &materials)
             }
         } else {
             textures.pictures[0] = (int)material.picture;
+            textures.samplers[0] = (int)material.pictureSampler;
+            textures.samplers[1] = (int)material.secondSampler;
             material.picture = 0;
             if (material.secondIsCube)
                 textures.cube = (int)material.second;
@@ -523,8 +525,8 @@ void cMetalObjects::BeginPass(unsigned clear, const float (&colour)[4])
     m_drawing = [m_commands renderCommandEncoderWithDescriptor:pass];
     [m_drawing setFrontFacingWinding:MTLWindingClockwise];
     m_bound = sBound();
-    for (NSUInteger i = 0; i < NUM_SAMPLERS; i++)
-        [m_drawing setFragmentSamplerState:m_samplers[i] atIndex:i];
+    for (NSUInteger i = 0; i < NUM_FIXED_SAMPLERS + NUM_OWN_SAMPLERS; i++)
+        [m_drawing setFragmentSamplerState:m_samplers[i < NUM_FIXED_SAMPLERS ? i : 0] atIndex:i];
     for (NSUInteger i = 0; i < NUM_PICTURES; i++)               // there must be something, though it is not looked at
         BindPicture(i, 0, m_images[m_white]);
     for (NSUInteger i = 0; i < NUM_CUBES; i++)
@@ -621,6 +623,11 @@ void cMetalObjects::DrawCommands(const sTables &tables, uint64_t order, const sC
                     BindPicture(j, 0, m_images[textures.pictures[j]]);
             if (textures.cube >= 0)
                 BindPicture(0, 1, m_images[textures.cube]);
+            for (int j = 0; j < NUM_OWN_SAMPLERS; j++)
+                if (textures.samplers[j] >= 0 && textures.samplers[j] != m_bound.samplers[j]) {
+                    m_bound.samplers[j] = textures.samplers[j];
+                    [m_drawing setFragmentSamplerState:m_samplers[textures.samplers[j]] atIndex:(NSUInteger)(NUM_FIXED_SAMPLERS + j)];
+                }
         }
         [m_drawing drawIndexedPrimitives:shape indexCount:command.count indexType:isLong ? MTLIndexTypeUInt32 : MTLIndexTypeUInt16 indexBuffer:indices
                        indexBufferOffset:(NSUInteger)command.first * (isLong ? 4u : 2u) instanceCount:1 baseVertex:0 baseInstance:command.object];
