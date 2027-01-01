@@ -52,8 +52,9 @@ B: modern. Only begins when A is released
 - [x] B2a `MetalModernShaders.h`: slot 0 what Vulkan pushes, 1 to 10 the tables (`eMetalTable`), textures 0 to 23, cubes 24 to 47, samplers 0 to 8. `metaltest` makes them all
 - [x] B2b `cSceneObjects` gathers and sorts a scene without knowing Vulkan; `cVulkanObjects` gives it memory and draws it. The pictures are the same to the last bit wherever a program draws the same picture twice
   On the way: what throws no shadow that is seen is left out before anything is made for it, and vertices that stay the same for 8 pictures are not sent again (87 % of those that could change had not)
-- [ ] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
-  Draws all five worlds with the same pictures as Vulkan (mean difference 0.00 to 0.01 of 255). Open: speed. In a race at 1440x900 the graphics chip of the
+- [x] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
+  Draws all five worlds with the same pictures as Vulkan (mean difference 0.00 to 0.01 of 255); split screen, battle, menus, builders, movie and other window
+  sizes too, with the same races as OpenGL. What is left is speed, for B3. At first, in a race at 1440x900 the graphics chip of the
   test Mac needs 31 to 62 ms (it is not always equally fast), the classic renderer 7 to 14. Measured pass by pass: world 31.6, shadows 5.1, the rest 1 ms.
   - To choose textures by a number cost up to ten times the time (last pass 15 to 2.5 ms): fixed slots since then (`slots.glsl`). So also in B2d.
   - The cause, asked of macOS itself: a shader runs on 32, 16 or 8 pixels at a time, as its values fit into the registers. Colours alone 32, with bumps or
@@ -68,6 +69,9 @@ B: modern. Only begins when A is released
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
   size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure
+- [ ] B3a The very first start: macOS has no compiled shaders yet, and a picture of the menu takes 2.5 s and one of the first race 2.3 s (Iris Pro, 960 x 540, real speed), ten seconds in all for a short race;
+  from the second start on the longest of a race is 38 ms. So the race should not wait for a look that is still being made. macOS keeps them by the identifier of an app, and programs outside of apps share one place:
+  a first start can only be repeated in an app with a new identifier
 - [ ] B4 Newer Macs: rays by Metal, MetalFX. Nobody of us has one, so only with somebody who can test
 
 ## How good it is
