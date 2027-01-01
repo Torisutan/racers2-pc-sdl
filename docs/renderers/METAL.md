@@ -45,9 +45,14 @@ A: classic
 
 B: modern. Only begins when A is released
 
-- [ ] B1 The way the scene gets to the shaders: on Metal the tables (objects, materials, lights, tiles) are bound buffers, not addresses. In the GLSL behind one macro, so that Vulkan's code stays byte for byte the same
-- [ ] B2 Textures: one table of fixed size for each group of draw calls. First count how many a world has. Tried: with tables of 96 the Mac compiles 35 of the 46 modern shaders, in Metal 2.2. Of the other eleven, seven follow
-  rays of the card, two need at least 2.3 and two stumble over copied arrays (`object.frag` for the ground, `around.comp`)
+- [x] B1 The way the scene gets to the shaders: with `-DBOUND=1` the tables (`scene.glsl`, `movement.glsl`, `exposure.glsl`) are bound buffers in set 1, slots 0 to 9, not addresses. Vulkan's code stays byte for byte the same.
+  The vertices (`Points`) belong to one object, so each is drawn by itself. Without addresses there are no light probes, and nothing that follows rays of our own
+- [x] B2 Textures: as each object is drawn by itself, a draw call gets only its own (two or the four of the ground, bumps, shadows, ice and what the picture itself has: about 15), and its material says which slot. With tables of 24
+  the Iris Pro compiles all 30 shaders without rays, in Metal 2.3, which macOS 11 has
+- [ ] B2a `tools/shaders.py` writes these shaders for Metal, with fixed slots, and a test on the Mac makes them all
+- [ ] B2b What `VulkanObjects.cpp` gathers of a scene (tables, order of the draw calls) without Vulkan in it, so that both can use it. The pictures of `/renderer modern` stay the same to the last bit
+- [ ] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
+- [ ] B2d The middle level: occlusion and steady edges
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
   size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure

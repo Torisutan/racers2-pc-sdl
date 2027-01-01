@@ -32,7 +32,7 @@ invariant gl_Position;
 
 vec3 ReadVector(Points points, uint at)
 {
-    return uintBitsToFloat(uvec3(points.all[at], points.all[at + 1], points.all[at + 2]));
+    return uintBitsToFloat(uvec3(Word(points, at), Word(points, at + 1), Word(points, at + 2)));
 }
 
 #if !ONLY_DEPTH
@@ -122,8 +122,8 @@ void main()
     uint first = uint(gl_VertexIndex) * object.size;
     vec3 position = ReadVector(points, first + object.position);
     vec3 normal = object.normal == NOTHING || effect == PARTICLES || effect == MIST ? vec3(0.0) : ReadVector(points, first + object.normal);
-    vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(points.all[first + object.colour]).bgra;
-    place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(points.all[first + object.place], points.all[first + object.place + 1]));
+    vec4 colour = object.colour == NOTHING ? vec4(1.0) : unpackUnorm4x8(Word(points, first + object.colour)).bgra;
+    place = object.place == NOTHING ? vec2(0.0) : uintBitsToFloat(uvec2(Word(points, first + object.place), Word(points, first + object.place + 1)));
     number = gl_InstanceIndex;
     material = object.material;
     isLit = object.numLights < 0 ? 0 : 1;

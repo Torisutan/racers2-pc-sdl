@@ -58,7 +58,7 @@ void main()
     if (sharpness > 0.0)
         seen = max(Sharpen(seen), vec3(0.0));
     if (camera >= 0) {
-        seen *= exposures.values[camera];
+        seen *= Exposure(exposures, camera);
         if (glow > 0.0) {
             const vec2 at = clamp(gl_FragCoord.xy * 0.5, vec2(area.xy) + 0.5, vec2(area.xy + area.zw) - 0.5);
             seen += textureLod(sampler2D(pictures[bloom], samplers[0]), at / vec2(textureSize(pictures[bloom], 0)), 0.0).rgb * glow;

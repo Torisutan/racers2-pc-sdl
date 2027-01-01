@@ -152,7 +152,9 @@ vec3 GetEverywhere(vec3 across, vec3 facing)
     const vec3 toEye = normalize(camera.eye - seen);
     const vec3 off = normalize(across * (dot(across, toEye) < 0.0 ? -1.0 : 1.0) + toEye * 1.0e-9);
     const vec3 normal = dot(facing, facing) > 0.0001 ? normalize(facing) * (dot(facing, off) < 0.0 ? -1.0 : 1.0) : off;
+#if !BOUND      // who has no addresses has no probes either (see scene.glsl)
     around_ = halved != 0 ? GetHalved(normal, toEye) : ReadProbes(camera.probes, seen, normal, toEye);
+#endif
     return GetFrom(around_, normal);
 }
 

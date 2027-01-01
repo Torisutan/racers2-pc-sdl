@@ -94,6 +94,30 @@ layout(constant_id = 16) const int halved = 0;
 layout(constant_id = 17) const bool oneHalved = false;      // small chips take the best of the four places, not all
 const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4;
 
+#if BOUND    // for graphics cards without addresses (Metal): the same tables in slots, and the address in the brackets is not looked at. `Points` belong to one object, so each is drawn by itself
+layout(set = 1, binding = 0, scalar) readonly buffer BoundCameras { sCamera all[]; } boundCameras;
+layout(set = 1, binding = 1, scalar) readonly buffer BoundObjects { sObject all[]; } boundObjects;
+layout(set = 1, binding = 2, scalar) readonly buffer BoundMaterials { sMaterial all[]; } boundMaterials;
+layout(set = 1, binding = 3, scalar) readonly buffer BoundLights { sLight all[]; } boundLights;
+layout(set = 1, binding = 4, scalar) readonly buffer BoundPoints { uint all[]; } boundPoints;
+layout(set = 1, binding = 5, scalar) readonly buffer BoundTiles { sTile all[]; } boundTiles;
+layout(set = 1, binding = 6, scalar) readonly buffer BoundMoves { sMove all[]; } boundMoves;
+#define Cameras(address) boundCameras
+#define Objects(address) boundObjects
+#define Materials(address) boundMaterials
+#define Lights(address) boundLights
+struct Points { uvec2 slot; };      // 0 = of the object, 1 = where they were in the last picture (moved.vert)
+#define Points(address) Points(uvec2(0))
+#define OldPoints(address) Points(uvec2(1))
+#if MOVED
+layout(set = 1, binding = 9, scalar) readonly buffer BoundOldPoints { uint all[]; } boundOldPoints;
+uint Word(Points points, uint at) { return points.slot.x == 0 ? boundPoints.all[at] : boundOldPoints.all[at]; }
+#else
+#define Word(points, at) boundPoints.all[at]
+#endif
+#define Tiles(address) boundTiles
+#define Moves(address) boundMoves
+#else
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Cameras { sCamera all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Objects { sObject all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Materials { sMaterial all[]; };
@@ -101,6 +125,9 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lig
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Points { uint all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Tiles { sTile all[]; };
 layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Moves { sMove all[]; };
+#define OldPoints(address) Points(address)
+#define Word(points, at) points.all[at]
+#endif
 
 #ifndef NO_PLACES
 layout(push_constant, scalar) uniform Places {
