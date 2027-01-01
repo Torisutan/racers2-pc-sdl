@@ -50,7 +50,11 @@ struct cSceneObjects {
     // Vertices and indices that seldom change stay on the graphics card. `number`: of the buffer, below cBasicRenderer::MAX_BUFFERS.
     void KeepPoints(size_t number, cMemoryVertexBuffer &buffer);
     void KeepOrder(size_t number, const cMemoryPrimitiveBuffer &buffer);
-    void ForgetPoints(size_t number) { Retire(m_keptPoints[number].part); }
+    void ForgetPoints(size_t number)
+    {
+        Retire(m_keptPoints[number].part);
+        m_keptBalls[number].buffer = 0;
+    }
     void ForgetOrder(size_t number) { Retire(m_keptOrders[number].part); }
 
     // The points of the terrain from now on.
@@ -145,7 +149,7 @@ protected:
         int       solid;                // it belongs into DrawSolid
     };
     struct sBall { float middle[3], radius; };          // radius < 0 = there is nothing
-    struct sKeptBall { const cMemoryVertexBuffer *buffer; unsigned revision; sBall ball; };
+    struct sKeptBall { const cMemoryVertexBuffer *buffer; unsigned revision; sBall ball; int times; };      // `times`: sent for one picture
     // Something that throws a shadow.
     enum { ALL_TILES, NEAR_TILES, WIDE_TILES };     // see sShadowTile::IsWide
     struct sCaster {
@@ -194,7 +198,10 @@ protected:
     uint32_t AddModelMaterial(const sSceneItem &item, const sSceneModel &model);
     uint32_t AddMove(const cScene &scene, const sSceneItem &item, const sSceneModel &model);        // NOTHING = it stands still
     int   FindBuffer(uint64_t indices);             // its number in m_buffers
-    int   AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count);
+    bool  ReachesTile(const sBall &ball) const;         // of this scene
+    bool  IsForNothing(const cScene &scene, const sSceneItem &item, const sSceneModel &model, sBall &ball) const;
+    int   AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count,
+                    const sBall &known);        // `known`: where it is in the world, and it reaches a tile; radius < 0 = find out
     void  AddTerrainCasters(const cScene &scene);
     void  AddTerrainParts(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices, uint32_t start, int tiles);
     sCardObject GetWholeTerrain(const cScene &scene) const;     // without anything for its colours

@@ -242,26 +242,30 @@ uint64_t cSceneObjects::PlacePoints(const cScene &scene, const sSceneVertices &v
     const auto FindIt = [&buffer, data, &ball] {
         ball.radius = FindBall((const unsigned char *)data + buffer.GetVectorOffset(), (size_t)buffer.GetVertexSize(), (size_t)buffer.GetNumVertices(), ball.middle);
     };
-    if (!buffer.m_modifiable) {
-        sKept &kept = m_keptPoints[vertices.number];
-        if (kept.part.block < 0 || kept.revision != vertices.revision)
-            KeepAnew(kept, vertices.revision, data, size);
-        sKeptBall &known = m_keptBalls[vertices.number];
-        if (known.buffer != &buffer || known.revision != vertices.revision) {
-            FindIt();
-            known = { &buffer, vertices.revision, ball };
-        }
-        m_balls.back() = known.ball;
-        return kept.part.block < 0 ? 0 : GetAddress(kept.part);
+    // What may change seldom does. It is sent for one picture each, until it has been the same for some: with many pictures between two steps of the game
+    // what moves is the same for a few as well.
+    enum { STAYS = 8 };
+    sKept &kept = m_keptPoints[vertices.number];
+    sKeptBall &known = m_keptBalls[vertices.number];
+    const bool isKnown = known.buffer == &buffer && known.revision == vertices.revision;
+    if (!isKnown) {
+        FindIt();
+        known = { &buffer, vertices.revision, ball, 0 };
     }
-    Retire(m_keptPoints[vertices.number].part);
+    m_balls.back() = known.ball;
+    if (kept.part.block >= 0 && kept.revision == vertices.revision)
+        return GetAddress(kept.part);
+    if (!buffer.m_modifiable || ++known.times >= STAYS) {
+        KeepAnew(kept, vertices.revision, data, size);
+        if (kept.part.block >= 0)
+            return GetAddress(kept.part);
+    }
+    Retire(kept.part);
     sCardPlace place = {};
     void *const room = Take(size, 16, place);
     if (room == 0)
         return 0;
     memcpy(room, data, size);
-    FindIt();
-    m_balls.back() = ball;
     return place.address;
 }
 
@@ -632,9 +636,32 @@ static void MoveBall(const float (&world)[4][3], const float (&middle)[3], float
     newRadius = radius * sqrtf(most);
 }
 
+bool cSceneObjects::ReachesTile(const sBall &ball) const
+{
+    for (size_t i = m_firstTile; i < m_sun->m_tiles.size(); i++)
+        if (cSunShadows::Reaches(m_sun->m_tiles[i], ball.middle, ball.radius))
+            return true;
+    return false;
+}
+
+// Most things in a scene are not seen, and most of those throw no shadow that is seen either. This finds them before anything is made for them. `ball` is set for the others,
+// if its radius is not less than 0.
+bool cSceneObjects::IsForNothing(const cScene &scene, const sSceneItem &item, const sSceneModel &model, sBall &ball) const
+{
+    if (item.layer != SCENE_UNSEEN || m_rays)
+        return false;
+    const sBall &own = m_balls[model.points];
+    if (!m_throwsShadows || model.lights < 0 || own.radius < 0.0f)
+        return true;
+    float world[4][3];
+    CopyRows(world, scene.m_worlds[(size_t)item.world]);
+    MoveBall(world, own.middle, own.radius, ball.middle, ball.radius);
+    return !ReachesTile(ball);
+}
+
 // Does the model throw a shadow into one of the tiles? Then it is the next one in m_objects, whether it is seen or not. Glass, light and what lies over
 // the world do not.
-int cSceneObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count)
+int cSceneObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, const sCardObject &object, const sLook &look, const sOrder &order, uint32_t count, const sBall &known)
 {
     const sDrawState &state = item.state;
     if ((item.layer != SCENE_WORLD && item.layer != SCENE_UNSEEN) || model.lights < 0 || look.shape != TRIANGLES || state.blend || !state.depthWrite ||
@@ -643,13 +670,13 @@ int cSceneObjects::AddCaster(const sSceneItem &item, const sSceneModel &model, c
     const sBall &ball = m_balls[model.points];
     if (ball.radius < 0.0f)
         return 0;
-    sCaster caster = { 0, look.holes, FindBuffer(order.buffer), (uint32_t)m_objects.size(), order.first, count, {}, ALL_TILES };
-    MoveBall(object.world, ball.middle, ball.radius, caster.ball.middle, caster.ball.radius);
-    bool reaches = false;
-    for (size_t i = m_firstTile; i < m_sun->m_tiles.size() && !reaches; i++)
-        reaches = cSunShadows::Reaches(m_sun->m_tiles[i], caster.ball.middle, caster.ball.radius);
-    if (!reaches)
-        return 0;
+    sCaster caster = { 0, look.holes, 0, (uint32_t)m_objects.size(), order.first, count, known, ALL_TILES };
+    if (known.radius < 0.0f) {
+        MoveBall(object.world, ball.middle, ball.radius, caster.ball.middle, caster.ball.radius);
+        if (!ReachesTile(caster.ball))
+            return 0;
+    }
+    caster.buffer = FindBuffer(order.buffer);
     m_casters.push_back(caster);
     return 1;
 }
@@ -877,6 +904,9 @@ static bool IsMark(const sSceneItem &item, const sSceneModel &model, const cSyst
 void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int over)
 {
     const sSceneModel &model = scene.m_models[(size_t)item.number];
+    sBall moved = { {}, -1.0f };
+    if (IsForNothing(scene, item, model, moved))
+        return;
     cMemoryVertexBuffer &buffer = *scene.m_vertices[model.points].buffer;
     const uint64_t points = m_points[model.points];
     sOrder order = m_orders[model.order];
@@ -923,7 +953,7 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         look.byLamp = !over && IsByLamp(set, item.camera);
     }
     look.shines = !over && object.numLights >= 0 && Shines(item, model);
-    const int throws = m_throwsShadows && AddCaster(item, model, object, look, order, count);
+    const int throws = m_throwsShadows && AddCaster(item, model, object, look, order, count, moved);
     const int followed = m_rays && AddForRays(scene, item, model, object, look, order, count);
     if (item.layer != SCENE_UNSEEN || followed || (throws && look.holes))       // else nobody asks for it
         object.material = AddModelMaterial(item, model);
