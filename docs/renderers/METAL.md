@@ -70,6 +70,7 @@ B: modern. Only begins when A is released
 - [x] B3 Speed, and the quality "automatic" measures as with Vulkan (`QualityTest.cpp`, `/speedtest`): once for each chip and size of the picture, middle if that would reach 60 pictures a second. Low needs about
   2.2 times what the test takes on the Iris Pro (Vulkan: 1.1), as vertices and draw calls count for more. There it chooses middle at 640 x 480 and low from 960 x 540 on (test: 5.5 ms, 9.3 at 1280 x 720, 13.6 at
   1440 x 900). Low reaches 30 pictures a second at 1440 x 900, so the renderer is not only for newer Macs.
+  In the menu "Modern" means this renderer on macOS, and its quality can be changed there while the game runs (`MakeModernAnew`).
   Measured on 2027-01-01 on the Iris Pro at 1440 x 900, low, with several variants in turn in the same race (26 ms in world 2, 28 to 33 in worlds 0 and 4). About so much of it is:
   - Ground, pixels 9 to 12 ms. Models, pixels 6 to 8 ms and everything before them 3 to 5. All vertices of the world with their light: 4 ms more than if they only had a place.
   - Shadows 3 ms: the triangles 1.5, the 1600 to 3500 draw calls 1 (and about 1 ms of the processor). 595 to 1128 of them have points of their own, so joining the others helps a little.

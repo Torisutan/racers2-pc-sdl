@@ -22,7 +22,7 @@ Pictures of the port with Vulkan and the best graphics. The game in them belongs
 ### The modern renderer
 
 A second renderer is being built that lights the same game anew: real shadows of sun and lamps, light from the sky, plastic that shines, darker corners, smooth edges.
-It needs a graphics card with Vulkan 1.3 and only starts if it is chosen, in the menu under Game options, Port, Picture or with `/renderer modern`; the look of 2001 stays the default. The same moments with both:
+It needs a graphics card with Vulkan 1.3, or macOS, where it has the levels low and middle so far, and only starts if it is chosen, in the menu under Game options, Port, Picture or with `/renderer modern` (`metalmodern` on macOS); the look of 2001 stays the default. The same moments with both:
 
 | As in 2001 (`/renderer vulkan`) | `/renderer modern` |
 |---|---|
@@ -122,7 +122,7 @@ games with several players, on one computer or over the network, also those you 
 
 `ComputerDrivers` (0 to 15) and `Strength` (0 easy, 1 medium, 2 hard) are for network races that you open. The host also finds them in the lobby under "Race options".
 
-`Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan and 3 for OpenGL. If the chosen one does not work, the game takes
+`Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan, 3 for OpenGL and 4 for Metal. If the chosen one does not work, the game takes
 another. These are for the modern renderer: `Quality` (0 as fits the graphics card, which a short test at the first start finds out, 1 low, 2 middle, 3 high, 4 highest), `Upscaling` (0 every pixel, 1 quality, 2 balanced, 3 performance:
 fewer pixels are drawn), `FSR` (AMD's way of doing that and of smoothing edges), `HDR` (for a screen that is set to it), `MotionBlur`, `DepthOfField` and
 `RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.

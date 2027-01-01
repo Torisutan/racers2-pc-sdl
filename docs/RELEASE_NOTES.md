@@ -21,7 +21,19 @@ Windows may warn about a program it does not know, because the files are not sig
 **macOS** does not open programs from the internet that Apple has not checked, and this is one. Put `racers2.app` into the folder of the game, beside `GAMEDATA.GTC`, and enter this once in
 the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the game/racers2.app"`. Then a double click starts it.
 
-## New since beta.10
+## New since beta.11
+
+It plays together with beta.10 and beta.11 in a network, and with the server `server-v0.1.0-beta.2`.
+
+- **The modern renderer on macOS**, with Metal: real shadows of the sun, light from the sky, plastic that shines. "Game options", "Port", "Picture" has "Modern" for it, from the next start
+  on. The look of 2001 stays the default
+- It has the quality levels low and middle so far; middle also has darker corners and smooth edges. "Automatic" measures the graphics chip once and takes one of them. On a MacBook with an
+  Intel Iris Pro, low is about 30 to 40 pictures a second at 1440 x 900
+- The modern renderer on all systems: the car in the car builder is no longer white from above, and the processor has a little less to do
+
+Only tested on that one Intel Mac. On Apple processors the modern renderer is not tested; if it does not work there, `Renderer = 0` in `settings.ini` brings back the other one.
+
+## New in beta.11
 
 It plays together with beta.10 in a network, and with the server `server-v0.1.0-beta.2`.
 
