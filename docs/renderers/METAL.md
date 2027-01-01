@@ -83,7 +83,7 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 
 ## Done
 
-- A5 The bonus game as well (one world; in the second the pictures were not of the same moment). 40 to 57 races in one program in four worlds: the same steps as with `none`,
+- A5 The bonus game as well, in two worlds: at most 7 pixels, if both pictures are of the same moment (a second run with OpenGL is not always, either). 40 to 57 races in one program in four worlds: the same steps as with `none`,
   memory between 210 and 390 MB without growing
 - A2 to A4 `src/render/MetalRenderer.mm` (`cMetalRenderer`), one file. Pictures of 960 x 540 in five worlds: at most 119 pixels differ from OpenGL by more than 2 of 255, in two of them 2,740 (stripes
   of a shadow on the side of its own car, which OpenGL has as well, in other rows). Menus, a movie, split screen and battle the same way. The race and all textures are the same, Apple's checker of calls says nothing
