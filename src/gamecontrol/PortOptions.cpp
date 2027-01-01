@@ -18,8 +18,14 @@ struct sPortOption {
     int          alone;                 // what it means alone
 };
 
+#ifdef __APPLE__
+static const int LAST_RENDERER = PORT_RENDERER_METAL;
+#else
+static const int LAST_RENDERER = PORT_RENDERER_OPENGL;
+#endif
+
 static const sPortOption Options[] = {      // in the order of ePortOption
-    { "Rendering", "Renderer", 0, PORT_RENDERER_OPENGL, 0, NEXT_START, 0, {}, 0 },         // "/renderer" knows more: RenderBackends.cpp
+    { "Rendering", "Renderer", 0, LAST_RENDERER, 0, NEXT_START, 0, {}, 0 },         // "/renderer" knows more: RenderBackends.cpp
     { "Rendering", "Quality", 0, 4, 0, WITH_RENDERER, "/quality", { "low", "middle", "high", "highest" }, 0 },
     { "Rendering", "Upscaling", 0, 3, 0, WITH_RENDERER, "/upscale", { "quality", "balanced", "performance" }, 0 },
     { "Rendering", "FSR", 0, 1, 0, WITH_RENDERER, "/fsr", {}, 1 },
@@ -75,7 +81,7 @@ static void Read()
             value = option.standard;
         if (option.least == 0 && option.most == 1)
             value = value != 0;
-        if (i == OPTION_RENDERER && value > option.most)        // 4 was DirectX 8 up to version 0.1.0-beta.8
+        if (i == OPTION_RENDERER && value > option.most)        // 4 was DirectX 8 up to version 0.1.0-beta.8, and is Metal on macOS
             value = option.standard;
         s_chosen[i] = s_used[i] = value < option.least ? option.least : value > option.most ? option.most : value;
     }
@@ -126,16 +132,26 @@ static int NextFrameRate(int rate, int step)
     return rates[count - 1];
 }
 
+// macOS has no Vulkan, which the modern renderer needs, too.
+static bool IsThere(ePortOption option, int value)
+{
+    return LAST_RENDERER != PORT_RENDERER_METAL || option != OPTION_RENDERER || (value != PORT_RENDERER_MODERN && value != PORT_RENDERER_VULKAN);
+}
+
 void PortOption_Change(ePortOption option, int step)
 {
     if (!PortOption_IsOpen(option))
         return;
     const sPortOption &about = Options[option];
     int value = option == OPTION_FRAME_RATE ? NextFrameRate(PortOption_GetChosen(option), step) : PortOption_GetChosen(option) + step;
-    if (value > about.most)
-        value = about.least;
-    else if (value < about.least)
-        value = about.most;
+    for (;; value += step) {
+        if (value > about.most)
+            value = about.least;
+        else if (value < about.least)
+            value = about.most;
+        if (IsThere(option, value))
+            break;
+    }
     s_chosen[option] = value;
     if (about.when == AT_ONCE)
         s_used[option] = value;

@@ -24,7 +24,8 @@ the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the ga
 ## New since beta.10
 
 - **A package for macOS**, for Intel and Apple processors
-- **A renderer for Metal** with the look of 2001 (`/renderer metal`), on macOS
+- **A renderer for Metal** with the look of 2001 on macOS: choose it under "Port", "Picture", or with `/renderer metal`. At 1440 x 900 on a
+  MacBook with an Intel Iris Pro it is a little faster than OpenGL and does not stop at the start of a race
 
 ## New in beta.10
 
