@@ -3,10 +3,12 @@
 #include "GameControl.h"
 #include "Bodyparts.h"
 #include "DebugHandling.h"
+#include "LegoRacer.h"
 #include "BattleManager.h"
 #include "MenuCtor.h"
 #include "NetMessages.h"
 #include "NetworkControl.h"
+#include "NetworkTexts.h"
 #include "RaceControl.h"
 #include "UniqueBlocks.h"
 #include "WheelData.h"
@@ -583,4 +585,17 @@ void cNetworkControl::TellNewHost()
         return;
     const int msg[2] = { isReady ? NET_MESSAGE_LOADED : NET_MESSAGE_ALL_FINISHED, 0 };
     gpNetworkManager->TransmitMessage((const unsigned char *)msg, sizeof(msg), 0x13, 0, *m_tracker.GetTracker());
+}
+
+bool cNetworkControl::IsHeld()
+{
+    const unsigned int LONG = 1000;         // milliseconds
+    static bool isTold = false;
+    const unsigned int waited = gpRaceData->m_mode == 2 && cLegoRacer::IsAnybodyDriving() ? gpNetworkManager->WaitForNextStep() : 0;
+    if (waited >= LONG && !isTold)
+        gTheGameManager.m_secondaryMgr->m_messageBox->BeginText(GetNetworkNotice(NETWORK_NOTICE_HELD), sPoint(0.5f, 0.5f), 0.8f);
+    else if (waited == 0 && isTold)
+        gTheGameManager.m_secondaryMgr->m_messageBox->End();
+    isTold = waited >= LONG;
+    return waited != 0;
 }

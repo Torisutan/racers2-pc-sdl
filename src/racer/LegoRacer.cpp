@@ -802,14 +802,20 @@ void cLegoRacer::ShutDownObject()
 
 // Port: a car that is out or has finished belongs to the computer, but its player stays in step with the others as long as anybody
 // drives: it takes each step when it has come, and sends inputs without anything in them.
+bool cLegoRacer::IsAnybodyDriving()
+{
+    for (int i = 0; i < gpRaceData->m_numRacers; i++) {
+        if (gpRaceData->m_racers[i] != 0 && (gpRaceData->m_racers[i]->m_racerControl == 1 || gpRaceData->m_racers[i]->m_racerControl == 3))
+            return true;
+    }
+    return false;
+}
+
 void cLegoRacer::KeepInStep() const
 {
     if (!gpNetworkManager->AreWeBroadcastingControlData() || gpRaceData->m_mode != 2 || m_playerSlot >= MOST_RACERS || m_networkPlayerId == -1)
         return;         // the last: no player has ever driven it
-    bool isAnybodyDriving = false;
-    for (int i = 0; i < gpRaceData->m_numRacers; i++)
-        isAnybodyDriving = isAnybodyDriving || gpRaceData->m_racers[i]->m_racerControl == 1 || gpRaceData->m_racers[i]->m_racerControl == 3;
-    if (!isAnybodyDriving)
+    if (!IsAnybodyDriving())
         return;
     if (m_networkPlayerId == gpNetworkManager->GetLocalPlayerGameID())
         gpNetworkManager->SetDriving(false);

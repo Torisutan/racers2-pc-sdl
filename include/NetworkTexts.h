@@ -9,7 +9,7 @@
 // Why a game could not be joined, in the language of the game, or nullptr if there is no more to say than that it did not work.
 const char16_t *GetNetworkText(eNetEnd why);
 
-enum eNetworkNotice { NETWORK_NOTICE_NO_SERVER, NETWORK_NOTICE_SERVER_SILENT };
+enum eNetworkNotice { NETWORK_NOTICE_NO_SERVER, NETWORK_NOTICE_SERVER_SILENT, NETWORK_NOTICE_HELD };
 const char16_t *GetNetworkNotice(eNetworkNotice notice);
 
 const char16_t *GetRaceMenuTitle();         // of the menu during a race, which is not paused

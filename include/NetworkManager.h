@@ -103,6 +103,7 @@ struct cNetworkManager {
     bool HasLeft(int gameId, unsigned int step);                // the computer drives in this step
     bool IsAbsent(int gameId, unsigned int step);               // nothing comes from this player at the moment
     // Asked again and again while the game waits. 0 = the program is to end: nothing is waited for from then on.
+    unsigned int WaitForNextStep();     // for the inputs after those read last, a moment. If they are not here by then: for how many milliseconds already, else 0
     void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
 
 private:
@@ -118,6 +119,7 @@ private:
     void ForgetSession();
     void HandleEvents();
     void HandleMessage(int sender, const unsigned char *sent, int size);
+    void CountWait(unsigned int waited);
     bool IsFrom(eStepSource source, int gameId, unsigned int step);
     void LoseHost();
     void BeginStep(unsigned int step);
@@ -147,6 +149,8 @@ private:
     int (*m_heldCallback)() = nullptr;
     bool               m_isLeaving = false;     // what the held callback has said
     unsigned int       m_waits = 0, m_waited = 0, m_longestWait = 0;        // for inputs since the log was told: how often, and milliseconds
+    bool         m_isHeld = false;
+    unsigned int m_heldSince = 0;
 };
 
 #endif // LR2_NETWORKMANAGER_H

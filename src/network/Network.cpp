@@ -1090,6 +1090,39 @@ void cNetworkManager::BeginStep(unsigned int step)
         MyPrintf("Network: step %u, the inputs count %d milliseconds later\n", step, clock.GetDelay());
 }
 
+void cNetworkManager::CountWait(unsigned int waited)
+{
+    if (waited == 0)
+        return;
+    m_waits++;
+    m_waited += waited;
+    m_longestWait = std::max(m_longestWait, waited);
+}
+
+// Short waits end as soon as the packet is there. In a long one the pictures go on, so it comes back here with each.
+unsigned int cNetworkManager::WaitForNextStep()
+{
+    const unsigned int AT_ONCE = 100, EACH_PICTURE = 5;     // milliseconds
+    const unsigned int since = PlatformMilliseconds();
+    sClosedStep inputs;
+    bool isMissing;
+    while ((isMissing = m_isBroadcasting && m_isInRace && !m_isAlone && m_step != 0 && m_transport != nullptr && !m_transport->GetStep(m_step, inputs))) {
+        if (!m_isHeld) {
+            m_isHeld = true;
+            m_heldSince = since;
+        }
+        const unsigned int now = PlatformMilliseconds();
+        if (now - m_heldSince >= AT_ONCE && now - since >= EACH_PICTURE)
+            return now - m_heldSince;
+        m_transport->WaitForStep();
+        Update();
+    }
+    if (m_isHeld)
+        CountWait(PlatformMilliseconds() - m_heldSince);
+    m_isHeld = false;
+    return 0;
+}
+
 bool cNetworkManager::WaitForStep(unsigned int step)
 {
     if (m_step == step + 1)
@@ -1116,11 +1149,8 @@ bool cNetworkManager::WaitForStep(unsigned int step)
         return false;
     m_step = step + 1;
     const unsigned int waited = PlatformMilliseconds() - since;
-    if (hasWaited && waited > 0) {
-        m_waits++;
-        m_waited += waited;
-        m_longestWait = std::max(m_longestWait, waited);
-    }
+    if (hasWaited)
+        CountWait(waited);
     return true;
 }
 
