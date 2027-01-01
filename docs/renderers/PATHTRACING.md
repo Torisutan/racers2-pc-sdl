@@ -27,7 +27,12 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
   road is seen (Mars, track 1), while places in the open change by 2 of 255 at most. `/answer` and `/furnace` know no `LEAST`. The modern renderer with probes was as dark; its probes now also keep how much of
   what is around them is not the sky (`closed`), and it looks the same as the path tracer there. That costs 0.05 ms of about 5 (RX 9060 XT, 1920 x 1080).
   Error at the twenty places 0.1815, before 0.1823; Mars 0.090 instead of 0.100, but the forest of Dino Island (place 2) is 26 % too bright instead of 11. Counting the ground below a probe as open changed nothing
-- [ ] C1 One path for each pixel, blue noise over space and time
+- [x] C1a Numbers by chance that are spread over space and time together (`even.glsl`): for the place in the pixel and the first two bounces. What is left of the noise after smoothing over 1 to 4 pixels (variance,
+  against plain random numbers, 2 to 64 paths, 640 x 360): Sandy Bay 0.5 to 0.6, Mars 0.7, Arctic 0.7 to 0.9. Each path takes 2 % longer. Tried: the same points moved on for each path (better for a single path,
+  0.6 to 0.9, but 1.0 to 1.2 from two on), and time as the highest bit in each cube of the Z (0.6 to 0.9)
+- [x] C1b One path for each pixel in each picture while things move (`cReference::FollowOnce`), with the commands of the picture itself. It is noisy until D1. What the first rays hit is only left as `/surfaces 4`.
+  RX 9060 XT, 1920 x 1080: Sandy Bay 12.6 ms, Mars 17.8, Arctic 19.8, Dino Island 23.2, Xalax 51.2
+- [ ] C1c Find out where that time goes and make it less, Xalax first: how many bounces are worth it, the loop over all lamps at each hit, layers that are clear. The goal is 60 pictures a second from half the width
 - [ ] C2 ReSTIR DI for all lights
 - [ ] C3 ReSTIR GI, then ReSTIR PT with the "enhanced" changes: pairs of neighbours, footprint for reconnecting, duplication maps, direct and bounced light in one reservoir
 - [ ] C4 A radiance cache in a hash table in the world, so that paths end after one or two bounces
@@ -107,7 +112,7 @@ Read on 2026-12-28 unless noted. "Look" = found, not read yet.
 - B4 Known answers: `/answer N` puts a small scene in the place of the game's (`TestScene.cpp`), `/light FILE` writes the light as floats, `tools/answers.py PROGRAM` compares with the formulas in some seconds: sun on a
   ball, glowing boxes, a lamp, and the lamp on plastic once aimed at and once found by chance. All within 0.05 % on average. Run it after each change to `paths.comp`, `mirror.glsl` or `FindLamps`. It found: rays of
   a camera (`GetWay`) are 1 long only in depth, and formulas for mirrors need the angle; a lamp that is not small needs its slant given back
-- B5 Photo mode: once nothing has moved for some pictures, as in the pause (`GetPlacesSum`, 0.06 ms; only then `GetSum`, 2.6 ms), paths are added without `/reference`, about 30 ms of them a picture so that the menu still answers, and shown from 16 on, to 4096.
+- B5 Photo mode: once nothing has moved for some pictures, as in the pause (`GetPlacesSum`, 0.06 ms; only then `GetSum`, 2.6 ms), paths are added without `/reference`, about 30 ms of them a picture so that the menu still answers, to 4096.
   F10 then waits for 512 and leaves out what lies over the world. The game goes on as ever when something moves. F10 is noted and saved with the next complete picture (`SaveWantedPhoto`): between two there is nothing to save,
   so all photos but those of DirectX 8 were black. No Open Image Denoise: 512 paths need no smoothing, and it would be one more thing to install
 - B6 `tools/places.py PROGRAM FOLDER [RENDERER ...]`, in the folder of the game's data: twenty places, four in each world, against the reference; error and light of each, and sheets with the errors. `tools/picturediff.py` is the

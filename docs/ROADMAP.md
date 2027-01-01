@@ -445,9 +445,9 @@ Tried on a MacBook with an Intel processor and macOS 26, with Apple's Clang 21 a
 - [x] macOS blocks packets to the own network until the player allows them. A program without a certificate is known to it by its code, so each new version was blocked again. Signed with
   `codesign -s - -i racers2-pc-sdl -r='designated => identifier "racers2-pc-sdl"'` the permission stays. The program itself has to be the main one of the application, no script
 - [x] A network race of an application against Linux, through the server
-- [ ] An application with an icon, made by GitHub for Intel and Apple processors. So far it is made by hand
+- [x] An application with an icon, made by GitHub for Intel and Apple processors, since `v0.1.0-beta.11`
 - [ ] A Mac with an Apple processor
-- [ ] `/renderer vulkan` and `modern` with MoltenVK
+- [x] Not needed any more: `/renderer vulkan` and `modern` with MoltenVK. There are renderers of our own for Metal, see docs/renderers/METAL.md
 
 ## Multiplayer (step 10)
 
