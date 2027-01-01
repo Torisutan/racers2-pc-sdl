@@ -16,6 +16,7 @@ const float PLASTIC = 0.045;    // how much of the light that comes from straigh
 const float SKY = 0.5;          // The light from everywhere of 2001 stood for all that is not the sun straight on, also for what it lights up around.
                                 // So much of it is left in the shadow and on the far side.
 const float DARKEST = 0.45;     // A shadow is at least so much darker than its surroundings. Dino Island has two suns, each brighter than white
+const float LEFT_OVER = 0.12;  // so much is left in the darkest shadow. Sandy Bay has no light from everywhere, and a slope that its second sun does not meet was black
 const float MOST = 1.5;         // that one light adds, in numbers for the screen. The lamps of the game are endlessly bright at their middle
 
 // ToLinear without powers. It differs by 0.002 at most below 1, and is right to a twentieth up to MOST and a white surrounding.
@@ -181,7 +182,13 @@ vec3 GetThrough(uint first, int count, vec3 facing, float clear)
 vec3 GetDarkUncut(sLit lit)
 {
     const vec3 without = lit.light - lit.lamps;
-    return max(min(clamp(without, 0.0, 1.0), clamp(without + lit.sun, 0.0, 1.0) * mix(1.0, DARKEST, lit.faces)) + lit.lamps, 0.0);
+    const vec3 all = clamp(without + lit.sun, 0.0, 1.0);
+    vec3 dark = min(clamp(without, 0.0, 1.0), all * mix(1.0, DARKEST, lit.faces));
+    if (!probed) {                  // by brightness, so that a shadow that is not too dark keeps its colour
+        const vec3 bright = vec3(0.2126, 0.7152, 0.0722);
+        dark += all * max(LEFT_OVER - dot(dark, bright) / max(dot(all, bright), 0.0001), 0.0);
+    }
+    return max(dark + lit.lamps, 0.0);
 }
 vec3 GetDark(sLit lit) { return min(GetDarkUncut(lit), 1.0); }
 
