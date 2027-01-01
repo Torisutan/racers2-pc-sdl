@@ -23,6 +23,8 @@ the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the ga
 
 ## New since beta.10
 
+It plays together with beta.10 in a network, and with the server `server-v0.1.0-beta.2`.
+
 - **A package for macOS**, for Intel and Apple processors
 - The main menu says **"Singleplayer" and "Multiplayer"** instead of "1 Player" and "2 Player", because up to eight can play
 - **A renderer for Metal** with the look of 2001 on macOS. It is the default there; "Port", "Picture" or `/renderer opengl` choose OpenGL. At 1440 x 900 on a
@@ -57,8 +59,9 @@ the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the ga
 
 - The whole game with one player and two on one screen, the menus, both builders, the movies, sound and music. It has been tested by programs and pictures much more than by playing
 - Pictures with Vulkan or OpenGL, also in wide sizes the original did not have. The races run bit for bit like those of the original code
-- Races over the local network, up to 8 players, also between Windows and Linux
-- Tested on Windows 11 (the 64-bit and the 32-bit program), Arch Linux on a PC and a Raspberry Pi 4
+- Races over the local network, up to 8 players, also between Windows, Linux and macOS
+- Tested on Windows 11 (the 64-bit and the 32-bit program), Arch Linux on a PC, a Raspberry Pi 4 and a MacBook with an Intel processor. On Apple processors only the test
+  programs have run so far, not a race. Metal in full screen is not tested
 
 ## What does not work yet, or is hardly tested
 
