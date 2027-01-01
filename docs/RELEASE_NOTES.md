@@ -21,7 +21,15 @@ Windows may warn about a program it does not know, because the files are not sig
 **macOS** does not open programs from the internet that Apple has not checked, and this is one. Put `racers2.app` into the folder of the game, beside `GAMEDATA.GTC`, and enter this once in
 the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the game/racers2.app"`. Then a double click starts it.
 
-## New since beta.12
+## New since beta.13
+
+It plays together with beta.10 to beta.13 in a network, and with the server `server-v0.1.0-beta.2`.
+
+- **Repaired: black spots beside the hills** with the modern renderer, on all systems. They were easiest to see in the first race of Sandy Bay. They were shadows of hills that are not there, and
+  on some slopes they were completely black. Real shadows are never completely black there any more either
+- The path tracer, which is still being built, follows real paths of light while driving
+
+## New in beta.13
 
 It plays together with beta.10 to beta.12 in a network, and with the server `server-v0.1.0-beta.2`.
 
