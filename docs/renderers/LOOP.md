@@ -70,7 +70,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- METAL A5, A6
+- METAL B1
 
 ## Waiting for the owner
 

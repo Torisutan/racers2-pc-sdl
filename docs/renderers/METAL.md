@@ -41,7 +41,7 @@ A: classic
 - [x] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
 - [x] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
   Measured, and a choice in the menu (`Renderer=4`). The default on macOS since 2027-01-01 (the owner's decision). Open: full screen
-- [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
+- [x] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
 
 B: modern. Only begins when A is released
 
@@ -84,6 +84,7 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 
 ## Done
 
+- A7 Released with v0.1.0-beta.11 on 2027-01-01. The app from the release ran the same race on the Intel Mac with `metal`, `opengl` and `none`
 - A5 The bonus game as well, in two worlds: at most 7 pixels, if both pictures are of the same moment (a second run with OpenGL is not always, either). 40 to 57 races in one program in four worlds: the same steps as with `none`,
   memory between 210 and 390 MB without growing
 - A2 to A4 `src/render/MetalRenderer.mm` (`cMetalRenderer`), one file. Pictures of 960 x 540 in five worlds: at most 119 pixels differ from OpenGL by more than 2 of 255, in two of them 2,740 (stripes
