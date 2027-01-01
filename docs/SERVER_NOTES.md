@@ -1,7 +1,7 @@
 The server that brings players of the LEGO Racers 2 port together over the internet, for those who want to run one. **To play you do not need this**, only the
 [game](https://github.com/Torisutan/racers2-pc-sdl/releases) and the name of somebody's server.
 
-It introduces players to each other, keeps the list of open games behind "Internet" in the menu, and passes packets on for those who cannot reach each other. It needs no files of the game, keeps nothing on the
+Since this version it **runs the races itself**. It also introduces players to each other, keeps the list of open games behind "Internet" in the menu, and passes packets on for those who cannot reach each other. It needs no files of the game, keeps nothing on the
 disk and writes down no addresses.
 
 | System | File |
@@ -11,6 +11,17 @@ disk and writes down no addresses.
 | Windows 10 and 11, 64 bit | `Windows-x64.zip` |
 
 The Linux programs need glibc 2.35 or newer: Ubuntu 22.04, Debian 12, Raspberry Pi OS 12.
+
+## New since beta.1
+
+- **The races run on the server.** No player is the host any more: if the one who opened the game leaves, the race goes on for the others. Whoever loses the connection for up to 20 seconds
+  comes back into the race; meanwhile the computer drives the car. 16 races can run at once, the third number on the command line changes that
+- It needs little: on a Raspberry Pi 4 about a seventh of one processor core and 6 MB of memory with about ten players
+- When it is stopped, the players hear of it at once and go on alone
+- This needs version 0.1.0-beta.10 of the game. Games with beta.9 and older still find each other through this server, and there a player is the host. Games with beta.10 also work with the
+  server beta.1, but without the races on the server. Players with beta.10 and with older versions cannot play together
+
+To update, do the same as for the first time, with the new files. An entry of your own for the numbers stays as it is.
 
 ## In short
 
@@ -37,7 +48,7 @@ Then open **UDP port 2310** in the router and the firewall for this computer. Ev
 Server = server.example.org
 ```
 
-This needs version 0.1.0-beta.6 of the game or newer.
+This needs version 0.1.0-beta.6 of the game or newer, and beta.10 for races on the server.
 
 ## Everything else
 
