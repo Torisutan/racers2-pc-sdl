@@ -3246,8 +3246,8 @@ void cMenuManager::CreateMenu(int type, int option)
         m_unk1ec = 1;
         titleColour = 0;
         m_text[6]->SetText(0x8c, 0, 0.0f);
-        m_text[0]->SetText(0x64, 0, 0.0f);
-        m_text[1]->SetText(0x65, 0, 0.0f);
+        m_text[0]->SetText((const unsigned short *)GetPlayersText(false), 0, 0.0f);      // port: retail has 1 Player (0x64) and 2 Player (0x65)
+        m_text[1]->SetText((const unsigned short *)GetPlayersText(true), 0, 0.0f);
         m_text[2]->SetText(0x11, 0, 0.0f);
         m_text[3]->SetText(0xf, 0, 0.0f);
         m_text[4]->SetText(0x66, 0, 0.0f);
@@ -3262,7 +3262,7 @@ void cMenuManager::CreateMenu(int type, int option)
     case 0x02:
         m_unk1ec = 1;
         titleColour = 0;
-        m_text[6]->SetText(0x64, 0, 0.0f);
+        m_text[6]->SetText((const unsigned short *)GetPlayersText(false), 0, 0.0f);      // port
         m_text[0]->SetText(0x67, 0, 0.0f);
         m_text[1]->SetText(0x68, 0, 0.0f);
         m_text[2]->SetText(0x69, 0, 0.0f);
@@ -3278,7 +3278,7 @@ void cMenuManager::CreateMenu(int type, int option)
     case 0x03:
         m_menuPos = sPoint(0.5f, 0.5f);
         titleColour = 0;
-        m_text[6]->SetText(0x65, 0, 0.0f);
+        m_text[6]->SetText((const unsigned short *)GetPlayersText(true), 0, 0.0f);       // port
         m_text[0]->SetText(0x75, 0, 0.0f);
         m_text[1]->SetText(0x76, 0, 0.0f);          // port: "Internet"; retail has the text, but not the line
         if (gTheGameManager.m_networkControl->m_initialised != 7)

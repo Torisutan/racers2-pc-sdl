@@ -68,7 +68,8 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 
 - The game over the network: retail cannot reach it. What the port does in another way is said in each section of `docs/NETWORK.md`. Besides: the look-back key of a car
   that has finished does not turn the disc weapon around in a network race, because only the own computer knows that key.
-  In the menu "2 Player" opens the page Splitscreen / Internet / Network, which retail has but never opens; "Internet" is a text that retail does not use. It opens the same pages as "Network", but with the public games of the server in `settings.ini`.
+  The main menu says "Singleplayer" and "Multiplayer", in the nine languages of the game, where retail says "1 Player" and "2 Player".
+  "Multiplayer" opens the page Splitscreen / Internet / Network, which retail has but never opens; "Internet" is a text that retail does not use. It opens the same pages as "Network", but with the public games of the server in `settings.ini`.
   Without a server there, or with one that does not answer for 6 seconds, a box says so in the language of the game; retail has no such texts.
   The computer can drive cars in a network race if the host asks for it ("Race options" in the lobby, `/cars`, `/racers`); retail has the players only.
   The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.

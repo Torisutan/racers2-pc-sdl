@@ -24,6 +24,7 @@ the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the ga
 ## New since beta.10
 
 - **A package for macOS**, for Intel and Apple processors
+- The main menu says **"Singleplayer" and "Multiplayer"** instead of "1 Player" and "2 Player", because up to eight can play
 - **A renderer for Metal** with the look of 2001 on macOS. It is the default there; "Port", "Picture" or `/renderer opengl` choose OpenGL. At 1440 x 900 on a
   MacBook with an Intel Iris Pro it is a little faster than OpenGL and does not stop at the start of a race
 
