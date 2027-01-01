@@ -213,6 +213,10 @@ int cMetalObjects::Start(id<MTLDevice> card, const id<MTLTexture> __strong *imag
     MTLDepthStencilDescriptor *const same = [MTLDepthStencilDescriptor new];
     same.depthCompareFunction = MTLCompareFunctionEqual;
     m_sameDepth = [card newDepthStencilStateWithDescriptor:same];
+    MTLSamplerDescriptor *const compare = [MTLSamplerDescriptor new];
+    compare.minFilter = compare.magFilter = MTLSamplerMinMagFilterLinear;
+    compare.compareFunction = MTLCompareFunctionLessEqual;
+    m_compare = [card newSamplerStateWithDescriptor:compare];
     static const float none[MAX_CAMERAS] = {};
     m_exposures = [card newBufferWithBytes:none length:sizeof(none) options:MTLResourceStorageModeShared];
     static const unsigned char nothing[1024] = {};
@@ -245,6 +249,7 @@ void cMetalObjects::Stop()
     m_finish = m_enclose = m_smooth = m_stay = nil;
     m_measure = nil;
     m_shadowState = m_noDepth = m_sameDepth = nil;
+    m_compare = nil;
     m_light = m_shadowMap = m_solid = m_raw = m_free = m_moved = m_steady = m_last = nil;
     m_exposures = m_nothing = nil;
     m_fitted.clear();
@@ -763,6 +768,8 @@ static float ToLinear(float seen) { return seen <= 0.04045f ? seen / 12.92f : po
 void cMetalObjects::BindWorldPictures()
 {
     BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
+    [m_drawing setFragmentTexture:m_shadowMap atIndex:METAL_SHADOW_MAP];
+    [m_drawing setFragmentSamplerState:m_compare atIndex:METAL_COMPARE];
     BindPicture(SLOT_ICE, 0, m_ice);
     BindPicture(SLOT_SKY, 1, m_sky);
     if (m_options.occlusion) {

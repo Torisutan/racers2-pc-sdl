@@ -74,6 +74,9 @@ B: modern. Only begins when A is released
   - Ground, pixels 9 to 12 ms. Models, pixels 6 to 8 ms and everything before them 3 to 5. All vertices of the world with their light: 4 ms more than if they only had a place.
   - Shadows 3 ms: the triangles 1.5, the 1600 to 3500 draw calls 1 (and about 1 ms of the processor). 595 to 1128 of them have points of their own, so joining the others helps a little.
   - 2 to 3 ms belong to whatever pass is the first, even without any shadows: nothing of ours to save.
+  - Done: the chip itself compares the four pixels of the map of shadows, the loop over its tiles only finds the right one, and two of the four looks are enough where both agree: 2 ms less for the whole
+    picture (world 3: 27.7 to 25.7). Still at most 0.02 of 255 away from Vulkan's pictures.
+  - Of the models' pixels (world 4: 11 ms) the shadow was 5. Bumps and the second texture cost nothing that can be measured, so reading them only where they are needed changed nothing.
   - No effect: vertices that do not copy the whole object, material and camera; shadows without bias or pixels; the world without drawing its depth first (1 to 2 ms slower).
 - [x] B3a The very first start, when macOS has no compiled shaders yet: no picture of a race hangs any more (longest 37 ms instead of 2300, Iris Pro, 960 x 540). What is not ready when a world was loaded is waited for behind
   the loading screen, 4 s at most; after some seconds in the menus there is nothing to wait for. The modern renderer no longer makes the classic one's pipelines. Two threads make them, as four were slower (3.8 instead of 2.0 s).

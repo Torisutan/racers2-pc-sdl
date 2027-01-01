@@ -155,6 +155,7 @@ private:
     id<MTLRenderPipelineState>  m_finish, m_shadowPipelines[NUM_SHADOW_PIPELINES];
     id<MTLRenderPipelineState>  m_enclose, m_smooth, m_stay;        // occlusion.frag, smooth.frag, steady.frag
     id<MTLComputePipelineState> m_measure;
+    id<MTLSamplerState>         m_compare;                                  // for the map of shadows
     id<MTLDepthStencilState>    m_shadowState, m_noDepth, m_sameDepth;      // the last: exactly what is there
     std::vector<sPipeline>      m_prepared;         // known from the start on
     std::vector<sPipeline *>    m_others;           // the rest
