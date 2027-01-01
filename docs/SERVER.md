@@ -159,6 +159,8 @@ A game that is not in the list for everybody only works from the command line so
 
 ## What others see
 
+If the server is stopped or started again, the races on it go on alone at each player, and lobbies close.
+
 In a room the server is one end of each connection: it sees the inputs, the cars and the names of the players and what they write in the lobby. It keeps none of that after the race and writes none of it down. The players
 of a room do not learn each other's addresses.
 

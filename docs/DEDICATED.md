@@ -51,8 +51,10 @@ None of the pages says how long to wait for a late player. That number has to co
 - [x] S5 Rooms in the list under "Internet"; the game asks nothing new of the player
 - [x] S6 Coming back into a race. In a race a connection may be silent for 20 seconds instead of 10. After one second without inputs the computer drives the car on all computers, and the player takes over again after
   calculating what was missed: about 3 seconds for 16 on the Raspberry Pi with six copies at once. Checked with 5, 9 and 16 seconds, in a room and with a player as host; after 25 the player goes on alone
-- [ ] S6b Coming back after more than that, or with the game started again; a word on the screen while the own connection is silent; a computer that is too slow for a while
-- [ ] S7 Protection: limits for each address as today, wrong packets (the mutation tests of `nettest`), a room whose players all vanish, a server that is stopped during a race
+- [x] S6b A message while the own connection is silent. The step does not begin before its inputs are there, so the pictures go on meanwhile
+- [ ] S6c Later, if somebody needs it: coming back after more than 20 seconds, or with the game started again
+- [x] S7 Protection. A connection needs a number that only the address which asked has; four free rooms on hold for one address; wrong packets in `nettest`; a room whose players all vanish is free again.
+  A server that is stopped says so: in a race all go on alone, in the lobby all get back to the menu. If it only vanishes, the same after 20 and 10 seconds
 - [ ] S8 A night of races with 16 rooms on the Raspberry Pi; Docker, systemd, SERVER.md; release of the server first, then of the game
 
 ## How good it has to be
