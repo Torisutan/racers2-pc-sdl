@@ -36,6 +36,13 @@ layout(location = 13) in vec4 haze;
 layout(location = 7) in vec4 weights;
 #endif
 layout(location = 0) out vec4 colour;
+// `what` for each layer `i`. Written out, each of them always reads the same texture, instead of choosing one of four every time.
+#if BOUND
+#define EACH_LAYER(what) { const uint i = 0; if (i < surface.numLayers) { what } } { const uint i = 1; if (i < surface.numLayers) { what } } \
+                         { const uint i = 2; if (i < surface.numLayers) { what } } { const uint i = 3; if (i < surface.numLayers) { what } }
+#else
+#define EACH_LAYER(what) for (uint i = 0; i < surface.numLayers; i++) { what }
+#endif
 #if BOUND && TERRAIN    // the layers are in the first slots. Not every graphics card for Metal can take one of them by a number that changes, so each has its own line
 vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
 {
@@ -235,8 +242,7 @@ void main()
     vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
     if (shown != 0) {
         vec3 picture = vec3(0.0);
-        for (uint i = 0; i < surface.numLayers; i++)
-            picture += LayerAt(i, place, right, down).rgb * weights[i];
+        EACH_LAYER(picture += LayerAt(i, place, right, down).rgb * weights[i];)
         colour = vec4(ShowSurface(picture, facing, NOTHING), 1.0);
         return;
     }
@@ -251,17 +257,19 @@ void main()
             if (bumps > 1) {
                 float here = 0.0, around = 0.0;
                 const float wide = max(4.0 / max(lie.away, 0.001), 1.0);        // only what is large, or it would swim
-                for (uint i = 0; i < surface.numLayers; i++)
+                EACH_LAYER(
                     if (heights[i] > 0.01) {
                         here += GetHeight(LAYER(i), 4, place, right * wide, down * wide) * heights[i];
                         around += GetHeight(LAYER(i), 4, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * heights[i];
                     }
+                )
                 place += Shift(lie, size, here, around) * fade;
             }
             vec2 slope = vec2(0.0);
-            for (uint i = 0; i < surface.numLayers; i++)
+            EACH_LAYER(
                 if (heights[i] > 0.01)
                     slope += GetSlope(LAYER(i), 4, place, right, down, size, lie.away) * heights[i];
+            )
             const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
             change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
         }
@@ -273,12 +281,12 @@ void main()
         lit = ToSeen(max(ToLinear(lit) - lamp.rgb * loss, 0.0));
         inShadow = ToSeen(max(ToLinear(inShadow) - lamp.rgb * loss, 0.0));
     }
-    for (uint i = 0; i < surface.numLayers; i++) {
+    EACH_LAYER(
         vec3 part = probed ? vec3(weights[i]) : clamp(lit * weights[i], 0.0, 1.0);      // each for itself, so several together may be brighter than 1
         plain += LayerAt(i, place, right, down).rgb * part;
         all += part;
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
-    }
+    )
     const vec4 around = GetFree();
     // With probes the ground has a colour, and light falls on it, as in path.glsl. The weights are part of the colour.
     vec3 own = probed ? clamp(plain * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0) : plain / max(all, 0.001);
@@ -336,12 +344,12 @@ void main()
         vec2 at = place;
         if (bumps > 1 && fade > 0.0) {
             const float wide = max(4.0 / max(lie.away, 0.001), 1.0);
-            at += Shift(lie, size, GetHeight(surface.picture, surface.pictureSampler, place, right * wide, down * wide) * high,
-                        GetHeight(surface.picture, surface.pictureSampler, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * high) * fade;
+            at += Shift(lie, size, GetHeight(SLOT(surface.picture, 0), surface.pictureSampler, place, right * wide, down * wide) * high,
+                        GetHeight(SLOT(surface.picture, 0), surface.pictureSampler, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * high) * fade;
             plain = textureGrad(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), at, right, down);
         }
         if (fade > 0.0 && dot(facing, facing) > 0.0001) {
-            const vec2 slope = isMapped ? GetMapped(from, surface.pictureSampler, at, right, down) * 0.4 : GetSlope(from, surface.pictureSampler, at, right, down, size, lie.away) * HIGH;
+            const vec2 slope = isMapped ? GetMapped(SLOT(from, 2), surface.pictureSampler, at, right, down) * 0.4 : GetSlope(SLOT(from, 0), surface.pictureSampler, at, right, down, size, lie.away) * HIGH;
             const vec3 normal = normalize(facing), bent = Bend(lie, normal, slope * high * fade);
             change = GetChange(normal, bent);
             facing = bent * length(facing);

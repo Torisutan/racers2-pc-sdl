@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: c0b09e1342026699f6d2e7268cd289d48defa7ee84de67c778fb8806a038ccff
+// checksum: acb6d655340f23aa411946dd2b8db6aaeb66748b13032884a47817a518516222
 enum { METAL_PICTURES = 24 };
 enum eMetalTable { METAL_CAMERAS = 1, METAL_OBJECTS = 2, METAL_MATERIALS = 3, METAL_LIGHTS = 4, METAL_POINTS = 5, METAL_TILES = 6, METAL_MOVES = 7, METAL_MOVEMENTS = 8, METAL_EXPOSURES = 9, METAL_OLD_POINTS = 10 };
 
@@ -1496,34 +1496,34 @@ constant bool _5456 = (bumps > 0);
 constant bool _5544 = (bumps > 1);
 constant int effect_tmp [[function_constant(13)]];
 constant int effect = is_function_constant_defined(effect_tmp) ? effect_tmp : 0;
-constant bool _5755 = (effect == 2);
-constant bool _5765 = (effect == 4);
-constant bool _5824 = (effect == 3);
-constant bool _5916 = (iceLooks > 0);
-constant bool _6012 = (wet > 0);
-constant bool _6030 = (!onScreen);
+constant bool _5741 = (effect == 2);
+constant bool _5751 = (effect == 4);
+constant bool _5810 = (effect == 3);
+constant bool _5902 = (iceLooks > 0);
+constant bool _5998 = (wet > 0);
+constant bool _6016 = (!onScreen);
 constant bool shines_tmp [[function_constant(2)]];
 constant bool shines = is_function_constant_defined(shines_tmp) ? shines_tmp : false;
-constant bool _6152 = (wet > 0);
+constant bool _6138 = (wet > 0);
 constant bool mirrors_tmp [[function_constant(9)]];
 constant bool mirrors = is_function_constant_defined(mirrors_tmp) ? mirrors_tmp : false;
-constant bool _6545 = (wet > 0);
+constant bool _6531 = (wet > 0);
 constant bool water_tmp [[function_constant(10)]];
 constant bool water = is_function_constant_defined(water_tmp) ? water_tmp : false;
-constant bool _6625 = (shown == 0);
-constant bool _6626 = (water && _6625);
+constant bool _6611 = (shown == 0);
+constant bool _6612 = (water && _6611);
 constant bool holes_tmp [[function_constant(0)]];
 constant bool holes = is_function_constant_defined(holes_tmp) ? holes_tmp : false;
-constant bool _6808 = (!onScreen);
-constant bool _6809 = (shown != 0);
-constant bool _6810 = (_6808 && _6809);
-constant bool _6813 = (shown == 4);
-constant bool _6843 = (shown != 4);
-constant bool _6890 = (!onScreen);
-constant bool _6891 = (shown == 0);
-constant bool _6892 = (_6890 && _6891);
-constant bool _6909 = (!onScreen);
-constant bool _6978 = (effect == 1);
+constant bool _6794 = (!onScreen);
+constant bool _6795 = (shown != 0);
+constant bool _6796 = (_6794 && _6795);
+constant bool _6799 = (shown == 4);
+constant bool _6829 = (shown != 4);
+constant bool _6876 = (!onScreen);
+constant bool _6877 = (shown == 0);
+constant bool _6878 = (_6876 && _6877);
+constant bool _6895 = (!onScreen);
+constant bool _6964 = (effect == 1);
 constant int halved_tmp [[function_constant(16)]];
 constant int halved = is_function_constant_defined(halved_tmp) ? halved_tmp : 0;
 constant bool oneHalved_tmp [[function_constant(17)]];
@@ -3145,12 +3145,12 @@ float2 at = in.place;
 if (_5544 && (fade > 0.0))
 {
 float wide = fast::max(4.0 / fast::max(lie.away, 0.001000000047497451305389404296875), 1.0);
-uint param_4 = boundMaterials._all[min(in.material, _1698.lastMaterial)].picture;
+uint param_4 = 0u;
 uint param_5 = boundMaterials._all[min(in.material, _1698.lastMaterial)].pictureSampler;
 float2 param_6 = in.place;
 float2 param_7 = right * wide;
 float2 param_8 = down * wide;
-uint param_9 = boundMaterials._all[min(in.material, _1698.lastMaterial)].picture;
+uint param_9 = 0u;
 uint param_10 = boundMaterials._all[min(in.material, _1698.lastMaterial)].pictureSampler;
 float2 param_11 = in.place;
 float2 param_12 = float2(1.0, 0.0);
@@ -3162,40 +3162,40 @@ float param_17 = GetHeight(param_9, param_10, param_11, param_12, param_13, pict
 at += (Shift(param_14, param_15, param_16, param_17, boundCameras, boundObjects, in.number, _1698, in.seen) * fade);
 plain = pictures[0].sample(samplers[9], at, gradient2d(right, down));
 }
-bool _5625 = fade > 0.0;
-bool _5632;
-if (_5625)
+bool _5613 = fade > 0.0;
+bool _5620;
+if (_5613)
 {
-_5632 = dot(facing, facing) > 9.9999997473787516355514526367188e-05;
+_5620 = dot(facing, facing) > 9.9999997473787516355514526367188e-05;
 }
 else
 {
-_5632 = _5625;
+_5620 = _5613;
 }
-if (_5632)
+if (_5620)
 {
-float2 _5637;
+float2 _5625;
 if (isMapped)
 {
-uint param_18 = from;
+uint param_18 = 2u;
 uint param_19 = boundMaterials._all[min(in.material, _1698.lastMaterial)].pictureSampler;
 float2 param_20 = at;
 float2 param_21 = right;
 float2 param_22 = down;
-_5637 = GetMapped(param_18, param_19, param_20, param_21, param_22, pictures, samplers) * 0.4000000059604644775390625;
+_5625 = GetMapped(param_18, param_19, param_20, param_21, param_22, pictures, samplers) * 0.4000000059604644775390625;
 }
 else
 {
-uint param_23 = from;
+uint param_23 = 0u;
 uint param_24 = boundMaterials._all[min(in.material, _1698.lastMaterial)].pictureSampler;
 float2 param_25 = at;
 float2 param_26 = right;
 float2 param_27 = down;
 float2 param_28 = size;
 float param_29 = lie.away;
-_5637 = GetSlope(param_23, param_24, param_25, param_26, param_27, param_28, param_29, pictures, samplers) * 10.0;
+_5625 = GetSlope(param_23, param_24, param_25, param_26, param_27, param_28, param_29, pictures, samplers) * 10.0;
 }
-float2 slope = _5637;
+float2 slope = _5625;
 float3 normal = fast::normalize(facing);
 sLie param_30 = lie;
 float3 param_31 = normal;
@@ -3211,38 +3211,38 @@ float4 flatSecond = pictures[1].sample(samplers[10], in.secondPlace.xy);
 float4 cubeSecond = cubes[0].sample(samplers[10], in.secondPlace);
 float4 around = (boundMaterials._all[min(in.material, _1698.lastMaterial)].secondIsCube != 0u) ? cubeSecond : flatSecond;
 float3 param_35 = plain.xyz;
-float3 _5737 = FromTexture(param_35);
-plain.x = _5737.x;
-plain.y = _5737.y;
-plain.z = _5737.z;
+float3 _5723 = FromTexture(param_35);
+plain.x = _5723.x;
+plain.y = _5723.y;
+plain.z = _5723.z;
 float3 param_36 = around.xyz;
-float3 _5747 = FromTexture(param_36);
-around.x = _5747.x;
-around.y = _5747.y;
-around.z = _5747.z;
-if (_5755)
+float3 _5733 = FromTexture(param_36);
+around.x = _5733.x;
+around.y = _5733.y;
+around.z = _5733.z;
+if (_5741)
 {
 float3 param_37 = plain.xyz;
 out.colour = GetMark(param_37, pictures, samplers, boundLights, boundTiles, boundCameras, boundObjects, in.number, _1698, in.seen, in.shade, boundMaterials, in.material, in.haze);
 return out;
 }
-if (_5765)
+if (_5751)
 {
-uint _5772 = min(in.material, _1698.lastMaterial);
+uint _5758 = min(in.material, _1698.lastMaterial);
 float3 param_38 = plain.xyz;
-float3 strong = fast::clamp(float3(boundMaterials._all[_5772].glow[0], boundMaterials._all[_5772].glow[1], boundMaterials._all[_5772].glow[2]) * ToSeen(param_38), float3(0.0), float3(1.0));
+float3 strong = fast::clamp(float3(boundMaterials._all[_5758].glow[0], boundMaterials._all[_5758].glow[1], boundMaterials._all[_5758].glow[2]) * ToSeen(param_38), float3(0.0), float3(1.0));
 float part = fast::max(strong.x, fast::max(strong.y, strong.z)) * in.haze.w;
 out.colour = float4(mix(float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].horizon), float3(dot(float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].horizon), float3(0.3333333432674407958984375))), float3(0.5)) * part, part);
 return out;
 }
-if (_5824)
+if (_5810)
 {
 float3 own = fast::clamp(plain.xyz * light.xyz, float3(0.0), float3(1.0));
 float part_1 = fast::max(own.x, fast::max(own.y, own.z));
-float3 _5858;
+float3 _5844;
 if (boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].normal].numTiles == 0u)
 {
-_5858 = in.sun;
+_5844 = in.sun;
 }
 else
 {
@@ -3250,16 +3250,16 @@ uint param_39 = boundCameras._all[boundObjects._all[min(in.number, _1698.lastObj
 uint param_40 = boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].normal].numTiles;
 uint param_41 = boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].normal].shadowMap;
 float3 param_42 = in.seen;
-_5858 = in.sun * GetSunInAir(param_39, param_40, param_41, param_42, pictures, samplers, boundTiles);
+_5844 = in.sun * GetSunInAir(param_39, param_40, param_41, param_42, pictures, samplers, boundTiles);
 }
-float3 lit = own * (in.gloss + _5858);
+float3 lit = own * (in.gloss + _5844);
 out.colour = float4((lit * in.haze.w) + (in.haze.xyz * part_1), part_1) * GetThickness(pictures, samplers, boundCameras, boundObjects, in.number, _1698, gl_FragCoord, in.open);
 return out;
 }
-if (_5916)
+if (_5902)
 {
-uint _5924 = min(in.number, _1698.lastObject);
-float3x3 turned = float3x3(float3(boundObjects._all[_5924].world[0]), float3(boundObjects._all[_5924].world[1]), float3(boundObjects._all[_5924].world[2]));
+uint _5910 = min(in.number, _1698.lastObject);
+float3x3 turned = float3x3(float3(boundObjects._all[_5910].world[0]), float3(boundObjects._all[_5910].world[1]), float3(boundObjects._all[_5910].world[2]));
 float size_1 = fast::max(length(turned[0]), 9.9999999747524270787835121154785e-07);
 float3x3 back = transpose(turned) * (1.0 / (size_1 * size_1));
 float3 right_1 = dfdx(in.seen);
@@ -3271,98 +3271,98 @@ float3 param_46 = (back * right_1) * size_1;
 float3 param_47 = (back * down_1) * size_1;
 float3 param_48 = fast::normalize((back * cross(right_1, down_1)) + float3(0.0, 9.9999999600419720025001879548654e-13, 0.0));
 float3 param_49 = fast::normalize(back * (float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].eye) - in.seen));
-float3 _6001 = GetIce(param_43, param_44, param_45, param_46, param_47, param_48, param_49, pictures, samplers, boundCameras, boundObjects, in.number, _1698, in.seen);
-plain.x = _6001.x;
-plain.y = _6001.y;
-plain.z = _6001.z;
+float3 _5987 = GetIce(param_43, param_44, param_45, param_46, param_47, param_48, param_49, pictures, samplers, boundCameras, boundObjects, in.number, _1698, in.seen);
+plain.x = _5987.x;
+plain.y = _5987.y;
+plain.z = _5987.z;
 }
 float3 shine = float3(0.0);
 float3 level0 = float3(0.0, 1.0, 0.0);
 float puddle = 0.0;
 float pixel = 0.0;
-if (_6012)
+if (_5998)
 {
 pixel = fast::max(length(dfdx(in.seen.xz)), length(dfdy(in.seen.xz)));
 level0 = fast::normalize(facing + float3(0.0, 9.9999997473787516355514526367188e-06, 0.0));
 float3 param_50 = level0;
 puddle = GetPuddle(param_50, boundCameras, boundObjects, in.number, _1698, in.seen);
 }
-bool _6036;
-if (_6030)
+bool _6022;
+if (_6016)
 {
-_6036 = in.isLit != 0u;
+_6022 = in.isLit != 0u;
 }
 else
 {
-_6036 = _6030;
+_6022 = _6016;
 }
-if (_6036)
+if (_6022)
 {
 uint param_51 = boundMaterials._all[min(in.material, _1698.lastMaterial)].sun;
 uint kind = GetSunKind(param_51);
 float4 own_1 = mix(float4(boundMaterials._all[min(in.material, _1698.lastMaterial)].diffuse), in.shade, float4(((device float*)&boundMaterials._all[min(in.material, _1698.lastMaterial)].ambient)[3u]));
-bool _6085;
+bool _6071;
 if (probed)
 {
-bool _6073 = boundMaterials._all[min(in.material, _1698.lastMaterial)].sun == 1u;
-bool _6084;
-if (!_6073)
+bool _6059 = boundMaterials._all[min(in.material, _1698.lastMaterial)].sun == 1u;
+bool _6070;
+if (!_6059)
 {
-_6084 = boundMaterials._all[min(in.material, _1698.lastMaterial)].sun == 2u;
+_6070 = boundMaterials._all[min(in.material, _1698.lastMaterial)].sun == 2u;
 }
 else
 {
-_6084 = _6073;
+_6070 = _6059;
 }
-_6085 = _6084;
+_6071 = _6070;
 }
 else
 {
-_6085 = probed;
+_6071 = probed;
 }
-if (_6085)
+if (_6071)
 {
-uint _6091 = min(in.material, _1698.lastMaterial);
-own_1.x = float3(boundMaterials._all[_6091].diffuse[0], boundMaterials._all[_6091].diffuse[1], boundMaterials._all[_6091].diffuse[2]).x;
-own_1.y = float3(boundMaterials._all[_6091].diffuse[0], boundMaterials._all[_6091].diffuse[1], boundMaterials._all[_6091].diffuse[2]).y;
-own_1.z = float3(boundMaterials._all[_6091].diffuse[0], boundMaterials._all[_6091].diffuse[1], boundMaterials._all[_6091].diffuse[2]).z;
+uint _6077 = min(in.material, _1698.lastMaterial);
+own_1.x = float3(boundMaterials._all[_6077].diffuse[0], boundMaterials._all[_6077].diffuse[1], boundMaterials._all[_6077].diffuse[2]).x;
+own_1.y = float3(boundMaterials._all[_6077].diffuse[0], boundMaterials._all[_6077].diffuse[1], boundMaterials._all[_6077].diffuse[2]).y;
+own_1.z = float3(boundMaterials._all[_6077].diffuse[0], boundMaterials._all[_6077].diffuse[1], boundMaterials._all[_6077].diffuse[2]).z;
 }
 bool shaded = (boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].numTiles != 0u) && (kind < 2u);
 float shadow = 1.0;
-bool _6116;
+bool _6102;
 if (shines)
 {
-_6116 = shaded;
+_6102 = shaded;
 }
 else
 {
-_6116 = fast::max(in.sun.x, fast::max(in.sun.y, in.sun.z)) > 0.00200000009499490261077880859375;
+_6102 = fast::max(in.sun.x, fast::max(in.sun.y, in.sun.z)) > 0.00200000009499490261077880859375;
 }
-if (_6116)
+if (_6102)
 {
 uint param_52 = kind;
 float param_53 = in.open;
 float param_54 = GetShadow(pictures, samplers, boundTiles, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen);
 shadow = GetSun(param_52, param_53, param_54);
 }
-float3 _6141;
+float3 _6127;
 if (shines)
 {
-_6141 = float3(0.0);
+_6127 = float3(0.0);
 }
 else
 {
-_6141 = in.lamp.xyz * GetLampLoss(pictures, samplers, boundTiles, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen, in.lamp);
+_6127 = in.lamp.xyz * GetLampLoss(pictures, samplers, boundTiles, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen, in.lamp);
 }
-float3 lost = _6141;
+float3 lost = _6127;
 float4 around_1 = GetFree(pictures, samplers, boundCameras, boundObjects, in.number, _1698, gl_FragCoord, depthSlope);
-if (_6152)
+if (_6138)
 {
-float4 _6158 = plain;
-float3 _6160 = _6158.xyz * mix(0.7200000286102294921875, 0.5, puddle);
-plain.x = _6160.x;
-plain.y = _6160.y;
-plain.z = _6160.z;
+float4 _6144 = plain;
+float3 _6146 = _6144.xyz * mix(0.7200000286102294921875, 0.5, puddle);
+plain.x = _6146.x;
+plain.y = _6146.y;
+plain.z = _6146.z;
 }
 float param_55 = around_1.x;
 float3 param_56 = fast::clamp(plain.xyz, float3(0.0), float3(1.0));
@@ -3374,58 +3374,58 @@ if (probed)
 float3 param_58 = cross(dfdx(in.seen), dfdy(in.seen));
 float3 param_59 = facing;
 everywhere = GetEverywhere(param_58, param_59, around_, boundCameras, boundObjects, in.number, _1698, in.seen) * free;
-float4 _6196 = around_1;
+float4 _6182 = around_1;
 float3 param_60 = fast::clamp(own_1.xyz, float3(0.0), float3(1.0));
-float3 _6206 = (everywhere + _6196.yzw) * ToLight(param_60);
-around_1.y = _6206.x;
-around_1.z = _6206.y;
-around_1.w = _6206.z;
+float3 _6192 = (everywhere + _6182.yzw) * ToLight(param_60);
+around_1.y = _6192.x;
+around_1.z = _6192.y;
+around_1.w = _6192.z;
 free = float3(1.0);
+}
+float3 _6200;
+if (shines)
+{
+_6200 = float3(0.0);
+}
+else
+{
+_6200 = (in.gloss - in.lamp.xyz) * (float3(1.0) - free);
 }
 float3 _6214;
 if (shines)
 {
-_6214 = float3(0.0);
+_6214 = float3(1.0);
 }
 else
 {
-_6214 = (in.gloss - in.lamp.xyz) * (float3(1.0) - free);
+_6214 = change.xyz;
 }
-float3 _6228;
+float3 _6222;
 if (shines)
 {
-_6228 = float3(1.0);
+_6222 = float3(0.0);
 }
 else
 {
-_6228 = change.xyz;
+_6222 = around_1.yzw;
 }
-float3 _6236;
+light = float4(((((in.gloss - _6200) * _6214) + _6222) - lost) + (((in.sun + (lost * in.lamp.w)) * shadow) * change.w), fast::clamp(own_1.w, 0.0, 1.0));
 if (shines)
 {
-_6236 = float3(0.0);
-}
-else
-{
-_6236 = around_1.yzw;
-}
-light = float4(((((in.gloss - _6214) * _6228) + _6236) - lost) + (((in.sun + (lost * in.lamp.w)) * shadow) * change.w), fast::clamp(own_1.w, 0.0, 1.0));
-if (shines)
-{
-float _6269;
+float _6255;
 if (mirrors)
 {
-_6269 = 1.0 - boundMaterials._all[min(in.material, _1698.lastMaterial)].polish;
+_6255 = 1.0 - boundMaterials._all[min(in.material, _1698.lastMaterial)].polish;
 }
 else
 {
-_6269 = boundMaterials._all[min(in.material, _1698.lastMaterial)].roughness;
+_6255 = boundMaterials._all[min(in.material, _1698.lastMaterial)].roughness;
 }
-float roughness = _6269;
-float3 _6300;
+float roughness = _6255;
+float3 _6286;
 if (probed || (kind > 1u))
 {
-_6300 = float3(1.0);
+_6286 = float3(1.0);
 }
 else
 {
@@ -3435,37 +3435,37 @@ float3 param_63 = float3(boundCameras._all[boundObjects._all[min(in.number, _169
 float3 param_64 = float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].sky[3]);
 float3 param_65 = facing;
 float param_66 = in.open;
-_6300 = GetSky(param_61, param_62, param_63, param_64, param_65, param_66);
+_6286 = GetSky(param_61, param_62, param_63, param_64, param_65, param_66);
 }
-float _6350;
+float _6336;
 if (byLamp)
 {
-_6350 = boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].lamp;
+_6336 = boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].lamp;
 }
 else
 {
-_6350 = 0.0;
+_6336 = 0.0;
 }
-float _6362;
+float _6348;
 if (shines)
 {
-_6362 = GetLamp(pictures, samplers, boundTiles, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen);
+_6348 = GetLamp(pictures, samplers, boundTiles, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen);
 }
 else
 {
-_6362 = 1.0;
+_6348 = 1.0;
 }
 uint param_67 = boundObjects._all[min(in.number, _1698.lastObject)].firstLight;
 int param_68 = boundObjects._all[min(in.number, _1698.lastObject)].numLights;
 float3 param_69 = in.gloss;
-float3 param_70 = _6300 * free;
+float3 param_70 = _6286 * free;
 float3 param_71 = own_1.xyz;
 float param_72 = in.open;
 bool param_73 = shaded;
 bool param_74 = kind == 1u;
 float param_75 = shadow;
-float param_76 = _6350;
-float param_77 = _6362;
+float param_76 = _6336;
+float param_77 = _6348;
 float3 param_78 = facing;
 float3 param_79 = in.seen;
 float3 param_80 = float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].eye);
@@ -3479,10 +3479,10 @@ sLit param_86 = lit_1;
 float3 dark = GetDark(param_86);
 float3 bright = fast::clamp(lit_1.light + lit_1.sun, float3(0.0), float3(1.0));
 float3 through = around_1.yzw + in.sun;
-float3 _6459 = fast::clamp(mix(mix(dark, bright, float3(shadow)), lit_1.around * mix(0.5, 1.0, shadow), float3(boundMaterials._all[min(in.material, _1698.lastMaterial)].metal)) + through, float3(0.0), float3(1.0));
-light.x = _6459.x;
-light.y = _6459.y;
-light.z = _6459.z;
+float3 _6445 = fast::clamp(mix(mix(dark, bright, float3(shadow)), lit_1.around * mix(0.5, 1.0, shadow), float3(boundMaterials._all[min(in.material, _1698.lastMaterial)].metal)) + through, float3(0.0), float3(1.0));
+light.x = _6445.x;
+light.y = _6445.y;
+light.z = _6445.z;
 shine = lit_1.shine;
 if (mirrors)
 {
@@ -3492,26 +3492,26 @@ float param_89 = roughness;
 float param_90 = around_1.x;
 float3 param_91 = everywhere;
 float3 param_92;
-float3 _6507 = GetReflected(param_87, param_88, param_89, param_90, param_91, param_92, around_, pictures, samplers, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
+float3 _6493 = GetReflected(param_87, param_88, param_89, param_90, param_91, param_92, around_, pictures, samplers, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
 float3 part_2 = param_92;
-shine += _6507;
-float3 _6538 = (fast::clamp(mix(dark, bright, float3(shadow)) + through, float3(0.0), float3(1.0)) * (1.0 - boundMaterials._all[min(in.material, _1698.lastMaterial)].metal)) * (1.0 - fast::max(part_2.x, fast::max(part_2.y, part_2.z)));
-light.x = _6538.x;
-light.y = _6538.y;
-light.z = _6538.z;
+shine += _6493;
+float3 _6524 = (fast::clamp(mix(dark, bright, float3(shadow)) + through, float3(0.0), float3(1.0)) * (1.0 - boundMaterials._all[min(in.material, _1698.lastMaterial)].metal)) * (1.0 - fast::max(part_2.x, fast::max(part_2.y, part_2.z)));
+light.x = _6524.x;
+light.y = _6524.y;
+light.z = _6524.z;
 }
 }
 }
-bool _6550;
-if (_6545)
+bool _6536;
+if (_6531)
 {
-_6550 = in.isLit != 0u;
+_6536 = in.isLit != 0u;
 }
 else
 {
-_6550 = _6545;
+_6536 = _6531;
 }
-if (_6550)
+if (_6536)
 {
 float3 param_93 = in.gloss;
 float3 param_94 = level0;
@@ -3520,74 +3520,74 @@ float param_96 = pixel;
 float param_97 = in.open;
 float3 param_98 = ToLight(param_93);
 float param_99;
-float3 _6567 = GetWetShine(param_94, param_95, param_96, param_97, param_98, param_99, around_, pictures, samplers, boundCameras, boundObjects, in.number, _1698, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
+float3 _6553 = GetWetShine(param_94, param_95, param_96, param_97, param_98, param_99, around_, pictures, samplers, boundCameras, boundObjects, in.number, _1698, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
 float part_3 = param_99;
-shine += _6567;
-float4 _6573 = light;
-float3 _6575 = _6573.xyz * (1.0 - part_3);
-light.x = _6575.x;
-light.y = _6575.y;
-light.z = _6575.z;
+shine += _6553;
+float4 _6559 = light;
+float3 _6561 = _6559.xyz * (1.0 - part_3);
+light.x = _6561.x;
+light.y = _6561.y;
+light.z = _6561.z;
 }
 if (boundMaterials._all[min(in.material, _1698.lastMaterial)].shines < 0.0)
 {
-float4 _6598 = light;
-float3 _6600 = _6598.xyz * (1.0 - boundMaterials._all[min(in.material, _1698.lastMaterial)].shines);
-light.x = _6600.x;
-light.y = _6600.y;
-light.z = _6600.z;
+float4 _6584 = light;
+float3 _6586 = _6584.xyz * (1.0 - boundMaterials._all[min(in.material, _1698.lastMaterial)].shines);
+light.x = _6586.x;
+light.y = _6586.y;
+light.z = _6586.z;
 }
 else
 {
-float4 _6614 = light;
-float3 _6617 = _6614.xyz + float3(boundMaterials._all[min(in.material, _1698.lastMaterial)].shines);
-light.x = _6617.x;
-light.y = _6617.y;
-light.z = _6617.z;
+float4 _6600 = light;
+float3 _6603 = _6600.xyz + float3(boundMaterials._all[min(in.material, _1698.lastMaterial)].shines);
+light.x = _6603.x;
+light.y = _6603.y;
+light.z = _6603.z;
 }
-if (_6626)
+if (_6612)
 {
-float _6641;
+float _6627;
 if (boundMaterials._all[min(in.material, _1698.lastMaterial)].combine == 5u)
 {
-_6641 = boundMaterials._all[min(in.material, _1698.lastMaterial)].alpha;
+_6627 = boundMaterials._all[min(in.material, _1698.lastMaterial)].alpha;
 }
 else
 {
-_6641 = plain.w * light.w;
+_6627 = plain.w * light.w;
 }
-float3 _6665;
+float3 _6651;
 if (in.isLit != 0u)
 {
 float3 param_100 = in.gloss;
-_6665 = ToLight(param_100);
+_6651 = ToLight(param_100);
 }
 else
 {
-_6665 = float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].horizon);
+_6651 = float3(boundCameras._all[boundObjects._all[min(in.number, _1698.lastObject)].camera].horizon);
 }
 float3 param_101 = float3(0.75);
-float3 _6685;
+float3 _6671;
 if (in.isLit != 0u)
 {
-_6685 = light.xyz;
+_6671 = light.xyz;
 }
 else
 {
-_6685 = float3(1.0);
+_6671 = float3(1.0);
 }
 float3 param_102 = plain.xyz * light.xyz;
-float param_103 = _6641;
+float param_103 = _6627;
 bool param_104 = boundMaterials._all[min(in.material, _1698.lastMaterial)].combine != 5u;
-float3 param_105 = _6665;
-float3 param_106 = ToLinear(param_101) * _6685;
-float4 _6700 = GetWater(param_102, param_103, param_104, param_105, param_106, around_, pictures, samplers, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
-out.colour = _6700;
-float4 _6701 = out.colour;
-float3 _6708 = (_6701.xyz * in.haze.w) + in.haze.xyz;
-out.colour.x = _6708.x;
-out.colour.y = _6708.y;
-out.colour.z = _6708.z;
+float3 param_105 = _6651;
+float3 param_106 = ToLinear(param_101) * _6671;
+float4 _6686 = GetWater(param_102, param_103, param_104, param_105, param_106, around_, pictures, samplers, in.facing, boundCameras, boundObjects, in.number, _1698, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
+out.colour = _6686;
+float4 _6687 = out.colour;
+float3 _6694 = (_6687.xyz * in.haze.w) + in.haze.xyz;
+out.colour.x = _6694.x;
+out.colour.y = _6694.y;
+out.colour.z = _6694.z;
 return out;
 }
 switch (boundMaterials._all[min(in.material, _1698.lastMaterial)].combine)
@@ -3623,47 +3623,47 @@ out.colour = plain;
 break;
 }
 }
-bool _6805;
+bool _6791;
 if (holes)
 {
-_6805 = out.colour.w < boundMaterials._all[min(in.material, _1698.lastMaterial)].leastAlpha;
+_6791 = out.colour.w < boundMaterials._all[min(in.material, _1698.lastMaterial)].leastAlpha;
 }
 else
 {
-_6805 = holes;
+_6791 = holes;
 }
-if (_6805)
+if (_6791)
 {
 discard_fragment();
 }
-if (_6810)
+if (_6796)
 {
-bool _6818;
-if (_6813)
+bool _6804;
+if (_6799)
 {
-_6818 = in.isLit == 0u;
+_6804 = in.isLit == 0u;
 }
 else
 {
-_6818 = _6813;
+_6804 = _6799;
 }
-float3 _6819;
-if (_6818)
+float3 _6805;
+if (_6804)
 {
-_6819 = plain.xyz * light.xyz;
+_6805 = plain.xyz * light.xyz;
 }
 else
 {
-_6819 = plain.xyz;
+_6805 = plain.xyz;
 }
-float3 param_107 = _6819;
+float3 param_107 = _6805;
 float3 param_108 = facing;
 uint param_109 = in.number;
-float3 _6836 = ShowSurface(param_107, param_108, param_109);
-out.colour.x = _6836.x;
-out.colour.y = _6836.y;
-out.colour.z = _6836.z;
-if (_6843)
+float3 _6822 = ShowSurface(param_107, param_108, param_109);
+out.colour.x = _6822.x;
+out.colour.y = _6822.y;
+out.colour.z = _6822.z;
+if (_6829)
 {
 return out;
 }
@@ -3672,75 +3672,75 @@ else
 {
 if (onScreen)
 {
-float4 _6851 = out.colour;
-float3 _6853 = _6851.xyz + in.gloss;
-out.colour.x = _6853.x;
-out.colour.y = _6853.y;
-out.colour.z = _6853.z;
+float4 _6837 = out.colour;
+float3 _6839 = _6837.xyz + in.gloss;
+out.colour.x = _6839.x;
+out.colour.y = _6839.y;
+out.colour.z = _6839.z;
 }
 else
 {
-float3 _6869;
+float3 _6855;
 if (boundMaterials._all[min(in.material, _1698.lastMaterial)].isClear != 0u)
 {
-_6869 = shine / float3(fast::max(out.colour.w, 0.0500000007450580596923828125));
+_6855 = shine / float3(fast::max(out.colour.w, 0.0500000007450580596923828125));
 }
 else
 {
-_6869 = shine;
+_6855 = shine;
 }
+float4 _6867 = out.colour;
+float3 _6869 = _6867.xyz + _6855;
+out.colour.x = _6869.x;
+out.colour.y = _6869.y;
+out.colour.z = _6869.z;
+}
+}
+if (_6878)
+{
 float4 _6881 = out.colour;
-float3 _6883 = _6881.xyz + _6869;
-out.colour.x = _6883.x;
-out.colour.y = _6883.y;
-out.colour.z = _6883.z;
+float3 _6888 = (_6881.xyz * in.haze.w) + in.haze.xyz;
+out.colour.x = _6888.x;
+out.colour.y = _6888.y;
+out.colour.z = _6888.z;
 }
-}
-if (_6892)
+bool _6905;
+if (_6895)
 {
-float4 _6895 = out.colour;
-float3 _6902 = (_6895.xyz * in.haze.w) + in.haze.xyz;
-out.colour.x = _6902.x;
-out.colour.y = _6902.y;
-out.colour.z = _6902.z;
-}
-bool _6919;
-if (_6909)
-{
-_6919 = boundMaterials._all[min(in.material, _1698.lastMaterial)].darkens != 0u;
+_6905 = boundMaterials._all[min(in.material, _1698.lastMaterial)].darkens != 0u;
 }
 else
 {
-_6919 = _6909;
+_6905 = _6895;
 }
-if (_6919)
+if (_6905)
 {
 float3 param_110 = float3(1.0 - fast::clamp(out.colour.w, 0.0, 1.0));
 float dark_1 = 1.0 - ToLinear(param_110).x;
-float _6940;
+float _6926;
 if (boundMaterials._all[min(in.material, _1698.lastMaterial)].darkens == 2u)
 {
-_6940 = 0.0;
+_6926 = 0.0;
 }
 else
 {
 float3 param_111 = float3(fast::max(out.colour.x, fast::max(out.colour.y, out.colour.z)));
-_6940 = ToSeen(param_111).x;
+_6926 = ToSeen(param_111).x;
 }
-float own_2 = _6940;
+float own_2 = _6926;
 out.colour.w = mix(dark_1, out.colour.w, own_2);
 if (boundMaterials._all[min(in.material, _1698.lastMaterial)].darkens == 2u)
 {
 out.colour.w *= in.haze.w;
 }
 }
-if (_6978)
+if (_6964)
 {
-float4 _6981 = out.colour;
-float3 _6985 = fast::clamp(_6981.xyz, float3(0.0), float3(1.0));
-out.colour.x = _6985.x;
-out.colour.y = _6985.y;
-out.colour.z = _6985.z;
+float4 _6967 = out.colour;
+float3 _6971 = fast::clamp(_6967.xyz, float3(0.0), float3(1.0));
+out.colour.x = _6971.x;
+out.colour.y = _6971.y;
+out.colour.z = _6971.z;
 }
 return out;
 }
@@ -5073,13 +5073,13 @@ sMaterial _all[1];
 
 constant int bumps_tmp [[function_constant(12)]];
 constant int bumps = is_function_constant_defined(bumps_tmp) ? bumps_tmp : 0;
-constant bool _3959 = (bumps > 0);
-constant bool _4006 = (bumps > 1);
-constant bool _4279 = (iceLooks > 0);
-constant bool _4341 = (wet > 0);
+constant bool _4019 = (bumps > 0);
+constant bool _4066 = (bumps > 1);
+constant bool _4687 = (iceLooks > 0);
+constant bool _4749 = (wet > 0);
 constant bool mirrors_tmp [[function_constant(9)]];
 constant bool mirrors = is_function_constant_defined(mirrors_tmp) ? mirrors_tmp : false;
-constant bool _4507 = (wet > 0);
+constant bool _4915 = (wet > 0);
 constant int effect_tmp [[function_constant(13)]];
 constant int effect = is_function_constant_defined(effect_tmp) ? effect_tmp : 0;
 constant int halved_tmp [[function_constant(16)]];
@@ -6164,94 +6164,214 @@ float2 down = dfdy(in.place) * exp2(finer);
 if (_3898)
 {
 float3 picture = float3(0.0);
-for (uint i = 0u; i < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers; i++)
+if (0u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
 {
-uint param = i;
+uint param = 0u;
 float2 param_1 = in.place;
 float2 param_2 = right;
 float2 param_3 = down;
-picture += (PictureAt(param, param_1, param_2, param_3, pictures, samplers).xyz * in.weights[i]);
+picture += (PictureAt(param, param_1, param_2, param_3, pictures, samplers).xyz * in.weights.x);
 }
-float3 param_4 = picture;
-float3 param_5 = in.facing;
-uint param_6 = 4294967295u;
-out.colour = float4(ShowSurface(param_4, param_5, param_6), 1.0);
+if (1u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+uint param_4 = 1u;
+float2 param_5 = in.place;
+float2 param_6 = right;
+float2 param_7 = down;
+picture += (PictureAt(param_4, param_5, param_6, param_7, pictures, samplers).xyz * in.weights.y);
+}
+if (2u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+uint param_8 = 2u;
+float2 param_9 = in.place;
+float2 param_10 = right;
+float2 param_11 = down;
+picture += (PictureAt(param_8, param_9, param_10, param_11, pictures, samplers).xyz * in.weights.z);
+}
+if (3u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+uint param_12 = 3u;
+float2 param_13 = in.place;
+float2 param_14 = right;
+float2 param_15 = down;
+picture += (PictureAt(param_12, param_13, param_14, param_15, pictures, samplers).xyz * in.weights.w);
+}
+float3 param_16 = picture;
+float3 param_17 = in.facing;
+uint param_18 = 4294967295u;
+out.colour = float4(ShowSurface(param_16, param_17, param_18), 1.0);
 return out;
 }
 float2 place = in.place;
 float4 change = float4(1.0);
-if (_3959)
+if (_4019)
 {
 float2 size = float2(int2(pictures[0].get_width(), pictures[0].get_height()));
-float2 param_7 = right;
-float2 param_8 = down;
-float2 param_9 = size;
-sLie lie = FindLie(param_7, param_8, param_9, boundCameras, boundObjects, in.number, _947, in.seen);
+float2 param_19 = right;
+float2 param_20 = down;
+float2 param_21 = size;
+sLie lie = FindLie(param_19, param_20, param_21, boundCameras, boundObjects, in.number, _947, in.seen);
 float4 heights = in.weights * float4(boundMaterials._all[min(in.material, _947.lastMaterial)].heights);
 float fade = fast::clamp(1.5 - (lie.away * 0.4000000059604644775390625), 0.0, 1.0);
-bool _3996 = fade > 0.0;
-bool _4003;
-if (_3996)
+bool _4056 = fade > 0.0;
+bool _4063;
+if (_4056)
 {
-_4003 = dot(heights, float4(1.0)) > 0.00999999977648258209228515625;
+_4063 = dot(heights, float4(1.0)) > 0.00999999977648258209228515625;
 }
 else
 {
-_4003 = _3996;
+_4063 = _4056;
 }
-if (_4003)
+if (_4063)
 {
-if (_4006)
+if (_4066)
 {
 float here = 0.0;
 float around = 0.0;
 float wide = fast::max(4.0 / fast::max(lie.away, 0.001000000047497451305389404296875), 1.0);
-for (uint i_1 = 0u; i_1 < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers; i_1++)
+if (0u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
 {
-if (heights[i_1] > 0.00999999977648258209228515625)
+if (heights.x > 0.00999999977648258209228515625)
 {
-uint param_10 = i_1;
-uint param_11 = 4u;
-float2 param_12 = place;
-float2 param_13 = right * wide;
-float2 param_14 = down * wide;
-here += (GetHeight(param_10, param_11, param_12, param_13, param_14, pictures, samplers) * heights[i_1]);
-uint param_15 = i_1;
-uint param_16 = 4u;
-float2 param_17 = place;
-float2 param_18 = float2(1.0, 0.0);
-float2 param_19 = float2(0.0, 1.0);
-around += (GetHeight(param_15, param_16, param_17, param_18, param_19, pictures, samplers) * heights[i_1]);
+uint param_22 = 0u;
+uint param_23 = 4u;
+float2 param_24 = place;
+float2 param_25 = right * wide;
+float2 param_26 = down * wide;
+here += (GetHeight(param_22, param_23, param_24, param_25, param_26, pictures, samplers) * heights.x);
+uint param_27 = 0u;
+uint param_28 = 4u;
+float2 param_29 = place;
+float2 param_30 = float2(1.0, 0.0);
+float2 param_31 = float2(0.0, 1.0);
+around += (GetHeight(param_27, param_28, param_29, param_30, param_31, pictures, samplers) * heights.x);
 }
 }
-sLie param_20 = lie;
-float2 param_21 = size;
-float param_22 = here;
-float param_23 = around;
-place += (Shift(param_20, param_21, param_22, param_23, boundCameras, boundObjects, in.number, _947, in.seen) * fade);
+if (1u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+if (heights.y > 0.00999999977648258209228515625)
+{
+uint param_32 = 1u;
+uint param_33 = 4u;
+float2 param_34 = place;
+float2 param_35 = right * wide;
+float2 param_36 = down * wide;
+here += (GetHeight(param_32, param_33, param_34, param_35, param_36, pictures, samplers) * heights.y);
+uint param_37 = 1u;
+uint param_38 = 4u;
+float2 param_39 = place;
+float2 param_40 = float2(1.0, 0.0);
+float2 param_41 = float2(0.0, 1.0);
+around += (GetHeight(param_37, param_38, param_39, param_40, param_41, pictures, samplers) * heights.y);
+}
+}
+if (2u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+if (heights.z > 0.00999999977648258209228515625)
+{
+uint param_42 = 2u;
+uint param_43 = 4u;
+float2 param_44 = place;
+float2 param_45 = right * wide;
+float2 param_46 = down * wide;
+here += (GetHeight(param_42, param_43, param_44, param_45, param_46, pictures, samplers) * heights.z);
+uint param_47 = 2u;
+uint param_48 = 4u;
+float2 param_49 = place;
+float2 param_50 = float2(1.0, 0.0);
+float2 param_51 = float2(0.0, 1.0);
+around += (GetHeight(param_47, param_48, param_49, param_50, param_51, pictures, samplers) * heights.z);
+}
+}
+if (3u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+if (heights.w > 0.00999999977648258209228515625)
+{
+uint param_52 = 3u;
+uint param_53 = 4u;
+float2 param_54 = place;
+float2 param_55 = right * wide;
+float2 param_56 = down * wide;
+here += (GetHeight(param_52, param_53, param_54, param_55, param_56, pictures, samplers) * heights.w);
+uint param_57 = 3u;
+uint param_58 = 4u;
+float2 param_59 = place;
+float2 param_60 = float2(1.0, 0.0);
+float2 param_61 = float2(0.0, 1.0);
+around += (GetHeight(param_57, param_58, param_59, param_60, param_61, pictures, samplers) * heights.w);
+}
+}
+sLie param_62 = lie;
+float2 param_63 = size;
+float param_64 = here;
+float param_65 = around;
+place += (Shift(param_62, param_63, param_64, param_65, boundCameras, boundObjects, in.number, _947, in.seen) * fade);
 }
 float2 slope = float2(0.0);
-for (uint i_2 = 0u; i_2 < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers; i_2++)
+if (0u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
 {
-if (heights[i_2] > 0.00999999977648258209228515625)
+if (heights.x > 0.00999999977648258209228515625)
 {
-uint param_24 = i_2;
-uint param_25 = 4u;
-float2 param_26 = place;
-float2 param_27 = right;
-float2 param_28 = down;
-float2 param_29 = size;
-float param_30 = lie.away;
-slope += (GetSlope(param_24, param_25, param_26, param_27, param_28, param_29, param_30, pictures, samplers) * heights[i_2]);
+uint param_66 = 0u;
+uint param_67 = 4u;
+float2 param_68 = place;
+float2 param_69 = right;
+float2 param_70 = down;
+float2 param_71 = size;
+float param_72 = lie.away;
+slope += (GetSlope(param_66, param_67, param_68, param_69, param_70, param_71, param_72, pictures, samplers) * heights.x);
+}
+}
+if (1u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+if (heights.y > 0.00999999977648258209228515625)
+{
+uint param_73 = 1u;
+uint param_74 = 4u;
+float2 param_75 = place;
+float2 param_76 = right;
+float2 param_77 = down;
+float2 param_78 = size;
+float param_79 = lie.away;
+slope += (GetSlope(param_73, param_74, param_75, param_76, param_77, param_78, param_79, pictures, samplers) * heights.y);
+}
+}
+if (2u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+if (heights.z > 0.00999999977648258209228515625)
+{
+uint param_80 = 2u;
+uint param_81 = 4u;
+float2 param_82 = place;
+float2 param_83 = right;
+float2 param_84 = down;
+float2 param_85 = size;
+float param_86 = lie.away;
+slope += (GetSlope(param_80, param_81, param_82, param_83, param_84, param_85, param_86, pictures, samplers) * heights.z);
+}
+}
+if (3u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+if (heights.w > 0.00999999977648258209228515625)
+{
+uint param_87 = 3u;
+uint param_88 = 4u;
+float2 param_89 = place;
+float2 param_90 = right;
+float2 param_91 = down;
+float2 param_92 = size;
+float param_93 = lie.away;
+slope += (GetSlope(param_87, param_88, param_89, param_90, param_91, param_92, param_93, pictures, samplers) * heights.w);
 }
 }
 float3 normal = fast::normalize(in.facing + float3(0.0, 9.9999997473787516355514526367188e-06, 0.0));
-sLie param_31 = lie;
-float3 param_32 = normal;
-float2 param_33 = (slope * 10.0) * fade;
-float3 param_34 = normal;
-float3 param_35 = Bend(param_31, param_32, param_33);
-change = GetChange(param_34, param_35, boundCameras, boundObjects, in.number, _947, boundLights);
+sLie param_94 = lie;
+float3 param_95 = normal;
+float2 param_96 = (slope * 10.0) * fade;
+float3 param_97 = normal;
+float3 param_98 = Bend(param_94, param_95, param_96);
+change = GetChange(param_97, param_98, boundCameras, boundObjects, in.number, _947, boundLights);
 }
 }
 float3 plain = float3(0.0);
@@ -6262,92 +6382,153 @@ float3 inShadow = in.gloss;
 float loss = GetLampLoss(pictures, samplers, boundTiles, boundCameras, boundObjects, in.number, _947, in.facing, in.seen, in.lamp);
 if (loss > 0.0)
 {
-float3 param_36 = lit;
-float3 param_37 = fast::max(ToLinear(param_36) - (in.lamp.xyz * loss), float3(0.0));
-lit = ToSeen(param_37);
-float3 param_38 = inShadow;
-float3 param_39 = fast::max(ToLinear(param_38) - (in.lamp.xyz * loss), float3(0.0));
-inShadow = ToSeen(param_39);
+float3 param_99 = lit;
+float3 param_100 = fast::max(ToLinear(param_99) - (in.lamp.xyz * loss), float3(0.0));
+lit = ToSeen(param_100);
+float3 param_101 = inShadow;
+float3 param_102 = fast::max(ToLinear(param_101) - (in.lamp.xyz * loss), float3(0.0));
+inShadow = ToSeen(param_102);
 }
-float3 _4203;
-for (uint i_3 = 0u; i_3 < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers; i_3++)
+if (0u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
 {
+float3 _4467;
 if (probed)
 {
-_4203 = float3(in.weights[i_3]);
+_4467 = float3(in.weights.x);
 }
 else
 {
-_4203 = fast::clamp(lit * in.weights[i_3], float3(0.0), float3(1.0));
+_4467 = fast::clamp(lit * in.weights.x, float3(0.0), float3(1.0));
 }
-float3 part = _4203;
-uint param_40 = i_3;
-float2 param_41 = place;
-float2 param_42 = right;
-float2 param_43 = down;
-plain += (PictureAt(param_40, param_41, param_42, param_43, pictures, samplers).xyz * part);
+float3 part = _4467;
+uint param_103 = 0u;
+float2 param_104 = place;
+float2 param_105 = right;
+float2 param_106 = down;
+plain += (PictureAt(param_103, param_104, param_105, param_106, pictures, samplers).xyz * part);
 _all += part;
-dark += fast::clamp(inShadow * in.weights[i_3], float3(0.0), float3(1.0));
+dark += fast::clamp(inShadow * in.weights.x, float3(0.0), float3(1.0));
+}
+if (1u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+float3 _4517;
+if (probed)
+{
+_4517 = float3(in.weights.y);
+}
+else
+{
+_4517 = fast::clamp(lit * in.weights.y, float3(0.0), float3(1.0));
+}
+float3 part_1 = _4517;
+uint param_107 = 1u;
+float2 param_108 = place;
+float2 param_109 = right;
+float2 param_110 = down;
+plain += (PictureAt(param_107, param_108, param_109, param_110, pictures, samplers).xyz * part_1);
+_all += part_1;
+dark += fast::clamp(inShadow * in.weights.y, float3(0.0), float3(1.0));
+}
+)metal",
+R"metal(if (2u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+float3 _4567;
+if (probed)
+{
+_4567 = float3(in.weights.z);
+}
+else
+{
+_4567 = fast::clamp(lit * in.weights.z, float3(0.0), float3(1.0));
+}
+float3 part_2 = _4567;
+uint param_111 = 2u;
+float2 param_112 = place;
+float2 param_113 = right;
+float2 param_114 = down;
+plain += (PictureAt(param_111, param_112, param_113, param_114, pictures, samplers).xyz * part_2);
+_all += part_2;
+dark += fast::clamp(inShadow * in.weights.z, float3(0.0), float3(1.0));
+}
+if (3u < boundMaterials._all[min(in.material, _947.lastMaterial)].numLayers)
+{
+float3 _4617;
+if (probed)
+{
+_4617 = float3(in.weights.w);
+}
+else
+{
+_4617 = fast::clamp(lit * in.weights.w, float3(0.0), float3(1.0));
+}
+float3 part_3 = _4617;
+uint param_115 = 3u;
+float2 param_116 = place;
+float2 param_117 = right;
+float2 param_118 = down;
+plain += (PictureAt(param_115, param_116, param_117, param_118, pictures, samplers).xyz * part_3);
+_all += part_3;
+dark += fast::clamp(inShadow * in.weights.w, float3(0.0), float3(1.0));
 }
 float4 around_1 = GetFree(pictures, samplers, boundCameras, boundObjects, in.number, _947, gl_FragCoord, depthSlope);
-float3 _4252;
+float3 _4660;
 if (probed)
 {
-uint _4259 = min(in.material, _947.lastMaterial);
-float3 param_44 = fast::clamp(float3(boundMaterials._all[_4259].diffuse[0], boundMaterials._all[_4259].diffuse[1], boundMaterials._all[_4259].diffuse[2]), float3(0.0), float3(1.0));
-_4252 = fast::clamp(plain * ToLinear(param_44), float3(0.0), float3(1.0));
+uint _4667 = min(in.material, _947.lastMaterial);
+float3 param_119 = fast::clamp(float3(boundMaterials._all[_4667].diffuse[0], boundMaterials._all[_4667].diffuse[1], boundMaterials._all[_4667].diffuse[2]), float3(0.0), float3(1.0));
+_4660 = fast::clamp(plain * ToLinear(param_119), float3(0.0), float3(1.0));
 }
 else
 {
-_4252 = plain / fast::max(_all, float3(0.001000000047497451305389404296875));
+_4660 = plain / fast::max(_all, float3(0.001000000047497451305389404296875));
 }
-float3 own = _4252;
-if (_4279)
+float3 own = _4660;
+if (_4687)
 {
-float3 param_45 = own;
-float param_46 = fast::clamp(dot(in.weights, step(float4(0.89999997615814208984375), float4(boundMaterials._all[min(in.material, _947.lastMaterial)].clears))), 0.0, 1.0);
-float3 param_47 = in.seen;
-float3 param_48 = dfdx(in.seen);
-float3 param_49 = dfdy(in.seen);
-float3 param_50 = fast::normalize(cross(dfdx(in.seen), dfdy(in.seen)) + float3(0.0, 9.9999999600419720025001879548654e-13, 0.0));
-float3 param_51 = fast::normalize(float3(boundCameras._all[boundObjects._all[min(in.number, _947.lastObject)].camera].eye) - in.seen);
-float3 _4325 = GetIce(param_45, param_46, param_47, param_48, param_49, param_50, param_51, pictures, samplers, boundCameras, boundObjects, in.number, _947, in.seen);
-own = _4325;
+float3 param_120 = own;
+float param_121 = fast::clamp(dot(in.weights, step(float4(0.89999997615814208984375), float4(boundMaterials._all[min(in.material, _947.lastMaterial)].clears))), 0.0, 1.0);
+float3 param_122 = in.seen;
+float3 param_123 = dfdx(in.seen);
+float3 param_124 = dfdy(in.seen);
+float3 param_125 = fast::normalize(cross(dfdx(in.seen), dfdy(in.seen)) + float3(0.0, 9.9999999600419720025001879548654e-13, 0.0));
+float3 param_126 = fast::normalize(float3(boundCameras._all[boundObjects._all[min(in.number, _947.lastObject)].camera].eye) - in.seen);
+float3 _4733 = GetIce(param_120, param_121, param_122, param_123, param_124, param_125, param_126, pictures, samplers, boundCameras, boundObjects, in.number, _947, in.seen);
+own = _4733;
 }
 float puddle = 0.0;
 float3 level0 = fast::normalize(in.facing + float3(0.0, 9.9999997473787516355514526367188e-06, 0.0));
 float pixel = fast::max(length(dfdx(in.seen.xz)), length(dfdy(in.seen.xz)));
-if (_4341)
+if (_4749)
 {
-float3 param_52 = level0;
-puddle = GetPuddle(param_52, boundCameras, boundObjects, in.number, _947, in.seen);
+float3 param_127 = level0;
+puddle = GetPuddle(param_127, boundCameras, boundObjects, in.number, _947, in.seen);
 own *= mix(0.7200000286102294921875, 0.5, puddle);
 }
-float3 param_53 = probed ? inShadow : dark;
-float3 before = ToLinear(param_53);
-float3 param_54 = probed ? lit : _all;
-float3 more = ToLinear(param_54) - before;
-float param_55 = around_1.x;
-float3 param_56 = fast::clamp(own, float3(0.0), float3(1.0));
-float3 there = (before * GetBounced(param_55, param_56)) + around_1.yzw;
+float3 param_128 = probed ? inShadow : dark;
+float3 before = ToLinear(param_128);
+float3 param_129 = probed ? lit : _all;
+float3 more = ToLinear(param_129) - before;
+float param_130 = around_1.x;
+float3 param_131 = fast::clamp(own, float3(0.0), float3(1.0));
+float3 there = (before * GetBounced(param_130, param_131)) + around_1.yzw;
 if (probed)
 {
-float3 param_57 = cross(dfdx(in.seen), dfdy(in.seen));
-float3 param_58 = in.facing;
-float param_59 = around_1.x;
-float3 param_60 = fast::clamp(own, float3(0.0), float3(1.0));
-there = (before + (GetEverywhere(param_57, param_58, around_, boundCameras, boundObjects, in.number, _947, in.seen) * GetBounced(param_59, param_60))) + around_1.yzw;
+float3 param_132 = cross(dfdx(in.seen), dfdy(in.seen));
+float3 param_133 = in.facing;
+float param_134 = around_1.x;
+float3 param_135 = fast::clamp(own, float3(0.0), float3(1.0));
+there = (before + (GetEverywhere(param_132, param_133, around_, boundCameras, boundObjects, in.number, _947, in.seen) * GetBounced(param_134, param_135))) + around_1.yzw;
 }
-float _4417;
+float _4825;
 if (fast::max(more.x, fast::max(more.y, more.z)) > 0.00200000009499490261077880859375)
 {
-_4417 = GetShadow(pictures, samplers, boundTiles, boundCameras, boundObjects, in.number, _947, in.facing, in.seen);
+_4825 = GetShadow(pictures, samplers, boundTiles, boundCameras, boundObjects, in.number, _947, in.facing, in.seen);
 }
 else
 {
-_4417 = 1.0;
+_4825 = 1.0;
 }
-float shadow = _4417;
+float shadow = _4825;
 float3 light = own * ((there * change.xyz) + ((more * shadow) * change.w));
 if (mirrors)
 {
@@ -6356,30 +6537,30 @@ float4 smoothParts = in.weights * float4(float4(boundMaterials._all[min(in.mater
 float smoothPart = dot(smoothParts, float4(1.0));
 if (smoothPart > 0.0199999995529651641845703125)
 {
-float3 param_61 = across;
-float3 param_62 = float3(0.0199999995529651641845703125);
-float param_63 = 1.0 - (dot(smoothParts, float4(boundMaterials._all[min(in.material, _947.lastMaterial)].polishes)) / smoothPart);
-float param_64 = around_1.x;
-float3 param_65 = there;
-float3 param_66;
-float3 _4488 = GetReflected(param_61, param_62, param_63, param_64, param_65, param_66, around_, pictures, samplers, boundCameras, boundObjects, in.number, _947, in.facing, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
-float3 part_1 = param_66;
-float3 mirrored = _4488;
-light += ((mirrored - (light * fast::max(part_1.x, fast::max(part_1.y, part_1.z)))) * fast::min(smoothPart, 1.0));
+float3 param_136 = across;
+float3 param_137 = float3(0.0199999995529651641845703125);
+float param_138 = 1.0 - (dot(smoothParts, float4(boundMaterials._all[min(in.material, _947.lastMaterial)].polishes)) / smoothPart);
+float param_139 = around_1.x;
+float3 param_140 = there;
+float3 param_141;
+float3 _4896 = GetReflected(param_136, param_137, param_138, param_139, param_140, param_141, around_, pictures, samplers, boundCameras, boundObjects, in.number, _947, in.facing, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
+float3 part_4 = param_141;
+float3 mirrored = _4896;
+light += ((mirrored - (light * fast::max(part_4.x, fast::max(part_4.y, part_4.z)))) * fast::min(smoothPart, 1.0));
 }
 }
-if (_4507)
+if (_4915)
 {
-float3 param_67 = level0;
-float param_68 = puddle;
-float param_69 = pixel;
-float param_70 = around_1.x;
-float3 param_71 = there;
-float param_72;
-float3 _4524 = GetWetShine(param_67, param_68, param_69, param_70, param_71, param_72, around_, pictures, samplers, boundCameras, boundObjects, in.number, _947, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
-float part_2 = param_72;
-float3 mirrored_1 = _4524;
-light = (light * (1.0 - part_2)) + mirrored_1;
+float3 param_142 = level0;
+float param_143 = puddle;
+float param_144 = pixel;
+float param_145 = around_1.x;
+float3 param_146 = there;
+float param_147;
+float3 _4932 = GetWetShine(param_142, param_143, param_144, param_145, param_146, param_147, around_, pictures, samplers, boundCameras, boundObjects, in.number, _947, in.seen, gl_FragCoord, cubes, in.open, boundMovements);
+float part_5 = param_147;
+float3 mirrored_1 = _4932;
+light = (light * (1.0 - part_5)) + mirrored_1;
 }
 out.colour = float4((light * in.haze.w) + in.haze.xyz, 1.0);
 return out;

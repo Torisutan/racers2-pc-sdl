@@ -53,6 +53,12 @@ B: modern. Only begins when A is released
 - [x] B2b `cSceneObjects` gathers and sorts a scene without knowing Vulkan; `cVulkanObjects` gives it memory and draws it. The pictures are the same to the last bit wherever a program draws the same picture twice
   On the way: what throws no shadow that is seen is left out before anything is made for it, and vertices that stay the same for 8 pictures are not sent again (87 % of those that could change had not)
 - [ ] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
+  Draws all five worlds with the same pictures as Vulkan (mean difference 0.00 to 0.01 of 255). Open: speed. In a race at 1440x900 the graphics chip of the
+  test Mac needs 31 to 62 ms (it is not always equally fast), the classic renderer 7 to 14. Measured pass by pass: world 31.6, shadows 5.1, the rest 1 ms.
+  - To choose textures by a number cost up to ten times the time (last pass 15 to 2.5 ms): fixed slots since then (`slots.glsl`). So also in B2d.
+  - World: bumps about 14, shadow of the sun about 14, all the rest 4. Without effect: derivatives of the chip instead of given ones, layers written out, no
+    reads of the shadow map, tables as `constant` (a tenth at most), own values for each draw call, the shadow before everything else. All of it leaner together: 32 to 23.
+  - Guess, not proven: too many values at once for 16 pixels at a time. Next: each part as a small shader of its own with known cost.
 - [ ] B2d The middle level: occlusion and steady edges
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
