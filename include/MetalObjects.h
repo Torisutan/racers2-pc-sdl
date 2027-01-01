@@ -67,6 +67,7 @@ struct cMetalObjects : cSceneObjects {
     void Stop();
     int  Resize(int width, int height, int shadowWidth, int shadowHeight);          // 0 = there is no memory left
     void BeginPicture(uint64_t picture, uint64_t done);     // the first time that something is done for it
+    static float MeasureSpeed(id<MTLDevice> card, id<MTLCommandQueue> queue, id<MTLSamplerState> sampler, int width, int height);      // as in SpeedTest.h
     void WaitForPrepared(float seconds) const;              // until all pipelines that are known from the start on are made, but no longer than that
     void NoteAdded();                                       // after each Add
     // All of it into `shown` and `depth`, which has the same size. `views`: where it shows a world. `step`, `fixedAt`: see exposure.comp

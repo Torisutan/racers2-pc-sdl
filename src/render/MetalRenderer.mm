@@ -11,6 +11,7 @@
 #include "PlatformTime.h"
 #include "PlatformWindow.h"
 #include "PortOptions.h"
+#include "QualityTest.h"
 #include "RenderBackends.h"
 #include "RenderGroup.h"
 #include "ScreenPace.h"
@@ -394,11 +395,12 @@ private:
     cSceneObjects &Objects() override { return m_objects; }
     void MakeIcePattern() override;
     int  HasLampShadows() const override { return 0; }
+    void TestLevel();
     int  MovesPixels() const override { return HasSteady(); }
     // "/quality": low, or middle for all above it, as this has no more yet. Both effects also alone, as in cModernRenderer
-    static int IsMiddle() { return PortOption_Get(OPTION_QUALITY) >= 2; }
-    static int HasOcclusion() { return !CmdLine_HasArg("/noocclusion") && (IsMiddle() || CmdLine_HasArg("/occlusion")); }
-    static int HasSteady() { return !CmdLine_HasArg("/noantialias") && (IsMiddle() || CmdLine_HasArg("/antialias")); }
+    int IsMiddle() const { return (PortOption_Get(OPTION_QUALITY) ? PortOption_Get(OPTION_QUALITY) : m_testedQuality) >= QUALITY_MIDDLE; }
+    int HasOcclusion() const { return !CmdLine_HasArg("/noocclusion") && (IsMiddle() || CmdLine_HasArg("/occlusion")); }
+    int HasSteady() const { return !CmdLine_HasArg("/noantialias") && (IsMiddle() || CmdLine_HasArg("/antialias")); }
     int  NeedsTerrainTextures() const override { return 0; }
     void BeginObjects();                // before anything is done for the picture
     void DrawModern();                  // the whole picture, once
@@ -426,6 +428,7 @@ private:
     void DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const;
 
     const int           m_isModern;
+    int                 m_testedQuality = 0;        // 0 = there was no test, which means low
     unsigned            m_loadedTerrain = cTerrain2::s_revision;        // another one: a world was loaded, and not the menus
     cMetalObjects       m_objects;
     cIcePattern         m_icePattern;
@@ -574,6 +577,7 @@ int cMetalRenderer::OpenOutput()
         }
         if (m_isModern) {
             m_icePattern.Start();
+            TestLevel();
             const cMetalObjects::sOptions options = { IsMiddle() ? cMetalObjects::MIDDLE : cMetalObjects::LOW, HasOcclusion(), HasSteady() };
             if (!m_objects.Start(m_card, m_images, WHITE, WHITE_CUBE, m_samplers, m_depthStates, PICTURE_FORMAT, m_depthFormat, options) || !ResizeModern()) {
                 SetStartError("The graphics driver does not accept the shaders of the modern renderer.");
@@ -584,6 +588,21 @@ int cMetalRenderer::OpenOutput()
         EraseBackSurface(7);
     }
     return 1;
+}
+
+// See QualityTest.h
+void cMetalRenderer::TestLevel()
+{
+    static const float SPEED_TO_LOW = 2.2f;     // on an Intel Iris Pro, twice as much as with Vulkan: there the vertices and the draw calls count for more
+    m_testedQuality = 0;
+    if (PortOption_Get(OPTION_QUALITY) && !CmdLine_HasArg("/speedtest"))
+        return;
+    unsigned name = 1;
+    for (const char *letter = m_card.name.UTF8String; *letter; letter++)
+        name = name * 16777619u + (unsigned char)*letter;
+    const int width = g_screenSize->w, height = g_screenSize->h;
+    m_testedQuality = TestQuality({ name, 0, (unsigned)width, (unsigned)height }, QUALITY_MIDDLE, SPEED_TO_LOW,
+                                  [&] { return cMetalObjects::MeasureSpeed(m_card, m_queue, m_edgeSampler, width, height); });
 }
 
 int cMetalRenderer::MakeWhite()

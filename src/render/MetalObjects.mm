@@ -499,6 +499,59 @@ id<MTLRenderPipelineState> cMetalObjects::MakeScreenPipeline(eShader pixels, MTL
     return [m_card newRenderPipelineStateWithDescriptor:wanted error:nil];
 }
 
+// ---- how fast the graphics card is
+
+// As SpeedTest.cpp, but by the times of the chip. One that rests runs slowly, so the first half does not count.
+float cMetalObjects::MeasureSpeed(id<MTLDevice> card, id<MTLCommandQueue> queue, id<MTLSamplerState> sampler, int width, int height)
+{
+    enum { TURNS = 4, FEWEST = 6, MOST = 400 };
+    MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
+    wanted.vertexFunction = [CompileMetal(card, sScreenVertexText) newFunctionWithName:@"main0"];
+    wanted.fragmentFunction = [CompileMetal(card, sSpeedFragmentText) newFunctionWithName:@"main0"];
+    if (wanted.vertexFunction == nil || wanted.fragmentFunction == nil)
+        return 0.0f;
+    wanted.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA16Float;
+    const id<MTLRenderPipelineState> work = [card newRenderPipelineStateWithDescriptor:wanted error:nil];
+    MTLTextureDescriptor *const picture = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float width:(NSUInteger)width height:(NSUInteger)height mipmapped:NO];
+    picture.storageMode = MTLStorageModePrivate;
+    picture.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    const id<MTLTexture> images[2] = { [card newTextureWithDescriptor:picture], [card newTextureWithDescriptor:picture] };
+    if (work == nil || images[0] == nil || images[1] == nil)
+        return 0.0f;
+    std::vector<float> times;
+    const unsigned long long end = PlatformTicks() + PlatformTicksPerSecond() / 4;
+    while (times.size() < MOST && (PlatformTicks() < end || times.size() < FEWEST)) {
+        @autoreleasepool {
+            const id<MTLCommandBuffer> commands = [queue commandBuffer];
+            for (int i = 0; i <= TURNS; i++) {
+                MTLRenderPassDescriptor *const pass = [MTLRenderPassDescriptor renderPassDescriptor];
+                pass.colorAttachments[0].texture = images[i & 1];
+                pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+                pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+                const id<MTLRenderCommandEncoder> drawing = [commands renderCommandEncoderWithDescriptor:pass];
+                const int from[4] = { i > 0 ? 0 : -1, 0, 0, 0 };
+                [drawing setRenderPipelineState:work];
+                [drawing setFragmentBytes:from length:sizeof(from) atIndex:PUSHED_SLOT];
+                for (NSUInteger j = 0; j < METAL_PICTURES; j++)         // there must be something, though only the first is looked at
+                    [drawing setFragmentTexture:images[1 - (i & 1)] atIndex:j];
+                for (NSUInteger j = 0; j < NUM_FIXED_SAMPLERS; j++)
+                    [drawing setFragmentSamplerState:sampler atIndex:j];
+                [drawing drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+                [drawing endEncoding];
+            }
+            [commands commit];
+            [commands waitUntilCompleted];
+            if (commands.status != MTLCommandBufferStatusCompleted)
+                return 0.0f;
+            times.push_back((float)((commands.GPUEndTime - commands.GPUStartTime) * 1000.0));
+        }
+    }
+    times.erase(times.begin(), times.begin() + (std::ptrdiff_t)(times.size() / 2));
+    const auto middle = times.begin() + (std::ptrdiff_t)(times.size() / 2);
+    std::nth_element(times.begin(), middle, times.end());
+    return *middle;
+}
+
 // ---- the textures of each material
 
 int cMetalObjects::GetPicture(int number, int cube) const

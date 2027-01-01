@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 3d648edde248164956756b6eb3b02a4a03a40de0263a2234c232d114532a8384
+// checksum: 0f9bdaec3eb827a73813ac1ee00ffb26fb37039555bd00befba1b4668e3c6884
 enum { METAL_PICTURES = 24, METAL_SHADOW_MAP = 48, METAL_COMPARE = 11 };
 enum eMetalTable { METAL_CAMERAS = 1, METAL_OBJECTS = 2, METAL_MATERIALS = 3, METAL_LIGHTS = 4, METAL_POINTS = 5, METAL_TILES = 6, METAL_MOVES = 7, METAL_MOVEMENTS = 8, METAL_EXPOSURES = 9, METAL_OLD_POINTS = 10 };
 
@@ -10175,12 +10175,12 @@ main0_out out = {};
 float3 sum = fract(gl_FragCoord.xyx * float3(0.0130000002682209014892578125, 0.0170000009238719940185546875, 0.01899999938905239105224609375));
 if (_24.from >= 0)
 {
-float2 size = float2(int2(pictures[_24.from].get_width(), pictures[_24.from].get_height()));
+float2 size = float2(int2(pictures[0].get_width(), pictures[0].get_height()));
 for (int i = 0; i < 12; i++)
 {
 float angle = (float(i) * 2.400000095367431640625) + sum.x;
 float2 to = (float2(cos(angle), sin(angle)) * sqrt(float(i) + 0.5)) * 3.0;
-float3 seen = pictures[_24.from].sample(samplers[0], ((gl_FragCoord.xy + to) / size), level(0.0)).xyz;
+float3 seen = pictures[0].sample(samplers[0], ((gl_FragCoord.xy + to) / size), level(0.0)).xyz;
 float3 way = fast::normalize((seen - float3(0.5)) + float3(0.00999999977648258209228515625, 0.0199999995529651641845703125, 0.02999999932944774627685546875));
 sum = mix(sum, seen, float3(0.20000000298023223876953125)) + (exp(-sum) * (powr(fast::max(dot(way, fast::normalize(sum + float3(0.100000001490116119384765625))), 0.0), 24.0) * 0.0500000007450580596923828125));
 }
