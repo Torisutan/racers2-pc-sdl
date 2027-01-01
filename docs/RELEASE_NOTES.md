@@ -17,7 +17,19 @@ The game starts in full screen, in the size of your screen and with the best gra
 
 Windows may warn about a program it does not know, because the files are not signed.
 
-## New since beta.8
+## New since beta.9
+
+**Everybody who plays together needs this version.** It cannot play in a network with beta.9 and older.
+
+- **Network races wait for nobody.** Before, one bad connection slowed the race down for everybody. Now the race goes on 30 times a second, and each player has a delay of its own, as short as
+  its own connection allows
+- **Coming back into a running race**: if your connection is gone for up to 20 seconds, the computer drives your car, and then you have it back. The picture goes on meanwhile, and a message
+  tells you
+- **Races on the server**: under "Internet" the race runs on the server if it has the version `server-v0.1.0-beta.2`, so it goes on if the player who opened the game leaves. The next one
+  chooses the next race. With an older server a player is the host, as before
+- Repaired: a game could not be opened if other copies on the same computer used all ports, and a computer much too slow for a race could stop for ever
+
+## New in beta.9
 
 - **Much less delay between your hands and the screen.** The game reads the keys and controllers as late as it can, no pictures wait in a queue, and what you see is no longer a 30th of a second
   behind the calculation. From the keys to the screen it was 67 milliseconds with vertical sync at 60 Hz in our measurements, now it is 8 with Vulkan and 13 with the modern renderer (Radeon
@@ -26,14 +38,9 @@ Windows may warn about a program it does not know, because the files are not sig
 - **The modern renderer** is much further: light that comes back from the ground and the walls, also without ray hardware, four levels of quality, and a short test at the first start that picks
   one. Nothing is made for the first time in the middle of a race any more, which could stop the picture for up to two seconds. It is still not the default: choose it under "Port", "Picture"
 - **Bumps** on ground, rock and snow with OpenGL and Vulkan, too
-- **Network races**: a short standstill of the network no longer makes the delay longer for everybody. This version plays together with beta.8 and beta.7
+- **Network races**: a short standstill of the network no longer makes the delay longer for everybody.
 - **The original's renderer with DirectX 8 is gone.** Only programs somebody built for themselves had it, never these packages
 - Repaired: the modern renderer with `/occlusion` could stop the graphics driver of Intel Iris Xe
-
-## New in beta.8
-
-- **Escape opens a menu during a network race**, and so does the pause button of a controller: resume, the volumes, and "Quit race". The race goes on meanwhile, because nobody can stop it for the others
-- **Menus on a wide screen**: the bricks of the background go on at both sides without a break
 
 ## What works
 
@@ -44,8 +51,8 @@ Windows may warn about a program it does not know, because the files are not sig
 
 ## What does not work yet, or is hardly tested
 
-- Races over the internet: a first game through a server was played over a VPN, none yet directly between two internet connections. The delay has been tested over Wi-Fi and in
-  simulated networks, not over a VPN. A server that has only IPv6 can only be reached by players with IPv6
+- Races over the internet: a first game through a server was played over a VPN with an older version, none yet directly between two internet connections. The new network races have been tested by
+  programs: hundreds of races on one computer, and bad connections that were simulated. A server that has only IPv6 can only be reached by players with IPv6
 - The shorter delay from the keys to the screen has been measured on one computer with Linux. On Windows with Intel graphics one picture still waits for the screen
 - `/hdr` has been tested without looking at a real HDR screen
 - The modern renderer has been tested on four graphics cards (Radeon RX 9060 XT, GeForce MX130, Intel UHD, Intel Iris Xe), and by programs and pictures only
