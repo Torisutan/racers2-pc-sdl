@@ -72,6 +72,9 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   "Multiplayer" opens the page Splitscreen / Internet / Network, which retail has but never opens; "Internet" is a text that retail does not use. It opens the same pages as "Network", but with the public games of the server in `settings.ini`.
   Without a server there, or with one that does not answer for 6 seconds, a box says so in the language of the game; retail has no such texts.
   The computer can drive cars in a network race if the host asks for it ("Race options" in the lobby, `/cars`, `/racers`); retail has the players only.
+  The list of games has the line "Refresh", and it goes on when a player who had become the host comes back to it.
+  In the lobby the host can choose another track ("Track"), and everybody another driver or car, or build one ("Garage"), on the pages of the original. In retail a new game has to be opened for that.
+  What is built and chosen for games over the network is in a file of its own, `NetworkGarage` beside the saved game, and never gets into the saved game. It begins as a copy of the garage there.
   The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.
   The host closes the steps of the race and waits for nobody, and each player has a delay of its own that follows the network; retail waits for the slowest and always has 5 steps.
   A new game under "Internet" runs in a room of the server, which closes the steps instead of a player. If the one who chooses the races leaves there, the next player does; retail ends the game for all.

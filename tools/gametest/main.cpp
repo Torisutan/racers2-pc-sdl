@@ -1213,6 +1213,26 @@ static void TestLatePlayers(const std::string &game, const std::vector<cLobbyCom
         return areThere && fourth.Knows(host) && fourth.control.m_clientState == 4;
     }));
 
+    // A guest takes another car and figure, the host another track, and all others get them.
+    for (const int change : { 1, -1 }) {
+        third.number += change;
+        third.Use();
+        third.control.ShareMyself();
+        CHECK(UpdateLobby(all, [&] { return host.Knows(third) && second.Knows(third) && fourth.Knows(third); }) && third.Knows(third));
+    }
+    host.Use();
+    gpRaceData->m_leagueTrack[0] = 4;
+    host.control.ShareRace();
+    CHECK(UpdateLobby(all, [&] { return second.control.m_entryB[0] == 4 && third.control.m_entryB[0] == 4; }));
+    host.Use();
+    host.control.ShareRace();
+    CHECK(UpdateLobby(all, [&] { return second.control.m_entryB[0] == 1 && third.control.m_entryB[0] == 1; }));
+    second.Use();
+    second.control.m_clientState = 5;           // the host has started, so it is too late
+    CHECK(!second.control.CanChangeChoices());
+    second.control.m_clientState = 4;
+    CHECK(second.control.CanChangeChoices() && host.control.CanChangeChoices());
+
     const auto Prepare = [&] {
         for (cLobbyComputer *computer : all) {
             computer->Use();

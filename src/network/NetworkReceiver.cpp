@@ -112,7 +112,8 @@ void cNetworkControl::MessageHandler(void *message, int, int sender)
     case NET_MESSAGE_RACE_INFO:
         if (m_netMode == 2 && isFromHost) {
             sPacket_RaceStarting packet = GetPacket<sPacket_RaceStarting>(message);
-            ReceiveRaceInformation(&packet);
+            if (ReceiveRaceInformation(&packet))
+                MyPrintf("Network: the race is now in world %d, track %d\n", m_raceSetting27f4, m_raceSetting27f8);
         }
         break;
     }
@@ -228,6 +229,7 @@ bool cNetworkControl::ReceiveRaceInformation(sPacket_RaceStarting *packet)
 // The host has the race prepared: all make sure that they have the data of the others.
 void cNetworkControl::PrepareRace()
 {
+    gTheGameManager.m_menuMgr->CloseLobbyPages();
     if (m_netMode == 1) {
         const int idx = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
         if (idx != -1) {
@@ -339,9 +341,57 @@ void cNetworkControl::StartTheRace()
     gTheGameManager.m_menuMgr->m_pendingAction = 1;
 }
 
+// The data of a player who changes them reach all others before the start: the host waits until every player has answered its first message, after
+// which nobody can change anything, and the server keeps the order.
+bool cNetworkControl::CanChangeChoices() const
+{
+    return m_netMode == 1 ? m_serverState == 2 : m_netMode == 2 && (m_clientState == 3 || m_clientState == 4);
+}
+
+void cNetworkControl::ShareMyself()
+{
+    const int idx = FindPlayer(gpNetworkManager->GetLocalPlayerGameID());
+    if (!CanChangeChoices() || idx == -1 || !HasMyData())       // without: HandOverMyData sends them
+        return;
+    m_players[idx].m_carData = gpRaceData->m_players[0].m_carData;
+    m_players[idx].m_character = gpRaceData->m_players[0].m_character;
+    MyPrintf("Network: the others get the new car and figure of this player\n");
+    BroadcastMyCar(-1);
+    BroadcastMyMinifig(-1);
+}
+
+void cNetworkControl::ShareRace()
+{
+    if (m_netMode != 1 || !CanChangeChoices())
+        return;
+    GetMyDataFromGameManager();
+    MyPrintf("Network: the race is now in world %d, track %d\n", m_raceSetting27f4, m_raceSetting27f8);
+    for (const sNetPlayer &player : m_players) {
+        if (player.m_id != -1 && player.m_id != gpNetworkManager->GetLocalPlayerGameID())
+            SendRaceInfo(player.m_id);
+    }
+}
+
+void cNetworkControl::ShowChosenRace() const
+{
+    gpRaceData->m_gameMode = m_gameMode;
+    gpRaceData->m_world = m_raceSetting27f4;
+    gpRaceData->m_track = m_raceSetting27f8;
+    if (m_gameMode != 2)
+        return;
+    gpRaceData->m_leagueRace = 0;
+    gpRaceData->m_numLeagueRaces = m_numEntries;
+    for (int i = 0; i < m_numEntries; i++) {
+        gpRaceData->m_leagueKind[i] = m_entryA[i];
+        gpRaceData->m_leagueTrack[i] = m_entryB[i];
+        gpRaceData->m_leagueLaps[i] = m_entryC[i];
+    }
+}
+
 // As when the host has gone.
 void cNetworkControl::LeaveLobby()
 {
+    gTheGameManager.m_menuMgr->CloseLobbyPages();
     MyPrintf("Network: the host or the server has gone, so the lobby is closed\n");
     if (m_netMode == 1)
         StopServer();
@@ -569,6 +619,7 @@ void cNetworkControl::TakeOver()
         gpNetworkManager->ServerIsReady(1);
         if (gTheGameManager.m_menuMgr->m_currentMenu == 0x17)       // the lobby has more lines for the host
             gTheGameManager.m_menuMgr->RestartMenu(0, -1);
+        gTheGameManager.m_menuMgr->m_hasNewBounds = 1;
     }
     // The own race is over: as the host does, wait until all have said so, and then choose.
     if (m_serverState >= 8) {

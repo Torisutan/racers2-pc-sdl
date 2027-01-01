@@ -21,7 +21,16 @@ Windows may warn about a program it does not know, because the files are not sig
 **macOS** does not open programs from the internet that Apple has not checked, and this is one. Put `racers2.app` into the folder of the game, beside `GAMEDATA.GTC`, and enter this once in
 the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the game/racers2.app"`. Then a double click starts it.
 
-## New since beta.13
+## New since beta.14
+
+It plays together with beta.10 to beta.14 in a network, and with the server `server-v0.1.0-beta.2`.
+
+- **More to do in the lobby.** The host chooses another track under "Track" without opening a new game. Everybody takes another driver or car under "Garage" or builds one there, and drives it at once.
+  Not once the host has started the race: then the last choice counts, and an unfinished car is kept in a free place of the garage
+- **A garage of its own for games over the network.** What you build there does not change your saved game, and the other way round. It begins as a copy of your garage
+- **Repaired: the list of games stood still** for a player who had been the host of a game after the first one had left. The list also has the line "Refresh" now
+
+## New in beta.14
 
 It plays together with beta.10 to beta.13 in a network, and with the server `server-v0.1.0-beta.2`.
 

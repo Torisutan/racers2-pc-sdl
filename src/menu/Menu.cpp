@@ -72,6 +72,7 @@ static const sPoint SparkyFoyerMenuPos(0.3f, 0.5f);          // 0x00561720
 #include "PortOptionTexts.h"
 #include "NetworkManager.h"
 #include "NetworkMenu.h"       // cLobbyDetailsDisplay (ctor 0x004258d0)
+#include "NetworkGarage.h"
 #include "NetMessages.h"       // CleanNetLetter
 #include "LeagueTracks.h"      // cLeagueTracks (ctor 0x00416b20)
 #include "SecondaryControls.h"  // cSecondaryControls::AreControllersPresent
@@ -1507,6 +1508,29 @@ int cMenuManager::SelectMenuItem()
         else
             ChangePortOption(1);
         break;
+    case MENU_GARAGE:
+        switch (item) {
+        case 0:
+            PushMenu(0x20, -1, 0);
+            break;
+        case 1:
+            PushMenu(0x21, -1, 0);
+            break;
+        case 2:
+            FinishMenu(0);
+            m_pendingAction = 2;
+            break;
+        case 3:
+            PushMenu(0x1b, -1, 0);
+            break;
+        case 5:
+            PopMenu(1, 1);
+            break;
+        default:
+            ret = 0;
+            break;
+        }
+        break;
     case MENU_RACE_OPTIONS:
         if (item == 5)
             PopMenu(1, 1);
@@ -1554,6 +1578,17 @@ int cMenuManager::SelectMenuItem()
             break;
         case 3:
             PushMenu(MENU_RACE_OPTIONS, -1, 0);
+            break;
+        case 4:                     // port
+        case FIRST_MORE_ITEM:
+            if (!gTheGameManager.m_networkControl->CanChangeChoices()) {
+                ret = 0;
+                PlayMenuSound(2);
+            } else if (item == 4) {
+                ChooseTrackInLobby();
+            } else {
+                PushMenu(MENU_GARAGE, -1, 0);
+            }
             break;
         case 5:
             LeaveNetworkPage();
@@ -1734,12 +1769,18 @@ int cMenuManager::SelectMenuItem()
                 world = 0;
                 break;
             }
-            if (gpRaceData->m_gameMode == 2)
+            if (gpRaceData->m_gameMode == 2 && GetParentMenuType() != MENU_GARAGE)
                 gpRaceData->m_leagueKind[gpRaceData->m_leagueRace] = world;
             else
                 gpRaceData->m_world = world;
             gpGameData->m_lastWorld = world;
-            if (gpRaceData->m_gameMode == 3) {
+            if (GetParentMenuType() == MENU_GARAGE) {       // port
+                FinishMenu(0);
+                m_depth--;                                      // behind the builder is the page before this one
+                m_pendingAction = 3;
+            } else if (IsInLobby() && gpRaceData->m_gameMode == 3) {
+                FinishTrackInLobby();
+            } else if (gpRaceData->m_gameMode == 3) {
                 if (controls->AreControllersPresent(1)) {
                     m_nextActivePlayers = 1;
                     PushMenu(0x1f, -1, 0);
@@ -1807,6 +1848,8 @@ int cMenuManager::SelectMenuItem()
                 if (gpRaceData->m_leagueRace > gpRaceData->m_numLeagueRaces)
                     gpRaceData->m_numLeagueRaces = gpRaceData->m_leagueRace;
                 RestartMenu(0, 0x1a);
+            } else if (IsInLobby()) {       // port
+                FinishTrackInLobby();
             } else if (controls->AreControllersPresent(1)) {
                 m_nextActivePlayers = 1;
                 PushMenu(0x1f, -1, 0);
@@ -1865,7 +1908,11 @@ int cMenuManager::SelectMenuItem()
     case 0x20:
         switch (item) {
         case 0:
-            if (gpRaceData->m_gameMode == 4 && gpRaceData->m_world == 0) {
+            if (IsInLobby()) {      // port
+                PopMenu(1, 1);
+                gTheGameManager.m_networkControl->ShareMyself();
+                NetworkGarage_Save();
+            } else if (gpRaceData->m_gameMode == 4 && gpRaceData->m_world == 0) {
                 gpRaceData->m_players[!(m_activePlayers & 1)].m_carData =
                     *gTheGameManager.m_secondaryMgr->m_carCreationData[45];
                 PushMenu(0x22, -1, 0);
@@ -1881,7 +1928,11 @@ int cMenuManager::SelectMenuItem()
     case 0x21:
         switch (item) {
         case 0:
-            if (gpRaceData->m_gameMode == 2) {
+            if (IsInLobby()) {      // port
+                PopMenu(1, 1);
+                gTheGameManager.m_networkControl->ShareMyself();
+                NetworkGarage_Save();
+            } else if (gpRaceData->m_gameMode == 2) {
                 if (gpRaceData->m_mode == 1 && m_activePlayers == 1) {
                     if (controls->AreControllersPresent(2)) {
                         m_nextActivePlayers = 2;
@@ -2372,6 +2423,10 @@ int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *contro
                     gpRaceData->m_world = gpRaceData->m_leagueKind[0];
                     gpRaceData->m_track = gpRaceData->m_leagueTrack[0];
                     gpRaceData->m_numLaps = gpRaceData->m_leagueLaps[0];
+                    if (IsInLobby()) {                  // port
+                        FinishTrackInLobby();
+                        break;
+                    }
                     if (gpRaceData->m_mode == 2) {      // port: retail begins a league on this computer alone
                         if (gTheGameManager.m_networkControl->StartServer())
                             PushMenu(0x17, -1, 0);
@@ -3018,6 +3073,49 @@ void cMenuManager::ShowNetworkNotice(eNetworkNotice notice)
 }
 
 // Port: from the list of games or the lobby to the page before.
+bool cMenuManager::IsInLobby() const
+{
+    for (int i = m_depth - 1; i >= 0; i--) {
+        if (m_stack[i].type == 0x17)
+            return true;
+    }
+    return false;
+}
+
+bool cMenuManager::CloseLobbyPages()
+{
+    if (!IsInLobby() || m_stack[m_depth - 1].type == 0x17)
+        return false;
+    while (m_stack[m_depth - 1].type != 0x17)
+        m_depth--;
+    if (m_yesNoActive != 0) {
+        m_yesNo->End();
+        m_yesNoActive = 0;
+        m_unk214 = -1;
+    }
+    if (m_pendingAction == 2 || m_pendingAction == 3)       // a builder is about to open
+        m_pendingAction = 0;
+    if (gTheGameManager.m_networkControl->HasMyData())
+        gTheGameManager.m_networkControl->TakeOwnPlace();
+    if (!gTheGameManager.m_secondaryMgr->CloseBuilders())
+        RestartMenu(0, -1);
+    return true;
+}
+
+// The pages are those with which the race was chosen first.
+void cMenuManager::ChooseTrackInLobby()
+{
+    gTheGameManager.m_networkControl->ShowChosenRace();
+    PushMenu(gpRaceData->m_gameMode == 2 ? 0x1a : 0x1b, -1, 0);
+}
+
+void cMenuManager::FinishTrackInLobby()
+{
+    SaveMenuData();
+    RestartMenu(0, 0x17);
+    gTheGameManager.m_networkControl->ShareRace();
+}
+
 void cMenuManager::LeaveNetworkPage()
 {
     if (gTheGameManager.m_networkControl->m_netMode == 1)
@@ -3233,6 +3331,10 @@ void cMenuManager::CreateMenu(int type, int option)
         Disabled(i) = 0;
     m_moreLines = 0;
     m_yesNoDirty = 1;
+    if (type >= 1 && type <= 3)         // port: the pages before those of the network
+        NetworkGarage_Use(false);
+    else if (type == 0x14)
+        NetworkGarage_Use(true);
 
     switch (type) {
     case 0x00:
@@ -3585,11 +3687,15 @@ void cMenuManager::CreateMenu(int type, int option)
         if (gTheGameManager.m_networkControl->m_netMode == 1) {
             m_text[0]->SetText(0xf2, 0, 0.0f);
             m_text[1]->SetText(0xf3, 0, 0.0f);
-            m_menuPos.y -= 0.03f;           // port: one line more than in retail
+            m_menuPos.y -= 0.05f;           // port: more lines than in retail
+            optionHeight = 0.048f;
+            m_text[4]->SetText((const unsigned short *)GetTrackText(), 0, 0.0f);
             m_text[3]->SetText((const unsigned short *)GetRaceOptionsTitle(), 0, 0.0f);
             m_optionDisabled[3] = !gTheGameManager.m_networkControl->HasRaceOption(RACE_OPTION_COMPUTERS);
         }
         m_text[2]->SetText(0xf4, 0, 0.0f);
+        m_text[FIRST_MORE_ITEM]->SetText((const unsigned short *)GetGarageText(GARAGE_TITLE), 0, 0.0f);      // port
+        m_moreLines = 1;
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         cLobbyDetailsDisplay *lobby = (cLobbyDetailsDisplay *)GetMenuItem(eMenuItemLobbyDetails);
@@ -4210,6 +4316,17 @@ void cMenuManager::CreateMenu(int type, int option)
         m_menuPos = sPoint(0.5f, 0.5f);
         titleColour = 0;
         CreatePortPage(type - MENU_PORT_PAGES);
+        break;
+    case MENU_GARAGE:
+        m_menuPos = sPoint(0.5f, 0.5f);
+        titleColour = 0;
+        m_text[6]->SetText((const unsigned short *)GetGarageText(GARAGE_TITLE), 0, 0.0f);
+        m_text[0]->SetText(0x6e, 0, 0.0f);
+        m_text[1]->SetText(0x6d, 0, 0.0f);
+        m_text[2]->SetText((const unsigned short *)GetGarageText(GARAGE_BUILD_RACER), 0, 0.0f);
+        m_text[3]->SetText((const unsigned short *)GetGarageText(GARAGE_BUILD_CAR), 0, 0.0f);
+        m_text[5]->SetText(6, 0, 0.0f);
+        m_text[8]->SetText(0xa8, 0, 0.0f);
         break;
     case MENU_RACE_OPTIONS:
         m_menuPos = sPoint(0.5f, 0.5f);

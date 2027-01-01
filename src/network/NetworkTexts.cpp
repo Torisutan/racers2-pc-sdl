@@ -109,6 +109,23 @@ const char16_t *GetRefreshText()
     return Words[language >= 0 && language < (int)std::size(Words) ? language : 2];
 }
 
+const char16_t *GetTrackText()
+{
+    static const char16_t *const Words[] = { u"Bane", u"Circuit", u"Track", u"Track", u"Circuit", u"Strecke", u"Pista", u"Circuito", u"Bana" };     // in the same order
+    const int language = gpGameData->m_language;
+    return Words[language >= 0 && language < (int)std::size(Words) ? language : 2];
+}
+
+const char16_t *GetGarageText(eGarageText text)
+{
+    static const char16_t *const Words[][3] = {     // in the same order
+        { u"Garage", u"Byg k\u00f8rer", u"Byg bil" }, { u"Garage", u"Bouw coureur", u"Bouw auto" }, { u"Garage", u"Build racer", u"Build car" },
+        { u"Garage", u"Build racer", u"Build car" }, { u"Garage", u"Cr\u00e9er pilote", u"Cr\u00e9er voiture" }, { u"Garage", u"Fahrer bauen", u"Auto bauen" },
+        { u"Garage", u"Crea pilota", u"Crea auto" }, { u"Garaje", u"Crear piloto", u"Crear coche" }, { u"Garage", u"Bygg f\u00f6rare", u"Bygg bil" } };
+    const int language = gpGameData->m_language;
+    return Words[language >= 0 && language < (int)std::size(Words) ? language : 2][text];
+}
+
 const char16_t *GetRaceMenuTitle()
 {
     static const char16_t *const Titles[] = { u"Menu", u"Menu", u"Menu", u"Menu", u"Menu", u"Men\u00fc", u"Menu", u"Men\u00fa", u"Meny" };     // in the same order

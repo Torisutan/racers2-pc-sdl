@@ -634,6 +634,19 @@ void cCarBuilderManager::SaveCarToGarage(int slot)
     *rec = m_brickMgr->m_creation[0];
 }
 
+void cCarBuilderManager::KeepUnfinished()
+{
+    const int OWN_CAR = 4, FINISHED = 8;        // m_subState
+    if (!(m_subState & OWN_CAR) || (m_subState & FINISHED))
+        return;
+    if (m_state == 2)
+        m_brickMgr->RemoveCurrentBrick();       // not placed yet
+    if (m_brickMgr->numActiveBricks < 1)
+        return;
+    m_brickMgr->StoreOutCarCreationData(0);
+    SaveCarToGarage(-1);
+}
+
 // cCarBuilderManager::GetStoredWheelModel(int)  (OG 0x00467ea0, 0x10 bytes)
 cModel* cCarBuilderManager::GetStoredWheelModel(int idx)
 {

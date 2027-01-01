@@ -193,6 +193,10 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     int  CountComputers(int numPlayers) const;      // port: as many cars as the host wants to have besides
     void HandOverMyData();                          // port, a piece of ProcessClient
     bool ReceiveStart(struct sPacket_RaceStarting *packet);     // port
+    bool CanChangeChoices() const;                  // port: in the lobby, and nobody has started the race
+    void ShareMyself();                             // port: another car or figure
+    void ShareRace();                               // port: the host has chosen another track
+    void ShowChosenRace() const;                    // port: in the race data, where the menus have it
     void LeaveLobby();                              // port
     bool IsRaceOver() const;                        // port: this and all below; between the race and what the host chooses
     int  FindPresentRacers() const;                 // a bit for each racer whose player is still there
