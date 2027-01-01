@@ -2,7 +2,8 @@
 #define LR2_KEYDELAY_H
 
 // "/keydelay": how long it takes from reading the keys until the picture that is made with them is on the screen. A thread waits for each picture,
-// and the log gets the result. Port only. With OpenGL or without sVulkanAbilities::presentWait only until the picture is handed over.
+// and the log gets the result. Port only. Without sVulkanAbilities::presentWait only until the picture is handed over; with OpenGL
+// and Metal the renderer says when the screen took it, if it waits for the screen.
 #include "SystemVector.h"
 #include "Vulkan.h"
 #include <atomic>
@@ -13,6 +14,7 @@ struct cKeyDelay {
     void Stop();                        // before the swapchain is gone. Writes the result
     void ReadKeys();                    // now
     void Shown(uint64_t number);        // the picture with the last keys was sent to the screen
+    void Seen(unsigned long long keys, unsigned long long when);        // without a swapchain: the screen took a picture, whose keys were read then
 
 private:
     static void Write(cSystemVector<float> &delays, const char *until);

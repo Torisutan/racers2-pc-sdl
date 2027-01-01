@@ -35,9 +35,9 @@ Asked on 2027-01-01 on the computer we test on: Intel Iris Pro, macOS 26, Metal 
 A: classic
 
 - [x] A1 `tools/shaders.py` writes `MetalShaders.h` from the classic shaders; the checksum covers it. A test on the Mac compiles all of them with all constants the renderer uses
-- [ ] A2 Window (`DRAWING_METAL`, `SDL_Metal_CreateView`), device, clearing, showing a picture, another size, full screen, `/background`. Menu without textures
-- [ ] A3 Textures with their smaller pictures, cubes, flat things, states: menus and movies complete
-- [ ] A4 Models, terrain, particles, shadows with the stencil, bumps, reading the picture (F10, `/reference`)
+- [x] A2 Window (`DRAWING_METAL`, `SDL_Metal_CreateView`), device, clearing, showing a picture, another size, full screen, `/background`. Menu without textures
+- [x] A3 Textures with their smaller pictures, cubes, flat things, states: menus and movies complete
+- [x] A4 Models, terrain, particles, shadows with the stencil, bumps, reading the picture (F10, `/reference`)
 - [ ] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
 - [ ] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
 - [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
@@ -52,10 +52,18 @@ B: modern. Only begins when A is released
 
 ## How good it is
 
-(the table comes with A6: time of a picture and delay of a key, OpenGL and Metal, with 1440 x 900 and 2880 x 1800)
+Intel Iris Pro, 1440 x 900, without waiting for the screen, 300 steps, milliseconds for a picture (average, longest):
+
+| World | OpenGL | Metal |
+|---|---|---|
+| 0 | 9.6, 132 | 8.8, 18 |
+| 2 | 8.8, 124 | 7.8, 18 |
+
+Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets what is there after every 200 draw calls.
 
 ## Known
 
+- With VSync nobody waits if the window is covered: the handler of a shown picture then comes at once with the time 0, and the renderer pauses itself
 - In a `.mm` the game's headers come before Apple's, which have an enum with values called `cFile` and `cObject`
 - Slots in all shaders: buffers 0 what Vulkan pushes, 1 the values of a model, 2 the lights, 30 the vertices, 29 what vertices lack; textures and samplers 0 to 3
 - `MTL_SHADER_VALIDATION=1` cannot be used on the Iris Pro: Apple's compiler breaks off with it
@@ -70,4 +78,6 @@ B: modern. Only begins when A is released
 
 ## Done
 
+- A2 to A4 `src/render/MetalRenderer.mm` (`cMetalRenderer`), one file. Pictures of 960 x 540 in five worlds: at most 119 pixels differ from OpenGL by more than 2 of 255, in two of them 2,740 (stripes
+  of a shadow on the side of its own car, which OpenGL has as well, in other rows). Menus, a movie, split screen and battle the same way. The race and all textures are the same, Apple's checker of calls says nothing
 - A1 `src/render/shaders/MetalShaders.h`, made by `tools/shaders.py`, which also gives out the slots. `tools/metaltest` (only on macOS) makes all pipelines with all constants and draws something flat

@@ -397,6 +397,7 @@ private:
     void BeginPass();
     void EndPass();
     void Commit(bool wait);
+    void SendEarly();                               // before a draw call takes anything
     void *Take(size_t size, sMetalPlace &place) { return m_stream.Take(m_card, size, m_number, m_done, place); }
     int  ReadImage(id<MTLTexture> image, int side, int level, int width, int height, unsigned char *pixels);
     id<MTLDepthStencilState> GetDepthState(const sDrawState &state);
@@ -430,6 +431,7 @@ private:
     float               m_clearColour[4] = {};
     uint64_t            m_number = 1;               // of the commands that are being written
     std::atomic<uint64_t> m_done { 0 };             // the last ones the graphics card is done with
+    int                 m_numDrawn = 0;             // draw calls in these commands
     size_t              m_sentBytes = 0;            // of textures, in these commands
     cMetalStream        m_stream;
     sSent               m_sent;
@@ -449,6 +451,8 @@ private:
     unsigned long long  m_shownBefore = 0;          // when the screen took the last picture, 0 = not known
     std::atomic<unsigned long long> m_finished { 0 };       // when the graphics card was done with the last one
     std::atomic<unsigned long long> m_onScreen { 0 };       // when the screen took it, 0 = it did not
+    std::atomic<int>    m_isCovered { 0 };          // the system did not show the last one it told about
+    float               m_period = 0.0f;            // milliseconds between two pictures of the screen, 0 = not known or not waited for
     cPlatformSignal    *m_screenTook = 0;
     bool                m_isWaiting = false;        // for m_screenTook
 };
@@ -674,6 +678,7 @@ void cMetalRenderer::Commit(bool wait)
         m_sending = nil;
         m_sendCommands = nil;
         m_sentBytes = 0;
+        m_numDrawn = 0;
         const id<MTLCommandBuffer> commands = Commands();
         const uint64_t number = m_number++;
         std::atomic<uint64_t> *const done = &m_done;            // they live as long as the program
@@ -690,6 +695,14 @@ void cMetalRenderer::Commit(bool wait)
         if (wait)
             [commands waitUntilCompleted];
     }
+}
+
+// The graphics card begins with a picture while the rest of it is still being written down.
+void cMetalRenderer::SendEarly()
+{
+    const int MOST = 200;       // measured on an Intel Iris Pro. Each time costs it about 0.3 ms, as it has to get the picture and the depth again
+    if (++m_numDrawn > MOST)
+        Commit(false);
 }
 
 int cMetalRenderer::ReadImage(id<MTLTexture> image, int side, int level, int width, int height, unsigned char *pixels)
@@ -738,7 +751,8 @@ void cMetalRenderer::SetVSync()
     const int waits = WaitsForScreen();
     m_layer.displaySyncEnabled = waits ? YES : NO;
     const float rate = PlatformScreenRate();
-    m_pace.Start(waits && rate > 0.0f ? 1000.0f / rate : 0.0f);
+    m_period = waits && rate > 0.0f ? 1000.0f / rate : 0.0f;
+    m_pace.Start(m_period);
     m_keysRead = m_shownBefore = 0;
     m_isWaiting = false;
 }
@@ -780,10 +794,12 @@ void cMetalRenderer::ShowInWindow()
             ;
         m_onScreen = 0;
         std::atomic<unsigned long long> *const onScreen = &m_onScreen;
+        std::atomic<int> *const isCovered = &m_isCovered;
         cPlatformSignal *const took = m_screenTook;
         [window addPresentedHandler:^(id<MTLDrawable> shown) {
+            *isCovered = shown.presentedTime <= 0.0;
             if (shown.presentedTime > 0.0)
-                *onScreen = PlatformTicks();
+                *onScreen = PlatformTicks() - (unsigned long long)(std::max(CACurrentMediaTime() - shown.presentedTime, 0.0) * (double)PlatformTicksPerSecond());
             PlatformSignal(took);
         }];
         m_isWaiting = true;
@@ -802,9 +818,9 @@ void cMetalRenderer::WaitForTurn()
             } else {
                 [m_lastCommands waitUntilCompleted];
                 unsigned long long now = PlatformTicks();
-                // A window that is covered or on a sleeping screen is never shown.
                 if (m_isWaiting && PlatformWaitFor(m_screenTook, 50) && m_onScreen) {
-                    now = PlatformTicks();
+                    now = m_onScreen;
+                    m_keyDelay.Seen(m_keysReadBefore, now);
                     if (m_shownBefore)
                         m_pace.Count(Milliseconds(m_shownBefore, now), Milliseconds(m_keysReadBefore, m_finished));
                     m_shownBefore = now;
@@ -815,6 +831,9 @@ void cMetalRenderer::WaitForTurn()
                     m_shownBefore = 0;
                 }
             }
+            // Nobody waits for the screen if the window is covered or the screen asleep. That is no reason to draw without a pause.
+            if (m_isWaiting && m_isCovered && m_period > 0.0f)
+                PlatformSleepUntil(m_keysReadBefore + (unsigned long long)((double)m_period * (double)PlatformTicksPerSecond() / 1000.0));
             m_isWaiting = false;
             m_commandsBefore = m_lastCommands;
         }
@@ -1066,6 +1085,7 @@ void cMetalRenderer::SetBlock(const sModelDraw &draw, const float *heights)
 
 void cMetalRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace)
 {
+    SendEarly();
     sVulkanLook look = {};
     look.shader = VULKAN_FLAT;
     look.holes = m_leastAlpha > 0.0f;
@@ -1153,6 +1173,7 @@ void cMetalRenderer::DrawModel(const sModelPoints &model, const sModelDraw &draw
     int count = model.count;
     if (count <= 0)
         return;
+    SendEarly();
     if (!lines && type == PRIMITIVE_TYPE_2) {       // a fan, which Metal does not have
         const unsigned short *const from = model.order;
         m_fan.clear();
@@ -1204,6 +1225,7 @@ void cMetalRenderer::DrawModel(const sModelPoints &model, const sModelDraw &draw
 // The volume that lies in the shadow of an object.
 void cMetalRenderer::DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace)
 {
+    SendEarly();
     cVertexBuffer &buffer = *GetShadowBuffer();
     const size_t size = (size_t)numVertices * (size_t)buffer.GetVertexSize();
     sVulkanLook look = {};
@@ -1230,6 +1252,7 @@ void cMetalRenderer::SendTerrainPoints(const sTerrainPoint *points, int count)
 
 void cMetalRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips)
 {
+    SendEarly();
     const size_t size = (size_t)numIndices * sizeof(unsigned int);
     sMetalPlace order;
     void *const room = m_terrainPoints != nil && size > 0 ? Take(size, order) : 0;

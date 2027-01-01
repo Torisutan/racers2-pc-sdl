@@ -399,7 +399,7 @@ struct cOpenGLRenderer : cShaderRenderer {
           m_flatProgram(0), m_flatVertices(0), m_flatBuffer(0), m_volumeVertices(0), m_volumePoints(0), m_volumeIndices(0), m_modelShaders(),
           m_terrainVertices(0), m_terrainPoints(0), m_terrainIndices(0), m_lineBuffer(0), m_vertexCopies(), m_indexCopies(), m_sharedBuffers(),
           m_sentState(), m_stateSent(0), m_objects(),
-          m_pace(), m_keyDelay(), m_keysRead(0), m_lastShown(0), m_work(0.0f), m_previous(0) {}
+          m_pace(), m_keyDelay(), m_keysRead(0), m_lastShown(0), m_keysShown(0), m_work(0.0f), m_previous(0) {}
 
     void Shutdown() override;
     int  SetLoadingState(int state) override;
@@ -481,6 +481,7 @@ private:
     cScreenPace m_pace;                                 // when to read the keys
     cKeyDelay   m_keyDelay;
     unsigned long long m_keysRead, m_lastShown;         // when; 0 = not for this picture
+    unsigned long long m_keysShown;                     // those of the picture that was sent to the screen
     float       m_work;                                 // milliseconds from the keys to the end of drawing, 0 = not known
     GLsync      m_previous;                             // the end of the last picture, if one may wait for the screen
 };
@@ -717,6 +718,7 @@ void cOpenGLRenderer::ShowInWindow()
         gl.Finish();
         m_work = Milliseconds(m_keysRead, PlatformTicks());
     }
+    m_keysShown = m_keysRead;
     m_keysRead = 0;             // a movie or a picture while loading comes without WaitForTurn
     PlatformShowPicture();
     m_keyDelay.Shown(0);
@@ -742,6 +744,8 @@ void cOpenGLRenderer::WaitForTurn()
             const unsigned long long now = PlatformTicks();
             if (m_lastShown && m_work > 0.0f)
                 m_pace.Count(Milliseconds(m_lastShown, now), m_work);
+            if (m_work > 0.0f)          // it was waited for the screen
+                m_keyDelay.Seen(m_keysShown, now);
             m_lastShown = now;
             const float pause = TestedPace() == 0 ? 0.0f : m_pace.GetPause();
             if (pause > 0.0f)
