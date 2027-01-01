@@ -150,6 +150,7 @@ private:
     struct cPlatformThread     *m_threads[NUM_THREADS] = {};
     id<MTLTexture>    m_light, m_shadowMap;
     id<MTLBuffer>     m_exposures;                  // exposure.glsl
+    id<MTLBuffer>     m_nothing;                    // for tables that are empty: one of each has room in it
     int               m_width = 0, m_height = 0;
     std::vector<sTextures>   m_fitted;
     std::vector<sTextureSet> m_sets;

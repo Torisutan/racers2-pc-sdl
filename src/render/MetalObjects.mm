@@ -211,7 +211,10 @@ int cMetalObjects::Start(id<MTLDevice> card, const id<MTLTexture> __strong *imag
     m_shadowState = states.Get(card, tested);
     static const float none[MAX_CAMERAS] = {};
     m_exposures = [card newBufferWithBytes:none length:sizeof(none) options:MTLResourceStorageModeShared];
-    if (m_exposures == nil || !MakeShaders() || !StartTables(0, 0, 0))
+    static const unsigned char nothing[1024] = {};
+    static_assert(sizeof(sCardCamera) <= sizeof(nothing) && sizeof(sCardMaterial) <= sizeof(nothing), "room for one of each");
+    m_nothing = [card newBufferWithBytes:nothing length:sizeof(nothing) options:MTLResourceStorageModeShared];
+    if (m_exposures == nil || m_nothing == nil || !MakeShaders() || !StartTables(0, 0, 0))
         return 0;
     Prepare();
     return 1;
@@ -239,7 +242,7 @@ void cMetalObjects::Stop()
     m_measure = nil;
     m_shadowState = m_noDepth = nil;
     m_light = m_shadowMap = nil;
-    m_exposures = nil;
+    m_exposures = m_nothing = nil;
     m_fitted.clear();
     m_sets.clear();
     m_memory.Stop();
@@ -553,7 +556,7 @@ void cMetalObjects::BindTable(uint64_t address, NSUInteger slot)
     NSUInteger offset;
     id<MTLBuffer> buffer = m_memory.Find(address, offset);
     if (buffer == nil) {            // an empty table, which nothing reads
-        buffer = m_exposures;
+        buffer = m_nothing;
         offset = 0;
     }
     [m_drawing setVertexBuffer:buffer offset:offset atIndex:slot];
