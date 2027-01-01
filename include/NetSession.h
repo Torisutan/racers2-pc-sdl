@@ -6,6 +6,7 @@
 // Like NetConnection.h it knows neither sockets nor a clock and needs no thread. It is about half a megabyte large, too much for the stack.
 
 #include <optional>
+#include <vector>
 #include "NetConnection.h"
 #include "PlatformNetwork.h"    // only sPlatformAddress
 
@@ -98,7 +99,7 @@ struct cNetSession final : private cNetConnectionUser {
 
     // To one player, NET_EVERYONE or NET_ROOM. 0 = it cannot be sent.
     int  Send(int to, const void *message, int size, eNetDelivery delivery);
-    bool MustWait(int size) const;      // for the player of a game: no room for a message that has to arrive. A host gives up a player who is so slow
+    bool MustWait(int size) const;      // for the player of a game: no room for a message that has to arrive. A host keeps some for each player, and gives up one for whom they are too many
     // Each round: TakePacket for every packet that has come, then Update.
     void TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
@@ -117,6 +118,7 @@ private:
         int              number;        // 0 = has not joined yet
         unsigned int     since;
         eNetEnd          refused;       // why it may not join, or NET_END_NONE
+        std::vector<unsigned char> waiting;     // sure messages for which the connection has no room: two bytes for the size of each, then itself
     };
     struct sEnded {
         sPlatformAddress address;
@@ -137,6 +139,7 @@ private:
     void Refuse(const sPlatformAddress &to, unsigned int connection, eNetEnd why);
     void SendSearch(unsigned int now);
     void SendSurely(sPeer &peer, const unsigned char *message, int size);
+    void SendWaiting(sPeer &peer);
     void Announce(sPeer &peer, unsigned char kind, int player);
     void AddPlayer(int number, bool isHost);
     void RemovePlayer(int number);

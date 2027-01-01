@@ -1166,6 +1166,51 @@ static bool FindRoom(cComputer &computer, sNetGame &game)
     return false;
 }
 
+// Somebody is silent for almost as long as a race allows, and the others go on sending what has to arrive: all of it is there afterwards, in its order.
+// Who gets far too much meanwhile is given up, and the others do not notice.
+static void TestSilentGuest()
+{
+    cNetwork network(91, { 5, 10, 2, 2 });
+    cComputer host(network), sender(network), silent(network);
+    host.session.Host("game", 4);
+    sender.Join(host);
+    network.Step(50);
+    silent.Join(host);
+    network.Step(50);
+    CHECK(host.List().size() == 3 && silent.List().size() == 3);
+    for (cComputer *computer : { &host, &sender, &silent }) {
+        computer->session.SetPatient(true);
+        computer->messages.clear();
+    }
+    const auto SendNumber = [](cComputer &from, int number) {
+        const unsigned char message[20] = { (unsigned char)(number >> 8), (unsigned char)number };
+        return from.session.Send(NET_EVERYONE, message, sizeof(message), NET_SURELY) != 0;
+    };
+    silent.isDead = true;
+    const int COUNT = 600;
+    for (int i = 0; i < COUNT; i++) {
+        CHECK(SendNumber(i % 2 == 0 ? host : sender, i));
+        network.Step(3);
+    }
+    CHECK(host.List().size() == 3 && silent.messages.empty());
+    silent.isDead = false;
+    network.Step(600);
+    CHECK(host.List().size() == 3 && silent.List().size() == 3 && silent.messages.size() == (size_t)COUNT);
+    int next[2] = { 0, 1 };                     // those of each one are in their order
+    for (const cComputer::sMessage &message : silent.messages) {
+        int &wanted = next[message.from == host.session.GetOwnNumber() ? 0 : 1];
+        CHECK(message.message.size() == 20 && (message.message[0] << 8 | message.message[1]) == wanted);
+        wanted += 2;
+    }
+    silent.isDead = true;
+    const unsigned char large[1000] = {};
+    for (int i = 0; i < 100; i++) {
+        CHECK(host.session.Send(NET_EVERYONE, large, sizeof(large), NET_SURELY));
+        network.Step(5);
+    }
+    CHECK(host.List().size() == 2 && sender.List() == host.List());
+}
+
 static void TestRoom()
 {
     cRoomNetwork network(23, GoodNetwork, 3);
@@ -2767,6 +2812,7 @@ int main(int argc, char **argv)
     TestCipherChanges();
     TestSessionFormat();
     TestSession();
+    TestSilentGuest();
     TestRoom();
     TestRoomRace();
     TestRoomNonsense();

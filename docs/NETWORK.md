@@ -120,10 +120,12 @@ The messages inside a connection between a player and the host:
 | 10 | 2 bytes, 32 bytes | first player, server | 1 = the game is for everybody and in the list; its name |
 | 6 | 2 bytes, message | both | to the host: for whom, 0 = all others; from the host: from whom. Then a message of the game |
 
-A sure message that no longer fits into the queue of a player ends that connection, because the player would know less than the others.
-The queue has room for 64 parts, so sure messages are for what happens now and then, not for something in every step. Measured with eight
-players and delays of 5 to 150 ms: two or three sure messages a second from each are fine even if 25 % of the packets get lost. With 20 a
-second, players dropped out in half of the games at 2 % and in all at 10 %. The game sends its inputs as messages that may get lost.
+The queue of a connection has room for 64 parts. The host, or the server in a room, keeps what does not fit for each player, up to 32 KB, and sends it as soon as there is room. So
+somebody who is silent for up to 20 seconds in a race gets everything afterwards, in its order. If it is more, the connection ends, because the player would know less than the others.
+
+Sure messages are for what happens now and then, not for something in every step. Before the host kept them, this was measured with eight players and delays of 5 to 150 ms: two or three
+a second from each were fine even if 25 % of the packets got lost; with 20 a second, players dropped out in half of the games at 2 % and in all at 10 %. The game sends its inputs as
+messages that may get lost.
 
 ### Rooms on a server (`include/NetRooms.h`)
 

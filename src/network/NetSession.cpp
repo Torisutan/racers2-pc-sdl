@@ -18,6 +18,7 @@ enum eSessionMessage : unsigned char {
 };
 
 static const unsigned int SILENCE_LIMIT = 10000;
+static const size_t       MOST_WAITING = 32768;     // bytes for one player: enough for somebody who is silent for LONGEST_SILENCE, and a server with all rooms full can bear it
 static const unsigned int JOIN_LIMIT = 5000;
 static const unsigned int SEARCH_AGAIN = 1000;
 static const unsigned int ADDRESS_SILENT = 2500;
@@ -59,6 +60,7 @@ void cNetSession::OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigne
     peer.number = 0;
     peer.since = now;
     peer.refused = NET_END_NONE;
+    peer.waiting.clear();
 }
 
 void cNetSession::ClosePeer(sPeer &peer)
@@ -73,6 +75,7 @@ void cNetSession::ClosePeer(sPeer &peer)
     m_nextEnded = (m_nextEnded + 1) % (NET_MOST_PLAYERS * 2);
     peer.connection.reset();
     peer.number = 0;
+    std::vector<unsigned char>().swap(peer.waiting);
 }
 
 void cNetSession::EndSession(eNetEnd why)
@@ -262,8 +265,28 @@ unsigned int cNetSession::GetSlowestRoundTrip() const
 // A player whom a sure message cannot reach any more knows less than the others, so the connection ends. Update removes the player.
 void cNetSession::SendSurely(sPeer &peer, const unsigned char *message, int size)
 {
-    if (!peer.connection->Send(message, size, NET_SURELY))
+    if (peer.connection->GetState() != NET_OPEN || (peer.waiting.empty() && peer.connection->Send(message, size, NET_SURELY)))
+        return;
+    if (peer.waiting.size() + 2 + (size_t)size > MOST_WAITING) {
         peer.connection->End();
+        return;
+    }
+    unsigned char length[2];
+    WriteNet16(length, (unsigned int)size);
+    peer.waiting.insert(peer.waiting.end(), length, length + 2);
+    peer.waiting.insert(peer.waiting.end(), message, message + size);
+}
+
+void cNetSession::SendWaiting(sPeer &peer)
+{
+    size_t at = 0;
+    while (at < peer.waiting.size()) {
+        const int size = ReadNet16(&peer.waiting[at]);
+        if (!peer.connection->Send(&peer.waiting[at] + 2, size, NET_SURELY))
+            break;
+        at += 2 + (size_t)size;
+    }
+    peer.waiting.erase(peer.waiting.begin(), peer.waiting.begin() + (std::ptrdiff_t)at);
 }
 
 void cNetSession::Announce(sPeer &peer, unsigned char kind, int player)
@@ -677,8 +700,10 @@ void cNetSession::Update(unsigned int now)
     for (sPeer &peer : m_peers) {
         if (!peer.connection)
             continue;
-        if (peer.refused == NET_END_NONE)
+        if (peer.refused == NET_END_NONE) {
+            SendWaiting(peer);
             peer.connection->Update(now);
+        }
         if (peer.refused == NET_END_NONE && peer.connection->GetState() == NET_OPEN && (peer.number != 0 || now - peer.since <= JOIN_LIMIT))
             continue;
         DropPeer(peer);
