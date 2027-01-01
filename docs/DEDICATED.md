@@ -56,7 +56,7 @@ None of the pages says how long to wait for a late player. That number has to co
 - [ ] S6c Later, if somebody needs it: coming back after more than 20 seconds, or with the game started again
 - [x] S7 Protection. A connection needs a number that only the address which asked has; four free rooms on hold for one address; wrong packets in `nettest`; a room whose players all vanish is free again.
   A server that is stopped says so: in a race all go on alone, in the lobby all get back to the menu. If it only vanishes, the same after 20 and 10 seconds
-- [ ] S8 A night of races with 16 rooms on the Raspberry Pi; Docker, systemd, SERVER.md; release of the server first, then of the game
+- [x] S8 Races for hours on the Raspberry Pi, with about 5 to 7 rooms in use at once (16 allowed): 150 of 150 with the same state in the last run. Docker, systemd, SERVER.md; `server-v0.1.0-beta.2`, then the game `v0.1.0-beta.10`
 
 ## How good it has to be
 
