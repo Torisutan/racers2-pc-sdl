@@ -50,7 +50,8 @@ B: modern. Only begins when A is released
 - [x] B2 Textures: as each object is drawn by itself, a draw call gets only its own (two or the four of the ground, bumps, shadows, ice and what the picture itself has: about 15), and its material says which slot. With tables of 24
   the Iris Pro compiles all 30 shaders without rays, in Metal 2.3, which macOS 11 has
 - [x] B2a `MetalModernShaders.h`: slot 0 what Vulkan pushes, 1 to 10 the tables (`eMetalTable`), textures 0 to 23, cubes 24 to 47, samplers 0 to 8. `metaltest` makes them all
-- [ ] B2b What `VulkanObjects.cpp` gathers of a scene (tables, order of the draw calls) without Vulkan in it, so that both can use it. The pictures of `/renderer modern` stay the same to the last bit
+- [x] B2b `cSceneObjects` gathers and sorts a scene without knowing Vulkan; `cVulkanObjects` gives it memory and draws it. The pictures are the same to the last bit wherever a program draws the same picture twice
+  On the way: what throws no shadow that is seen is left out before anything is made for it, and vertices that stay the same for 8 pictures are not sent again (87 % of those that could change had not)
 - [ ] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
 - [ ] B2d The middle level: occlusion and steady edges
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
