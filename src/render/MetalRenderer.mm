@@ -236,6 +236,8 @@ void cMetalPipelines::MakeKnown(void *pipelines)
 id<MTLRenderPipelineState> cMetalPipelines::Get(const sVulkanLook &wanted)
 {
     const sVulkanLook look = Simplify(wanted);
+    if (m_card == nil)                  // not started
+        return nil;
     if (m_last.pipeline != nil && memcmp(&m_last.look, &look, sizeof(look)) == 0)
         return m_last.pipeline;
     PlatformLock(m_lock);
@@ -424,6 +426,7 @@ private:
     void DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const;
 
     const int           m_isModern;
+    unsigned            m_loadedTerrain = cTerrain2::s_revision;        // another one: a world was loaded, and not the menus
     cMetalObjects       m_objects;
     cIcePattern         m_icePattern;
     int                 m_sky = -1;                 // the texture with all of it in this picture, -1 = it is not needed
@@ -544,7 +547,7 @@ int cMetalRenderer::OpenOutput()
             wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
             m_intoPicture = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
         }
-        if (m_toWindow == nil || m_intoPicture == nil || !m_pipelines.Start(m_card, m_depthFormat)) {
+        if (m_toWindow == nil || m_intoPicture == nil || (!m_isModern && !m_pipelines.Start(m_card, m_depthFormat))) {       // the modern one draws nothing with them
             SetStartError("The graphics driver does not accept the shaders of the game.");
             return 0;
         }
@@ -1191,6 +1194,12 @@ int cMetalRenderer::SetLoadingState(int state)
             BeginObjects();
             m_newWorld = 1;
             KeepLoaded(state);
+            // The first time on a computer macOS needs seconds to make them: rather behind the loading screen than in the race. Not before a
+            // menu, which can be used at once, and not for long, as other players may wait
+            if (state == 2 && m_loadedTerrain != cTerrain2::s_revision) {
+                m_objects.WaitForPrepared(4.0f);
+                m_loadedTerrain = cTerrain2::s_revision;
+            }
         } else {
             ForgetUnusedCopies(0);
             if (state == 2)

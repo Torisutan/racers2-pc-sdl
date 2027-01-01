@@ -70,9 +70,9 @@ B: modern. Only begins when A is released
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
   size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure
-- [ ] B3a The very first start: macOS has no compiled shaders yet, and a picture of the menu takes 2.5 s and one of the first race 2.3 s (Iris Pro, 960 x 540, real speed), ten seconds in all for a short race;
-  from the second start on the longest of a race is 38 ms. So the race should not wait for a look that is still being made. macOS keeps them by the identifier of an app, and programs outside of apps share one place:
-  a first start can only be repeated in an app with a new identifier
+- [x] B3a The very first start, when macOS has no compiled shaders yet: no picture of a race hangs any more (longest 37 ms instead of 2300, Iris Pro, 960 x 540). What is not ready when a world was loaded is waited for behind
+  the loading screen, 4 s at most; after some seconds in the menus there is nothing to wait for. The modern renderer no longer makes the classic one's pipelines. Two threads make them, as four were slower (3.8 instead of 2.0 s).
+  The program itself still takes 3 s until the menu begins then, 0.5 s later on. macOS keeps them by the identifier of an app, and programs outside of apps share one place: a first start can only be repeated in an app with a new one
 - [ ] B4 Newer Macs: rays by Metal, MetalFX. Nobody of us has one, so only with somebody who can test
 
 ## How good it is
