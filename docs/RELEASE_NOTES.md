@@ -6,6 +6,7 @@ LEGO Racers 2 (PC, 2001) for the systems of today. **You need your own copy of t
 | Windows, 32 bit | `Windows-x86.zip` |
 | Linux, PC | `Linux-x64.AppImage` |
 | Linux, ARM with 64 bit, such as a Raspberry Pi 4 | `Linux-arm64.AppImage` |
+| macOS 11 or newer, Intel and Apple processors | `macOS.zip` |
 
 Unpack the zip into the folder of the installed game, the one with `GAMEDATA.GTC`, or put the AppImage there and make it executable. It can also be somewhere else:
 `racers2 --game "C:\Games\LEGO Racers 2"`. The game itself is not changed.
@@ -17,7 +18,15 @@ The game starts in full screen, in the size of your screen and with the best gra
 
 Windows may warn about a program it does not know, because the files are not signed.
 
-## New since beta.9
+**macOS** does not open programs from the internet that Apple has not checked, and this is one. Put `racers2.app` into the folder of the game, beside `GAMEDATA.GTC`, and enter this once in
+the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the game/racers2.app"`. Then a double click starts it.
+
+## New since beta.10
+
+- **A package for macOS**, for Intel and Apple processors
+- **A renderer for Metal** with the look of 2001 (`/renderer metal`), on macOS
+
+## New in beta.10
 
 **Everybody who plays together needs this version.** It cannot play in a network with beta.9 and older.
 

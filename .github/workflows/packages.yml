@@ -104,10 +104,36 @@ jobs:
           path: packages/*
           if-no-files-found: error
 
+  macos:
+    name: macOS
+    runs-on: macos-latest         # an Apple processor; the app is for Intel, too
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'test' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          command -v ninja > /dev/null || brew install -q ninja
+          bash tools/macapp.sh "$VERSION" packages
+      - name: Test
+        run: |
+          build/macapp/game/retailtest -reference tools/retailtest/reference.txt
+          build/macapp/game/gametest
+          build/macapp/game/nettest
+          bash tools/packagetest.sh "packages/racers2-$VERSION-macOS.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos
+          path: packages/*
+          if-no-files-found: error
+
   release:
     name: Draft of the release
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [launcher, linux, windows]
+    needs: [launcher, linux, windows, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
