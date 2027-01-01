@@ -1259,6 +1259,16 @@ static void TestLatePlayers(const std::string &game, const std::vector<cLobbyCom
     DoNotWaitLonger();
     CHECK(UpdateLobby({ &host }, [&] { return host.control.m_serverState == 2; }));
     CHECK(StaysAt({ &host }, 2) && host.network.IsServerReady() && !host.hasStarted && host.control.m_numPlayers == 1);
+    // A guest that had become the host looks for games again, and the list goes on.
+    host.Use();
+    host.control.StopServer();
+    CHECK(host.control.m_netMode == 1);
+    host.control.StartClient();
+    host.control.m_timer = -1.0f;
+    host.Update();
+    CHECK(host.control.m_netMode == 2 && host.control.m_timer > 0.0f);
+    host.control.RefreshServerList();
+    CHECK(host.control.m_clientState == 1 && host.control.m_numServers == 0);
     for (cLobbyComputer *computer : all) {
         computer->Use();
         if (computer == &host)

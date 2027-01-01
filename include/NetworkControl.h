@@ -140,6 +140,7 @@ public:
     void GetMyDataFromGameManager();   // 0x00494b20 (PS2 0x305980)
     void NeitherServerNorClient();     // 0x00493970
     void UpdateServerList();           // 0x00493990
+    void RefreshServerList();          // port
     void ClearNetPlayerData();         // 0x004936d0
 // Broadcast this station's player name. 0x1c-byte message: type 4, the 20-byte sPlayerName, and a flag
 // that is set when a specific destination was given. First of three same-shape siblings

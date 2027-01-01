@@ -102,6 +102,13 @@ std::u16string GetRaceOptionText(eRaceOption option, int value, bool isShort)
     return text;
 }
 
+const char16_t *GetRefreshText()
+{
+    static const char16_t *const Words[] = { u"Opdater", u"Vernieuwen", u"Refresh", u"Refresh", u"Actualiser", u"Aktualisieren", u"Aggiorna", u"Actualizar", u"Uppdatera" };     // in the same order
+    const int language = gpGameData->m_language;
+    return Words[language >= 0 && language < (int)std::size(Words) ? language : 2];
+}
+
 const char16_t *GetRaceMenuTitle()
 {
     static const char16_t *const Titles[] = { u"Menu", u"Menu", u"Menu", u"Menu", u"Menu", u"Men\u00fc", u"Menu", u"Men\u00fa", u"Meny" };     // in the same order

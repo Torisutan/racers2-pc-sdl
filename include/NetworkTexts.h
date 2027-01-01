@@ -14,6 +14,7 @@ const char16_t *GetNetworkNotice(eNetworkNotice notice);
 
 const char16_t *GetRaceMenuTitle();         // of the menu during a race, which is not paused
 const char16_t *GetRaceOptionsTitle();
+const char16_t *GetRefreshText();           // below the list of games
 std::u16string GetRaceOptionText(eRaceOption option, int value, bool isShort = false);     // such as "Laps: 3"; short for the small panel in the lobby
 
 #endif // LR2_NETWORKTEXTS_H

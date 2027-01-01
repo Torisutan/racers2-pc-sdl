@@ -1482,6 +1482,9 @@ int cMenuManager::SelectMenuItem()
             if (gTheGameManager.m_networkControl->ConnectToServer(item))
                 PushMenu(0x17, -1, 0);
             break;
+        case FIRST_MORE_ITEM:       // port
+            gTheGameManager.m_networkControl->RefreshServerList();
+            break;
         case 5:
             LeaveNetworkPage();
             break;
@@ -3150,7 +3153,8 @@ void cMenuManager::SetUpNetworkSessionsMenu()
     }
 
     if (newItem == -1) {
-        for (i = 0; i <= 5; i++) {
+        newItem = FIRST_MORE_ITEM;      // port: retail goes to the way back
+        for (i = 0; i < 5; i++) {
             if (IsOptionValid(i)) {
                 newItem = i;
                 break;
@@ -3563,9 +3567,13 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[2]->SetText((const unsigned char *)"SESSION3", 0, 0.0f);
         m_text[3]->SetText((const unsigned char *)"SESSION4", 0, 0.0f);
         m_text[4]->SetText((const unsigned char *)"SESSION5", 0, 0.0f);
+        m_text[FIRST_MORE_ITEM]->SetText((const unsigned short *)GetRefreshText(), 0, 0.0f);      // port
+        m_moreLines = 1;
+        m_moreDisabled[0] = 0;
         m_text[5]->SetText(6, 0, 0.0f);
         m_text[8]->SetText(0xa8, 0, 0.0f);
         SetUpNetworkSessionsMenu();
+        option = m_stack[m_depth - 1].item;     // port: not the way back if there is no game yet
         gTheGameManager.m_networkControl->StartClient();
         break;
     case 0x17: {
