@@ -13,6 +13,7 @@
 #include "RenderObject.h"
 #include "RenderQuad.h"
 #include "Screenshot.h"
+#include "SunShadows.h"
 #include "Terrain2.h"
 #include "TextureImage.h"
 #include "TGAReader.h"
@@ -28,7 +29,6 @@
 #include <string.h>
 #include <utility>
 
-static const float COARSE_ERROR = 2.0f;         // a square of the ground is as wide
 
 const unsigned int cShaderRenderer::s_layerUnits[4] = { 0, 1, 3, 4 };
 
@@ -1238,7 +1238,7 @@ void cShaderRenderer::CompleteScene()
     if (terrainShadowList->count > 0 && m_wholeRevision != cTerrain2::s_revision) {
         cTerrain2 &terrain = **ObjectAt<cTerrain2 *>(terrainShadowList->GetElement(0));
         MakeWholeTerrain(terrain, 0.0f, m_wholeStrips, m_wholeIndices);
-        MakeWholeTerrain(terrain, COARSE_ERROR, m_coarseStrips, m_coarseIndices);
+        MakeWholeTerrain(terrain, COARSE_GROUND, m_coarseStrips, m_coarseIndices);
         m_wholeRevision = cTerrain2::s_revision;
     }
     for (int i = 0; i < MAX_LIGHTS; i++)

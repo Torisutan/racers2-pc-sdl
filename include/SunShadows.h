@@ -8,6 +8,9 @@
 #include "SystemVector.h"
 #include <stdint.h>
 
+// So far, up or down, the ground with fewer triangles that the wide tiles get may be from where it is. A square of the ground is as wide.
+static const float COARSE_GROUND = 2.0f;
+
 // As in shadow.glsl.
 struct sShadowTile {
     float toTile[4][3];         // from the world: x and y from -1 to 1, z from 0 (towards the sun) to 1

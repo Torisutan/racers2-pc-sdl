@@ -853,18 +853,24 @@ void cSceneObjects::AddTerrainCasters(const cScene &scene)
     if (m_terrainParts.empty() || m_wholeTerrain.block < 0 || m_terrain.block < 0 || scene.m_terrains.empty())
         return;
     const sCardObject object = GetWholeTerrain(scene);
+    // At the foot of a hill the ground with fewer triangles lies above the real one, which would be in its shadow. So it is put as much lower as it may be wrong.
+    sCardObject coarse = object;
+    coarse.world[3][1] -= COARSE_GROUND;
+    const uint32_t number = (uint32_t)m_objects.size();
     const uint64_t indices = GetBuffer(m_wholeTerrain);
     const int buffer = FindBuffer(indices);
     const uint32_t first = (uint32_t)(m_wholeTerrain.offset / sizeof(unsigned int));
     for (const sTerrainPart &part : m_terrainParts) {
         if (part.ball.radius < 0.0f)
             continue;
-        sCaster caster = { 1, 0, buffer, (uint32_t)m_objects.size(), first + part.first, part.count, part.ball, part.tiles };
+        const bool isCoarse = part.tiles == WIDE_TILES;
+        sCaster caster = { 1, 0, buffer, number + (isCoarse ? 1 : 0), first + part.first, part.count, part.ball, part.tiles };
         for (int i = 0; i < 3; i++)         // it is moved, but never turned
-            caster.ball.middle[i] += object.world[3][i];
+            caster.ball.middle[i] += (isCoarse ? coarse : object).world[3][i];
         m_casters.push_back(caster);
     }
     m_objects.push_back(object);
+    m_objects.push_back(coarse);
 }
 
 // Only what hides everything behind it: the others are seen together with that, and it decides.
