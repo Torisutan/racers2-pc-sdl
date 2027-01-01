@@ -30,6 +30,7 @@ struct sPlace {
     vec3 light;                 // its own
     vec3 colour;                // how much of the light that gets here it throws back
     vec3 through;               // how much of the light from behind comes through
+    vec3 painted;               // light that somebody painted, thrown back: see PAINTED
     sMirror mirror;             // what it mirrors comes on top of `colour`; `all` 0 = nothing
     vec3 at, normal, facing;    // `facing`: of the triangle. Both to where the ray comes from
     bool isBack;                // it is seen from its other side: from below the ground, or from inside a thing
@@ -39,6 +40,9 @@ vec4 Read(uint picture, uint number, sTexel texel)
     return textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(number)]), texel.place, texel.right, texel.down);
 }
 const float WHITE_LIGHT = 0.5;
+// The caves of 2001 had their light painted on their walls, mostly without a lamp that could have made it. So much of it is light here, too, but only from where no sky
+// is seen: outside the sun and the sky are found, and would count twice.
+const float PAINTED = 2.0;
 sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
 {
     const bool isWhite = IS_WHITE;
@@ -57,6 +61,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     place.normal = place.facing;
     place.isBack = surface.numLayers != 0 && place.facing.y < 0.0;
     place.mirror = sMirror(vec3(0.0), 1.0, vec3(1.0), vec3(0.0));
+    place.painted = vec3(0.0);
     if (object.normal != NOTHING) {
         const vec3 normal = mat3(GetVector(points, corners.x + object.normal), GetVector(points, corners.y + object.normal), GetVector(points, corners.z + object.normal)) * parts;
         const mat3 turn = mat3(object.world), across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));     // as in object.vert
@@ -97,6 +102,8 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     } else {
         place.light = picture.rgb * (ToLinear(clamp(surface.glow.rgb, 0.0, 1.0)) + max(surface.shines, 0.0)) * there;
         place.colour = clamp(parted.light, 0.0, 1.0);
+        if (hasLight && surface.blend == 0 && !isWhite)
+            place.painted = place.colour * ToLinear(clamp(surface.glow.a * painted.rgb, 0.0, 1.0)) * PAINTED;
     }
     place.through = parted.through;
     if (isWhite) {
@@ -114,6 +121,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
         place.mirror.more *= cover;
         place.mirror.all *= cover;
         place.colour *= (1.0 - surface.metal) * (1.0 - place.mirror.all);
+        place.painted *= (1.0 - surface.metal) * (1.0 - place.mirror.all);
         place.through *= 1.0 - place.mirror.all;
     }
     return place;

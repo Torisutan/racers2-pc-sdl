@@ -23,7 +23,10 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 ## Steps
 
 **C. Real time: samples**
-- [ ] C0 Caves: light that somebody painted into vertices is left out, so a cave without a lamp (Mars, track 1) is as good as black, and an ice cave only blue from its lamp. One has to see where one drives: decide how much of the paint counts as light of its own, or give such caves lamps
+- [x] C0a Caves: twice the light that somebody painted into vertices (`PAINTED` in `path.glsl`) is light here, and a little that is everywhere (`least`, 0.06), both only for rays that meet no sky. So caves
+  glow as in 2001 and the road is seen, while places in the open change by 2 of 255 at most. Neither counts in `/answer` and `/furnace`
+- [ ] C0b The same for the modern renderer with probes (`/quality highest`), which is as good as black in Mars, track 1: `least` for each ray of a probe that meets no sky; for the paint each probe also keeps how
+  much sky it sees, for `object.frag` and for what the rays of other probes meet
 - [ ] C1 One path for each pixel, blue noise over space and time
 - [ ] C2 ReSTIR DI for all lights
 - [ ] C3 ReSTIR GI, then ReSTIR PT with the "enhanced" changes: pairs of neighbours, footprint for reconnecting, duplication maps, direct and bounced light in one reservoir
