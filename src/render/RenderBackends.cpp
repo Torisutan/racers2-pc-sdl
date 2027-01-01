@@ -22,11 +22,11 @@ static const struct {
     const char *next;            // is tried if it does not start. 0 = none
     int always;                  // even if the player asked for this one: many cards cannot do it
 } sRenderers[] = {               // the first is the default
-    { "vulkan", GetVulkanRenderer, "opengl", 0 },
-    { "opengl", GetOpenGLRenderer, 0, 0 },
 #ifdef __APPLE__
     { "metal", GetMetalRenderer, "opengl", 0 },
 #endif
+    { "vulkan", GetVulkanRenderer, "opengl", 0 },
+    { "opengl", GetOpenGLRenderer, 0, 0 },
     { "none", GetNoRenderer, 0, 0 },
     { "pathtracing", GetPathRenderer, "modern", 1 },
     { "modern", GetModernRenderer, "vulkan", 1 },

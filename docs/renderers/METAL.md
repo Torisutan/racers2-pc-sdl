@@ -39,8 +39,8 @@ A: classic
 - [x] A3 Textures with their smaller pictures, cubes, flat things, states: menus and movies complete
 - [x] A4 Models, terrain, particles, shadows with the stencil, bumps, reading the picture (F10, `/reference`)
 - [x] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
-- [ ] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
-  Measured, and a choice in the menu (`Renderer=4`). Open: the owner says whether it becomes the default on macOS; full screen
+- [x] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
+  Measured, and a choice in the menu (`Renderer=4`). The default on macOS since 2027-01-01 (the owner's decision). Open: full screen
 - [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
 
 B: modern. Only begins when A is released
