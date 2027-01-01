@@ -1,0 +1,1301 @@
+// MetalRenderer.mm -- draws with Metal on macOS ("/renderer metal"), with the look of 2001 like OpenGL and Vulkan. Port only.
+// See docs/renderers/METAL.md.
+//
+// The game draws into a picture of its own with the size it wants; showing it copies that to the window.
+#include "Camera.h"      // g_screenSize
+#include "CmdLine.h"
+#include "KeyDelay.h"
+#include "Log.h"
+#include "MovieFile.h"
+#include "PlatformThread.h"
+#include "PlatformTime.h"
+#include "PlatformWindow.h"
+#include "PortOptions.h"
+#include "RenderBackends.h"
+#include "RenderGroup.h"
+#include "ScreenPace.h"
+#include "ShaderRenderer.h"
+#include "Terrain2.h"
+#include "Texture.h"
+#include "Times.h"
+#include "VulkanLooks.h"        // the same looks and the same list of those that the game needs; nothing of Vulkan itself
+#include "shaders/MetalShaders.h"
+#include <algorithm>
+#include <atomic>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+#include <vector>
+#import <Metal/Metal.h>         // after the game's, as Apple has an enum with values called cFile and cObject
+#import <QuartzCore/CAMetalLayer.h>
+
+// Where the shaders find things: 0 to 2 as in tools/shaders.py
+enum { PUSHED_SLOT = 0, VALUES_SLOT = 1, LIGHTS_SLOT = 2, MISSING_SLOT = 29, VERTEX_SLOT = 30, NUM_TEXTURE_SLOTS = 4 };
+
+// A rectangle with a texture: the picture in the window, and movies
+static const char sPlacedText[] = R"(
+#include <metal_stdlib>
+using namespace metal;
+struct sCorner { float4 position [[position]]; float2 place; };
+vertex sCorner PlacedVertex(uint number [[vertex_id]])
+{
+    const float2 corner = float2(number & 1, number >> 1);
+    return { float4(corner.x * 2.0 - 1.0, 1.0 - corner.y * 2.0, 0.0, 1.0), corner };
+}
+fragment float4 PlacedPixel(sCorner in [[stage_in]], texture2d<float> picture [[texture(0)]], sampler smooth [[sampler(0)]])
+{
+    return float4(picture.sample(smooth, in.place).rgb, 1.0);
+}
+)";
+
+static const MTLPixelFormat PICTURE_FORMAT = MTLPixelFormatRGBA8Unorm, WINDOW_FORMAT = MTLPixelFormatBGRA8Unorm;
+
+// ---- memory for what changes with each picture
+
+struct sMetalPlace {
+    id<MTLBuffer> buffer;       // nil = there was no memory left
+    NSUInteger    offset;
+};
+
+// Memory of buffers that is used again when the graphics card is done with it.
+struct cMetalStream {
+    // `number` belongs to the commands that read it, `done` is the last one that is done.
+    void *Take(id<MTLDevice> card, size_t size, uint64_t number, uint64_t done, sMetalPlace &place)
+    {
+        place = {};
+        size = (size + 255) & ~(size_t)255;
+        sBlock *found = 0;
+        for (sBlock &block : m_blocks) {
+            if (block.number <= done && block.number != number)
+                block.used = 0;
+            if (block.size - block.used >= size && (found == 0 || (block.number == number && found->number != number)))
+                found = &block;
+        }
+        if (found == 0) {
+            const size_t room = std::max(size, (size_t)2 << 20);
+            const id<MTLBuffer> made = [card newBufferWithLength:room options:MTLResourceStorageModeShared | MTLResourceCPUCacheModeWriteCombined];
+            if (made == nil)
+                return 0;
+            m_blocks.push_back({ made, room, 0, 0 });
+            found = &m_blocks.back();
+        }
+        place.buffer = found->buffer;
+        place.offset = found->used;
+        found->used += size;
+        found->number = number;
+        return (char *)found->buffer.contents + place.offset;
+    }
+    // Loading needs far more than a picture does.
+    void ForgetUnused(uint64_t done)
+    {
+        m_blocks.erase(std::remove_if(m_blocks.begin(), m_blocks.end(), [done](const sBlock &block) { return block.number + 200 < done; }), m_blocks.end());
+    }
+    void Clear() { m_blocks.clear(); }
+
+private:
+    struct sBlock {
+        id<MTLBuffer> buffer;
+        size_t        size, used;
+        uint64_t      number;       // of the last commands that read it
+    };
+    std::vector<sBlock> m_blocks;
+};
+
+// The vertices or indices of a model on the graphics card.
+struct sMetalCopy {
+    unsigned      revision = 0;     // of what it holds
+    id<MTLBuffer> lasting;          // it stays there, or:
+    uint64_t      number = 0;       // it is only there for these commands, as it changes often
+    sMetalPlace   place = {};
+};
+
+// ---- pipelines
+
+static MTLBlendFactor Blend(int factor)
+{
+    static const MTLBlendFactor factors[] = { MTLBlendFactorZero, MTLBlendFactorOne, MTLBlendFactorSourceColor, MTLBlendFactorOneMinusSourceColor,
+                                              MTLBlendFactorSourceAlpha, MTLBlendFactorOneMinusSourceAlpha };
+    return factors[factor];
+}
+
+// Making one can take longer than a picture may. So a thread makes all that the game is known to use from the start on.
+struct cMetalPipelines {
+    int  Start(id<MTLDevice> card, MTLPixelFormat depthFormat);         // 0 = failed
+    void Stop();
+    id<MTLRenderPipelineState> Get(const sVulkanLook &wanted);          // nil = failed
+
+private:
+    struct sPipeline {
+        sVulkanLook look;
+        id<MTLRenderPipelineState> pipeline;
+    };
+    enum { NUM_VERTEX = 6, NUM_PIXEL = 7 };
+    static sVulkanLook Simplify(const sVulkanLook &look);
+    static void MakeKnown(void *pipelines);     // the thread
+    const sPipeline *Find(const sVulkanLook &look) const;
+    id<MTLLibrary>  Compile(const char *text) const;
+    id<MTLFunction> Specialise(id<MTLLibrary> library, int first, int second) const;
+    id<MTLRenderPipelineState> Make(const sVulkanLook &look) const;
+
+    id<MTLDevice>    m_card;
+    MTLPixelFormat   m_depthFormat = MTLPixelFormatInvalid;
+    id<MTLLibrary>   m_vertex[NUM_VERTEX], m_second, m_pixel[NUM_PIXEL];       // m_second: for models with a second texture
+    std::vector<sPipeline> m_pipelines;
+    sPipeline        m_last = {};
+    cPlatformLock   *m_lock = 0;                // for m_pipelines
+    cPlatformThread *m_thread = 0;
+    std::atomic<int> m_stop { 0 };
+};
+
+id<MTLLibrary> cMetalPipelines::Compile(const char *text) const
+{
+    MTLCompileOptions *const options = [MTLCompileOptions new];
+    options.languageVersion = MTLLanguageVersion2_3;
+    options.preserveInvariance = YES;           // volumes of shadows begin on the models that throw them
+    NSError *error = nil;
+    const id<MTLLibrary> library = [m_card newLibraryWithSource:@(text) options:options error:&error];
+    if (library == nil)
+        LogError("Metal: a shader is not accepted: %s", error.localizedDescription.UTF8String);
+    return library;
+}
+
+int cMetalPipelines::Start(id<MTLDevice> card, MTLPixelFormat depthFormat)
+{
+    m_card = card;
+    m_depthFormat = depthFormat;
+    static const char *const vertexTexts[NUM_VERTEX] = { sFlatVertexText, sModelVertexText0, sTerrainVertexText, sVolumeVertexText, sModelBumpsVertexText,
+                                                         sTerrainBumpsVertexText };     // as in eVulkanShader
+    static const char *const pixelTexts[NUM_PIXEL] = { sFlatFragmentText, sModelFragmentText0, sTerrainFragmentText, sModelFragmentText1, sModelBumpsFragmentText,
+                                                       sTerrainBumpsFragmentText, sModelFragmentText2 };
+    for (int i = 0; i < NUM_VERTEX; i++)
+        if ((m_vertex[i] = Compile(vertexTexts[i])) == nil)
+            return 0;
+    for (int i = 0; i < NUM_PIXEL; i++)
+        if ((m_pixel[i] = Compile(pixelTexts[i])) == nil)
+            return 0;
+    if ((m_second = Compile(sModelVertexText1)) == nil)
+        return 0;
+    m_stop = 0;
+    m_lock = PlatformCreateLock();
+    m_thread = PlatformStartThread(MakeKnown, this, "Pipelines", PRIORITY_NORMAL);      // without it each is made when it is needed
+    return 1;
+}
+
+void cMetalPipelines::Stop()
+{
+    m_stop = 1;
+    PlatformJoinThread(m_thread);
+    PlatformDestroyLock(m_lock);
+    m_thread = 0;
+    m_lock = 0;
+    m_pipelines.clear();
+    m_last = {};
+    for (id<MTLLibrary> __strong &library : m_vertex)
+        library = nil;
+    for (id<MTLLibrary> __strong &library : m_pixel)
+        library = nil;
+    m_second = nil;
+    m_card = nil;
+}
+
+// Without what makes no difference here, so that there are fewer. Depth, stencil and the sides are no part of it.
+sVulkanLook cMetalPipelines::Simplify(const sVulkanLook &from)
+{
+    sVulkanLook look = from;
+    look.shape = 0;
+    look.state = {};
+    look.state.colourWrite = from.state.colourWrite;
+    if (from.state.colourWrite && from.state.blend) {
+        look.state.blend = 1;
+        look.state.blendSource = from.state.blendSource;
+        look.state.blendThere = from.state.blendThere;
+    }
+    return look;
+}
+
+const cMetalPipelines::sPipeline *cMetalPipelines::Find(const sVulkanLook &look) const
+{
+    for (const sPipeline &made : m_pipelines)
+        if (memcmp(&made.look, &look, sizeof(look)) == 0)
+            return &made;
+    return 0;
+}
+
+void cMetalPipelines::MakeKnown(void *pipelines)
+{
+    cMetalPipelines &self = *(cMetalPipelines *)pipelines;
+    for (const sVulkanLook &known : sKnownLooks) {
+        if (self.m_stop)
+            return;
+        const sVulkanLook look = Simplify(known);
+        PlatformLock(self.m_lock);
+        const bool isThere = self.Find(look) != 0;
+        PlatformUnlock(self.m_lock);
+        if (isThere)
+            continue;
+        @autoreleasepool {
+            const sPipeline made = { look, self.Make(look) };
+            PlatformLock(self.m_lock);
+            if (made.pipeline != nil && self.Find(look) == 0)
+                self.m_pipelines.push_back(made);
+            PlatformUnlock(self.m_lock);
+        }
+    }
+}
+
+id<MTLRenderPipelineState> cMetalPipelines::Get(const sVulkanLook &wanted)
+{
+    const sVulkanLook look = Simplify(wanted);
+    if (m_last.pipeline != nil && memcmp(&m_last.look, &look, sizeof(look)) == 0)
+        return m_last.pipeline;
+    PlatformLock(m_lock);
+    const sPipeline *const found = Find(look);
+    if (found)
+        m_last = *found;
+    PlatformUnlock(m_lock);
+    if (found)
+        return m_last.pipeline;
+    m_last = { look, Make(look) };
+    if (m_last.pipeline != nil) {
+        PlatformLock(m_lock);
+        m_pipelines.push_back(m_last);          // twice, if the thread has just made it: no harm
+        PlatformUnlock(m_lock);
+    }
+    return m_last.pipeline;
+}
+
+id<MTLFunction> cMetalPipelines::Specialise(id<MTLLibrary> library, int first, int second) const
+{
+    const bool isOn = first != 0;
+    MTLFunctionConstantValues *const values = [MTLFunctionConstantValues new];
+    [values setConstantValue:&isOn type:MTLDataTypeBool atIndex:0];
+    [values setConstantValue:&second type:MTLDataTypeInt atIndex:1];
+    NSError *error = nil;
+    const id<MTLFunction> function = [library newFunctionWithName:@"main0" constantValues:values error:&error];
+    if (function == nil)
+        LogError("Metal: a shader does not work: %s", error.localizedDescription.UTF8String);
+    return function;
+}
+
+// Also called by the thread: only reads what Start has made.
+id<MTLRenderPipelineState> cMetalPipelines::Make(const sVulkanLook &look) const
+{
+    const unsigned long long start = PlatformTicks();
+    const bool flat = look.shader == VULKAN_FLAT, volume = look.shader == VULKAN_VOLUME, model = look.shader == VULKAN_MODEL;
+    MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
+    wanted.vertexFunction = Specialise(model && look.second ? m_second : m_vertex[look.shader], look.lit, look.secondFrom);
+    if (!volume)            // nothing of a volume is seen
+        wanted.fragmentFunction = Specialise(m_pixel[!model || look.second == 0 ? look.shader : look.second == 1 ? 3 : 6], look.holes, look.combine);
+    if (wanted.vertexFunction == nil || (!volume && wanted.fragmentFunction == nil))
+        return nil;
+
+    MTLVertexDescriptor *const vertices = [MTLVertexDescriptor vertexDescriptor];
+    const auto Part = [vertices](NSUInteger place, MTLVertexFormat format, int offset, size_t missing) {
+        vertices.attributes[place].format = format;
+        vertices.attributes[place].offset = offset < 0 ? missing : (NSUInteger)offset;
+        vertices.attributes[place].bufferIndex = offset < 0 ? (NSUInteger)MISSING_SLOT : (NSUInteger)VERTEX_SLOT;
+    };
+    bool isMissing = false;
+    if (flat) {
+        Part(0, MTLVertexFormatFloat4, offsetof(sFlatVertex, x), 0);
+        Part(1, MTLVertexFormatUChar4Normalized, offsetof(sFlatVertex, colour), 0);
+        Part(2, MTLVertexFormatFloat2, offsetof(sFlatVertex, uv), 0);
+    } else {
+        Part(0, MTLVertexFormatFloat3, look.position, 0);
+        if (!volume) {
+            Part(1, MTLVertexFormatFloat3, look.normal, offsetof(sVulkanMissing, normal));
+            Part(2, MTLVertexFormatUChar4Normalized, look.colour, offsetof(sVulkanMissing, colour));
+            Part(3, MTLVertexFormatFloat2, look.place, offsetof(sVulkanMissing, normal));
+            isMissing = look.normal < 0 || look.colour < 0 || look.place < 0;
+        }
+    }
+    vertices.layouts[VERTEX_SLOT].stride = flat ? sizeof(sFlatVertex) : (NSUInteger)look.size;
+    if (isMissing) {
+        vertices.layouts[MISSING_SLOT].stride = sizeof(sVulkanMissing);
+        vertices.layouts[MISSING_SLOT].stepFunction = MTLVertexStepFunctionConstant;
+        vertices.layouts[MISSING_SLOT].stepRate = 0;
+    }
+    wanted.vertexDescriptor = vertices;
+
+    MTLRenderPipelineColorAttachmentDescriptor *const colour = wanted.colorAttachments[0];
+    colour.pixelFormat = PICTURE_FORMAT;
+    colour.writeMask = look.state.colourWrite ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
+    colour.blendingEnabled = look.state.blend != 0;
+    colour.sourceRGBBlendFactor = colour.sourceAlphaBlendFactor = Blend(look.state.blendSource);
+    colour.destinationRGBBlendFactor = colour.destinationAlphaBlendFactor = Blend(look.state.blendThere);
+    wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
+    NSError *error = nil;
+    const id<MTLRenderPipelineState> pipeline = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
+    Times_Made("a pipeline", start);
+    if (pipeline == nil)
+        LogError("Metal: the graphics card does not take a pipeline: %s", error.localizedDescription.UTF8String);
+    return pipeline;
+}
+
+// ---- the renderer
+
+struct cMetalRenderer : cShaderRenderer {
+    void Shutdown() override;
+    int  SetLoadingState(int state) override;
+    int  DisplayBackSurface() override;
+    int  BeginMovie(int width, int height) override;
+    void ShowMoviePicture(const sMoviePicture &picture) override;
+    void EndMovie() override;
+    int  ReadTexture(int texture, int side, int level, unsigned char *pixels) override;
+
+protected:
+    int  OpenOutput() override;
+    int  ResizeOutput() override;
+    int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
+    void WaitForTurn() override;
+    void UseOptions(unsigned) override
+    {
+        g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
+        SetVSync();
+    }
+    void GetScreen(int &width, int &height, int &roomWidth, int &roomHeight) const override { GetWindowScreen(width, height, roomWidth, roomHeight); }
+    void ClearPicture(unsigned int what, const float (&colour)[4]) override;
+    unsigned char *ReadPicture(unsigned char *pixels, int &pitch) override;
+    int  MostTextureSize(int) const override { return 16384; }         // all families for macOS
+    void MakeTexture(cCardTexture &texture) override;
+    void DeleteTexture(cCardTexture &texture) override { m_images[texture.m_number] = nil; }        // commands that use it keep it
+    void SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels) override;
+    void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;
+    void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
+    sMatrix4 ToCard(const sMatrix4 &toClipSpace) const override { return ShiftPixels(toClipSpace); }        // Metal has the clip space of Direct3D
+    int  CanDrawScene() const override { return 1; }
+    void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
+    void DrawModel(const sModelPoints &points, const sModelDraw &draw) override;
+    void DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace) override;
+    void SendTerrainPoints(const sTerrainPoint *points, int count) override;
+    void DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips) override;
+
+private:
+    enum { NUM_UNITS = 5, WHITE = MAX_TEXTURES, WHITE_CUBE, MOVIE, NUM_IMAGES };
+    // What is the same for many draw calls, as the commands have it so far
+    struct sSent {
+        __unsafe_unretained id<MTLRenderPipelineState> pipeline;        // these three are only compared
+        __unsafe_unretained id<MTLTexture> textures[NUM_TEXTURE_SLOTS];
+        int           samplers[NUM_TEXTURE_SLOTS];
+        sDrawState    state;
+        cRect         area;
+        sModelBlock   block;
+        unsigned      lightsNumber;
+        bool          hasState, hasBlock, hasLights, hasMissing;
+
+        sSent() : pipeline(nil), textures(), samplers(), state(), area(0, 0, 0, 0), block(), lightsNumber(0), hasState(false), hasBlock(false), hasLights(false),
+                  hasMissing(false) {}
+    };
+    struct sDepthState {
+        int key[10];
+        id<MTLDepthStencilState> state;
+    };
+
+    int  MakeWhite();
+    id<MTLCommandBuffer> Commands();
+    id<MTLBlitCommandEncoder> Sending();            // for textures, before everything of these commands
+    void BeginPass();
+    void EndPass();
+    void Commit(bool wait);
+    void SendEarly();                               // before a draw call takes anything
+    void *Take(size_t size, sMetalPlace &place) { return m_stream.Take(m_card, size, m_number, m_done, place); }
+    int  ReadImage(id<MTLTexture> image, int side, int level, int width, int height, unsigned char *pixels);
+    id<MTLDepthStencilState> GetDepthState(const sDrawState &state);
+    bool PrepareDrawing(sVulkanLook &look);         // with m_state. false = nothing can be drawn
+    void SetTexture(NSUInteger slot, unsigned int unit);
+    void SetValues(const sMatrix4 &transform);
+    void SetBlock(const sModelDraw &draw, const float *heights);
+    sMetalPlace GetCopy(sMetalCopy &copy, unsigned revision, const void *data, size_t size, bool lasting);
+    void SendEverything();
+    void ForgetUnusedCopies(int all);
+    void SetVSync();
+    void ShowInWindow();
+    void DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const;
+
+    id<MTLDevice>       m_card;
+    id<MTLCommandQueue> m_queue;
+    CAMetalLayer       *m_layer;                    // nil = a window nobody can see, for tests
+    id<MTLTexture>      m_colour, m_depth;          // the game's picture
+    MTLPixelFormat      m_depthFormat = MTLPixelFormatInvalid;
+    id<MTLRenderPipelineState> m_toWindow, m_toPicture;
+    id<MTLSamplerState> m_edgeSampler;              // linear, without smaller pictures
+    id<MTLSamplerState> m_samplers[9];              // for each way the texture goes on: down * 3 + right
+    cMetalPipelines     m_pipelines;
+    std::vector<sDepthState> m_depthStates;
+
+    id<MTLCommandBuffer> m_commands, m_sendCommands;
+    id<MTLCommandBuffer> m_lastCommands, m_commandsBefore;      // those that were sent: the last, and of the picture before
+    id<MTLRenderCommandEncoder> m_drawing;          // nil = not drawing into the picture
+    id<MTLBlitCommandEncoder> m_sending;
+    unsigned int        m_clear = 0;                // what the next pass begins with, as in ClearPicture
+    float               m_clearColour[4] = {};
+    uint64_t            m_number = 1;               // of the commands that are being written
+    std::atomic<uint64_t> m_done { 0 };             // the last ones the graphics card is done with
+    int                 m_numDrawn = 0;             // draw calls in these commands
+    size_t              m_sentBytes = 0;            // of textures, in these commands
+    cMetalStream        m_stream;
+    sSent               m_sent;
+
+    id<MTLTexture>      m_images[NUM_IMAGES];
+    __unsafe_unretained id<MTLTexture> m_shown[NUM_UNITS] = {};     // for what is drawn next. They belong to m_images
+    int                 m_shownSamplers[NUM_UNITS] = {};
+    sMetalCopy          m_vertexCopies[MAX_BUFFERS], m_indexCopies[MAX_BUFFERS];
+    id<MTLBuffer>       m_terrainPoints, m_volumeIndices;
+    std::vector<unsigned short> m_fan;
+    std::vector<unsigned char>  m_moviePixels;
+    int                 m_movieWidth = 0, m_movieHeight = 0;
+
+    cScreenPace         m_pace;                     // when to read the keys
+    cKeyDelay           m_keyDelay;
+    unsigned long long  m_keysRead = 0, m_keysReadBefore = 0;       // when; 0 = not for this picture. Before: for the one that was sent
+    unsigned long long  m_shownBefore = 0;          // when the screen took the last picture, 0 = not known
+    std::atomic<unsigned long long> m_finished { 0 };       // when the graphics card was done with the last one
+    std::atomic<unsigned long long> m_onScreen { 0 };       // when the screen took it, 0 = it did not
+    std::atomic<int>    m_isCovered { 0 };          // the system did not show the last one it told about
+    float               m_period = 0.0f;            // milliseconds between two pictures of the screen, 0 = not known or not waited for
+    cPlatformSignal    *m_screenTook = 0;
+    bool                m_isWaiting = false;        // for m_screenTook
+};
+
+int cMetalRenderer::ResizeOutput()
+{
+    const int width = g_screenSize->w, height = g_screenSize->h;
+    FitWindowToPicture();
+    if (width < 1 || height < 1 || width > 16384 || height > 16384)
+        return 0;
+    EndPass();
+    MTLTextureDescriptor *const wanted = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:PICTURE_FORMAT width:(NSUInteger)width height:(NSUInteger)height
+                                                                                        mipmapped:NO];
+    wanted.storageMode = MTLStorageModePrivate;
+    wanted.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+    const id<MTLTexture> colour = [m_card newTextureWithDescriptor:wanted];
+    wanted.pixelFormat = m_depthFormat;
+    wanted.usage = MTLTextureUsageRenderTarget;
+    const id<MTLTexture> depth = [m_card newTextureWithDescriptor:wanted];
+    if (colour == nil || depth == nil)
+        return 0;
+    m_colour = colour;
+    m_depth = depth;
+    m_clear = 7;
+    return 1;
+}
+
+int cMetalRenderer::OpenOutput()
+{
+    @autoreleasepool {
+        if (!OpenPictureWindow(DRAWING_METAL))
+            return 0;
+        m_card = MTLCreateSystemDefaultDevice();
+        m_queue = [m_card newCommandQueue];
+        void *layer = 0;
+        if (m_queue == nil || !PlatformMetalLayer(layer)) {
+            SetStartError("This computer has no graphics card for Metal.");
+            return 0;
+        }
+        Log("Metal: %s%s", m_card.name.UTF8String, layer ? "" : ", without a window");
+        m_layer = (__bridge CAMetalLayer *)layer;
+        m_layer.device = m_card;
+        m_layer.pixelFormat = WINDOW_FORMAT;
+        m_layer.opaque = YES;
+        m_layer.framebufferOnly = YES;
+        m_screenTook = PlatformCreateSignal();
+        SetVSync();
+        m_keyDelay.Start(VK_NULL_HANDLE, VK_NULL_HANDLE);
+
+        m_depthFormat = m_card.depth24Stencil8PixelFormatSupported ? MTLPixelFormatDepth24Unorm_Stencil8 : MTLPixelFormatDepth32Float_Stencil8;
+        if (!ResizeOutput()) {
+            SetStartError("Metal cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
+            return 0;
+        }
+        NSError *error = nil;
+        const id<MTLLibrary> placed = [m_card newLibraryWithSource:@(sPlacedText) options:nil error:&error];
+        MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
+        wanted.vertexFunction = [placed newFunctionWithName:@"PlacedVertex"];
+        wanted.fragmentFunction = [placed newFunctionWithName:@"PlacedPixel"];
+        if (placed != nil) {
+            wanted.colorAttachments[0].pixelFormat = WINDOW_FORMAT;
+            m_toWindow = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
+            wanted.colorAttachments[0].pixelFormat = PICTURE_FORMAT;
+            wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
+            m_toPicture = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
+        }
+        if (m_toWindow == nil || m_toPicture == nil || !m_pipelines.Start(m_card, m_depthFormat)) {
+            SetStartError("The graphics driver does not accept the shaders of the game.");
+            return 0;
+        }
+
+        static const MTLSamplerAddressMode edges[3] = { MTLSamplerAddressModeClampToEdge, MTLSamplerAddressModeRepeat, MTLSamplerAddressModeMirrorRepeat };
+        MTLSamplerDescriptor *const sampler = [MTLSamplerDescriptor new];
+        sampler.minFilter = sampler.magFilter = MTLSamplerMinMagFilterLinear;
+        m_edgeSampler = [m_card newSamplerStateWithDescriptor:sampler];
+        sampler.mipFilter = MTLSamplerMipFilterLinear;
+        for (int i = 0; i < 9; i++) {
+            sampler.sAddressMode = edges[i % 3];
+            sampler.tAddressMode = edges[i / 3];
+            m_samplers[i] = [m_card newSamplerStateWithDescriptor:sampler];
+        }
+
+        static const unsigned short corners[6] = { 0, 1, 2, 1, 3, 2 };
+        std::vector<unsigned short> indices(MAX_SHADOW_VERTICES / 4 * 6);
+        for (size_t i = 0; i < indices.size(); i++)
+            indices[i] = (unsigned short)(i / 6 * 4 + corners[i % 6]);
+        m_volumeIndices = [m_card newBufferWithBytes:indices.data() length:indices.size() * sizeof(unsigned short) options:MTLResourceStorageModeShared];
+        if (!MakeWhite() || m_volumeIndices == nil) {
+            SetStartError("The graphics card has no memory left.");
+            return 0;
+        }
+        ResetStates();
+        EraseBackSurface(7);
+    }
+    return 1;
+}
+
+int cMetalRenderer::MakeWhite()
+{
+    static const unsigned char white[4] = { 255, 255, 255, 255 };
+    for (const int number : { WHITE, WHITE_CUBE }) {
+        cCardTexture texture;
+        texture.m_number = number;
+        texture.m_width = texture.m_height = 1;
+        texture.m_mipLevels = 1;
+        texture.m_sides = number == WHITE_CUBE ? 6 : 1;
+        MakeTexture(texture);
+        if (m_images[number] == nil)
+            return 0;
+        for (int side = 0; side < texture.m_sides; side++)
+            SendTexture(texture, side, 0, white);
+    }
+    for (unsigned int unit = 0; unit < NUM_UNITS; unit++)
+        UseTexture(unit, 0, 0, 0);
+    return 1;
+}
+
+void cMetalRenderer::Shutdown()
+{
+    @autoreleasepool {
+        if (m_queue != nil)
+            Commit(true);
+        m_keyDelay.Stop();
+        m_pipelines.Stop();
+        EndMovie();
+        DeleteAllTextures();
+        ForgetUnusedCopies(1);
+        m_stream.Clear();
+        m_depthStates.clear();
+        for (id<MTLTexture> __strong &image : m_images)
+            image = nil;
+        for (id<MTLTexture> __unsafe_unretained &shown : m_shown)
+            shown = nil;
+        for (id<MTLSamplerState> __strong &sampler : m_samplers)
+            sampler = nil;
+        m_edgeSampler = nil;
+        m_terrainPoints = m_volumeIndices = nil;
+        m_toWindow = m_toPicture = nil;
+        m_colour = m_depth = nil;
+        m_commands = m_sendCommands = m_lastCommands = m_commandsBefore = nil;
+        m_drawing = nil;
+        m_sending = nil;
+        m_layer = nil;
+        m_queue = nil;
+        m_card = nil;
+        // m_screenTook stays: the system may still call the handler of the last picture.
+    }
+    cShaderRenderer::Shutdown();
+}
+
+// ---- commands
+
+id<MTLCommandBuffer> cMetalRenderer::Commands()
+{
+    if (m_commands == nil) {
+        @autoreleasepool {
+            m_commands = [m_queue commandBuffer];
+        }
+    }
+    return m_commands;
+}
+
+id<MTLBlitCommandEncoder> cMetalRenderer::Sending()
+{
+    if (m_sending == nil) {
+        @autoreleasepool {
+            m_sendCommands = [m_queue commandBuffer];
+            m_sending = [m_sendCommands blitCommandEncoder];
+        }
+    }
+    return m_sending;
+}
+
+void cMetalRenderer::BeginPass()
+{
+    if (m_drawing != nil)
+        return;
+    @autoreleasepool {
+        MTLRenderPassDescriptor *const pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = m_colour;
+        pass.colorAttachments[0].loadAction = m_clear & 1 ? MTLLoadActionClear : MTLLoadActionLoad;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        pass.colorAttachments[0].clearColor = MTLClearColorMake((double)m_clearColour[0], (double)m_clearColour[1], (double)m_clearColour[2], (double)m_clearColour[3]);
+        pass.depthAttachment.texture = m_depth;
+        pass.depthAttachment.loadAction = m_clear & 2 ? MTLLoadActionClear : MTLLoadActionLoad;
+        pass.depthAttachment.storeAction = MTLStoreActionStore;
+        pass.depthAttachment.clearDepth = 1.0;
+        pass.stencilAttachment.texture = m_depth;
+        pass.stencilAttachment.loadAction = m_clear & 4 ? MTLLoadActionClear : MTLLoadActionLoad;
+        pass.stencilAttachment.storeAction = MTLStoreActionStore;
+        pass.stencilAttachment.clearStencil = 0;
+        m_drawing = [Commands() renderCommandEncoderWithDescriptor:pass];
+        [m_drawing setFrontFacingWinding:MTLWindingClockwise];
+    }
+    m_clear = 0;
+    m_sent = sSent();
+}
+
+void cMetalRenderer::EndPass()
+{
+    if (m_clear)            // what was cleared is there even if nothing is drawn
+        BeginPass();
+    [m_drawing endEncoding];
+    m_drawing = nil;
+}
+
+void cMetalRenderer::ClearPicture(unsigned int what, const float (&colour)[4])
+{
+    if (m_drawing != nil)
+        EndPass();
+    m_clear |= what & 7;
+    if (what & 1)
+        memcpy(m_clearColour, colour, sizeof(m_clearColour));
+}
+
+// Sends all that was written down so far.
+void cMetalRenderer::Commit(bool wait)
+{
+    @autoreleasepool {
+        EndPass();
+        [m_sending endEncoding];
+        [m_sendCommands commit];
+        m_sending = nil;
+        m_sendCommands = nil;
+        m_sentBytes = 0;
+        m_numDrawn = 0;
+        const id<MTLCommandBuffer> commands = Commands();
+        const uint64_t number = m_number++;
+        std::atomic<uint64_t> *const done = &m_done;            // they live as long as the program
+        std::atomic<unsigned long long> *const finished = &m_finished;
+        [commands addCompletedHandler:^(id<MTLCommandBuffer> ended) {
+            if (ended.status == MTLCommandBufferStatusError)
+                LogError("Metal: error while drawing: %s", ended.error.localizedDescription.UTF8String);
+            *finished = PlatformTicks();
+            *done = number;
+        }];
+        [commands commit];
+        m_lastCommands = commands;
+        m_commands = nil;
+        if (wait)
+            [commands waitUntilCompleted];
+    }
+}
+
+// The graphics card begins with a picture while the rest of it is still being written down.
+void cMetalRenderer::SendEarly()
+{
+    const int MOST = 200;       // measured on an Intel Iris Pro. Each time costs it about 0.3 ms, as it has to get the picture and the depth again
+    if (++m_numDrawn > MOST)
+        Commit(false);
+}
+
+int cMetalRenderer::ReadImage(id<MTLTexture> image, int side, int level, int width, int height, unsigned char *pixels)
+{
+    @autoreleasepool {
+        const size_t row = (size_t)width * 4, size = row * (size_t)height;
+        const id<MTLBuffer> buffer = [m_card newBufferWithLength:size options:MTLResourceStorageModeShared];
+        if (buffer == nil)
+            return 0;
+        EndPass();
+        const id<MTLBlitCommandEncoder> reading = [Commands() blitCommandEncoder];
+        [reading copyFromTexture:image sourceSlice:(NSUInteger)side sourceLevel:(NSUInteger)level sourceOrigin:MTLOriginMake(0, 0, 0)
+                      sourceSize:MTLSizeMake((NSUInteger)width, (NSUInteger)height, 1) toBuffer:buffer destinationOffset:0 destinationBytesPerRow:row
+          destinationBytesPerImage:size];
+        [reading endEncoding];
+        Commit(true);
+        if (m_lastCommands.status != MTLCommandBufferStatusCompleted)
+            return 0;
+        memcpy(pixels, buffer.contents, size);
+    }
+    return 1;
+}
+
+unsigned char *cMetalRenderer::ReadPicture(unsigned char *pixels, int &pitch)
+{
+    pitch = g_screenSize->w * 4;
+    return ReadImage(m_colour, 0, 0, g_screenSize->w, g_screenSize->h, pixels) ? pixels : 0;
+}
+
+// ---- the window, and the keys as late as the screen allows, see ScreenPace.h
+
+static float Milliseconds(unsigned long long from, unsigned long long to)
+{
+    return to > from ? (float)((double)(to - from) * 1000.0 / (double)PlatformTicksPerSecond()) : 0.0f;
+}
+
+// For tests, "/ahead": 9 = pictures may wait for the screen; 0 = no pause before the keys. -1: as it is best
+static int TestedPace()
+{
+    static const int wanted = CmdLine_HasArg("/ahead") ? CmdLine_GetArgInt("/ahead") : -1;
+    return wanted;
+}
+
+void cMetalRenderer::SetVSync()
+{
+    const int waits = WaitsForScreen();
+    m_layer.displaySyncEnabled = waits ? YES : NO;
+    const float rate = PlatformScreenRate();
+    m_period = waits && rate > 0.0f ? 1000.0f / rate : 0.0f;
+    m_pace.Start(m_period);
+    m_keysRead = m_shownBefore = 0;
+    m_isWaiting = false;
+}
+
+void cMetalRenderer::DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const
+{
+    [drawing setRenderPipelineState:pipeline];
+    [drawing setFragmentTexture:picture atIndex:0];
+    [drawing setFragmentSamplerState:m_edgeSampler atIndex:0];
+    [drawing drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+}
+
+// The picture is drawn before one of the window is asked for, as there are only three of those.
+void cMetalRenderer::ShowInWindow()
+{
+    m_isWaiting = false;
+    cRect area;
+    if (m_layer == nil || !PlacePicture(area))
+        return;
+    int width, height;
+    PlatformWindowSize(width, height);
+    const CGSize size = CGSizeMake((CGFloat)width, (CGFloat)height);
+    if (!CGSizeEqualToSize(m_layer.drawableSize, size))
+        m_layer.drawableSize = size;
+    const id<CAMetalDrawable> window = [m_layer nextDrawable];
+    if (window == nil)
+        return;
+    MTLRenderPassDescriptor *const pass = [MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture = window.texture;
+    pass.colorAttachments[0].loadAction = MTLLoadActionClear;          // what is beside it stays black
+    pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    pass.colorAttachments[0].clearColor = MTLClearColorMake(0.0, 0.0, 0.0, 1.0);
+    const id<MTLRenderCommandEncoder> drawing = [Commands() renderCommandEncoderWithDescriptor:pass];
+    [drawing setViewport:{ (double)area.x, (double)area.y, (double)area.w, (double)area.h, 0.0, 1.0 }];
+    DrawPlaced(drawing, m_toWindow, m_colour);
+    [drawing endEncoding];
+    if (WaitsForScreen() && m_keysRead) {
+        while (PlatformWaitFor(m_screenTook, 0))        // one that came too late for its picture
+            ;
+        m_onScreen = 0;
+        std::atomic<unsigned long long> *const onScreen = &m_onScreen;
+        std::atomic<int> *const isCovered = &m_isCovered;
+        cPlatformSignal *const took = m_screenTook;
+        [window addPresentedHandler:^(id<MTLDrawable> shown) {
+            *isCovered = shown.presentedTime <= 0.0;
+            if (shown.presentedTime > 0.0)
+                *onScreen = PlatformTicks() - (unsigned long long)(std::max(CACurrentMediaTime() - shown.presentedTime, 0.0) * (double)PlatformTicksPerSecond());
+            PlatformSignal(took);
+        }];
+        m_isWaiting = true;
+    }
+    [Commands() presentDrawable:window];
+}
+
+void cMetalRenderer::WaitForTurn()
+{
+    @autoreleasepool {
+        if (TestedPace() < 9) {
+            if (m_pace.MostWaiting() > 0) {             // the graphics card may still draw the last one, but no other
+                [m_commandsBefore waitUntilCompleted];
+                m_pace.Count(0.0f, 0.0f);
+                m_shownBefore = 0;
+            } else {
+                [m_lastCommands waitUntilCompleted];
+                unsigned long long now = PlatformTicks();
+                if (m_isWaiting && PlatformWaitFor(m_screenTook, 50) && m_onScreen) {
+                    now = m_onScreen;
+                    m_keyDelay.Seen(m_keysReadBefore, now);
+                    if (m_shownBefore)
+                        m_pace.Count(Milliseconds(m_shownBefore, now), Milliseconds(m_keysReadBefore, m_finished));
+                    m_shownBefore = now;
+                    const float pause = TestedPace() == 0 ? 0.0f : m_pace.GetPause();
+                    if (pause > 0.0f)
+                        PlatformSleepUntil(now + (unsigned long long)((double)pause * (double)PlatformTicksPerSecond() / 1000.0));
+                } else {
+                    m_shownBefore = 0;
+                }
+            }
+            // Nobody waits for the screen if the window is covered or the screen asleep. That is no reason to draw without a pause.
+            if (m_isWaiting && m_isCovered && m_period > 0.0f)
+                PlatformSleepUntil(m_keysReadBefore + (unsigned long long)((double)m_period * (double)PlatformTicksPerSecond() / 1000.0));
+            m_isWaiting = false;
+            m_commandsBefore = m_lastCommands;
+        }
+    }
+    m_keysRead = PlatformTicks();
+    m_keyDelay.ReadKeys();
+}
+
+int cMetalRenderer::DisplayBackSurface()
+{
+    @autoreleasepool {
+        CompleteScene();
+        FinishScene();
+        char name[32];
+        if (StateHash_PictureDue(name)) {
+            WriteScene(name);
+            SavePicture(name);
+        }
+        SaveWantedPhoto();
+        EndPass();
+        ShowInWindow();
+        Commit(false);
+        m_keysReadBefore = m_keysRead;
+        m_keysRead = 0;             // a movie or a picture while loading comes without WaitForTurn
+        m_keyDelay.Shown(0);
+        m_stream.ForgetUnused(m_done);
+        if (gTimesActive) {         // otherwise its time would be lost in whichever call has to wait for it
+            cTimed timed("Waiting for the graphics chip");
+            [m_lastCommands waitUntilCompleted];
+        }
+    }
+    return 1;
+}
+
+// ---- movies
+
+int cMetalRenderer::BeginMovie(int width, int height)
+{
+    EndMovie();
+    if (width <= 0 || height <= 0 || width > 16384 || height > 16384)
+        return 0;
+    @autoreleasepool {
+        m_images[MOVIE] = [m_card newTextureWithDescriptor:[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                                                             width:(NSUInteger)width height:(NSUInteger)height mipmapped:NO]];
+    }
+    if (m_images[MOVIE] == nil)
+        return 0;
+    m_moviePixels.resize((size_t)width * (size_t)height * 4);
+    m_movieWidth = width;
+    m_movieHeight = height;
+    return 1;
+}
+
+void cMetalRenderer::EndMovie()
+{
+    m_images[MOVIE] = nil;
+    std::vector<unsigned char>().swap(m_moviePixels);
+    ResetStates();
+}
+
+void cMetalRenderer::ShowMoviePicture(const sMoviePicture &picture)
+{
+    if (m_moviePixels.empty() || picture.width != m_movieWidth || picture.height != m_movieHeight)
+        return;
+    cMovieFile::ToPixels(picture, m_moviePixels.data(), m_movieWidth * 4);
+    cCardTexture movie;
+    movie.m_number = MOVIE;
+    movie.m_width = (short)m_movieWidth;
+    movie.m_height = (short)m_movieHeight;
+    SendTexture(movie, 0, 0, m_moviePixels.data());
+    FinishScene();
+    BeginPass();
+    DrawPlaced(m_drawing, m_toPicture, m_images[MOVIE]);
+    EndPass();                  // the next one sets everything anew
+    FinishRendering();
+    DisplayBackSurface();
+}
+
+// ---- textures
+
+void cMetalRenderer::MakeTexture(cCardTexture &texture)
+{
+    @autoreleasepool {
+        MTLTextureDescriptor *const wanted = [MTLTextureDescriptor new];
+        wanted.textureType = texture.m_sides == 6 ? MTLTextureTypeCube : MTLTextureType2D;
+        wanted.pixelFormat = MTLPixelFormatRGBA8Unorm;
+        wanted.width = (NSUInteger)texture.m_width;
+        wanted.height = (NSUInteger)texture.m_height;
+        wanted.mipmapLevelCount = (NSUInteger)texture.m_mipLevels;
+        wanted.storageMode = MTLStorageModePrivate;
+        wanted.usage = MTLTextureUsageShaderRead;
+        m_images[texture.m_number] = [m_card newTextureWithDescriptor:wanted];
+    }
+}
+
+void cMetalRenderer::SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels)
+{
+    const id<MTLTexture> image = m_images[texture.m_number];
+    const int width = texture.m_width >> level, height = texture.m_height >> level;
+    const size_t row = (size_t)width * 4, size = row * (size_t)height;
+    sMetalPlace place;
+    void *const room = image != nil ? Take(size, place) : 0;
+    if (room == 0)
+        return;
+    memcpy(room, pixels, size);
+    [Sending() copyFromBuffer:place.buffer sourceOffset:place.offset sourceBytesPerRow:row sourceBytesPerImage:size
+                   sourceSize:MTLSizeMake((NSUInteger)width, (NSUInteger)height, 1) toTexture:image destinationSlice:(NSUInteger)side destinationLevel:(NSUInteger)level
+            destinationOrigin:MTLOriginMake(0, 0, 0)];
+    m_sentBytes += size;
+    if (m_sentBytes > (size_t)32 << 20 && m_drawing == nil && m_clear == 0)        // while loading: so its memory can be used again
+        Commit(false);
+}
+
+void cMetalRenderer::CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level)
+{
+    const id<MTLTexture> from = m_images[source.m_number], to = m_images[texture.m_number];
+    if (from == nil || to == nil)
+        return;
+    for (int i = 0; i < texture.m_mipLevels && level + i < source.m_mipLevels; i++) {
+        const int width = std::min(source.m_width >> (level + i), texture.m_width >> i), height = std::min(source.m_height >> (level + i), texture.m_height >> i);
+        [Sending() copyFromTexture:from sourceSlice:0 sourceLevel:(NSUInteger)(level + i) sourceOrigin:MTLOriginMake(0, 0, 0)
+                        sourceSize:MTLSizeMake((NSUInteger)width, (NSUInteger)height, 1) toTexture:to destinationSlice:(NSUInteger)side destinationLevel:(NSUInteger)i
+                 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    }
+}
+
+int cMetalRenderer::ReadTexture(int texture, int side, int level, unsigned char *pixels)
+{
+    const cCardTexture &source = m_textures[texture];
+    if (m_images[texture] == nil || side >= source.m_sides || level >= source.m_mipLevels)
+        return 0;
+    return ReadImage(m_images[texture], side, level, source.m_width >> level, source.m_height >> level, pixels);
+}
+
+void cMetalRenderer::UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down)
+{
+    const id<MTLTexture> image = shown ? m_images[shown->m_number] : nil;
+    m_shown[unit] = image != nil ? image : m_images[unit == 2 ? WHITE_CUBE : WHITE];
+    m_shownSamplers[unit] = down * 3 + right;
+}
+
+// ---- drawing
+
+id<MTLDepthStencilState> cMetalRenderer::GetDepthState(const sDrawState &state)
+{
+    int key[10] = { state.depthTest && !state.depthAlways, state.depthTest && state.depthWrite, state.stencil, 0 };
+    if (state.stencil) {
+        key[3] = state.stencilTest;
+        memcpy(key + 4, state.stencilOps, sizeof(state.stencilOps));
+    }
+    for (const sDepthState &made : m_depthStates)
+        if (memcmp(made.key, key, sizeof(key)) == 0)
+            return made.state;
+    static const MTLCompareFunction tests[8] = { MTLCompareFunctionNever, MTLCompareFunctionLess, MTLCompareFunctionEqual, MTLCompareFunctionLessEqual,
+                                                 MTLCompareFunctionGreater, MTLCompareFunctionNotEqual, MTLCompareFunctionGreaterEqual, MTLCompareFunctionAlways };
+    static const MTLStencilOperation ops[8] = { MTLStencilOperationKeep, MTLStencilOperationZero, MTLStencilOperationReplace, MTLStencilOperationIncrementClamp,
+                                                MTLStencilOperationDecrementClamp, MTLStencilOperationInvert, MTLStencilOperationIncrementWrap,
+                                                MTLStencilOperationDecrementWrap };
+    MTLDepthStencilDescriptor *const wanted = [MTLDepthStencilDescriptor new];
+    wanted.depthCompareFunction = key[0] ? MTLCompareFunctionLessEqual : MTLCompareFunctionAlways;
+    wanted.depthWriteEnabled = key[1] != 0;
+    for (int back = 0; state.stencil && back < 2; back++) {
+        MTLStencilDescriptor *const side = [MTLStencilDescriptor new];
+        side.stencilCompareFunction = tests[state.stencilTest];
+        side.stencilFailureOperation = ops[state.stencilOps[back][0]];
+        side.depthFailureOperation = ops[state.stencilOps[back][1]];
+        side.depthStencilPassOperation = ops[state.stencilOps[back][2]];
+        side.readMask = side.writeMask = 0xff;
+        if (back)
+            wanted.backFaceStencil = side;
+        else
+            wanted.frontFaceStencil = side;
+    }
+    sDepthState made = {};
+    memcpy(made.key, key, sizeof(key));
+    made.state = [m_card newDepthStencilStateWithDescriptor:wanted];
+    m_depthStates.push_back(made);
+    return made.state;
+}
+
+bool cMetalRenderer::PrepareDrawing(sVulkanLook &look)
+{
+    const cRect &area = m_viewports[m_currentViewport].area;
+    if (area.w <= 0 || area.h <= 0)
+        return false;
+    look.state = m_state;
+    const id<MTLRenderPipelineState> pipeline = m_pipelines.Get(look);
+    if (pipeline == nil)
+        return false;
+    BeginPass();
+    if (pipeline != m_sent.pipeline)
+        [m_drawing setRenderPipelineState:pipeline];
+    m_sent.pipeline = pipeline;
+    if (area.x != m_sent.area.x || area.y != m_sent.area.y || area.w != m_sent.area.w || area.h != m_sent.area.h)
+        [m_drawing setViewport:{ (double)area.x, (double)area.y, (double)area.w, (double)area.h, 0.0, 1.0 }];
+    m_sent.area = area;
+    if (!m_sent.hasState || memcmp(&m_state, &m_sent.state, sizeof(m_state)) != 0) {
+        [m_drawing setDepthStencilState:GetDepthState(m_state)];
+        [m_drawing setStencilReferenceValue:(uint32_t)m_state.stencilValue & 0xff];
+        [m_drawing setDepthBias:(float)m_state.depthBias * -256.0f slopeScale:0.0f clamp:0.0f];        // the depth has 24 bits
+        [m_drawing setCullMode:!m_state.cull ? MTLCullModeNone : m_state.cullFront ? MTLCullModeFront : MTLCullModeBack];
+        m_sent.state = m_state;
+        m_sent.hasState = true;
+    }
+    return true;
+}
+
+void cMetalRenderer::SetTexture(NSUInteger slot, unsigned int unit)
+{
+    if (m_sent.textures[slot] != m_shown[unit])
+        [m_drawing setFragmentTexture:m_shown[unit] atIndex:slot];
+    if (m_sent.textures[slot] == nil || m_sent.samplers[slot] != m_shownSamplers[unit])
+        [m_drawing setFragmentSamplerState:m_samplers[m_shownSamplers[unit]] atIndex:slot];
+    m_sent.textures[slot] = m_shown[unit];
+    m_sent.samplers[slot] = m_shownSamplers[unit];
+}
+
+void cMetalRenderer::SetValues(const sMatrix4 &transform)
+{
+    cVulkanPipelines::sPushed pushed;
+    memcpy(pushed.transform, transform.m, sizeof(pushed.transform));
+    pushed.leastAlpha = m_leastAlpha;
+    [m_drawing setVertexBytes:&pushed length:sizeof(pushed) atIndex:PUSHED_SLOT];
+    [m_drawing setFragmentBytes:&pushed length:sizeof(pushed) atIndex:PUSHED_SLOT];
+}
+
+// Material, matrices and lights, and what stands for the parts that vertices do not have
+void cMetalRenderer::SetBlock(const sModelDraw &draw, const float *heights)
+{
+    sModelBlock block;
+    MakeBlock(block, draw, heights);
+    if (!m_sent.hasBlock || memcmp(&block, &m_sent.block, sizeof(block)) != 0) {
+        [m_drawing setVertexBytes:&block length:sizeof(block) atIndex:VALUES_SLOT];
+        [m_drawing setFragmentBytes:&block length:sizeof(block) atIndex:VALUES_SLOT];
+        m_sent.block = block;
+        m_sent.hasBlock = true;
+    }
+    if (!m_sent.hasLights || (m_model.numLights > 0 && m_sent.lightsNumber != m_lightsNumber)) {
+        [m_drawing setVertexBytes:m_shaderLights length:sizeof(m_shaderLights) atIndex:LIGHTS_SLOT];
+        m_sent.lightsNumber = m_lightsNumber;
+        m_sent.hasLights = true;
+    }
+    if (!m_sent.hasMissing) {
+        static const sVulkanMissing missing = { { 0.0f, 0.0f, 0.0f }, { 255, 255, 255, 255 } };
+        [m_drawing setVertexBytes:&missing length:sizeof(missing) atIndex:MISSING_SLOT];
+        m_sent.hasMissing = true;
+    }
+}
+
+void cMetalRenderer::DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace)
+{
+    SendEarly();
+    sVulkanLook look = {};
+    look.shader = VULKAN_FLAT;
+    look.holes = m_leastAlpha > 0.0f;
+    const size_t size = (size_t)count * sizeof(sFlatVertex);
+    sMetalPlace place;
+    void *const room = count > 0 ? Take(size, place) : 0;
+    if (room == 0 || !PrepareDrawing(look))
+        return;
+    memcpy(room, vertices, size);
+    [m_drawing setVertexBuffer:place.buffer offset:place.offset atIndex:VERTEX_SLOT];
+    SetTexture(0, 0);
+    SetValues(ToCard(toClipSpace));
+    [m_drawing drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:(NSUInteger)count];
+}
+
+// `lasting`: to stay on the graphics card. The buffer is nil if there is no memory left
+sMetalPlace cMetalRenderer::GetCopy(sMetalCopy &copy, unsigned revision, const void *data, size_t size, bool lasting)
+{
+    if (size == 0)
+        return {};
+    if (lasting) {
+        if (copy.lasting == nil || copy.revision != revision) {        // never into the old one, a picture may still use it
+            cTimed timed("Sending points");
+            copy.lasting = [m_card newBufferWithBytes:data length:size options:MTLResourceStorageModeShared];
+            copy.revision = revision;
+        }
+        return { copy.lasting, 0 };
+    }
+    copy.lasting = nil;
+    if (copy.number != m_number || copy.revision != revision) {
+        void *const room = Take(size, copy.place);
+        copy.number = room ? m_number : 0;
+        if (room == 0)
+            return {};
+        memcpy(room, data, size);
+        copy.revision = revision;
+    }
+    return copy.place;
+}
+
+// Copies of vertices and indices the game has given back, or all.
+void cMetalRenderer::ForgetUnusedCopies(int all)
+{
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        if (all || !m_vertexBuffers[i].m_inUse)
+            m_vertexCopies[i] = sMetalCopy();
+        if (all || !m_primitiveBuffers[i].m_inUse)
+            m_indexCopies[i] = sMetalCopy();
+    }
+}
+
+// Everything that is loaded and does not change, so that no picture of a race has to wait for it when it comes into sight.
+void cMetalRenderer::SendEverything()
+{
+    cTimed timed("Sending everything");
+    for (int i = 0; i < MAX_BUFFERS; i++) {
+        cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
+        const cMemoryPrimitiveBuffer &indices = m_primitiveBuffers[i];
+        if (vertices.m_inUse && !vertices.m_modifiable)
+            GetCopy(m_vertexCopies[i], vertices.m_revision, vertices.GetVertexOffset(0), (size_t)vertices.GetNumVertices() * (size_t)vertices.GetVertexSize(), true);
+        if (indices.m_inUse)
+            GetCopy(m_indexCopies[i], indices.m_revision, indices.GetIndices(), (size_t)indices.GetNumIndices() * sizeof(unsigned short), true);
+    }
+}
+
+int cMetalRenderer::SetLoadingState(int state)
+{
+    @autoreleasepool {
+        FinishScene();
+        ForgetUnusedCopies(0);
+        if (state == 2)
+            SendEverything();
+    }
+    return cShaderRenderer::SetLoadingState(state);
+}
+
+void cMetalRenderer::DrawModel(const sModelPoints &model, const sModelDraw &draw)
+{
+    static const MTLPrimitiveType shapes[6] = { MTLPrimitiveTypeTriangle, MTLPrimitiveTypeTriangleStrip, MTLPrimitiveTypeTriangle, MTLPrimitiveTypeLine,
+                                                MTLPrimitiveTypeLineStrip, MTLPrimitiveTypePoint };
+    cMemoryVertexBuffer &vertices = *model.vertices;
+    const cMemoryPrimitiveBuffer &indices = *model.indices;
+    const ePrimitiveType type = indices.GetType();
+    const unsigned short *lines = model.lines;
+    int count = model.count;
+    if (count <= 0)
+        return;
+    SendEarly();
+    if (!lines && type == PRIMITIVE_TYPE_2) {       // a fan, which Metal does not have
+        const unsigned short *const from = model.order;
+        m_fan.clear();
+        for (int i = 2; i < count; i++)
+            m_fan.insert(m_fan.end(), { from[0], from[i - 1], from[i] });
+        lines = m_fan.data();
+        count = (int)m_fan.size();
+        if (count == 0)
+            return;
+    }
+
+    const int flags = vertices.GetFlags(), numCoordinates = (flags & 8) ? vertices.GetNumTextureCoords() : 0;
+    const bool bumps = (draw.shader & MODEL_BUMPS) != 0;
+    sVulkanLook look = {};
+    look.shader = bumps ? VULKAN_MODEL_BUMPS : VULKAN_MODEL;
+    look.holes = (draw.shader & MODEL_HOLES) != 0;
+    look.second = !(draw.shader & MODEL_SECOND) ? 0 : draw.secondIsCube ? 2 : 1;
+    look.secondFrom = look.second ? draw.secondFrom : 0;
+    look.combine = draw.combine;
+    look.lit = m_model.numLights >= 0;
+    look.size = vertices.GetVertexSize();
+    look.position = vertices.GetVectorOffset();
+    look.normal = (flags & 2) ? vertices.GetNormalOffset() : -1;
+    look.colour = (flags & 0x14) ? vertices.GetColourOffset() : -1;
+    look.place = draw.coordinates < numCoordinates ? vertices.GetTextureCoordsOffset() + draw.coordinates * (int)sizeof(cTextureUV) : -1;
+
+    const sMetalPlace points = GetCopy(m_vertexCopies[&vertices - m_vertexBuffers], model.pointsRevision, model.points,
+                                       (size_t)vertices.GetNumVertices() * (size_t)look.size, model.lasting);
+    sMetalPlace order = {};
+    if (lines) {
+        if (void *const room = Take((size_t)count * sizeof(unsigned short), order))
+            memcpy(room, lines, (size_t)count * sizeof(unsigned short));
+    } else {
+        order = GetCopy(m_indexCopies[&indices - m_primitiveBuffers], model.orderRevision, model.order, (size_t)indices.GetNumIndices() * sizeof(unsigned short), true);
+    }
+    if (points.buffer == nil || order.buffer == nil || !PrepareDrawing(look))
+        return;
+    const float heights[4] = { draw.bump, 0.0f, 0.0f, 0.0f };
+    SetBlock(draw, bumps ? heights : 0);
+    [m_drawing setVertexBuffer:points.buffer offset:points.offset atIndex:VERTEX_SLOT];
+    SetTexture(0, 0);
+    if (look.second || bumps)
+        SetTexture(1, draw.secondIsCube ? 2 : 1);
+    SetValues(m_model.transform);
+    [m_drawing drawIndexedPrimitives:model.lines ? MTLPrimitiveTypeLine : shapes[type] indexCount:(NSUInteger)count indexType:MTLIndexTypeUInt16 indexBuffer:order.buffer
+                   indexBufferOffset:order.offset];
+}
+
+// The volume that lies in the shadow of an object.
+void cMetalRenderer::DrawVolume(const void *vertices, int numVertices, const sMatrix4 &toClipSpace)
+{
+    SendEarly();
+    cVertexBuffer &buffer = *GetShadowBuffer();
+    const size_t size = (size_t)numVertices * (size_t)buffer.GetVertexSize();
+    sVulkanLook look = {};
+    look.shader = VULKAN_VOLUME;
+    look.size = buffer.GetVertexSize();
+    look.position = buffer.GetVectorOffset();
+    sMetalPlace place;
+    void *const room = numVertices >= 4 ? Take(size, place) : 0;
+    if (room == 0 || !PrepareDrawing(look))
+        return;
+    memcpy(room, vertices, size);
+    [m_drawing setVertexBuffer:place.buffer offset:place.offset atIndex:VERTEX_SLOT];
+    SetValues(ToCard(toClipSpace));
+    [m_drawing drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:(NSUInteger)(numVertices / 4 * 6) indexType:MTLIndexTypeUInt16 indexBuffer:m_volumeIndices
+                   indexBufferOffset:0];
+}
+
+// ---- terrain
+
+void cMetalRenderer::SendTerrainPoints(const sTerrainPoint *points, int count)
+{
+    m_terrainPoints = count > 0 ? [m_card newBufferWithBytes:points length:(NSUInteger)count * sizeof(sTerrainPoint) options:MTLResourceStorageModeShared] : nil;
+}
+
+void cMetalRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips)
+{
+    SendEarly();
+    const size_t size = (size_t)numIndices * sizeof(unsigned int);
+    sMetalPlace order;
+    void *const room = m_terrainPoints != nil && size > 0 ? Take(size, order) : 0;
+    if (room == 0)
+        return;
+    memcpy(room, indices, size);
+    sVulkanLook look = {};
+    look.size = (int)sizeof(sTerrainPoint);
+    look.position = (int)offsetof(sTerrainPoint, position);
+    look.normal = (int)offsetof(sTerrainPoint, normal);
+    look.colour = (int)offsetof(sTerrainPoint, weights);
+    look.place = (int)offsetof(sTerrainPoint, uv);
+    const sModelDraw draw = {};
+    bool isFirst = true;
+    for (int i = 0; i < numStrips; i++) {
+        const sTerrainStrip &strip = strips[i];
+        if (strip.numIndices == 0 || strip.numLayers == 0)
+            continue;
+        float heights[4];
+        const int bumps = GetBumps(strip, heights);
+        look.shader = bumps ? VULKAN_TERRAIN_BUMPS : VULKAN_TERRAIN;
+        look.combine = strip.numLayers;
+        if (!PrepareDrawing(look))
+            return;
+        if (isFirst) {
+            [m_drawing setVertexBuffer:m_terrainPoints offset:0 atIndex:VERTEX_SLOT];
+            SetValues(m_model.transform);
+            isFirst = false;
+        }
+        SetBlock(draw, bumps ? heights : 0);
+        for (int layer = 0; layer < strip.numLayers; layer++) {
+            UseSeenTexture(s_layerUnits[layer], { strip.textures[layer], 1, 1 });
+            SetTexture((NSUInteger)layer, s_layerUnits[layer]);
+        }
+        for (int layer = strip.numLayers; layer < 4; layer++)          // there must be something, though it is not looked at
+            SetTexture((NSUInteger)layer, s_layerUnits[0]);
+        [m_drawing drawIndexedPrimitives:MTLPrimitiveTypeTriangleStrip indexCount:(NSUInteger)strip.numIndices indexType:MTLIndexTypeUInt32 indexBuffer:order.buffer
+                       indexBufferOffset:order.offset + (NSUInteger)strip.first * sizeof(unsigned int)];
+    }
+}
+
+cRenderer *GetMetalRenderer()
+{
+    static cMetalRenderer renderer;
+    return &renderer;
+}

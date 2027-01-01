@@ -70,6 +70,12 @@ void cKeyDelay::Shown(uint64_t number)
     m_last = number;
 }
 
+void cKeyDelay::Seen(unsigned long long keys, unsigned long long when)
+{
+    if (m_isOn && m_thread == 0 && keys != 0 && when > keys)
+        m_delays.push_back((float)((double)(when - keys) * 1000.0 / (double)PlatformTicksPerSecond()));
+}
+
 void cKeyDelay::Thread(void *delay)
 {
     static_cast<cKeyDelay *>(delay)->Wait();

@@ -32,17 +32,6 @@ struct sVulkanMissing {
     unsigned char colour[4];
 };
 
-// The block "Values" of the shaders for models.
-struct sModelBlock {
-    sMatrix4       toCamera;
-    sMatrix4       secondTransform;     // for bumps, which have no second texture: the heights of the layers, then 1 if there is a normal map
-    float          turnNormal[3][4];
-    sModelMaterial material;
-    float          materialAlpha;
-    int            numLights;
-    float          unused[2];
-};
-
 // Making a pipeline can take longer than a picture may (75 ms on a Raspberry Pi 4). So a thread makes all that the game is known to use
 // (VulkanLooks.h) from the start on. One that is not known, or not made yet when it is needed, is made while drawing.
 struct cVulkanPipelines {

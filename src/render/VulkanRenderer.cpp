@@ -801,20 +801,8 @@ int cVulkanRenderer::SetLoadingState(int state)
 // Material, matrices and lights. 0 = no memory left
 int cVulkanRenderer::BindBlock(VkCommandBuffer commands, const sModelDraw &draw, const float *heights)
 {
-    sModelBlock block = {};
-    block.toCamera = m_model.toCamera;
-    if (draw.secondFrom)
-        block.secondTransform = draw.secondTransform;
-    for (int i = 0; heights && i < 4; i++)
-        block.secondTransform.m[0][i] = heights[i];
-    if (draw.isMapped)
-        block.secondTransform.m[1][0] = 1.0f;
-    for (int i = 0; i < 3; i++)
-        for (int j = 0; j < 3; j++)
-            block.turnNormal[i][j] = m_model.turnNormal[i][j];
-    block.material = m_model.material;
-    block.materialAlpha = m_model.materialAlpha;
-    block.numLights = m_model.numLights;
+    sModelBlock block;
+    MakeBlock(block, draw, heights);
 
     const VkDeviceSize alignment = m_device.m_properties.limits.minUniformBufferOffsetAlignment;
     const bool newBlock = m_blockPlace.buffer == VK_NULL_HANDLE || memcmp(&block, &m_block, sizeof(block)) != 0;

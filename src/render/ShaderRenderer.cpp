@@ -330,6 +330,24 @@ sMatrix4 cShaderRenderer::ShiftPixels(const sMatrix4 &toClipSpace) const
     return matrix;
 }
 
+void cShaderRenderer::MakeBlock(sModelBlock &block, const sModelDraw &draw, const float *heights) const
+{
+    block = {};
+    block.toCamera = m_model.toCamera;
+    if (draw.secondFrom)
+        block.secondTransform = draw.secondTransform;
+    for (int i = 0; heights && i < 4; i++)
+        block.secondTransform.m[0][i] = heights[i];
+    if (draw.isMapped)
+        block.secondTransform.m[1][0] = 1.0f;
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 3; j++)
+            block.turnNormal[i][j] = m_model.turnNormal[i][j];
+    block.material = m_model.material;
+    block.materialAlpha = m_model.materialAlpha;
+    block.numLights = m_model.numLights;
+}
+
 // From the pixels of the game's picture to clip space.
 sMatrix4 cShaderRenderer::FromPixels() const
 {

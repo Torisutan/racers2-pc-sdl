@@ -13,7 +13,8 @@ int  PlatformShowOtherCopy(const char *id, const char *title);      // brings it
 
 enum ePlatformDrawing {
     DRAWING_OPENGL,       // OpenGL 3.3 on this thread, or OpenGL ES 3 where there is no 3.3; the functions below are for this
-    DRAWING_VULKAN        // see PlatformVulkan.h
+    DRAWING_VULKAN,       // see PlatformVulkan.h
+    DRAWING_METAL         // see PlatformMetalLayer
 };
 
 struct sPlatformWindow {
@@ -40,6 +41,9 @@ void  PlatformHideCursorHere(int hide);                 // over the window of th
 // The part of the window that the picture fills, in pixels from the top left. Until it is called: all of it.
 void  PlatformSetPictureArea(int x, int y, int width, int height);
 void  PlatformWindowToPicture(float &x, float &y);      // a place in the window as in sPlatformMouse becomes one in the picture; outside: below 0, above 1
+
+// For DRAWING_METAL: the CAMetalLayer of the window. 0 = failed. `layer` is 0 if nobody can see the window (the system "offscreen" of SDL, for tests).
+int   PlatformMetalLayer(void *&layer);
 
 void (*PlatformOpenGLFunction(const char *name))();       // 0 = there is none
 void  PlatformSetVSync(int on);                           // PlatformShowPicture waits for the screen
