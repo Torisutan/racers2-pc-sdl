@@ -41,7 +41,7 @@ docker compose up -d --build
 
 **Windows**: unpack it and start `racers2-server.exe`
 
-Then open **UDP port 2310** in the router and the firewall for this computer. Every player enters its name or address in `settings.ini` of the game, and chooses "2 Player", "Internet":
+Then open **UDP port 2310** in the router and the firewall for this computer. Every player enters its name or address in `settings.ini` of the game, and chooses "Multiplayer", "Internet" ("2 Player" up to version 0.1.0-beta.10):
 
 ```
 [Network]

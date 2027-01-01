@@ -68,6 +68,25 @@ const char16_t *GetPortTitle() { return u"Port"; }              // of the game t
 const char16_t *GetPortPageTitle(ePortPage page) { return GetTexts().pages[page]; }
 const char16_t *GetPortStartNote() { return GetTexts().startNote; }
 
+// For "1 Player" and "2 Player", as up to eight can play
+const char16_t *GetPlayersText(bool several)
+{
+    static const char16_t *const Names[][2] = {     // in the order of the languages
+        { u"Singleplayer", u"Multiplayer" },        // Danish
+        { u"Singleplayer", u"Multiplayer" },        // Dutch
+        { u"Singleplayer", u"Multiplayer" },        // English
+        { u"Singleplayer", u"Multiplayer" },        // American
+        { u"Solo", u"Multijoueur" },                // French
+        { u"Einzelspieler", u"Mehrspieler" },       // German
+        { u"Giocatore singolo", u"Multigiocatore" },        // Italian
+        { u"Un jugador", u"Multijugador" },         // Spanish
+        { u"Enspelarl\u00e4ge", u"Flerspelarl\u00e4ge" },   // Swedish
+    };
+    static_assert(std::size(Names) == std::size(Texts), "one line for each language");
+    const int language = gpGameData->m_language;
+    return Names[language >= 0 && language < (int)std::size(Names) ? language : 2][several];
+}
+
 static std::u16string GetValueText(ePortOption option, int value)
 {
     static const char16_t *const Renderers[] = { u"", u"Modern", u"Vulkan", u"OpenGL", u"Metal" };         // as in ePortRenderer

@@ -76,6 +76,13 @@ int PlatformShowOtherCopy([[maybe_unused]] const char *id, [[maybe_unused]] cons
     return 0;
 }
 
+// Not in SDL's system for windows that nobody sees
+static bool CanShowMetal()
+{
+    const char *const system = SDL_GetCurrentVideoDriver();
+    return system == 0 || strcmp(system, "offscreen") != 0;
+}
+
 // Makes the window, still hidden, and what OpenGL needs; `es` = OpenGL ES 3. 0 = failed, and nothing is left of it.
 static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, int height, bool es)
 {
@@ -97,6 +104,8 @@ static int MakeWindow(const sPlatformWindow &window, int x, int y, int width, in
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, true);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_OPENGL_BOOLEAN, openGL);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_VULKAN_BOOLEAN, window.drawing == DRAWING_VULKAN);
+    if (window.drawing == DRAWING_METAL)            // without either SDL makes a window for OpenGL on macOS
+        SDL_SetBooleanProperty(properties, CanShowMetal() ? SDL_PROP_WINDOW_CREATE_METAL_BOOLEAN : SDL_PROP_WINDOW_CREATE_EXTERNAL_GRAPHICS_CONTEXT_BOOLEAN, true);
     // The picture fits into any size. SDL gets full screen out of the way for other programs.
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, window.fullScreen != 0);
     SDL_SetBooleanProperty(properties, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, window.fullScreen != 0);
@@ -171,8 +180,7 @@ int PlatformOpenWindow(const sPlatformWindow &window)
 int PlatformMetalLayer(void *&layer)
 {
     layer = 0;
-    const char *const system = SDL_GetCurrentVideoDriver();
-    if (system && strcmp(system, "offscreen") == 0)
+    if (!CanShowMetal())
         return 1;
     if (sMetal == 0)
         sMetal = SDL_Metal_CreateView(sWindow);

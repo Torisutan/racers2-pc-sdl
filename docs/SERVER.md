@@ -149,7 +149,7 @@ Everybody enters the server in `settings.ini`. The game creates this file at its
 Server = server.example.org
 ```
 
-Then "2 Player", "Internet": one opens a game, and the others find it in the list. The game need not be started again after a change. `/server server.example.org` on the command line does the same.
+Then "Multiplayer", "Internet": one opens a game, and the others find it in the list. The game need not be started again after a change. `/server server.example.org` on the command line does the same.
 All players need the same version of the game. Up to 0.1.0-beta.9 a player is always the host.
 
 A game that is not in the list for everybody only works from the command line so far:
