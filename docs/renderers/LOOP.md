@@ -34,6 +34,8 @@ They say what the next round needs, not what happened; that is in git.
 - **The race stays the same bit for bit.** A renderer reads the game and never changes it. Every step compares the state hash with `/renderer none`.
 - **As fast as possible.** Every step measures the time of a picture before and after, average and longest. The old renderers do not get slower, and an effect that costs much is
   made cheaper or becomes an option for fast cards. It is not left out for that.
+- **Always look for more speed** (the owner, 2027-01-01). Whoever touches a part also looks for what makes it faster, in the old renderers, the race and the network code as well, and does it if a measurement
+  shows that it helps. What does not fit into the round becomes a box in the plan, with its measured cost.
 - **Network games stay stable.** The picture never holds up the race or the network, however long it takes.
 - **The old renderers stay** as they are: OpenGL and Vulkan show the look of 2001 and run on small computers. Their pictures do not change through this work, except with a switch the owner asked for (`/bumps`).
 - Neither new renderer becomes the default, and nothing new appears in the game's menus, without the owner's decision. They are chosen with `/renderer`.
