@@ -38,7 +38,7 @@ cd racers2-server-*/
 sudo bash install.sh
 ```
 
-At the end it shows `active (running)` and `Listening on port 2310`. The server now starts with the computer and again after a fault. It runs without rights: it has no user of its own that lasts, sees no home
+At the end it shows `active (running)` and `Listening on port 2310, 16 rooms`. The server now starts with the computer and again after a fault. It runs without rights: it has no user of its own that lasts, sees no home
 folders and may write no files.
 
 - `systemctl status racers2-server`: does it run? `journalctl -u racers2-server`: how many games there were
@@ -70,7 +70,7 @@ cron `*/5 * * * * /path/to/racers2-dns.sh`.
 
 ### Windows
 
-Unpack the `.zip`, for example to `C:\racers2-server`, and start `racers2-server.exe`. It says `Listening on port 2310` and runs until its window is closed. Windows may warn about an unknown program,
+Unpack the `.zip`, for example to `C:\racers2-server`, and start `racers2-server.exe`. It says `Listening on port 2310, 16 rooms` and runs until its window is closed. Windows may warn about an unknown program,
 because it has no signature.
 
 To let it start with the computer, without a window, and to open the port in the firewall of Windows, enter this in a PowerShell that was started as administrator:
