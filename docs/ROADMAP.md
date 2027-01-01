@@ -378,7 +378,7 @@ Decided beforehand:
 - [x] Overlays, texts, particles and polygons: the menus look as with OpenGL
   - `include/VulkanPipelines.h`: a pipeline for each combination of settings, made when it is first needed. The place on the picture, the stencil value and the shift of the
     depth are set while drawing, so they need none of their own
-  - The shaders are in `src/render/shaders`. After a change `tools/shaders.py` compiles them (Vulkan SDK or the packages glslang and spirv-tools); CMake stops if that was forgotten
+  - The shaders are in `src/render/shaders`. After a change `tools/shaders.py` compiles them (Vulkan SDK or the packages glslang, spirv-tools and spirv-cross); CMake stops if that was forgotten
   - Compared: 6 menus on Arch Linux and the Raspberry Pi 4, one without moving parts on Intel UHD and GeForce MX130 (Windows). No colour differs by more than 2 of 255, but for up to 3 pixels in a picture. They
     lie at the edges of pictures without soft edges, where what is less than half opaque is left out: there a rounding decides. The driver and the heads in the builder,
     the map, sun rays and sparks are there, too; what is made of models is still missing

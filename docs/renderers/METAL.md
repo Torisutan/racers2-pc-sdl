@@ -34,11 +34,11 @@ Asked on 2027-01-01 on the computer we test on: Intel Iris Pro, macOS 26, Metal 
 
 A: classic
 
-- [ ] A1 `tools/shaders.py` writes `MetalShaders.h` from the classic shaders; the checksum covers it. A test on the Mac compiles all of them with all constants the renderer uses
+- [x] A1 `tools/shaders.py` writes `MetalShaders.h` from the classic shaders; the checksum covers it. A test on the Mac compiles all of them with all constants the renderer uses
 - [ ] A2 Window (`DRAWING_METAL`, `SDL_Metal_CreateView`), device, clearing, showing a picture, another size, full screen, `/background`. Menu without textures
 - [ ] A3 Textures with their smaller pictures, cubes, flat things, states: menus and movies complete
 - [ ] A4 Models, terrain, particles, shadows with the stencil, bumps, reading the picture (F10, `/reference`)
-- [ ] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`, `MTL_SHADER_VALIDATION=1`) without a message; memory over ten races
+- [ ] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`) without a message; memory over ten races
 - [ ] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
 - [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
 
@@ -56,6 +56,10 @@ B: modern. Only begins when A is released
 
 ## Known
 
+- In a `.mm` the game's headers come before Apple's, which have an enum with values called `cFile` and `cObject`
+- Slots in all shaders: buffers 0 what Vulkan pushes, 1 the values of a model, 2 the lights, 30 the vertices, 29 what vertices lack; textures and samplers 0 to 3
+- `MTL_SHADER_VALIDATION=1` cannot be used on the Iris Pro: Apple's compiler breaks off with it
+- All 227 combinations of classic shaders and constants take 6.3 s the first time, 0.1 s after that, as macOS keeps them. So a thread makes them from the start on, as for Vulkan
 - The clip space is that of Direct3D (depth 0 to 1, y up), so `ToCard` changes nothing, unlike for OpenGL and Vulkan. The first row of a texture is its top one
 
 ## Sources
@@ -66,4 +70,4 @@ B: modern. Only begins when A is released
 
 ## Done
 
-(nothing yet)
+- A1 `src/render/shaders/MetalShaders.h`, made by `tools/shaders.py`, which also gives out the slots. `tools/metaltest` (only on macOS) makes all pipelines with all constants and draws something flat
