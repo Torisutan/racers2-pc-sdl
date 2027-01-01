@@ -25,7 +25,7 @@ void main()
             const ivec2 there = clamp(pixel + ivec2(x, y), area.xy, area.xy + area.zw - 1);
             const float differs = abs(GetNearness(GetDepth(there)) - here - dot(slope, vec2(x, y)));
             const float weight = max(1.0 - differs / (abs(here) * 0.02), 0.0) + 0.0001;
-            sum += texelFetch(pictures[raw], there, 0) * weight;
+            sum += texelFetch(pictures[SLOT(raw, 1)], there, 0) * weight;
             all += weight;
         }
     result = sum / all;

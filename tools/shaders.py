@@ -8,6 +8,7 @@ and spirv-cross). CMake checks
 whether the headers belong to the shaders, by the checksum in them.
 """
 import array
+import concurrent.futures
 import hashlib
 import os
 import re
@@ -156,6 +157,8 @@ def translate_modern_for_metal(file, settings, folder, sources):
     text = subprocess.run(['spirv-cross', '--msl', '--msl-version', '20300', '--flip-vert-y', out], check=True, capture_output=True, text=True).stdout
     if 'reinterpret_cast<device' in text or 'reinterpret_cast<const device' in text:
         raise SystemExit('%s still wants the address of a buffer' % file)
+    if file == 'moved.vert' and 'uint2(1u)' not in text:           # both read the new ones once: only what changes its shape was wrong
+        raise SystemExit('moved.vert does not read where the points were in the last picture')
 
     def slot(match):
         name = match[2]
@@ -195,7 +198,8 @@ def write_metal_header(shaders):
         file.write('\n'.join(lines) + '\n')
 
 
-for one in HEADERS:
-    write_header(*one)
-write_metal_header(OLD)
-write_modern_metal_header()
+# Beside each other, as each has a folder of its own. result() also shows what went wrong
+with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    work = [pool.submit(write_header, *one) for one in HEADERS] + [pool.submit(write_metal_header, OLD), pool.submit(write_modern_metal_header)]
+for one in work:
+    one.result()

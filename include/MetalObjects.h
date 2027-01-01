@@ -54,19 +54,23 @@ private:
 };
 
 struct cMetalObjects : cSceneObjects {
-    enum { SLOT_SHADOWS = 4, SLOT_ICE = 5, SLOT_SKY = 1 };          // for cSceneObjects::Add and sWorldViews. SLOT_SKY is one of the cubes
-    enum { LOW = 1 };                                               // the level of the picture, as in ModernLooks.h
+    enum { SLOT_SHADOWS = 4, SLOT_ICE = 5, SLOT_SOLID = 6, SLOT_FREE = 7, SLOT_SKY = 1 };          // for cSceneObjects::Add and sWorldViews. SLOT_SKY is one of the cubes
+    enum { LOW = 1, MIDDLE = 2 };                                   // the level of the picture, as in ModernLooks.h
+    // What the world needs besides its own pass
+    struct sOptions { int level, occlusion, steady; };
+    // The cameras that show a world, in their order in sWorldViews, and the same in pixels of half the size
+    struct sCameraAreas { const sWorldViews &world; const cSystemVector<cRect> &whole, &half; };
 
     // `images`: by the number of the texture, `white` and `whiteCube` are two of them. `samplers`: down * 3 + right
     int  Start(id<MTLDevice> card, const id<MTLTexture> __strong *images, int white, int whiteCube, const id<MTLSamplerState> __strong *samplers,
-               cMetalDepthStates &states, MTLPixelFormat shown, MTLPixelFormat depth);          // 0 = failed
+               cMetalDepthStates &states, MTLPixelFormat shown, MTLPixelFormat depth, const sOptions &options);          // 0 = failed
     void Stop();
     int  Resize(int width, int height, int shadowWidth, int shadowHeight);          // 0 = there is no memory left
     void BeginPicture(uint64_t picture, uint64_t done);     // the first time that something is done for it
     void NoteAdded();                                       // after each Add
     // All of it into `shown` and `depth`, which has the same size. `views`: where it shows a world. `step`, `fixedAt`: see exposure.comp
     void DrawPicture(id<MTLCommandBuffer> commands, id<MTLTexture> shown, id<MTLTexture> depth, const cSystemVector<cRect> &views, const float (&clearColour)[4],
-                     float step, float fixedAt, int ice, int sky);          // the last two: numbers of textures, -1 = none
+                     float step, float fixedAt, int ice, int sky, const sCameraAreas &cameras);          // `ice` and `sky`: numbers of textures, -1 = none
     void TellMemory() const;
 
 protected:
@@ -82,9 +86,9 @@ protected:
     void     FitMaterials(cSystemVector<sCardMaterial> &materials) override;
 
 private:
-    enum { NUM_PICTURES = 6, NUM_CUBES = 2, NUM_FIXED_SAMPLERS = 9, NUM_OWN_SAMPLERS = 2, NUM_THREADS = 2, NUM_SHADOW_PIPELINES = 2 };
+    enum { NUM_PICTURES = 8, NUM_CUBES = 2, NUM_FIXED_SAMPLERS = 9, NUM_OWN_SAMPLERS = 2, NUM_THREADS = 2, NUM_SHADOW_PIPELINES = 2 };
     enum eShader { OBJECT_VERTEX, OBJECT_PIXEL, GROUND_VERTEX, GROUND_PIXEL, OBJECT_DEPTH, GROUND_DEPTH, SHADOW_VERTEX, SHADOW_PIXEL, SCREEN_VERTEX, FINISH_PIXEL,
-                   MEASURE, NUM_SHADERS };
+                   MEASURE, MOVED_VERTEX, MOVED_PIXEL, OCCLUSION_PIXEL, SMOOTH_PIXEL, STEADY_PIXEL, NUM_SHADERS };
     enum { NOT_MADE, IN_WORK, MADE };
     struct sPipeline {
         sLook look;
@@ -117,6 +121,7 @@ private:
     id<MTLFunction> Specialise(eShader shader, MTLFunctionConstantValues *values) const;
     id<MTLRenderPipelineState> MakePipeline(const sLook &look) const;
     id<MTLRenderPipelineState> MakeShadowPipeline(int holes) const;
+    id<MTLRenderPipelineState> MakeScreenPipeline(eShader pixels, MTLPixelFormat to, MTLPixelFormat depth) const;      // for a pass over a whole image
     id<MTLRenderPipelineState> GetPipeline(const sLook &look);
 
     void BeginPass(unsigned clear, const float (&colour)[4]);
@@ -124,9 +129,15 @@ private:
     void DrawShadows();
     void DrawObjects(int over, unsigned clear, const float (&first)[4]);
     void DrawStep(const sStep &step, eKind kind);
-    void DrawCommands(const sTables &tables, uint64_t order, const sCardPlace &commands, uint32_t count, MTLPrimitiveType shape, bool isLong, bool needsPictures);
+    enum eNeed { ONLY_POINTS, NEED_PICTURES, NEED_OLD_POINTS };
+    void DrawCommands(const sTables &tables, uint64_t order, const sCardPlace &commands, uint32_t count, MTLPrimitiveType shape, bool isLong, eNeed need);
+    void DrawSome(eKind kind);          // SMALL_DEPTH or MOVEMENT of what has it
+    void DrawArea(const cRect &area);   // the whole image, cut off there
+    void DrawOcclusion(const sCameraAreas &cameras);
+    void DrawSteady(const sCameraAreas &cameras);
     void MeasureLight(const cSystemVector<cRect> &views, float step, float fixedAt);
     void FinishLight(const cSystemVector<cRect> &views);
+    void BindWorldPictures();
     void BindTables(const sTables &tables, uint32_t tile);
     void BindTable(uint64_t address, NSUInteger slot);
     void BindPicture(NSUInteger slot, int cube, id<MTLTexture> picture);
@@ -141,14 +152,18 @@ private:
     MTLPixelFormat    m_shownFormat = MTLPixelFormatInvalid, m_depthFormat = MTLPixelFormatInvalid;
     id<MTLLibrary>    m_shaders[NUM_SHADERS];
     id<MTLRenderPipelineState>  m_finish, m_shadowPipelines[NUM_SHADOW_PIPELINES];
+    id<MTLRenderPipelineState>  m_enclose, m_smooth, m_stay;        // occlusion.frag, smooth.frag, steady.frag
     id<MTLComputePipelineState> m_measure;
-    id<MTLDepthStencilState>    m_shadowState, m_noDepth;
+    id<MTLDepthStencilState>    m_shadowState, m_noDepth, m_sameDepth;      // the last: exactly what is there
     std::vector<sPipeline>      m_prepared;         // known from the start on
     std::vector<sPipeline *>    m_others;           // the rest
     std::atomic<size_t>         m_nextPrepared { 0 };
     std::atomic<int>            m_stopThreads { 0 };
     struct cPlatformThread     *m_threads[NUM_THREADS] = {};
+    sOptions          m_options = { LOW, 0, 0 };
     id<MTLTexture>    m_light, m_shadowMap;
+    id<MTLTexture>    m_solid, m_raw, m_free;       // half the size: the depth of what is solid, how free each place is, and that without its pattern
+    id<MTLTexture>    m_moved, m_steady, m_last;    // what moves itself, the light with steady edges, and that of the picture before
     id<MTLBuffer>     m_exposures;                  // exposure.glsl
     id<MTLBuffer>     m_nothing;                    // for tables that are empty: one of each has room in it
     int               m_width = 0, m_height = 0;
@@ -159,7 +174,7 @@ private:
     // While DrawPicture works
     id<MTLCommandBuffer>        m_commands;
     id<MTLRenderCommandEncoder> m_drawing;
-    __unsafe_unretained id<MTLTexture> m_to, m_toDepth, m_ice, m_sky;
+    __unsafe_unretained id<MTLTexture> m_to, m_toDepth, m_ice, m_sky, m_seen;     // m_seen: the finished light
     sBound            m_bound;
 };
 

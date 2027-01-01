@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 4bc33b367076d5173a342bbbb13dd9e9d2929b8d1a60af90ceb7994118e4f0e1
+// checksum: fffa4eb034b5b5aabee55128e3fa793ae7c4833976990fee69e15f15710e4577
 enum { METAL_PICTURES = 24 };
 enum eMetalTable { METAL_CAMERAS = 1, METAL_OBJECTS = 2, METAL_MATERIALS = 3, METAL_LIGHTS = 4, METAL_POINTS = 5, METAL_TILES = 6, METAL_MOVES = 7, METAL_MOVEMENTS = 8, METAL_EXPOSURES = 9, METAL_OLD_POINTS = 10 };
 
@@ -7870,16 +7870,16 @@ float4 gl_Position [[position, invariant]];
 static inline __attribute__((always_inline))
 uint Word(thread const Points& points, thread const uint& at, const device BoundPoints& boundPoints, const device BoundOldPoints& boundOldPoints)
 {
-uint _30;
+uint _38;
 if (points.slot.x == 0u)
 {
-_30 = boundPoints._all[at];
+_38 = boundPoints._all[at];
 }
 else
 {
-_30 = boundOldPoints._all[at];
+_38 = boundOldPoints._all[at];
 }
-return _30;
+return _38;
 }
 
 static inline __attribute__((always_inline))
@@ -7894,6 +7894,12 @@ uint param_5 = at + 2u;
 return as_type<float3>(uint3(Word(param, param_1, boundPoints, boundOldPoints), Word(param_2, param_3, boundPoints, boundOldPoints), Word(param_4, param_5, boundPoints, boundOldPoints)));
 }
 
+static inline __attribute__((always_inline))
+Points GetOldPoints()
+{
+return Points{ uint2(1u) };
+}
+
 vertex main0_out main0(const device BoundPoints& boundPoints [[buffer(5)]], const device BoundOldPoints& boundOldPoints [[buffer(10)]], const device BoundObjects& boundObjects [[buffer(2)]], const device BoundCameras& boundCameras [[buffer(1)]], const device BoundMoves& boundMoves [[buffer(7)]], const device BoundMovements& boundMovements [[buffer(8)]], uint gl_VertexIndex [[vertex_id]], uint gl_InstanceIndex [[instance_id]])
 {
 main0_out out = {};
@@ -7904,19 +7910,19 @@ Points param = Points{ uint2(0u) };
 uint param_1 = at;
 float3 position = ReadVector(param, param_1, boundPoints, boundOldPoints);
 float3 seen = float4x3(float3(boundObjects._all[int(gl_InstanceIndex)].world[0]), float3(boundObjects._all[int(gl_InstanceIndex)].world[1]), float3(boundObjects._all[int(gl_InstanceIndex)].world[2]), float3(boundObjects._all[int(gl_InstanceIndex)].world[3])) * float4(position, 1.0);
-float4 _150 = float4(seen, 1.0);
-float4 _151 = boundCameras._all[view].toPicture * _150;
-out.gl_Position = _151;
+float4 _157 = float4(seen, 1.0);
+float4 _158 = boundCameras._all[view].toPicture * _157;
+out.gl_Position = _158;
 out.now = out.gl_Position.xyw;
-float _167 = out.gl_Position.w;
-float2 _168 = boundCameras._all[view].jitter * _167;
-float4 _170 = out.gl_Position;
-float2 _172 = _170.xy + _168;
-float _174 = _172.x;
-out.gl_Position.x = _174;
-float _176 = _172.y;
-out.gl_Position.y = _176;
-Points param_2 = Points{ uint2(0u) };
+float _174 = out.gl_Position.w;
+float2 _175 = boundCameras._all[view].jitter * _174;
+float4 _177 = out.gl_Position;
+float2 _179 = _177.xy + _175;
+float _181 = _179.x;
+out.gl_Position.x = _181;
+float _183 = _179.y;
+out.gl_Position.y = _183;
+Points param_2 = GetOldPoints();
 uint param_3 = at;
 float3 old = float4x3(float3(boundMoves._all[move].world[0]), float3(boundMoves._all[move].world[1]), float3(boundMoves._all[move].world[2]), float3(boundMoves._all[move].world[3])) * float4(ReadVector(param_2, param_3, boundPoints, boundOldPoints), 1.0);
 out.before = (float4x4(float4(boundMovements._all[boundCameras._all[view].movement].toPicture[0]), float4(boundMovements._all[boundCameras._all[view].movement].toPicture[1]), float4(boundMovements._all[boundCameras._all[view].movement].toPicture[2]), float4(boundMovements._all[boundCameras._all[view].movement].toPicture[3])) * float4(old, 1.0)).xyw;
@@ -8439,7 +8445,7 @@ constant int PLANES_tmp [[function_constant(0)]];
 constant int PLANES = is_function_constant_defined(PLANES_tmp) ? PLANES_tmp : 2;
 constant int STEPS_tmp [[function_constant(1)]];
 constant int STEPS = is_function_constant_defined(STEPS_tmp) ? STEPS_tmp : 4;
-constant int _564 = (STEPS * 2);
+constant int _555 = (STEPS * 2);
 constant bool BOUNCES_tmp [[function_constant(2)]];
 constant bool BOUNCES = is_function_constant_defined(BOUNCES_tmp) ? BOUNCES_tmp : false;
 
@@ -8449,23 +8455,23 @@ float4 result [[color(0)]];
 };
 
 static inline __attribute__((always_inline))
-float GetDepth(thread const int2& pixel, thread const array<texture2d<float>, 24>& pictures, constant Values& _48)
+float GetDepth(thread const int2& pixel, thread const array<texture2d<float>, 24>& pictures, constant Values& _53)
 {
-return pictures[_48.depths].read(uint2(clamp(pixel, int2(_48.area[0], _48.area[1]), (int2(_48.area[0], _48.area[1]) + int2(_48.area[2], _48.area[3])) - int2(1))), 0).x;
+return pictures[0].read(uint2(clamp(pixel, int2(_53.area[0], _53.area[1]), (int2(_53.area[0], _53.area[1]) + int2(_53.area[2], _53.area[3])) - int2(1))), 0).x;
 }
 
 static inline __attribute__((always_inline))
-float GetNearness(thread const float& depth, constant Values& _48)
+float GetNearness(thread const float& depth, constant Values& _53)
 {
-return (_48.nearness[0u] * depth) + _48.nearness[1u];
+return (_53.nearness[0u] * depth) + _53.nearness[1u];
 }
 
 static inline __attribute__((always_inline))
-float3 GetPlace(thread const int2& pixel, thread const float& depth, constant Values& _48)
+float3 GetPlace(thread const int2& pixel, thread const float& depth, constant Values& _53)
 {
-float2 at = float2(_48.start) + (float2(_48._step) * float2(pixel));
+float2 at = float2(_53.start) + (float2(_53._step) * float2(pixel));
 float param = depth;
-return ((float3(_48.middle) + (float3(_48.right) * at.x)) + (float3(_48.down) * at.y)) / float3(GetNearness(param, _48));
+return ((float3(_53.middle) + (float3(_53.right) * at.x)) + (float3(_53.down) * at.y)) / float3(GetNearness(param, _53));
 }
 
 static inline __attribute__((always_inline))
@@ -8473,46 +8479,46 @@ float Place(thread const float3& way, thread const float3& normal, thread const 
 {
 float side = dot(way, along);
 float up = dot(way, normal);
-float _140;
+float _136;
 if (up > 0.0)
 {
-_140 = side * rsqrt((side * side) + (up * up));
+_136 = side * rsqrt((side * side) + (up * up));
 }
 else
 {
-_140 = end;
+_136 = end;
 }
-return _140;
+return _136;
 }
 
 static inline __attribute__((always_inline))
-float3 GetLight(thread const int2& pixel, thread const float& depth, thread const array<texture2d<float>, 24>& pictures, constant Values& _48, const device BoundMovements& boundMovements)
+float3 GetLight(thread const int2& pixel, thread const float& depth, thread const array<texture2d<float>, 24>& pictures, constant Values& _53, const device BoundMovements& boundMovements)
 {
-float4 old = float4x4(float4(boundMovements._all[_48.camera].toBefore[0]), float4(boundMovements._all[_48.camera].toBefore[1]), float4(boundMovements._all[_48.camera].toBefore[2]), float4(boundMovements._all[_48.camera].toBefore[3])) * float4(float2(_48.start) + (float2(_48._step) * float2(pixel)), depth - 1.0, 1.0);
+float4 old = float4x4(float4(boundMovements._all[_53.camera].toBefore[0]), float4(boundMovements._all[_53.camera].toBefore[1]), float4(boundMovements._all[_53.camera].toBefore[2]), float4(boundMovements._all[_53.camera].toBefore[3])) * float4(float2(_53.start) + (float2(_53._step) * float2(pixel)), depth - 1.0, 1.0);
 if (old.w <= 0.0)
 {
 return float3(0.0);
 }
-int2 at = int2(((((old.xy / float2(old.w)) - float2(_48.start)) / float2(_48._step)) * 2.0) + float2(1.0));
-float3 seen = pictures[_48.before].read(uint2(clamp(at, int2(_48.area[0], _48.area[1]) * int2(2), min(((int2(_48.area[0], _48.area[1]) + int2(_48.area[2], _48.area[3])) * int2(2)), int2(pictures[_48.before].get_width(), pictures[_48.before].get_height())) - int2(1))), 0).xyz;
-float3 _251;
+int2 at = int2(((((old.xy / float2(old.w)) - float2(_53.start)) / float2(_53._step)) * 2.0) + float2(1.0));
+float3 seen = pictures[2].read(uint2(clamp(at, int2(_53.area[0], _53.area[1]) * int2(2), min(((int2(_53.area[0], _53.area[1]) + int2(_53.area[2], _53.area[3])) * int2(2)), int2(pictures[2].get_width(), pictures[2].get_height())) - int2(1))), 0).xyz;
+float3 _242;
 if (any(isnan(seen)))
 {
-_251 = float3(0.0);
+_242 = float3(0.0);
 }
 else
 {
-_251 = fast::min(seen, float3(2.0));
+_242 = fast::min(seen, float3(2.0));
 }
-return _251;
+return _242;
 }
 
-fragment main0_out main0(constant Values& _48 [[buffer(0)]], const device BoundMovements& boundMovements [[buffer(8)]], array<texture2d<float>, 24> pictures [[texture(0)]], float4 gl_FragCoord [[position]])
+fragment main0_out main0(constant Values& _53 [[buffer(0)]], const device BoundMovements& boundMovements [[buffer(8)]], array<texture2d<float>, 24> pictures [[texture(0)]], float4 gl_FragCoord [[position]])
 {
 main0_out out = {};
 int2 pixel = int2(gl_FragCoord.xy);
 int2 param = pixel;
-float depth = GetDepth(param, pictures, _48);
+float depth = GetDepth(param, pictures, _53);
 out.result = float4(1.0, 0.0, 0.0, 0.0);
 if (depth >= 1.0)
 {
@@ -8520,10 +8526,10 @@ return out;
 }
 int2 param_1 = pixel;
 float param_2 = depth;
-float3 here = GetPlace(param_1, param_2, _48);
+float3 here = GetPlace(param_1, param_2, _53);
 float3 toEye = -fast::normalize(here);
 float param_3 = depth;
-float reach = fast::min((6.0 / (length(float3(_48.right)) * _48._step[0u])) * GetNearness(param_3, _48), 40.0);
+float reach = fast::min((6.0 / (length(float3(_53.right)) * _53._step[0u])) * GetNearness(param_3, _53), 40.0);
 if (reach < 1.0)
 {
 return out;
@@ -8532,36 +8538,36 @@ int2 param_4 = pixel - int2(1, 0);
 int2 param_5 = pixel + int2(1, 0);
 int2 param_6 = pixel - int2(0, 1);
 int2 param_7 = pixel + int2(0, 1);
-spvUnsafeArray<float, 4> _331 = spvUnsafeArray<float, 4>({ GetDepth(param_4, pictures, _48), GetDepth(param_5, pictures, _48), GetDepth(param_6, pictures, _48), GetDepth(param_7, pictures, _48) });
-spvUnsafeArray<float, 4> depths = _331;
-float3 _344;
+spvUnsafeArray<float, 4> _322 = spvUnsafeArray<float, 4>({ GetDepth(param_4, pictures, _53), GetDepth(param_5, pictures, _53), GetDepth(param_6, pictures, _53), GetDepth(param_7, pictures, _53) });
+spvUnsafeArray<float, 4> depths = _322;
+float3 _335;
 if (abs(depths[0] - depth) < abs(depths[1] - depth))
 {
 int2 param_8 = pixel - int2(1, 0);
 float param_9 = depths[0];
-_344 = here - GetPlace(param_8, param_9, _48);
+_335 = here - GetPlace(param_8, param_9, _53);
 }
 else
 {
 int2 param_10 = pixel + int2(1, 0);
 float param_11 = depths[1];
-_344 = GetPlace(param_10, param_11, _48) - here;
+_335 = GetPlace(param_10, param_11, _53) - here;
 }
-float3 across = _344;
-float3 _379;
+float3 across = _335;
+float3 _370;
 if (abs(depths[2] - depth) < abs(depths[3] - depth))
 {
 int2 param_12 = pixel - int2(0, 1);
 float param_13 = depths[2];
-_379 = here - GetPlace(param_12, param_13, _48);
+_370 = here - GetPlace(param_12, param_13, _53);
 }
 else
 {
 int2 param_14 = pixel + int2(0, 1);
 float param_15 = depths[3];
-_379 = GetPlace(param_14, param_15, _48) - here;
+_370 = GetPlace(param_14, param_15, _53) - here;
 }
-float3 below = _379;
+float3 below = _370;
 float3 normal = fast::normalize(cross(across, below));
 normal *= ((dot(normal, toEye) < 0.0) ? (-1.0) : 1.0);
 uint x = uint(pixel.x) & 3u;
@@ -8571,12 +8577,12 @@ float start = (float(((x * 3u) + (y * 2u)) & 3u) + 0.5) * 0.25;
 float seen = 0.0;
 float _all = 0.0;
 float3 light = float3(0.0);
-uint _697;
+uint _688;
 for (int plane = 0; plane < PLANES; plane++)
 {
 float angle = ((float(plane) + ((float(turn) + 0.5) / 16.0)) * 3.1415927410125732421875) / float(PLANES);
 float2 way = float2(cos(angle), sin(angle));
-float3 aside = ((float3(_48.right) * _48._step[0u]) * way.x) + ((float3(_48.down) * _48._step[1u]) * way.y);
+float3 aside = ((float3(_53.right) * _53._step[0u]) * way.x) + ((float3(_53.down) * _53._step[1u]) * way.y);
 aside = fast::normalize(aside - (toEye * dot(aside, toEye)));
 float2 flat_ = float2(dot(normal, aside), dot(normal, toEye));
 float size = fast::max(length(flat_), 9.9999997473787516355514526367188e-05);
@@ -8584,34 +8590,34 @@ flat_ /= float2(size);
 float3 up = (aside * flat_.x) + (toEye * flat_.y);
 float3 along = (aside * flat_.y) - (toEye * flat_.x);
 uint hidden = 0u;
-for (int i = 0; i < _564; i++)
+for (int i = 0; i < _555; i++)
 {
 float end = ((i & 1) == 0) ? 1.0 : (-1.0);
 float part = (float(i >> 1) + start) / float(STEPS);
 int2 there = pixel + int2(round((way * end) * (1.0 + ((reach * part) * part))));
-bool _600 = any(there < int2(_48.area[0], _48.area[1]));
-bool _614;
-if (!_600)
+bool _591 = any(there < int2(_53.area[0], _53.area[1]));
+bool _605;
+if (!_591)
 {
-_614 = any(there >= (int2(_48.area[0], _48.area[1]) + int2(_48.area[2], _48.area[3])));
+_605 = any(there >= (int2(_53.area[0], _53.area[1]) + int2(_53.area[2], _53.area[3])));
 }
 else
 {
-_614 = _600;
+_605 = _591;
 }
-if (_614)
+if (_605)
 {
 continue;
 }
 int2 param_16 = there;
-float other = GetDepth(param_16, pictures, _48);
+float other = GetDepth(param_16, pictures, _53);
 if (other >= 1.0)
 {
 continue;
 }
 int2 param_17 = there;
 float param_18 = other;
-float3 toOther = GetPlace(param_17, param_18, _48) - here;
+float3 toOther = GetPlace(param_17, param_18, _53) - here;
 if (dot(toOther, toOther) > 36.0)
 {
 continue;
@@ -8634,27 +8640,27 @@ continue;
 }
 if ((last - first) >= 32u)
 {
-_697 = 4294967295u;
+_688 = 4294967295u;
 }
 else
 {
-_697 = (1u << (last - first)) - 1u;
+_688 = (1u << (last - first)) - 1u;
 }
-uint more = (_697 << first) & (~hidden);
-bool _719;
+uint more = (_688 << first) & (~hidden);
+bool _710;
 if (BOUNCES)
 {
-_719 = _48.camera >= 0;
+_710 = _53.camera >= 0;
 }
 else
 {
-_719 = BOUNCES;
+_710 = BOUNCES;
 }
-if (_719 && (more != 0u))
+if (_710 && (more != 0u))
 {
 int2 param_27 = there;
 float param_28 = other;
-light += (GetLight(param_27, param_28, pictures, _48, boundMovements) * ((size * float(int(popcount(more)))) / 32.0));
+light += (GetLight(param_27, param_28, pictures, _53, boundMovements) * ((size * float(int(popcount(more)))) / 32.0));
 }
 hidden |= more;
 }
@@ -8698,73 +8704,73 @@ float4 result [[color(0)]];
 };
 
 static inline __attribute__((always_inline))
-float GetDepth(thread const int2& pixel, thread const array<texture2d<float>, 24>& pictures, constant Values& _31)
+float GetDepth(thread const int2& pixel, thread const array<texture2d<float>, 24>& pictures, constant Values& _36)
 {
-return pictures[_31.depths].read(uint2(clamp(pixel, int2(_31.area[0], _31.area[1]), (int2(_31.area[0], _31.area[1]) + int2(_31.area[2], _31.area[3])) - int2(1))), 0).x;
+return pictures[0].read(uint2(clamp(pixel, int2(_36.area[0], _36.area[1]), (int2(_36.area[0], _36.area[1]) + int2(_36.area[2], _36.area[3])) - int2(1))), 0).x;
 }
 
 static inline __attribute__((always_inline))
-float GetNearness(thread const float& depth, constant Values& _31)
+float GetNearness(thread const float& depth, constant Values& _36)
 {
-return (_31.nearness[0u] * depth) + _31.nearness[1u];
+return (_36.nearness[0u] * depth) + _36.nearness[1u];
 }
 
-fragment main0_out main0(constant Values& _31 [[buffer(0)]], array<texture2d<float>, 24> pictures [[texture(0)]], float4 gl_FragCoord [[position]])
+fragment main0_out main0(constant Values& _36 [[buffer(0)]], array<texture2d<float>, 24> pictures [[texture(0)]], float4 gl_FragCoord [[position]])
 {
 main0_out out = {};
 int2 pixel = int2(gl_FragCoord.xy);
 int2 param = pixel;
-float depth = GetDepth(param, pictures, _31);
+float depth = GetDepth(param, pictures, _36);
 float param_1 = depth;
-float here = GetNearness(param_1, _31);
+float here = GetNearness(param_1, _36);
 out.result = float4(1.0, 0.0, 0.0, 0.0);
 if (depth >= 1.0)
 {
 return out;
 }
 int2 param_2 = pixel - int2(1, 0);
-float param_3 = GetDepth(param_2, pictures, _31);
-float left = GetNearness(param_3, _31) - here;
+float param_3 = GetDepth(param_2, pictures, _36);
+float left = GetNearness(param_3, _36) - here;
 int2 param_4 = pixel + int2(1, 0);
-float param_5 = GetDepth(param_4, pictures, _31);
-float right_ = GetNearness(param_5, _31) - here;
+float param_5 = GetDepth(param_4, pictures, _36);
+float right_ = GetNearness(param_5, _36) - here;
 int2 param_6 = pixel - int2(0, 1);
-float param_7 = GetDepth(param_6, pictures, _31);
-float above = GetNearness(param_7, _31) - here;
+float param_7 = GetDepth(param_6, pictures, _36);
+float above = GetNearness(param_7, _36) - here;
 int2 param_8 = pixel + int2(0, 1);
-float param_9 = GetDepth(param_8, pictures, _31);
-float below = GetNearness(param_9, _31) - here;
-float _145;
+float param_9 = GetDepth(param_8, pictures, _36);
+float below = GetNearness(param_9, _36) - here;
+float _141;
 if (abs(left) < abs(right_))
 {
-_145 = -left;
+_141 = -left;
 }
 else
 {
-_145 = right_;
+_141 = right_;
 }
-float _158;
+float _154;
 if (abs(above) < abs(below))
 {
-_158 = -above;
+_154 = -above;
 }
 else
 {
-_158 = below;
+_154 = below;
 }
-float2 slope = float2(_145, _158);
+float2 slope = float2(_141, _154);
 float4 sum = float4(0.0);
 float _all = 0.0;
 for (int y = -2; y < 2; y++)
 {
 for (int x = -2; x < 2; x++)
 {
-int2 there = clamp(pixel + int2(x, y), int2(_31.area[0], _31.area[1]), (int2(_31.area[0], _31.area[1]) + int2(_31.area[2], _31.area[3])) - int2(1));
+int2 there = clamp(pixel + int2(x, y), int2(_36.area[0], _36.area[1]), (int2(_36.area[0], _36.area[1]) + int2(_36.area[2], _36.area[3])) - int2(1));
 int2 param_10 = there;
-float param_11 = GetDepth(param_10, pictures, _31);
-float differs = abs((GetNearness(param_11, _31) - here) - dot(slope, float2(float(x), float(y))));
+float param_11 = GetDepth(param_10, pictures, _36);
+float differs = abs((GetNearness(param_11, _36) - here) - dot(slope, float2(float(x), float(y))));
 float weight = fast::max(1.0 - (differs / (abs(here) * 0.0199999995529651641845703125)), 0.0) + 9.9999997473787516355514526367188e-05;
-sum += (pictures[_31.raw].read(uint2(there), 0) * weight);
+sum += (pictures[1].read(uint2(there), 0) * weight);
 _all += weight;
 }
 }
@@ -8859,7 +8865,7 @@ static inline __attribute__((always_inline))
 float3 GetLight(thread const int2& pixel, constant Values& _124, thread const array<texture2d<float>, 24>& pictures)
 {
 int2 param = pixel;
-float3 param_1 = pictures[_124.light].read(uint2(Inside(param, _124)), 0).xyz;
+float3 param_1 = pictures[0].read(uint2(Inside(param, _124)), 0).xyz;
 float3 param_2 = Sane(param_1);
 float3 param_3 = Tame(param_2);
 return ToBox(param_3);
@@ -8880,7 +8886,7 @@ return tame / float3(fast::max(1.0 - fast::max(tame.x, fast::max(tame.y, tame.z)
 static inline __attribute__((always_inline))
 float3 GetBefore(thread const float2& at, constant Values& _124, thread const array<texture2d<float>, 24>& pictures, thread const array<sampler, 9>& samplers)
 {
-float2 size = float2(int2(pictures[_124.before].get_width(), pictures[_124.before].get_height()));
+float2 size = float2(int2(pictures[3].get_width(), pictures[3].get_height()));
 float2 middle = floor(at - float2(0.5)) + float2(0.5);
 float2 f = at - middle;
 float2 w0 = f * (float2(-0.5) + (f * (float2(1.0) - (f * 0.5))));
@@ -8898,7 +8904,7 @@ float b = w0.x * w12.y;
 float c = w12.x * w12.y;
 float d = w3.x * w12.y;
 float e = w12.x * w3.y;
-float3 param = (((((pictures[_124.before].sample(samplers[0], float2(p12.x, p0.y), level(0.0)).xyz * a) + (pictures[_124.before].sample(samplers[0], float2(p0.x, p12.y), level(0.0)).xyz * b)) + (pictures[_124.before].sample(samplers[0], float2(p12.x, p12.y), level(0.0)).xyz * c)) + (pictures[_124.before].sample(samplers[0], float2(p3.x, p12.y), level(0.0)).xyz * d)) + (pictures[_124.before].sample(samplers[0], float2(p12.x, p3.y), level(0.0)).xyz * e)) / float3((((a + b) + c) + d) + e);
+float3 param = (((((pictures[3].sample(samplers[0], float2(p12.x, p0.y), level(0.0)).xyz * a) + (pictures[3].sample(samplers[0], float2(p0.x, p12.y), level(0.0)).xyz * b)) + (pictures[3].sample(samplers[0], float2(p12.x, p12.y), level(0.0)).xyz * c)) + (pictures[3].sample(samplers[0], float2(p3.x, p12.y), level(0.0)).xyz * d)) + (pictures[3].sample(samplers[0], float2(p12.x, p3.y), level(0.0)).xyz * e)) / float3((((a + b) + c) + d) + e);
 return Sane(param);
 }
 
@@ -8908,19 +8914,19 @@ main0_out out = {};
 int2 pixel = int2(gl_FragCoord.xy);
 if (_124.camera < 0)
 {
-float3 param = pictures[_124.light].read(uint2(pixel), 0).xyz;
+float3 param = pictures[0].read(uint2(pixel), 0).xyz;
 out.colour = float4(Sane(param), 0.0);
 return out;
 }
 int2 nearest = pixel;
-float least = pictures[_124.depth].read(uint2(pixel), 0).x;
+float least = pictures[1].read(uint2(pixel), 0).x;
 float near = 1.0 - least;
 float nearBefore = 1000.0;
 for (int i = 0; i < 4; i++)
 {
 int2 param_1 = pixel + int2(((i & 1) * 2) - 1, ((i >> 1) * 2) - 1);
 int2 there = Inside(param_1, _124);
-float other = pictures[_124.depth].read(uint2(there), 0).x;
+float other = pictures[1].read(uint2(there), 0).x;
 if (other < least)
 {
 least = other;
@@ -8932,67 +8938,67 @@ if ((1.0 - least) < (near * 1.10000002384185791015625))
 least = 1.0 - near;
 nearest = pixel;
 }
-float2 way = pictures[_124.moved].read(uint2(nearest), 0).xy;
+float2 way = pictures[2].read(uint2(nearest), 0).xy;
 if (way.x == 100.0)
 {
 float2 at = (((gl_FragCoord.xy - float2(int2(_124.area[0], _124.area[1]))) / float2(int2(_124.area[2], _124.area[3]))) * 2.0) - float2(1.0);
 float4 there_1 = float4x4(float4(boundMovements._all[_124.camera].toBefore[0]), float4(boundMovements._all[_124.camera].toBefore[1]), float4(boundMovements._all[_124.camera].toBefore[2]), float4(boundMovements._all[_124.camera].toBefore[3])) * float4(at, least - 1.0, 1.0);
-float3 _588;
+float3 _563;
 if (least >= 1.0)
 {
-_588 = float3x3(float3(boundMovements._all[_124.camera].sky[0]), float3(boundMovements._all[_124.camera].sky[1]), float3(boundMovements._all[_124.camera].sky[2])) * float3(at, 1.0);
+_563 = float3x3(float3(boundMovements._all[_124.camera].sky[0]), float3(boundMovements._all[_124.camera].sky[1]), float3(boundMovements._all[_124.camera].sky[2])) * float3(at, 1.0);
 }
 else
 {
-_588 = there_1.xyw;
+_563 = there_1.xyw;
 }
-float3 old = _588;
-float _607;
+float3 old = _563;
+float _582;
 if (least >= 1.0)
 {
-_607 = 0.0;
+_582 = 0.0;
 }
 else
 {
-_607 = 1.0 - (there_1.z / there_1.w);
+_582 = 1.0 - (there_1.z / there_1.w);
 }
-nearBefore = _607;
-float2 _622;
+nearBefore = _582;
+float2 _597;
 if (old.z > 0.0)
 {
-_622 = (old.xy / float2(old.z)) - at;
+_597 = (old.xy / float2(old.z)) - at;
 }
 else
 {
-_622 = float2(50.0);
+_597 = float2(50.0);
 }
-way = _622;
+way = _597;
 }
 float2 from = gl_FragCoord.xy + ((way * 0.5) * float2(int2(_124.area[2], _124.area[3])));
 int2 param_2 = pixel;
 float3 now = GetLight(param_2, _124, pictures);
 int2 param_3 = int2(floor(from));
-bool covered = pictures[_124.before].read(uint2(Inside(param_3, _124)), 0).w > ((nearBefore * 1.10000002384185791015625) + 9.9999997473787516355514526367188e-06);
-bool _697;
+bool covered = pictures[3].read(uint2(Inside(param_3, _124)), 0).w > ((nearBefore * 1.10000002384185791015625) + 9.9999997473787516355514526367188e-06);
+bool _670;
 if (!covered)
 {
-bool _681 = all(from >= float2(int2(_124.area[0], _124.area[1])));
-bool _695;
-if (_681)
+bool _654 = all(from >= float2(int2(_124.area[0], _124.area[1])));
+bool _668;
+if (_654)
 {
-_695 = all(from <= float2(int2(_124.area[0], _124.area[1]) + int2(_124.area[2], _124.area[3])));
+_668 = all(from <= float2(int2(_124.area[0], _124.area[1]) + int2(_124.area[2], _124.area[3])));
 }
 else
 {
-_695 = _681;
+_668 = _654;
 }
-_697 = !_695;
+_670 = !_668;
 }
 else
 {
-_697 = covered;
+_670 = covered;
 }
-if (_697)
+if (_670)
 {
 float3 param_4 = now;
 float3 param_5 = FromBox(param_4);

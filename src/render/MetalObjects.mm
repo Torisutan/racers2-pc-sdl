@@ -13,7 +13,7 @@
 #import <Metal/Metal.h>         // after the game's, as Apple has an enum with values called cFile and cObject
 #include "MetalObjects.h"
 
-static const MTLPixelFormat LIGHT_FORMAT = MTLPixelFormatRGBA16Float;
+static const MTLPixelFormat LIGHT_FORMAT = MTLPixelFormatRGBA16Float, FREE_FORMAT = MTLPixelFormatR8Unorm, MOVEMENT_FORMAT = MTLPixelFormatRG16Float;
 enum { PUSHED_SLOT = 0, MAX_CAMERAS = 4 };
 
 // ---- what both renderers need
@@ -194,8 +194,9 @@ uint64_t cMetalMemory::GetTaken(int stream) const
 // ---- start and stop
 
 int cMetalObjects::Start(id<MTLDevice> card, const id<MTLTexture> __strong *images, int white, int whiteCube, const id<MTLSamplerState> __strong *samplers,
-                         cMetalDepthStates &states, MTLPixelFormat shown, MTLPixelFormat depth)
+                         cMetalDepthStates &states, MTLPixelFormat shown, MTLPixelFormat depth, const sOptions &options)
 {
+    m_options = options;
     m_card = card;
     m_images = images;
     m_white = white;
@@ -209,6 +210,9 @@ int cMetalObjects::Start(id<MTLDevice> card, const id<MTLTexture> __strong *imag
     m_noDepth = states.Get(card, tested);
     tested.depthTest = tested.depthWrite = 1;
     m_shadowState = states.Get(card, tested);
+    MTLDepthStencilDescriptor *const same = [MTLDepthStencilDescriptor new];
+    same.depthCompareFunction = MTLCompareFunctionEqual;
+    m_sameDepth = [card newDepthStencilStateWithDescriptor:same];
     static const float none[MAX_CAMERAS] = {};
     m_exposures = [card newBufferWithBytes:none length:sizeof(none) options:MTLResourceStorageModeShared];
     static const unsigned char nothing[1024] = {};
@@ -238,10 +242,10 @@ void cMetalObjects::Stop()
         pipeline = nil;
     for (id<MTLLibrary> __strong &shader : m_shaders)
         shader = nil;
-    m_finish = nil;
+    m_finish = m_enclose = m_smooth = m_stay = nil;
     m_measure = nil;
-    m_shadowState = m_noDepth = nil;
-    m_light = m_shadowMap = nil;
+    m_shadowState = m_noDepth = m_sameDepth = nil;
+    m_light = m_shadowMap = m_solid = m_raw = m_free = m_moved = m_steady = m_last = nil;
     m_exposures = m_nothing = nil;
     m_fitted.clear();
     m_sets.clear();
@@ -260,15 +264,28 @@ int cMetalObjects::Resize(int width, int height, int shadowWidth, int shadowHeig
     m_light = Make(LIGHT_FORMAT, width, height);
     if (m_shadowMap == nil || (int)m_shadowMap.width != shadowWidth)
         m_shadowMap = Make(MTLPixelFormatDepth32Float, shadowWidth, shadowHeight);
+    const int halfWidth = (width + 1) / 2, halfHeight = (height + 1) / 2;
+    if (m_options.occlusion) {
+        m_solid = Make(MTLPixelFormatDepth32Float, halfWidth, halfHeight);
+        m_raw = Make(FREE_FORMAT, halfWidth, halfHeight);
+        m_free = Make(FREE_FORMAT, halfWidth, halfHeight);
+    }
+    if (m_options.steady) {
+        m_moved = Make(MOVEMENT_FORMAT, width, height);
+        m_steady = Make(LIGHT_FORMAT, width, height);
+        m_last = Make(LIGHT_FORMAT, width, height);
+    }
     m_width = width;
     m_height = height;
-    return m_light != nil && m_shadowMap != nil;
+    return m_light != nil && m_shadowMap != nil && (!m_options.occlusion || (m_solid != nil && m_raw != nil && m_free != nil)) &&
+           (!m_options.steady || (m_moved != nil && m_steady != nil && m_last != nil));
 }
 
 int cMetalObjects::MakeShaders()
 {
     static const char *const *const texts[NUM_SHADERS] = { sObjectVertexText, sObjectFragmentText, sGroundVertexText, sGroundFragmentText, sObjectDepthText, sGroundDepthText,
-                                                           sShadowVertexText, sShadowFragmentText, sScreenVertexText, sFinishFragmentText, sExposureComputeText };
+                                                           sShadowVertexText, sShadowFragmentText, sScreenVertexText, sFinishFragmentText, sExposureComputeText,
+                                                           sMovedVertexText, sMovedFragmentText, sOcclusionFragmentText, sSmoothFragmentText, sSteadyFragmentText };
     const unsigned long long start = PlatformTicks();
     const id<MTLDevice> card = m_card;
     id<MTLLibrary> __strong *const shaders = m_shaders;
@@ -283,20 +300,22 @@ int cMetalObjects::MakeShaders()
             return 0;
     MTLFunctionConstantValues *const none = [MTLFunctionConstantValues new];        // each has a value of its own then
     NSError *error = nil;
-    MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
-    wanted.vertexFunction = Specialise(SCREEN_VERTEX, none);
-    wanted.fragmentFunction = Specialise(FINISH_PIXEL, none);
-    wanted.colorAttachments[0].pixelFormat = m_shownFormat;
-    wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
     const id<MTLFunction> measure = Specialise(MEASURE, none);
-    if (wanted.vertexFunction == nil || wanted.fragmentFunction == nil || measure == nil)
+    if (measure == nil)
         return 0;
-    m_finish = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
+    m_finish = MakeScreenPipeline(FINISH_PIXEL, m_shownFormat, m_depthFormat);
+    if (m_options.occlusion) {
+        m_enclose = MakeScreenPipeline(OCCLUSION_PIXEL, FREE_FORMAT, MTLPixelFormatInvalid);
+        m_smooth = MakeScreenPipeline(SMOOTH_PIXEL, FREE_FORMAT, MTLPixelFormatInvalid);
+    }
+    if (m_options.steady)
+        m_stay = MakeScreenPipeline(STEADY_PIXEL, LIGHT_FORMAT, MTLPixelFormatInvalid);
     m_measure = [m_card newComputePipelineStateWithFunction:measure error:&error];
     for (int holes = 0; holes < NUM_SHADOW_PIPELINES; holes++)
         m_shadowPipelines[holes] = MakeShadowPipeline(holes);
-    if (m_finish == nil || m_measure == nil || m_shadowPipelines[0] == nil || m_shadowPipelines[1] == nil) {
-        LogError("Metal: the graphics card does not take a pipeline: %s", error.localizedDescription.UTF8String);
+    if (m_finish == nil || m_measure == nil || m_shadowPipelines[0] == nil || m_shadowPipelines[1] == nil || (m_options.occlusion && (m_enclose == nil || m_smooth == nil)) ||
+        (m_options.steady && m_stay == nil)) {
+        LogError("Metal: the graphics card does not take a pipeline of the modern renderer");
         return 0;
     }
     Log("Metal: the modern shaders took %.0f ms", (double)(PlatformTicks() - start) * 1000.0 / (double)PlatformTicksPerSecond());
@@ -319,11 +338,11 @@ void cMetalObjects::Prepare()
     static_assert(sizeof(sLook) == sizeof(sModernLook::look), "after a change of sLook: tools/modernlooks.py --new");
     size_t count = 0;
     for (const sModernLook &known : sModernLooks)
-        count += (known.levels >> LOW) & 1;
+        count += (known.levels >> m_options.level) & 1;
     std::vector<sPipeline> all(count);
     size_t next = 0;
     for (const sModernLook &known : sModernLooks)
-        if ((known.levels >> LOW) & 1)
+        if ((known.levels >> m_options.level) & 1)
             memcpy(&all[next++].look, known.look, sizeof(sLook));
     m_prepared.swap(all);
     m_nextPrepared = 0;
@@ -397,13 +416,13 @@ id<MTLRenderPipelineState> cMetalObjects::MakePipeline(const sLook &look) const
         [values setConstantValue:&isOn type:MTLDataTypeBool atIndex:number];
     };
     const auto Number = [values](NSUInteger number, int value) { [values setConstantValue:&value type:MTLDataTypeInt atIndex:number]; };
-    Switch(0, look.holes);              // as in cVulkanObjects::MakePipeline, for the low level
+    Switch(0, look.holes);              // as in cVulkanObjects::MakePipeline, without what only the high levels have
     Switch(1, look.over);
     Switch(2, look.shines);
     Switch(3, 0);
     Switch(4, look.byLamp);
-    Switch(5, 0);
-    const float finer = 0.0f;
+    Switch(5, m_options.occlusion);
+    const float finer = m_options.steady && !look.over ? -0.5f : 0.0f;
     [values setConstantValue:&finer type:MTLDataTypeFloat atIndex:6];
     Switch(7, 0);
     Number(8, look.over ? 0 : m_shown);
@@ -417,19 +436,21 @@ id<MTLRenderPipelineState> cMetalObjects::MakePipeline(const sLook &look) const
     Number(16, 0);
     Switch(17, 1);
     MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
-    wanted.vertexFunction = Specialise(look.onlyDepth ? look.ground ? GROUND_DEPTH : OBJECT_DEPTH : look.ground ? GROUND_VERTEX : OBJECT_VERTEX, values);
-    const bool hasPixels = !look.onlyDepth && (look.colourWrite || look.holes);          // the volumes of shadows only count
+    const bool small = look.onlyDepth == SMALL_DEPTH, moves = look.onlyDepth == MOVEMENT;
+    wanted.vertexFunction = Specialise(moves ? MOVED_VERTEX : look.onlyDepth ? look.ground ? GROUND_DEPTH : OBJECT_DEPTH : look.ground ? GROUND_VERTEX : OBJECT_VERTEX, values);
+    const bool hasPixels = moves || (!look.onlyDepth && (look.colourWrite || look.holes));          // the volumes of shadows only count
     if (hasPixels)
-        wanted.fragmentFunction = Specialise(look.ground ? GROUND_PIXEL : OBJECT_PIXEL, values);
+        wanted.fragmentFunction = Specialise(moves ? MOVED_PIXEL : look.ground ? GROUND_PIXEL : OBJECT_PIXEL, values);
     if (wanted.vertexFunction == nil || (hasPixels && wanted.fragmentFunction == nil))
         return nil;
     MTLRenderPipelineColorAttachmentDescriptor *const colour = wanted.colorAttachments[0];
-    colour.pixelFormat = look.over ? m_shownFormat : LIGHT_FORMAT;
-    colour.writeMask = look.colourWrite && !look.onlyDepth ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
-    colour.blendingEnabled = look.blend != 0;
+    colour.pixelFormat = small ? MTLPixelFormatInvalid : moves ? MOVEMENT_FORMAT : look.over ? m_shownFormat : LIGHT_FORMAT;
+    colour.writeMask = moves || (look.colourWrite && !look.onlyDepth) ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
+    colour.blendingEnabled = look.blend != 0 && !moves && !small;
     colour.sourceRGBBlendFactor = colour.sourceAlphaBlendFactor = GetMetalBlend(look.blendSource);
     colour.destinationRGBBlendFactor = colour.destinationAlphaBlendFactor = GetMetalBlend(look.blendThere);
-    wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
+    wanted.depthAttachmentPixelFormat = small ? MTLPixelFormatDepth32Float : m_depthFormat;
+    wanted.stencilAttachmentPixelFormat = small ? MTLPixelFormatInvalid : m_depthFormat;
     NSError *error = nil;
     const id<MTLRenderPipelineState> pipeline = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
     if (pipeline == nil)
@@ -447,6 +468,19 @@ id<MTLRenderPipelineState> cMetalObjects::MakeShadowPipeline(int holes) const
     if (wanted.vertexFunction == nil || (holes && wanted.fragmentFunction == nil))
         return nil;
     wanted.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+    return [m_card newRenderPipelineStateWithDescriptor:wanted error:nil];
+}
+
+id<MTLRenderPipelineState> cMetalObjects::MakeScreenPipeline(eShader pixels, MTLPixelFormat to, MTLPixelFormat depth) const
+{
+    MTLFunctionConstantValues *const none = [MTLFunctionConstantValues new];
+    MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
+    wanted.vertexFunction = Specialise(SCREEN_VERTEX, none);
+    wanted.fragmentFunction = Specialise(pixels, none);
+    if (wanted.vertexFunction == nil || wanted.fragmentFunction == nil)
+        return nil;
+    wanted.colorAttachments[0].pixelFormat = to;
+    wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = depth;
     return [m_card newRenderPipelineStateWithDescriptor:wanted error:nil];
 }
 
@@ -593,12 +627,13 @@ void cMetalObjects::SetState(const sDrawState &state)
 }
 
 // What one command does with Vulkan
-void cMetalObjects::DrawCommands(const sTables &tables, uint64_t order, const sCardPlace &commands, uint32_t count, MTLPrimitiveType shape, bool isLong, bool needsPictures)
+void cMetalObjects::DrawCommands(const sTables &tables, uint64_t order, const sCardPlace &commands, uint32_t count, MTLPrimitiveType shape, bool isLong, eNeed need)
 {
     const id<MTLBuffer> indices = m_memory.GetBuffer(order);
     const unsigned char *const list = (const unsigned char *)m_memory.Read(commands.buffer << cMetalMemory::OFFSET_BITS | commands.offset);
     const sCardObject *const objects = (const sCardObject *)m_memory.Read(tables.objects);
-    if (indices == nil || list == 0 || objects == 0)
+    const sCardMove *const moves = need == NEED_OLD_POINTS ? (const sCardMove *)m_memory.Read(tables.moves) : 0;
+    if (indices == nil || list == 0 || objects == 0 || (need == NEED_OLD_POINTS && moves == 0))
         return;
     size_t first = 0;
     for (const sTextureSet &set : m_sets)
@@ -618,8 +653,16 @@ void cMetalObjects::DrawCommands(const sTables &tables, uint64_t order, const sC
             [m_drawing setVertexBufferOffset:place atIndex:METAL_POINTS];
         m_bound.points = points;
         m_bound.pointsPlace = place;
+        if (moves != 0) {
+            NSUInteger oldPlace;
+            const sCardMove &move = moves[object.moved];
+            const id<MTLBuffer> old = m_memory.Find((uint64_t)move.points[0] | (uint64_t)move.points[1] << 32, oldPlace);
+            if (old == nil)
+                continue;
+            [m_drawing setVertexBuffer:old offset:oldPlace atIndex:METAL_OLD_POINTS];
+        }
         const size_t fitted = first + std::min(object.material, tables.lastMaterial);
-        if (needsPictures && fitted < m_fitted.size()) {
+        if (need == NEED_PICTURES && fitted < m_fitted.size()) {
             const sTextures &textures = m_fitted[fitted];
             for (NSUInteger j = 0; j < 4; j++)
                 if (textures.pictures[j] >= 0)
@@ -655,7 +698,7 @@ void cMetalObjects::DrawShadows()
         [m_drawing setViewport:{ (double)tile.corner[0], (double)tile.corner[1], (double)tile.size, (double)tile.size, 0.0, 1.0 }];
         [m_drawing setScissorRect:{ (NSUInteger)tile.corner[0], (NSUInteger)tile.corner[1], (NSUInteger)tile.size, (NSUInteger)tile.size }];
         BindTables(step.tables, step.number);
-        DrawCommands(step.tables, step.order, step.commands, step.count, step.ground ? MTLPrimitiveTypeTriangleStrip : MTLPrimitiveTypeTriangle, step.ground != 0, step.holes != 0);
+        DrawCommands(step.tables, step.order, step.commands, step.count, step.ground ? MTLPrimitiveTypeTriangleStrip : MTLPrimitiveTypeTriangle, step.ground != 0, step.holes ? NEED_PICTURES : ONLY_POINTS);
     }
     EndPass();
 }
@@ -664,13 +707,17 @@ void cMetalObjects::DrawStep(const sStep &step, eKind kind)
 {
     static const MTLPrimitiveType shapes[NUM_SHAPES] = { MTLPrimitiveTypeTriangle, MTLPrimitiveTypeLine, MTLPrimitiveTypePoint, MTLPrimitiveTypeTriangleStrip };
     const cRect &area = step.area;
-    const int left = std::max(area.x, 0), top = std::max(area.y, 0), right = std::min(area.x + area.w, m_width), bottom = std::min(area.y + area.h, m_height);
+    const int size = kind == SMALL_DEPTH ? 2 : 1;       // so many pixels of the picture are one
+    const int left = std::max(area.x, 0) / size, top = std::max(area.y, 0) / size;
+    const int right = std::min((area.x + area.w + size - 1) / size, (m_width + size - 1) / size), bottom = std::min((area.y + area.h + size - 1) / size, (m_height + size - 1) / size);
     sLook look = step.way.look;
     if (kind != ALL) {
         look.onlyDepth = kind;
         look.shines = look.byLamp = look.mirrors = look.water = look.rays = look.ice = look.bumps = look.effect = look.wet = look.probed = 0;
     }
     look.halved = 0;
+    if (kind == MOVEMENT)
+        look.holes = 0;                 // the depth knows where they are
     const id<MTLRenderPipelineState> pipeline = left < right && top < bottom ? GetPipeline(look) : nil;
     if (pipeline == nil)
         return;
@@ -678,17 +725,41 @@ void cMetalObjects::DrawStep(const sStep &step, eKind kind)
         [m_drawing setRenderPipelineState:pipeline];
     m_bound.pipeline = pipeline;
     if (!m_bound.hasArea || memcmp(&m_bound.area, &area, sizeof(area)) != 0) {
-        [m_drawing setViewport:{ (double)area.x, (double)area.y, (double)area.w, (double)area.h, 0.0, 1.0 }];
+        const double scale = 1.0 / size;
+        [m_drawing setViewport:{ area.x * scale, area.y * scale, area.w * scale, area.h * scale, 0.0, 1.0 }];
         [m_drawing setScissorRect:{ (NSUInteger)left, (NSUInteger)top, (NSUInteger)(right - left), (NSUInteger)(bottom - top) }];
         m_bound.area = area;
         m_bound.hasArea = true;
     }
     SetState(step.way.state);
+    if (kind == MOVEMENT)               // exactly what is seen in the end
+        [m_drawing setDepthStencilState:m_sameDepth];
     BindTables(step.tables, 0);
-    DrawCommands(step.tables, step.order, step.commands, step.count, shapes[look.shape], look.ground != 0, kind == ALL);
+    DrawCommands(step.tables, step.order, step.commands, step.count, shapes[look.shape], look.ground != 0,
+                 kind == ALL ? NEED_PICTURES : kind == MOVEMENT ? NEED_OLD_POINTS : ONLY_POINTS);
+    if (kind == MOVEMENT)
+        m_bound.hasState = false;
+}
+
+void cMetalObjects::DrawSome(eKind kind)
+{
+    for (const sStep &step : m_steps)
+        if (kind == SMALL_DEPTH ? step.solid : step.way.moves)
+            DrawStep(step, kind);
 }
 
 static float ToLinear(float seen) { return seen <= 0.04045f ? seen / 12.92f : powf((seen + 0.055f) / 1.055f, 2.4f); }
+
+void cMetalObjects::BindWorldPictures()
+{
+    BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
+    BindPicture(SLOT_ICE, 0, m_ice);
+    BindPicture(SLOT_SKY, 1, m_sky);
+    if (m_options.occlusion) {
+        BindPicture(SLOT_SOLID, 0, m_solid);
+        BindPicture(SLOT_FREE, 0, m_free);
+    }
+}
 
 // As cVulkanObjects::Draw. To clear something takes a new pass, so `clear` and `first` are what the first one begins with. 0 = it is already begun.
 void cMetalObjects::DrawObjects(int over, unsigned clear, const float (&first)[4])
@@ -702,15 +773,11 @@ void cMetalObjects::DrawObjects(int over, unsigned clear, const float (&first)[4
         if (m_drawing != nil)
             EndPass();
         BeginPass(clear, colour);
-        BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
-        BindPicture(SLOT_ICE, 0, m_ice);
-        BindPicture(SLOT_SKY, 1, m_sky);
+        BindWorldPictures();
         clear = 0;
     };
     if (m_drawing != nil) {
-        BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
-        BindPicture(SLOT_ICE, 0, m_ice);
-        BindPicture(SLOT_SKY, 1, m_sky);
+        BindWorldPictures();
     }
     for (size_t i = 0; i < m_steps.size(); i++) {
         const sStep &step = m_steps[i];
@@ -737,7 +804,80 @@ void cMetalObjects::DrawObjects(int over, unsigned clear, const float (&first)[4
 
 struct sMetalExposureValues { uint64_t exposures; uint32_t light, camera; int32_t area[4]; float step, fixedAt; };       // exposure.comp
 struct sMetalFinishValues { uint64_t exposures; uint32_t light; int32_t camera; float sharpness, glow; int32_t area[4]; uint32_t bloom; float peak; };      // finish.frag
+struct sMetalOcclusionValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, raw, movements[2]; int32_t camera; uint32_t before; };     // rays.glsl
+struct sMetalSteadyValues { uint32_t movements[2]; int32_t area[4], camera; uint32_t light, depth, moved, before; };      // steady.frag
+static_assert(sizeof(sMetalOcclusionValues) == 100 && sizeof(sMetalSteadyValues) == 44, "as in the shaders");
 static_assert(sizeof(sMetalExposureValues) == 40 && sizeof(sMetalFinishValues) == 48, "as in the shaders");
+
+void cMetalObjects::DrawArea(const cRect &area)
+{
+    [m_drawing setScissorRect:{ (NSUInteger)area.x, (NSUInteger)area.y, (NSUInteger)area.w, (NSUInteger)area.h }];
+    [m_drawing drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+}
+
+// How free each place of the world is, before it is drawn. As in cModernRenderer
+void cMetalObjects::DrawOcclusion(const sCameraAreas &cameras)
+{
+    static const float nothing[4] = {};
+    m_to = nil;
+    m_toDepth = m_solid;
+    BeginPass(2, nothing);
+    DrawSome(SMALL_DEPTH);
+    EndPass();
+    m_toDepth = nil;
+    for (int smooth = 0; smooth < 2; smooth++) {
+        m_to = smooth ? m_free : m_raw;
+        BeginPass(1, nothing);
+        [m_drawing setRenderPipelineState:smooth ? m_smooth : m_enclose];
+        [m_drawing setFragmentBuffer:m_nothing offset:0 atIndex:METAL_MOVEMENTS];       // only for light that is thrown back, which this level has not
+        BindPicture(0, 0, m_solid);
+        if (smooth)
+            BindPicture(1, 0, m_raw);
+        for (size_t i = 0; i < cameras.half.size(); i++) {
+            const cRect &area = cameras.half[i];
+            const sMetalOcclusionValues values = { cameras.world.rays[i], { area.x, area.y, area.w, area.h }, cameras.world.places[i], 0, 0, {}, -1, 0 };
+            Push(m_drawing, values, false);
+            DrawArea(area);
+        }
+        EndPass();
+    }
+}
+
+// Smooth edges from many pictures, as in cModernRenderer
+void cMetalObjects::DrawSteady(const sCameraAreas &cameras)
+{
+    static const float stands[4] = { 100.0f, 100.0f, 0.0f, 0.0f }, nothing[4] = {};       // STANDS in moved.glsl
+    m_to = m_moved;
+    BeginPass(1, stands);               // m_toDepth still is the depth of the world
+    DrawSome(MOVEMENT);
+    EndPass();
+    const id<MTLTexture> depth = m_toDepth;
+    m_to = m_steady;
+    m_toDepth = nil;
+    BeginPass(1, nothing);
+    [m_drawing setRenderPipelineState:m_stay];
+    NSUInteger place;
+    const id<MTLBuffer> movements = m_memory.Find(GetMovements(), place);
+    [m_drawing setFragmentBuffer:movements != nil ? movements : m_nothing offset:movements != nil ? place : 0 atIndex:METAL_MOVEMENTS];
+    BindPicture(0, 0, m_light);
+    BindPicture(1, 0, depth);
+    BindPicture(2, 0, m_moved);
+    BindPicture(3, 0, m_last);
+    const auto Part = [this](const cRect &area, int camera) {
+        const sMetalSteadyValues values = { {}, { area.x, area.y, area.w, area.h }, camera, 0, 0, 0, 0 };
+        Push(m_drawing, values, false);
+        DrawArea(area);
+    };
+    const auto IsWhole = [this, &cameras](size_t i) { return cameras.world.known[i] && cameras.whole[i].w == m_width && cameras.whole[i].h == m_height; };
+    if (!IsWhole(0))
+        Part(cRect(0, 0, m_width, m_height), -1);
+    for (size_t i = 0; i < cameras.whole.size(); i++)
+        if (cameras.world.known[i])
+            Part(cameras.whole[i], (int)i);
+    EndPass();
+    m_toDepth = depth;
+    m_seen = m_steady;
+}
 
 void cMetalObjects::MeasureLight(const cSystemVector<cRect> &views, float step, float fixedAt)
 {
@@ -746,7 +886,7 @@ void cMetalObjects::MeasureLight(const cSystemVector<cRect> &views, float step, 
     const id<MTLComputeCommandEncoder> measuring = [m_commands computeCommandEncoder];
     [measuring setComputePipelineState:m_measure];
     [measuring setBuffer:m_exposures offset:0 atIndex:METAL_EXPOSURES];
-    [measuring setTexture:m_light atIndex:0];
+    [measuring setTexture:m_seen atIndex:0];
     for (size_t i = 0; i < views.size() && i < MAX_CAMERAS; i++) {
         const cRect &view = views[i];
         alignas(16) unsigned char data[48] = {};
@@ -765,12 +905,11 @@ void cMetalObjects::FinishLight(const cSystemVector<cRect> &views)
     [m_drawing setDepthStencilState:m_noDepth];
     [m_drawing setViewport:{ 0.0, 0.0, (double)m_width, (double)m_height, 0.0, 1.0 }];
     [m_drawing setFragmentBuffer:m_exposures offset:0 atIndex:METAL_EXPOSURES];
-    BindPicture(0, 0, m_light);
+    BindPicture(0, 0, m_seen);
     const auto Part = [this](const cRect &area, int camera) {
-        const sMetalFinishValues values = { 0, 0, camera, 0.0f, 0.0f, {}, 0, 1.0f };
+        const sMetalFinishValues values = { 0, 0, camera, m_options.steady ? 0.5f : 0.0f, 0.0f, {}, 0, 1.0f };
         Push(m_drawing, values, false);
-        [m_drawing setScissorRect:{ (NSUInteger)area.x, (NSUInteger)area.y, (NSUInteger)area.w, (NSUInteger)area.h }];
-        [m_drawing drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        DrawArea(area);
     };
     if (views.empty() || views[0].w != m_width || views[0].h != m_height)
         Part(cRect(0, 0, m_width, m_height), -1);
@@ -779,17 +918,22 @@ void cMetalObjects::FinishLight(const cSystemVector<cRect> &views)
 }
 
 void cMetalObjects::DrawPicture(id<MTLCommandBuffer> commands, id<MTLTexture> shown, id<MTLTexture> depth, const cSystemVector<cRect> &views, const float (&clearColour)[4],
-                                float step, float fixedAt, int ice, int sky)
+                                float step, float fixedAt, int ice, int sky, const sCameraAreas &cameras)
 {
     m_commands = commands;
     m_ice = m_images[ice >= 0 ? ice : m_white];
     m_sky = m_images[sky >= 0 ? sky : m_whiteCube];
     if (!m_shadowSteps.empty() || !views.empty())
         DrawShadows();
-    m_to = m_light;
+    const bool showsWorld = !cameras.whole.empty();
+    if (m_options.occlusion && showsWorld)
+        DrawOcclusion(cameras);
+    m_to = m_seen = m_light;
     m_toDepth = depth;
     DrawObjects(0, 7, clearColour);
     EndPass();
+    if (m_options.steady && showsWorld)
+        DrawSteady(cameras);
     MeasureLight(views, step, fixedAt);
     m_to = shown;
     BeginPass(0, clearColour);
@@ -799,7 +943,9 @@ void cMetalObjects::DrawPicture(id<MTLCommandBuffer> commands, id<MTLTexture> sh
     Clear();
     m_sets.clear();
     m_fitted.clear();
-    m_to = m_toDepth = m_ice = m_sky = nil;
+    if (m_seen == m_steady)
+        std::swap(m_steady, m_last);
+    m_to = m_toDepth = m_ice = m_sky = m_seen = nil;
     m_commands = nil;
 }
 

@@ -392,7 +392,11 @@ private:
     cSceneObjects &Objects() override { return m_objects; }
     void MakeIcePattern() override;
     int  HasLampShadows() const override { return 0; }
-    int  MovesPixels() const override { return 0; }
+    int  MovesPixels() const override { return HasSteady(); }
+    // "/quality": low, or middle for all above it, as this has no more yet. Both effects also alone, as in cModernRenderer
+    static int IsMiddle() { return PortOption_Get(OPTION_QUALITY) >= 2; }
+    static int HasOcclusion() { return !CmdLine_HasArg("/noocclusion") && (IsMiddle() || CmdLine_HasArg("/occlusion")); }
+    static int HasSteady() { return !CmdLine_HasArg("/noantialias") && (IsMiddle() || CmdLine_HasArg("/antialias")); }
     int  NeedsTerrainTextures() const override { return 0; }
     void BeginObjects();                // before anything is done for the picture
     void DrawModern();                  // the whole picture, once
@@ -491,7 +495,7 @@ int cMetalRenderer::ResizeOutput()
     wanted.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
     const id<MTLTexture> colour = [m_card newTextureWithDescriptor:wanted];
     wanted.pixelFormat = m_depthFormat;
-    wanted.usage = MTLTextureUsageRenderTarget;
+    wanted.usage = m_isModern ? MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead : MTLTextureUsageRenderTarget;
     const id<MTLTexture> depth = [m_card newTextureWithDescriptor:wanted];
     if (colour == nil || depth == nil)
         return 0;
@@ -567,7 +571,8 @@ int cMetalRenderer::OpenOutput()
         }
         if (m_isModern) {
             m_icePattern.Start();
-            if (!m_objects.Start(m_card, m_images, WHITE, WHITE_CUBE, m_samplers, m_depthStates, PICTURE_FORMAT, m_depthFormat) || !ResizeModern()) {
+            const cMetalObjects::sOptions options = { IsMiddle() ? cMetalObjects::MIDDLE : cMetalObjects::LOW, HasOcclusion(), HasSteady() };
+            if (!m_objects.Start(m_card, m_images, WHITE, WHITE_CUBE, m_samplers, m_depthStates, PICTURE_FORMAT, m_depthFormat, options) || !ResizeModern()) {
                 SetStartError("The graphics driver does not accept the shaders of the modern renderer.");
                 return 0;
             }
@@ -1345,7 +1350,12 @@ int cMetalRenderer::ResizeModern()
     m_views.clear();
     m_sun.m_tiles.clear();
     m_objects.Clear();
+    m_hasLast = 0;
     ClearViews();
+    if (HasOcclusion()) {
+        m_worldViews.occlusion = cMetalObjects::SLOT_FREE;
+        m_worldViews.solid = cMetalObjects::SLOT_SOLID;
+    }
     return m_objects.Resize(m_width, m_height, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
 }
 
@@ -1378,7 +1388,7 @@ void cMetalRenderer::BeginObjects()
     m_begunPicture = m_picture;
 }
 
-// As cModernRenderer::DrawWholeScene, for what the low level needs
+// As cModernRenderer::DrawWholeScene, for what the low and the middle level need
 int cMetalRenderer::DrawWholeScene(const cScene &scene)
 {
     if (!m_isModern)
@@ -1415,7 +1425,10 @@ void cMetalRenderer::DrawModern()
             m_newWorld = 0;
             fixedAt = CmdLine_HasArg("/exposure") ? (float)std::max(CmdLine_GetArgInt("/exposure"), 1) / 100.0f : 0.0f;
         }
-        m_objects.DrawPicture(Commands(), m_colour, m_depth, m_views, m_clearColour, step, fixedAt, m_worldViews.ice >= 0 ? (int)ICE : -1, m_sky);
+        m_objects.DrawPicture(Commands(), m_colour, m_depth, m_views, m_clearColour, step, fixedAt, m_worldViews.ice >= 0 ? (int)ICE : -1, m_sky,
+                              { m_worldViews, m_steadyViews, m_enclosedViews });
+        m_hasLast = HasSteady() && !m_steadyViews.empty();
+        m_numPictures += m_hasLast ? 1u : 0u;
     }
     m_views.clear();
     m_sun.m_tiles.clear();
