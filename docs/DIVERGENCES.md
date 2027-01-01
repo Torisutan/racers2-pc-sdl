@@ -74,6 +74,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   The page "Race options" is new, with the strength of the computer drivers (0.6, 1 or 1.4 times that of the world), the catch-up and the laps.
   The host closes the steps of the race and waits for nobody, and each player has a delay of its own that follows the network; retail waits for the slowest and always has 5 steps.
   A new game under "Internet" runs in a room of the server, which closes the steps instead of a player. If the one who chooses the races leaves there, the next player does; retail ends the game for all.
+  If nothing comes from a player for a second, the computer drives the car until the player is back, within 20 seconds; in retail the race stands still for all.
   Escape, or the pause button of a controller, opens a menu during a network race: resume, the volumes, and leaving the race alone. Retail does nothing there and has no way out.
 - "Port" in the game options, a line retail does not have, opens three pages for what the port adds: picture (renderer, quality, upscaling, FSR, HDR, motion blur, depth of field,
   ray traced reflections), screen (full screen, vertical sync, pictures per second) and game (restored content, smart bosses, everything open with several players, bricks per car).

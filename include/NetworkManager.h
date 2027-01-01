@@ -101,6 +101,7 @@ struct cNetworkManager {
     void KeepInStep(unsigned int step);
     void SetDriving(bool isDriving) const;                      // false: from now on our own inputs are empty
     bool HasLeft(int gameId, unsigned int step);                // the computer drives in this step
+    bool IsAbsent(int gameId, unsigned int step);               // nothing comes from this player at the moment
     // Asked again and again while the game waits. 0 = the program is to end: nothing is waited for from then on.
     void SetHeldCallback(int (*callback)()) { m_heldCallback = callback; m_isLeaving = false; }
 
@@ -117,6 +118,7 @@ private:
     void ForgetSession();
     void HandleEvents();
     void HandleMessage(int sender, const unsigned char *sent, int size);
+    bool IsFrom(eStepSource source, int gameId, unsigned int step);
     void LoseHost();
     void BeginStep(unsigned int step);
     bool WaitForStep(unsigned int step);

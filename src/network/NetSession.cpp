@@ -29,7 +29,7 @@ static const int HIGHEST_NUMBER = NET_ROOM - 1;
 static_assert(NET_DATA_HEADER == 3, "kind and player");
 
 cNetSession::cNetSession(cNetSessionUser &user, unsigned int dataSum)
-    : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false), m_isRoom(false), m_isPublic(false),
+    : m_user(user), m_dataSum(dataSum), m_state(NET_SESSION_NONE), m_end(NET_END_NONE), m_ownNumber(0), m_nextNumber(1), m_isLocked(false), m_isPatient(false), m_isRoom(false), m_isPublic(false),
       m_mostPlayers(0), m_gameId(0), m_name(), m_secretKey(), m_publicKey(), m_ended(), m_nextEnded(0), m_players(), m_playerCount(0), m_isSearching(false), m_search(0),
       m_searchedAt(0), m_games(), m_gameCount(0)
 {
@@ -54,7 +54,7 @@ void cNetSession::OpenPeer(sPeer &peer, const sPlatformAddress &address, unsigne
     sNetKeys keys;
     memcpy(keys.host, hostKey, sizeof(keys.host));
     m_user.GetRandomBytes(keys.fresh, sizeof(keys.fresh));
-    peer.connection.emplace(user, number, m_state != NET_SESSION_HOSTING, keys, SILENCE_LIMIT, now);
+    peer.connection.emplace(user, number, m_state != NET_SESSION_HOSTING, keys, m_isPatient ? LONGEST_SILENCE : SILENCE_LIMIT, now);
     peer.address = address;
     peer.number = 0;
     peer.since = now;
@@ -131,6 +131,17 @@ void cNetSession::HostRoom(const char *name, int mostPlayers)
     m_dataSum = 0;
     m_ownNumber = NET_ROOM;
     m_nextNumber = 1;
+}
+
+void cNetSession::SetPatient(bool isPatient)
+{
+    if (m_isPatient == isPatient)
+        return;
+    m_isPatient = isPatient;
+    for (sPeer &peer : m_peers) {
+        if (peer.connection)
+            peer.connection->SetSilenceLimit(isPatient ? LONGEST_SILENCE : SILENCE_LIMIT);
+    }
 }
 
 void cNetSession::NameRoom(const char *name, bool isPublic)

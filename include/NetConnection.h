@@ -77,6 +77,7 @@ protected:
 // `now` is a clock in milliseconds that may start again at 0. Each round: TakePacket for every packet that has come, then Update.
 struct cNetConnection {
     cNetConnection(cNetConnectionUser &user, unsigned int number, bool isGuest, const sNetKeys &keys, unsigned int silenceLimit, unsigned int now);
+    void SetSilenceLimit(unsigned int silenceLimit) { m_silenceLimit = silenceLimit; }
 
     // Only puts it into the queue. 0 = too long, no room at the moment, or the connection has ended.
     int  Send(const void *message, int size, eNetDelivery delivery);
@@ -126,7 +127,7 @@ private:
 
     cNetConnectionUser &m_user;
     unsigned int   m_number;
-    unsigned int   m_silenceLimit;
+    unsigned int   m_silenceLimit;      // milliseconds
     const bool     m_isGuest;
     bool           m_hasKeys;
     bool           m_hasGreeted;

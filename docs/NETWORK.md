@@ -286,6 +286,11 @@ A step: 2 bytes with 2 bits for each place, the lowest for the first one (0 no i
 steps that the player has not confirmed, as far as they fit into 480 bytes. Who is further behind gets the first ones and in the next packets those behind them, up to four packets' worth.
 Measured with calculated networks: 3.4 kilobytes a second for each player in a race of two and 6.1 in one of eight, both directions together, without the headers of the connection.
 
+### Somebody whose connection breaks
+
+After 30 steps without inputs in time a place has 0 (no inputs), and all computers let the computer drive this car, with its inputs instead of the player's. It stays the car of the player, also for the finish. As soon as
+inputs come in time again, the player drives. During a race a connection may be silent for 20 seconds (else 10), and 1024 steps are kept. Whoever comes back gets the missing steps and calculates them without waiting.
+
 ### The delay of the inputs
 
 Each player has a delay of its own, in milliseconds and not in steps (`cStepClock` in `include/NetSteps.h`). Who is near does not wait for who is far.

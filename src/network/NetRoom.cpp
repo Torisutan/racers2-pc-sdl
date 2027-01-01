@@ -2,7 +2,7 @@
 #include "NetRoom.h"
 
 static const unsigned int LONGEST_REST = 10;        // milliseconds, for the connections
-static const unsigned int RACE_OVER = 10000;        // after the last inputs. As long as a silent connection lives, and well before anybody counts as lost
+static const unsigned int RACE_OVER = cNetSession::LONGEST_SILENCE;       // after the last inputs: somebody alone in a race may come back. Before anybody counts as lost
 
 int WriteNetStepBegin(unsigned char *message, unsigned int race, const int *ids, const bool *arePresent, int count)
 {
@@ -35,6 +35,7 @@ void cNetRoom::Update(unsigned int now)
     m_session.Update(now);
     if (m_session.GetPlayerCount() == 0 || now - m_heardAt > RACE_OVER)
         m_isRacing = false;
+    m_session.SetPatient(m_isRacing);
 }
 
 unsigned int cNetRoom::GetWait(unsigned int now) const

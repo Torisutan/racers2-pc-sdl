@@ -1331,7 +1331,7 @@ static void TestRoomRace()
         }
         CHECK(all.empty() || (all.back().sources[1] == STEP_GONE && all[0].sources[1] != (race == 6 ? STEP_GONE : STEP_CAME)));
         CHECK(network.room->IsRacing());
-        network.Step(1100);         // nobody drives any more
+        network.Step(2100);         // nobody drives any more
         CHECK(!network.room->IsRacing() && network.List().size() == 3);
     }
 }
@@ -1390,7 +1390,7 @@ static void TestRoomNonsense()
         network.Step(5);
         if (network.List() == std::vector<int>({ 3 }))      // unless it was thrown out for what it said
             Nonsense(100);
-        network.Step(1100);
+        network.Step(2100);
         CHECK(network.List().empty() && !network.room->IsRacing());
     }
     CHECK(races > 100);         // else this has not tested much

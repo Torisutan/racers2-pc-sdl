@@ -85,6 +85,9 @@ struct cNetSession final : private cNetConnectionUser {
     void Leave();
     // Both for the host. In a room the server does it.
     void Dismiss(int number);                                   // ends the connection of this player
+    // During a race a connection may be silent for longer before it is given up: whoever comes back in time goes on.
+    static constexpr unsigned int LONGEST_SILENCE = 20000;      // milliseconds
+    void SetPatient(bool isPatient);
     void SetLocked(bool locked);                                // the game is not found then, and nobody can join
 
     void StartSearch(unsigned int now);                         // forgets those found before
@@ -155,6 +158,7 @@ private:
     int              m_ownNumber;
     int              m_nextNumber;
     bool             m_isLocked;
+    bool             m_isPatient;
     bool             m_isRoom, m_isPublic;
     int              m_mostPlayers;
     unsigned int     m_gameId;

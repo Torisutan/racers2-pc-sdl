@@ -1417,9 +1417,9 @@ int cCarAIObject::UpdateObject(float dt)
 
     int notDriving;
     if ((unsigned char)m_mobile->m_State.flags13_20 == 3)
-        notDriving = ((cLegoCar *)m_mobile)->racer->m_racerControl != 2;
+        notDriving = !((cLegoCar *)m_mobile)->racer->IsDrivenByComputer();
     else
-        notDriving = ((cLegoSkeleton *)m_mobile)->m_minifig->racer->m_racerControl != 2;
+        notDriving = !((cLegoSkeleton *)m_mobile)->m_minifig->racer->IsDrivenByComputer();
 
     if (m_i324) {
         m_rage += dt;

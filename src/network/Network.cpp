@@ -373,6 +373,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         m_isClosing = false;
         m_isDriving = false;
         m_stepClient.steps.Start(FindPlace(ownId), race, session.GetSlowestRoundTrip());
+        session.SetPatient(true);
         m_isRacing = true;
         m_mustStop = false;
         m_thread = PlatformStartThread(Run, this, "network race", PRIORITY_HIGH);
@@ -410,6 +411,7 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         PlatformJoinThread(m_thread);
         m_thread = 0;
         m_isRacing = false;
+        session.SetPatient(false);
     }
 
     void SetController(const cController *controller)
@@ -1154,14 +1156,17 @@ void cNetworkManager::SetDriving(bool isDriving) const
         m_transport->SetDriving(isDriving);
 }
 
-bool cNetworkManager::HasLeft(int gameId, unsigned int step)
+bool cNetworkManager::HasLeft(int gameId, unsigned int step) { return IsFrom(STEP_GONE, gameId, step); }
+bool cNetworkManager::IsAbsent(int gameId, unsigned int step) { return m_isBroadcasting && IsFrom(STEP_ABSENT, gameId, step); }
+
+bool cNetworkManager::IsFrom(eStepSource source, int gameId, unsigned int step)
 {
     sClosedStep inputs;
     if (!m_isInRace || m_transport == nullptr || !m_transport->GetStep(step, inputs))
         return false;
     for (int i = 0; i < m_placeCount; i++) {
         if (m_places[i] == gameId)
-            return inputs.sources[i] == STEP_GONE;
+            return inputs.sources[i] == source;
     }
     return false;
 }

@@ -826,6 +826,21 @@ int cLegoRacer::UpdateObject(float dt)
     if (m_racerControl == 1 || m_racerControl == 3) {
         cControlData raw;
         g_controlInterface->ReadController(this, &raw, 0, 0);
+        // Port: while nothing comes from its player, the computer drives. The player can come back, so it is still the player's car, also at the finish.
+        if (gpRaceData->m_mode == 2 && gpNetworkManager->IsAbsent(m_networkPlayerId, g_controlInterface->GetStepFrame())) {
+            cLegoAIObject *ai = (cLegoAIObject *)m_aiSupervisor->GetAIObject(GetMobile());
+            if ((m_flags & RACER_ABSENT) == 0) {
+                ai->SwitchingToAIControl();
+                MyPrintf("Network: nothing from player %d, the computer drives from step %u, checkpoint %d\n", m_networkPlayerId, g_controlInterface->GetStepFrame(),
+                         m_checkPointInfo != 0 ? m_checkPointInfo->m_nextCheckPoint : 0);
+            }
+            m_flags |= RACER_ABSENT;
+            raw = ai->m_control;
+        } else if ((m_flags & RACER_ABSENT) != 0) {
+            m_flags &= ~RACER_ABSENT;
+            MyPrintf("Network: player %d drives again from step %u, checkpoint %d\n", m_networkPlayerId, g_controlInterface->GetStepFrame(),
+                     m_checkPointInfo != 0 ? m_checkPointInfo->m_nextCheckPoint : 0);
+        }
         m_playerEdge.CalculateEdgeValues(raw);
         m_playerControl = raw;
     } else if (m_raceResult == 1) {
