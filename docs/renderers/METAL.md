@@ -67,9 +67,9 @@ B: modern. Only begins when A is released
   - Left for B3 (world 2: ground 8.5 ms, models 4.8, all without shading 3.2, shadows 3.5): the same for the models; 4 ms of the processor for 2600 draw calls, 2250 of them for the shadows (put together what shares its points).
 - [x] B2d The middle level (`/quality middle`; above it the same): occlusion and steady edges, each also alone with `/occlusion` and `/antialias`. Mean difference to Vulkan's pictures at most 0.02 of 255 in all worlds
   At 1440 x 900 the graphics chip needs 37 to 43 ms in world 2 and 31 in world 3, low 24 to 27 and 18. So low stays the default until B3
-- [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
-  Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
-  size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure
+- [x] B3 Speed, and the quality "automatic" measures as with Vulkan (`QualityTest.cpp`, `/speedtest`): once for each chip and size of the picture, middle if that would reach 60 pictures a second. Low needs about
+  2.2 times what the test takes on the Iris Pro (Vulkan: 1.1), as vertices and draw calls count for more. There it chooses middle at 640 x 480 and low from 960 x 540 on (test: 5.5 ms, 9.3 at 1280 x 720, 13.6 at
+  1440 x 900). Low reaches 30 pictures a second at 1440 x 900, so the renderer is not only for newer Macs.
   Measured on 2027-01-01 on the Iris Pro at 1440 x 900, low, with several variants in turn in the same race (26 ms in world 2, 28 to 33 in worlds 0 and 4). About so much of it is:
   - Ground, pixels 9 to 12 ms. Models, pixels 6 to 8 ms and everything before them 3 to 5. All vertices of the world with their light: 4 ms more than if they only had a place.
   - Shadows 3 ms: the triangles 1.5, the 1600 to 3500 draw calls 1 (and about 1 ms of the processor). 595 to 1128 of them have points of their own, so joining the others helps a little.
