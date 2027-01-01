@@ -687,26 +687,28 @@ void cMetalObjects::DrawStep(const sStep &step, eKind kind)
 
 static float ToLinear(float seen) { return seen <= 0.04045f ? seen / 12.92f : powf((seen + 0.055f) / 1.055f, 2.4f); }
 
-// As cVulkanObjects::Draw. A pass is already begun. To clear something takes a new one.
-void cMetalObjects::DrawObjects(int over)
+// As cVulkanObjects::Draw. To clear something takes a new pass, so `clear` and `first` are what the first one begins with. 0 = it is already begun.
+void cMetalObjects::DrawObjects(int over, unsigned clear, const float (&first)[4])
 {
     const bool depthFirst = !over && !CmdLine_HasArg("/nodepthfirst");
     size_t known = 0;                   // up to here the depth is there
-    unsigned clear = 0;
-    float colour[4] = {};
+    float colour[4] = { first[0], first[1], first[2], first[3] };
     const auto Clear = [this, &clear, &colour] {
         if (clear == 0)
             return;
-        EndPass();
+        if (m_drawing != nil)
+            EndPass();
         BeginPass(clear, colour);
         BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
         BindPicture(SLOT_ICE, 0, m_ice);
         BindPicture(SLOT_SKY, 1, m_sky);
         clear = 0;
     };
-    BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
-    BindPicture(SLOT_ICE, 0, m_ice);
-    BindPicture(SLOT_SKY, 1, m_sky);
+    if (m_drawing != nil) {
+        BindPicture(SLOT_SHADOWS, 0, m_shadowMap);
+        BindPicture(SLOT_ICE, 0, m_ice);
+        BindPicture(SLOT_SKY, 1, m_sky);
+    }
     for (size_t i = 0; i < m_steps.size(); i++) {
         const sStep &step = m_steps[i];
         if (step.way.look.over != over)
@@ -783,14 +785,13 @@ void cMetalObjects::DrawPicture(id<MTLCommandBuffer> commands, id<MTLTexture> sh
         DrawShadows();
     m_to = m_light;
     m_toDepth = depth;
-    BeginPass(7, clearColour);
-    DrawObjects(0);
+    DrawObjects(0, 7, clearColour);
     EndPass();
     MeasureLight(views, step, fixedAt);
     m_to = shown;
     BeginPass(0, clearColour);
     FinishLight(views);
-    DrawObjects(1);
+    DrawObjects(1, 0, clearColour);
     EndPass();
     Clear();
     m_sets.clear();

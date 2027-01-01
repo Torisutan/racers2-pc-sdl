@@ -122,7 +122,7 @@ private:
     void BeginPass(unsigned clear, const float (&colour)[4]);
     void EndPass();
     void DrawShadows();
-    void DrawObjects(int over);
+    void DrawObjects(int over, unsigned clear, const float (&first)[4]);
     void DrawStep(const sStep &step, eKind kind);
     void DrawCommands(const sTables &tables, uint64_t order, const sCardPlace &commands, uint32_t count, MTLPrimitiveType shape, bool isLong, bool needsPictures);
     void MeasureLight(const cSystemVector<cRect> &views, float step, float fixedAt);

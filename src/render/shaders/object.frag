@@ -35,6 +35,13 @@ layout(location = 13) in vec4 haze;
 #if TERRAIN
 layout(location = 7) in vec4 weights;
 #endif
+#if BOUND               // the same for the whole object: the direction to the sun, and the light of the sky (sSkyLight)
+layout(location = 14) flat in vec3 toSun;
+layout(location = 15) flat in vec3 skyAlways;
+layout(location = 16) flat in vec3 skyX;
+layout(location = 17) flat in vec3 skyY;
+layout(location = 18) flat in vec3 skyZ;
+#endif
 layout(location = 0) out vec4 colour;
 // `what` for each layer `i`. Written out, each of them always reads the same texture, instead of choosing one of four every time.
 #if BOUND
@@ -51,6 +58,7 @@ vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
 }
 #define LAYER_0 0
 #define LAYER(i) i
+#define ColourOf(i, at, right, down) (bumps < 2 ? vec4(layerColours[i], 1.0) : PictureAt(i, at, right, down))
 #define LayerAt(i, at, right, down) PictureAt(i, at, right, down)
 #define BumpAt(picture, way, at, right, down) PictureAt(picture, at, right, down)
 #elif BOUND             // the texture of a model, or its bumps
@@ -64,6 +72,7 @@ vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
 #define SizeOf(picture, way) textureSize(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), 0)
 #define LAYER_0 nonuniformEXT(surface.layers[0])
 #define LAYER(i) surface.layers[i]
+#define ColourOf(i, at, right, down) LayerAt(i, at, right, down)
 #define LayerAt(i, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), at, right, down)
 #define BumpAt(picture, way, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down)
 #endif
@@ -248,6 +257,11 @@ void main()
     }
     vec2 place = place;
     vec4 change = vec4(1.0);
+#if BOUND
+    vec3 layerColours[4] = vec3[](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));        // read once, for the colour and for its height
+    if (bumps < 2)
+        EACH_LAYER(layerColours[i] = PictureAt(i, place, right, down).rgb;)
+#endif
     if (bumps > 0) {
         const vec2 size = vec2(textureSize(sampler2D(pictures[LAYER_0], samplers[4]), 0));
         const sLie lie = FindLie(right, down, size);
@@ -266,10 +280,20 @@ void main()
                 place += Shift(lie, size, here, around) * fade;
             }
             vec2 slope = vec2(0.0);
+#if BOUND
+            const vec2 wide = max(lie.away, 1.0) / size;
+            EACH_LAYER(
+                if (heights[i] > 0.01)
+                    slope += (vec2(GetHeight(i, 4, place + vec2(wide.x, 0.0), right, down), GetHeight(i, 4, place + vec2(0.0, wide.y), right, down)) -
+                              (bumps < 2 ? sqrt(dot(layerColours[i], vec3(0.2126, 0.7152, 0.0722))) : GetHeight(i, 4, place, right, down))) * heights[i];
+            )
+            slope /= max(lie.away, 1.0);
+#else
             EACH_LAYER(
                 if (heights[i] > 0.01)
                     slope += GetSlope(LAYER(i), 4, place, right, down, size, lie.away) * heights[i];
             )
+#endif
             const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
             change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
         }
@@ -283,7 +307,7 @@ void main()
     }
     EACH_LAYER(
         vec3 part = probed ? vec3(weights[i]) : clamp(lit * weights[i], 0.0, 1.0);      // each for itself, so several together may be brighter than 1
-        plain += LayerAt(i, place, right, down).rgb * part;
+        plain += ColourOf(i, place, right, down).rgb * part;
         all += part;
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
     )

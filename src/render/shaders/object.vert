@@ -27,6 +27,13 @@ layout(location = 6) out vec3 seen;             // where it is in the world
 #if TERRAIN
 layout(location = 7) out vec4 weights;
 #endif
+#if BOUND               // see object.frag
+layout(location = 14) flat out vec3 toSun;
+layout(location = 15) flat out vec3 skyAlways;
+layout(location = 16) flat out vec3 skyX;
+layout(location = 17) flat out vec3 skyY;
+layout(location = 18) flat out vec3 skyZ;
+#endif
 #endif
 invariant gl_Position;
 
@@ -144,6 +151,21 @@ void main()
     facing = across * normal / (size == 0.0 ? 1.0 : size);          // not made one long again, like the original
     vec3 fromEye = normalize(seen - camera.eye);
 
+#if BOUND
+    toSun = vec3(0.0);
+    for (int i = 0; i < object.numLights; i++) {
+        const uint light = object.firstLight + uint(i);
+        if (Lights(lights).all[light].position.w != 0.0)
+            continue;
+        toSun = -Lights(lights).all[light].direction.xyz;
+        if (Lights(lights).all[light].cone.w == 1.0)
+            break;                      // the sun
+    }
+    skyAlways = camera.sky[0];
+    skyX = camera.sky[1];
+    skyY = camera.sky[2];
+    skyZ = camera.sky[3];
+#endif
     secondPlace = vec3(0.0);
     if (surface.secondFrom != 0) {
         vec3 direction = facing;
