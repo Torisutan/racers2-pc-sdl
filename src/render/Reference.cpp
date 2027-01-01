@@ -11,9 +11,7 @@
 
 struct sPathValues {                    // paths.comp
     VkDeviceAddress sums, lamps;
-    uint32_t        numLamps, number, isFirst;
-    float           least;
-    uint32_t        isWhite, unused;
+    uint32_t        numLamps, number, isFirst, isKnown, isWhite, unused;
 };
 static_assert(sizeof(sPathValues) == 40 && sizeof(cReference::sLamp) == 56, "as in the shader");
 struct sSumValues {                     // sums.frag
@@ -86,7 +84,7 @@ int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vec
     if (rays)
         rays->Build(m_commands);
     const uint32_t isWhite = CmdLine_HasArg("/furnace") ? 1 : 0;
-    const float least = isWhite || CmdLine_HasArg("/answer") ? 0.0f : 0.06f;        // the answers are for light that is known
+    const uint32_t isKnown = isWhite || CmdLine_HasArg("/answer") ? 1 : 0;
     const size_t lampsPlace = MOST_AT_ONCE * MOST_CAMERAS * sizeof(sPathValues), numLamps = std::min(lamps.size(), (size_t)MOST_LAMPS);
     if (numLamps > 0)
         memcpy(m_values.data + lampsPlace, lamps.data(), numLamps * sizeof(sLamp));
@@ -94,7 +92,7 @@ int cReference::Send(cVulkanRays *rays, VkDescriptorSet textures, const std::vec
     for (int i = 0; i < count; i++) {
         Wait(m_commands, VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT);       // each adds to the one before
         for (const sRayValues &camera : cameras) {
-            const sPathValues values = { m_memory.GetAddress(m_sums), m_values.address + lampsPlace, (uint32_t)numLamps, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u, least, isWhite, 0 };
+            const sPathValues values = { m_memory.GetAddress(m_sums), m_values.address + lampsPlace, (uint32_t)numLamps, (uint32_t)(m_number + i), m_number + i == 0 ? 1u : 0u, isKnown, isWhite, 0 };
             memcpy(m_values.data + place, &values, sizeof(values));
             sRayValues all = camera;
             all.more = m_values.address + place;

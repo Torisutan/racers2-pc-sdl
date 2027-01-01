@@ -179,7 +179,8 @@ vec4 FollowRay(vec3 way, vec3 off, float roughness, vec3 everywhere)
     const float shadow = shaded ? GetSun(kind, inside, GetSunShadow(camera.firstTile, camera.numTiles, camera.shadowMap, there, normal)) : 1.0;
     vec3 light = picture * (mix(GetDark(lit), clamp(lit.light + lit.sun, 0.0, 1.0), shadow) + max(its.shines, 0.0));
     if (probed && its.sun != 3)
-        light += picture * ToLight(clamp(itsOwn, 0.0, 1.0)) * GetProbeLight(camera.probes, there, normal, -way);
+        light += picture * ToLight(clamp(itsOwn, 0.0, 1.0)) *
+                 GetProbeLight(camera.probes, there, normal, -way, its.sun == 1 || its.sun == 2 ? ToLight(clamp(its.glow.a * painted.rgb, 0.0, 1.0)) * PAINTED : vec3(0.0));
     // The haze between it and who looks, as in object.vert
     const vec3 away = there - camera.eye;
     const float left = 1.0 / (1.0 + dot(away, away) * camera.haze * camera.haze);

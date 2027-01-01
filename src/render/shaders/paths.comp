@@ -22,7 +22,7 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pat
     uint  numLamps;
     uint  number;               // of the path in this pixel
     uint  isFirst;              // what is in `sums` does not count
-    float least;                // light that is everywhere where no sky is seen, in every cave: one has to see where one drives
+    uint  isKnown;              // a test: there is only light that one can calculate, so no LEAST
     uint  isWhite;              // a test: everything is white, and the same light comes from everywhere. Nothing may be seen then
 };
 
@@ -92,7 +92,7 @@ vec3 Follow(vec2 pixel, Path path)
             // Matt: the more straight up, the more likely. That is just how much each way counts.
             const float round = 6.28318530718 * by.x, high = 1.0 - 2.0 * by.y, flatPart = sqrt(max(1.0 - high * high, 0.0));
             way = place.normal + vec3(flatPart * cos(round), flatPart * sin(round), high);
-            painted = left * (place.painted + place.colour * path.least) / (1.0 - share);
+            painted = left * (place.painted + place.colour * (path.isKnown != 0 ? 0.0 : LEAST)) / (1.0 - share);
             left *= place.colour / (1.0 - share);
         }
         const float reach = length(way);

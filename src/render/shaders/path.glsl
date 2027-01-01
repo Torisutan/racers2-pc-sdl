@@ -1,5 +1,6 @@
 // What a path of light meets, and the light of the sun and the lamps there. For paths.comp and probes.comp, after hit.glsl, layers.glsl, solid.glsl and mirror.glsl.
 // IS_WHITE: a test, see paths.comp.
+#include "paint.glsl"
 struct sLamp {                  // cReference::sLamp. A ball that shines, or the sun
     vec3  place;                // of the sun: the direction to it
     float radius;               // of the sun: as if it were 1 away
@@ -40,9 +41,6 @@ vec4 Read(uint picture, uint number, sTexel texel)
     return textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(number)]), texel.place, texel.right, texel.down);
 }
 const float WHITE_LIGHT = 0.5;
-// The caves of 2001 had their light painted on their walls, mostly without a lamp that could have made it. So much of it is light here, too, but only from where no sky
-// is seen: outside the sun and the sky are found, and would count twice.
-const float PAINTED = 2.0;
 sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
 {
     const bool isWhite = IS_WHITE;

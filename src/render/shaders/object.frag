@@ -152,7 +152,7 @@ vec3 GetBounced(float free, vec3 own)
 }
 
 #include "probes.glsl"
-sProbeLight around_ = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));      // what GetEverywhere has read, for reflect.glsl
+sProbeLight around_ = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0);      // what GetEverywhere has read, for reflect.glsl
 
 // From the picture of half the size: of the four nearest places those that are as far away, as in GetFree, or the one that comes closest to that. What is not in that picture, like leaves with
 // holes, may have nothing there that is as far away: then it reads the probes itself.
@@ -171,18 +171,19 @@ sProbeLight GetHalved(vec3 normal, vec3 toEye)
     if (oneHalved) {
         const float most = max(max(weights.x, weights.y), max(weights.z, weights.w));
         const ivec2 side = weights.x == most ? ivec2(0, 1) : weights.y == most ? ivec2(1, 1) : weights.z == most ? ivec2(1, 0) : ivec2(0, 0), pixel = clamp(ivec2(corner) + side, ivec2(0), size - 1);
-        return UnpackLight(ProbeLights(camera.probeLights).all[pixel.y * size.x + pixel.x].light);
+        return Unpack(ProbeLights(camera.probeLights).all[pixel.y * size.x + pixel.x]);
     }
     weights /= dot(weights, vec4(1.0));
-    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
     const ivec2 sides[4] = ivec2[](ivec2(0, 1), ivec2(1, 1), ivec2(1, 0), ivec2(0, 0));
     for (int i = 0; i < 4; i++) {
         const ivec2 pixel = clamp(ivec2(corner) + sides[i], ivec2(0), size - 1);
-        const sProbeLight its = UnpackLight(ProbeLights(camera.probeLights).all[pixel.y * size.x + pixel.x].light);
+        const sProbeLight its = Unpack(ProbeLights(camera.probeLights).all[pixel.y * size.x + pixel.x]);
         light.all += its.all * weights[i];
         light.x += its.x * weights[i];
         light.y += its.y * weights[i];
         light.z += its.z * weights[i];
+        light.closed += its.closed * weights[i];
     }
     return light;
 }
@@ -436,6 +437,10 @@ void main()
         vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0)), everywhere = ToLight(gloss);
         if (probed) {
             everywhere = GetEverywhere(cross(dFdx(seen), dFdy(seen)), facing) * free;
+#if !BOUND
+            if (surface.sun == 1 || surface.sun == 2)
+                everywhere += ToLight(clamp(surface.glow.a * shade.rgb, 0.0, 1.0)) * (PAINTED * around_.closed);
+#endif
             around.yzw = (everywhere + around.yzw) * ToLight(clamp(own.rgb, 0.0, 1.0));
             free = vec3(1.0);           // what a thing gives off itself is as bright in a corner
         }

@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 07270150aa5bacf21f028b44d75680d471836af1b990e5b93b76e8b67de7ea92
+// checksum: b0802e66abf8aec0656935d7636ceb0f2869432a9a1d3402b979047a6ab793b8
 
 // flat.vert
 static const char sFlatVertexText[] = R"metal(#include <metal_stdlib>
