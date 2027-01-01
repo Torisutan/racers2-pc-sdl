@@ -1,10 +1,11 @@
 # Two new renderers: how the work goes on
 
-For whoever continues, person or program. Three files, read in this order, are all that is needed:
+For whoever continues, person or program. Four files, read in this order, are all that is needed:
 
 1. this one: rules, order, what a round is
 2. [RASTER.md](RASTER.md): a modern renderer with rasterisation, `/renderer modern`
 3. [PATHTRACING.md](PATHTRACING.md): a renderer that only follows rays, `/renderer pathtracing`
+4. [METAL.md](METAL.md): the renderers for macOS
 
 ## A round
 
@@ -23,7 +24,7 @@ They say what the next round needs, not what happened; that is in git.
 
 - A done step becomes one line under "Done" with its pull request. What it taught goes to "Known" only if somebody would otherwise do it wrong again.
 - A decision that turned out wrong is replaced, not commented.
-- Limits: this file 120 lines, the other two 180 each. Over that, cut the oldest of "Done" and "Known" first.
+- Limits: this file 120 lines, the others 180 each. Over that, cut the oldest of "Done" and "Known" first.
 - Numbers of speed and quality have one table in each file with the newest value and the one before.
 - Every tenth round, or when a step begins that relies on it: look up the lines in "Sources" older than three months again, and change the plan if there is something better. Each has
   the date when it was read.
@@ -61,14 +62,15 @@ They say what the next round needs, not what happened; that is in git.
 | 3 | Reference path tracer: slow and right | PATHTRACING A, B | |
 | 4 | Modern renderer complete, measured against the reference | RASTER D, E | release |
 | 5 | Path tracing in real time | PATHTRACING C, D | release |
-| 6 | The newest, where measurements say it helps | RASTER F, PATHTRACING E | release |
+| 6 | Metal for macOS, classic, then modern; the owner wants it before 5 | METAL | release |
+| 7 | The newest, where measurements say it helps | RASTER F, PATHTRACING E | release |
 
 A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, its own files race on Windows x64 and x86, Linux x64 and arm64 with the expected hash, and
 `docs/RELEASE_NOTES.md` says what is new and what is not tested. A fault in a published release gets a new one; files are never exchanged.
 
 ## Now
 
-- RASTER E1b
+- METAL A1
 
 ## Waiting for the owner
 

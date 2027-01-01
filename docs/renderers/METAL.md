@@ -1,0 +1,69 @@
+# The Metal renderers for macOS
+
+Two renderers, `/renderer metal` with the look of 2001 and later `/renderer metalmodern`. Rules and what a round is: [LOOP.md](LOOP.md). On macOS the game has OpenGL so far, which Apple calls
+deprecated since 2018 and which ends at version 4.1.
+
+## What the slowest supported Mac can do
+
+Asked on 2027-01-01 on the computer we test on: Intel Iris Pro, macOS 26, Metal 2 in the oldest family for Macs (`MTLGPUFamilyMac1`).
+
+| | |
+|---|---|
+| Rays, counters for times, GPU addresses in buffers | no |
+| Tables of textures ("argument buffers") | tier 1: of fixed size, the limits count for each step of a draw call |
+| Textures read and written in one go | tier 1: only formats with one 32 bit channel |
+| Compressed textures (BC), 4 and 8 samples | yes |
+| Memory for the graphics | shared with the processor, 1.5 GB at most |
+| Shaders from source while the game runs | yes, up to the newest language |
+| Compiler for shaders ahead of time | not in Apple's command line tools, only in Xcode |
+
+## Decided
+
+| What | Why |
+|---|---|
+| Our own Metal, no MoltenVK | Our modern renderer needs Vulkan 1.3 with addresses in buffers and endless tables of textures; this card has neither. For the classic one a layer in between only adds delay and a library |
+| GLSL stays the only source of the shaders. `tools/shaders.py` translates with `spirv-cross` (Vulkan SDK) and puts the text in Metal's language into a header; the game compiles it at the start | One place for each rule of light. Tried: the Mac takes all 14 classic shaders in Metal 2.2, 2.3 and 3.0. Nobody needs Xcode |
+| Metal language 2.3, macOS 11 | The oldest macOS our app runs on. Leaving out a pixel ("demote") is only certain from 2.3 on |
+| `cMetalRenderer` is a `cShaderRenderer` like OpenGL and Vulkan | What is drawn is decided there already, so a Mac shows the same |
+| Objective-C++ (`.mm`) only in `src/render/Metal*.mm`, built on macOS only. The headers the rest sees are plain C++ | All other systems build as before |
+| Objects by reference counting of the compiler (`-fobjc-arc`), one autorelease pool for each picture | Without the pool the window's pictures stay in memory |
+| As little delay as OpenGL has now, or less: the picture of the window is asked for as late as possible, two at most, never one waiting behind another | The owner wants the least delay everywhere. Two instead of three is fine on macOS if a picture is done in time: to be measured, not believed |
+| OpenGL stays, and is tried if Metal does not start | As with Vulkan on other systems |
+
+## Steps
+
+A: classic
+
+- [ ] A1 `tools/shaders.py` writes `MetalShaders.h` from the classic shaders; the checksum covers it. A test on the Mac compiles all of them with all constants the renderer uses
+- [ ] A2 Window (`DRAWING_METAL`, `SDL_Metal_CreateView`), device, clearing, showing a picture, another size, full screen, `/background`. Menu without textures
+- [ ] A3 Textures with their smaller pictures, cubes, flat things, states: menus and movies complete
+- [ ] A4 Models, terrain, particles, shadows with the stencil, bumps, reading the picture (F10, `/reference`)
+- [ ] A5 The same pictures as OpenGL on the same Mac: `picturediff.py` in all worlds, split screen, bonus, menus. Metal's own checker (`MTL_DEBUG_LAYER=1`, `MTL_SHADER_VALIDATION=1`) without a message; memory over ten races
+- [ ] A6 Speed and delay against OpenGL (`/keydelay`), VSync on and off. Then the default on macOS and the entry in the menu, if it is better in both
+- [ ] A7 GitHub builds the game for macOS with the strict settings, and the app as a file of the release
+
+B: modern. Only begins when A is released
+
+- [ ] B1 The way the scene gets to the shaders: on Metal the tables (objects, materials, lights, tiles) are bound buffers, not addresses. In the GLSL behind one macro, so that Vulkan's code stays byte for byte the same
+- [ ] B2 Textures: one table of fixed size for each group of draw calls. First count how many a world has. Tried: with tables of 96 the Mac compiles 35 of the 46 modern shaders, in Metal 2.2. Of the other eleven, seven follow
+  rays of the card, two need at least 2.3 and two stumble over copied arrays (`object.frag` for the ground, `around.comp`)
+- [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
+- [ ] B4 Newer Macs: rays by Metal, MetalFX. Nobody of us has one, so only with somebody who can test
+
+## How good it is
+
+(the table comes with A6: time of a picture and delay of a key, OpenGL and Metal, with 1440 x 900 and 2880 x 1800)
+
+## Known
+
+- The clip space is that of Direct3D (depth 0 to 1, y up), so `ToCard` changes nothing, unlike for OpenGL and Vulkan. The first row of a texture is its top one
+
+## Sources
+
+- [CAMetalLayer](https://developer.apple.com/documentation/quartzcore/cametallayer), and Apple's engineers on two or three pictures: [forum](https://developer.apple.com/forums/thread/105308) (2027-01-01)
+- [Tiers of argument buffers](https://developer.apple.com/documentation/metal/mtlargumentbufferstier) (2027-01-01)
+- [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross), Apache 2 or MIT; only its output is in the repository (2027-01-01)
+
+## Done
+
+(nothing yet)
