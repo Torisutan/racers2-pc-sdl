@@ -56,9 +56,12 @@ B: modern. Only begins when A is released
   Draws all five worlds with the same pictures as Vulkan (mean difference 0.00 to 0.01 of 255). Open: speed. In a race at 1440x900 the graphics chip of the
   test Mac needs 31 to 62 ms (it is not always equally fast), the classic renderer 7 to 14. Measured pass by pass: world 31.6, shadows 5.1, the rest 1 ms.
   - To choose textures by a number cost up to ten times the time (last pass 15 to 2.5 ms): fixed slots since then (`slots.glsl`). So also in B2d.
-  - World: bumps about 14, shadow of the sun about 14, all the rest 4. Without effect: derivatives of the chip instead of given ones, layers written out, no
-    reads of the shadow map, tables as `constant` (a tenth at most), own values for each draw call, the shadow before everything else. All of it leaner together: 32 to 23.
-  - Guess, not proven: too many values at once for 16 pixels at a time. Next: each part as a small shader of its own with known cost.
+  - The cause, asked of macOS itself: a shader runs on 32, 16 or 8 pixels at a time, as its values fit into the registers. Colours alone 32, with bumps or
+    with the shadow of the sun 16, with both 8. Each pixel of the ground is shaded once, hidden ones are left out early, the chip calculates 400 to 600 GFlop/s.
+  - Steady, the ground takes 19 ms of the world at 8 (bumps alone 11, shadow alone 5, flat 3), 14 in a form that stays at 16, which only looks at the nearest part of the map.
+  - No effect: derivatives of the chip, no conditions, no reads of the map, tables as `constant`, own values for each draw call, another order. One read a layer for the bumps: a tenth.
+  - Next: what is the same all over a draw call or changes evenly (direction of the sun, light of the sky, place in the map: all parts have the same
+    directions) comes from the vertex shader, so that pixels hold and calculate less. Then the same for the models. Goal: world below 8 ms.
 - [ ] B2d The middle level: occlusion and steady edges
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
