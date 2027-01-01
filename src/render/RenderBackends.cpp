@@ -36,7 +36,12 @@ static const struct {
 // What was chosen in the menu, or the default
 static cRenderer *GetChosenRenderer()
 {
-    static const char *const names[] = { sRenderers[0].name, "modern", "vulkan", "opengl", "metal" };       // as in ePortRenderer
+#ifdef __APPLE__
+    static const char *const modern = "metalmodern";
+#else
+    static const char *const modern = "modern";
+#endif
+    static const char *const names[] = { sRenderers[0].name, modern, "vulkan", "opengl", "metal" };         // as in ePortRenderer
     for (const auto &renderer : sRenderers)
         if (strcmp(renderer.name, names[PortOption_Get(OPTION_RENDERER)]) == 0)
             return renderer.get();

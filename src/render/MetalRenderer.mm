@@ -341,10 +341,11 @@ struct cMetalRenderer : cModernScene {
 protected:
     int  OpenOutput() override;
     int  ResizeOutput() override;
-    int  CanUseOption(int option) const override { return option == OPTION_VSYNC; }
+    int  CanUseOption(int option) const override { return option == OPTION_VSYNC || (m_isModern && option == OPTION_QUALITY); }
     void WaitForTurn() override;
-    void UseOptions(unsigned) override
+    void UseOptions(unsigned changed) override
     {
+        m_makesAnew = (changed >> OPTION_QUALITY) & 1;
         g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
         SetVSync();
     }
@@ -405,6 +406,8 @@ private:
     void BeginObjects();                // before anything is done for the picture
     void DrawModern();                  // the whole picture, once
     int  ResizeModern();
+    int  StartModern();
+    void MakeModernAnew();
 
     int  MakeWhite();
     id<MTLCommandBuffer> Commands();
@@ -428,6 +431,7 @@ private:
     void DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const;
 
     const int           m_isModern;
+    int                 m_makesAnew = 0;            // another quality was chosen in the menu
     int                 m_testedQuality = 0;        // 0 = there was no test, which means low
     unsigned            m_loadedTerrain = cTerrain2::s_revision;        // another one: a world was loaded, and not the menus
     cMetalObjects       m_objects;
@@ -577,9 +581,7 @@ int cMetalRenderer::OpenOutput()
         }
         if (m_isModern) {
             m_icePattern.Start();
-            TestLevel();
-            const cMetalObjects::sOptions options = { IsMiddle() ? cMetalObjects::MIDDLE : cMetalObjects::LOW, HasOcclusion(), HasSteady() };
-            if (!m_objects.Start(m_card, m_images, WHITE, WHITE_CUBE, m_samplers, m_depthStates, PICTURE_FORMAT, m_depthFormat, options) || !ResizeModern()) {
+            if (!StartModern()) {
                 SetStartError("The graphics driver does not accept the shaders of the modern renderer.");
                 return 0;
             }
@@ -588,6 +590,25 @@ int cMetalRenderer::OpenOutput()
         EraseBackSurface(7);
     }
     return 1;
+}
+
+int cMetalRenderer::StartModern()
+{
+    TestLevel();
+    const cMetalObjects::sOptions options = { IsMiddle() ? cMetalObjects::MIDDLE : cMetalObjects::LOW, HasOcclusion(), HasSteady() };
+    return m_objects.Start(m_card, m_images, WHITE, WHITE_CUBE, m_samplers, m_depthStates, PICTURE_FORMAT, m_depthFormat, options) && ResizeModern();
+}
+
+// Between two pictures, as which images and shaders there are depends on the quality. The textures stay.
+void cMetalRenderer::MakeModernAnew()
+{
+    Log("The modern renderer is made anew with other options");
+    [m_lastCommands waitUntilCompleted];
+    m_objects.Stop();
+    SendTerrainAgain();
+    m_sentTerrain = 0;
+    if (!StartModern())
+        Fatal("The graphics card has no memory left for this quality.");
 }
 
 // See QualityTest.h
@@ -951,6 +972,9 @@ int cMetalRenderer::DisplayBackSurface()
             if (m_isModern)
                 m_objects.TellMemory();
         }
+        if (m_makesAnew)
+            MakeModernAnew();
+        m_makesAnew = 0;
     }
     return 1;
 }
@@ -1380,6 +1404,7 @@ int cMetalRenderer::ResizeModern()
     m_objects.Clear();
     m_hasLast = 0;
     ClearViews();
+    m_worldViews.occlusion = m_worldViews.solid = -1;
     if (HasOcclusion()) {
         m_worldViews.occlusion = cMetalObjects::SLOT_FREE;
         m_worldViews.solid = cMetalObjects::SLOT_SOLID;

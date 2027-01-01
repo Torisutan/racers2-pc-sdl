@@ -132,10 +132,12 @@ static int NextFrameRate(int rate, int step)
     return rates[count - 1];
 }
 
-// macOS has no Vulkan, which the modern renderer needs, too.
+// macOS has no Vulkan, and the modern renderer for Metal has the levels low and middle.
 static bool IsThere(ePortOption option, int value)
 {
-    return LAST_RENDERER != PORT_RENDERER_METAL || option != OPTION_RENDERER || (value != PORT_RENDERER_MODERN && value != PORT_RENDERER_VULKAN);
+    if (LAST_RENDERER != PORT_RENDERER_METAL)
+        return true;
+    return option == OPTION_RENDERER ? value != PORT_RENDERER_VULKAN : option != OPTION_QUALITY || value <= 2;
 }
 
 void PortOption_Change(ePortOption option, int step)

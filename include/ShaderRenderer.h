@@ -91,6 +91,7 @@ struct cShaderRenderer : cNoRenderer {
     void BeforeDelete(cMemoryPrimitiveBuffer &indices) override;
 
 protected:
+    void SendTerrainAgain() { m_terrainRevision = 0; }          // when it is drawn the next time
     // ---- what a renderer adds; it calls Shutdown last in its own
 
     virtual void ClearPicture(unsigned int what, const float (&colour)[4]) = 0;     // 1 colour, 2 depth, 4 stencil
