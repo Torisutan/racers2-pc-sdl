@@ -14,7 +14,7 @@ struct cKeyDelay {
     void Stop();                        // before the swapchain is gone. Writes the result
     void ReadKeys();                    // now
     void Shown(uint64_t number);        // the picture with the last keys was sent to the screen
-    void Seen(unsigned long long keys, unsigned long long when);        // without a swapchain: the screen took a picture, whose keys were read then
+    void Seen(unsigned long long keys, unsigned long long when);        // without a swapchain: the screen took a picture, whose keys were read then. Any thread may call it
 
 private:
     static void Write(cSystemVector<float> &delays, const char *until);
@@ -32,6 +32,7 @@ private:
     cSystemVector<float>             m_delays;          // milliseconds. The thread's until it has ended
     cSystemVector<float>             m_sent;            // until the picture was sent to the screen
     struct cPlatformThread          *m_thread;
+    struct cPlatformLock            *m_lock;            // for m_isOn and m_delays, as Seen comes from any thread
 };
 
 #endif // LR2_KEYDELAY_H

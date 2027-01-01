@@ -16,7 +16,7 @@ if [[ $tag = server-* ]]; then
     expected=$(printf "racers2-$tag-%s\n" Linux-arm64.tar.gz Linux-x64.tar.gz Windows-x64.zip | LC_ALL=C sort)
 else
     expected=$(printf "racers2-$tag-%s\n" Linux-arm64-symbols.debug Linux-arm64.AppImage Linux-x64-symbols.debug Linux-x64.AppImage \
-        Windows-x64-symbols.zip Windows-x64.zip Windows-x86-symbols.zip Windows-x86.zip | LC_ALL=C sort)
+        Windows-x64-symbols.zip Windows-x64.zip Windows-x86-symbols.zip Windows-x86.zip macOS-symbols.zip macOS.zip | LC_ALL=C sort)
 fi
 found=$(ls | LC_ALL=C sort)
 [ "$found" = "$expected" ] || { echo "These are not the files of a release:"; diff <(echo "$expected") <(echo "$found") || true; exit 1; }

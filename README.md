@@ -169,7 +169,7 @@ A first test version. Finished packages are under [Releases](https://github.com/
 - Races over the local network work, also between these systems. Those over the internet need a server, which anybody can run ([docs/SERVER.md](docs/SERVER.md)), and have not been tried from outside yet.
 - The renderers with OpenGL and Vulkan look the same as the original's with DirectX 8, which the port had up to version 0.1.0-beta.8, but for bumps on ground, rock and snow (`/nobumps` leaves them out).
 - Window, main loop, time, threads, files, settings, input and sound card are behind small headers of our own (`include/Platform*.h`), with SDL3 as the
-  implementation. It also builds and races on macOS, but there is no package yet. Other systems (Wii, PSP) come last.
+  implementation. It also runs on macOS, tried on a Mac with an Intel processor. Other systems (Wii, PSP) come last.
 
 Details: [docs/ROADMAP.md](docs/ROADMAP.md).
 
