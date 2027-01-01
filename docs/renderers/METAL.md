@@ -63,7 +63,7 @@ B: modern. Only begins when A is released
   - Done: sun and sky of an object come from the vertex shader, the directions of the bumps without what cancels out, each layer read once: the same picture at 16
     pixels at a time, world 19 to 13 ms. The place in the map of shadows from the vertices: slower (more values for each pixel), taken back.
   - Whole races at 1440x900, graphics chip / whole picture: world 3 20 / 28 ms, world 2 26 / 36, world 0 25 / 34. Classic: 6 / 9 to 11.
-  - Next: the same for the models; 4 ms of the processor for 2600 draw calls, 2250 of them for the shadows (put together what shares its points).
+  - Left for B3 (world 2: ground 8.5 ms, models 4.8, all without shading 3.2, shadows 3.5): the same for the models; 4 ms of the processor for 2600 draw calls, 2250 of them for the shadows (put together what shares its points).
 - [ ] B2d The middle level: occlusion and steady edges
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
