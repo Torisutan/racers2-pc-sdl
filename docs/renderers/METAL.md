@@ -63,7 +63,12 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 
 ## Known
 
-- With VSync nobody waits if the window is covered: the handler of a shown picture then comes at once with the time 0, and the renderer pauses itself
+- macOS puts windows together itself: it takes a picture at one time of the screen and shows it at the next. Waiting until a picture is on the screen before the
+  next begins gives 30 pictures per second, even with 4 ms of work; letting them queue gave 58 ms from the keys to the screen. So one is always on its way and
+  the keys are read as late as the next still is taken (`cScreenPace::CountHeld`, tested without a screen). Measured from Metal's own time of showing: 33 ms with 11.8 ms of
+  work (1440 x 900, race), about 25 ms with 4 ms (menu, calculated from the pause). From time to time it tries without, as full screen may not need it (not seen yet)
+- OpenGL on the Mac can only tell when it handed a picture over (17 ms); when that one is really seen nobody says, so the two numbers must not be compared
+- A covered window: the handler of a shown picture comes at once with the time 0, or not for a long time. The renderer then pauses itself, 60 pictures per second
 - In a `.mm` the game's headers come before Apple's, which have an enum with values called `cFile` and `cObject`
 - Slots in all shaders: buffers 0 what Vulkan pushes, 1 the values of a model, 2 the lights, 30 the vertices, 29 what vertices lack; textures and samplers 0 to 3
 - `MTL_SHADER_VALIDATION=1` cannot be used on the Iris Pro: Apple's compiler breaks off with it

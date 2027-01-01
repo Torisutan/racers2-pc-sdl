@@ -7,7 +7,7 @@
 #include "Times.h"
 #include <algorithm>
 
-cKeyDelay::cKeyDelay() : m_device(VK_NULL_HANDLE), m_swapchain(VK_NULL_HANDLE), m_read(0), m_keys(), m_last(0), m_stop(0), m_isOn(0), m_thread(0)
+cKeyDelay::cKeyDelay() : m_device(VK_NULL_HANDLE), m_swapchain(VK_NULL_HANDLE), m_read(0), m_keys(), m_last(0), m_stop(0), m_isOn(0), m_thread(0), m_lock(0)
 {
 }
 
@@ -16,6 +16,8 @@ void cKeyDelay::Start(VkDevice device, VkSwapchainKHR swapchain)
     static const int isWanted = CmdLine_HasArg("/keydelay");
     if (!isWanted)
         return;
+    if (m_lock == 0)
+        m_lock = PlatformCreateLock();          // stays, as another thread may still call Seen
     m_isOn = 1;
     Times_AtEnd([](void *delay) { static_cast<cKeyDelay *>(delay)->Stop(); }, this);
     if (vk.WaitForPresentKHR == 0)
@@ -31,7 +33,9 @@ void cKeyDelay::Stop()
 {
     if (!m_isOn)
         return;
+    PlatformLock(m_lock);
     m_isOn = 0;
+    PlatformUnlock(m_lock);
     Times_AtEnd(0, 0);
     m_stop = 1;
     PlatformJoinThread(m_thread);
@@ -72,8 +76,12 @@ void cKeyDelay::Shown(uint64_t number)
 
 void cKeyDelay::Seen(unsigned long long keys, unsigned long long when)
 {
+    if (m_lock == 0)
+        return;
+    PlatformLock(m_lock);
     if (m_isOn && m_thread == 0 && keys != 0 && when > keys)
         m_delays.push_back((float)((double)(when - keys) * 1000.0 / (double)PlatformTicksPerSecond()));
+    PlatformUnlock(m_lock);
 }
 
 void cKeyDelay::Thread(void *delay)

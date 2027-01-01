@@ -410,6 +410,7 @@ private:
     void ForgetUnusedCopies(int all);
     void SetVSync();
     void ShowInWindow();
+    bool WaitForScreen(uint64_t left);              // until it took all pictures but so many. false = it does not tell
     void DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const;
 
     id<MTLDevice>       m_card;
@@ -448,13 +449,17 @@ private:
     cScreenPace         m_pace;                     // when to read the keys
     cKeyDelay           m_keyDelay;
     unsigned long long  m_keysRead = 0, m_keysReadBefore = 0;       // when; 0 = not for this picture. Before: for the one that was sent
-    unsigned long long  m_shownBefore = 0;          // when the screen took the last picture, 0 = not known
+    unsigned long long  m_shownBefore = 0;          // when the screen took the last one it told about, 0 = not known
+    uint64_t            m_numberBefore = 0;         // its number
     std::atomic<unsigned long long> m_finished { 0 };       // when the graphics card was done with the last one
     std::atomic<unsigned long long> m_onScreen { 0 };       // when the screen took it, 0 = it did not
     std::atomic<int>    m_isCovered { 0 };          // the system did not show the last one it told about
     float               m_period = 0.0f;            // milliseconds between two pictures of the screen, 0 = not known or not waited for
     cPlatformSignal    *m_screenTook = 0;
-    bool                m_isWaiting = false;        // for m_screenTook
+    uint64_t            m_numAsked = 0;             // the number of the last picture that the system is to tell about
+    std::atomic<uint64_t> m_numTold { 0 };          // and of the last one it told about
+    bool                m_isSilent = false;         // it did not for long, so nobody waits for it until it does again
+    bool                m_isWaiting = false;        // it is to tell about the last picture
 };
 
 int cMetalRenderer::ResizeOutput()
@@ -754,7 +759,7 @@ void cMetalRenderer::SetVSync()
     m_period = waits && rate > 0.0f ? 1000.0f / rate : 0.0f;
     m_pace.Start(m_period);
     m_keysRead = m_shownBefore = 0;
-    m_isWaiting = false;
+    m_isWaiting = m_isSilent = false;
 }
 
 void cMetalRenderer::DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const
@@ -790,16 +795,20 @@ void cMetalRenderer::ShowInWindow()
     DrawPlaced(drawing, m_toWindow, m_colour);
     [drawing endEncoding];
     if (WaitsForScreen() && m_keysRead) {
-        while (PlatformWaitFor(m_screenTook, 0))        // one that came too late for its picture
-            ;
-        m_onScreen = 0;
+        const uint64_t number = ++m_numAsked;
+        std::atomic<uint64_t> *const told = &m_numTold;
         std::atomic<unsigned long long> *const onScreen = &m_onScreen;
         std::atomic<int> *const isCovered = &m_isCovered;
         cPlatformSignal *const took = m_screenTook;
+        cKeyDelay *const delay = &m_keyDelay;
+        const unsigned long long keys = m_keysRead;
         [window addPresentedHandler:^(id<MTLDrawable> shown) {
             *isCovered = shown.presentedTime <= 0.0;
             if (shown.presentedTime > 0.0)
                 *onScreen = PlatformTicks() - (unsigned long long)(std::max(CACurrentMediaTime() - shown.presentedTime, 0.0) * (double)PlatformTicksPerSecond());
+            if (shown.presentedTime > 0.0)
+                delay->Seen(keys, *onScreen);
+            *told = number;
             PlatformSignal(took);
         }];
         m_isWaiting = true;
@@ -807,32 +816,47 @@ void cMetalRenderer::ShowInWindow()
     [Commands() presentDrawable:window];
 }
 
+bool cMetalRenderer::WaitForScreen(uint64_t left)
+{
+    if (m_isSilent && m_numTold + 2 < m_numAsked)
+        return false;
+    m_isSilent = false;
+    while (m_numTold + left < m_numAsked)
+        if (!PlatformWaitFor(m_screenTook, 50)) {
+            m_isSilent = true;
+            return false;
+        }
+    return true;
+}
+
 void cMetalRenderer::WaitForTurn()
 {
     @autoreleasepool {
         if (TestedPace() < 9) {
-            if (m_pace.MostWaiting() > 0) {             // the graphics card may still draw the last one, but no other
-                [m_commandsBefore waitUntilCompleted];
+            const int waiting = m_pace.MostWaiting();
+            const bool isQueuing = m_pace.IsQueuing();
+            // The graphics card may still draw the last one if it cannot be done in time anyway, but no other.
+            [isQueuing ? m_commandsBefore : m_lastCommands waitUntilCompleted];
+            const bool isTold = m_isWaiting && WaitForScreen((uint64_t)waiting) && !m_isCovered;
+            const unsigned long long now = m_onScreen;
+            const uint64_t number = m_numTold;
+            if (isQueuing) {
                 m_pace.Count(0.0f, 0.0f);
                 m_shownBefore = 0;
+            } else if (isTold) {
+                const bool isHeld = waiting == 0 && m_pace.CountHeld(Milliseconds(m_finished, now));
+                if (!isHeld && m_shownBefore && number > m_numberBefore)
+                    m_pace.Count(Milliseconds(m_shownBefore, now) / (float)(number - m_numberBefore), Milliseconds(m_keysReadBefore, m_finished));
+                m_shownBefore = now;
+                m_numberBefore = number;
+                const float pause = TestedPace() == 0 ? 0.0f : m_pace.GetPause();
+                if (pause > 0.0f && m_pace.MostWaiting() == waiting)
+                    PlatformSleepUntil(now + (unsigned long long)((double)pause * (double)PlatformTicksPerSecond() / 1000.0));
             } else {
-                [m_lastCommands waitUntilCompleted];
-                unsigned long long now = PlatformTicks();
-                if (m_isWaiting && PlatformWaitFor(m_screenTook, 50) && m_onScreen) {
-                    now = m_onScreen;
-                    m_keyDelay.Seen(m_keysReadBefore, now);
-                    if (m_shownBefore)
-                        m_pace.Count(Milliseconds(m_shownBefore, now), Milliseconds(m_keysReadBefore, m_finished));
-                    m_shownBefore = now;
-                    const float pause = TestedPace() == 0 ? 0.0f : m_pace.GetPause();
-                    if (pause > 0.0f)
-                        PlatformSleepUntil(now + (unsigned long long)((double)pause * (double)PlatformTicksPerSecond() / 1000.0));
-                } else {
-                    m_shownBefore = 0;
-                }
+                m_shownBefore = 0;
             }
             // Nobody waits for the screen if the window is covered or the screen asleep. That is no reason to draw without a pause.
-            if (m_isWaiting && m_isCovered && m_period > 0.0f)
+            if (m_isWaiting && (m_isCovered || m_isSilent) && m_period > 0.0f)
                 PlatformSleepUntil(m_keysReadBefore + (unsigned long long)((double)m_period * (double)PlatformTicksPerSecond() / 1000.0));
             m_isWaiting = false;
             m_commandsBefore = m_lastCommands;

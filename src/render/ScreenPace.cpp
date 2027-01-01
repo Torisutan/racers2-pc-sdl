@@ -8,7 +8,11 @@ static const int   FIRST_PATIENCE = 300, MOST_PATIENCE = 7200;
 static const float LONG_WORK = 0.8f;             // of the period: no pause is to blame, and it will happen again
 static const int   LATE = 30, VERY_LATE = 120, GOOD = 2, MOST_LATE = 300;    // each late one counts so much, each good one takes GOOD off: with more, one has to wait. Loading is not enough for it
 
-cScreenPace::cScreenPace() : m_period(0.0f), m_work(0.0f), m_spare(FIRST_SPARE), m_numGood(0), m_lateness(0), m_numQueued(0), m_patience(FIRST_PATIENCE)
+static const int   HELD = 3;                     // so many in a row are no accident
+static const int   FIRST_TRY = 600, MOST_TRY = 9600;            // pictures. Each try costs one that is late
+
+cScreenPace::cScreenPace() : m_period(0.0f), m_work(0.0f), m_spare(FIRST_SPARE), m_numGood(0), m_lateness(0), m_numQueued(0), m_patience(FIRST_PATIENCE),
+                             m_isHeld(0), m_numHeld(0), m_untilTry(0), m_tryPatience(FIRST_TRY)
 {
 }
 
@@ -24,10 +28,31 @@ float cScreenPace::GetPause() const
     return m_period <= 0.0f || m_numQueued > 0 || m_work <= 0.0f || pause < 1.0f ? 0.0f : pause;
 }
 
+bool cScreenPace::CountHeld(float time)
+{
+    if (m_period <= 0.0f || m_isHeld || m_numQueued > 0)
+        return false;
+    if (time <= m_period * 1.02f) {             // a screen that takes pictures itself has the next one sooner
+        m_numHeld = 0;
+        m_tryPatience = FIRST_TRY;
+        return false;
+    }
+    if (++m_numHeld >= HELD) {
+        m_isHeld = 1;
+        m_untilTry = m_tryPatience;
+        m_tryPatience = std::min(m_tryPatience * 2, MOST_TRY);
+    }
+    return true;
+}
+
 void cScreenPace::Count(float interval, float work)
 {
     if (m_period <= 0.0f)
         return;
+    if (m_isHeld && --m_untilTry <= 0) {
+        m_isHeld = 0;
+        m_numHeld = HELD - 1;                   // one is enough now
+    }
     if (m_numQueued > 0) {
         if (--m_numQueued == 0) {               // another try
             m_work = 0.0f;

@@ -2609,6 +2609,44 @@ static void TestScreenPace()
     CHECK(screen.late < 40);
     screen.Run(8000, 5.0f);
     CHECK(screen.pace.MostWaiting() == 0 && screen.delay < 10.0f);
+
+    // A system that takes a picture at the one time and shows it at the next. From picture `direct` on the screen takes them itself.
+    struct sSystem {
+        cScreenPace pace;
+        int         late = 0, waiting = 0;
+        float       delay = 0.0f;
+
+        void Run(int pictures, float work, int direct)
+        {
+            late = 0;
+            for (int i = 0; i < pictures; i++) {
+                const int   extra = i < direct;
+                waiting = pace.MostWaiting();
+                if (pace.IsQueuing()) {
+                    pace.Count(0.0f, 0.0f);
+                    continue;
+                }
+                const float pause = pace.GetPause();
+                const float taken = 16.0f * ceilf((pause + work + 1.5f) / 16.0f);       // after the time from which the pause counts
+                delay = taken + 16.0f * (float)std::max(extra, waiting) - pause;
+                const float interval = taken + 16.0f * (float)std::max(extra - waiting, 0);
+                late += interval > 16.0f;
+                if (waiting == 0 && pace.CountHeld(taken + 16.0f * (float)extra - pause - work))
+                    continue;
+                pace.Count(interval, work);
+            }
+        }
+    } system;
+    system.pace.Start(16.0f);
+    system.Run(2000, 4.0f, 2000);
+    CHECK(system.late <= 6 && system.waiting == 1 && system.delay < 16.0f + 8.5f);
+    system.Run(20000, 9.0f, 20000);             // tried seldom
+    CHECK(system.late <= 7 && system.delay < 16.0f + 14.0f);
+    system.Run(12000, 4.0f, 0);                 // now full screen: found at the next try
+    CHECK(system.late <= 1 && system.waiting == 0 && system.delay < 9.0f);
+    system.Run(30, 20.0f, 0);
+    CHECK(system.pace.IsQueuing());
+
     screen.pace.Start(0.0f);                    // nobody knows the screen
     screen.Run(100, 2.0f);
     CHECK(screen.pace.GetPause() == 0.0f && screen.pace.MostWaiting() == 0);
