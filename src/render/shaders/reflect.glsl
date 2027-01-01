@@ -24,13 +24,13 @@ vec3 GetSurroundings(vec3 way, float roughness, vec3 everywhere)
     const vec3 comes = probed ? GetFrom(around_, way) : everywhere * SKY_LIGHT(camera, way, 1.0);
     vec3 sky = comes;
     if (camera.skyCube != NOTHING && way.y > -0.15) {
-        const float size = float(textureSize(samplerCube(cubes[camera.skyCube], samplers[0]), 0).x);
+        const float size = float(textureSize(samplerCube(cubes[SLOT(camera.skyCube, 1)], samplers[0]), 0).x);
         const float level = log2(max(roughness * roughness * size * 1.3, 1.0));
         // The sides of these textures are a quarter turn round and upside down, see cBasicRenderer::SetViewMatrix.
         const vec3 side = vec3(-way.z, -way.y, way.x);
-        vec3 there = textureLod(samplerCube(cubes[camera.skyCube], samplers[0]), side, level).rgb;
+        vec3 there = textureLod(samplerCube(cubes[SLOT(camera.skyCube, 1)], samplers[0]), side, level).rgb;
         if (probed) {
-            const vec3 whole = textureLod(samplerCube(cubes[camera.skyCube], samplers[0]), side, max(level, log2(size) - 1.0)).rgb, parts = vec3(0.2126, 0.7152, 0.0722);
+            const vec3 whole = textureLod(samplerCube(cubes[SLOT(camera.skyCube, 1)], samplers[0]), side, max(level, log2(size) - 1.0)).rgb, parts = vec3(0.2126, 0.7152, 0.0722);
             there *= min(dot(comes, parts) / max(dot(whole, parts), 1.0e-4), 1.0);
         }
         sky = mix(sky, there, smoothstep(-0.15, 0.05, way.y));
@@ -41,7 +41,7 @@ vec3 GetSurroundings(vec3 way, float roughness, vec3 everywhere)
 float GetSolidNearness(vec2 at)
 {
     const ivec2 pixel = ivec2(round((at - camera.smallStart) / camera.smallStep));
-    return camera.nearness.x * texelFetch(sampler2D(pictures[camera.solid], samplers[0]), pixel, 0).r + camera.nearness.y;
+    return camera.nearness.x * texelFetch(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), pixel, 0).r + camera.nearness.y;
 }
 
 // The light the last picture shows where the ray from here goes. a: how sure that is, 0 = it shows nothing of it
@@ -93,7 +93,7 @@ vec4 FindOnPicture(vec3 way, float roughness)
     const vec4 old = Movements(movements).all[camera.movement].toBefore * vec4(hit.xy, hit.z - 1.0, 1.0);
     if (old.w <= 0.0)
         return vec4(0.0);
-    const vec2 there = old.xy / old.w, size = vec2(textureSize(sampler2D(pictures[camera.last], samplers[0]), 0));
+    const vec2 there = old.xy / old.w, size = vec2(textureSize(sampler2D(pictures[SLOT(camera.last, 8)], samplers[0]), 0));
     const vec2 edge = 1.0 - max(abs(hit.xy), abs(there));
     const float sure = clamp(min(edge.x, edge.y) * 8.0, 0.0, 1.0);
     if (sure <= 0.0)
@@ -107,7 +107,7 @@ vec4 FindOnPicture(vec3 way, float roughness)
     vec3 light = vec3(0.0);
     for (int i = 0; i < 8; i++) {
         const float around = float(i) * 2.39996323, far = sqrt((float(i) + 0.5) / 8.0) * wide;
-        const vec3 one = textureLod(sampler2D(pictures[camera.last], samplers[0]), clamp(middle + vec2(cos(around), sin(around)) * far, low, high) / size, 0.0).rgb;
+        const vec3 one = textureLod(sampler2D(pictures[SLOT(camera.last, 8)], samplers[0]), clamp(middle + vec2(cos(around), sin(around)) * far, low, high) / size, 0.0).rgb;
         light += any(isnan(one)) ? vec3(0.0) : clamp(one, 0.0, MOST_MIRRORED);
     }
     return vec4(light / 8.0, sure);

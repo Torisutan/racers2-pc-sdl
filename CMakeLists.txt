@@ -67,8 +67,8 @@ if(APPLE)
     set(CMAKE_OBJCXX_STANDARD 17)
     set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
     set(CMAKE_OBJCXX_EXTENSIONS OFF)
-    list(APPEND LR2_SOURCES src/render/MetalRenderer.mm)
-    set_source_files_properties(src/render/MetalRenderer.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+    list(APPEND LR2_SOURCES src/render/MetalRenderer.mm src/render/MetalObjects.mm)
+    set_source_files_properties(src/render/MetalRenderer.mm src/render/MetalObjects.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 endif()
 
 # The compiled shaders for Vulkan are in the repository, so that building needs no Vulkan SDK. Do they belong to the text?

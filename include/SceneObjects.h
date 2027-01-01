@@ -32,6 +32,7 @@ struct sWorldViews {
     int rain;                                       // it rains: the ground is wet (wet.glsl)
     float puddles;                                  // how far they have grown, 0 to 1
     int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
+    int isMenu;                                     // no camera shows a world
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
     cSystemVector<uint64_t> probes;          // for each of `rays` what probes.glsl wants, 0 = it has none
     uint64_t probeLights;                    // for each pixel of `solid` what they say there (around.comp), 0 = nothing
@@ -112,6 +113,7 @@ protected:
     virtual int      GetWhite() const = 0;
     virtual uint64_t FinishRays(cRayScene &rays) = 0;                           // cRayScene::Finish
 
+    enum eKind { ALL, DEPTH, SMALL_DEPTH, MOVEMENT };           // what is drawn of a step
     enum eShape { TRIANGLES, LINES, POINTS, STRIP, NUM_SHAPES };
     struct sKept { sCardPart part; unsigned revision; };
     struct sOld { uint64_t picture; sCardPart part; };
@@ -218,6 +220,7 @@ protected:
     void  AddTerrain(const cScene &scene, const sSceneItem &item, int over);
     void  AddFlat(const cScene &scene, const sSceneItem &item, int over, uint64_t vertices);
     void  AddVolume(const cScene &scene, const sSceneItem &item, int over, cVertexBuffer &buffer);
+    virtual void FitMaterials(cSystemVector<sCardMaterial> &) {}        // the last chance to change them, before SendTables
     void  SortDraws();                  // those since m_firstUnsorted
     sTables SendTables(const cSunShadows &sun);
     void  AddSteps(const cScene &scene, const sTables &tables);
@@ -242,6 +245,7 @@ protected:
     int                    m_ice;               // is sWorldViews::ice there? The same
     int                    m_rain;              // sWorldViews::rain, the same
     int                    m_particles;         // sWorldViews::particles, the same
+    int                    m_isMenu;            // sWorldViews::isMenu, the same
     int                    m_raysMirror;        // sWorldViews::raysMirror, while Add works
     int                    m_probesNeedSky;     // their rays also see the sky. The same
     sCardPart              m_strip, m_rectangles;       // indices: a list for one long strip, and for one rectangle after the other

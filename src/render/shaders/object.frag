@@ -6,6 +6,7 @@
 #if RAYS
 #extension GL_EXT_ray_query : require
 #endif
+#include "slots.glsl"
 #include "scene.glsl"
 #include "colour.glsl"
 layout(constant_id = 0) const bool holes = false;       // what is more transparent than leastAlpha is left out
@@ -17,7 +18,7 @@ layout(constant_id = 4) const bool byLamp = false;
 layout(constant_id = 6) const float finer = 0.0;
 layout(set = 0, binding = 0) uniform texture2D pictures[];
 layout(set = 0, binding = 1) uniform textureCube cubes[];
-layout(set = 0, binding = 2) uniform sampler samplers[9];
+layout(set = 0, binding = 2) uniform sampler samplers[NUM_SAMPLERS];
 layout(location = 0) in vec4 shade;
 layout(location = 1) in vec3 gloss;
 layout(location = 2) in vec2 place;
@@ -34,7 +35,47 @@ layout(location = 13) in vec4 haze;
 #if TERRAIN
 layout(location = 7) in vec4 weights;
 #endif
+#if BOUND               // the same for the whole object: the direction to the sun, and the light of the sky (sSkyLight)
+layout(location = 14) flat in vec3 toSun;
+layout(location = 15) flat in vec3 skyAlways;
+layout(location = 16) flat in vec3 skyX;
+layout(location = 17) flat in vec3 skyY;
+layout(location = 18) flat in vec3 skyZ;
+#endif
 layout(location = 0) out vec4 colour;
+// `what` for each layer `i`. Written out, each of them always reads the same texture, instead of choosing one of four every time.
+#if BOUND
+#define EACH_LAYER(what) { const uint i = 0; if (i < surface.numLayers) { what } } { const uint i = 1; if (i < surface.numLayers) { what } } \
+                         { const uint i = 2; if (i < surface.numLayers) { what } } { const uint i = 3; if (i < surface.numLayers) { what } }
+#else
+#define EACH_LAYER(what) for (uint i = 0; i < surface.numLayers; i++) { what }
+#endif
+#if BOUND && TERRAIN    // the layers are in the first slots. Not every graphics card for Metal can take one of them by a number that changes, so each has its own line
+vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
+{
+    return slot == 0 ? textureGrad(sampler2D(pictures[0], samplers[4]), at, right, down) : slot == 1 ? textureGrad(sampler2D(pictures[1], samplers[4]), at, right, down) :
+           slot == 2 ? textureGrad(sampler2D(pictures[2], samplers[4]), at, right, down) : textureGrad(sampler2D(pictures[3], samplers[4]), at, right, down);
+}
+#define LAYER_0 0
+#define LAYER(i) i
+#define ColourOf(i, at, right, down) (bumps < 2 ? vec4(layerColours[i], 1.0) : PictureAt(i, at, right, down))
+#define LayerAt(i, at, right, down) PictureAt(i, at, right, down)
+#define BumpAt(picture, way, at, right, down) PictureAt(picture, at, right, down)
+#elif BOUND             // the texture of a model, or its bumps
+vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
+{
+    return slot == 2 ? textureGrad(sampler2D(pictures[2], samplers[9]), at, right, down) : textureGrad(sampler2D(pictures[0], samplers[9]), at, right, down);
+}
+#define SizeOf(picture, way) (picture == 2 ? textureSize(sampler2D(pictures[2], samplers[9]), 0) : textureSize(sampler2D(pictures[0], samplers[9]), 0))
+#define BumpAt(picture, way, at, right, down) PictureAt(picture, at, right, down)
+#else
+#define SizeOf(picture, way) textureSize(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), 0)
+#define LAYER_0 nonuniformEXT(surface.layers[0])
+#define LAYER(i) surface.layers[i]
+#define ColourOf(i, at, right, down) LayerAt(i, at, right, down)
+#define LayerAt(i, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), at, right, down)
+#define BumpAt(picture, way, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down)
+#endif
 #include "light.glsl"
 #include "shadow.glsl"
 #include "surfaces.glsl"
@@ -88,16 +129,16 @@ vec4 GetFree()
         return vec4(1.0, 0.0, 0.0, 0.0);
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
     const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = abs(nearness.x) * depthSlope;
-    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0));
-    const vec4 free = textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place);
-    const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), place) * nearness.x + nearness.y;
+    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), 0));
+    const vec4 free = textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place);
+    const vec4 there = textureGather(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), place) * nearness.x + nearness.y;
     const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
     const vec4 weights = near * max(1.0 - abs(there - here) / (abs(here) * 0.02 + slope * 3.0), 0.0);
     const float all = dot(weights, vec4(1.0)) + 0.001;
     vec3 light = vec3(0.0);
     if (hasBounces)
-        light = vec3(dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 1), weights), dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 2), weights),
-                     dot(textureGather(sampler2D(pictures[camera.occlusion], samplers[0]), place, 3), weights));
+        light = vec3(dot(textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place, 1), weights), dot(textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place, 2), weights),
+                     dot(textureGather(sampler2D(pictures[SLOT(camera.occlusion, 7)], samplers[0]), place, 3), weights));
     return vec4(dot(free, weights) + 0.001, light) / all;
 }
 
@@ -119,8 +160,8 @@ sProbeLight GetHalved(vec3 normal, vec3 toEye)
 {
     const vec2 nearness = camera.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
     const float here = nearness.x * gl_FragCoord.z + nearness.y, slope = abs(nearness.x) * depthSlope;
-    const ivec2 size = textureSize(sampler2D(pictures[camera.solid], samplers[0]), 0);
-    const vec4 there = textureGather(sampler2D(pictures[camera.solid], samplers[0]), (corner + 1.0) / vec2(size)) * nearness.x + nearness.y, away = abs(there - here);
+    const ivec2 size = textureSize(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), 0);
+    const vec4 there = textureGather(sampler2D(pictures[SLOT(camera.solid, 6)], samplers[0]), (corner + 1.0) / vec2(size)) * nearness.x + nearness.y, away = abs(there - here);
     const vec4 near = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y));
     const float least = min(min(away.x, away.y), min(away.z, away.w)), limit = abs(here) * 0.02 + slope * 3.0;
     if (halved == 1 && least > limit)
@@ -175,8 +216,8 @@ float GetThickness()
     if (!hasOcclusion || viewer.occlusion == NOTHING)
         return 1.0;
     const vec2 nearness = viewer.nearness, at = gl_FragCoord.xy * 0.5 - 0.5, corner = floor(at), part = at - corner;
-    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[viewer.solid], samplers[0]), 0));
-    const vec4 there = textureGather(sampler2D(pictures[viewer.solid], samplers[0]), place) * nearness.x + nearness.y;
+    const vec2 place = (corner + 1.0) / vec2(textureSize(sampler2D(pictures[SLOT(viewer.solid, 6)], samplers[0]), 0));
+    const vec4 there = textureGather(sampler2D(pictures[SLOT(viewer.solid, 6)], samplers[0]), place) * nearness.x + nearness.y;
     const vec4 behind = 1.0 / max(there, 1.0e-6) - 1.0 / max(nearness.x * gl_FragCoord.z + nearness.y, 1.0e-6);
     const vec4 weights = vec4((1.0 - part.x) * part.y, part.x * part.y, part.x * (1.0 - part.y), (1.0 - part.x) * (1.0 - part.y)) * step(0.0, behind);
     const float all = dot(weights, vec4(1.0));
@@ -210,15 +251,19 @@ void main()
     vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
     if (shown != 0) {
         vec3 picture = vec3(0.0);
-        for (uint i = 0; i < surface.numLayers; i++)
-            picture += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * weights[i];
+        EACH_LAYER(picture += LayerAt(i, place, right, down).rgb * weights[i];)
         colour = vec4(ShowSurface(picture, facing, NOTHING), 1.0);
         return;
     }
     vec2 place = place;
     vec4 change = vec4(1.0);
+#if BOUND
+    vec3 layerColours[4] = vec3[](vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));        // read once, for the colour and for its height
+    if (bumps < 2)
+        EACH_LAYER(layerColours[i] = PictureAt(i, place, right, down).rgb;)
+#endif
     if (bumps > 0) {
-        const vec2 size = vec2(textureSize(sampler2D(pictures[nonuniformEXT(surface.layers[0])], samplers[4]), 0));
+        const vec2 size = vec2(textureSize(sampler2D(pictures[LAYER_0], samplers[4]), 0));
         const sLie lie = FindLie(right, down, size);
         const vec4 heights = weights * surface.heights;
         const float fade = clamp(1.5 - lie.away * 0.4, 0.0, 1.0);       // far away nothing of it is left
@@ -226,17 +271,29 @@ void main()
             if (bumps > 1) {
                 float here = 0.0, around = 0.0;
                 const float wide = max(4.0 / max(lie.away, 0.001), 1.0);        // only what is large, or it would swim
-                for (uint i = 0; i < surface.numLayers; i++)
+                EACH_LAYER(
                     if (heights[i] > 0.01) {
-                        here += GetHeight(surface.layers[i], 4, place, right * wide, down * wide) * heights[i];
-                        around += GetHeight(surface.layers[i], 4, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * heights[i];
+                        here += GetHeight(LAYER(i), 4, place, right * wide, down * wide) * heights[i];
+                        around += GetHeight(LAYER(i), 4, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * heights[i];
                     }
+                )
                 place += Shift(lie, size, here, around) * fade;
             }
             vec2 slope = vec2(0.0);
-            for (uint i = 0; i < surface.numLayers; i++)
+#if BOUND
+            const vec2 wide = max(lie.away, 1.0) / size;
+            EACH_LAYER(
                 if (heights[i] > 0.01)
-                    slope += GetSlope(surface.layers[i], 4, place, right, down, size, lie.away) * heights[i];
+                    slope += (vec2(GetHeight(i, 4, place + vec2(wide.x, 0.0), right, down), GetHeight(i, 4, place + vec2(0.0, wide.y), right, down)) -
+                              (bumps < 2 ? sqrt(dot(layerColours[i], vec3(0.2126, 0.7152, 0.0722))) : GetHeight(i, 4, place, right, down))) * heights[i];
+            )
+            slope /= max(lie.away, 1.0);
+#else
+            EACH_LAYER(
+                if (heights[i] > 0.01)
+                    slope += GetSlope(LAYER(i), 4, place, right, down, size, lie.away) * heights[i];
+            )
+#endif
             const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
             change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
         }
@@ -248,12 +305,12 @@ void main()
         lit = ToSeen(max(ToLinear(lit) - lamp.rgb * loss, 0.0));
         inShadow = ToSeen(max(ToLinear(inShadow) - lamp.rgb * loss, 0.0));
     }
-    for (uint i = 0; i < surface.numLayers; i++) {
+    EACH_LAYER(
         vec3 part = probed ? vec3(weights[i]) : clamp(lit * weights[i], 0.0, 1.0);      // each for itself, so several together may be brighter than 1
-        plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
+        plain += ColourOf(i, place, right, down).rgb * part;
         all += part;
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
-    }
+    )
     const vec4 around = GetFree();
     // With probes the ground has a colour, and light falls on it, as in path.glsl. The weights are part of the colour.
     vec3 own = probed ? clamp(plain * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0) : plain / max(all, 0.001);
@@ -298,34 +355,34 @@ void main()
     depthSlope = fwidth(gl_FragCoord.z);
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
-    vec4 plain = texture(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), place, finer);
+    vec4 plain = texture(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), place, finer);
     vec3 facing = facing;
     vec4 change = vec4(1.0);
     if (bumps > 0) {
         const vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
         const bool isMapped = surface.bumpPicture != NOTHING;
         const uint from = isMapped ? surface.bumpPicture : surface.picture;
-        const vec2 size = vec2(textureSize(sampler2D(pictures[nonuniformEXT(from)], samplers[nonuniformEXT(surface.pictureSampler)]), 0));
+        const vec2 size = vec2(SizeOf(from, surface.pictureSampler));
         const sLie lie = FindLie(right, down, size);
         const float fade = clamp(1.5 - lie.away * 0.4, 0.0, 1.0), high = surface.heights.x;
         vec2 at = place;
         if (bumps > 1 && fade > 0.0) {
             const float wide = max(4.0 / max(lie.away, 0.001), 1.0);
-            at += Shift(lie, size, GetHeight(surface.picture, surface.pictureSampler, place, right * wide, down * wide) * high,
-                        GetHeight(surface.picture, surface.pictureSampler, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * high) * fade;
-            plain = textureGrad(sampler2D(pictures[nonuniformEXT(surface.picture)], samplers[nonuniformEXT(surface.pictureSampler)]), at, right, down);
+            at += Shift(lie, size, GetHeight(SLOT(surface.picture, 0), surface.pictureSampler, place, right * wide, down * wide) * high,
+                        GetHeight(SLOT(surface.picture, 0), surface.pictureSampler, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * high) * fade;
+            plain = textureGrad(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), at, right, down);
         }
         if (fade > 0.0 && dot(facing, facing) > 0.0001) {
-            const vec2 slope = isMapped ? GetMapped(from, surface.pictureSampler, at, right, down) * 0.4 : GetSlope(from, surface.pictureSampler, at, right, down, size, lie.away) * HIGH;
+            const vec2 slope = isMapped ? GetMapped(SLOT(from, 2), surface.pictureSampler, at, right, down) * 0.4 : GetSlope(SLOT(from, 0), surface.pictureSampler, at, right, down, size, lie.away) * HIGH;
             const vec3 normal = normalize(facing), bent = Bend(lie, normal, slope * high * fade);
             change = GetChange(normal, bent);
             facing = bent * length(facing);
         }
     }
     // Both outside of any condition, as they need to know how the places change from pixel to pixel.
-    vec4 flatSecond = texture(sampler2D(pictures[nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second)], samplers[nonuniformEXT(surface.secondSampler)]),
+    vec4 flatSecond = texture(sampler2D(pictures[SLOT(nonuniformEXT(surface.secondIsCube != 0 ? 0 : surface.second), 1)], samplers[SLOT(nonuniformEXT(surface.secondSampler), 10)]),
                               secondPlace.xy);
-    vec4 cubeSecond = texture(samplerCube(cubes[nonuniformEXT(surface.secondIsCube != 0 ? surface.second : 1)], samplers[nonuniformEXT(surface.secondSampler)]),
+    vec4 cubeSecond = texture(samplerCube(cubes[SLOT(nonuniformEXT(surface.secondIsCube != 0 ? surface.second : 1), 0)], samplers[SLOT(nonuniformEXT(surface.secondSampler), 10)]),
                               secondPlace);
     vec4 around = surface.secondIsCube != 0 ? cubeSecond : flatSecond;
     plain.rgb = FromTexture(plain.rgb);

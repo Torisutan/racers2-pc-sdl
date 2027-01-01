@@ -60,7 +60,6 @@ private:
     VkPipeline TakePrepared(sPrepared &prepared);           // waits for it, or makes it
     static void PrepareThread(void *objects);
     // `kind`: what is drawn of it, all or for one of the passes below
-    enum eKind { ALL, DEPTH, SMALL_DEPTH, MOVEMENT };
     void  DrawStep(VkCommandBuffer commands, const sStep &step, int width, int height, eKind kind);
     VkPipeline GetShadowPipeline(int ground, int holes);        // the same
     VkResult MakeShadowPipeline(int ground, int holes, VkPipeline &pipeline) const;

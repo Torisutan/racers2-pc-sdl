@@ -11,6 +11,7 @@ cRenderer *GetNoRenderer();         // draws nothing and opens no window (NoRend
 cRenderer *GetOpenGLRenderer();     // OpenGL 3.3 (OpenGLRenderer.cpp)
 cRenderer *GetVulkanRenderer();     // Vulkan 1.1 (VulkanRenderer.cpp)
 cRenderer *GetMetalRenderer();      // Metal, only on macOS (MetalRenderer.mm)
+cRenderer *GetModernMetalRenderer();        // the same with the look of the modern one. Being built
 cRenderer *GetPathRenderer();       // the same, but the picture comes from followed rays. Being built
 cRenderer *GetModernRenderer();     // Vulkan 1.3, does not look like the original (ModernRenderer.cpp)
 

@@ -24,6 +24,7 @@ static const struct {
 } sRenderers[] = {               // the first is the default
 #ifdef __APPLE__
     { "metal", GetMetalRenderer, "opengl", 0 },
+    { "metalmodern", GetModernMetalRenderer, "metal", 1 },
 #endif
     { "vulkan", GetVulkanRenderer, "opengl", 0 },
     { "opengl", GetOpenGLRenderer, 0, 0 },

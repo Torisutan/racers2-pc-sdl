@@ -12,6 +12,17 @@ sLie FindLie(vec2 right, vec2 down, vec2 size)
 {
     const vec3 x = dFdx(seen), y = dFdy(seen);
     sLie lie;
+#if BOUND
+    if (bumps == 1) {       // Without parallax only the two directions count. Their lengths and signs cancel out, so much less is needed for the same.
+        const vec3 wide = x * 100.0, high = y * 100.0, off = cross(wide, high), a = cross(high, off), b = cross(off, wide);
+        lie.off = off;
+        lie.right = normalize(a * right.x + b * down.x + vec3(1.0e-18));
+        lie.down = normalize(a * right.y + b * down.y + vec3(1.0e-18));
+        lie.unit = 0.0;
+        lie.away = sqrt(max(dot(right * size, right * size), dot(down * size, down * size)));
+        return lie;
+    }
+#endif
     lie.off = normalize(cross(x, y) + vec3(0.0, 1.0e-12, 0.0));
     lie.off *= dot(lie.off, camera.eye - seen) < 0.0 ? -1.0 : 1.0;
     const vec3 a = cross(y, lie.off), b = cross(lie.off, x);
@@ -27,7 +38,7 @@ sLie FindLie(vec2 right, vec2 down, vec2 size)
 
 float GetHeight(uint picture, uint way, vec2 at, vec2 right, vec2 down)
 {
-    return sqrt(dot(textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down).rgb, vec3(0.2126, 0.7152, 0.0722)));
+    return sqrt(dot(BumpAt(picture, way, at, right, down).rgb, vec3(0.2126, 0.7152, 0.0722)));
 }
 
 // How much higher it is a texel further to the right and down
@@ -40,7 +51,7 @@ vec2 GetSlope(uint picture, uint way, vec2 at, vec2 right, vec2 down, vec2 size,
 // The same from a normal map of the original, whose red goes the other way
 vec2 GetMapped(uint picture, uint way, vec2 at, vec2 right, vec2 down)
 {
-    const vec3 n = ToSeen(textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down).rgb) * 2.0 - 1.0;
+    const vec3 n = ToSeen(BumpAt(picture, way, at, right, down).rgb) * 2.0 - 1.0;
     return vec2(n.x, -n.y) / max(n.z, 0.2);
 }
 
@@ -55,6 +66,13 @@ vec2 Shift(sLie lie, vec2 size, float here, float around)
 vec3 Bend(sLie lie, vec3 normal, vec2 slope) { return normalize(normal - lie.right * slope.x - lie.down * slope.y); }
 
 // So many times as much light as without the bump: a of the sun, rgb from everywhere
+#if BOUND
+vec4 GetChange(vec3 normal, vec3 bent)          // both are one long
+{
+    const float change = toSun == vec3(0.0) ? 1.0 : clamp(max(dot(bent, toSun), 0.0) / max(dot(normal, toSun), 0.2), 0.0, 2.0);
+    return vec4(clamp(skyAlways + skyX * bent.x + skyY * bent.y + skyZ * bent.z, 0.2, 2.0) / clamp(skyAlways + skyX * normal.x + skyY * normal.y + skyZ * normal.z, 0.2, 2.0), change);
+}
+#else
 vec4 GetChange(vec3 normal, vec3 bent)
 {
     float change = 1.0;
@@ -69,3 +87,4 @@ vec4 GetChange(vec3 normal, vec3 bent)
     }
     return vec4(SKY_LIGHT(camera, bent, 1.0) / SKY_LIGHT(camera, normal, 1.0), change);
 }
+#endif

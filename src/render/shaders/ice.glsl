@@ -23,7 +23,7 @@ vec3 GetIce(vec3 own, float part, vec3 at, vec3 right, vec3 down, vec3 off, vec3
     // Each look stands for the way to the next one, or a crack would be a few lines and not a wall.
     const float step_ = ICE_DEEP / float(iceLooks), least = length(slide) * step_ * 0.4, pixel = max(length(wide), length(high));
     const vec2 smearWide = pixel < least ? vec2(least, 0.0) : wide, smearHigh = pixel < least ? vec2(0.0, least) : high;
-#define PATTERN(at_, x_, y_) textureGrad(sampler2D(pictures[camera.ice], samplers[4]), at_, x_, y_)
+#define PATTERN(at_, x_, y_) textureGrad(sampler2D(pictures[SLOT(camera.ice, 5)], samplers[4]), at_, x_, y_)
     float left = 1.0;
     vec3 white = vec3(0.0);
     for (int i = 0; i < iceLooks; i++) {
