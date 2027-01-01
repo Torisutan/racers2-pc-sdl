@@ -35,6 +35,22 @@ layout(location = 13) in vec4 haze;
 layout(location = 7) in vec4 weights;
 #endif
 layout(location = 0) out vec4 colour;
+#if BOUND && TERRAIN    // the layers are in the first slots. Not every graphics card for Metal can take one of them by a number that changes, so each has its own line
+vec4 PictureAt(uint slot, vec2 at, vec2 right, vec2 down)
+{
+    return slot == 0 ? textureGrad(sampler2D(pictures[0], samplers[4]), at, right, down) : slot == 1 ? textureGrad(sampler2D(pictures[1], samplers[4]), at, right, down) :
+           slot == 2 ? textureGrad(sampler2D(pictures[2], samplers[4]), at, right, down) : textureGrad(sampler2D(pictures[3], samplers[4]), at, right, down);
+}
+#define LAYER_0 0
+#define LAYER(i) i
+#define LayerAt(i, at, right, down) PictureAt(i, at, right, down)
+#define BumpAt(picture, way, at, right, down) PictureAt(picture, at, right, down)
+#else
+#define LAYER_0 nonuniformEXT(surface.layers[0])
+#define LAYER(i) surface.layers[i]
+#define LayerAt(i, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), at, right, down)
+#define BumpAt(picture, way, at, right, down) textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down)
+#endif
 #include "light.glsl"
 #include "shadow.glsl"
 #include "surfaces.glsl"
@@ -211,14 +227,14 @@ void main()
     if (shown != 0) {
         vec3 picture = vec3(0.0);
         for (uint i = 0; i < surface.numLayers; i++)
-            picture += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * weights[i];
+            picture += LayerAt(i, place, right, down).rgb * weights[i];
         colour = vec4(ShowSurface(picture, facing, NOTHING), 1.0);
         return;
     }
     vec2 place = place;
     vec4 change = vec4(1.0);
     if (bumps > 0) {
-        const vec2 size = vec2(textureSize(sampler2D(pictures[nonuniformEXT(surface.layers[0])], samplers[4]), 0));
+        const vec2 size = vec2(textureSize(sampler2D(pictures[LAYER_0], samplers[4]), 0));
         const sLie lie = FindLie(right, down, size);
         const vec4 heights = weights * surface.heights;
         const float fade = clamp(1.5 - lie.away * 0.4, 0.0, 1.0);       // far away nothing of it is left
@@ -228,15 +244,15 @@ void main()
                 const float wide = max(4.0 / max(lie.away, 0.001), 1.0);        // only what is large, or it would swim
                 for (uint i = 0; i < surface.numLayers; i++)
                     if (heights[i] > 0.01) {
-                        here += GetHeight(surface.layers[i], 4, place, right * wide, down * wide) * heights[i];
-                        around += GetHeight(surface.layers[i], 4, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * heights[i];
+                        here += GetHeight(LAYER(i), 4, place, right * wide, down * wide) * heights[i];
+                        around += GetHeight(LAYER(i), 4, place, vec2(1.0, 0.0), vec2(0.0, 1.0)) * heights[i];
                     }
                 place += Shift(lie, size, here, around) * fade;
             }
             vec2 slope = vec2(0.0);
             for (uint i = 0; i < surface.numLayers; i++)
                 if (heights[i] > 0.01)
-                    slope += GetSlope(surface.layers[i], 4, place, right, down, size, lie.away) * heights[i];
+                    slope += GetSlope(LAYER(i), 4, place, right, down, size, lie.away) * heights[i];
             const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
             change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
         }
@@ -250,7 +266,7 @@ void main()
     }
     for (uint i = 0; i < surface.numLayers; i++) {
         vec3 part = probed ? vec3(weights[i]) : clamp(lit * weights[i], 0.0, 1.0);      // each for itself, so several together may be brighter than 1
-        plain += textureGrad(sampler2D(pictures[nonuniformEXT(surface.layers[i])], samplers[4]), place, right, down).rgb * part;
+        plain += LayerAt(i, place, right, down).rgb * part;
         all += part;
         dark += clamp(inShadow * weights[i], 0.0, 1.0);
     }

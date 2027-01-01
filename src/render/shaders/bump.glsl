@@ -27,7 +27,7 @@ sLie FindLie(vec2 right, vec2 down, vec2 size)
 
 float GetHeight(uint picture, uint way, vec2 at, vec2 right, vec2 down)
 {
-    return sqrt(dot(textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down).rgb, vec3(0.2126, 0.7152, 0.0722)));
+    return sqrt(dot(BumpAt(picture, way, at, right, down).rgb, vec3(0.2126, 0.7152, 0.0722)));
 }
 
 // How much higher it is a texel further to the right and down
@@ -40,7 +40,7 @@ vec2 GetSlope(uint picture, uint way, vec2 at, vec2 right, vec2 down, vec2 size,
 // The same from a normal map of the original, whose red goes the other way
 vec2 GetMapped(uint picture, uint way, vec2 at, vec2 right, vec2 down)
 {
-    const vec3 n = ToSeen(textureGrad(sampler2D(pictures[nonuniformEXT(picture)], samplers[nonuniformEXT(way)]), at, right, down).rgb) * 2.0 - 1.0;
+    const vec3 n = ToSeen(BumpAt(picture, way, at, right, down).rgb) * 2.0 - 1.0;
     return vec2(n.x, -n.y) / max(n.z, 0.2);
 }
 

@@ -981,7 +981,7 @@ void cMetalRenderer::MakeTexture(cCardTexture &texture)
     @autoreleasepool {
         MTLTextureDescriptor *const wanted = [MTLTextureDescriptor new];
         wanted.textureType = texture.m_sides == 6 ? MTLTextureTypeCube : MTLTextureType2D;
-        wanted.pixelFormat = MTLPixelFormatRGBA8Unorm;
+        wanted.pixelFormat = m_isModern ? MTLPixelFormatRGBA8Unorm_sRGB : MTLPixelFormatRGBA8Unorm;       // the modern shaders want linear light
         wanted.width = (NSUInteger)texture.m_width;
         wanted.height = (NSUInteger)texture.m_height;
         wanted.mipmapLevelCount = (NSUInteger)texture.m_mipLevels;
