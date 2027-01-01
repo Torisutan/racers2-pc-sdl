@@ -157,7 +157,7 @@ int cLightProbes::Resize(int halfWidth, int halfHeight)
     m_memory.Free(m_lights);
     m_lights = sVulkanPart();
     m_halfWidth = halfWidth;
-    return m_memory.TakeForBuffer((VkDeviceSize)halfWidth * (VkDeviceSize)halfHeight * 24, m_lights);       // sPackedLight in probes.glsl
+    return m_memory.TakeForBuffer((VkDeviceSize)halfWidth * (VkDeviceSize)halfHeight * 28, m_lights);       // sPackedLight in probes.glsl
 }
 
 void cLightProbes::Spread(VkCommandBuffer commands, VkDescriptorSet textures, int depths, const std::vector<sView> &views) const

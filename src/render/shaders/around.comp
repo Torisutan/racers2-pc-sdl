@@ -27,5 +27,6 @@ void main()
     const vec3 below = abs(depths[2] - depth) < abs(depths[3] - depth) ? here - GetPlace(pixel - ivec2(0, 1), depths[2]) : GetPlace(pixel + ivec2(0, 1), depths[3]) - here;
     vec3 normal = normalize(cross(across, below) + toEye * 1.0e-9);
     normal *= dot(normal, toEye) < 0.0 ? -1.0 : 1.0;
-    ProbeLights(lights).all[pixel.y * int(wide) + pixel.x].light = PackLight(ReadProbes(probes, eye + here, normal, toEye));
+    const sProbeLight light = ReadProbes(probes, eye + here, normal, toEye);
+    ProbeLights(lights).all[pixel.y * int(wide) + pixel.x] = sPackedLight(PackLight(light), floatBitsToUint(light.closed));
 }

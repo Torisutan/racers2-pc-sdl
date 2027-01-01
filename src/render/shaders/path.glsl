@@ -1,5 +1,6 @@
 // What a path of light meets, and the light of the sun and the lamps there. For paths.comp and probes.comp, after hit.glsl, layers.glsl, solid.glsl and mirror.glsl.
 // IS_WHITE: a test, see paths.comp.
+#include "paint.glsl"
 struct sLamp {                  // cReference::sLamp. A ball that shines, or the sun
     vec3  place;                // of the sun: the direction to it
     float radius;               // of the sun: as if it were 1 away
@@ -30,6 +31,7 @@ struct sPlace {
     vec3 light;                 // its own
     vec3 colour;                // how much of the light that gets here it throws back
     vec3 through;               // how much of the light from behind comes through
+    vec3 painted;               // light that somebody painted, thrown back: see PAINTED
     sMirror mirror;             // what it mirrors comes on top of `colour`; `all` 0 = nothing
     vec3 at, normal, facing;    // `facing`: of the triangle. Both to where the ray comes from
     bool isBack;                // it is seen from its other side: from below the ground, or from inside a thing
@@ -57,6 +59,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     place.normal = place.facing;
     place.isBack = surface.numLayers != 0 && place.facing.y < 0.0;
     place.mirror = sMirror(vec3(0.0), 1.0, vec3(1.0), vec3(0.0));
+    place.painted = vec3(0.0);
     if (object.normal != NOTHING) {
         const vec3 normal = mat3(GetVector(points, corners.x + object.normal), GetVector(points, corners.y + object.normal), GetVector(points, corners.z + object.normal)) * parts;
         const mat3 turn = mat3(object.world), across = mat3(cross(turn[1], turn[2]), cross(turn[2], turn[0]), cross(turn[0], turn[1]));     // as in object.vert
@@ -97,6 +100,8 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
     } else {
         place.light = picture.rgb * (ToLinear(clamp(surface.glow.rgb, 0.0, 1.0)) + max(surface.shines, 0.0)) * there;
         place.colour = clamp(parted.light, 0.0, 1.0);
+        if (hasLight && surface.blend == 0 && !isWhite)
+            place.painted = place.colour * ToLinear(clamp(surface.glow.a * painted.rgb, 0.0, 1.0)) * PAINTED;
     }
     place.through = parted.through;
     if (isWhite) {
@@ -114,6 +119,7 @@ sPlace GetPlace(sHit hit, vec3 from, vec3 way, vec3 wayRight, vec3 wayDown)
         place.mirror.more *= cover;
         place.mirror.all *= cover;
         place.colour *= (1.0 - surface.metal) * (1.0 - place.mirror.all);
+        place.painted *= (1.0 - surface.metal) * (1.0 - place.mirror.all);
         place.through *= 1.0 - place.mirror.all;
     }
     return place;

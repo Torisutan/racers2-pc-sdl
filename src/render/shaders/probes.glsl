@@ -3,12 +3,13 @@
 const int PROBE_GRIDS = 4;                  // LightProbes.h knows these
 const ivec3 PROBES = ivec3(24, 12, 24);     // in each grid
 const int PROBE_WAYS = 8;                   // the distances are kept for so many times so many directions
+#include "paint.glsl"
 const uint PROBE_INSIDE = 0x80000000u;      // it stands inside of something
 
 struct sProbe {
     uint light[6];                          // two numbers in each: the average, then times x, y, z of where it comes from
     uint cell;                              // GetCellKey
-    uint state;                             // how often it has looked around, 0 = never, or PROBE_INSIDE
+    uint state;                             // how often it has looked around, 0 = never, + 256 * how much of what it sees is not the sky (65535 = all), or PROBE_INSIDE
     uint away[PROBE_WAYS * PROBE_WAYS];     // how far it is that way: the average, and of the squares
 };
 layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeData { sProbe all[]; };
@@ -47,15 +48,17 @@ vec3 Unfold(vec2 at)
     return normalize(way);
 }
 
-struct sProbeLight { vec3 all, x, y, z; };
-struct sPackedLight { uint light[6]; };     // as in sProbe
+struct sProbeLight { vec3 all, x, y, z; float closed; };       // `closed`: how much of what is around is not the sky
+struct sPackedLight { uint light[6], closed; };     // as in sProbe
 layout(buffer_reference, scalar, buffer_reference_align = 4) buffer ProbeLights { sPackedLight all[]; };       // for each pixel of a picture of half the size, see around.comp
 
-sProbeLight UnpackLight(uint light[6])
+sProbeLight UnpackLight(uint light[6], float closed)
 {
     const vec2 a = unpackHalf2x16(light[0]), b = unpackHalf2x16(light[1]), c = unpackHalf2x16(light[2]), d = unpackHalf2x16(light[3]), e = unpackHalf2x16(light[4]), f = unpackHalf2x16(light[5]);
-    return sProbeLight(vec3(a, b.x), vec3(b.y, c), vec3(d, e.x), vec3(e.y, f));
+    return sProbeLight(vec3(a, b.x), vec3(b.y, c), vec3(d, e.x), vec3(e.y, f), closed);
 }
+
+sProbeLight Unpack(sPackedLight packed_) { return UnpackLight(packed_.light, uintBitsToFloat(packed_.closed)); }
 
 uint[6] PackLight(sProbeLight light)
 {
@@ -88,7 +91,7 @@ sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 
     const vec3 from = place + (normal * 0.25 + toEye * 0.1) * size;     // away from the surface, or it would hide itself
     const vec3 at = from / size, corner = floor(at), part = at - corner;
     ProbeData data = ProbeData(probes.data);
-    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
     float all = 0.0;
     for (int i = 0; i < 8; i++) {
         const ivec3 side = ivec3(i, i >> 1, i >> 2) & 1, cell = ivec3(corner) + side;
@@ -124,23 +127,24 @@ sProbeLight GetGridLight(Probes probes, int grid, vec3 place, vec3 normal, vec3 
         if (weight < 0.2)
             weight *= weight * weight * 25.0;           // a little light through a wall is seen in the dark
         weight *= near.x * near.y * near.z;
-        const sProbeLight its = UnpackLight(data.all[probe].light);
+        const sProbeLight its = UnpackLight(data.all[probe].light, float(state >> 8 & 0xffff) / 65535.0);
         light.all += its.all * weight;
         light.x += its.x * weight;
         light.y += its.y * weight;
         light.z += its.z * weight;
+        light.closed += its.closed * weight;
         all += weight;
     }
     sure = smoothstep(0.0, 0.01, all);
     const float share = 1.0 / max(all, 1.0e-12);
-    return sProbeLight(light.all * share, light.x * share, light.y * share, light.z * share);
+    return sProbeLight(light.all * share, light.x * share, light.y * share, light.z * share, light.closed * share);
 }
 
 // The finest grid that has the place, and between two of them something of both
 sProbeLight ReadProbes(uvec2 from, vec3 place, vec3 normal, vec3 toEye)
 {
     Probes probes = Probes(from);
-    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0));
+    sProbeLight light = sProbeLight(vec3(0.0), vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
     float left = 1.0;
     for (int grid = 0; grid < PROBE_GRIDS && left > 0.01; grid++) {
         const vec3 at = place / probes.steps[grid] - vec3(probes.corners[grid]), inside = min(at, vec3(PROBES - 1) - at);
@@ -156,12 +160,18 @@ sProbeLight ReadProbes(uvec2 from, vec3 place, vec3 normal, vec3 toEye)
         light.x += here.x * part;
         light.y += here.y * part;
         light.z += here.z * part;
+        light.closed += here.closed * part;
         left -= part;
     }
     if (left > 0.99)
-        return sProbeLight(probes.horizon, vec3(0.0), vec3(0.0), vec3(0.0));
+        return sProbeLight(probes.horizon, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
     const float share = 1.0 / (1.0 - left);
-    return sProbeLight(light.all * share, light.x * share, light.y * share, light.z * share);
+    return sProbeLight(light.all * share, light.x * share, light.y * share, light.z * share, light.closed * share);
 }
 
-vec3 GetProbeLight(uvec2 from, vec3 place, vec3 normal, vec3 toEye) { return GetFrom(ReadProbes(from, place, normal, toEye), normal); }
+// What a matt surface gets, and throws back with its colour. `painted`: the light that somebody painted on it
+vec3 GetProbeLight(uvec2 from, vec3 place, vec3 normal, vec3 toEye, vec3 painted)
+{
+    const sProbeLight light = ReadProbes(from, place, normal, toEye);
+    return GetFrom(light, normal) + painted * light.closed;
+}
