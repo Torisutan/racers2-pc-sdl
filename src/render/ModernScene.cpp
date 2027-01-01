@@ -13,7 +13,7 @@
 
 cModernScene::cModernScene(int followsRays)
     : m_followsRays(followsRays), m_width(0), m_height(0), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_rainBegan(0),
-      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
+      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
       m_worldCamera(0), m_smallVersion(0)
 {
 }
@@ -377,6 +377,7 @@ void cModernScene::ClearViews()
 
 void cModernScene::FindWorldViews(const cScene &scene)
 {
+    m_worldViews.isMenu = m_views.empty();
     m_worldViews.jitters.assign(scene.m_cameras.size(), { 0.0f, 0.0f });
     if (m_views.empty())
         return;

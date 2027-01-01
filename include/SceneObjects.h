@@ -32,6 +32,7 @@ struct sWorldViews {
     int rain;                                       // it rains: the ground is wet (wet.glsl)
     float puddles;                                  // how far they have grown, 0 to 1
     int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
+    int isMenu;                                     // no camera shows a world
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
     cSystemVector<uint64_t> probes;          // for each of `rays` what probes.glsl wants, 0 = it has none
     uint64_t probeLights;                    // for each pixel of `solid` what they say there (around.comp), 0 = nothing
@@ -244,6 +245,7 @@ protected:
     int                    m_ice;               // is sWorldViews::ice there? The same
     int                    m_rain;              // sWorldViews::rain, the same
     int                    m_particles;         // sWorldViews::particles, the same
+    int                    m_isMenu;            // sWorldViews::isMenu, the same
     int                    m_raysMirror;        // sWorldViews::raysMirror, while Add works
     int                    m_probesNeedSky;     // their rays also see the sky. The same
     sCardPart              m_strip, m_rectangles;       // indices: a list for one long strip, and for one rectangle after the other

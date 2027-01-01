@@ -15,7 +15,7 @@ static const uint32_t NOTHING = 0xffffffffu;
 
 cSceneObjects::cSceneObjects()
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_mirrors(0), m_cardHasRays(0), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f),
-      m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_raysMirror(0), m_probesNeedSky(0), m_picture(0),
+      m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_isMenu(0), m_raysMirror(0), m_probesNeedSky(0), m_picture(0),
       m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0),
       m_movements(0), m_tiles(0)
 {
@@ -380,6 +380,8 @@ int cSceneObjects::GetRayCamera(int camera) const { return camera < 0 || (size_t
 // A sign for the player, like the arrow that shows the way: nothing in the world hides it, not even a hill.
 static bool IsSign(const sSceneItem &item) { return item.kind == SCENE_MODEL && item.layer != SCENE_SKY && item.state.depthTest && item.state.depthAlways && !item.state.depthWrite; }
 
+static const float MENU_ROUGHNESS = 0.5f;
+
 // Matt things have a shorter shader. The sky has no surface either.
 static bool Shines(const sSceneItem &item, const sSceneModel &model)
 {
@@ -439,6 +441,9 @@ uint32_t cSceneObjects::AddModelMaterial(const sSceneItem &item, const sSceneMod
         material.sun = 3;
     material.isClear = item.state.blend && item.state.blendSource == BLEND_SOURCE_ALPHA;
     material.roughness = surface.roughness >= 0.0f ? surface.roughness : GetRoughness(model.material.specular.w);
+    // In the car builder both the light and the camera look straight down: a bright, small highlight made all of the car white, and its studs were lost.
+    if (m_isMenu)
+        material.roughness = std::max(material.roughness, MENU_ROUGHNESS);
     material.metal = surface.metal;
     material.clears[0] = surface.clear;
     const int bumps = model.bumps >= 0 ? GetPicture(model.bumps, 0) : GetWhite();
@@ -1315,6 +1320,7 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
     m_water = m_mirrors && views.water;
+    m_isMenu = views.isMenu;
     m_ice = views.ice >= 0;
     m_raysMirror = m_cardHasRays && views.raysMirror;
     m_probesNeedSky = !views.probes.empty();
