@@ -26,7 +26,8 @@ None of the pages says how long to wait for a late player. That number has to co
 
 1. **The server closes the steps and does not calculate the race.** Every 30th of a second it takes the inputs it has of all players, gives them the number of the next step and sends them to
    everybody. Whoever is missing gets the inputs of the step before again. Only the server decides that, so all computers calculate the same.
-   - It needs no game data, no graphics card and next to no processor: hundreds of races on a Raspberry Pi. So it can go into the server program there is already, and into its container.
+   - It needs no game data, no graphics card and little processor: about a tenth of one core of a Raspberry Pi for six or seven players, measured while the
+     games ran on the same Pi. 16 rooms take 5 MB of memory, 256 take 26 MB. So it can go into the server program there is already, and into its container.
    - What it cannot do: notice that somebody cheats by calculating. It compares the numbers for the state that all send now and then, and says who is alone with theirs.
 2. **No press is lost.** A button pressed in inputs that came too late counts in the next step, as `TakeNewestData` does today.
 3. **Each player has a delay of its own**: the way to the server and back, plus what its own network needs as a reserve against changes. Who is near does not wait for who is far.

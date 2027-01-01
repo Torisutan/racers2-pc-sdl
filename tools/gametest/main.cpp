@@ -790,7 +790,11 @@ static void TestNetworkManager()
     // One leaves, then the host.
     client.network.CloseClient();
     CHECK(client.List().empty() && client.network.GetConnectionStatus() == 0);
-    CHECK(UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; }));
+    const unsigned int leftAt = PlatformMilliseconds();
+    const bool isSeen = UpdateUntil({ &host, &other }, [&] { return host.List().size() == 2 && other.List().size() == 2; });
+    CHECK(isSeen);
+    if (!isSeen)
+        printf("After %u ms the host knows %d players, the other guest %d\n", PlatformMilliseconds() - leftAt, (int)host.List().size(), (int)other.List().size());
     CHECK(host.List() == std::vector<int>({ 1, 3 }));
     host.network.CloseServer();
     CHECK(UpdateUntil({ &other }, [&] { return other.network.GetConnectionStatus() == 0 && other.List().empty(); }));
