@@ -373,6 +373,16 @@ void cMetalObjects::MakePrepared(sPipeline &prepared) const
     prepared.state = MADE;
 }
 
+void cMetalObjects::WaitForPrepared(float seconds) const
+{
+    const unsigned long long start = PlatformTicks(), last = start + (unsigned long long)(seconds * (float)PlatformTicksPerSecond());
+    const auto IsMade = [](const sPipeline &prepared) { return prepared.state == MADE; };
+    while (!std::all_of(m_prepared.begin(), m_prepared.end(), IsMade) && PlatformTicks() < last)
+        PlatformSleepUntil(PlatformTicks() + PlatformTicksPerSecond() / 200);
+    Log("Metal: waited %.0f ms for pipelines, %u of %u are ready", (double)(PlatformTicks() - start) * 1000.0 / (double)PlatformTicksPerSecond(),
+        (unsigned)std::count_if(m_prepared.begin(), m_prepared.end(), IsMade), (unsigned)m_prepared.size());
+}
+
 id<MTLRenderPipelineState> cMetalObjects::GetPipeline(const sLook &look)
 {
     sPipeline *found = 0;
