@@ -49,7 +49,7 @@ B: modern. Only begins when A is released
   The vertices (`Points`) belong to one object, so each is drawn by itself. Without addresses there are no light probes, and nothing that follows rays of our own
 - [x] B2 Textures: as each object is drawn by itself, a draw call gets only its own (two or the four of the ground, bumps, shadows, ice and what the picture itself has: about 15), and its material says which slot. With tables of 24
   the Iris Pro compiles all 30 shaders without rays, in Metal 2.3, which macOS 11 has
-- [ ] B2a `tools/shaders.py` writes these shaders for Metal, with fixed slots, and a test on the Mac makes them all
+- [x] B2a `MetalModernShaders.h`: slot 0 what Vulkan pushes, 1 to 10 the tables (`eMetalTable`), textures 0 to 23, cubes 24 to 47, samplers 0 to 8. `metaltest` makes them all
 - [ ] B2b What `VulkanObjects.cpp` gathers of a scene (tables, order of the draw calls) without Vulkan in it, so that both can use it. The pictures of `/renderer modern` stay the same to the last bit
 - [ ] B2c `/renderer metalmodern`: world, shadows of the sun and the last pass, which is the low level. Compared with Vulkan's pictures
 - [ ] B2d The middle level: occlusion and steady edges
@@ -80,6 +80,8 @@ Sent in one piece at the end it took 10.2 and 8.4; so the graphics card gets wha
 - In a `.mm` the game's headers come before Apple's, which have an enum with values called `cFile` and `cObject`
 - Slots in all shaders: buffers 0 what Vulkan pushes, 1 the values of a model, 2 the lights, 30 the vertices, 29 what vertices lack; textures and samplers 0 to 3
 - `MTL_SHADER_VALIDATION=1` cannot be used on the Iris Pro: Apple's compiler breaks off with it
+- The modern shaders take 4.5 s the first time on the Iris Pro, all after each other, 1.8 of them for `object.frag`; from then on macOS has them (0.1 s). So threads have to make them from the start on, and the constants must cut off
+  what the level does not use. `spirv-opt -O` before the translation does not help (5.6 instead of 5.8 s for the whole test) and loses a slot
 - All 227 combinations of classic shaders and constants take 6.3 s the first time, 0.1 s after that, as macOS keeps them. So a thread makes them from the start on, as for Vulkan
 - The clip space is that of Direct3D (depth 0 to 1, y up), so `ToCard` changes nothing, unlike for OpenGL and Vulkan. The first row of a texture is its top one
 
