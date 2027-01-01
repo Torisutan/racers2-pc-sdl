@@ -25,7 +25,8 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
 **C. Real time: samples**
 - [x] C0 Caves (`paint.glsl`): twice the light that somebody painted into vertices is light here, and a little that is everywhere (`LEAST`), both only for rays that meet no sky. So caves glow as in 2001 and the
   road is seen (Mars, track 1), while places in the open change by 2 of 255 at most. `/answer` and `/furnace` know no `LEAST`. The modern renderer with probes was as dark; its probes now also keep how much of
-  what is around them is not the sky (`closed`), and it looks the same as the path tracer there. That costs 0.05 ms of about 5 (RX 9060 XT, 1920 x 1080)
+  what is around them is not the sky (`closed`), and it looks the same as the path tracer there. That costs 0.05 ms of about 5 (RX 9060 XT, 1920 x 1080).
+  Error at the twenty places 0.1815, before 0.1823; Mars 0.090 instead of 0.100, but the forest of Dino Island (place 2) is 26 % too bright instead of 11. Counting the ground below a probe as open changed nothing
 - [ ] C1 One path for each pixel, blue noise over space and time
 - [ ] C2 ReSTIR DI for all lights
 - [ ] C3 ReSTIR GI, then ReSTIR PT with the "enhanced" changes: pairs of neighbours, footprint for reconnecting, duplication maps, direct and bounced light in one reservoir
