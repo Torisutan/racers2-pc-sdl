@@ -65,7 +65,8 @@ B: modern. Only begins when A is released
     pixels at a time, world 19 to 13 ms. The place in the map of shadows from the vertices: slower (more values for each pixel), taken back.
   - Whole races at 1440x900, graphics chip / whole picture: world 3 20 / 28 ms, world 2 26 / 36, world 0 25 / 34. Classic: 6 / 9 to 11.
   - Left for B3 (world 2: ground 8.5 ms, models 4.8, all without shading 3.2, shadows 3.5): the same for the models; 4 ms of the processor for 2600 draw calls, 2250 of them for the shadows (put together what shares its points).
-- [ ] B2d The middle level: occlusion and steady edges
+- [x] B2d The middle level (`/quality middle`; above it the same): occlusion and steady edges, each also alone with `/occlusion` and `/antialias`. Mean difference to Vulkan's pictures at most 0.02 of 255 in all worlds
+  At 1440 x 900 the graphics chip needs 37 to 43 ms in world 2 and 31 in world 3, low 24 to 27 and 18. So low stays the default until B3
 - [ ] B3 What the shaders with our own rays cost there. The quality test at the start has to choose what such a card can do at 30 pictures a second; if that is no better than the classic one, it is for newer Macs only, with a message
   Estimated on 2027-01-01 with the quality test alone (`speed.frag`, written in Metal), before anything is ported: Iris Pro 8 to 9 ms at 1280 x 720 and 12 to 13 at 1440 x 900, like an Iris Xe under Vulkan at the first
   size. By the factors of the test, low would cost about 14 ms at 1440 x 900 (10 to 19, as the factor was 0.8 to 1.5 on other chips), middle 21. So it is worth it; only the real passes can tell for sure

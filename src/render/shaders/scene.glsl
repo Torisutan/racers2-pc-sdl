@@ -107,8 +107,9 @@ layout(set = 1, binding = 6, scalar) readonly buffer BoundMoves { sMove all[]; }
 #define Materials(address) boundMaterials
 #define Lights(address) boundLights
 struct Points { uvec2 slot; };      // 0 = of the object, 1 = where they were in the last picture (moved.vert)
+Points GetOldPoints() { return Points(uvec2(1)); }     // before the next line, which would turn it into 0
 #define Points(address) Points(uvec2(0))
-#define OldPoints(address) Points(uvec2(1))
+#define OldPoints(address) GetOldPoints()
 #if MOVED
 layout(set = 1, binding = 9, scalar) readonly buffer BoundOldPoints { uint all[]; } boundOldPoints;
 uint Word(Points points, uint at) { return points.slot.x == 0 ? boundPoints.all[at] : boundOldPoints.all[at]; }

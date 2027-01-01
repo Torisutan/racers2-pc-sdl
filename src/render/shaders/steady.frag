@@ -5,6 +5,7 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_nonuniform_qualifier : require
 #extension GL_EXT_samplerless_texture_functions : require
+#include "slots.glsl"
 #include "movement.glsl"
 #include "moved.glsl"
 layout(set = 0, binding = 0) uniform texture2D pictures[];
@@ -33,16 +34,16 @@ ivec2 Inside(ivec2 pixel) { return clamp(pixel, area.xy, area.xy + area.zw - 1);
 // What is no number, or endless, would stay for ever and spread from picture to picture.
 const float MOST_LIGHT = 1000.0;
 vec3 Sane(vec3 light) { return any(isnan(light)) ? vec3(0.0) : clamp(light, 0.0, MOST_LIGHT); }
-vec3 GetLight(ivec2 pixel) { return ToBox(Tame(Sane(texelFetch(pictures[light], Inside(pixel), 0).rgb))); }
+vec3 GetLight(ivec2 pixel) { return ToBox(Tame(Sane(texelFetch(pictures[SLOT(light, 0)], Inside(pixel), 0).rgb))); }
 
 // With a curve through four pixels each way, else everything gets softer with every picture that moves. The corners are left out.
 vec3 GetBefore(vec2 at)
 {
-    const vec2 size = vec2(textureSize(pictures[before], 0)), middle = floor(at - 0.5) + 0.5, f = at - middle;
+    const vec2 size = vec2(textureSize(pictures[SLOT(before, 3)], 0)), middle = floor(at - 0.5) + 0.5, f = at - middle;
     const vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2;
     const vec2 low = vec2(area.xy) + 0.5, high = vec2(area.xy + area.zw) - 0.5;
     const vec2 p0 = clamp(middle - 1.0, low, high) / size, p12 = clamp(middle + w2 / w12, low, high) / size, p3 = clamp(middle + 2.0, low, high) / size;
-#define LOOK(x, y) textureLod(sampler2D(pictures[before], samplers[0]), vec2(x, y), 0.0).rgb
+#define LOOK(x, y) textureLod(sampler2D(pictures[SLOT(before, 3)], samplers[0]), vec2(x, y), 0.0).rgb
     const float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
     return Sane((LOOK(p12.x, p0.y) * a + LOOK(p0.x, p12.y) * b + LOOK(p12.x, p12.y) * c + LOOK(p3.x, p12.y) * d + LOOK(p12.x, p3.y) * e) / (a + b + c + d + e));
 }
@@ -51,17 +52,17 @@ void main()
 {
     const ivec2 pixel = ivec2(gl_FragCoord.xy);
     if (camera < 0) {
-        colour = vec4(Sane(texelFetch(pictures[light], pixel, 0).rgb), 0.0);
+        colour = vec4(Sane(texelFetch(pictures[SLOT(light, 0)], pixel, 0).rgb), 0.0);
         return;
     }
     // The nearest thing around decides where this was, so that the smooth edge of a car goes with the car.
     ivec2 nearest = pixel;
-    float least = texelFetch(pictures[depth], pixel, 0).r;
+    float least = texelFetch(pictures[SLOT(depth, 1)], pixel, 0).r;
     const float near = 1.0 - least;         // kept with the light: 0 = endlessly far away
     float nearBefore = 1000.0;              // what is to be expected there
     for (int i = 0; i < 4; i++) {
         const ivec2 there = Inside(pixel + ivec2((i & 1) * 2 - 1, (i >> 1) * 2 - 1));
-        const float other = texelFetch(pictures[depth], there, 0).r;
+        const float other = texelFetch(pictures[SLOT(depth, 1)], there, 0).r;
         if (other < least) {
             least = other;
             nearest = there;
@@ -73,7 +74,7 @@ void main()
         least = 1.0 - near;
         nearest = pixel;
     }
-    vec2 way = texelFetch(pictures[moved], nearest, 0).rg;
+    vec2 way = texelFetch(pictures[SLOT(moved, 2)], nearest, 0).rg;
     if (way.x == STANDS) {
         const vec2 at = (gl_FragCoord.xy - vec2(area.xy)) / vec2(area.zw) * 2.0 - 1.0;
         const vec4 there = Movements(movements).all[camera].toBefore * vec4(at, least - 1.0, 1.0);
@@ -84,7 +85,7 @@ void main()
     const vec2 from = gl_FragCoord.xy + way * 0.5 * vec2(area.zw);
     const vec3 now = GetLight(pixel);
     // Something nearer was there: this place has only now come out from behind it.
-    const bool covered = texelFetch(pictures[before], Inside(ivec2(floor(from))), 0).a > nearBefore * 1.1 + 0.00001;
+    const bool covered = texelFetch(pictures[SLOT(before, 3)], Inside(ivec2(floor(from))), 0).a > nearBefore * 1.1 + 0.00001;
     if (covered || !(all(greaterThanEqual(from, vec2(area.xy))) && all(lessThanEqual(from, vec2(area.xy + area.zw))))) {
         colour = vec4(Free(FromBox(now)), near);
         return;
