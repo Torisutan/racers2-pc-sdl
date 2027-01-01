@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Compiles the shaders in src/render/shaders for Vulkan and writes them to VulkanShaders.h, ModernShaders.h,
-ScreenShaders.h, PassShaders.h, ReferenceShaders.h and FsrShaders.h beside them.
+ScreenShaders.h, PassShaders.h, ReferenceShaders.h and FsrShaders.h beside them. MetalShaders.h has those of the
+old renderers as text in the language of Metal.
 
-Only needed after changing one of them. Wants glslangValidator and spirv-val (Vulkan SDK, or the packages glslang and spirv-tools). CMake checks
+Only needed after changing one of them. Wants glslangValidator, spirv-val and spirv-cross (Vulkan SDK, or the packages glslang, spirv-tools
+and spirv-cross). CMake checks
 whether the headers belong to the shaders, by the checksum in them.
 """
 import array
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -103,5 +106,40 @@ def write_header(header, target, shaders):
         file.write('\n'.join(lines) + '\n')
 
 
+# Where Metal finds textures and samplers, by their name in the shaders
+METAL_TEXTURES = {'picture': 0, 'picture0': 0, 'second': 1, 'picture1': 1, 'picture2': 2, 'picture3': 3}
+
+
+def metal_buffer(name, text):
+    """The same slots for all shaders: 0 what Vulkan pushes (sPushed), 1 the values of a model (sModelBlock), 2 the lights."""
+    content = re.search(r'struct %s\n{(.*?)\n};' % name, text, re.DOTALL).group(1)
+    for part, slot in (('transform;', 0), ('leastAlpha;', 0), ('toCamera;', 1), (' lights[', 2)):
+        if part in content:
+            return slot
+    raise SystemExit('No slot is known for the block %s of a shader for Metal' % name)
+
+
+def translate_for_metal(file, settings, folder):
+    """As text, which the game compiles at its start: Apple's tools without Xcode have no compiler for it."""
+    out = os.path.join(folder, 'metal.spv')
+    subprocess.run(['glslangValidator', '--target-env', 'vulkan1.1', *settings, '-o', out, os.path.join(FOLDER, file)], check=True, stdout=subprocess.DEVNULL)
+    text = subprocess.run(['spirv-cross', '--msl', '--msl-version', '20300', out], check=True, capture_output=True, text=True).stdout
+    text = re.sub(r'constant (\w+)& (\w+) \[\[buffer\(\d+\)\]\]', lambda m: 'constant %s& %s [[buffer(%d)]]' % (m[1], m[2], metal_buffer(m[1], text)), text)
+    text = re.sub(r'(\w+) \[\[texture\(\d+\)\]\]', lambda m: '%s [[texture(%d)]]' % (m[1], METAL_TEXTURES[m[1]]), text)
+    text = re.sub(r'(\w+)Smplr \[\[sampler\(\d+\)\]\]', lambda m: '%sSmplr [[sampler(%d)]]' % (m[1], METAL_TEXTURES[m[1]]), text)
+    return text.strip()
+
+
+def write_metal_header(shaders):
+    with tempfile.TemporaryDirectory() as folder:
+        lines = ['// Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.', '// checksum: ' + checksum()]
+        for name, file, settings in shaders:
+            lines += ['', ' '.join(['//', file] + settings), 'static const char %s[] = R"metal(' % name.replace('Code', 'Text') + translate_for_metal(file, settings, folder),
+                      ')metal";']
+    with open(os.path.join(FOLDER, 'MetalShaders.h'), 'w', encoding='ascii', newline='\n') as file:
+        file.write('\n'.join(lines) + '\n')
+
+
 for one in HEADERS:
     write_header(*one)
+write_metal_header(OLD)

@@ -72,10 +72,10 @@ foreach(shader IN LISTS LR2_SHADERS)
 endforeach()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LR2_SHADERS} src/render/shaders/VulkanShaders.h
              src/render/shaders/ModernShaders.h src/render/shaders/ScreenShaders.h src/render/shaders/PassShaders.h src/render/shaders/ReferenceShaders.h
-             src/render/shaders/ProbeShaders.h src/render/shaders/FsrShaders.h)
+             src/render/shaders/ProbeShaders.h src/render/shaders/FsrShaders.h src/render/shaders/MetalShaders.h)
 string(REPLACE "\r\n" "\n" LR2_SHADER_TEXT "${LR2_SHADER_TEXT}")
 string(SHA256 LR2_SHADER_CHECKSUM "${LR2_SHADER_TEXT}")
-foreach(header VulkanShaders.h ModernShaders.h ScreenShaders.h PassShaders.h ReferenceShaders.h ProbeShaders.h FsrShaders.h)
+foreach(header VulkanShaders.h ModernShaders.h ScreenShaders.h PassShaders.h ReferenceShaders.h ProbeShaders.h FsrShaders.h MetalShaders.h)
     file(STRINGS src/render/shaders/${header} LR2_SHADER_LINE REGEX "^// checksum: ")
     if(NOT LR2_SHADER_LINE STREQUAL "// checksum: ${LR2_SHADER_CHECKSUM}")
         message(FATAL_ERROR "The shaders in src/render/shaders have changed. Start tools/shaders.py, which compiles them.")
@@ -159,6 +159,18 @@ target_link_libraries(nettest PRIVATE monocypher)
 # Tests what the port has beyond the original.
 add_executable(gametest EXCLUDE_FROM_ALL tools/gametest/main.cpp $<TARGET_OBJECTS:racers2_objects>)
 target_link_libraries(gametest PRIVATE racers2_settings)
+
+# Does the graphics card take the shaders for Metal, and are they drawn with what they should be?
+if(APPLE)
+    enable_language(OBJCXX)
+    set(CMAKE_OBJCXX_STANDARD 17)
+    set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)
+    set(CMAKE_OBJCXX_EXTENSIONS OFF)
+    add_executable(metaltest EXCLUDE_FROM_ALL tools/metaltest/main.mm)
+    target_include_directories(metaltest PRIVATE include src/render)
+    target_compile_options(metaltest PRIVATE -fobjc-arc ${LR2_STRICT})
+    target_link_libraries(metaltest PRIVATE "-framework Metal" "-framework Foundation" "-framework CoreGraphics")
+endif()
 
 # Compares functions with the results of the original in tools/retailtest/reference.txt, and in 32-bit Windows with the
 # original exe itself, whose code is called at its own address.
