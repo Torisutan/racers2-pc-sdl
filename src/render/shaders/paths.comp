@@ -28,9 +28,11 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Pat
 
 #define IS_WHITE (Path(more).isWhite != 0)
 #define SKY_FROM vec3(0.0)
+#define EVEN
 #include "path.glsl"
 
 const int MOST_BOUNCES = 64;            // hardly any path gets there
+const int EVEN_BOUNCES = 2;            // further on the light comes from everywhere, and even numbers help no more
 const int SURE_BOUNCES = 3;             // after so many a path may end by chance, the darker it is the sooner. Those that go on count for the others
 
 vec3 Follow(vec2 pixel, Path path)
@@ -77,11 +79,15 @@ vec3 Follow(vec2 pixel, Path path)
         if (matt + mirrored <= 0.0)
             return light;
         from = place.at + place.facing * (0.001 + 0.000008 * max(abs(place.at.x), max(abs(place.at.y), abs(place.at.z))));
+        even = bounce < EVEN_BOUNCES ? bounce * 4 + 1 : -1;
         light += left * GetDirect(place, from, -way, path.lamps, path.isWhite != 0 ? 0 : path.numLamps);
+        if (even >= 0)
+            even = bounce * 4 + 3;      // it may have needed fewer numbers
         // Either what it mirrors or what is under that, the more light the more often
         const float share = mirrored / (matt + mirrored);
         const bool isMirrored = GetChance().x < share;
         const vec2 by = GetChance();
+        even = -1;
         float wide = WIDE;
         if (isMirrored) {
             vec3 part;
@@ -125,7 +131,10 @@ void main()
     Path path = Path(more);
     const uvec2 there = uvec2(corner + pixel);
     chance = uvec4(there, path.number, 0);
-    vec3 light = Follow(vec2(pixel) + GetChance() - 0.5, path);
+    even = 0;
+    const vec2 inside = GetChance();
+    even = -1;
+    vec3 light = Follow(vec2(pixel) + inside - 0.5, path);
     if (any(isnan(light)) || any(isinf(light)))         // a triangle without a size
         light = vec3(0.0);
     const uint number = there.y * width + there.x;

@@ -14,8 +14,16 @@ layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Lam
 // Everything by chance comes from the pixel and the number of the path, so the same picture is the same again.
 // Jarzynski, Olano: "Hash Functions for GPU Rendering", 2020 (pcg4d)
 uvec4 chance;
+#ifdef EVEN
+#include "even.glsl"
+int even = -1;          // the next number comes from GetEven and is for this use. -1 = it has nothing to do with those of the neighbours
+#endif
 vec2 GetChance()
 {
+#ifdef EVEN
+    if (even >= 0)
+        return GetEven(chance.xy, chance.z, even++);
+#endif
     chance.w++;
     uvec4 v = chance * 1664525u + 1013904223u;
     v += v.yzxy * v.wxyz;

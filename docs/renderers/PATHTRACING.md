@@ -27,7 +27,11 @@ The test card (RADV, Mesa 26.3) has ray query, ray tracing pipelines, position f
   road is seen (Mars, track 1), while places in the open change by 2 of 255 at most. `/answer` and `/furnace` know no `LEAST`. The modern renderer with probes was as dark; its probes now also keep how much of
   what is around them is not the sky (`closed`), and it looks the same as the path tracer there. That costs 0.05 ms of about 5 (RX 9060 XT, 1920 x 1080).
   Error at the twenty places 0.1815, before 0.1823; Mars 0.090 instead of 0.100, but the forest of Dino Island (place 2) is 26 % too bright instead of 11. Counting the ground below a probe as open changed nothing
-- [ ] C1 One path for each pixel, blue noise over space and time
+- [x] C1a Numbers by chance that are spread over space and time together (`even.glsl`): for the place in the pixel and the first two bounces. What is left of the noise after smoothing over 1 to 4 pixels (variance,
+  against plain random numbers, 2 to 64 paths, 640 x 360): Sandy Bay 0.5 to 0.6, Mars 0.7, Arctic 0.7 to 0.9. Each path takes 2 % longer. Tried: the same points moved on for each path (better for a single path,
+  0.6 to 0.9, but 1.0 to 1.2 from two on), and time as the highest bit in each cube of the Z (0.6 to 0.9)
+- [ ] C1b One path for each pixel in each picture while everything moves, with the commands of the picture itself: now only what the first rays hit is shown then. Count the numbers over the pictures, or the noise
+  stands still. A path takes 15 ms at 1920 x 1080 (RX 9060 XT), so find out where that goes and where a path may end
 - [ ] C2 ReSTIR DI for all lights
 - [ ] C3 ReSTIR GI, then ReSTIR PT with the "enhanced" changes: pairs of neighbours, footprint for reconnecting, duplication maps, direct and bounced light in one reservoir
 - [ ] C4 A radiance cache in a hash table in the world, so that paths end after one or two bounces
