@@ -3,12 +3,18 @@
 // `relay`: kilobytes per second that it may pass on for players who cannot reach each other; 0 = none.
 // `rooms`: so many races at once can run on the server itself (include/NetRooms.h); 0 = none.
 #include <chrono>
+#include <csignal>
 #include <memory>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "NetServer.h"
 #include "PlatformNetwork.h"
+
+static volatile std::sig_atomic_t mustEnd = 0;
+extern "C" {
+static void End(int) { mustEnd = 1; }
+}
 
 static unsigned int Milliseconds()
 {
@@ -56,7 +62,9 @@ int main(int argc, char **argv)
     printf("Listening on port %ld, %ld rooms\n", port, rooms);
     fflush(stdout);
     // It says how many games there are, but writes nobody's address down.
-    for (int told = 0, toldPublic = 0, toldRelays = 0, toldPlayers = 0;;) {
+    std::signal(SIGINT, End);
+    std::signal(SIGTERM, End);
+    for (int told = 0, toldPublic = 0, toldRelays = 0, toldPlayers = 0; mustEnd == 0;) {
         PlatformWaitForPacket(socket, races.GetWait(Milliseconds()));
         sPlatformAddress from;
         unsigned char packet[PLATFORM_PACKET_SIZE];
@@ -76,4 +84,8 @@ int main(int argc, char **argv)
         toldRelays = relays;
         toldPlayers = players;
     }
+    races.Close();          // the players hear of it at once, and go on alone
+    puts("The server ends");
+    PlatformCloseSocket(socket);
+    return 0;
 }

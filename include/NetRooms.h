@@ -22,6 +22,7 @@ public:
     // Each round: TakePacket for every packet that has come, then Update. True: it was for a room.
     bool TakePacket(const sPlatformAddress &from, const unsigned char *packet, int size, unsigned int now);
     void Update(unsigned int now);
+    void Close();                                       // the server ends, and says so to all players
     unsigned int GetWait(unsigned int now) const;       // milliseconds until there is something to do
 
     int  GetCount() const { return (int)m_rooms.size(); }

@@ -105,6 +105,12 @@ void cNetRooms::Update(unsigned int now)
     }
 }
 
+void cNetRooms::Close()
+{
+    for (sRoom &room : m_rooms)
+        room.room->Close();
+}
+
 unsigned int cNetRooms::GetWait(unsigned int now) const
 {
     unsigned int wait = LONGEST_REST;

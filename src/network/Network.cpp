@@ -585,7 +585,7 @@ private:
         if (state == m_told)
             return;
         m_told = state;
-        const char *const text = state == NET_INTRODUCTION_WAITING ? "no answer from the server"
+        const char *const text = state == NET_INTRODUCTION_WAITING ? "waiting for the server to answer"
                                : state == NET_INTRODUCTION_DONE ? (introduction.IsListing() ? "the server has sent its list" : introduction.IsAsking() ? "the server knows the game" : "signed in at the server")
                                : state == NET_INTRODUCTION_UNKNOWN ? "the server knows no game with this code"
                                : state == NET_INTRODUCTION_OTHER_NETWORK ? "one of the two has only IPv4 and the other one only IPv6, so it has to go through the server"

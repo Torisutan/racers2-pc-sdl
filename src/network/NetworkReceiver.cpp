@@ -342,6 +342,7 @@ void cNetworkControl::StartTheRace()
 // As when the host has gone.
 void cNetworkControl::LeaveLobby()
 {
+    MyPrintf("Network: the host or the server has gone, so the lobby is closed\n");
     if (m_netMode == 1)
         StopServer();
     else

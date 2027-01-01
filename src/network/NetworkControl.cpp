@@ -657,11 +657,7 @@ void cNetworkControl::MaintainPlayerData(float dt)
                     if (m_players[i].m_absentTime > g_2_5342b8) {
                         if (id == gpNetworkManager->GetHostPlayerGameID() && m_netMode == 2) {
                             if (m_clientState <= 6) {      // port: retail 4 only, but there are no racers yet in 5 and 6
-                                StopClient();
-                                gTheGameManager.m_menuMgr->PopMenu(1, 1);
-                                sPoint pt(0.5f, 0.5f);
-                                gTheGameManager.m_secondaryMgr->m_messageBox->Begin(0x10c, pt, 0.8f);
-                                m_connectTimeout = 5.0f;
+                                LeaveLobby();
                             } else if (m_forceEndRace == 0) {       // port: retail does it again in every step, so the box stays
                                 for (j = 0; j < gpRaceData->m_numRacers; j++) {
                                     if (gpRaceData->m_racers[j]->m_racerControl == 3)

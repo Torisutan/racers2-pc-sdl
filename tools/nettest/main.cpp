@@ -2310,6 +2310,16 @@ static void TestServerRooms(const sNetworkQuality &quality, unsigned int seed, e
     CHECK(EnterRoom(internet, *fourth, ANY_ROOM, 30000) >= 0 && fourth->session.GetOwnNumber() == 1 && rooms.GetUsedCount() == 2);
 }
 
+// The players hear at once that the server ends.
+static void TestServerEnds()
+{
+    cInternet internet(6, GoodNetwork, 1000, 2);
+    const std::unique_ptr<cHome> first(new cHome(internet, HOME4, ROUTER_PORT)), second(new cHome(internet, AWAY6, ROUTER_PORT));
+    CHECK(EnterRoom(internet, *first, ANY_ROOM, 30000) >= 0 && EnterRoom(internet, *second, ANY_ROOM, 30000) >= 0 && internet.rooms->GetUsedCount() == 2);
+    internet.rooms->Close();
+    CHECK(internet.StepUntil(200, [&] { return first->session.GetEnd() == NET_END_HOST_LEFT && second->session.GetEnd() == NET_END_HOST_LEFT; }) >= 0);
+}
+
 // Who only wants to keep the server busy.
 static void TestRoomTickets()
 {
@@ -2345,6 +2355,7 @@ static void TestIntroduction()
     for (unsigned int seed = 710; seed < 720; seed++)
         TestServerRooms({ 20, 10, 10, 200 }, seed, ROUTER_PORT);
     TestRoomTickets();
+    TestServerEnds();
     unsigned int next = 90;
     for (int i = 0; i < 4; i++) {
         TestPublicGame({ 0, 0, 20, 60 }, next++, i % 2 == 0, i % 2 == 0, i < 2 ? ROUTER_PORT : ROUTER_OTHER_PORTS);
