@@ -72,7 +72,7 @@ A release is a pre-release with a tag `vX.Y.Z-beta.N`. Before it is published, i
 
 ## Now
 
-- METAL B3
+- PATHTRACING C0, then C and D (METAL is done but for B4, which needs somebody with a newer Mac)
 
 ## Waiting for the owner
 

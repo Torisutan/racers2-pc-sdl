@@ -10,6 +10,10 @@ const vec2 SEARCH[5] = vec2[](vec2(0.0), vec2(0.9, 0.4), vec2(-0.4, 0.9), vec2(-
 // The edge of a shadow gets wider with the distance. Else it is the same everywhere, for small graphics chips
 layout(constant_id = 3) const bool soft = true;
 
+#if BOUND               // Metal: the graphics chip compares and mixes the four pixels itself
+layout(set = 0, binding = 3) uniform sampler2DShadow shadowMap;
+float Compare(uint map, vec2 at, float depth, vec2 across) { return textureLod(shadowMap, vec3(at / across, depth), 0.0); }
+#else
 // `map` is the same for all that is drawn, so it needs no nonuniformEXT, which costs a lot here.
 // The four pixels around a place, each compared, and mixed as if the picture were smooth.
 float Compare(uint map, vec2 at, float depth, vec2 across)
@@ -18,8 +22,30 @@ float Compare(uint map, vec2 at, float depth, vec2 across)
     const vec4 lit = step(vec4(depth), textureGather(sampler2D(pictures[SLOT(map, 4)], samplers[4]), (corner + 1.0) / across));
     return mix(mix(lit.w, lit.z, part.x), mix(lit.x, lit.y, part.x), part.y);
 }
+#endif
 
 // 1 = all of it. `normal` is one long.
+#if BOUND               // what the one below does without `soft`, in an order that took an Intel Iris Pro half of the time
+float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
+{
+    vec3 there = vec3(0.0);
+    float outside = 0.0;
+    uint i = first;
+    for (; i < first + count; i++) {        // only which tile it is: pixels beside each other may find another one, and all of them wait for what is done in here
+        there = TILE(i).toTile * vec4(seen + normal * TILE(i).pixel * 1.5, 1.0);
+        outside = max(abs(there.x), abs(there.y));
+        if (outside <= 1.0 - TILE(i).edge && there.z <= 1.0)
+            break;
+    }
+    if (i == first + count)
+        return 1.0;
+    const vec2 across = vec2(textureSize(shadowMap, 0)), at = TILE(i).corner + (there.xy * 0.5 + 0.5) * TILE(i).size;
+    float light = 0.5 * (Compare(map, at - 0.5, there.z, across) + Compare(map, at + 0.5, there.z, across));
+    if (light > 0.0 && light < 1.0)         // else these two have seen seven of the nine pixels, and all are the same
+        light = 0.5 * light + 0.25 * (Compare(map, at + vec2(0.5, -0.5), there.z, across) + Compare(map, at + vec2(-0.5, 0.5), there.z, across));
+    return i + 1 == first + count ? mix(light, 1.0, smoothstep(0.8, 1.0 - TILE(i).edge, outside)) : light;
+}
+#else
 float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
 {
     for (uint i = first; i < first + count; i++) {
@@ -60,6 +86,7 @@ float GetSunShadow(uint first, uint count, uint map, vec3 seen, vec3 normal)
     }
     return 1.0;
 }
+#endif
 
 // With a single look, for what has no surface, like smoke.
 float GetSunInAir(uint first, uint count, uint map, vec3 seen)

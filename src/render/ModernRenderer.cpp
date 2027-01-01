@@ -16,6 +16,7 @@
 #include "Reference.h"
 #include "RenderBackends.h"
 #include "SkyLight.h"
+#include "QualityTest.h"
 #include "SpeedTest.h"
 #include "GameControl.h"
 #include "StateHash.h"
@@ -378,42 +379,16 @@ int cModernRenderer::OpenOutput()
 }
 
 static const float SPEED_TO_LOW = 1.1f;         // milliseconds of the low level for each of the test: 0.8 to 1.5 on four chips
-static const float MOST_TIME = 16.7f;           // milliseconds for a picture: 60 in a second
-
-// "Quality: automatic": how long each level would take on this graphics card, as the parts of the picture cost nearly the same compared to each other on all of
-// them (RASTER.md E3). It is asked once and kept in settings.ini. Not in tests, whose pictures must not depend on the clock; "/speedtest" asks there as well, and again.
+// See QualityTest.h
 void cModernRenderer::TestLevel()
 {
-    const int isTest = CmdLine_HasArg("/fast") || CmdLine_HasArg("/between") || CmdLine_HasArg("/statehash") || CmdLine_HasArg("/pictures") || CmdLine_HasArg("/times");
     m_testedLevel = -1;
-    if (m_followsRays || (!CmdLine_HasArg("/speedtest") && (isTest || WantedLevel() >= 0)))
+    if (m_followsRays || (WantedLevel() >= 0 && !CmdLine_HasArg("/speedtest")))
         return;
     const VkPhysicalDeviceProperties &card = m_device.m_properties;
     const int width = g_screenSize->w, height = g_screenSize->h;
-    unsigned about = 1;                 // another number here makes everybody ask again
-    for (const unsigned part : { card.vendorID, card.deviceID, (unsigned)width, (unsigned)height })
-        about = about * 16777619u + part;
-    const int thisCard = (int)(about & 0x7fffffffu);
-    int level, forCard;
-    if (!CmdLine_HasArg("/speedtest") && cGameManager::ReadSetting("Rendering", "TestedFor", &forCard) && forCard == thisCard &&
-        cGameManager::ReadSetting("Rendering", "TestedQuality", &level) && level >= 1 && level <= NUM_LEVELS) {
-        m_testedLevel = level - 1;
-        return;
-    }
-    const float time = MeasureSpeed(m_device, m_window, m_textureTable, width, height);
-    if (time <= 0.0f)
-        return;
-    static const float costs[NUM_LEVELS] = { 1.0f, 1.55f, 2.75f, 4.2f };       // compared to low
-    const float low = time * SPEED_TO_LOW;
-    m_testedLevel = LEVEL_LOW;
-    for (int i = LEVEL_MIDDLE; i < (m_device.m_hasRays ? NUM_LEVELS : LEVEL_HIGHEST); i++)
-        if (low * costs[i] <= MOST_TIME)
-            m_testedLevel = i;
-    Log("The graphics card needs %.2f ms for the test at %d x %d, so the quality is %d of 4", (double)time, width, height, m_testedLevel + 1);
-    if (!isTest) {
-        cGameManager::WriteSetting("Rendering", "TestedQuality", m_testedLevel + 1);
-        cGameManager::WriteSetting("Rendering", "TestedFor", thisCard);
-    }
+    m_testedLevel = TestQuality({ card.vendorID, card.deviceID, (unsigned)width, (unsigned)height }, m_device.m_hasRays ? QUALITY_HIGHEST : QUALITY_HIGH, SPEED_TO_LOW,
+                                [&] { return MeasureSpeed(m_device, m_window, m_textureTable, width, height); }) - 1;
 }
 
 int cModernRenderer::StartOutput()

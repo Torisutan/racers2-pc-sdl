@@ -191,6 +191,7 @@ set(LR2_SOURCES
     src/render/ModernScene.cpp
     src/render/SceneObjects.cpp
     src/render/SoftRays.cpp
+    src/render/QualityTest.cpp
     src/render/ShaderRenderer.cpp
     src/render/OpenGL.cpp
     src/render/OpenGLState.cpp

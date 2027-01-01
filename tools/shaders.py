@@ -135,6 +135,7 @@ def translate_for_metal(file, settings, folder):
 # The modern ones: what Vulkan pushes is in slot 0, and after it the tables of scene.glsl, by their number there. Each draw call gets its own few textures (METAL.md, B2)
 METAL_TABLES = ['Cameras', 'Objects', 'Materials', 'Lights', 'Points', 'Tiles', 'Moves', 'Movements', 'Exposures', 'OldPoints']
 METAL_PICTURES = 24         # so many flat ones, then as many cubes
+METAL_COMPARE = 11          # the sampler for the map of shadows, after NUM_SAMPLERS of slots.glsl
 METAL_LEFT_OUT = ('raycheck.comp', 'hits.comp', 'surfaces.frag')
 
 
@@ -166,6 +167,8 @@ def translate_modern_for_metal(file, settings, folder, sources):
 
     text = re.sub(r'((?:const )?(?:device|constant) )(\w+)& (\w+) \[\[buffer\(\d+\)\]\]', slot, text)
     text = re.sub(r'(> \w+) \[\[texture\(\d+\)\]\]', lambda m: '%s [[texture(%d)]]' % (m[1], METAL_PICTURES if m[1].endswith(' cubes') else 0), text)
+    text = text.replace('shadowMap [[texture(0)]]', 'shadowMap [[texture(%d)]]' % (2 * METAL_PICTURES))
+    text = re.sub(r'shadowMapSmplr \[\[sampler\(\d+\)\]\]', 'shadowMapSmplr [[sampler(%d)]]' % METAL_COMPARE, text)
     return text.strip()
 
 
@@ -173,7 +176,7 @@ def write_modern_metal_header():
     with tempfile.TemporaryDirectory() as folder:
         sources = sized_copy(folder)
         lines = ['// Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.', '// checksum: ' + checksum(),
-                 'enum { METAL_PICTURES = %d };' % METAL_PICTURES, 'enum eMetalTable { ' + ', '.join('METAL_%s = %d' % (re.sub(r'(?<!^)(?=[A-Z])', '_', name).upper(), i + 1) for i, name in enumerate(METAL_TABLES)) + ' };']
+                 'enum { METAL_PICTURES = %d, METAL_SHADOW_MAP = %d, METAL_COMPARE = %d };' % (METAL_PICTURES, 2 * METAL_PICTURES, METAL_COMPARE), 'enum eMetalTable { ' + ', '.join('METAL_%s = %d' % (re.sub(r'(?<!^)(?=[A-Z])', '_', name).upper(), i + 1) for i, name in enumerate(METAL_TABLES)) + ' };']
         for name, file, settings in MODERN + SCREEN + PASSES:
             if file in METAL_LEFT_OUT or '-DRAYS=1' in settings:
                 continue
