@@ -46,13 +46,22 @@ struct sGlowValues {                    // glow.frag
 };
 static_assert(sizeof(sGlowValues) == 120, "as in the shader, and no card has to take more than 128");
 
+static VkRect2D ToVulkan(const cRect &area) { return { { area.x, area.y }, { (uint32_t)area.w, (uint32_t)area.h } }; }
+static std::vector<VkRect2D> ToVulkan(const cSystemVector<cRect> &areas)
+{
+    std::vector<VkRect2D> all;
+    for (const cRect &area : areas)
+        all.push_back(ToVulkan(area));
+    return all;
+}
+
 struct cModernRenderer : cModernScene {
     // `followsRays`: the path tracer. What it does not know yet is drawn.
     explicit cModernRenderer(int followsRays)
         : cModernScene(followsRays), m_window(m_device), m_sender(m_device, 1), m_textureTable(m_device, m_sender), m_objects(m_device, m_sender, m_textureTable),
-          m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_part(1.0f), m_rays(m_device), m_softRays(m_device, m_sender), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
+          m_graph(m_device), m_finish(m_device), m_output(m_device), m_enclose(m_device), m_smooth(m_device), m_stay(m_device), m_beams(m_device), m_shine(m_device), m_glow(m_device), m_dim(m_device), m_spread(m_device), m_fastest(m_device), m_motion(m_device), m_focus(m_device), m_tiles(-1), m_tilesPlace(-1), m_tileSize(1), m_clearPlace(-1), m_enlarge(m_device), m_fsr(m_device), m_usesFsr(0), m_rays(m_device), m_softRays(m_device, m_sender), m_checkRays(m_device), m_numChecked(0), m_findHits(m_device), m_showHits(m_device), m_hitMemory(m_device, 1 << 20, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT),
           m_reference(m_device), m_probes(m_device), m_newProbes(1), m_sceneSum(0), m_placesSum(0), m_samePlaces(0), m_sameScenes(0), m_showsPaths(0), m_hidesOver(0), m_isSaved(0), m_textureChanges(0),
-          m_measure(m_device), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_hasLast(0), m_numPictures(0), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0), m_testedLevel(-1), m_makesAnew(0)
+          m_measure(m_device), m_beamsMap(-1), m_beamsPlace(-1), m_newWorld(1), m_measured(0), m_begun(0), m_light(-1), m_depth(-1), m_shown(-1), m_isHdr(0), m_showsPlain(0), m_shownPlace(-1), m_still(-1), m_sent(-1), m_white(203.0f), m_peak(1.0f), m_shadowMap(-1), m_lightPlace(-1), m_shadowPlace(-1), m_solid(-1), m_raw(-1), m_free(-1), m_rawPlace(-1), m_moved(-1), m_steady(-1), m_last(-1), m_large(-1), m_depthPlace(-1), m_movedPlace(-1), m_lightNowPlace(-1), m_lastPlace(-1), m_smallPlace(-1), m_clearColour(), m_drawn(0), m_restarts(0), m_goodPictures(0), m_restartTime(0), m_testedLevel(-1), m_makesAnew(0)
     {
     }
 
@@ -156,14 +165,13 @@ private:
     int  HasBloom() const { return !m_followsRays && !Shown() && !CmdLine_HasArg("/nobloom") && (IsFine() || CmdLine_HasArg("/bloom")); }
     // "/rayreflections": and rays find what that picture does not show, if the card can.
     int  WantsRayMirrors() const { return !m_followsRays && PortOption_Get(OPTION_RAY_REFLECTIONS) && !CmdLine_HasArg("/noreflections"); }
-    int  FindSkyCube() const;           // in the table of cubes. -1 = there is none
+    int  FindSkyCube() const            // in the table of cubes. -1 = there is none
+    {
+        const int place = m_textureTable.GetPlace(FindSkyTexture(), 1);
+        return place == cVulkanTextures::WHITE_CUBE ? -1 : place;
+    }
     // "/upscale quality": the world is drawn with fewer pixels than the screen has, so many of them each way. 1 = with all
     float GetWantedPart() const;
-    // Only a picture that shows a world: menus and the car builder stay sharp.
-    float GetPart() const { return m_views.empty() ? 1.0f : m_part; }
-    int  DrawnWidth() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).w; }
-    int  DrawnHeight() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).h; }
-    unsigned CountPlaces() const { return (unsigned)lroundf(8.0f / (GetPart() * GetPart())); }      // eight for each pixel of the screen, see FindPixelPlace
     int  StartOutput();         // all but the window. 0 = failed
     void StopOutput();
     int  MakePicture(int width, int height);        // nothing may be in use by the graphics card any more. 0 = failed
@@ -173,8 +181,6 @@ private:
     int  WriteOutput(const char *name);             // m_sent as it is, for tests
     void DrawSunShadows(VkCommandBuffer commands);
     void DrawWorld(VkCommandBuffer commands);
-    void FindWorldViews(const cScene &scene);
-    void ClearViews();
     void DrawMoved(VkCommandBuffer commands);
     void DrawSteady(VkCommandBuffer commands);
     void Enlarge(VkCommandBuffer commands);
@@ -197,6 +203,7 @@ private:
     void MakeIcePattern() override;
     cSceneObjects &Objects() override { return m_objects; }
     int  HasLampShadows() const override { return IsFine(); }
+    int  MovesPixels() const override { return m_moved >= 0; }
     int  NeedsTerrainTextures() const override { return m_device.m_hasRays || HasSoftRays(); }
     cIcePattern       m_icePattern;
     void MeasureLight(VkCommandBuffer commands);
@@ -235,7 +242,6 @@ private:
     cFsr              m_fsr;            // or both at once
     int               m_usesFsr;        // HasFsr, for this size of the picture
     std::vector<cFsr::sView> m_fsrViews;
-    float             m_part;           // GetWantedPart
     cVulkanRays       m_rays;           // only with cVulkanDevice::m_hasRays
     cSoftRays         m_softRays;       // only with HasSoftRays
     cVulkanComputePass m_checkRays;
@@ -257,11 +263,8 @@ private:
     unsigned           m_textureChanges;        // what is in the textures counts as well
     sVulkanPart        m_hits;          // what the first ray of each pixel has met, sHit in hit.glsl
     sVulkanMapped      m_rayCounts;     // what it has found, see raycheck.comp
-    struct sEye { float place[3]; };
-    cSystemVector<sEye> m_eyes;         // for each of m_worldViews.rays
     cVulkanComputePass m_measure;       // how bright it is
     sVulkanMapped  m_exposures;         // exposure.glsl
-    cSystemVector<int> m_firstTiles;    // sCameraShadows::first for each of m_worldViews.rays
     int            m_beamsMap, m_beamsPlace;    // the image of m_beams, and where it is in the table
     struct sGlow { VkRect2D area; sGlowValues values; };
     std::vector<sGlow> m_glows;         // lamps in the haze, where they are on the picture
@@ -288,11 +291,6 @@ private:
     int            m_large;             // the light in the size of the screen. -1 = it is drawn in that
     int            m_depthPlace, m_movedPlace, m_lightNowPlace, m_lastPlace;    // of m_depth, m_moved, m_light and m_last. m_lightPlace is that of m_steady
     int            m_smallPlace;        // of what is enlarged: m_lightPlace is that of m_large then. With FSR it is m_lightNowPlace
-    int            m_hasLast;           // there is a view of a world in m_last
-    unsigned int   m_numPictures;       // with such a view
-    cSystemVector<VkRect2D> m_steadyViews;              // the part of the picture, as it is drawn,
-    cSystemVector<VkRect2D> m_seenViews;                // and on the screen
-    cSystemVector<VkRect2D> m_enclosedViews;            // the part of the small picture
     cCardTexture   m_movie;             // its picture
     std::vector<unsigned char> m_moviePixels;       // empty = there is no movie
     float          m_clearColour[4];
@@ -307,8 +305,6 @@ private:
 static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
                       SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM, BEAMS_FORMAT = VK_FORMAT_R16_SFLOAT;
 enum { MOVIE = cBasicRenderer::MAX_TEXTURES, ICE_PATTERN, NUM_TEXTURES };       // their numbers in the table of textures
-
-static VkRect2D ToVulkan(const cRect &area) { return { { area.x, area.y }, { (uint32_t)area.w, (uint32_t)area.h } }; }
 
 struct sExposureValues {                // exposure.comp
     VkDeviceAddress exposures;
@@ -856,7 +852,7 @@ int cModernRenderer::MakePicture(int width, int height)
         m_graph.AddPass("Probe light", { { m_solid, GRAPH_SAMPLED } }, [this](VkCommandBuffer commands) {
             std::vector<cLightProbes::sView> views;
             for (size_t i = 0; i < m_enclosedViews.size(); i++)
-                views.push_back({ m_worldViews.rays[i], m_enclosedViews[i], m_worldViews.places[i], m_eyes[i].place });
+                views.push_back({ m_worldViews.rays[i], ToVulkan(m_enclosedViews[i]), m_worldViews.places[i], m_eyes[i].place });
             m_probes.Spread(commands, m_textureTable.m_set, m_worldViews.solid, views);
         });
     }
@@ -873,7 +869,7 @@ int cModernRenderer::MakePicture(int width, int height)
             return 0;
         m_graph.AddPass("Average", { { m_light, GRAPH_COLOUR } }, [this](VkCommandBuffer commands) {
             if (m_showsPaths)
-                m_reference.Draw(commands, m_graph.GetView(m_light), m_textureTable.m_set, std::vector<VkRect2D>(m_steadyViews.begin(), m_steadyViews.end()));
+                m_reference.Draw(commands, m_graph.GetView(m_light), m_textureTable.m_set, ToVulkan(m_steadyViews));
         });
     }
     if (m_followsRays && !WantsReference()) {
@@ -1028,19 +1024,6 @@ void cModernRenderer::ClearPicture(unsigned int what, const float (&colour)[4])
         memcpy(m_clearColour, colour, sizeof(m_clearColour));
 }
 
-void cModernRenderer::ClearViews()
-{
-    m_worldViews.rays.clear();
-    m_worldViews.movements.clear();
-    m_worldViews.known.clear();
-    m_firstTiles.clear();
-    m_eyes.clear();
-    m_steadyViews.clear();
-    m_seenViews.clear();
-    m_enclosedViews.clear();
-    m_worldViews.places.clear();
-}
-
 void cModernRenderer::DrawPicture(VkCommandBuffer commands)
 {
     if (m_drawn)
@@ -1083,9 +1066,6 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     FindWorldViews(scene);
     FindGlows(scene);
     m_worldViews.last = m_lastPlace;
-    m_worldViews.water = !CmdLine_HasArg("/nowater");
-    m_worldViews.particles = !CmdLine_HasArg("/flatparticles");
-    m_worldViews.time = InSubFramePerSecond((float)gStepNumber * cAtomPhysics::PhysicsDeltaTime, 1.0f);
     m_worldViews.raysMirror = m_device.m_hasRays && HasMirrors() && WantsRayMirrors();
     FindWeather();
     m_worldViews.skyCube = HasMirrors() || m_worldViews.rain ? FindSkyCube() : -1;
@@ -1117,21 +1097,6 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
         FindLamps(scene);
     }
     return 1;
-}
-
-// The game puts the sky of the level into this texture (CopyDefaultSkyBox).
-int cModernRenderer::FindSkyCube() const
-{
-    if (field_4dc != 1)
-        return -1;
-    for (int i = 0; i < MAX_TEXTURES; i++) {
-        cCardTexture &texture = const_cast<cCardTexture &>(m_textures[i]);          // the functions of the original are not const
-        if (texture.IsInUse() && texture.UsesDefaultSkyBox() && texture.m_made && texture.m_sides == 6) {
-            const int place = m_textureTable.GetPlace(i, 1);
-            return place == cVulkanTextures::WHITE_CUBE ? -1 : place;
-        }
-    }
-    return -1;
 }
 
 void cModernRenderer::MakeIcePattern()
@@ -1239,7 +1204,7 @@ void cModernRenderer::DrawLens(VkCommandBuffer commands, int number)
     for (size_t i = 0; i < values.size(); i++) {
         if (!m_worldViews.known[i] && (isFastest || m_lenses[(size_t)number].pass == &m_motion))
             continue;
-        const VkRect2D &drawn = m_steadyViews[i], &shown = m_seenViews[i];
+        const VkRect2D drawn = ToVulkan(m_steadyViews[i]), shown = ToVulkan(m_seenViews[i]);
         const sScreenRays &rays = m_worldViews.rays[i];
         const int32_t areas[8] = { drawn.offset.x, drawn.offset.y, (int32_t)drawn.extent.width, (int32_t)drawn.extent.height,
                                    shown.offset.x, shown.offset.y, (int32_t)shown.extent.width, (int32_t)shown.extent.height };
@@ -1285,82 +1250,17 @@ void cModernRenderer::FinishLight(VkCommandBuffer commands)
     m_finish.Draw(commands, m_graph.GetView(m_shown), m_width, m_height, m_textureTable.m_set, parts);
 }
 
-// What is not needed any more leaves the graphics card, and everything that is loaded goes there, so that no picture of a race has to wait for it.
 int cModernRenderer::SetLoadingState(int state)
 {
     FinishScene();
     m_newWorld = 1;
     m_newProbes = 1;
     if (Commands() != VK_NULL_HANDLE)
-        for (size_t i = 0; i < MAX_BUFFERS; i++) {
-            cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
-            const cMemoryPrimitiveBuffer &indices = m_primitiveBuffers[i];
-            if (!vertices.m_inUse)
-                m_objects.ForgetPoints(i);
-            else if (state == 2 && !vertices.m_modifiable)
-                m_objects.KeepPoints(i, vertices);
-            if (!indices.m_inUse)
-                m_objects.ForgetOrder(i);
-            else if (state == 2)
-                m_objects.KeepOrder(i, indices);
-        }
+        KeepLoaded(state);
     return cShaderRenderer::SetLoadingState(state);
 }
 
 // The cameras that show a world, like PlaceSunShadows.
-void cModernRenderer::FindWorldViews(const cScene &scene)
-{
-    m_worldViews.jitters.assign(scene.m_cameras.size(), { 0.0f, 0.0f });
-    if (m_views.empty())
-        return;
-    const cScene &before = GetSceneBefore();
-    for (const sSceneItem &item : scene.m_items) {
-        const sSceneCamera &camera = scene.m_cameras[(size_t)item.camera];
-        sCameraShadows &found = m_cameraShadows[(size_t)item.camera];
-        const bool shows = item.kind == SCENE_TERRAIN || (item.kind == SCENE_MODEL && item.layer == SCENE_WORLD && camera.camera == m_worldCamera);
-        if (item.layer == SCENE_UNSEEN || item.layer == SCENE_OVERLAYS || !shows || found.rays >= 0 || m_worldViews.rays.size() >= MAX_VIEWS)
-            continue;
-        const cRect &shown = camera.area, area = GetDrawnArea(shown, GetPart());
-        const int left = std::max(area.x, 0), top = std::max(area.y, 0), right = std::min(area.x + area.w, DrawnWidth()), bottom = std::min(area.y + area.h, DrawnHeight());
-        const int shownLeft = std::max(shown.x, 0), shownTop = std::max(shown.y, 0);
-        sScreenRays rays;
-        if (left >= right || top >= bottom || !FindScreenRays(m_toPicture[(size_t)item.camera], rays))
-            continue;
-        // From the pixels of the small picture to -1 to 1 in this camera's part.
-        const float x = 4.0f / (float)area.w, y = 4.0f / (float)area.h;
-        const float startX = (float)(1 - area.x) * 0.5f * x - 1.0f, startY = (float)(1 - area.y) * 0.5f * y - 1.0f;
-        found.rays = (int)m_worldViews.rays.size();
-        m_worldViews.rays.push_back(rays);
-        sEye eye = {};
-        cVulkanObjects::FindEye(camera.view, eye.place);
-        m_eyes.push_back(eye);
-        m_firstTiles.push_back(found.first);
-        m_steadyViews.push_back({ { left, top }, { (uint32_t)(right - left), (uint32_t)(bottom - top) } });
-        m_seenViews.push_back({ { shownLeft, shownTop }, { (uint32_t)(std::min(shown.x + shown.w, m_width) - shownLeft), (uint32_t)(std::min(shown.y + shown.h, m_height) - shownTop) } });
-        m_enclosedViews.push_back({ { left / 2, top / 2 }, { (uint32_t)((right + 1) / 2 - left / 2), (uint32_t)((bottom + 1) / 2 - top / 2) } });
-        m_worldViews.places.push_back({ { startX, startY }, { x, y } });
-        sScreenMovement movement = {};
-        const sSceneCamera *const old = m_hasLast && camera.before >= 0 ? &before.m_cameras[(size_t)camera.before] : 0;
-        const bool known = old && old->area.x == shown.x && old->area.y == shown.y && old->area.w == shown.w && old->area.h == shown.h &&
-                           FindScreenMovement(m_toPicture[(size_t)item.camera], GetToPicture(*old), movement);
-        m_worldViews.movements.push_back(movement);
-        m_worldViews.known.push_back(known);
-    }
-    if (m_moved < 0)
-        return;
-    // The sky has a camera of its own, but the same part of the picture.
-    float place[2];
-    FindPixelPlace(m_numPictures % CountPlaces(), place);
-    for (size_t i = 0; i < scene.m_cameras.size(); i++)
-        for (size_t j = 0; j < scene.m_cameras.size(); j++) {
-            const cRect &area = scene.m_cameras[i].area, &world = scene.m_cameras[j].area;
-            if (m_cameraShadows[j].rays >= 0 && area.x == world.x && area.y == world.y && area.w == world.w && area.h == world.h) {
-                const cRect drawn = GetDrawnArea(area, GetPart());
-                m_worldViews.jitters[i] = { place[0] * 2.0f / (float)drawn.w, place[1] * 2.0f / (float)drawn.h };
-            }
-        }
-}
-
 void cModernRenderer::DrawMoved(VkCommandBuffer commands)
 {
     VkRenderingAttachmentInfo moved = {}, depth = {};
@@ -1393,7 +1293,7 @@ void cModernRenderer::DrawSteady(VkCommandBuffer commands)
     std::vector<sSteadyValues> values(m_enclosedViews.size(), same);
     std::vector<cVulkanScreenPass::sPart> parts = { { { { 0, 0 }, { (uint32_t)width, (uint32_t)height } }, &same } };
     for (size_t i = 0; i < values.size(); i++) {
-        const VkRect2D &view = m_steadyViews[i];
+        const VkRect2D view = ToVulkan(m_steadyViews[i]);
         if (!m_worldViews.known[i])
             continue;
         values[i].movements = m_objects.GetMovements();
@@ -1426,7 +1326,7 @@ void cModernRenderer::FindFsrViews()
     float place[2];
     FindPixelPlace(m_numPictures % CountPlaces(), place);
     for (size_t i = 0; i < m_steadyViews.size(); i++)
-        m_fsrViews.push_back({ m_steadyViews[i], m_seenViews[i], m_worldViews.rays[i], { place[0], place[1] }, (float)CountPlaces(), m_worldViews.known[i] ? (int)i : -1 });
+        m_fsrViews.push_back({ ToVulkan(m_steadyViews[i]), ToVulkan(m_seenViews[i]), m_worldViews.rays[i], { place[0], place[1] }, (float)CountPlaces(), m_worldViews.known[i] ? (int)i : -1 });
     if (!m_fsr.Prepare(m_fsrViews))
         m_fsrViews.clear();
 }
@@ -1448,7 +1348,7 @@ void cModernRenderer::Enlarge(VkCommandBuffer commands)
     values.push_back({ { 0, 0, DrawnWidth(), DrawnHeight() }, { 0, 0, m_width, m_height }, small });
     parts.push_back({ { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } }, &values.back() });
     for (size_t i = 0; i < m_seenViews.size(); i++) {
-        const VkRect2D &from = m_steadyViews[i], &to = m_seenViews[i];
+        const VkRect2D from = ToVulkan(m_steadyViews[i]), to = ToVulkan(m_seenViews[i]);
         if (to.extent.width == (uint32_t)m_width && to.extent.height == (uint32_t)m_height)
             break;                      // the first one is the same
         values.push_back({ { from.offset.x, from.offset.y, (int32_t)from.extent.width, (int32_t)from.extent.height },
@@ -1463,7 +1363,7 @@ void cModernRenderer::CheckRays(VkCommandBuffer commands)
     if (m_objects.GetRayScene() == 0)
         return;
     for (size_t i = 0; i < m_steadyViews.size(); i++) {
-        const VkRect2D &view = m_steadyViews[i];
+        const VkRect2D view = ToVulkan(m_steadyViews[i]);
         const sEye &eye = m_eyes[i];
         const sRayCheckValues values = { m_objects.GetRayScene(), m_rayCounts.address, m_worldViews.rays[i], { eye.place[0], eye.place[1], eye.place[2] },
                                          { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height }, (uint32_t)m_depthPlace };
@@ -1475,7 +1375,7 @@ void cModernRenderer::CheckRays(VkCommandBuffer commands)
 
 sRayValues cModernRenderer::GetRayValues(size_t number) const
 {
-    const VkRect2D &view = m_steadyViews[number];
+    const VkRect2D view = ToVulkan(m_steadyViews[number]);
     const sEye &eye = m_eyes[number];
     const cVulkanObjects::sRayTables &tables = m_objects.GetRayTables();
     return { m_objects.GetRayScene(), tables.things, m_hits.block < 0 ? 0 : m_hitMemory.GetAddress(m_hits), tables.objects, tables.materials, m_worldViews.rays[number], { eye.place[0], eye.place[1], eye.place[2] },
@@ -1562,7 +1462,7 @@ void cModernRenderer::ShowHits(VkCommandBuffer commands)
     values.reserve(m_steadyViews.size());       // `parts` points into it
     for (size_t i = 0; i < m_steadyViews.size() && m_objects.GetRayScene() != 0; i++) {
         values.push_back(GetRayValues(i));
-        parts.push_back({ m_steadyViews[i], &values.back() });
+        parts.push_back({ ToVulkan(m_steadyViews[i]), &values.back() });
     }
     m_showHits.Draw(commands, m_graph.GetView(m_light), m_width, m_height, m_textureTable.m_set, parts, true);
 }
@@ -1630,7 +1530,7 @@ void cModernRenderer::DrawOcclusion(VkCommandBuffer commands, int smooth)
     std::vector<cVulkanScreenPass::sPart> parts;
     values.reserve(m_enclosedViews.size());     // `parts` points into it
     for (size_t i = 0; i < m_enclosedViews.size(); i++) {
-        const VkRect2D &view = m_enclosedViews[i];
+        const VkRect2D view = ToVulkan(m_enclosedViews[i]);
         values.push_back({ m_worldViews.rays[i], { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height },
                            m_worldViews.places[i], (uint32_t)m_worldViews.solid, (uint32_t)m_rawPlace, {}, -1, 0 });
         if (HasBounces() && m_worldViews.known[i]) {
@@ -1655,7 +1555,7 @@ void cModernRenderer::DrawBeams(VkCommandBuffer commands)
     for (size_t i = 0; i < m_enclosedViews.size() && tiles != 0; i++) {
         if (m_firstTiles[i] < 0)
             continue;
-        const VkRect2D &view = m_enclosedViews[i];
+        const VkRect2D view = ToVulkan(m_enclosedViews[i]);
         const sEye &eye = m_eyes[i];
         values.push_back({ m_worldViews.rays[i], { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height }, m_worldViews.places[i],
                            (uint32_t)m_worldViews.solid, { (uint32_t)tiles, (uint32_t)(tiles >> 32) }, { eye.place[0], eye.place[1], eye.place[2] }, { m_sunWay[0], m_sunWay[1], m_sunWay[2] },
@@ -1679,11 +1579,11 @@ void cModernRenderer::AddBeams(VkCommandBuffer commands)
     for (size_t i = 0; i < m_enclosedViews.size() && m_objects.GetTiles() != 0; i++) {
         if (m_firstTiles[i] < 0)
             continue;
-        const VkRect2D &view = m_enclosedViews[i];
+        const VkRect2D view = ToVulkan(m_enclosedViews[i]);
         const sScreenRays &rays = m_worldViews.rays[i];
         values.push_back({ { view.offset.x, view.offset.y, (int32_t)view.extent.width, (int32_t)view.extent.height }, { rays.nearness[0], rays.nearness[1] },
                            { light[0], light[1], light[2] }, (uint32_t)m_depthPlace, (uint32_t)m_worldViews.solid, (uint32_t)m_beamsPlace });
-        parts.push_back({ m_steadyViews[i], &values.back() });
+        parts.push_back({ ToVulkan(m_steadyViews[i]), &values.back() });
     }
     if (!parts.empty())
         m_shine.Draw(commands, m_graph.GetView(m_light), m_width, m_height, m_textureTable.m_set, parts, true);
@@ -1736,7 +1636,7 @@ void cModernRenderer::FindGlows(const cScene &scene)
         const int number = m_cameraShadows[camera].rays;
         if (number < 0)
             continue;
-        const VkRect2D &view = m_steadyViews[(size_t)number];
+        const VkRect2D view = ToVulkan(m_steadyViews[(size_t)number]);
         const sEye &eye = m_eyes[(size_t)number];
         // From the pixels of the small picture to those of the large one
         sPixelPlaces pixels = m_worldViews.places[(size_t)number];

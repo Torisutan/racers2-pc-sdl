@@ -19,6 +19,7 @@ protected:
     virtual cSceneObjects &Objects() = 0;
     virtual void MakeIcePattern() = 0;          // for sWorldViews::ice, when a texture needs it
     virtual int  HasLampShadows() const = 0;
+    virtual int  MovesPixels() const = 0;       // so far by less than one in each picture, for smooth edges over time
     virtual int  NeedsTerrainTextures() const = 0;      // for rays: cSceneObjects::SetTerrainTextures
 
     // In this order, after m_views and m_sun have been emptied for the picture:
@@ -26,11 +27,20 @@ protected:
     void FindSurfaces(const cScene &scene);
     void FindViews(const cScene &scene);
     void PlaceSunShadows(const cScene &scene);
-    void FindWeather();                         // the rain in m_worldViews
+    void FindWorldViews(const cScene &scene);   // where its cameras look, and where they did in the last picture
+    void FindWeather();                         // the time and the rain in m_worldViews
     sSkyLight FindSky(const cScene &scene);
 
     sMatrix4 GetToPicture(const sSceneCamera &camera);
     int  GetLamp() const;               // one that throws shadows in this picture, in cScene::m_allLights. -1 = none
+    int  FindSkyTexture() const;        // all of it, a cube. -1 = there is none
+    void KeepLoaded(int state);         // of SetLoadingState
+    void ClearViews();                  // after the picture
+    // Only a picture that shows a world: menus and the car builder stay sharp.
+    float GetPart() const { return m_views.empty() ? 1.0f : m_part; }
+    int  DrawnWidth() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).w; }
+    int  DrawnHeight() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).h; }
+    unsigned CountPlaces() const { return (unsigned)lroundf(8.0f / (GetPart() * GetPart())); }      // eight for each pixel of the screen, see FindPixelPlace
     void FindLava();
     int  IsRaining() const;             // is there rain in this level?
     void ForgetSurface(const cCardTexture &texture);            // it is made anew
@@ -52,6 +62,13 @@ protected:
     int            m_shadowSize;        // pixels of the image with the tiles, each way
     cSunShadows    m_sun;               // of this picture
     cSystemVector<sCameraShadows> m_cameraShadows;     // for each camera of the scene
+    float          m_part;              // the world is drawn with so many of the pixels each way
+    struct sEye { float place[3]; };
+    cSystemVector<sEye>  m_eyes;        // for each of m_worldViews.rays, like the next four
+    cSystemVector<int>   m_firstTiles;  // sCameraShadows::first
+    cSystemVector<cRect> m_steadyViews, m_seenViews, m_enclosedViews;       // its part of the picture as it is drawn, on the screen, and in one of half the size
+    int            m_hasLast;           // the picture before is kept, and shows a world
+    unsigned int   m_numPictures;       // with such a view
     unsigned       m_sentTerrain;       // m_wholeRevision that the graphics card has
     const cCamera *m_worldCamera;       // that last showed ground. Only to compare it
 

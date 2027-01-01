@@ -1020,10 +1020,12 @@ sObject param_11 = object;
 sMaterial param_12 = surface;
 LightParticle(param_11, param_12, boundLights, boundPoints, boundCameras, gl_VertexIndex, out.seen, out.open, out.haze, out.gloss, out.sun, out.shade);
 }
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 if (object.numLights < 0)
 {
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 if (_1682)
@@ -1055,6 +1057,7 @@ float3 through = GetThrough(param_20, param_21, param_22, param_23, boundLights)
 if (shines)
 {
 out.sun = through;
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 bool _1752;
@@ -1147,6 +1150,7 @@ out.lamp.z = _1875.z;
 float3 more = (fast::clamp((alone.light + alone.sun) + through, float3(0.0), float3(1.0)) - dark) - out.sun;
 out.lamp.w = fast::clamp(dot(more, float3(1.0)) / fast::max(dot(out.lamp.xyz, float3(1.0)), 9.9999997473787516355514526367188e-05), 0.0, 1.0);
 }
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 float4 own_1 = mix(surface.diffuse, colour, float4(surface.ambient.w));
@@ -1201,6 +1205,7 @@ out.gloss += ((surface.specular.xyz * source.specular.xyz) * (powr(mirrored, sur
 }
 out.shade = fast::clamp(float4(light, own_1.w), float4(0.0), float4(1.0));
 out.gloss = fast::clamp(out.gloss, float3(0.0), float3(1.0));
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",
@@ -4639,6 +4644,7 @@ _1251 = GetHaze(param_6, param_7, param_8, param_9, param_10);
 out.haze = _1251;
 if (object.numLights < 0)
 {
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 if (_1295)
@@ -4670,6 +4676,7 @@ float3 through = GetThrough(param_18, param_19, param_20, param_21, boundLights)
 if (shines)
 {
 out.sun = through;
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 float3 _1353;
@@ -4744,6 +4751,7 @@ sLit param_47 = lit;
 _1471 = fast::max((powr(GetDarkUncut(param_47) + through, float3(0.4166666567325592041015625)) * 1.05499994754791259765625) - float3(0.054999999701976776123046875), float3(0.0));
 }
 out.gloss = _1471;
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 float4 own_1 = mix(surface.diffuse, colour, float4(surface.ambient.w));
@@ -4798,6 +4806,7 @@ out.gloss += ((surface.specular.xyz * source.specular.xyz) * (powr(mirrored, sur
 }
 out.shade = float4(light, 1.0);
 out.gloss = fast::clamp(out.gloss, float3(0.0), float3(1.0));
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",
@@ -6572,6 +6581,7 @@ float _132 = _130.x;
 out.gl_Position.x = _132;
 float _134 = _130.y;
 out.gl_Position.y = _134;
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",
@@ -6810,6 +6820,7 @@ float _132 = _130.x;
 out.gl_Position.x = _132;
 float _134 = _130.y;
 out.gl_Position.y = _134;
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",
@@ -7034,6 +7045,7 @@ if (all(float3(boundTiles._all[_130.tile].away[0], boundTiles._all[_130.tile].aw
 {
 out.gl_Position.z = fast::max(out.gl_Position.z, 0.0);
 }
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",
@@ -7511,6 +7523,7 @@ uint param_3 = at;
 float3 old = float4x3(float3(boundMoves._all[move].world[0]), float3(boundMoves._all[move].world[1]), float3(boundMoves._all[move].world[2]), float3(boundMoves._all[move].world[3])) * float4(ReadVector(param_2, param_3, boundPoints, boundOldPoints), 1.0);
 out.before = (float4x4(float4(boundMovements._all[boundCameras._all[view].movement].toPicture[0]), float4(boundMovements._all[boundCameras._all[view].movement].toPicture[1]), float4(boundMovements._all[boundCameras._all[view].movement].toPicture[2]), float4(boundMovements._all[boundCameras._all[view].movement].toPicture[3])) * float4(old, 1.0)).xyw;
 out.isNew = boundMoves._all[move].isNew;
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",
@@ -7589,6 +7602,7 @@ vertex main0_out main0(uint gl_VertexIndex [[vertex_id]])
 {
 main0_out out = {};
 out.gl_Position = float4((float(int(gl_VertexIndex) / 2) * 4.0) - 1.0, (float(spvSMod(int(gl_VertexIndex), 2)) * 4.0) - 1.0, 0.0, 1.0);
+out.gl_Position.y = -(out.gl_Position.y);    // Invert Y-axis for Metal
 return out;
 }
 )metal",

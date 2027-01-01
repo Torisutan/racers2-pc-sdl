@@ -14,7 +14,8 @@
 #include "RenderBackends.h"
 #include "RenderGroup.h"
 #include "ScreenPace.h"
-#include "ShaderRenderer.h"
+#include "ModernScene.h"
+#include "IcePattern.h"
 #include "Terrain2.h"
 #include "Texture.h"
 #include "Times.h"
@@ -22,12 +23,14 @@
 #include "shaders/MetalShaders.h"
 #include <algorithm>
 #include <atomic>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 #include <vector>
 #import <Metal/Metal.h>         // after the game's, as Apple has an enum with values called cFile and cObject
 #import <QuartzCore/CAMetalLayer.h>
+#include "MetalObjects.h"
 
 // Where the shaders find things: 0 to 2 as in tools/shaders.py
 enum { PUSHED_SLOT = 0, VALUES_SLOT = 1, LIGHTS_SLOT = 2, MISSING_SLOT = 29, VERTEX_SLOT = 30, NUM_TEXTURE_SLOTS = 4 };
@@ -111,13 +114,6 @@ struct sMetalCopy {
 
 // ---- pipelines
 
-static MTLBlendFactor Blend(int factor)
-{
-    static const MTLBlendFactor factors[] = { MTLBlendFactorZero, MTLBlendFactorOne, MTLBlendFactorSourceColor, MTLBlendFactorOneMinusSourceColor,
-                                              MTLBlendFactorSourceAlpha, MTLBlendFactorOneMinusSourceAlpha };
-    return factors[factor];
-}
-
 // Making one can take longer than a picture may. So a thread makes all that the game is known to use from the start on.
 struct cMetalPipelines {
     int  Start(id<MTLDevice> card, MTLPixelFormat depthFormat);         // 0 = failed
@@ -149,14 +145,8 @@ private:
 
 id<MTLLibrary> cMetalPipelines::Compile(const char *text) const
 {
-    MTLCompileOptions *const options = [MTLCompileOptions new];
-    options.languageVersion = MTLLanguageVersion2_3;
-    options.preserveInvariance = YES;           // volumes of shadows begin on the models that throw them
-    NSError *error = nil;
-    const id<MTLLibrary> library = [m_card newLibraryWithSource:@(text) options:options error:&error];
-    if (library == nil)
-        LogError("Metal: a shader is not accepted: %s", error.localizedDescription.UTF8String);
-    return library;
+    const char *const parts[2] = { text, 0 };
+    return CompileMetal(m_card, parts);
 }
 
 int cMetalPipelines::Start(id<MTLDevice> card, MTLPixelFormat depthFormat)
@@ -321,8 +311,8 @@ id<MTLRenderPipelineState> cMetalPipelines::Make(const sVulkanLook &look) const
     colour.pixelFormat = PICTURE_FORMAT;
     colour.writeMask = look.state.colourWrite ? MTLColorWriteMaskAll : MTLColorWriteMaskNone;
     colour.blendingEnabled = look.state.blend != 0;
-    colour.sourceRGBBlendFactor = colour.sourceAlphaBlendFactor = Blend(look.state.blendSource);
-    colour.destinationRGBBlendFactor = colour.destinationAlphaBlendFactor = Blend(look.state.blendThere);
+    colour.sourceRGBBlendFactor = colour.sourceAlphaBlendFactor = GetMetalBlend(look.state.blendSource);
+    colour.destinationRGBBlendFactor = colour.destinationAlphaBlendFactor = GetMetalBlend(look.state.blendThere);
     wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
     NSError *error = nil;
     const id<MTLRenderPipelineState> pipeline = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
@@ -334,7 +324,9 @@ id<MTLRenderPipelineState> cMetalPipelines::Make(const sVulkanLook &look) const
 
 // ---- the renderer
 
-struct cMetalRenderer : cShaderRenderer {
+struct cMetalRenderer : cModernScene {
+    // `isModern`: with the light and the materials of the modern renderer, so far those of its low level
+    explicit cMetalRenderer(int isModern) : cModernScene(0), m_isModern(isModern) {}
     void Shutdown() override;
     int  SetLoadingState(int state) override;
     int  DisplayBackSurface() override;
@@ -362,7 +354,16 @@ protected:
     void SendTexture(cCardTexture &texture, int side, int level, const unsigned char *pixels) override;
     void CopyTexture(cCardTexture &texture, int side, const cCardTexture &source, int level) override;
     void UseTexture(unsigned int unit, const cCardTexture *shown, int right, int down) override;
-    sMatrix4 ToCard(const sMatrix4 &toClipSpace) const override { return ShiftPixels(toClipSpace); }        // Metal has the clip space of Direct3D
+    sMatrix4 ToCard(const sMatrix4 &toClipSpace) const override
+    {
+        sMatrix4 matrix = ShiftPixels(toClipSpace);             // Metal has the clip space of Direct3D
+        if (m_isModern)                 // what it has in common with Vulkan has the top at -1, and the shaders turn it again
+            for (float (&row)[4] : matrix.m)
+                row[1] = -row[1];
+        return matrix;
+    }
+    int  NeedsWholeScene() const override { return m_isModern; }
+    int  DrawWholeScene(const cScene &scene) override;
     int  CanDrawScene() const override { return 1; }
     void DrawFlat(const sFlatVertex *vertices, int count, const sMatrix4 &toClipSpace) override;
     void DrawModel(const sModelPoints &points, const sModelDraw &draw) override;
@@ -371,7 +372,7 @@ protected:
     void DrawTerrainStrips(const unsigned int *indices, int numIndices, const sTerrainStrip *strips, int numStrips) override;
 
 private:
-    enum { NUM_UNITS = 5, WHITE = MAX_TEXTURES, WHITE_CUBE, MOVIE, NUM_IMAGES };
+    enum { NUM_UNITS = 5, WHITE = MAX_TEXTURES, WHITE_CUBE, MOVIE, ICE, NUM_IMAGES };
     // What is the same for many draw calls, as the commands have it so far
     struct sSent {
         __unsafe_unretained id<MTLRenderPipelineState> pipeline;        // these three are only compared
@@ -386,10 +387,16 @@ private:
         sSent() : pipeline(nil), textures(), samplers(), state(), area(0, 0, 0, 0), block(), lightsNumber(0), hasState(false), hasBlock(false), hasLights(false),
                   hasMissing(false) {}
     };
-    struct sDepthState {
-        int key[10];
-        id<MTLDepthStencilState> state;
-    };
+
+    // Of the modern one
+    cSceneObjects &Objects() override { return m_objects; }
+    void MakeIcePattern() override;
+    int  HasLampShadows() const override { return 0; }
+    int  MovesPixels() const override { return 0; }
+    int  NeedsTerrainTextures() const override { return 0; }
+    void BeginObjects();                // before anything is done for the picture
+    void DrawModern();                  // the whole picture, once
+    int  ResizeModern();
 
     int  MakeWhite();
     id<MTLCommandBuffer> Commands();
@@ -400,7 +407,6 @@ private:
     void SendEarly();                               // before a draw call takes anything
     void *Take(size_t size, sMetalPlace &place) { return m_stream.Take(m_card, size, m_number, m_done, place); }
     int  ReadImage(id<MTLTexture> image, int side, int level, int width, int height, unsigned char *pixels);
-    id<MTLDepthStencilState> GetDepthState(const sDrawState &state);
     bool PrepareDrawing(sVulkanLook &look);         // with m_state. false = nothing can be drawn
     void SetTexture(NSUInteger slot, unsigned int unit);
     void SetValues(const sMatrix4 &transform);
@@ -413,16 +419,26 @@ private:
     bool WaitForScreen(uint64_t left);              // until it took all pictures but so many. false = it does not tell
     void DrawPlaced(id<MTLRenderCommandEncoder> drawing, id<MTLRenderPipelineState> pipeline, id<MTLTexture> picture) const;
 
+    const int           m_isModern;
+    cMetalObjects       m_objects;
+    cIcePattern         m_icePattern;
+    int                 m_sky = -1;                 // the texture with all of it in this picture, -1 = it is not needed
+    int                 m_isDrawn = 0, m_newWorld = 1;          // the picture is there; the eye need not get used to it slowly
+    unsigned int        m_measured = 0;             // when its light was last measured
+    uint64_t            m_picture = 1, m_begunPicture = 0, m_donePicture = 0;
+    struct sSentPicture { uint64_t picture, number; };          // with the last commands that it needs
+    std::vector<sSentPicture> m_sentPictures;
+
     id<MTLDevice>       m_card;
     id<MTLCommandQueue> m_queue;
     CAMetalLayer       *m_layer;                    // nil = a window nobody can see, for tests
     id<MTLTexture>      m_colour, m_depth;          // the game's picture
     MTLPixelFormat      m_depthFormat = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> m_toWindow, m_toPicture;
+    id<MTLRenderPipelineState> m_toWindow, m_intoPicture;
     id<MTLSamplerState> m_edgeSampler;              // linear, without smaller pictures
     id<MTLSamplerState> m_samplers[9];              // for each way the texture goes on: down * 3 + right
     cMetalPipelines     m_pipelines;
-    std::vector<sDepthState> m_depthStates;
+    cMetalDepthStates   m_depthStates;
 
     id<MTLCommandBuffer> m_commands, m_sendCommands;
     id<MTLCommandBuffer> m_lastCommands, m_commandsBefore;      // those that were sent: the last, and of the picture before
@@ -482,7 +498,7 @@ int cMetalRenderer::ResizeOutput()
     m_colour = colour;
     m_depth = depth;
     m_clear = 7;
-    return 1;
+    return m_isModern ? ResizeModern() : 1;
 }
 
 int cMetalRenderer::OpenOutput()
@@ -507,7 +523,7 @@ int cMetalRenderer::OpenOutput()
         SetVSync();
         m_keyDelay.Start(VK_NULL_HANDLE, VK_NULL_HANDLE);
 
-        m_depthFormat = m_card.depth24Stencil8PixelFormatSupported ? MTLPixelFormatDepth24Unorm_Stencil8 : MTLPixelFormatDepth32Float_Stencil8;
+        m_depthFormat = !m_isModern && m_card.depth24Stencil8PixelFormatSupported ? MTLPixelFormatDepth24Unorm_Stencil8 : MTLPixelFormatDepth32Float_Stencil8;
         if (!ResizeOutput()) {
             SetStartError("Metal cannot draw a picture with %d x %d pixels.", g_screenSize->w, g_screenSize->h);
             return 0;
@@ -522,9 +538,9 @@ int cMetalRenderer::OpenOutput()
             m_toWindow = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
             wanted.colorAttachments[0].pixelFormat = PICTURE_FORMAT;
             wanted.depthAttachmentPixelFormat = wanted.stencilAttachmentPixelFormat = m_depthFormat;
-            m_toPicture = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
+            m_intoPicture = [m_card newRenderPipelineStateWithDescriptor:wanted error:&error];
         }
-        if (m_toWindow == nil || m_toPicture == nil || !m_pipelines.Start(m_card, m_depthFormat)) {
+        if (m_toWindow == nil || m_intoPicture == nil || !m_pipelines.Start(m_card, m_depthFormat)) {
             SetStartError("The graphics driver does not accept the shaders of the game.");
             return 0;
         }
@@ -548,6 +564,13 @@ int cMetalRenderer::OpenOutput()
         if (!MakeWhite() || m_volumeIndices == nil) {
             SetStartError("The graphics card has no memory left.");
             return 0;
+        }
+        if (m_isModern) {
+            m_icePattern.Start();
+            if (!m_objects.Start(m_card, m_images, WHITE, WHITE_CUBE, m_samplers, m_depthStates, PICTURE_FORMAT, m_depthFormat) || !ResizeModern()) {
+                SetStartError("The graphics driver does not accept the shaders of the modern renderer.");
+                return 0;
+            }
         }
         ResetStates();
         EraseBackSurface(7);
@@ -581,12 +604,17 @@ void cMetalRenderer::Shutdown()
         if (m_queue != nil)
             Commit(true);
         m_keyDelay.Stop();
+        m_objects.Stop();
+        m_icePattern.Stop();
+        m_sentPictures.clear();
+        m_sentTerrain = 0;
+        m_worldViews.ice = -1;
         m_pipelines.Stop();
         EndMovie();
         DeleteAllTextures();
         ForgetUnusedCopies(1);
         m_stream.Clear();
-        m_depthStates.clear();
+        m_depthStates.Clear();
         for (id<MTLTexture> __strong &image : m_images)
             image = nil;
         for (id<MTLTexture> __unsafe_unretained &shown : m_shown)
@@ -595,7 +623,7 @@ void cMetalRenderer::Shutdown()
             sampler = nil;
         m_edgeSampler = nil;
         m_terrainPoints = m_volumeIndices = nil;
-        m_toWindow = m_toPicture = nil;
+        m_toWindow = m_intoPicture = nil;
         m_colour = m_depth = nil;
         m_commands = m_sendCommands = m_lastCommands = m_commandsBefore = nil;
         m_drawing = nil;
@@ -666,11 +694,13 @@ void cMetalRenderer::EndPass()
 
 void cMetalRenderer::ClearPicture(unsigned int what, const float (&colour)[4])
 {
+    if (what & 1)
+        memcpy(m_clearColour, colour, sizeof(m_clearColour));
+    if (m_isModern)                 // it clears by itself
+        return;
     if (m_drawing != nil)
         EndPass();
     m_clear |= what & 7;
-    if (what & 1)
-        memcpy(m_clearColour, colour, sizeof(m_clearColour));
 }
 
 // Sends all that was written down so far.
@@ -733,6 +763,7 @@ int cMetalRenderer::ReadImage(id<MTLTexture> image, int side, int level, int wid
 
 unsigned char *cMetalRenderer::ReadPicture(unsigned char *pixels, int &pitch)
 {
+    DrawModern();
     pitch = g_screenSize->w * 4;
     return ReadImage(m_colour, 0, 0, g_screenSize->w, g_screenSize->h, pixels) ? pixels : 0;
 }
@@ -877,9 +908,12 @@ int cMetalRenderer::DisplayBackSurface()
             SavePicture(name);
         }
         SaveWantedPhoto();
+        DrawModern();
         EndPass();
         ShowInWindow();
         Commit(false);
+        m_sentPictures.push_back({ m_picture++, m_number - 1 });
+        m_isDrawn = 0;
         m_keysReadBefore = m_keysRead;
         m_keysRead = 0;             // a movie or a picture while loading comes without WaitForTurn
         m_keyDelay.Shown(0);
@@ -887,6 +921,8 @@ int cMetalRenderer::DisplayBackSurface()
         if (gTimesActive) {         // otherwise its time would be lost in whichever call has to wait for it
             cTimed timed("Waiting for the graphics chip");
             [m_lastCommands waitUntilCompleted];
+            if (m_isModern)
+                m_objects.TellMemory();
         }
     }
     return 1;
@@ -930,8 +966,9 @@ void cMetalRenderer::ShowMoviePicture(const sMoviePicture &picture)
     SendTexture(movie, 0, 0, m_moviePixels.data());
     FinishScene();
     BeginPass();
-    DrawPlaced(m_drawing, m_toPicture, m_images[MOVIE]);
+    DrawPlaced(m_drawing, m_intoPicture, m_images[MOVIE]);
     EndPass();                  // the next one sets everything anew
+    m_isDrawn = 1;
     FinishRendering();
     DisplayBackSurface();
 }
@@ -940,6 +977,7 @@ void cMetalRenderer::ShowMoviePicture(const sMoviePicture &picture)
 
 void cMetalRenderer::MakeTexture(cCardTexture &texture)
 {
+    ForgetSurface(texture);
     @autoreleasepool {
         MTLTextureDescriptor *const wanted = [MTLTextureDescriptor new];
         wanted.textureType = texture.m_sides == 6 ? MTLTextureTypeCube : MTLTextureType2D;
@@ -958,6 +996,8 @@ void cMetalRenderer::SendTexture(cCardTexture &texture, int side, int level, con
     const id<MTLTexture> image = m_images[texture.m_number];
     const int width = texture.m_width >> level, height = texture.m_height >> level;
     const size_t row = (size_t)width * 4, size = row * (size_t)height;
+    if (m_isModern)
+        KeepSmall(texture, side, level, pixels);
     sMetalPlace place;
     void *const room = image != nil ? Take(size, place) : 0;
     if (room == 0)
@@ -1001,43 +1041,6 @@ void cMetalRenderer::UseTexture(unsigned int unit, const cCardTexture *shown, in
 
 // ---- drawing
 
-id<MTLDepthStencilState> cMetalRenderer::GetDepthState(const sDrawState &state)
-{
-    int key[10] = { state.depthTest && !state.depthAlways, state.depthTest && state.depthWrite, state.stencil, 0 };
-    if (state.stencil) {
-        key[3] = state.stencilTest;
-        memcpy(key + 4, state.stencilOps, sizeof(state.stencilOps));
-    }
-    for (const sDepthState &made : m_depthStates)
-        if (memcmp(made.key, key, sizeof(key)) == 0)
-            return made.state;
-    static const MTLCompareFunction tests[8] = { MTLCompareFunctionNever, MTLCompareFunctionLess, MTLCompareFunctionEqual, MTLCompareFunctionLessEqual,
-                                                 MTLCompareFunctionGreater, MTLCompareFunctionNotEqual, MTLCompareFunctionGreaterEqual, MTLCompareFunctionAlways };
-    static const MTLStencilOperation ops[8] = { MTLStencilOperationKeep, MTLStencilOperationZero, MTLStencilOperationReplace, MTLStencilOperationIncrementClamp,
-                                                MTLStencilOperationDecrementClamp, MTLStencilOperationInvert, MTLStencilOperationIncrementWrap,
-                                                MTLStencilOperationDecrementWrap };
-    MTLDepthStencilDescriptor *const wanted = [MTLDepthStencilDescriptor new];
-    wanted.depthCompareFunction = key[0] ? MTLCompareFunctionLessEqual : MTLCompareFunctionAlways;
-    wanted.depthWriteEnabled = key[1] != 0;
-    for (int back = 0; state.stencil && back < 2; back++) {
-        MTLStencilDescriptor *const side = [MTLStencilDescriptor new];
-        side.stencilCompareFunction = tests[state.stencilTest];
-        side.stencilFailureOperation = ops[state.stencilOps[back][0]];
-        side.depthFailureOperation = ops[state.stencilOps[back][1]];
-        side.depthStencilPassOperation = ops[state.stencilOps[back][2]];
-        side.readMask = side.writeMask = 0xff;
-        if (back)
-            wanted.backFaceStencil = side;
-        else
-            wanted.frontFaceStencil = side;
-    }
-    sDepthState made = {};
-    memcpy(made.key, key, sizeof(key));
-    made.state = [m_card newDepthStencilStateWithDescriptor:wanted];
-    m_depthStates.push_back(made);
-    return made.state;
-}
-
 bool cMetalRenderer::PrepareDrawing(sVulkanLook &look)
 {
     const cRect &area = m_viewports[m_currentViewport].area;
@@ -1055,7 +1058,7 @@ bool cMetalRenderer::PrepareDrawing(sVulkanLook &look)
         [m_drawing setViewport:{ (double)area.x, (double)area.y, (double)area.w, (double)area.h, 0.0, 1.0 }];
     m_sent.area = area;
     if (!m_sent.hasState || memcmp(&m_state, &m_sent.state, sizeof(m_state)) != 0) {
-        [m_drawing setDepthStencilState:GetDepthState(m_state)];
+        [m_drawing setDepthStencilState:m_depthStates.Get(m_card, m_state)];
         [m_drawing setStencilReferenceValue:(uint32_t)m_state.stencilValue & 0xff];
         [m_drawing setDepthBias:(float)m_state.depthBias * -256.0f slopeScale:0.0f clamp:0.0f];        // the depth has 24 bits
         [m_drawing setCullMode:!m_state.cull ? MTLCullModeNone : m_state.cullFront ? MTLCullModeFront : MTLCullModeBack];
@@ -1179,9 +1182,15 @@ int cMetalRenderer::SetLoadingState(int state)
 {
     @autoreleasepool {
         FinishScene();
-        ForgetUnusedCopies(0);
-        if (state == 2)
-            SendEverything();
+        if (m_isModern) {
+            BeginObjects();
+            m_newWorld = 1;
+            KeepLoaded(state);
+        } else {
+            ForgetUnusedCopies(0);
+            if (state == 2)
+                SendEverything();
+        }
     }
     return cShaderRenderer::SetLoadingState(state);
 }
@@ -1271,6 +1280,12 @@ void cMetalRenderer::DrawVolume(const void *vertices, int numVertices, const sMa
 
 void cMetalRenderer::SendTerrainPoints(const sTerrainPoint *points, int count)
 {
+    if (m_isModern) {
+        BeginObjects();
+        m_objects.SetTerrain(points, count);
+        m_sentTerrain = 0;              // its triangles went with the old points
+        return;
+    }
     m_terrainPoints = count > 0 ? [m_card newBufferWithBytes:points length:(NSUInteger)count * sizeof(sTerrainPoint) options:MTLResourceStorageModeShared] : nil;
 }
 
@@ -1318,8 +1333,104 @@ void cMetalRenderer::DrawTerrainStrips(const unsigned int *indices, int numIndic
     }
 }
 
+// ---- the modern one
+
+int cMetalRenderer::ResizeModern()
+{
+    if (m_samplers[0] == nil)           // at the start it is called again when everything is there
+        return 1;
+    m_width = g_screenSize->w;
+    m_height = g_screenSize->h;
+    m_shadowSize = 2048;
+    m_views.clear();
+    m_sun.m_tiles.clear();
+    m_objects.Clear();
+    ClearViews();
+    return m_objects.Resize(m_width, m_height, m_shadowSize, cSunShadows::GetHeight(m_shadowSize));
+}
+
+void cMetalRenderer::MakeIcePattern()
+{
+    cCardTexture pattern;
+    pattern.m_number = ICE;
+    pattern.m_width = pattern.m_height = cIcePattern::SIZE;
+    pattern.m_mipLevels = cIcePattern::LEVELS;
+    pattern.m_sides = 1;
+    MakeTexture(pattern);
+    if (m_images[ICE] == nil)
+        return;                         // no memory left: ice stays as it is
+    const cSystemVector<cSystemVector<unsigned char>> &levels = m_icePattern.Get();
+    for (int i = 0; i < cIcePattern::LEVELS; i++)
+        SendTexture(pattern, 0, i, levels[(size_t)i].data());
+    m_worldViews.ice = cMetalObjects::SLOT_ICE;
+}
+
+void cMetalRenderer::BeginObjects()
+{
+    if (m_begunPicture == m_picture)
+        return;
+    const uint64_t done = m_done;
+    size_t count = 0;
+    while (count < m_sentPictures.size() && m_sentPictures[count].number <= done)
+        m_donePicture = m_sentPictures[count++].picture;
+    m_sentPictures.erase(m_sentPictures.begin(), m_sentPictures.begin() + (ptrdiff_t)count);
+    m_objects.BeginPicture(m_picture, m_donePicture);
+    m_begunPicture = m_picture;
+}
+
+// As cModernRenderer::DrawWholeScene, for what the low level needs
+int cMetalRenderer::DrawWholeScene(const cScene &scene)
+{
+    if (!m_isModern)
+        return 0;
+    if (m_isDrawn)
+        return 1;
+    BeginObjects();
+    FindMatrices(scene);
+    FindSurfaces(scene);
+    FindViews(scene);
+    PlaceSunShadows(scene);
+    FindWorldViews(scene);
+    FindWeather();
+    m_sky = m_worldViews.rain ? FindSkyTexture() : -1;
+    m_worldViews.skyCube = m_sky >= 0 ? (int)cMetalObjects::SLOT_SKY : -1;
+    m_objects.Add(scene, m_toPicture, *GetShadowBuffer(), m_surfaces, m_sun, m_cameraShadows, cMetalObjects::SLOT_SHADOWS, FindSky(scene), m_worldViews, GetSceneBefore());
+    m_objects.NoteAdded();
+    return 1;
+}
+
+void cMetalRenderer::DrawModern()
+{
+    if (!m_isModern || m_isDrawn)
+        return;
+    @autoreleasepool {
+        m_clear = 0;
+        EndPass();
+        float step = 0.0f, fixedAt = 0.0f;
+        if (!m_views.empty()) {         // as cModernRenderer::MeasureLight
+            const unsigned int now = PlatformMilliseconds();
+            const float seconds = (float)std::min(now - m_measured, 1000u) / 1000.0f;
+            step = m_newWorld ? 1.0f : 1.0f - expf(seconds * -2.0f);
+            m_measured = now;
+            m_newWorld = 0;
+            fixedAt = CmdLine_HasArg("/exposure") ? (float)std::max(CmdLine_GetArgInt("/exposure"), 1) / 100.0f : 0.0f;
+        }
+        m_objects.DrawPicture(Commands(), m_colour, m_depth, m_views, m_clearColour, step, fixedAt, m_worldViews.ice >= 0 ? (int)ICE : -1, m_sky);
+    }
+    m_views.clear();
+    m_sun.m_tiles.clear();
+    ClearViews();
+    m_isDrawn = 1;
+}
+
 cRenderer *GetMetalRenderer()
 {
-    static cMetalRenderer renderer;
+    static cMetalRenderer renderer(0);
+    return &renderer;
+}
+
+cRenderer *GetModernMetalRenderer()
+{
+    static cMetalRenderer renderer(1);
     return &renderer;
 }

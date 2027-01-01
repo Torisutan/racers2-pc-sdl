@@ -1179,6 +1179,7 @@ cSceneObjects::sTables cSceneObjects::SendTables(const cSunShadows &sun)
 {
     if (m_steps.empty() && m_shadowSteps.empty())
         m_numDrawn = m_numCommands = m_numShadows = 0;
+    FitMaterials(m_materials);
     return { Send(m_cameras), Send(m_objects), Send(m_materials), Send(m_lights), Send(sun.m_tiles), Send(m_moves), m_movements,
              (uint32_t)std::max<size_t>(m_objects.size(), 1) - 1, (uint32_t)std::max<size_t>(m_materials.size(), 1) - 1 };
 }

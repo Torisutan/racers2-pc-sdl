@@ -13,7 +13,7 @@
 
 cModernScene::cModernScene(int followsRays)
     : m_followsRays(followsRays), m_width(0), m_height(0), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_rainBegan(0),
-      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_sentTerrain(0),
+      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
       m_worldCamera(0), m_smallVersion(0)
 {
 }
@@ -349,6 +349,9 @@ void cModernScene::FindMatrices(const cScene &scene)
 
 void cModernScene::FindWeather()
 {
+    m_worldViews.water = !CmdLine_HasArg("/nowater");
+    m_worldViews.particles = !CmdLine_HasArg("/flatparticles");
+    m_worldViews.time = InSubFramePerSecond((float)gStepNumber * cAtomPhysics::PhysicsDeltaTime, 1.0f);
     const int wasRaining = m_worldViews.rain;
     m_worldViews.rain = !m_followsRays && !CmdLine_HasArg("/norain") && IsRaining();
     if (!wasRaining || gStepNumber < m_rainBegan)       // another race, or the same from its start
@@ -357,4 +360,101 @@ void cModernScene::FindWeather()
     m_worldViews.puddles = std::min((float)(gStepNumber - m_rainBegan) * cAtomPhysics::PhysicsDeltaTime / FULL, 1.0f);
     if (CmdLine_HasArg("/puddles"))                     // percent, for tests
         m_worldViews.puddles = std::clamp((float)CmdLine_GetArgInt("/puddles") / 100.0f, 0.0f, 1.0f);
+}
+
+void cModernScene::ClearViews()
+{
+    m_worldViews.rays.clear();
+    m_worldViews.movements.clear();
+    m_worldViews.known.clear();
+    m_firstTiles.clear();
+    m_eyes.clear();
+    m_steadyViews.clear();
+    m_seenViews.clear();
+    m_enclosedViews.clear();
+    m_worldViews.places.clear();
+}
+
+void cModernScene::FindWorldViews(const cScene &scene)
+{
+    m_worldViews.jitters.assign(scene.m_cameras.size(), { 0.0f, 0.0f });
+    if (m_views.empty())
+        return;
+    const cScene &before = GetSceneBefore();
+    for (const sSceneItem &item : scene.m_items) {
+        const sSceneCamera &camera = scene.m_cameras[(size_t)item.camera];
+        sCameraShadows &found = m_cameraShadows[(size_t)item.camera];
+        const bool shows = item.kind == SCENE_TERRAIN || (item.kind == SCENE_MODEL && item.layer == SCENE_WORLD && camera.camera == m_worldCamera);
+        if (item.layer == SCENE_UNSEEN || item.layer == SCENE_OVERLAYS || !shows || found.rays >= 0 || m_worldViews.rays.size() >= MAX_VIEWS)
+            continue;
+        const cRect &shown = camera.area, area = GetDrawnArea(shown, GetPart());
+        const int left = std::max(area.x, 0), top = std::max(area.y, 0), right = std::min(area.x + area.w, DrawnWidth()), bottom = std::min(area.y + area.h, DrawnHeight());
+        const int shownLeft = std::max(shown.x, 0), shownTop = std::max(shown.y, 0);
+        sScreenRays rays;
+        if (left >= right || top >= bottom || !FindScreenRays(m_toPicture[(size_t)item.camera], rays))
+            continue;
+        // From the pixels of the small picture to -1 to 1 in this camera's part.
+        const float x = 4.0f / (float)area.w, y = 4.0f / (float)area.h;
+        const float startX = (float)(1 - area.x) * 0.5f * x - 1.0f, startY = (float)(1 - area.y) * 0.5f * y - 1.0f;
+        found.rays = (int)m_worldViews.rays.size();
+        m_worldViews.rays.push_back(rays);
+        sEye eye = {};
+        cSceneObjects::FindEye(camera.view, eye.place);
+        m_eyes.push_back(eye);
+        m_firstTiles.push_back(found.first);
+        m_steadyViews.push_back(cRect(left, top, right - left, bottom - top));
+        m_seenViews.push_back(cRect(shownLeft, shownTop, std::min(shown.x + shown.w, m_width) - shownLeft, std::min(shown.y + shown.h, m_height) - shownTop));
+        m_enclosedViews.push_back(cRect(left / 2, top / 2, (right + 1) / 2 - left / 2, (bottom + 1) / 2 - top / 2));
+        m_worldViews.places.push_back({ { startX, startY }, { x, y } });
+        sScreenMovement movement = {};
+        const sSceneCamera *const old = m_hasLast && camera.before >= 0 ? &before.m_cameras[(size_t)camera.before] : 0;
+        const bool known = old && old->area.x == shown.x && old->area.y == shown.y && old->area.w == shown.w && old->area.h == shown.h &&
+                           FindScreenMovement(m_toPicture[(size_t)item.camera], GetToPicture(*old), movement);
+        m_worldViews.movements.push_back(movement);
+        m_worldViews.known.push_back(known);
+    }
+    if (!MovesPixels())
+        return;
+    // The sky has a camera of its own, but the same part of the picture.
+    float place[2];
+    FindPixelPlace(m_numPictures % CountPlaces(), place);
+    for (size_t i = 0; i < scene.m_cameras.size(); i++)
+        for (size_t j = 0; j < scene.m_cameras.size(); j++) {
+            const cRect &area = scene.m_cameras[i].area, &world = scene.m_cameras[j].area;
+            if (m_cameraShadows[j].rays >= 0 && area.x == world.x && area.y == world.y && area.w == world.w && area.h == world.h) {
+                const cRect drawn = GetDrawnArea(area, GetPart());
+                m_worldViews.jitters[i] = { place[0] * 2.0f / (float)drawn.w, place[1] * 2.0f / (float)drawn.h };
+            }
+        }
+}
+
+// The game puts the sky of the level into this texture (CopyDefaultSkyBox).
+int cModernScene::FindSkyTexture() const
+{
+    if (field_4dc != 1)
+        return -1;
+    for (int i = 0; i < MAX_TEXTURES; i++) {
+        cCardTexture &texture = const_cast<cCardTexture &>(m_textures[i]);          // the functions of the original are not const
+        if (texture.IsInUse() && texture.UsesDefaultSkyBox() && texture.m_made && texture.m_sides == 6) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// What is not needed any more leaves the graphics card, and everything that is loaded goes there, so that no picture of a race has to wait for it.
+void cModernScene::KeepLoaded(int state)
+{
+    for (size_t i = 0; i < MAX_BUFFERS; i++) {
+        cMemoryVertexBuffer &vertices = m_vertexBuffers[i];
+        const cMemoryPrimitiveBuffer &indices = m_primitiveBuffers[i];
+        if (!vertices.m_inUse)
+            Objects().ForgetPoints(i);
+        else if (state == 2 && !vertices.m_modifiable)
+            Objects().KeepPoints(i, vertices);
+        if (!indices.m_inUse)
+            Objects().ForgetOrder(i);
+        else if (state == 2)
+            Objects().KeepOrder(i, indices);
+    }
 }

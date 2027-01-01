@@ -112,6 +112,7 @@ protected:
     virtual int      GetWhite() const = 0;
     virtual uint64_t FinishRays(cRayScene &rays) = 0;                           // cRayScene::Finish
 
+    enum eKind { ALL, DEPTH, SMALL_DEPTH, MOVEMENT };           // what is drawn of a step
     enum eShape { TRIANGLES, LINES, POINTS, STRIP, NUM_SHAPES };
     struct sKept { sCardPart part; unsigned revision; };
     struct sOld { uint64_t picture; sCardPart part; };
@@ -218,6 +219,7 @@ protected:
     void  AddTerrain(const cScene &scene, const sSceneItem &item, int over);
     void  AddFlat(const cScene &scene, const sSceneItem &item, int over, uint64_t vertices);
     void  AddVolume(const cScene &scene, const sSceneItem &item, int over, cVertexBuffer &buffer);
+    virtual void FitMaterials(cSystemVector<sCardMaterial> &) {}        // the last chance to change them, before SendTables
     void  SortDraws();                  // those since m_firstUnsorted
     sTables SendTables(const cSunShadows &sun);
     void  AddSteps(const cScene &scene, const sTables &tables);

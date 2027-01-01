@@ -152,7 +152,8 @@ def sized_copy(folder):
 def translate_modern_for_metal(file, settings, folder, sources):
     out = os.path.join(folder, 'metal.spv')
     subprocess.run(['glslangValidator', '--target-env', 'vulkan1.3', '-DBOUND=1', *settings, '-o', out, os.path.join(sources, file)], check=True, stdout=subprocess.DEVNULL)
-    text = subprocess.run(['spirv-cross', '--msl', '--msl-version', '20300', out], check=True, capture_output=True, text=True).stdout
+    # What the modern renderers calculate has the top of the picture at -1, as Vulkan has it, and Metal at 1
+    text = subprocess.run(['spirv-cross', '--msl', '--msl-version', '20300', '--flip-vert-y', out], check=True, capture_output=True, text=True).stdout
     if 'reinterpret_cast<device' in text or 'reinterpret_cast<const device' in text:
         raise SystemExit('%s still wants the address of a buffer' % file)
 
