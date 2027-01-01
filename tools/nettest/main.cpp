@@ -727,7 +727,7 @@ struct cStepRace {
         std::vector<sFlying> toServer, toPlayer;
         unsigned int         nextPlay = 0, waited = 0, longestWait = 0, wait = 0, taps = 0, repeated = 0, absent = 0;
         unsigned long long   delays = 0;
-        bool                 wasDown = false, isOff = false;
+        bool                 wasDown = false, isOff = false, isStill = false;
     };
     struct sServer final : cStepPacketUser {
         explicit sServer(cStepRace &owner) : race(owner), steps(*this) {}
@@ -795,7 +795,7 @@ struct cStepRace {
             player.client.Send(Input(place, step), now);
         player.client.Update(now);
         CHECK(!player.client.HasBegun() || player.client.GetWait(now) > 0);
-        while (player.client.HasBegun() && (int)(now - player.client.GetClock().PlayAt(player.nextPlay)) >= 0) {
+        while (!player.isStill && player.client.HasBegun() && (int)(now - player.client.GetClock().PlayAt(player.nextPlay)) >= 0) {
             if (!player.client.Has(player.nextPlay)) {
                 if (player.nextPlay >= BEGINNING) {
                     player.waited++;
@@ -805,7 +805,7 @@ struct cStepRace {
             }
             Play(place, player, player.client.Get(player.nextPlay));
             player.wait = 0;
-            player.nextPlay++;
+            player.client.Played(++player.nextPlay);
             player.delays += (unsigned int)std::max(player.client.GetClock().GetDelay(), 0);
         }
     }
@@ -964,6 +964,22 @@ static void TestSteps()
     CHECK(!full.server->steps.IsLost(5));
     full.Run(NetStepTime(80));
     CHECK(full.server->steps.IsLost(5) && !full.server->steps.IsLost(4) && !full.server->steps.IsLost(-1) && !full.server->steps.IsLost(NET_MOST_PLAYERS));
+
+    // The game of one computer stands still while its packets go on: its steps stay, until it is taken as lost. The others do not notice.
+    cStepRace slow(80, std::vector<sLine>(2, sLine{ 5, 10, 0, 0, 0 }));
+    slow.Run(3000);
+    cStepRace::sPlayer &behind = *slow.players[1];
+    const unsigned int stoodAt = behind.nextPlay;
+    behind.isStill = true;
+    slow.Run(NetStepTime(cStepServer::KEPT + 200));
+    CHECK(behind.client.IsFull() && behind.client.Has(stoodAt) && behind.client.Has(stoodAt + cStepServer::KEPT - 1) && !behind.client.Has(stoodAt + cStepServer::KEPT));
+    CHECK(!slow.server->steps.IsLost(1) && slow.players[0]->longestWait < 50 && slow.players[0]->nextPlay + 5 > slow.closed.size());
+    behind.isStill = false;                             // it catches up
+    slow.Run(10000);
+    CHECK(!behind.client.IsFull() && behind.nextPlay + 5 > slow.closed.size());
+    behind.isStill = true;
+    slow.Run(NetStepTime(2 * cStepServer::KEPT + 50));
+    CHECK(slow.server->steps.IsLost(1) && !slow.server->steps.IsLost(0) && behind.client.Has(behind.nextPlay));
 
     // Changed packets: nothing breaks, and one with a wrong length or of another race is not taken.
     cStepRace broken(79, { { 1, 5, 0, 0, 0 }, { 1, 5, 0, 0, 0 } });
@@ -1262,6 +1278,7 @@ static void TestRoomRace()
             steps.Update(now);
             while (steps.Has((unsigned int)closed.size()))
                 closed.push_back(steps.Get((unsigned int)closed.size()));
+            steps.Played((unsigned int)closed.size());
         }
     };
     cRoomNetwork network(24, { 5, 5, 10, 60 }, NET_MOST_PLAYERS);

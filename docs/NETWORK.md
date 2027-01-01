@@ -291,6 +291,10 @@ Measured with calculated networks: 3.4 kilobytes a second for each player in a r
 After 30 steps without inputs in time a place has 0 (no inputs), and all computers let the computer drive this car, with its inputs instead of the player's. It stays the car of the player, also for the finish. As soon as
 inputs come in time again, the player drives. During a race a connection may be silent for 20 seconds (else 10), and 1024 steps are kept. Whoever comes back gets the missing steps and calculates them without waiting.
 
+A computer that is too slow for 30 steps a second falls behind. It keeps what it has not calculated yet and takes no more than 1024 such steps. If it does not catch up, whoever
+closes the steps takes it as lost after another 1024, and it goes on alone. If it is the host, the race waits for it. `game.log` says every 30 seconds how many steps a computer is
+behind, if it is more than a second.
+
 ### The delay of the inputs
 
 Each player has a delay of its own, in milliseconds and not in steps (`cStepClock` in `include/NetSteps.h`). Who is near does not wait for who is far.

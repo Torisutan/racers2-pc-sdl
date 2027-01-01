@@ -147,6 +147,7 @@ private:
     sClosedStep        m_inputs;
     unsigned int       m_lastTracker = 0;
     int (*m_heldCallback)() = nullptr;
+    unsigned int       m_behind = 0;            // steps that have come and are not calculated yet
     bool               m_isLeaving = false;     // what the held callback has said
     unsigned int       m_waits = 0, m_waited = 0, m_longestWait = 0;        // for inputs since the log was told: how often, and milliseconds
     bool         m_isHeld = false;

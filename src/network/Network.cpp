@@ -429,6 +429,14 @@ struct cNetworkTransport final : private cNetSessionUser, private cNetIntroducti
         return true;
     }
 
+    // Returns how many steps have come that the game has not calculated yet.
+    unsigned int Played(unsigned int before)
+    {
+        const cHold hold(this);
+        m_stepClient.steps.Played(before);
+        return m_stepClient.steps.GetWanted() - before;
+    }
+
     void GoOnAlone(const cControlData &inputs)
     {
         const cHold hold(this);
@@ -512,7 +520,7 @@ private:
     unsigned int UpdateRace()
     {
         const unsigned int now = PlatformMilliseconds(), had = m_stepClient.steps.GetWanted();
-        if (m_isClosing)
+        if (m_isClosing && !m_stepClient.steps.IsFull())     // a host whose game is far too slow holds the race up, else it would never get its own steps
             m_stepServer.steps.Update(now);
         unsigned int step;
         while (m_stepClient.steps.MustSend(now, step))
@@ -1080,7 +1088,7 @@ void cNetworkManager::TellWaits()
 
 void cNetworkManager::BeginStep(unsigned int step)
 {
-    const unsigned int OFTEN = 900;     // steps, half a minute
+    const unsigned int OFTEN = 900, MUCH = 30;      // steps: half a minute, a second
     cStepClock clock;
     if (m_begunStep == step + 1 || m_transport == nullptr || !m_transport->GetClock(clock))
         return;
@@ -1091,6 +1099,8 @@ void cNetworkManager::BeginStep(unsigned int step)
     TellWaits();
     if (!m_isAlone)
         MyPrintf("Network: step %u, the inputs count %d milliseconds later\n", step, clock.GetDelay());
+    if (!m_isAlone && m_behind >= MUCH)
+        MyPrintf("Network: this computer is %u steps behind the race\n", m_behind);
 }
 
 void cNetworkManager::CountWait(unsigned int waited)
@@ -1151,6 +1161,7 @@ bool cNetworkManager::WaitForStep(unsigned int step)
     if (!m_isInRace || m_transport == nullptr)
         return false;
     m_step = step + 1;
+    m_behind = m_transport->Played(m_step);
     const unsigned int waited = PlatformMilliseconds() - since;
     if (hasWaited)
         CountWait(waited);
