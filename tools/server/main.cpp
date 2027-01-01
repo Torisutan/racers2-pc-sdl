@@ -64,6 +64,8 @@ int main(int argc, char **argv)
     // It says how many games there are, but writes nobody's address down.
     std::signal(SIGINT, End);
     std::signal(SIGTERM, End);
+    const unsigned int LOOK_AGAIN = 100;        // milliseconds
+    unsigned int lookedAt = Milliseconds();
     for (int told = 0, toldPublic = 0, toldRelays = 0, toldPlayers = 0; mustEnd == 0;) {
         PlatformWaitForPacket(socket, races.GetWait(Milliseconds()));
         sPlatformAddress from;
@@ -73,7 +75,11 @@ int main(int argc, char **argv)
             if (!races.TakePacket(from, packet, size, Milliseconds()))
                 server->TakePacket(from, packet, size, Milliseconds());
         races.Update(Milliseconds());
-        server->Update(Milliseconds());
+        // The long tables only now and then: with many races a packet comes every millisecond.
+        if (Milliseconds() - lookedAt < LOOK_AGAIN)
+            continue;
+        lookedAt = Milliseconds();
+        server->Update(lookedAt);
         const int count = server->GetHostCount(), publicGames = server->GetPublicCount(), relays = server->GetRelayCount(), players = races.GetPlayerCount();
         if (count != told || publicGames != toldPublic || relays != toldRelays || players != toldPlayers) {
             printf("Hosts: %d, public games: %d, relayed guests: %d, rooms: %d with %d players\n", count, publicGames, relays, races.GetUsedCount(), players);
