@@ -41,6 +41,7 @@ static const sPortOption Options[] = {      // in the order of ePortOption
     { "Game", "SmartBosses", 0, 1, 0, NEXT_START, "/smartbosses", {}, 1 },
     { "Game", "UnlockMultiplayer", 0, 1, 0, AT_ONCE, "/unlockmultiplayer", {}, 1 },
     { "Game", "CarBricks", 20, 36, 36, AT_ONCE, 0, {}, 0 },
+    { "Game", "SkipIntro", 0, 1, 0, AT_ONCE, "/skipintro", {}, 1 },
 };
 static_assert(std::size(Options) == PORT_OPTIONS, "one line for each option");
 
