@@ -3,6 +3,7 @@
 #include "GameControl.h"
 #include "PlatformFile.h"
 #include <ctype.h>
+#include <iterator>
 #include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
@@ -102,9 +103,9 @@ LOADING_XALAX*    liquid portal
 *\ARCTIC\*\TEXTURE7.TGA              ground snow
 *\ARCTIC\*\TEXTURE8.TGA              ground snow
 *\ARCTIC\*\TEXTURE9.TGA              ground grass
-*\LOM\*\TEXTURE1.TGA                 ground sand
-*\LOM\*\TEXTURE2.TGA                 ground sand
-*\CAR_CRAZE\*\TEXTURE2.TGA           ground sand
+*\LOM\*\TEXTURE1.TGA                 ground dust
+*\LOM\*\TEXTURE2.TGA                 ground dust
+*\CAR_CRAZE\*\TEXTURE2.TGA           ground crystal
 *\CAR_CRAZE\*\TEXTURE3.TGA           ground gravel
 )";
 
@@ -191,8 +192,8 @@ void cMaterialRules::AddLine(const std::string &line)
             continue;
         }
         if (Matches("ground", name.c_str())) {
-            static const char *const grounds[] = { "hard", "snow", "sand", "mud", "grass", "gravel" };        // as in eGround
-            for (int i = 0; i < 6; i++)
+            static const char *const grounds[] = { "hard", "snow", "sand", "mud", "grass", "gravel", "dust", "crystal" };        // as in eGround
+            for (int i = 0; i < 8; i++)
                 if (Matches(grounds[i], number.c_str()))
                     rule.ground = i;
             continue;
@@ -282,4 +283,21 @@ float GetRoughness(float power)
         return 1.0f;
     const float roughness = 0.28f * powf(48.0f / power, 0.35f);         // most bricks have 38 or 48
     return roughness < 0.12f ? 0.12f : roughness > 0.6f ? 0.6f : roughness;
+}
+
+const cSystemVector<sRut> &cMaterialRules::GetRuts()
+{
+    static const sRut all[] = {
+        { 0.0f, 0.0f, 0.0f, 0.1f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } },    // hard
+        { 0.2f, 0.4f, 0.35f, 0.1f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, { 0.6f, 0.71f, 0.92f }, { 1.0f, 1.0f, 1.0f } },    // snow
+        { 0.17f, 0.7f, 0.04f, 0.34f, 0.06f, 0.1f, 2.5f, 0.0f, 0.08f, 0.0f, 0.0f, { 0.78f, 0.72f, 0.64f }, { 1.0f, 1.0f, 1.0f } },    // sand
+        { 0.2f, 0.6f, 0.4f, 0.07f, 0.2f, 0.32f, 4.0f, 0.3f, 0.0f, 1.0f, 0.0f, { 0.4f, 0.34f, 0.29f }, { 0.26f, 0.21f, 0.17f } },    // mud
+        { 0.05f, 0.1f, 0.15f, 0.2f, 0.3f, 0.5f, 7.0f, 1.0f, 0.0f, 0.0f, 0.0f, { 0.66f, 0.7f, 0.42f }, { 0.42f, 0.3f, 0.17f } },    // grass: pressed flat, torn here and there
+        { 0.09f, 0.9f, 0.0f, 0.3f, 0.34f, 0.75f, 8.0f, 0.6f, 0.06f, 0.0f, 0.0f, { 0.74f, 0.74f, 0.74f }, { 0.5f, 0.5f, 0.5f } },    // gravel: stones pushed aside
+        { 0.1f, 0.35f, 0.7f, 0.05f, 0.0f, 0.0f, 1.0f, 0.0f, 0.22f, 0.0f, 0.0f, { 0.6f, 0.52f, 0.48f }, { 1.0f, 1.0f, 1.0f } },    // dust: as on the moon
+        { 0.14f, 0.5f, 0.55f, 0.06f, 0.04f, 0.06f, 5.0f, 0.0f, 0.1f, 0.0f, 1.0f, { 0.5f, 0.46f, 0.56f }, { 1.0f, 1.0f, 1.0f } },    // the ground of Xalax
+    };
+    static_assert(std::size(all) == GROUND_CRYSTAL + 1, "one for each kind of ground");
+    static const cSystemVector<sRut> ruts(std::begin(all), std::end(all));
+    return ruts;
 }

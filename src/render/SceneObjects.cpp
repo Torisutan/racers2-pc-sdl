@@ -19,7 +19,7 @@ cSceneObjects::cSceneObjects()
       m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0),
       m_movements(0), m_tiles(0)
 {
-    static_assert(sizeof(sCardCamera) == 320 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 324 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 328 && sizeof(sRut) == 68 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 324 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -1381,6 +1381,7 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
     m_probesNeedSky = !views.probes.empty();
     m_rain = views.rain && m_only == EVERYTHING && m_shown == 0;
     m_particles = views.particles && m_only == EVERYTHING && m_shown == 0;
+    const uint64_t ruts = views.traces.empty() ? 0 : Send(cMaterialRules::GetRuts());
     for (size_t i = 0; i < toPicture.size(); i++) {
         sCardCamera camera = {};
         const sMatrix4 &view = i < numCameras ? scene.m_cameras[i].view : s_same;
@@ -1406,12 +1407,13 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
                 camera.solid = (uint32_t)views.solid;
                 camera.places = views.places[number];
             }
-            if (number < views.traces.size() && views.traces[number].place >= 0) {
+            if (ruts != 0 && number < views.traces.size() && views.traces[number].place >= 0) {
                 const sWorldViews::sTraces &traces = views.traces[number];
                 camera.traces = (uint32_t)traces.place;
                 camera.tracesMiddle[0] = traces.x;
                 camera.tracesMiddle[1] = traces.z;
                 camera.tracesReach = traces.reach;
+                PutAddress(camera.ruts, ruts);
             }
             if (number < views.probes.size())
                 PutAddress(camera.probes, views.probes[number]);

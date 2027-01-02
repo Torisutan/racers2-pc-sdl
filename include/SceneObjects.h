@@ -268,7 +268,7 @@ protected:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; uint32_t probes[2], probeLights[2], traces; float tracesMiddle[2], tracesReach; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; uint32_t probes[2], probeLights[2], traces; float tracesMiddle[2], tracesReach; uint32_t ruts[2]; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;

@@ -32,6 +32,7 @@ struct sCamera {
     uint   traces;              // of wheels in the ground (traces.glsl), in the table of textures. NOTHING = there are none
     vec2   tracesMiddle;        // x and z: around this place it knows them
     float  tracesReach;         // so far each way
+    uvec2  ruts;                // what they look like, for each eGround
 };
 struct sObject {
     mat4x3 world;

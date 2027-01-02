@@ -309,12 +309,15 @@ void main()
             change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
         }
     }
-    vec3 trodden = vec3(1.0);
+    vec3 trodden = vec3(1.0), wayOfRut = vec3(0.0, 1.0, 0.0);
+    vec2 rutShine = vec2(0.0);
     if (camera.traces != NOTHING) {
         const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
         vec3 bent = normal;
-        if (AddTraces(weights, max(length(dFdx(seen.xz)), length(dFdy(seen.xz))), bent, trodden))
+        if (AddTraces(weights, max(length(dFdx(seen.xz)), length(dFdy(seen.xz))), bent, trodden, rutShine)) {
             change *= GetChange(normal, bent);
+            wayOfRut = bent;
+        }
     }
     vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
     vec3 lit = shade.rgb, inShadow = gloss;
@@ -348,6 +351,11 @@ void main()
         there = before + GetEverywhere(cross(dFdx(seen), dFdy(seen)), facing) * GetBounced(around.x, clamp(own, 0.0, 1.0)) + around.yzw;
     const float shadow = max(more.r, max(more.g, more.b)) > 0.002 ? GetShadow() : 1.0;
     vec3 light = own * (there * change.rgb + more * shadow * change.a);
+    if (rutShine.x > 0.001) {           // mud is wet: the sky at its edge, and more of it from the side
+        const float past = 1.0 - clamp(dot(wayOfRut, normalize(camera.eye - seen)), 0.0, 1.0);
+        light += camera.horizon * ((0.02 + 0.25 * past * past * past * past) * rutShine.x * around.x * mix(0.5, 1.0, shadow));
+    }
+    light += RUT_GLOW * (rutShine.y * 0.35);
     if (mirrors) {
         const vec3 across = cross(dFdx(seen), dFdy(seen));
         const vec4 smoothParts = weights * vec4(greaterThan(surface.polishes, vec4(0.0)));

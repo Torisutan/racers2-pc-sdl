@@ -2265,7 +2265,7 @@ static void TestMaterialRules()
     CHECK(liquids.Find("c").metal == 1.0f && liquids.Find("d").liquid == LIQUID_NONE);
     const struct { const char *name; int ground; } grounds[] = { { "GAME DATA\\EDITOR GEN\\TERRAIN\\SANDY ISLAND\\TEXTURE1.TGA", GROUND_GRASS },
         { "GAME DATA\\EDITOR GEN\\TERRAIN\\SANDY ISLAND\\TEXTURE10.TGA", GROUND_HARD }, { "X\\TERRAIN\\ARCTIC\\ROBS LOVE CHILD\\TEXTURE1.TGA", GROUND_SNOW },
-        { "X\\TERRAIN\\ARCTIC\\ROBS LOVE CHILD\\TEXTURE5.TGA", GROUND_HARD }, { "X\\TERRAIN\\CAR_CRAZE\\TRACK03\\TEXTURE2.TGA", GROUND_SAND }, { "TEXTURE1.TGA", GROUND_HARD } };
+        { "X\\TERRAIN\\ARCTIC\\ROBS LOVE CHILD\\TEXTURE5.TGA", GROUND_HARD }, { "X\\TERRAIN\\CAR_CRAZE\\TRACK03\\TEXTURE2.TGA", GROUND_CRYSTAL }, { "TEXTURE1.TGA", GROUND_HARD } };
     for (const auto &one : grounds)
         CHECK(own.Find(one.name).ground == one.ground);
     liquids.AddText("F ground mud\nG ground snow\nG ground hard\nH ground cheese");

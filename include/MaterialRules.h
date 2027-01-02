@@ -3,6 +3,7 @@
 
 // What the modern renderers know of a surface beyond the material of the game. That says how its colour and shine are, but not what it is made of;
 // the names of the textures often do. Port only.
+#include "SystemVector.h"
 #include <string>
 #include <vector>
 
@@ -24,7 +25,20 @@ struct sSurface {
     int   ground;               // eGround: what wheels leave in it
 };
 enum eLiquid { LIQUID_NONE, LIQUID_WATER, LIQUID_LAVA, LIQUID_SLIME, LIQUID_PORTAL };         // PORTAL: the pictures of tracks that one drives into, which ripple like water
-enum eGround { GROUND_HARD, GROUND_SNOW, GROUND_SAND, GROUND_MUD, GROUND_GRASS, GROUND_GRAVEL };      // HARD: nothing but rubber, as on roads and rock
+enum eGround { GROUND_HARD, GROUND_SNOW, GROUND_SAND, GROUND_MUD, GROUND_GRASS, GROUND_GRAVEL, GROUND_DUST, GROUND_CRYSTAL };      // the number in cMaterialRules::GetRuts. HARD: nothing but rubber, as on roads and rock
+// How each of them gives way to wheels, for traces.glsl, without gaps.
+struct sRut {
+    float deep;                 // in units
+    float bank;                 // what is pushed up beside it, as a part of that
+    float tread;                // how much of the tyre's pattern stays
+    float soft;                 // how wide the step down is. Sand slides in, dust keeps an edge
+    float ragged;               // how far the edge wanders
+    float lumps;                // what lies around in it, as a part of `deep`
+    float often;                // so many of those for each unit
+    float bare;                 // how much of `under` shows in patches
+    float paleBank, wet, glow;
+    float tint[3], under[3];
+};
 enum eSurfaceShape { SHAPE_NONE, SHAPE_BRICK, SHAPE_STUD, SHAPE_FLAT };       // FLAT: what is bright in the picture is only print, whatever `bump` says
 // What nothing is known of
 const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f, LIQUID_NONE, 4.0f, 1.0f, { 0.2f, 0.85f, 0.8f }, { 0.0f, 0.42f, 0.8f }, 0 };
@@ -40,6 +54,7 @@ const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow les
 // The first word is compared with the name of a texture without its folder: * stands for anything, ? for one character, big and small letters are the
 // same, and a name with spaces is written in quotation marks. A first word with a \ in it is compared with the folder as well. Each line counts for what it names; a later one wins. # begins a remark.
 struct cMaterialRules {
+    static const cSystemVector<sRut> &GetRuts();        // one for each eGround
     void     AddText(const char *text);
     void     AddBuiltIn();                      // those of this renderer
     void     AddOwn();                          // those of the program, then those of the player: materials.ini beside settings.ini
