@@ -79,7 +79,7 @@ bool cMovieButtons::Pressed()
 }
 
 // False: the movie is to end.
-static bool HandleEvents(bool canSkip)
+static bool HandleEvents(int canSkip)
 {
     unsigned int character;
     for (;;) {
@@ -90,7 +90,7 @@ static bool HandleEvents(bool canSkip)
             gExitRequested = 1;
             return false;
         case EVENT_CHARACTER:
-            if (character == 27 && canSkip)
+            if ((character == 27 && canSkip != CANNOT_SKIP) || ((character == 13 || character == ' ') && canSkip == SKIP_WITH_MORE_KEYS))
                 return false;
             break;
         case EVENT_PHOTO:
@@ -104,7 +104,7 @@ struct sMoviePlayback {
     cMovieFile  movie;
     cMovieSound sound;
 
-    void Play(bool canSkip);
+    void Play(int canSkip);
 
 private:
     // Milliseconds since the start. The time during which there was no sound does not count, so that the picture waits for it.
@@ -118,10 +118,10 @@ private:
     bool         m_playing;             // there is a sound card
 };
 
-void sMoviePlayback::Play(bool canSkip)
+void sMoviePlayback::Play(int canSkip)
 {
     enum { TOO_LATE = 60, MOST_LEFT_OUT = 5 };
-    if (!HandleEvents(false))           // a key that was pressed before the movie does not end it
+    if (!HandleEvents(CANNOT_SKIP))           // a key that was pressed before the movie does not end it
         return;
     m_playing = false;
     if (movie.Frequency()) {
@@ -134,7 +134,7 @@ void sMoviePlayback::Play(bool canSkip)
     bool more = movie.ReadPicture(picture);
     int  number = 0, leftOut = 0;
     cMovieButtons buttons;
-    while (HandleEvents(canSkip) && !(buttons.Pressed() && canSkip)) {
+    while (HandleEvents(canSkip) && !(buttons.Pressed() && canSkip != CANNOT_SKIP)) {
         if (m_playing)
             sound.Fill(movie);
         const int due = more ? (int)(picture.time * 1000.0) : m_playing ? (int)((unsigned long long)sound.Length() * 1000 / (unsigned int)movie.Frequency()) : 0;
@@ -166,7 +166,7 @@ int PlayMovieFile(const sFileName &name, int canSkip)
         return 1;
     sMoviePlayback *playback = new sMoviePlayback;
     if (playback->movie.Open(name.name) && gpRenderer->BeginMovie(playback->movie.Width(), playback->movie.Height())) {
-        playback->Play(canSkip == 1);
+        playback->Play(canSkip);
         gpRenderer->EndMovie();
     }
     delete playback;

@@ -33,6 +33,9 @@ It plays together with beta.10 to beta.14 in a network, and with the server `ser
   Not once the host has started the race: then the last choice counts, and an unfinished car is kept in a free place of the garage
 - **A garage of its own for games over the network.** What you build there does not change your saved game, and the other way round. It begins as a copy of your garage
 - **Repaired: the list of games stood still** for a player who had been the host of a game after the first one had left. The list also has the line "Refresh" now
+- **The start can be shorter.** Each of the three movies at the start ends with Escape, Enter, the space bar or a button of the controller, now also the LEGO movie.
+  "Skip intro" in the game options under "Port" leaves out all three. Off by default
+- Repaired: the glow around bright things was too weak with the modern renderer on some GeForce cards, and coloured squares hung in the air
 
 ## New in beta.14
 

@@ -82,6 +82,7 @@ CarBricks = 36
 Restored = 0
 SmartBosses = 0
 UnlockMultiplayer = 0
+SkipIntro = 0
 [Rendering]
 Renderer = 0
 Quality = 0
@@ -116,7 +117,7 @@ Strength = 1
 
 `Language` is only a comment in a new file: without it the game asks for the language, or takes that of the saved game.
 
-`CarBricks` is how many bricks a car from the builder may have, 20 as in the original up to 36. `Restored = 1` brings back what the original has but does not offer,
+`SkipIntro = 1` leaves out the three movies at the start, and `CarBricks` is how many bricks a car from the builder may have, 20 as in the original up to 36. `Restored = 1` brings back what the original has but does not offer,
 such as eight more cars, the people of the story as drivers and more bricks ([docs/RESTORED.md](docs/RESTORED.md)). With `SmartBosses = 1` the bosses
 of Mars and the Arctic steer around obstacles, which they never do in the original. `UnlockMultiplayer = 1` opens all worlds, tracks and cars in
 games with several players, on one computer or over the network, also those you have not won yet.
