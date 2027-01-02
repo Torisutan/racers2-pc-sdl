@@ -210,6 +210,9 @@ vec3 GetEverywhere(vec3 across, vec3 facing)
 layout(constant_id = 10) const bool water = false;
 #endif
 #include "water.glsl"
+#if !TERRAIN
+#include "lava.glsl"
+#endif
 #include "wet.glsl"
 
 #if !TERRAIN
@@ -413,6 +416,10 @@ void main()
     around.rgb = FromTexture(around.rgb);
     if (effect == MARKS) {
         colour = GetMark(plain.rgb);
+        return;
+    }
+    if (effect == LAVA) {
+        colour = vec4(GetLava() * haze.a + haze.rgb, surface.alpha);
         return;
     }
     if (effect == RAIN) {

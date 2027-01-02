@@ -97,7 +97,7 @@ layout(constant_id = 15) const bool probed = false;
 // There is a picture of half the size that knows that light already (around.comp). 2 = and this thing is in it
 layout(constant_id = 16) const int halved = 0;
 layout(constant_id = 17) const bool oneHalved = false;      // small chips take the best of the four places, not all
-const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4;
+const int PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4, LAVA = 5;
 
 #if BOUND    // for graphics cards without addresses (Metal): the same tables in slots, and the address in the brackets is not looked at. `Points` belong to one object, so each is drawn by itself
 layout(set = 1, binding = 0, scalar) readonly buffer BoundCameras { sCamera all[]; } boundCameras;

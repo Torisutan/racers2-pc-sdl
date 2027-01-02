@@ -546,7 +546,7 @@ void cSceneObjects::SortDraws()
 }
 
 // sLook::effect, as in scene.glsl
-enum { PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4 };
+enum { PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4, LAVA = 5 };
 
 static uint32_t At(int offset) { return (uint32_t)offset / 4; }
 
@@ -982,7 +982,7 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         m_objects.push_back(object);
         return;
     }
-    // Lava glows, and a portal shows its track.
+    // A portal shows its track.
     const int liquid = item.textures[0].number >= 0 ? (*m_surfaces)[(size_t)item.textures[0].number].liquid : LIQUID_NONE;
     sSceneItem added;
     const sSceneItem *drawn = &item;
@@ -1010,6 +1010,15 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
     if (m_mirrors && !over && !IsSign(item) && GetRayCamera(item.camera) && model.draw.combine != 5 && m_materials[object.material].polish > 0.0f) {
         look.shines = look.mirrors = 1;
         look.rays = m_raysMirror;
+    }
+    if (m_water && liquid == LIQUID_LAVA && !over && buffer.m_isWater && GetRayCamera(item.camera) && m_materials[object.material].shines != 0.0f) {
+        if (Adds(item.state))           // light on top of it, which would only hide the plates
+            return;
+        look.effect = LAVA;
+        look.shines = look.mirrors = look.rays = look.byLamp = 0;
+        object.moved = AddMove(scene, item, model);
+        AddDraw(item, over, object, look, order.buffer, order.first, count);
+        return;
     }
     if (m_ice && !over && GetRayCamera(item.camera) && !look.water && m_materials[object.material].clears[0] > IS_ICE)
         look.ice = 1;
