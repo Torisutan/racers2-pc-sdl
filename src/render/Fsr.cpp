@@ -346,7 +346,7 @@ static float GetAhead(const sScreenRays &rays)
 void cFsr::Draw(VkCommandBuffer commands, VkDescriptorSet textures, const std::vector<sView> &views, const sLook &look)
 {
     const VkPipelineStageFlags2 COMPUTE = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT, CLEAR = VK_PIPELINE_STAGE_2_CLEAR_BIT | VK_PIPELINE_STAGE_2_COPY_BIT;
-    const VkAccessFlags2 WRITE = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, READ_ALL = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_SAMPLED_READ_BIT | VK_ACCESS_2_UNIFORM_READ_BIT;
+    const VkAccessFlags2 WRITE = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT, READ_ALL = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_UNIFORM_READ_BIT;
     const VkClearColorValue nothing = {};
     // For what the picture before did
     Wait(commands, COMPUTE, WRITE, CLEAR | COMPUTE, VK_ACCESS_2_TRANSFER_WRITE_BIT | WRITE | READ_ALL);
