@@ -17,6 +17,9 @@ layout(push_constant, scalar) uniform Values {
     ivec4      area;            // of this camera there, in its pixels, which are twice as large
     uint       bloom;           // in the table of textures
     float      peak;            // the brightest the screen shows, 1 = white. More only with HDR
+    float      heat;            // 0 to 1: the air shimmers over what glows like lava
+    float      time;            // of the game, in seconds
+    vec4       under;           // the colour of the liquid the camera is in, and how much of it
 };
 layout(location = 0) out vec4 colour;
 
@@ -53,17 +56,37 @@ vec3 Sharpen(vec3 seen)
     return clamp(seen + (seen - sum * 0.25) * sharpness, low, high);
 }
 
+vec2 ToBloom(vec2 pixel) { return clamp(pixel * 0.5, vec2(area.xy) + 0.5, vec2(area.xy + area.zw) - 0.5) / vec2(textureSize(pictures[SLOT(bloom, 1)], 0)); }
+
+// How far the light comes from elsewhere, in pixels: it bends in hot air, which rises from what glows below, and in liquids.
+vec2 GetBend()
+{
+    const float high = float(area.w) * 2.0;
+    float much = under.a * 1.5;
+    if (heat > 0.0 && glow > 0.0) {
+        const vec3 below = textureLod(sampler2D(pictures[SLOT(bloom, 1)], samplers[0]), ToBloom(gl_FragCoord.xy + vec2(0.0, high * 0.05)), 0.0).rgb * glow;
+        much += heat * smoothstep(0.004, 0.05, below.r - below.g * 0.8 - below.b * 2.0);         // orange and red, no white light
+    }
+    const vec2 at = gl_FragCoord.xy / high;
+    return much * high * 0.0022 * vec2(sin(at.y * 90.0 + time * 7.0 + sin(at.x * 40.0 + time * 2.0) * 1.5), 0.6 * sin(at.x * 70.0 + at.y * 30.0 + time * 5.0));
+}
+
 void main()
 {
     vec3 seen = max(texelFetch(pictures[SLOT(light, 0)], ivec2(gl_FragCoord.xy), 0).rgb, vec3(0.0));
-    if (sharpness > 0.0)
+    vec2 bend = vec2(0.0);
+    if (camera >= 0 && heat + under.a > 0.0)
+        bend = GetBend();
+    if (dot(bend, bend) > 0.01) {
+        const vec2 from = clamp(gl_FragCoord.xy + bend, vec2(area.xy) * 2.0 + 1.0, vec2(area.xy + area.zw) * 2.0 - 2.0);
+        seen = max(textureLod(sampler2D(pictures[SLOT(light, 0)], samplers[0]), from / vec2(textureSize(pictures[SLOT(light, 0)], 0)), 0.0).rgb, vec3(0.0));
+    } else if (sharpness > 0.0)
         seen = max(Sharpen(seen), vec3(0.0));
     if (camera >= 0) {
         seen *= Exposure(exposures, camera);
-        if (glow > 0.0) {
-            const vec2 at = clamp(gl_FragCoord.xy * 0.5, vec2(area.xy) + 0.5, vec2(area.xy + area.zw) - 0.5);
-            seen += textureLod(sampler2D(pictures[SLOT(bloom, 1)], samplers[0]), at / vec2(textureSize(pictures[SLOT(bloom, 1)], 0)), 0.0).rgb * glow;
-        }
+        if (glow > 0.0)
+            seen += textureLod(sampler2D(pictures[SLOT(bloom, 1)], samplers[0]), ToBloom(gl_FragCoord.xy), 0.0).rgb * glow;
+        seen = mix(seen, under.rgb * (0.25 + 1.2 * dot(seen, vec3(0.2126, 0.7152, 0.0722))), under.a * 0.7);
         seen = Compress(seen);
     }
     if (peak > 1.0) {               // output.frag does the rest, with finer steps. A menu is never brighter than white

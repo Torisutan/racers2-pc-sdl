@@ -880,11 +880,11 @@ void cMetalObjects::DrawObjects(int over, unsigned clear, const float (&first)[4
 }
 
 struct sMetalExposureValues { uint64_t exposures; uint32_t light, camera; int32_t area[4]; float step, fixedAt; };       // exposure.comp
-struct sMetalFinishValues { uint64_t exposures; uint32_t light; int32_t camera; float sharpness, glow; int32_t area[4]; uint32_t bloom; float peak; };      // finish.frag
+struct sMetalFinishValues { uint64_t exposures; uint32_t light; int32_t camera; float sharpness, glow; int32_t area[4]; uint32_t bloom; float peak, heat, time, under[4]; };      // finish.frag
 struct sMetalOcclusionValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, raw, movements[2]; int32_t camera; uint32_t before; };     // rays.glsl
 struct sMetalSteadyValues { uint32_t movements[2]; int32_t area[4], camera; uint32_t light, depth, moved, before; };      // steady.frag
 static_assert(sizeof(sMetalOcclusionValues) == 100 && sizeof(sMetalSteadyValues) == 44, "as in the shaders");
-static_assert(sizeof(sMetalExposureValues) == 40 && sizeof(sMetalFinishValues) == 48, "as in the shaders");
+static_assert(sizeof(sMetalExposureValues) == 40 && sizeof(sMetalFinishValues) == 72, "as in the shaders");
 
 void cMetalObjects::DrawArea(const cRect &area)
 {
@@ -984,7 +984,7 @@ void cMetalObjects::FinishLight(const cSystemVector<cRect> &views)
     [m_drawing setFragmentBuffer:m_exposures offset:0 atIndex:METAL_EXPOSURES];
     BindPicture(0, 0, m_seen);
     const auto Part = [this](const cRect &area, int camera) {
-        const sMetalFinishValues values = { 0, 0, camera, m_options.steady ? 0.5f : 0.0f, 0.0f, {}, 0, 1.0f };
+        const sMetalFinishValues values = { 0, 0, camera, m_options.steady ? 0.5f : 0.0f, 0.0f, {}, 0, 1.0f, 0.0f, 0.0f, {} };
         Push(m_drawing, values, false);
         DrawArea(area);
     };

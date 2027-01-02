@@ -132,6 +132,7 @@ struct cWaterFall : cObject {
     void UpdateWaterSplashes();         // 0x004cf740 (PS2 UpdateWaterSplashes__10cWaterFallFv)
     void CreateWaterSplashes();         // 0x004cf2b0 (PS2 CreateWaterSplashes__10cWaterFallFv)
     void UpdateWaterDrops();            // 0x004cfb80 (PS2 UpdateWaterDrops__10cWaterFallFv)
+    void Land();                        // port: for the modern renderer
     void CreateWaterDrops();            // 0x004cf900 (PS2 CreateWaterDrops__10cWaterFallFv)
 };
 LR2_CHECK(offsetof(cWaterFall, attachA) == 0xd4);

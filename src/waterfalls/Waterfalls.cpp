@@ -9,6 +9,7 @@
 #include "Waterfalls.h"
 #include "GameLoopTimeController.h"
 #include "SubFrame.h"
+#include "Splashes.h"
 #include "ReverbArea.h"   // cObject::GetcObject 0x004a37f0 (the one shared declaration)
 #include <string.h>
 #include "Object.h"        // cObject::ShutDownObject (0x4a2fe0) — the base teardown both objects tail into
@@ -122,8 +123,16 @@ int cWaterFall::UpdateObject(float dt)
         CreateWaterSplashes();
         UpdateWaterDrops();
         CreateWaterDrops();
+        Land();                                         // port
     }
     return 0;
+}
+
+void cWaterFall::Land()
+{
+    static float rest = 0.0f;                           // of all of them together
+    for (int i = 0; i + 1 < recordCount; i++)
+        gSplashes.Land(edges[i].m_pos, edges[i + 1].m_pos, m_init.scale, rest);
 }
 
 // cWaterFall::RenderDirectly(void*)  (OG 0x004cfcf0, 0x10c bytes; PS2 0x00327d20) -- draw the waterfall's

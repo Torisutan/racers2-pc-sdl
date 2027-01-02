@@ -124,7 +124,7 @@ void PlaceDrop(sObject object, sMaterial surface, sCamera camera)
     isLit = Word(points, first + 11);          // what it is (eSplash), and for lights of a portal << 4 its picture
     const uint kind = isLit & 15;
     vec3 middle = from.xyz + speed.xyz * age, moves = speed.xyz;
-    if (kind == 4 || kind == 6)
+    if (kind == 4 || kind >= 6)
         middle = from.xyz;
     if (kind == 0 || kind == 5) {
         middle.y -= 0.5 * FALLS * age * age;
@@ -155,7 +155,7 @@ void PlaceDrop(sObject object, sMaterial surface, sCamera camera)
         facing = vec3(0.0, 1.0, 0.0);
         seen = middle + vec3(place.x, 0.0, place.y) * more.x + toEye * 0.12;
     }
-    if (kind == 6) {
+    if (kind >= 6) {
         const vec3 side = normalize(cross(speed.xyz, vec3(0.0, 0.01, 1.0)));
         seen = middle + (side * place.x + cross(side, speed.xyz) * place.y) * more.x + toEye * 0.06;
     }

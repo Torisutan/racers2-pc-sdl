@@ -32,6 +32,7 @@ It plays together with beta.10 to beta.14 in a network, and with the server `ser
 - Wheels leave ruts with the modern renderer, in snow, sand, mud, grass, gravel and dust and on Xalax, each in its own manner, and they are still there in the next lap. "Traces and splashes" under "Port" in the game options; by itself from the quality "high" on. Not on macOS yet
 - It splashes with the modern renderer: cars throw up drops and rings of foam in water, glowing lumps in lava and thick ones in the slime of Mars, and come out dripping. Dust flies behind the wheels. Belongs to "Traces and splashes" too
 - Smaller things that belong to it: puddles splash and wet tyres leave tracks, sliding tyres smoke, scraping bricks throw sparks, lights fly into portals, and the lightning and lasers of Xalax light what is near them
+- Waterfalls splash where they land, oil slicks shimmer in all colours, the air trembles over lava, and under water everything is blue and sways
 - Rivers run, and tyres, planks and crates have some depth, with the modern renderer
 - **Fewer hitches after the first start.** The menu tells at the bottom right how far the shaders are ("Shader 63/100"). With "Modern" on macOS the first race waits until all are made, a few seconds and only once
 - **More to do in the lobby.** The host chooses another track under "Track" without opening a new game. Everybody takes another driver or car under "Garage" or builds one there, and drives it at once.

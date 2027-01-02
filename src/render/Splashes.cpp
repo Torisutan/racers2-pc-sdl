@@ -9,7 +9,7 @@ cLiquids  gLiquids;
 cSplashes gSplashes;
 
 static const float FAR_AWAY = 1000.0f;
-static const float SEEN_FROM = 120.0f;      // a portal further from every wheel draws nothing in
+static const float SEEN_FROM = 120.0f;      // a portal further from every wheel draws nothing in, and a waterfall throws nothing up
 static const float JUMP = 8.0f;             // further in one step: it was put there
 static const float DRIPS = 2.0f;            // for so many seconds after it came out
 static const float WET = 6.0f;              // so many seconds after that it still prints wet spots
@@ -286,7 +286,7 @@ void cSplashes::Dust(const void *wheel, const Vector &at, const Vector &normal, 
         return;
     for (known->second.rest += much * cAtomPhysics::PhysicsDeltaTime; known->second.rest >= 1.0f; known->second.rest -= 1.0f)
         Add(Vector(at.x + (Random() - 0.5f) * radius, at.y + radius * 0.3f, at.z + (Random() - 0.5f) * radius),
-            Vector(speed.x * 0.15f + Random() - 0.5f, 0.6f + Random() * 1.2f, speed.z * 0.15f + Random() - 0.5f), 0.7f + 0.5f * Random(), radius * (1.2f + 1.1f * Random()), at.y - 2.0f, -1, SPLASH_DUST, colour);
+            Vector(speed.x * 0.15f + Random() - 0.5f, 0.6f + Random() * 1.2f, speed.z * 0.15f + Random() - 0.5f), 0.7f + 0.5f * Random(), radius * (1.0f + 0.9f * Random()), at.y - 2.0f, -1, SPLASH_DUST, colour);
 }
 
 void cSplashes::RemoveBeam(const void *owner)
@@ -315,6 +315,38 @@ void cSplashes::Beam(const void *owner, const Vector &start, const Vector &end, 
         const float angle = 6.2831853f * Random(), out = 2.0f + 5.0f * Random();
         Add(isStart ? start : end, Vector(std::cos(angle) * out, 2.0f + 6.0f * Random(), std::sin(angle) * out), 0.4f + 0.5f * Random(), 0.05f + 0.05f * Random(), -FAR_AWAY, -1, SPLASH_BOLT, colour);
     }
+}
+
+void cSplashes::Land(const Vector &a, const Vector &b, float size, float &rest)
+{
+    if (!m_isWanted)
+        return;
+    const auto IsNear = [&a](const auto &wheel) { const Vector &at = wheel.second.at; return GetLength(Vector(at.x - a.x, at.y - a.y, at.z - a.z)) < SEEN_FROM; };
+    if (std::none_of(m_wheels.begin(), m_wheels.end(), IsNear))
+        return;
+    m_now = (float)gStepNumber * cAtomPhysics::PhysicsDeltaTime;
+    const Vector along(b.x - a.x, b.y - a.y, b.z - a.z);
+    for (rest += std::min(GetLength(along) / std::max(size, 0.1f), 12.0f) * 4.0f * cAtomPhysics::PhysicsDeltaTime; rest >= 1.0f; rest -= 1.0f) {
+        const float part = Random();
+        const Vector at(a.x + along.x * part, a.y + along.y * part, a.z + along.z * part);
+        sLiquidPlace place = {};
+        if (!gLiquids.Find(Vector(at.x, at.y - 0.5f, at.z), place) || at.y - place.height > 2.0f)
+            continue;
+        const float turn = 6.2831853f * Random(), out = 1.0f + 2.0f * Random();
+        Add(Vector(at.x, place.height, at.z), Vector(std::cos(turn) * out, 3.0f + 5.0f * Random(), std::sin(turn) * out), 2.0f, size * (0.1f + 0.22f * Random()), place.height - 0.1f, place.texture);
+        if (Random() < 0.3f)
+            Add(Vector(at.x, place.height, at.z), Vector(0.0f, 0.0f, 0.0f), 1.8f, size * (1.2f + Random()), place.height - 1.0f, place.texture, SPLASH_RING);
+    }
+}
+
+// Two that come and go in turn are always as strong together.
+void cSplashes::Oil(const Vector &at, const Vector &normal, float size)
+{
+    const int half = std::max((int)(1.0f / cAtomPhysics::PhysicsDeltaTime + 0.5f) / 2, 1);
+    if (!m_isWanted || gStepNumber % (unsigned)half != 0)
+        return;
+    m_now = (float)gStepNumber * cAtomPhysics::PhysicsDeltaTime;
+    Add(at, normal, (float)(half * 2) * cAtomPhysics::PhysicsDeltaTime, size, -FAR_AWAY, -1, SPLASH_OIL);
 }
 
 void cSplashes::Scrape(const Vector &at, const Vector &speed)

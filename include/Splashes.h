@@ -17,6 +17,14 @@ struct cLiquids {
     void AddPiece(const void *owner, int texture, const Vector (&corners)[4]);      // one after the other around it
     void Remove(const void *owner);
     bool Find(const Vector &at, sLiquidPlace &place) const;     // the lowest one that `at` is in
+    // Is one whose texture `isIt` takes less than `far_` from there, seen from above?
+    template <class tIsIt> bool HasNear(const Vector &at, float far_, tIsIt isIt) const
+    {
+        for (const sPiece &piece : m_pieces)
+            if (at.x > piece.left - far_ && at.x < piece.right + far_ && at.z > piece.back - far_ && at.z < piece.front + far_ && isIt(piece.texture))
+                return true;
+        return false;
+    }
 
     // What stands upright: portals, mostly
     struct sGate {
@@ -38,8 +46,8 @@ private:
 };
 
 // RING: foam on the surface that gets wider, `size` at its end. DUST: a cloud that does the same in the air and does not fall.
-// TRACK: a wet spot on the ground that dries, `speed` is its normal. BOLT: an electric spark that falls, in `colour`. SPARK: a light that flies straight on. GATE: a ring of light that stands, `speed` is its normal. Both in the colour of their portal.
-enum eSplash { SPLASH_DROP, SPLASH_RING, SPLASH_DUST, SPLASH_SPARK, SPLASH_GATE, SPLASH_BOLT, SPLASH_TRACK };
+// OIL: a film of colours on the ground, `speed` is its normal. TRACK: a wet spot on the ground that dries, `speed` is its normal. BOLT: an electric spark that falls, in `colour`. SPARK: a light that flies straight on. GATE: a ring of light that stands, `speed` is its normal. Both in the colour of their portal.
+enum eSplash { SPLASH_DROP, SPLASH_RING, SPLASH_DUST, SPLASH_SPARK, SPLASH_GATE, SPLASH_BOLT, SPLASH_TRACK, SPLASH_OIL };
 struct sSplashDrop {
     Vector from, speed;     // in units and units a second. Gravity does the rest, in the shader
     float  born, life;      // in seconds of the game
@@ -70,6 +78,9 @@ struct cSplashes {
     // tyre that slides smokes.
     void Dust(const void *wheel, const Vector &at, const Vector &normal, const Vector &speed, float radius, float slip, float dusty, unsigned colour, bool isRoad);
 
+    // Each step for each piece of the line where a waterfall lands: rings on what it falls into, and drops of that. `rest`: parts of one that are still to come
+    void Land(const Vector &a, const Vector &b, float size, float &rest);
+    void Oil(const Vector &at, const Vector &normal, float size);       // each step for each slick
     void Scrape(const Vector &at, const Vector &speed);         // a brick of a car touches something hard
     // Each step. `bright`: 0 to 1, as the game shows it now
     void Beam(const void *owner, const Vector &start, const Vector &end, float red, float green, float blue, float bright, bool throwsSparks);
