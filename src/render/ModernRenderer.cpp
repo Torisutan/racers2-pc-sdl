@@ -6,6 +6,7 @@
 #include "Log.h"
 #include "DebugHandling.h"
 #include "Fsr.h"
+#include "TraceMap.h"
 #include "IcePattern.h"
 #include "ModernScene.h"
 #include "MovieFile.h"
@@ -30,6 +31,7 @@
 #include "VulkanScreenPass.h"
 #include "VulkanTextures.h"
 #include "shaders/PassShaders.h"
+#include <memory>
 #include <algorithm>
 #include <ctype.h>
 #include <math.h>
@@ -165,6 +167,14 @@ private:
     // As the lens of a camera shows it. Both need to know how deep the picture is, and what has moved.
     int  HasMotionBlur() const { return HasSteady() && !Shown() && PortOption_Get(OPTION_MOTION_BLUR); }
     int  HasFocus() const { return HasSteady() && !Shown() && PortOption_Get(OPTION_DEPTH_OF_FIELD); }
+    // Wheels leave ruts in soft ground (traces.glsl).
+    // "/traces on" or "off", and "/notraces"
+    int  HasTraces() const
+    {
+        const int wanted = PortOption_Get(OPTION_TRACES);
+        return !m_followsRays && !Shown() && !CmdLine_HasArg("/notraces") && (wanted == BY_QUALITY_ON || (wanted == BY_QUALITY_AUTOMATIC && IsFine()));
+    }
+    void FindTraces();
     int  HasBloom() const { return !m_followsRays && !Shown() && !CmdLine_HasArg("/nobloom") && (IsFine() || CmdLine_HasArg("/bloom")); }
     // "/rayreflections": and rays find what that picture does not show, if the card can.
     int  WantsRayMirrors() const { return !m_followsRays && PortOption_Get(OPTION_RAY_REFLECTIONS) && !CmdLine_HasArg("/noreflections"); }
@@ -209,6 +219,7 @@ private:
     int  MovesPixels() const override { return m_moved >= 0; }
     int  NeedsTerrainTextures() const override { return m_device.m_hasRays || HasSoftRays(); }
     cIcePattern       m_icePattern;
+    std::vector<std::unique_ptr<cTraceMap>> m_traceMaps;        // one for each view
     void MeasureLight(VkCommandBuffer commands);
     void FinishLight(VkCommandBuffer commands);
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
@@ -307,7 +318,7 @@ private:
 
 static const VkFormat LIGHT_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT, DEPTH_FORMAT = VK_FORMAT_D32_SFLOAT_S8_UINT,
                       SHOWN_FORMAT = VK_FORMAT_R8G8B8A8_UNORM, BEAMS_FORMAT = VK_FORMAT_R16_SFLOAT;
-enum { MOVIE = cBasicRenderer::MAX_TEXTURES, ICE_PATTERN, NUM_TEXTURES };       // their numbers in the table of textures
+enum { MOVIE = cBasicRenderer::MAX_TEXTURES, ICE_PATTERN, TRACES, NUM_TEXTURES = TRACES + 4 };       // their numbers in the table of textures
 
 struct sExposureValues {                // exposure.comp
     VkDeviceAddress exposures;
@@ -595,6 +606,7 @@ int cModernRenderer::CanUseOption(int option) const
     case OPTION_MOTION_BLUR:
     case OPTION_DEPTH_OF_FIELD:
     case OPTION_SURFACE_DEPTH:
+    case OPTION_TRACES:
         return !m_followsRays;
     case OPTION_FSR:
         return !m_followsRays && cFsr::CanUse(m_device);
@@ -609,7 +621,7 @@ int cModernRenderer::CanUseOption(int option) const
 void cModernRenderer::UseOptions(unsigned changed)
 {
     g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
-    if ((changed & ~(1u << OPTION_VSYNC | 1u << OPTION_SURFACE_DEPTH)) == 0)         // the second is asked for each picture
+    if ((changed & ~(1u << OPTION_VSYNC | 1u << OPTION_SURFACE_DEPTH | 1u << OPTION_TRACES)) == 0)     // all but the first are asked for each picture
         m_window.SetVSync(WaitsForScreen());
     else
         m_makesAnew = 1;
@@ -1048,6 +1060,7 @@ int cModernRenderer::DrawWholeScene(const cScene &scene)
     FindGlows(scene);
     m_worldViews.last = m_lastPlace;
     m_worldViews.raysMirror = m_device.m_hasRays && HasMirrors() && WantsRayMirrors();
+    FindTraces();
     FindWeather();
     m_worldViews.skyCube = HasMirrors() || m_worldViews.rain ? FindSkyCube() : -1;
     const sSkyLight sky = FindSky(scene);
@@ -1090,6 +1103,48 @@ void cModernRenderer::MakeIcePattern()
     for (int i = 0; i < cIcePattern::LEVELS; i++)
         m_sender.SendImage(image, 0, i, cIcePattern::SIZE >> i, cIcePattern::SIZE >> i, levels[(size_t)i].data());
     m_worldViews.ice = m_textureTable.GetPlace(ICE_PATTERN, 0);
+}
+
+void cModernRenderer::FindTraces()
+{
+    cTimed timed("Traces");
+    const float AHEAD = 15.0f;          // more of it lies before the camera than behind
+    m_worldViews.traces.clear();
+    gGroundTraces.SetWanted(HasTraces());
+    if (!HasTraces() || !Objects().HasTerrain()) {
+        m_traceMaps.clear();
+        return;
+    }
+    for (size_t i = 0; i < m_eyes.size() && i < 4; i++) {
+        const float (&way)[3] = m_worldViews.rays[i].middle;
+        const float length = std::max(sqrtf(way[0] * way[0] + way[2] * way[2]), 1.0e-6f);
+        const float x = m_eyes[i].place[0] + way[0] / length * AHEAD, z = m_eyes[i].place[2] + way[2] / length * AHEAD;
+        const int number = TRACES + (int)i;
+        if (i >= m_traceMaps.size()) {
+            m_textureTable.Make(number, cTraceMap::SIZE, cTraceMap::SIZE, 1, 1, m_window.Number());
+            m_traceMaps.push_back(std::make_unique<cTraceMap>());
+        }
+        const VkImage image = m_textureTable.GetImage(number);
+        if (image == VK_NULL_HANDLE) {      // no memory left
+            m_worldViews.traces.push_back({ -1, 0.0f, 0.0f, 0.0f });
+            continue;
+        }
+        cTraceMap &map = *m_traceMaps[i];
+        {
+            cTimed drawing("Traces drawn");
+            map.Follow(gGroundTraces, x, z);
+        }
+        std::vector<cVulkanSender::sPart> parts;
+        for (int row = 0; row < cTraceMap::BLOCKS; row++)
+            for (int column = 0; column < cTraceMap::BLOCKS; column++)
+                if (map.HasChanged(column, row)) {
+                    const int left = column * cTraceMap::BLOCK, top = row * cTraceMap::BLOCK;
+                    parts.push_back({ left, top, map.GetPixels() + ((size_t)top * cTraceMap::SIZE + (size_t)left) * 4 });
+                }
+        m_sender.SendParts(image, cTraceMap::BLOCK, cTraceMap::BLOCK, parts, (size_t)cTraceMap::SIZE * 4);
+        map.ForgetChanges();
+        m_worldViews.traces.push_back({ m_textureTable.GetPlace(number, 0), x, z, cTraceMap::GetReach() });
+    }
 }
 
 void cModernRenderer::AddOwnLamps(cScene &scene)

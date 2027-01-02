@@ -19,7 +19,7 @@ cSceneObjects::cSceneObjects()
       m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0),
       m_movements(0), m_tiles(0)
 {
-    static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 308 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 320 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 324 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -1114,6 +1114,7 @@ void cSceneObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int 
             material.heights[layer] = surface.bump;
             look.bumps |= surface.bump > 0.0f && !over && GetRayCamera(item.camera);
             material.clears[layer] = surface.clear;
+            material.grounds[layer] = (float)surface.ground;
             look.ice |= m_ice && !over && surface.clear > IS_ICE && GetRayCamera(item.camera);
             material.polishes[layer] = m_mirrors && surface.roughness >= 0.0f ? 1.0f - surface.roughness : 0.0f;
             if (material.polishes[layer] > 0.0f && !over && GetRayCamera(item.camera)) {
@@ -1387,7 +1388,7 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
         CopyRows(camera.view, view);
         FindEye(view, camera.eye);
         camera.sky = sky;
-        camera.occlusion = camera.solid = camera.movement = camera.last = NOTHING;
+        camera.occlusion = camera.solid = camera.movement = camera.last = camera.traces = NOTHING;
         camera.time = views.time;
         camera.puddles = views.puddles;
         camera.ice = (uint32_t)std::max(views.ice, 0);
@@ -1404,6 +1405,13 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
             if (views.solid >= 0) {
                 camera.solid = (uint32_t)views.solid;
                 camera.places = views.places[number];
+            }
+            if (number < views.traces.size() && views.traces[number].place >= 0) {
+                const sWorldViews::sTraces &traces = views.traces[number];
+                camera.traces = (uint32_t)traces.place;
+                camera.tracesMiddle[0] = traces.x;
+                camera.tracesMiddle[1] = traces.z;
+                camera.tracesReach = traces.reach;
             }
             if (number < views.probes.size())
                 PutAddress(camera.probes, views.probes[number]);

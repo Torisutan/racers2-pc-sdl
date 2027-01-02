@@ -215,6 +215,9 @@ layout(constant_id = 10) const bool water = false;
 #include "portal.glsl"
 #endif
 #include "wet.glsl"
+#if TERRAIN
+#include "traces.glsl"
+#endif
 
 #if !TERRAIN
 #define viewer Cameras(cameras).all[object.normal]           // for particles, see scene.glsl
@@ -306,6 +309,13 @@ void main()
             change = GetChange(normal, Bend(lie, normal, slope * HIGH * fade));
         }
     }
+    vec3 trodden = vec3(1.0);
+    if (camera.traces != NOTHING) {
+        const vec3 normal = normalize(facing + vec3(0.0, 0.00001, 0.0));
+        vec3 bent = normal;
+        if (AddTraces(weights, max(length(dFdx(seen.xz)), length(dFdy(seen.xz))), bent, trodden))
+            change *= GetChange(normal, bent);
+    }
     vec3 plain = vec3(0.0), all = vec3(0.0), dark = vec3(0.0);
     vec3 lit = shade.rgb, inShadow = gloss;
     const float loss = GetLampLoss();
@@ -324,6 +334,7 @@ void main()
     vec3 own = probed ? clamp(plain * ToLinear(clamp(surface.diffuse.rgb, 0.0, 1.0)), 0.0, 1.0) : plain / max(all, 0.001);
     if (iceLooks > 0)
         own = GetIce(own, clamp(dot(weights, step(vec4(0.9), surface.clears)), 0.0, 1.0), seen, dFdx(seen), dFdy(seen), normalize(cross(dFdx(seen), dFdy(seen)) + vec3(0.0, 1.0e-12, 0.0)), normalize(camera.eye - seen));
+    own *= trodden;
     float puddle = 0.0;
     const vec3 level = normalize(facing + vec3(0.0, 0.00001, 0.0));
     const float pixel = max(length(dFdx(seen.xz)), length(dFdy(seen.xz)));

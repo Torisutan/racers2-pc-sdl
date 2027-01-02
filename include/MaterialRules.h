@@ -21,11 +21,13 @@ struct sSurface {
     int   liquid;               // eLiquid: what flows where the game has a surface of water. LIQUID_NONE = not said, so it is water, or lava if it glows
     float sight, foam;          // of a liquid: through so much of it two thirds of what is below are gone, and 0 to 1, how much foam it has at its shore
     float shallow[3], deep[3];  // its colour there, red, green and blue from 0 to 1 as on the screen
+    int   ground;               // eGround: what wheels leave in it
 };
 enum eLiquid { LIQUID_NONE, LIQUID_WATER, LIQUID_LAVA, LIQUID_SLIME, LIQUID_PORTAL };         // PORTAL: the pictures of tracks that one drives into, which ripple like water
+enum eGround { GROUND_HARD, GROUND_SNOW, GROUND_SAND, GROUND_MUD, GROUND_GRASS, GROUND_GRAVEL };      // HARD: nothing but rubber, as on roads and rock
 enum eSurfaceShape { SHAPE_NONE, SHAPE_BRICK, SHAPE_STUD, SHAPE_FLAT };       // FLAT: what is bright in the picture is only print, whatever `bump` says
 // What nothing is known of
-const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f, LIQUID_NONE, 4.0f, 1.0f, { 0.2f, 0.85f, 0.8f }, { 0.0f, 0.42f, 0.8f } };
+const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f, LIQUID_NONE, 4.0f, 1.0f, { 0.2f, 0.85f, 0.8f }, { 0.0f, 0.42f, 0.8f }, 0 };
 const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow less
 
 // Lines like
@@ -34,6 +36,7 @@ const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow les
 //     *WALL*   shape brick 2 4 0.25         (columns, rows, start; the others are "stud", "flat" and "none")
 //     *LAKE*   liquid water                 (or "lava", "slime", "portal", "none")
 //     *LAKE*   shallow 0.2 0.8 0.7  deep 0 0.3 0.7  sight 4  foam 1
+//     *MUD*    ground mud                   (or "snow", "sand", "grass", "gravel", "hard")
 // The first word is compared with the name of a texture without its folder: * stands for anything, ? for one character, big and small letters are the
 // same, and a name with spaces is written in quotation marks. A first word with a \ in it is compared with the folder as well. Each line counts for what it names; a later one wins. # begins a remark.
 struct cMaterialRules {
@@ -51,7 +54,7 @@ private:
         bool        given[NUM_VALUES];
         int         shape;              // -1 = not given
         float       bricks[3];
-        int         liquid;             // -1 = not given
+        int         liquid, ground;     // -1 = not given
         float       colours[2][3];      // shallow, deep
         bool        hasColour[2];
     };

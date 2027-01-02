@@ -1,5 +1,6 @@
 // VulkanMemory.cpp -- memory on the graphics card and the ways to it (VulkanMemory.h). Port only.
 #include "VulkanMemory.h"
+#include <algorithm>
 #include <string.h>
 
 static VkDeviceAddress FindAddress(const cVulkanDevice &device, VkBuffer buffer, VkBufferUsageFlags usage)
@@ -339,6 +340,32 @@ void cVulkanSender::SendImage(VkImage image, int side, int level, int width, int
         y += rows;
     }
     ChangeSide(whole, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
+void cVulkanSender::SendParts(VkImage image, int width, int height, const std::vector<sPart> &parts, size_t row)
+{
+    const size_t line = (size_t)width * 4, size = line * (size_t)height, most = std::max<size_t>(SIZE / 4 / size, 1);
+    const sSide whole = { image, 0, 0, width, height };
+    std::vector<VkBufferImageCopy> copies;
+    for (size_t first = 0; first < parts.size(); first += most) {
+        const size_t count = std::min(parts.size() - first, most);
+        if (Room(size * count, size * count) < size * count)
+            return;
+        copies.assign(count, {});
+        for (size_t i = 0; i < count; i++) {
+            const sPart &part = parts[first + i];
+            for (size_t y = 0; y < (size_t)height; y++)
+                memcpy(m_turns[m_turn].data.data + m_used + y * line, part.pixels + y * row, line);
+            copies[i].bufferOffset = m_used;
+            copies[i].imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+            copies[i].imageOffset = { part.x, part.y, 0 };
+            copies[i].imageExtent = { (uint32_t)width, (uint32_t)height, 1 };
+            m_used += size;
+        }
+        ChangeSide(whole, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        vk.CmdCopyBufferToImage(Commands(), m_turns[m_turn].data.buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, (uint32_t)count, copies.data());
+        ChangeSide(whole, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    }
 }
 
 void cVulkanSender::CopyImage(const sSide &from, const sSide &to)
