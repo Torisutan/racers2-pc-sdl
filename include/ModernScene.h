@@ -43,6 +43,7 @@ protected:
     int  DrawnHeight() const { return GetDrawnArea(cRect(0, 0, m_width, m_height), GetPart()).h; }
     unsigned CountPlaces() const { return (unsigned)lroundf(8.0f / (GetPart() * GetPart())); }      // eight for each pixel of the screen, see FindPixelPlace
     void FindLava();
+    void FindFoyer(const cScene &scene);
     int  IsRaining() const;             // is there rain in this level?
     void ForgetSurface(const cCardTexture &texture);            // it is made anew
     void KeepSmall(const cCardTexture &texture, int side, int level, const unsigned char *pixels);      // what is sent, for the light of the sky
@@ -72,6 +73,9 @@ protected:
     unsigned int   m_numPictures;       // with such a view
     unsigned       m_sentTerrain;       // m_wholeRevision that the graphics card has
     const cCamera *m_worldCamera;       // that last showed ground. Only to compare it
+    bool     m_isFoyer;                 // the picture shows one: a room without ground, sky or sun
+    const cCamera *m_foyerCamera;       // the same of a foyer, and cMemoryVertexBuffer::s_waters at that time
+    unsigned m_foyerWaters;
 
 private:
     void PlaceLampShadows(const cScene &scene, const sSceneCamera &camera, sCameraShadows &shadows);

@@ -26,6 +26,7 @@ struct sWorldViews {
     int last;                                       // the light of the picture before, there. The same
     int skyCube;                                    // all of the sky, in the table of cubes. The same
     float time;                                     // of the game, in seconds
+    int portals;                                    // they are windows to their tracks (portal.glsl). The same
     int water;                                      // it gets waves and the like (water.glsl). Only with cSceneObjects::Start's `mirrors`
     int raysMirror;                                 // rays find what the picture does not show of what is mirrored. Only with cSceneObjects::Start's `rays`
     int ice;                                        // what is inside of it (IcePattern.h), in the table of textures. -1 = there is no ice
@@ -60,6 +61,7 @@ struct cSceneObjects {
     void ForgetOrder(size_t number) { Retire(m_keptOrders[number].part); }
 
     // The points of the terrain from now on.
+    bool HasTerrain() const { return !m_terrainPlaces.empty(); }
     void SetTerrain(const sTerrainPoint *points, int count);
     // All of it as strips of triangles, for the shadows, and once more with fewer of them for those far away. After its points.
     void SetWholeTerrain(const cSystemVector<sTerrainStrip> &strips, const cSystemVector<unsigned int> &indices, const cSystemVector<sTerrainStrip> &coarseStrips,
@@ -243,6 +245,7 @@ protected:
     sCardPart              m_terrainList;       // all of it as a list of triangles, for them
     uint32_t               m_terrainListCount;
     unsigned               m_terrainNumber;     // another one for each terrain
+    int                    m_portals;           // sWorldViews::portals, the same
     int                    m_water;             // sWorldViews::water, while Add works
     int                    m_ice;               // is sWorldViews::ice there? The same
     int                    m_shapes;            // sWorldViews::shapes, the same

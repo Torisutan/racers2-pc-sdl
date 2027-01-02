@@ -14,8 +14,8 @@
 
 cModernScene::cModernScene(int followsRays)
     : m_followsRays(followsRays), m_width(0), m_height(0), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_rainBegan(0),
-      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0, 0.0f, 0, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
-      m_worldCamera(0), m_smallVersion(0)
+      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, 0, -1, 0, 0, 0.0f, 0, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
+      m_worldCamera(0), m_isFoyer(false), m_foyerCamera(0), m_foyerWaters(0), m_smallVersion(0)
 {
 }
 
@@ -224,6 +224,40 @@ void cModernScene::FindLava()
 
 static const float LEAST_LAMP = 0.1f;       // a lamp that is darker needs no shadows
 
+// Foyers have no ground, but sheets of liquid and portals, which no menu has. Their camera is the one that shows most of the world, and that has seen one of those.
+void cModernScene::FindFoyer(const cScene &scene)
+{
+    const sSceneItem *last = 0;
+    size_t most = 0;
+    cSystemVector<size_t> counts(scene.m_cameras.size(), 0);
+    cSystemVector<char> sees(scene.m_cameras.size(), 0);
+    for (const sSceneItem &item : scene.m_items) {
+        if (item.kind != SCENE_MODEL || item.layer != SCENE_WORLD || scene.m_cameras[(size_t)item.camera].projection.m[3][3] != 0.0f)
+            continue;
+        const sSceneModel &model = scene.m_models[(size_t)item.number];
+        const cMemoryVertexBuffer *const buffer = scene.m_vertices[model.points].buffer;
+        sees[(size_t)item.camera] |= buffer && buffer->m_isWater == 2;
+        if (++counts[(size_t)item.camera] > most) {
+            most = counts[(size_t)item.camera];
+            last = &item;
+        }
+    }
+    if (last == 0)
+        return;
+    const sSceneCamera &camera = scene.m_cameras[(size_t)last->camera];
+    if (!sees[(size_t)last->camera] && (camera.camera != m_foyerCamera || cMemoryVertexBuffer::s_waters != m_foyerWaters))
+        return;
+    const cRect &area = camera.area;
+    const int left = std::max(area.x, 0), top = std::max(area.y, 0), right = std::min(area.x + area.w, m_width), bottom = std::min(area.y + area.h, m_height);
+    if (left >= right || top >= bottom)
+        return;
+    m_isFoyer = true;
+    m_worldCamera = m_foyerCamera = camera.camera;
+    m_foyerWaters = cMemoryVertexBuffer::s_waters;          // it changes when the foyer is unloaded, and nothing else is then taken for its camera
+    if (m_views.empty())                    // the lava of Mars counts as sky there
+        m_views.push_back(cRect(left, top, right - left, bottom - top));
+}
+
 // A camera that shows ground or sky. The cameras of menus and displays do not.
 void cModernScene::FindViews(const cScene &scene)
 {
@@ -241,6 +275,9 @@ void cModernScene::FindViews(const cScene &scene)
         if (!known && m_views.size() < MAX_VIEWS)
             m_views.push_back(view);
     }
+    m_isFoyer = false;
+    if (!Objects().HasTerrain() && !m_followsRays && !CmdLine_HasArg("/flatfoyers"))
+        FindFoyer(scene);
 }
 
 int cModernScene::GetLamp() const
@@ -285,7 +322,8 @@ void cModernScene::PlaceSunShadows(const cScene &scene)
             }
         Objects().SetTerrainTextures(textures);
     }
-    if (scene.m_sun < 0 || m_views.empty() || CmdLine_HasArg("/nosunshadows"))
+    // The sun of a foyer is only a light from a side: a roof over everything would keep all of it out.
+    if (scene.m_sun < 0 || m_views.empty() || m_isFoyer || CmdLine_HasArg("/nosunshadows"))
         return;
     if (m_sun.m_tiles.empty())
         m_sun.Begin(m_shadowSize, (int)m_views.size());
@@ -351,6 +389,7 @@ void cModernScene::FindMatrices(const cScene &scene)
 void cModernScene::FindWeather()
 {
     m_worldViews.water = !CmdLine_HasArg("/nowater");
+    m_worldViews.portals = !CmdLine_HasArg("/noportals");
     // "/surfacedepth on" or "off", and "/nosurfacedepth": bricks and studs have real shapes (shape.glsl)
     const int depth = PortOption_Get(OPTION_SURFACE_DEPTH);
     m_worldViews.shapes = !m_followsRays && !CmdLine_HasArg("/nosurfacedepth") && (depth == SURFACE_DEPTH_ON || (depth == SURFACE_DEPTH_AUTOMATIC && ShowsShapes()));
@@ -436,7 +475,7 @@ void cModernScene::FindWorldViews(const cScene &scene)
 // The game puts the sky of the level into this texture (CopyDefaultSkyBox).
 int cModernScene::FindSkyTexture() const
 {
-    if (field_4dc != 1)
+    if (field_4dc != 1 || m_isFoyer)
         return -1;
     for (int i = 0; i < MAX_TEXTURES; i++) {
         cCardTexture &texture = const_cast<cCardTexture &>(m_textures[i]);          // the functions of the original are not const
