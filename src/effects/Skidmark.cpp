@@ -1,6 +1,7 @@
 // Skidmark.cpp — cEffectSkidmarks. PS2 twin Skidmark.cpp / cEffectSkidmarks. Backend base.
 
 #include "Skidmark.h"
+#include "GroundTraces.h"           // port
 #include "GameLoopTimeController.h"
 #include "SubFrame.h"
 #include "DebugHandling.h"   // Fatal
@@ -319,6 +320,7 @@ void cEffectSkidmarks::Reset()
     int quads = m_ringQuads;
     quadCount = 0;
     writeIndex = 0;
+    gGroundTraces.Reset();                      // port
     cVertexBuffer *buffer = rg->fc;
     int verts = quads * 4;
     for (int i = 0; i < quadCapacity; i++)      // port

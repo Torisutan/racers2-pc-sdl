@@ -43,6 +43,8 @@ struct sWorldViews {
     cSystemVector<int>             known;           // is there a picture before that can be used?
     struct sJitter { float x, y; };
     cSystemVector<sJitter>         jitters;         // for each camera, sCamera::jitter
+    struct sTraces { int place; float x, z, reach; };
+    cSystemVector<sTraces>         traces;          // for each of `rays` what wheels have left around it (cTraceMap), in the table of textures
 };
 
 struct cRayScene;
@@ -266,7 +268,7 @@ protected:
     cSystemVector<sShadowStep> m_shadowSteps;
 
     // Only while Add works.
-    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; uint32_t probes[2], probeLights[2]; };
+    struct sCardCamera { float toPicture[4][4], view[4][3], eye[3]; uint32_t firstTile, numTiles, shadowMap; float lamp; uint32_t lampTile; sSkyLight sky; uint32_t occlusion, solid; float nearness[2], jitter[2]; uint32_t movement; sPixelPlaces places; uint32_t last, skyCube; float time; uint32_t rayScene[2], things[2], ice; float puddles; uint32_t probes[2], probeLights[2], traces; float tracesMiddle[2], tracesReach; uint32_t ruts[2]; };
     struct sCardObject {
         float    world[4][3];
         uint32_t points[2], size, position, normal, colour, place, material, camera, firstLight;
@@ -282,7 +284,7 @@ protected:
         uint32_t       isClear, sun, blend;
         float          bias, polish, straight, polishes[4], clears[4], heights[4];
         uint32_t       bumpPicture;
-        float          shape[3], shallow[3], sight, deep[3], foam;
+        float          shape[3], shallow[3], sight, deep[3], foam, grounds[4];
     };
     cSystemVector<char>            m_rayCameras;        // for each: GetRayCamera
     struct sCoat { size_t points, order; int count; };

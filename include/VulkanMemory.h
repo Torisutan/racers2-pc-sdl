@@ -71,6 +71,11 @@ struct cVulkanSender {
     // All in SHADER_READ_ONLY_OPTIMAL before and after.
     void NewImage(VkImage image, int levels, int sides);        // it is undefined
     void SendImage(VkImage image, int side, int level, int width, int height, const unsigned char *pixels);        // four bytes each
+    struct sPart {
+        int x, y;
+        const unsigned char *pixels;            // the first of it. The next line comes `row` bytes later
+    };
+    void SendParts(VkImage image, int width, int height, const std::vector<sPart> &parts, size_t row);      // the same for parts of the largest, all of one size
     struct sSide { VkImage image; int side, level, width, height; };
     void CopyImage(const sSide &from, const sSide &to);         // to the nearest pixels
     void SendBuffer(const cVulkanMemory &memory, const sVulkanPart &part, const void *data, VkDeviceSize size);     // nothing uses the part yet

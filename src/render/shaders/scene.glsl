@@ -29,6 +29,10 @@ struct sCamera {
     float  puddles;             // how far they have grown, 0 to 1 (wet.glsl)
     uvec2  probes;              // probes.glsl, if the constant below says that there are any
     uvec2  probeLights;         // around.comp. 0 = there is nothing
+    uint   traces;              // of wheels in the ground (traces.glsl), in the table of textures. NOTHING = there are none
+    vec2   tracesMiddle;        // x and z: around this place it knows them
+    float  tracesReach;         // so far each way
+    uvec2  ruts;                // what they look like, for each eGround
 };
 struct sObject {
     mat4x3 world;
@@ -72,6 +76,7 @@ struct sMaterial {
     float  sight;               // below are gone, and how much foam it has (sSurface)
     vec3   deep;
     float  foam;
+    vec4   grounds;             // of each layer of the ground: what wheels leave in it, eGround
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more

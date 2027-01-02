@@ -100,6 +100,7 @@ cLegoWheel::cLegoWheel(sInitWheel &init)
 // This note is a HISTORICAL reference, not a claim on that address.
 
 
+#include "GroundTraces.h"   // port
 #include "Skidmark.h"   // cEffectSkidmarks::StartSkidmark / AddSkidmark
 #include "Overlay.h"    // cBGRA { unsigned char b, g, r, a }
 #include "Maths.h"      // Vector
@@ -177,6 +178,7 @@ int cLegoWheel::UpdatePhysics()
         m_contactOwner = 0;
         m_f284 = 0.0f;
         m_tyreMarks.StopSkidding();
+        gGroundTraces.Lift(this);               // port
         return 1;
     }
 
@@ -299,6 +301,10 @@ int cLegoWheel::UpdatePhysics()
         m_force += friction;
     ApplyForce(0);
 
+    if (gpRaceData->m_terrain && m_contactOwner == (cObject *)gpRaceData->m_terrain)           // port: for ruts, only looked at
+        gGroundTraces.Roll(this, contact, m_tyreMarks.width * 1.6f, m_f284);      // wider than the tyre: soft ground gives way
+    else
+        gGroundTraces.Lift(this);
     if (car->m_surfaceProps->m_bit1)
         m_tyreMarks.AddSkidding(contact, m_contactNormal, cBGRA(200, 200, 200, 32), m_f284);
     else

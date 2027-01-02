@@ -312,8 +312,8 @@ static const struct sPortPage {
     int         lines;
     ePortOption options[MOST_LINES];
 } PortPages[PORT_PAGES] = {
-    { 9, { OPTION_RENDERER, OPTION_QUALITY, OPTION_UPSCALING, OPTION_FSR, OPTION_HDR, OPTION_MOTION_BLUR, OPTION_DEPTH_OF_FIELD, OPTION_RAY_REFLECTIONS,
-           OPTION_SURFACE_DEPTH } },
+    { 10, { OPTION_RENDERER, OPTION_QUALITY, OPTION_UPSCALING, OPTION_FSR, OPTION_HDR, OPTION_MOTION_BLUR, OPTION_DEPTH_OF_FIELD, OPTION_RAY_REFLECTIONS,
+            OPTION_SURFACE_DEPTH, OPTION_TRACES } },
     { 4, { OPTION_FULL_SCREEN, OPTION_VSYNC, OPTION_FRAME_RATE, OPTION_LESS_LAG } },
     { 5, { OPTION_RESTORED, OPTION_SMART_BOSSES, OPTION_UNLOCK_MULTIPLAYER, OPTION_CAR_BRICKS, OPTION_SKIP_INTRO } },
 };
@@ -4362,6 +4362,8 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[FIRST_MORE_ITEM + i]->SetScale(1.0f);
     }
     titleOffset -= (float)m_moreLines * optionHeight * 0.5f;
+    // Port: with all lines in use the note under them would lie on the help at the bottom.
+    const float lineHeight = m_moreLines == MOST_LINES - LINES_OF_RETAIL ? optionHeight * 0.94f : optionHeight;
 
     // Start on the wanted option, or on the next one that is open.
     if (m_numMenuOptions != 0) {
@@ -4390,12 +4392,12 @@ void cMenuManager::CreateMenu(int type, int option)
     for (i = 0; i < 5; i++) {
         if (m_text[i]->text[0] != 0) {
             m_text[i]->SetPosition(position, 1);
-            position.y += optionHeight;
+            position.y += lineHeight;
         }
     }
     for (i = 0; i < m_moreLines; i++) {         // port
         m_text[FIRST_MORE_ITEM + i]->SetPosition(position, 1);
-        position.y += optionHeight;
+        position.y += lineHeight;
     }
     m_text[5]->SetPosition(position, 1);
     position.y += helpTextGap;

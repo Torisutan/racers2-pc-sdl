@@ -197,6 +197,7 @@ set(LR2_SOURCES
     src/render/OpenGL.cpp
     src/render/OpenGLState.cpp
     src/render/TextureImage.cpp
+    src/render/TraceMap.cpp
     src/render/OpenGLRenderer.cpp
     src/render/Vulkan.cpp
     src/render/VulkanDevice.cpp
@@ -207,6 +208,7 @@ set(LR2_SOURCES
     src/render/VulkanGraph.cpp
     src/render/VulkanRays.cpp
     src/render/VulkanObjects.cpp
+    src/render/GroundTraces.cpp
     src/render/MaterialRules.cpp
     src/render/ScreenPace.cpp
     src/render/ScreenRays.cpp

@@ -35,6 +35,8 @@
 #include "PlatformNetwork.h"
 #include "NetMessages.h"
 #include "UniqueBlocks.h"
+#include "GroundTraces.h"
+#include "TraceMap.h"
 #include "MaterialRules.h"
 #include "RayTree.h"
 #include "PictureAhead.h"
@@ -2261,10 +2263,122 @@ static void TestMaterialRules()
     CHECK(found.shallow[0] == 0.1f && found.shallow[1] == 0.2f && found.shallow[2] == 0.3f && found.foam == 0.5f && found.deep[0] == 1.0f && found.deep[1] == 0.0f);
     CHECK(found.sight == PLAIN_SURFACE.sight && liquids.Find("a").deep[2] == PLAIN_SURFACE.deep[2] && own.Find("POWERSTORE_WATER.TGA").shallow[1] == 1.0f);
     CHECK(liquids.Find("c").metal == 1.0f && liquids.Find("d").liquid == LIQUID_NONE);
+    const struct { const char *name; int ground; } grounds[] = { { "GAME DATA\\EDITOR GEN\\TERRAIN\\SANDY ISLAND\\TEXTURE1.TGA", GROUND_GRASS },
+        { "GAME DATA\\EDITOR GEN\\TERRAIN\\SANDY ISLAND\\TEXTURE10.TGA", GROUND_HARD }, { "X\\TERRAIN\\ARCTIC\\ROBS LOVE CHILD\\TEXTURE1.TGA", GROUND_SNOW },
+        { "X\\TERRAIN\\ARCTIC\\ROBS LOVE CHILD\\TEXTURE5.TGA", GROUND_HARD }, { "X\\TERRAIN\\CAR_CRAZE\\TRACK03\\TEXTURE2.TGA", GROUND_CRYSTAL }, { "TEXTURE1.TGA", GROUND_HARD } };
+    for (const auto &one : grounds)
+        CHECK(own.Find(one.name).ground == one.ground);
+    liquids.AddText("F ground mud\nG ground snow\nG ground hard\nH ground cheese");
+    CHECK(liquids.Find("f").ground == GROUND_MUD && liquids.Find("g").ground == GROUND_HARD && liquids.Find("h").ground == GROUND_HARD);
     cMaterialRules stars;
     stars.AddText("*A*B*C metal 1");
     CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);
     CHECK(GetRoughness(0.0f) == 1.0f && GetRoughness(38.4f) > GetRoughness(136.0f) && GetRoughness(1.0f) <= 0.6f && GetRoughness(1e9f) > 0.1f);
+}
+
+// ---- ruts
+
+static void TestGroundTraces()
+{
+    cGroundTraces traces;
+    const int a = 0, b = 0;
+    traces.Roll(&a, Vector(0.0f, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Roll(&a, Vector(3.0f, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Lift(&a);
+    CHECK(traces.GetEnd() == 0);                                    // nobody wants them
+    traces.SetWanted(true);
+    for (int i = 0; i <= 20; i++) {                                 // straight on, two wheels at once
+        traces.Roll(&a, Vector((float)i, 0.0f, 0.0f), 0.3f, 0.0f);
+        traces.Roll(&b, Vector((float)i, 0.0f, 2.0f), 0.3f, 0.0f);
+    }
+    std::vector<sTrace> open;
+    traces.GetOpen(open);
+    CHECK(traces.GetEnd() == 6 && open.size() == 2 && open[0].to.x == 20.0f && open[0].isJoined);
+    traces.Lift(&a);
+    traces.Lift(&b);
+    traces.GetOpen(open);
+    CHECK(traces.GetEnd() == 8 && open.empty());
+    float length = 0.0f;
+    for (unsigned i = traces.GetBegin(); i < traces.GetEnd(); i++)
+        length += traces.Get(i).to.x - traces.Get(i).from.x;
+    CHECK(length == 40.0f && !traces.Get(0).isJoined && !traces.Get(1).isJoined);
+
+    const unsigned race = traces.GetRace();
+    traces.Reset();
+    CHECK(traces.GetEnd() == 0 && traces.GetRace() != race);
+    for (int i = 0; i < 1000; i++)                                  // standing leaves nothing
+        traces.Roll(&a, Vector(0.0001f * (float)i, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Lift(&a);
+    CHECK(traces.GetEnd() == 0);
+    for (int i = 0; i <= 100; i++) {                                // a bend stays one
+        const float turn = (float)i * 0.03f;
+        traces.Roll(&a, Vector(20.0f * sinf(turn), 0.0f, 20.0f * cosf(turn)), 0.3f, 0.0f);
+    }
+    traces.Lift(&a);
+    CHECK(traces.GetEnd() > 15 && traces.GetEnd() < 60);
+    for (unsigned i = 0; i < traces.GetEnd(); i++) {
+        const sTrace &piece = traces.Get(i);
+        const float x = (piece.from.x + piece.to.x) * 0.5f, z = (piece.from.z + piece.to.z) * 0.5f;
+        CHECK(sqrtf(x * x + z * z) > 19.9f);
+        CHECK(i == 0 || (piece.isJoined && piece.from.x == traces.Get(i - 1).to.x && piece.from.z == traces.Get(i - 1).to.z));
+    }
+    traces.Reset();
+    traces.Roll(&a, Vector(0.0f, 0.0f, 0.0f), 0.3f, 0.0f);       // more slip, and a car that is put elsewhere
+    traces.Roll(&a, Vector(1.0f, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Roll(&a, Vector(2.0f, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Roll(&a, Vector(3.0f, 0.0f, 0.0f), 0.3f, 9.0f);
+    traces.Roll(&a, Vector(50.0f, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Roll(&a, Vector(51.0f, 0.0f, 0.0f), 0.3f, 0.0f);
+    traces.Lift(&a);
+    CHECK(traces.GetEnd() == 3 && traces.Get(0).slip == 0.0f && traces.Get(1).slip == 9.0f);
+    CHECK(traces.Get(2).from.x == 50.0f && !traces.Get(2).isJoined);
+    traces.Reset();
+    for (int i = 0; i < cGroundTraces::MAX_PIECES + 5; i++) {       // the oldest go
+        traces.Roll(&a, Vector(0.0f, 0.0f, (float)i * 20.0f), 0.3f, 0.0f);
+        traces.Roll(&a, Vector(1.0f, 0.0f, (float)i * 20.0f), 0.3f, 0.0f);
+    }
+    traces.Lift(&a);
+    CHECK(traces.GetEnd() - traces.GetBegin() == cGroundTraces::MAX_PIECES && traces.Get(traces.GetBegin()).from.z == 100.0f);
+    traces.SetWanted(false);
+    CHECK(traces.GetEnd() == 0);
+}
+
+static int LookAt(const cTraceMap &map, float x, float z, int channel = 3)
+{
+    const int u = (int)floorf(x / cTraceMap::TEXEL) & (cTraceMap::SIZE - 1), v = (int)floorf(z / cTraceMap::TEXEL) & (cTraceMap::SIZE - 1);
+    return map.GetPixels()[((size_t)v * cTraceMap::SIZE + (size_t)u) * 4 + (size_t)channel];
+}
+
+static void TestTraceMap()
+{
+    cGroundTraces traces;
+    traces.SetWanted(true);
+    const int a = 0;
+    static cTraceMap map, late;
+    for (int i = 0; i <= 200; i++) {                    // one wheel goes 200 units, the map with it
+        traces.Roll(&a, Vector((float)i - 100.0f, 0.0f, 5.0f), 0.6f, 4.0f);
+        map.Follow(traces, (float)i - 100.0f, 0.0f);
+    }
+    CHECK(LookAt(map, 90.0f, 5.0f) > 235 && LookAt(map, 99.5f, 5.0f) > 235 && LookAt(map, 90.0f, 5.0f, 0) == 64);
+    CHECK(abs(LookAt(map, 90.0f, 5.3f) - 128) < 20 && LookAt(map, 90.0f, 5.7f) == 0 && LookAt(map, 90.0f, 4.3f) == 0);
+    map.ForgetChanges();
+    map.Follow(traces, 100.0f, 0.0f);
+    int changed = 0;
+    for (int row = 0; row < cTraceMap::BLOCKS; row++)
+        for (int column = 0; column < cTraceMap::BLOCKS; column++)
+            changed += map.HasChanged(column, row);
+    CHECK(changed == 0);                                // nothing new, nothing to send
+    for (int i = 100; i >= -90; i--)                    // back to where the traces began: they are still there
+        map.Follow(traces, (float)i, 0.0f);
+    late.Follow(traces, -90.0f, 0.0f);                  // and the same as if it had been there at once
+    CHECK(LookAt(map, -95.0f, 5.0f) > 235 && LookAt(map, -105.0f, 5.0f) == 0);
+    int others = 0;
+    for (size_t i = 0; i < (size_t)cTraceMap::SIZE * cTraceMap::SIZE; i++)
+        others += abs(map.GetPixels()[i * 4 + 3] - late.GetPixels()[i * 4 + 3]) > 1;
+    CHECK(others == 0);
+    traces.Reset();
+    map.Follow(traces, -90.0f, 0.0f);
+    CHECK(LookAt(map, -95.0f, 5.0f) == 0);
 }
 
 // ---- what the sun sees
@@ -2783,6 +2897,8 @@ int main(int argc, char **argv)
         TestScreenPace();
         TestGraphMemory();
         TestMaterialRules();
+        TestGroundTraces();
+        TestTraceMap();
         TestSunShadows();
         TestSkyLight();
         TestScreenRays();
