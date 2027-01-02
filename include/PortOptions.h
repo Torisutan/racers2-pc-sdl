@@ -22,6 +22,7 @@ enum ePortOption {
     OPTION_SMART_BOSSES,
     OPTION_UNLOCK_MULTIPLAYER,
     OPTION_CAR_BRICKS,
+    OPTION_SKIP_INTRO,          // the three movies at the start
     PORT_OPTIONS
 };
 

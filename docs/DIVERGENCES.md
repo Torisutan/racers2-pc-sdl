@@ -12,7 +12,7 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
 |---|---|---|---|
 | CD check | Asked for the disc at the start, before races and on the way back; refused to run straight from the disc | Removed | no |
 | Folder of movies and music | Read from the registry (`moviespath`) | The game's folder | no |
-| Movies | Played with DirectShow; the picture always one behind; the window does not react meanwhile; Escape also counts while another program has the focus | Decoded by the port; the window can be moved and closed; Escape only with the focus, and a button of a controller (yes or Start) does the same. Skipped with `/renderer none`, `/demo` and `/nomovies` | no |
+| Movies | Played with DirectShow; the picture always one behind; the window does not react meanwhile; Escape also counts while another program has the focus | Decoded by the port; the window can be moved and closed; Escape only with the focus, and a button of a controller (yes or Start) does the same. At the start of the game Enter and the space bar do too, and the LEGO movie can be skipped like the other two. None with `/renderer none`, `/demo` and `/nomovies` | no |
 | Window without the focus | Draws nothing | Is drawn; full screen as in retail | no |
 | Music and commentary files | Opened exclusively | Opened for shared reading | no |
 | Clock | The CPU's cycle counter, measured against the system clock for a quarter of a second at the start | The system's clock | no |
@@ -84,8 +84,9 @@ that the retail exe does not have are in [DECOMP_BUGS.md](DECOMP_BUGS.md).
   If nothing comes from a player for a second, the computer drives the car until the player is back, within 20 seconds, and that player sees a message; in retail the race stands still for all.
   Escape, or the pause button of a controller, opens a menu during a network race: resume, the volumes, and leaving the race alone. Retail does nothing there and has no way out.
 - "Port" in the game options, a line retail does not have, opens three pages for what the port adds: picture (renderer, quality, upscaling, FSR, HDR, motion blur, depth of field,
-  ray traced reflections), screen (full screen, vertical sync, pictures per second) and game (restored content, smart bosses, everything open with several players, bricks per car).
+  ray traced reflections), screen (full screen, vertical sync, pictures per second) and game (restored content, smart bosses, everything open with several players, bricks per car, skip intro).
   They look and work like the pages of the original. What the renderer or the graphics card cannot do is grey, and a star says that a line counts from the next start
+- `SkipIntro = 1` in `settings.ini`, "Skip intro" in the game options or `/skipintro`: the three movies at the start are not shown. Off by default, as in retail.
 - `UnlockMultiplayer = 1` in `settings.ini` or `/unlockmultiplayer`: all worlds, tracks and cars can be chosen in games with several players. The saved games do not change.
   Two messages are new, for a host with another version or other game data; retail only says that it did not work.
   Boulders and objects of the track are there as at the highest detail, also when a player has set less.

@@ -719,6 +719,7 @@ void cGameManager::ResetCameraViewports()
 // into the object at 0x00578624, an atexit thunk at 0x0049a3d0 (a bare `ret` -- a trivial dtor), then
 // `mov eax,0x578624`. **PlayVideo's `const sFileName &` is what makes the 0x80-byte stack buffer an
 // sFileName rather than a raw char array.**
+#include "MovieTextureRenderer.h"   // eMovieSkip
 #include "PlayMovie.h"
 
 // cGameManager::PlayBootVideos()  (OG 0x0040a440, 0xf5 bytes, BARE `ret` at 0x0040a534 then ELEVEN
@@ -738,6 +739,10 @@ void cGameManager::PlayBootVideos()
     const char *paths[3];
 
     m_bootVideosPlayed = 1;
+    if (PortOption_Get(OPTION_SKIP_INTRO)) {        // port
+        cGameLoopTimeController::GetLoopTimeController().ResetTimer(0);
+        return;
+    }
     paths[0] = "Game Data\\Movies\\LEGO splash.mpg";
     paths[1] = "Game Data\\Movies\\ATD splash.mpg";
     paths[2] = "Game Data\\Movies\\LR2 splash.mpg";
@@ -751,7 +756,7 @@ void cGameManager::PlayBootVideos()
     int i;
     for (i = 0; i < 3; i++) {
         strcpy(path.name, paths[i]);
-        player->PlayVideo(path, i != 0);
+        player->PlayVideo(path, SKIP_WITH_MORE_KEYS);       // port: in the original the first one cannot be skipped
     }
 
     cGameLoopTimeController::GetLoopTimeController().ResetTimer(0);
