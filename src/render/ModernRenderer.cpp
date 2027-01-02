@@ -224,7 +224,6 @@ private:
     std::vector<std::unique_ptr<cTraceMap>> m_traceMaps;        // one for each view
     void MeasureLight(VkCommandBuffer commands);
     void FinishLight(VkCommandBuffer commands);
-    void FindLiquidsAbout(int camera, struct sFinishValues &values) const;
     void DrawOver(VkCommandBuffer commands);        // what lies over the finished picture
     void CopyWhole(VkCommandBuffer commands, int from, int to);
     void Restart();
@@ -364,7 +363,7 @@ struct sFinishValues {                  // finish.frag
     int32_t         area[4];
     uint32_t        bloom;
     float           peak;
-    float           heat, time, under[4];
+    sLiquidView     about;
 };
 struct sOutputValues {                  // output.frag
     uint32_t        picture;
@@ -1281,30 +1280,6 @@ void cModernRenderer::DrawLens(VkCommandBuffer commands, int number)
         m_lenses[(size_t)number].pass->Draw(commands, m_graph.GetView(m_lenses[(size_t)number].image), m_width, m_height, m_textureTable.m_set, parts);
 }
 
-static float ToLinear(float seen) { return seen <= 0.04045f ? seen / 12.92f : powf((seen + 0.055f) / 1.055f, 2.4f); }
-
-// The air shimmers over lava, and a camera in a liquid sees its colour.
-void cModernRenderer::FindLiquidsAbout(int camera, sFinishValues &values) const
-{
-    if (!m_worldViews.splashes || (size_t)camera >= m_eyes.size() || CmdLine_HasArg("/noheat"))
-        return;
-    const auto IsLava = [this](int texture) {
-        const sSurface &surface = m_surfaces[(size_t)texture];
-        return texture >= 0 && (surface.liquid == LIQUID_LAVA || (surface.liquid == LIQUID_NONE && surface.glow > 0.0f));
-    };
-    const Vector eye(m_eyes[(size_t)camera].place[0], m_eyes[(size_t)camera].place[1], m_eyes[(size_t)camera].place[2]);
-    values.time = fmodf(m_worldViews.time, 1000.0f);
-    values.heat = gLiquids.HasNear(eye, 150.0f, IsLava) ? 1.0f : 0.0f;
-    sLiquidPlace place = {};
-    if (gLiquids.Find(eye, place) && place.texture >= 0 && place.height - eye.y < 20.0f) {
-        const sSurface &surface = m_surfaces[(size_t)place.texture];
-        static const float glowing[3] = { 1.0f, 0.35f, 0.05f };
-        for (int i = 0; i < 3; i++)
-            values.under[i] = IsLava(place.texture) ? glowing[i] : ToLinear(surface.shallow[i] * 0.5f + surface.deep[i] * 0.5f);
-        values.under[3] = 1.0f;
-    }
-}
-
 void cModernRenderer::FinishLight(VkCommandBuffer commands)
 {
     const VkRect2D whole = { { 0, 0 }, { (uint32_t)m_width, (uint32_t)m_height } };
@@ -1312,17 +1287,17 @@ void cModernRenderer::FinishLight(VkCommandBuffer commands)
     std::vector<cVulkanScreenPass::sPart> parts;
     values.reserve(m_views.size() + 1);         // `parts` points into it
     if (m_views.empty() || memcmp(&m_views[0], &whole, sizeof(whole)) != 0) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1, 0.0f, 0.0f, {}, 0, GetPeak(), 0.0f, 0.0f, {} });
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, -1, 0.0f, 0.0f, {}, 0, GetPeak(), {} });
         parts.push_back({ whole, &values.back() });
     }
     for (size_t i = 0; i < m_views.size(); i++) {
-        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f, {}, 0, GetPeak(), 0.0f, 0.0f, {} });
+        const VkRect2D area = GetSmallArea(ToVulkan(m_views[i]), 1, m_width, m_height);
+        const int32_t place[4] = { area.offset.x, area.offset.y, (int32_t)area.extent.width, (int32_t)area.extent.height };
+        values.push_back({ m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, m_moved >= 0 ? 0.5f : 0.0f, 0.0f, { place[0], place[1], place[2], place[3] }, 0, GetPeak(), FindLiquidsAbout(i) });
         if (!m_bloom.empty()) {
             const float GLOW = 2.5f;
-            const VkRect2D area = GetSmallArea(ToVulkan(m_views[i]), 1, m_width, m_height);
-            values.back() = { m_exposures.address, (uint32_t)m_lightPlace, (int32_t)i, values.back().sharpness, GLOW / (float)m_bloom.size(),
-                              { area.offset.x, area.offset.y, (int32_t)area.extent.width, (int32_t)area.extent.height }, (uint32_t)m_bloom[0].place, GetPeak(), 0.0f, 0.0f, {} };
-            FindLiquidsAbout((int)i, values.back());
+            values.back().glow = GLOW / (float)m_bloom.size();
+            values.back().bloom = (uint32_t)m_bloom[0].place;
         }
         parts.push_back({ ToVulkan(m_views[i]), &values.back() });
     }

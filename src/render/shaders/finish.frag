@@ -63,7 +63,13 @@ vec2 GetBend()
 {
     const float high = float(area.w) * 2.0;
     float much = under.a * 1.5;
-    if (heat > 0.0 && glow > 0.0) {
+    if (heat > 0.0 && glow == 0.0) {            // no glow is made at this level: then what is bright itself, in a few places below
+        vec3 below = vec3(0.0);
+        for (int i = 1; i <= 3; i++)
+            below = max(below, texelFetch(pictures[SLOT(light, 0)], clamp(ivec2(gl_FragCoord.xy + vec2(0.0, high * 0.025 * float(i))), area.xy * 2, (area.xy + area.zw) * 2 - 2), 0).rgb);
+        below *= Exposure(exposures, camera);
+        much += heat * smoothstep(0.15, 0.4, below.r - below.g * 0.8 - below.b * 2.0) * smoothstep(0.7, 1.1, below.r);
+    } else if (heat > 0.0) {
         const vec3 below = textureLod(sampler2D(pictures[SLOT(bloom, 1)], samplers[0]), ToBloom(gl_FragCoord.xy + vec2(0.0, high * 0.05)), 0.0).rgb * glow;
         much += heat * smoothstep(0.004, 0.05, below.r - below.g * 0.8 - below.b * 2.0);         // orange and red, no white light
     }

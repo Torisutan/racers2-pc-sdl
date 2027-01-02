@@ -29,6 +29,7 @@ protected:
     void FindViews(const cScene &scene);
     void PlaceSunShadows(const cScene &scene);
     void FindWorldViews(const cScene &scene);   // where its cameras look, and where they did in the last picture
+    sLiquidView FindLiquidsAbout(size_t camera) const;
     void FindWeather();                         // the time and the rain in m_worldViews
     sSkyLight FindSky(const cScene &scene);
 

@@ -59,7 +59,7 @@ struct cMetalObjects : cSceneObjects {
     // What the world needs besides its own pass
     struct sOptions { int level, occlusion, steady; };
     // The cameras that show a world, in their order in sWorldViews, and the same in pixels of half the size
-    struct sCameraAreas { const sWorldViews &world; const cSystemVector<cRect> &whole, &half; };
+    struct sCameraAreas { const sWorldViews &world; const cSystemVector<cRect> &whole, &half; const cSystemVector<sLiquidView> &liquids; };
 
     // `images`: by the number of the texture, `white` and `whiteCube` are two of them. `samplers`: down * 3 + right
     int  Start(id<MTLDevice> card, const id<MTLTexture> __strong *images, int white, int whiteCube, const id<MTLSamplerState> __strong *samplers,
@@ -139,7 +139,7 @@ private:
     void DrawOcclusion(const sCameraAreas &cameras);
     void DrawSteady(const sCameraAreas &cameras);
     void MeasureLight(const cSystemVector<cRect> &views, float step, float fixedAt);
-    void FinishLight(const cSystemVector<cRect> &views);
+    void FinishLight(const cSystemVector<cRect> &views, const cSystemVector<sLiquidView> &liquids);
     void BindWorldPictures();
     void BindTables(const sTables &tables, uint32_t tile);
     void BindTable(uint64_t address, NSUInteger slot);

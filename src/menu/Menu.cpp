@@ -2358,7 +2358,8 @@ void cMenuManager::ShowPreparing()
     cFont *const font = gTheGameManager.m_fontMgr ? gTheGameManager.m_fontMgr->m_fonts[2] : 0;
     if (!m_preparing || !font)
         return;
-    const int percent = m_depth > 0 ? (int)(gpRenderer->GetPreparedPart() * 100.0f) : 100;
+    const bool hasRoom = m_moreLines < MOST_LINES - LINES_OF_RETAIL;        // the frame of a full page lies there
+    const int percent = m_depth > 0 && hasRoom ? (int)(gpRenderer->GetPreparedPart() * 100.0f) : 100;
     if (percent == m_preparedPercent)
         return;
     m_preparedPercent = percent;
@@ -4386,8 +4387,11 @@ void cMenuManager::CreateMenu(int type, int option)
         m_text[FIRST_MORE_ITEM + i]->SetScale(1.0f);
     }
     titleOffset -= (float)m_moreLines * optionHeight * 0.5f;
-    // Port: with all lines in use the note under them would lie on the help at the bottom.
-    const float lineHeight = m_moreLines == MOST_LINES - LINES_OF_RETAIL ? optionHeight * 0.94f : optionHeight;
+    // Port: with all lines in use the frame would lie on the logo and on the help at the bottom.
+    const bool isFull = m_moreLines == MOST_LINES - LINES_OF_RETAIL;
+    const float lineHeight = isFull ? optionHeight * 0.84f : optionHeight;
+    if (isFull)
+        titleOffset += optionHeight * 0.3f;
 
     // Start on the wanted option, or on the next one that is open.
     if (m_numMenuOptions != 0) {

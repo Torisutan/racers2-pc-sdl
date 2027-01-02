@@ -387,6 +387,34 @@ void cModernScene::FindMatrices(const cScene &scene)
     m_toPicture.insert(m_toPicture.end(), m_fromPixels.begin(), m_fromPixels.end());
 }
 
+static float ToLinear(float seen) { return seen <= 0.04045f ? seen / 12.92f : powf((seen + 0.055f) / 1.055f, 2.4f); }
+
+sLiquidView cModernScene::FindLiquidsAbout(size_t camera) const
+{
+    sLiquidView about = {};
+    if (!m_worldViews.splashes || camera >= m_eyes.size() || CmdLine_HasArg("/noheat"))
+        return about;
+    const auto IsLava = [this](int texture) {
+        if (texture < 0 || (size_t)texture >= m_surfaces.size())
+            return false;
+        const sSurface &surface = m_surfaces[(size_t)texture];
+        return surface.liquid == LIQUID_LAVA || (surface.liquid == LIQUID_NONE && surface.glow > 0.0f);
+    };
+    const float (&at)[3] = m_eyes[camera].place;
+    const Vector eye(at[0], at[1], at[2]);
+    about.time = fmodf(m_worldViews.time, 1000.0f);
+    about.heat = gLiquids.HasNear(eye, 150.0f, IsLava) ? 1.0f : 0.0f;
+    sLiquidPlace place = {};
+    if (gLiquids.Find(eye, place) && place.texture >= 0 && (size_t)place.texture < m_surfaces.size() && place.height - eye.y < 20.0f) {
+        const sSurface &surface = m_surfaces[(size_t)place.texture];
+        static const float glowing[3] = { 1.0f, 0.35f, 0.05f };
+        for (int i = 0; i < 3; i++)
+            about.under[i] = IsLava(place.texture) ? glowing[i] : ToLinear(surface.shallow[i] * 0.5f + surface.deep[i] * 0.5f);
+        about.under[3] = 1.0f;
+    }
+    return about;
+}
+
 void cModernScene::FindWeather()
 {
     m_worldViews.water = !CmdLine_HasArg("/nowater");
