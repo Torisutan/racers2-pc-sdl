@@ -25,6 +25,7 @@ the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the ga
 
 It plays together with beta.10 to beta.14 in a network, and with the server `server-v0.1.0-beta.2`.
 
+- Lava with the modern renderer: dark plates that drift and melt over glowing orange, with bubbles
 - Water looks like in a cartoon with the modern renderer: turquoise and blue, round waves, lines of foam at the shore, a net of light on the ground. The rivers of Dino Island are real water now, and the slime on Mars is green
 - Bricks and studs of LEGO have real shapes with the modern renderer: gaps with round edges, studs that stand out and throw shadows. "Surface depth" under "Port" in the game options; by itself from the quality "high" on
 - **More to do in the lobby.** The host chooses another track under "Track" without opening a new game. Everybody takes another driver or car under "Garage" or builds one there, and drives it at once.
