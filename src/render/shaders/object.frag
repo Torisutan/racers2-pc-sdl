@@ -200,6 +200,9 @@ vec3 GetEverywhere(vec3 across, vec3 facing)
     return GetFrom(around_, normal);
 }
 
+#if !TERRAIN
+#include "shape.glsl"
+#endif
 #include "reflect.glsl"
 #include "ice.glsl"
 #include "bump.glsl"
@@ -356,9 +359,29 @@ void main()
     depthSlope = fwidth(gl_FragCoord.z);
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
-    vec4 plain = texture(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), place, finer);
     vec3 facing = facing;
     vec4 change = vec4(1.0);
+    float sunny = 1.0, free_ = 1.0;
+    vec4 plain;
+    if (shape != 0) {
+        const vec2 right = dFdx(place), down = dFdy(place);
+        const vec3 across = cross(dFdx(seen), dFdy(seen));
+        const vec3 flatOff = normalize(across * (dot(across, camera.eye - seen) < 0.0 ? -1.0 : 1.0) + vec3(0.0, 1.0e-12, 0.0));
+        const float size = length(facing), side = dot(facing, flatOff) < 0.0 ? -1.0 : 1.0;
+        const vec3 normal = size > 0.01 ? facing * (side / size) : flatOff;
+        const sShaped it = GetShape(place, right, down, normal);
+        plain = textureGrad(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), it.at, right * exp2(finer), down * exp2(finer));
+        plain.rgb *= it.tone;
+        if (size > 0.01) {
+            if (!shines && it.part > 0.0)
+                change = GetChange(normal * side, it.normal * side);
+            facing = it.normal * (side * size);
+        }
+        sunny = it.sunny;
+        free_ = it.free;
+        shapedFacing = facing;
+    } else
+        plain = texture(sampler2D(pictures[SLOT(nonuniformEXT(surface.picture), 0)], samplers[SLOT(nonuniformEXT(surface.pictureSampler), 9)]), place, finer);
     if (bumps > 0) {
         const vec2 right = dFdx(place) * exp2(finer), down = dFdy(place) * exp2(finer);
         const bool isMapped = surface.bumpPicture != NOTHING;
@@ -429,9 +452,11 @@ void main()
         const bool shaded = camera.numTiles != 0 && kind < 2;
         float shadow = 1.0;
         if (shines ? shaded : max(sun.r, max(sun.g, sun.b)) > 0.002)
-            shadow = GetSun(kind, open, GetShadow());
+            shadow = GetSun(kind, open, shape != 0 ? GetShadow() * sunny : GetShadow());
         const vec3 lost = shines ? vec3(0.0) : lamp.rgb * GetLampLoss();
         vec4 around = GetFree();
+        if (shape != 0)
+            around *= free_;
         if (wet > 0)
             plain.rgb *= mix(SOAKED, SUNK, puddle);
         vec3 free = GetBounced(around.x, clamp(plain.rgb, 0.0, 1.0)), everywhere = ToLight(gloss);

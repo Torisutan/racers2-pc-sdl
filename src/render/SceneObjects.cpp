@@ -15,11 +15,11 @@ static const uint32_t NOTHING = 0xffffffffu;
 
 cSceneObjects::cSceneObjects()
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_mirrors(0), m_cardHasRays(0), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f),
-      m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_water(0), m_ice(0), m_rain(0), m_particles(0), m_isMenu(0), m_raysMirror(0), m_probesNeedSky(0), m_picture(0),
+      m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_water(0), m_ice(0), m_shapes(0), m_rain(0), m_particles(0), m_isMenu(0), m_raysMirror(0), m_probesNeedSky(0), m_picture(0),
       m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0),
       m_movements(0), m_tiles(0)
 {
-    static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 264 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 276 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
 
@@ -428,7 +428,7 @@ uint32_t cSceneObjects::AddModelMaterial(const sSceneItem &item, const sSceneMod
     }
     material.darkens = Darkens(item.state);
     material.haze = GetHaze(item);
-    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };
+    const sSurface surface = first.number >= 0 ? (*m_surfaces)[(size_t)first.number] : PLAIN_SURFACE;
     sVector4 &diffuse = material.material.diffuse;
     if (model.material.glow.w != 0.0f && model.lights >= 0) {       // somebody painted light into the vertices
         material.sun = 1;
@@ -448,7 +448,10 @@ uint32_t cSceneObjects::AddModelMaterial(const sSceneItem &item, const sSceneMod
     material.clears[0] = surface.clear;
     const int bumps = model.bumps >= 0 ? GetPicture(model.bumps, 0) : GetWhite();
     material.bumpPicture = bumps == GetWhite() ? (uint32_t)NOTHING : (uint32_t)bumps;
-    material.heights[0] = model.draw.combine == COMBINE_PLAIN && surface.bump > 0.0f ? bumps == GetWhite() ? surface.bump : 1.0f : 0.0f;
+    material.heights[0] = model.draw.combine == COMBINE_PLAIN && surface.bump > 0.0f && !(m_shapes && surface.shape == SHAPE_FLAT) ? bumps == GetWhite() ? surface.bump : 1.0f : 0.0f;
+    material.shape[0] = surface.columns;
+    material.shape[1] = surface.rows;
+    material.shape[2] = surface.start;
     material.polishes[0] = surface.clear > 0.0f && surface.roughness >= 0.0f ? 1.0f - surface.roughness : 0.0f;
     material.shines = Adds(item.state) ? -surface.glow : surface.glow;
     material.blend = GetBlend(item.state);
@@ -528,7 +531,7 @@ void cSceneObjects::AddDraw(const sSceneItem &item, int over, const sCardObject 
     const bool stays = over || !state.depthWrite || state.depthAlways || state.blend || !state.colourWrite || state.stencil;
     if (stays)
         SortDraws();
-    m_draws.push_back({ (int)number - 1, (uint32_t)m_objects.size(), first, count });
+    m_draws.push_back({ (int)number - 1, (uint32_t)m_objects.size(), first, count, !stays && look.bumps > 1 });
     if (stays)
         m_firstUnsorted++;
     m_objects.push_back(object);
@@ -990,6 +993,9 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         look.ice = 1;
     if (!over && GetRayCamera(item.camera) && !look.water && m_materials[object.material].heights[0] > 0.0f)
         look.bumps = 1;
+    const int shape = item.textures[0].number >= 0 ? (*m_surfaces)[(size_t)item.textures[0].number].shape : SHAPE_NONE;
+    if (m_shapes && (shape == SHAPE_BRICK || shape == SHAPE_STUD) && !over && GetRayCamera(item.camera) && !look.water && object.numLights >= 0 && model.draw.combine < 2)
+        look.bumps = 1 + shape;         // takes the place of bumps
     look.probed = !over && !look.water && object.numLights >= 0 && m_materials[object.material].sun != 3 && HasProbes(item.camera);
     if (!over)
         object.moved = AddMove(scene, item, model);
@@ -1064,7 +1070,7 @@ void cSceneObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int 
         for (int layer = 0; layer < 4; layer++) {
             const int texture = layer < strip.numLayers ? strip.textures[layer] : -1;
             material.layers[layer] = (uint32_t)GetPicture(texture, 0);
-            const sSurface surface = texture >= 0 ? (*m_surfaces)[(size_t)texture] : sSurface{ -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false };
+            const sSurface surface = texture >= 0 ? (*m_surfaces)[(size_t)texture] : PLAIN_SURFACE;
             material.heights[layer] = surface.bump;
             look.bumps |= surface.bump > 0.0f && !over && GetRayCamera(item.camera);
             material.clears[layer] = surface.clear;
@@ -1328,6 +1334,7 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
     m_water = m_mirrors && views.water;
     m_isMenu = views.isMenu;
     m_ice = views.ice >= 0;
+    m_shapes = views.shapes && m_only == EVERYTHING && m_shown == 0;
     m_raysMirror = m_cardHasRays && views.raysMirror;
     m_probesNeedSky = !views.probes.empty();
     m_rain = views.rain && m_only == EVERYTHING && m_shown == 0;
@@ -1411,7 +1418,7 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
         switch (item.kind) {
         case SCENE_CLEAR:
             SortDraws();
-            m_draws.push_back({ -1, (uint32_t)i, 0, 0 });
+            m_draws.push_back({ -1, (uint32_t)i, 0, 0, 0 });
             m_firstUnsorted++;
             break;
         case SCENE_MODEL:

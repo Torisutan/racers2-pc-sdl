@@ -3,6 +3,7 @@
 #include "Camera.h"
 #include "CmdLine.h"
 #include "GameControl.h"
+#include "PortOptions.h"
 #include "StateHash.h"
 #include "SubFrame.h"
 #include "Times.h"
@@ -13,7 +14,7 @@
 
 cModernScene::cModernScene(int followsRays)
     : m_followsRays(followsRays), m_width(0), m_height(0), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_rainBegan(0),
-      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0.0f, 0, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
+      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, -1, 0, 0, 0.0f, 0, 0, {}, {}, 0, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
       m_worldCamera(0), m_smallVersion(0)
 {
 }
@@ -350,6 +351,9 @@ void cModernScene::FindMatrices(const cScene &scene)
 void cModernScene::FindWeather()
 {
     m_worldViews.water = !CmdLine_HasArg("/nowater");
+    // "/surfacedepth on" or "off", and "/nosurfacedepth": bricks and studs have real shapes (shape.glsl)
+    const int depth = PortOption_Get(OPTION_SURFACE_DEPTH);
+    m_worldViews.shapes = !m_followsRays && !CmdLine_HasArg("/nosurfacedepth") && (depth == SURFACE_DEPTH_ON || (depth == SURFACE_DEPTH_AUTOMATIC && ShowsShapes()));
     m_worldViews.particles = !CmdLine_HasArg("/flatparticles");
     m_worldViews.time = InSubFramePerSecond((float)gStepNumber * cAtomPhysics::PhysicsDeltaTime, 1.0f);
     const int wasRaining = m_worldViews.rain;

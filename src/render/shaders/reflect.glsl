@@ -192,6 +192,12 @@ vec4 FollowRay(vec3 way, vec3 off, float roughness, vec3 everywhere)
 vec3 GetReflected(vec3 flatNormal, vec3 straight, float roughness, float free, vec3 everywhere, out vec3 part)
 {
     const vec3 toEye = normalize(camera.eye - seen);
+#if !TERRAIN
+    const float upright = abs(dot(facing, toEye)) / max(length(facing), 1.0e-6);
+    // Bricks lean and have round edges, so neighbouring pixels would each look somewhere else on the picture, which takes long. It is looked for as on a flat wall.
+    const vec3 plainFacing = facing / max(length(facing), 1.0e-6), plainWay = reflect(-toEye, plainFacing);
+    const vec3 facing = shape != 0 ? shapedFacing : facing;
+#endif
     // Many things are seen from behind, as they have only one side, and some have no normals. The triangle knows better then.
     flatNormal *= dot(flatNormal, toEye) < 0.0 ? -1.0 : 1.0;
     vec3 normal = dot(facing, facing) > 0.0001 ? normalize(facing) * (dot(facing, flatNormal) < 0.0 ? -1.0 : 1.0) : normalize(flatNormal + toEye * 1.0e-9);
@@ -203,8 +209,25 @@ vec3 GetReflected(vec3 flatNormal, vec3 straight, float roughness, float free, v
     part = GetMirrored(straight, roughness, up);
     const vec3 way = reflect(-toEye, normal);
     // A brick seen straight on mirrors a twentieth of the light, and not clearly: the sky is enough there. That halves the time.
-    const float worth = roughness < CLEAR ? 1.0 : smoothstep(0.06, 0.1, max(part.r, max(part.g, part.b)));
-    vec4 shown = worth > 0.0 ? FindOnPicture(way, roughness) : vec4(0.0);
+#if !TERRAIN
+    // The round edges of bricks are too narrow to show a picture. They counted as seen from the side, and looked for one.
+    const vec3 whole = shape != 0 ? GetMirrored(straight, roughness, upright) : part;
+#else
+    const vec3 whole = part;
+#endif
+#if !TERRAIN
+    // What is turned far away, as the side of a stud, only mirrors the sky.
+    const float flat_ = shape == 0 ? 1.0 : smoothstep(0.9, 0.97, abs(dot(normal, plainFacing)));
+#else
+    const float flat_ = 1.0;
+#endif
+    const float worth = flat_ * (roughness < CLEAR ? 1.0 : smoothstep(0.06, 0.1, max(whole.r, max(whole.g, whole.b))));
+#if !TERRAIN
+    const vec3 onPicture = shape != 0 ? plainWay : way;
+#else
+    const vec3 onPicture = way;
+#endif
+    vec4 shown = worth > 0.0 ? FindOnPicture(onPicture, roughness) : vec4(0.0);
     shown.a *= worth;
     // Lagarde, de Rousiers: "Moving Frostbite to Physically Based Rendering", 2014
     const float open_ = clamp(pow(up + free, exp2(-16.0 * roughness * roughness - 1.0)) - 1.0 + free, 0.0, 1.0);

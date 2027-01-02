@@ -25,6 +25,7 @@ the Terminal, with your folder: `xattr -dr com.apple.quarantine "/path/to/the ga
 
 It plays together with beta.10 to beta.14 in a network, and with the server `server-v0.1.0-beta.2`.
 
+- Bricks and studs of LEGO have real shapes with the modern renderer: gaps with round edges, studs that stand out and throw shadows. "Surface depth" under "Port" in the game options; by itself from the quality "high" on
 - **More to do in the lobby.** The host chooses another track under "Track" without opening a new game. Everybody takes another driver or car under "Garage" or builds one there, and drives it at once.
   Not once the host has started the race: then the last choice counts, and an unfinished car is kept in a free place of the garage
 - **A garage of its own for games over the network.** What you build there does not change your saved game, and the other way round. It begins as a copy of your garage

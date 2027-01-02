@@ -29,6 +29,7 @@ struct sWorldViews {
     int water;                                      // it gets waves and the like (water.glsl). Only with cSceneObjects::Start's `mirrors`
     int raysMirror;                                 // rays find what the picture does not show of what is mirrored. Only with cSceneObjects::Start's `rays`
     int ice;                                        // what is inside of it (IcePattern.h), in the table of textures. -1 = there is no ice
+    int shapes;                                     // bricks and studs have real shapes (shape.glsl)
     int rain;                                       // it rains: the ground is wet (wet.glsl)
     float puddles;                                  // how far they have grown, 0 to 1
     int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
@@ -131,8 +132,9 @@ protected:
     struct sDraw {
         int      way;                       // m_ways, -1 = clear
         uint32_t object, first, count;      // or m_clears
+        int      late;                      // bricks and studs come after all else that is solid, so what hides them saves their work
 
-        bool operator<(const sDraw &other) const { return way != other.way ? way < other.way : object < other.object; }
+        bool operator<(const sDraw &other) const { return late != other.late ? late < other.late : way != other.way ? way < other.way : object < other.object; }
     };
     struct sTables {
         uint64_t cameras, objects, materials, lights, shadows, moves, movements;
@@ -243,6 +245,7 @@ protected:
     unsigned               m_terrainNumber;     // another one for each terrain
     int                    m_water;             // sWorldViews::water, while Add works
     int                    m_ice;               // is sWorldViews::ice there? The same
+    int                    m_shapes;            // sWorldViews::shapes, the same
     int                    m_rain;              // sWorldViews::rain, the same
     int                    m_particles;         // sWorldViews::particles, the same
     int                    m_isMenu;            // sWorldViews::isMenu, the same
@@ -276,6 +279,7 @@ protected:
         uint32_t       isClear, sun, blend;
         float          bias, polish, straight, polishes[4], clears[4], heights[4];
         uint32_t       bumpPicture;
+        float          shape[3];
     };
     cSystemVector<char>            m_rayCameras;        // for each: GetRayCamera
     struct sCoat { size_t points, order; int count; };

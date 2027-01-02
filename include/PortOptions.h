@@ -13,6 +13,7 @@ enum ePortOption {
     OPTION_MOTION_BLUR,
     OPTION_DEPTH_OF_FIELD,
     OPTION_RAY_REFLECTIONS,
+    OPTION_SURFACE_DEPTH,       // eSurfaceDepth
     OPTION_FULL_SCREEN,
     OPTION_VSYNC,
     OPTION_FRAME_RATE,          // pictures per second at most, 0 = no limit
@@ -26,6 +27,8 @@ enum ePortOption {
 };
 
 enum ePortRenderer { PORT_RENDERER_AUTOMATIC, PORT_RENDERER_MODERN, PORT_RENDERER_VULKAN, PORT_RENDERER_OPENGL, PORT_RENDERER_METAL };
+
+enum eSurfaceDepth { SURFACE_DEPTH_AUTOMATIC, SURFACE_DEPTH_ON, SURFACE_DEPTH_OFF };        // automatic: from the quality "high" on
 
 int  PortOption_Get(ePortOption option);        // what counts now
 int  PortOption_GetChosen(ePortOption option);  // what the menu shows. Not the same for those that wait for the next start

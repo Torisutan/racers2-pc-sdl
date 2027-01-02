@@ -15,12 +15,19 @@ struct sSurface {
     float mist;                 // more than 0 = tiny things in the air, like smoke, that light falls on. Only for particles
     float wet;                  // more than 0 = models of it, like roads, get wet in the rain as the ground does
     bool  isShadow;             // it is the picture of a shadow, which real ones replace
+    int   shape;                // eSurfaceShape, only for the modern renderer
+    float columns, rows, start; // SHAPE_BRICK: so many bricks side by side (0 = without upright gaps) and above each other in the texture, and where the first
+                                // begins, as a part of a brick. In every second row it is 1 - that
 };
+enum eSurfaceShape { SHAPE_NONE, SHAPE_BRICK, SHAPE_STUD, SHAPE_FLAT };       // FLAT: what is bright in the picture is only print, whatever `bump` says
+// What nothing is known of
+const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f };
 const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow less
 
 // Lines like
 //     *TYRE*   roughness 0.9
 //     *LAVA*   roughness 1  glow 2
+//     *WALL*   shape brick 2 4 0.25         (columns, rows, start; the others are "stud", "flat" and "none")
 // The first word is compared with the name of a texture without its folder: * stands for anything, ? for one character, big and small letters are the
 // same, and a name with spaces is written in quotation marks. A first word with a \ in it is compared with the folder as well. Each line counts for what it names; a later one wins. # begins a remark.
 struct cMaterialRules {
@@ -36,6 +43,8 @@ private:
         std::string pattern;
         float       values[NUM_VALUES];
         bool        given[NUM_VALUES];
+        int         shape;              // -1 = not given
+        float       bricks[3];
     };
     void AddLine(const std::string &line);
 

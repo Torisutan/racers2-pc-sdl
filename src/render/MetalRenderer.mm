@@ -341,7 +341,7 @@ struct cMetalRenderer : cModernScene {
 protected:
     int  OpenOutput() override;
     int  ResizeOutput() override;
-    int  CanUseOption(int option) const override { return option == OPTION_VSYNC || (m_isModern && option == OPTION_QUALITY); }
+    int  CanUseOption(int option) const override { return option == OPTION_VSYNC || (m_isModern && (option == OPTION_QUALITY || option == OPTION_SURFACE_DEPTH)); }
     void WaitForTurn() override;
     void UseOptions(unsigned changed) override
     {

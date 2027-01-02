@@ -117,6 +117,7 @@ private:
     {
         return WantedLevel() >= 0 ? WantedLevel() : m_testedLevel >= 0 ? m_testedLevel : m_device.m_properties.deviceType != VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? LEVEL_LOW : m_device.m_hasRays ? LEVEL_HIGHEST : LEVEL_HIGH;
     }
+    int  ShowsShapes() const override { return IsFine(); }
     int  IsFine() const { return GetLevel() >= LEVEL_HIGH; }          // soft and large shadows, light of the lava, all effects
     // What needs both the occlusion and the picture before
     int  HasNearLight() const { return HasOcclusion() && HasSteady() && (IsFine() || (CmdLine_HasArg("/occlusion") && CmdLine_HasArg("/antialias"))); }
@@ -593,6 +594,7 @@ int cModernRenderer::CanUseOption(int option) const
     case OPTION_UPSCALING:
     case OPTION_MOTION_BLUR:
     case OPTION_DEPTH_OF_FIELD:
+    case OPTION_SURFACE_DEPTH:
         return !m_followsRays;
     case OPTION_FSR:
         return !m_followsRays && cFsr::CanUse(m_device);
@@ -607,7 +609,7 @@ int cModernRenderer::CanUseOption(int option) const
 void cModernRenderer::UseOptions(unsigned changed)
 {
     g_screenSize->vSync = PortOption_Get(OPTION_VSYNC);
-    if (changed == 1u << OPTION_VSYNC)
+    if ((changed & ~(1u << OPTION_VSYNC | 1u << OPTION_SURFACE_DEPTH)) == 0)         // the second is asked for each picture
         m_window.SetVSync(WaitsForScreen());
     else
         m_makesAnew = 1;

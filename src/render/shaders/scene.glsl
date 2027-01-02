@@ -67,6 +67,7 @@ struct sMaterial {
     vec4   polishes, clears;    // of each layer of the ground, of a model only the first. The second: see sSurface
     vec4   heights;             // the same: how high its bumps are (sSurface::bump)
     uint   bumpPicture;         // a normal map, in the table of textures. NOTHING = the texture itself says how high it is
+    vec3   shape;               // of bricks (shape.glsl): how many of them lie side by side and above each other in the texture, and where the first begins
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more
