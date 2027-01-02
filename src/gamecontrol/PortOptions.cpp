@@ -33,6 +33,7 @@ static const sPortOption Options[] = {      // in the order of ePortOption
     { "Rendering", "MotionBlur", 0, 1, 0, WITH_RENDERER, "/motionblur", {}, 1 },
     { "Rendering", "DepthOfField", 0, 1, 0, WITH_RENDERER, "/depthoffield", {}, 1 },
     { "Rendering", "RayReflections", 0, 1, 0, WITH_RENDERER, "/rayreflections", {}, 1 },
+    { "Rendering", "SurfaceDepth", 0, 2, 0, WITH_RENDERER, "/surfacedepth", { "on", "off" }, 0 },
     { "Rendering", "FullScreen", 0, 1, 1, NEXT_START, "/windowed", {}, 0 },
     { "Rendering", "VSync", 0, 1, 1, WITH_RENDERER, 0, {}, 0 },
     { "Rendering", "FrameRate", 0, 1000, 0, AT_ONCE, "/framerate", {}, 0 },

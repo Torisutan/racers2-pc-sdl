@@ -2236,6 +2236,19 @@ static void TestMaterialRules()
     CHECK(own.Find("SMOKE\\SMOKE001.TGA").mist == 1.0f && own.Find("SNOWFLAKES\\SNOWFLAKE2.TGA").mist == 1.0f);          // light falls on it
     CHECK(own.Find("SMOKE\\STAR.TGA").mist == 0.0f && own.Find("FLARES\\LIGHT_FLARE.TGA").mist == 0.0f && own.Find("SKIDMARK1.TGA").roughness == 0.35f);
     CHECK(own.Find("EFFECTS\\RAIN SCALE.TGA").mist == 1.0f && own.Find("ROAD2B.TGA").wet == 1.0f && own.Find("ROCK.TGA").wet == 0.0f);
+    found = own.Find("BRICKS\\BRICKTILE_RED.TGA");         // bricks, and where the picture has its lines
+    CHECK(found.shape == SHAPE_BRICK && found.columns == 1.0f && found.rows == 2.0f && found.start == 0.75f);
+    found = own.Find("BRICKTILE_1_RED.TGA");
+    CHECK(found.shape == SHAPE_BRICK && found.columns == 0.0f && found.rows == 1.0f && found.start == 0.0f);
+    CHECK(own.Find("BRICKTILE_1EDGE_RED.TGA").columns == 1.0f && own.Find("BRICKTILE_BIG_RED.TGA").rows == 4.0f && own.Find("BRICKTILE_BLACK_WHITE.TGA").shape == SHAPE_NONE);
+    CHECK(own.Find("PIN_GREY.TGA").shape == SHAPE_STUD && own.Find("CC_LIGHTBLUE_PIN.TGA").shape == SHAPE_STUD && own.Find("PIN_HOLE_MID_GREY.TGA").shape == SHAPE_NONE);
+    CHECK(own.Find("TRANS_REDPIN.TGA").shape == SHAPE_NONE && own.Find("TEMPLE_STONE_02.TGA").shape == SHAPE_FLAT && own.Find("ROCK.TGA").shape == SHAPE_NONE);
+    cMaterialRules shapes;
+    shapes.AddText("A shape brick 3 2 0.5 metal 1\nB shape brick\nC shape brick 2 999\nD shape ball metal 1\nE shape stud\nE shape none\nF shape");
+    found = shapes.Find("a");
+    CHECK(found.columns == 3.0f && found.rows == 2.0f && found.start == 0.5f && found.metal == 1.0f);
+    CHECK(shapes.Find("b").shape == SHAPE_BRICK && shapes.Find("b").rows == 1.0f && shapes.Find("c").columns == 2.0f && shapes.Find("c").rows == 1.0f);
+    CHECK(shapes.Find("d").shape == SHAPE_NONE && shapes.Find("d").metal == 1.0f && shapes.Find("e").shape == SHAPE_NONE && shapes.Find("f").shape == SHAPE_NONE);
     cMaterialRules stars;
     stars.AddText("*A*B*C metal 1");
     CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);

@@ -91,6 +91,7 @@ HDR = 0
 MotionBlur = 0
 DepthOfField = 0
 RayReflections = 0
+SurfaceDepth = 0
 FullScreen = 1
 Dithering = 1
 AntiAliasing = 0
@@ -125,7 +126,7 @@ games with several players, on one computer or over the network, also those you 
 `Renderer` is 0 for the default, 1 for the modern renderer, 2 for Vulkan, 3 for OpenGL and 4 for Metal. If the chosen one does not work, the game takes
 another. These are for the modern renderer: `Quality` (0 as fits the graphics card, which a short test at the first start finds out, 1 low, 2 middle, 3 high, 4 highest), `Upscaling` (0 every pixel, 1 quality, 2 balanced, 3 performance:
 fewer pixels are drawn), `FSR` (AMD's way of doing that and of smoothing edges), `HDR` (for a screen that is set to it), `MotionBlur`, `DepthOfField` and
-`RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.
+`RayReflections` (only on graphics cards that can follow rays, from `Quality` high on). `SurfaceDepth`: bricks and studs of LEGO have real shapes in the modern renderer: 0 from `Quality` high on, 1 always, 2 never. `FullScreen = 0` plays in a window. A switch on the command line, such as `/quality low`, comes first.
 
 `VSync = 1` waits for the screen. `FrameRate` is the largest number of pictures per second, 0 stands for no limit. With
 `LessLag = 1` the pictures run ahead of the calculation of the race, by one of its 30 steps a second, so that the controls are seen sooner. The

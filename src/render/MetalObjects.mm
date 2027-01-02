@@ -444,12 +444,13 @@ id<MTLRenderPipelineState> cMetalObjects::MakePipeline(const sLook &look) const
     Switch(9, look.mirrors);
     Switch(10, look.water);
     Number(11, look.ice ? 3 : 0);
-    Number(12, look.bumps ? 1 : 0);
+    Number(12, look.bumps == 1 ? 1 : 0);
     Number(13, look.effect);
     Number(14, look.wet ? 1 : 0);
     Switch(15, 0);
     Number(16, 0);
     Switch(17, 1);
+    Number(18, look.bumps > 1 ? look.bumps - 1 : 0);
     MTLRenderPipelineDescriptor *const wanted = [MTLRenderPipelineDescriptor new];
     const bool small = look.onlyDepth == SMALL_DEPTH, moves = look.onlyDepth == MOVEMENT;
     wanted.vertexFunction = Specialise(moves ? MOVED_VERTEX : look.onlyDepth ? look.ground ? GROUND_DEPTH : OBJECT_DEPTH : look.ground ? GROUND_VERTEX : OBJECT_VERTEX, values);

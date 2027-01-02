@@ -25,6 +25,7 @@ protected:
     // In this order, after m_views and m_sun have been emptied for the picture:
     void FindMatrices(const cScene &scene);     // m_toPicture
     void FindSurfaces(const cScene &scene);
+    virtual int ShowsShapes() const { return 0; }       // this level of the picture has them, if nobody said anything else
     void FindViews(const cScene &scene);
     void PlaceSunShadows(const cScene &scene);
     void FindWorldViews(const cScene &scene);   // where its cameras look, and where they did in the last picture
