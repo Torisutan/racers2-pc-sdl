@@ -708,7 +708,7 @@ int cModernRenderer::ReadTexture(int texture, int side, int level, unsigned char
     barrier.srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT;
     barrier.srcAccessMask = 0;
     barrier.dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-    barrier.dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT;               // see s_uses in VulkanGraph.cpp
     barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     vk.CmdPipelineBarrier2(after, &order);
