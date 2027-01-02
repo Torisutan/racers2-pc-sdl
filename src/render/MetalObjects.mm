@@ -378,6 +378,12 @@ void cMetalObjects::MakePrepared(sPipeline &prepared) const
     prepared.state = MADE;
 }
 
+float cMetalObjects::GetPreparedPart() const
+{
+    const auto IsMade = [](const sPipeline &prepared) { return prepared.state == MADE; };
+    return m_prepared.empty() || !m_threads[0] ? 1.0f : (float)std::count_if(m_prepared.begin(), m_prepared.end(), IsMade) / (float)m_prepared.size();
+}
+
 void cMetalObjects::WaitForPrepared(float seconds) const
 {
     const unsigned long long start = PlatformTicks(), last = start + (unsigned long long)(seconds * (float)PlatformTicksPerSecond());

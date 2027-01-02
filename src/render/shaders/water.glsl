@@ -112,10 +112,17 @@ vec4 GetWater(vec3 picture, float alpha, bool ends, vec3 everywhere, vec3 white)
             net = GetNet(below) * (1.0 - smoothstep(0.0, surface.sight * 1.5, deep)) * smoothstep(0.0, 0.3, deep) * (1.0 - smoothstep(0.2, 0.8, pixel / NET_SIZE * 2.0));
         }
     }
+    // Rivers run: streaks of light and torn lines of foam along them, more in the middle. The game moves the places in the texture, so these move with them.
+    float streak = 0.5;
+    if (surface.shape.x > 0.5) {
+        const float clear_ = 1.0 - smoothstep(0.3, 1.2, pixel), middle = 1.0 - abs(place.x * 2.0 - 1.0);
+        streak = mix(0.5, GetHills(vec2(place.x * 24.0, place.y * 3.5)).x * 0.6 + GetHills(vec2(place.x * 53.0 + 5.0, place.y * 7.0)).x * 0.4, clear_);
+        foam = max(foam, smoothstep(0.74, 0.8, streak + 0.05 * middle) * 0.5 * surface.foam);
+    }
     // White caps on the highest waves, where it is deep
     if (top > 0.76 && surface.foam > 0.0)
         foam = max(foam, smoothstep(0.0, 0.04, top - 0.78 - GetHills(seen.xz * 2.1 + vec2(camera.time * 0.5, 0.0)).x * 0.12) * smoothstep(0.7, 0.9, far) * 0.85 * surface.foam);
-    const vec3 body = mix(surface.shallow, surface.deep, far) * white * (1.0 + 0.8 * dot(clamp(picture, 0.0, 1.0), vec3(0.2126, 0.7152, 0.0722)));
+    const vec3 body = mix(surface.shallow, surface.deep, far) * white * (1.0 + 0.8 * dot(clamp(picture, 0.0, 1.0), vec3(0.2126, 0.7152, 0.0722))) * (0.8 + 0.4 * streak);
     const float all = 1.0 - (1.0 - alpha) * (1.0 - mirrored);
     vec4 colour_ = vec4((body * alpha * (1.0 - mirrored) + there * mirrored) / max(all, 0.001), all);
     colour_.rgb = mix(colour_.rgb * colour_.a + white * surface.shallow * net * 0.45 * (1.0 - mirrored) + white * GetGlints(way, pixel) * 2.5, white, foam);

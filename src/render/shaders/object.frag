@@ -377,9 +377,88 @@ void main()
 vec3 FromTexture(vec3 light) { return onScreen ? ToSeen(light) : light; }
 vec3 FromVertex(vec3 seen) { return onScreen ? seen : ToLinear(seen); }
 
+// A drop, a ring of foam or a cloud of dust (PlaceDrop in object.vert). None of them has a picture.
+void DrawDrop()
+{
+    // Clear shapes, as in a cartoon: a round drop with a bright rim and one highlight, or a lump that glows and gets dark as it cools.
+    const float away = length(place), soft = fwidth(away);
+    const uint kind = isLit & 15;
+    if (kind == 6) {
+        const float cover = (1.0 - smoothstep(0.5, 1.0, away)) * 0.3 * (1.0 - lamp.x);
+        if (cover <= 0.004)
+            discard;
+        colour = vec4(haze.rgb, cover);
+        return;
+    }
+    if (kind > 2) {
+        // Light of a portal, in the main colour of its picture, as in portal.glsl
+        vec3 own = ToLinear(shade.rgb);
+#if !BOUND
+        if (kind != 5)
+            own = textureLod(sampler2D(pictures[nonuniformEXT(isLit >> 4)], samplers[4]), vec2(0.5), 12.0).rgb;
+        own /= max(max(own.r, max(own.g, own.b)), 0.01);
+        own = own * own * 0.9 + 0.1;
+#endif
+        float much = 1.0 - smoothstep(0.0, 1.0, away);
+        if (kind == 4) {
+            const float edge = sqrt(lamp.x) * 0.9, wide = 0.2 * (1.0 - lamp.x) + 0.02;
+            much = smoothstep(edge - wide, edge, away) * (1.0 - smoothstep(edge, edge + soft * 2.0 + 0.02, away));
+        }
+        much *= (1.0 - lamp.x) * smoothstep(0.0, 0.1, lamp.x);
+        if (much <= 0.004)
+            discard;
+        colour = vec4((own * 2.5 + 0.6 * much) * haze.a + haze.rgb, much);
+        return;
+    }
+    if (kind == 2) {
+        // Dust: a little cloud with a lumpy edge, brighter above.
+        const vec2 on = place / max(away, 0.001), three = on * (4.0 * on * on - 3.0) * vec2(1.0, -1.0);      // of three times the angle
+        const float lumps = 0.8 + 0.14 * dot(three, lamp.zw);
+        const float cover = (1.0 - smoothstep(lumps * 0.35, lumps, away)) * 0.6 * smoothstep(0.0, 0.08, lamp.x) * (1.0 - lamp.x) * (1.0 - lamp.x);
+        if (cover <= 0.004)
+            discard;
+        colour = vec4(ToLinear(shade.rgb) * (gloss + sun * (0.5 + 0.25 * place.y)) * haze.a + haze.rgb, cover);
+        return;
+    }
+    if (kind == 1) {
+        // Foam: a band that runs outwards, gets thinner and breaks up. `lamp`: its age from 0 to 1, and a number of its own.
+        const float age = lamp.x, turn = atan(place.y, place.x), edge = sqrt(age) * (0.85 + 0.04 * sin(turn * 5.0 + lamp.y * 40.0) + 0.025 * sin(turn * 11.0 - lamp.y * 90.0));
+        const float thick = 0.16 * (1.0 - age) + 0.01, holes = 0.5 + 0.5 * sin(turn * 9.0 + lamp.y * 70.0) * sin(turn * 4.0 - lamp.y * 30.0);
+        const float band = smoothstep(edge - thick - soft, edge - thick + soft, away) * (1.0 - smoothstep(edge - soft, edge + soft, away));
+        const float cover = band * smoothstep(age * 1.3 - 0.35, age * 1.3 - 0.25, holes) * (1.0 - age * age);
+        if (cover <= 0.01)
+            discard;
+        const vec3 foam = shade.a < 0.5 ? vec3(1.3, 0.42, 0.03) * (1.0 - 0.6 * age) : mix(ToLinear(shade.rgb), vec3(0.8), 0.7) * min(gloss + sun * 0.5, 0.75);
+        colour = vec4(foam * haze.a + haze.rgb, cover * 0.7);
+        return;
+    }
+    const vec3 toEye = normalize(facing), up = normalize(secondPlace), round_ = normalize(cross(up, toEye) * place.x + up * place.y + toEye * sqrt(max(1.0 - away * away, 0.0)));
+    const float cover = 1.0 - smoothstep(1.0 - 2.0 * soft, 1.0, away), rim = smoothstep(0.55, 1.0, away);
+    if (cover <= 0.0)
+        discard;
+    if (shade.a < 0.5) {
+        // Crust grows over it from the edge in, with cracks that still glow.
+        const vec2 on = place * 2.6 + lamp.y * 20.0;
+        const float cracks = abs(sin(on.x * 1.7 + sin(on.y * 2.3)) * sin(on.y * 1.9 + sin(on.x * 1.3)));
+        const float crust = smoothstep(0.05, 0.3, cracks + 0.5 * rim - 0.25 + 0.5 * open), hot = exp(-0.7 * open) * (1.0 - 0.9 * crust);
+        colour = vec4((vec3(0.03, 0.012, 0.008) + vec3(3.2, 0.75, 0.06) * hot * hot + vec3(0.9, 0.05, 0.0) * hot) * haze.a + haze.rgb, cover);
+        return;
+    }
+    const vec3 toSun_ = GetWayToSun(), own = ToLinear(shade.rgb);
+    // Light falls through: the side away from the sun is the bright one.
+    const float glint = smoothstep(0.93, 0.97, dot(round_, normalize(toSun_ + toEye)));
+    const vec3 lit = own * (gloss + sun * (0.25 + 0.35 * max(-dot(round_, toSun_), 0.0))) * mix(0.8, 1.15, rim) + sun * glint * 0.8;
+    colour = vec4(lit * haze.a + haze.rgb, cover * max(mix(0.3, 0.85, rim), glint));
+    return;
+}
+
 void main()
 {
     depthSlope = fwidth(gl_FragCoord.z);
+    if (effect == DROPS) {
+        DrawDrop();
+        return;
+    }
     const float unevenness = GetUnevenness();
     vec4 light = vec4(FromVertex(shade.rgb), shade.a);
     vec3 facing = facing;

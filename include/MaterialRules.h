@@ -23,6 +23,7 @@ struct sSurface {
     float sight, foam;          // of a liquid: through so much of it two thirds of what is below are gone, and 0 to 1, how much foam it has at its shore
     float shallow[3], deep[3];  // its colour there, red, green and blue from 0 to 1 as on the screen
     int   ground;               // eGround: what wheels leave in it
+    float relief;               // as `bump`, but only for the modern renderer with "Surface depth"
 };
 enum eLiquid { LIQUID_NONE, LIQUID_WATER, LIQUID_LAVA, LIQUID_SLIME, LIQUID_PORTAL };         // PORTAL: the pictures of tracks that one drives into, which ripple like water
 enum eGround { GROUND_HARD, GROUND_SNOW, GROUND_SAND, GROUND_MUD, GROUND_GRASS, GROUND_GRAVEL, GROUND_DUST, GROUND_CRYSTAL };      // the number in cMaterialRules::GetRuts. HARD: nothing but rubber, as on roads and rock
@@ -41,7 +42,7 @@ struct sRut {
 };
 enum eSurfaceShape { SHAPE_NONE, SHAPE_BRICK, SHAPE_STUD, SHAPE_FLAT };       // FLAT: what is bright in the picture is only print, whatever `bump` says
 // What nothing is known of
-const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f, LIQUID_NONE, 4.0f, 1.0f, { 0.2f, 0.85f, 0.8f }, { 0.0f, 0.42f, 0.8f }, 0 };
+const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f, LIQUID_NONE, 4.0f, 1.0f, { 0.2f, 0.85f, 0.8f }, { 0.0f, 0.42f, 0.8f }, 0, 0.0f };
 const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow less
 
 // Lines like
@@ -62,7 +63,7 @@ struct cMaterialRules {
     bool     IsEmpty() const { return m_rules.empty(); }
 
 private:
-    enum { ROUGHNESS, METAL, GLOW, CLEAR, BUMP, MIST, WET, SIGHT, FOAM, NUM_VALUES };
+    enum { ROUGHNESS, METAL, GLOW, CLEAR, BUMP, MIST, WET, SIGHT, FOAM, RELIEF, NUM_VALUES };
     struct sRule {
         std::string pattern;
         float       values[NUM_VALUES];

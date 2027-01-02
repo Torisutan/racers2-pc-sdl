@@ -53,8 +53,9 @@ void cMemoryVertexBuffer::Create(unsigned flags, int vertices, int uvCount, int 
 
 unsigned cMemoryVertexBuffer::s_waters;
 
-void cMemoryVertexBuffer::SetWater(int texture, const Vector *middle, float width, float length)
+void cMemoryVertexBuffer::SetWater(int texture, const Vector *middle, float width, float length, bool isRiver)
 {
+    m_isRiver = isRiver;
     s_waters++;
     m_isWater = middle ? 2 : 1;
     m_waterTexture = texture;

@@ -33,6 +33,7 @@ struct sWorldViews {
     int shapes;                                     // bricks and studs have real shapes (shape.glsl)
     int rain;                                       // it rains: the ground is wet (wet.glsl)
     float puddles;                                  // how far they have grown, 0 to 1
+    int splashes;                                   // drops fly where wheels meet liquids (Splashes.h)
     int particles;                                  // they get light and are soft where they meet something, and the marks of tyres shine
     int isMenu;                                     // no camera shows a world
     cSystemVector<sPixelPlaces>    places;          // of the pixels of `solid`
@@ -224,6 +225,7 @@ protected:
     void  AddDraw(const sSceneItem &item, int over, const sCardObject &object, sLook look, uint64_t indices, uint32_t first, uint32_t count);
     void  AddModel(const cScene &scene, const sSceneItem &item, int over);
     void  AddTerrain(const cScene &scene, const sSceneItem &item, int over);
+    void  AddDrops(const cScene &scene, int camera, float time);
     void  AddFlat(const cScene &scene, const sSceneItem &item, int over, uint64_t vertices);
     void  AddVolume(const cScene &scene, const sSceneItem &item, int over, cVertexBuffer &buffer);
     virtual void FitMaterials(cSystemVector<sCardMaterial> &) {}        // the last chance to change them, before SendTables

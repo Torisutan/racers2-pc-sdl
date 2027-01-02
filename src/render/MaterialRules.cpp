@@ -74,6 +74,29 @@ TRANS*            shape none
 FRONT_PIN*        shape none
 *TEMPLE_0*        shape flat                  # stones and leaves that are printed on LEGO
 TEMPLE_STONE*     shape flat
+*TREAD*           relief 1                    # tyres
+TYRE*             relief 1
+*_WHEEL.TGA       relief 0.8
+*WHEELSIDE*       relief 0.6
+TRACKWHEEL*       relief 0.6
+DUMPWHEEL*        relief 0.6
+*WHEEL*PACKED*    relief 0.6
+CAT_TRACKS*       relief 1
+LOGTILE*          relief 0.9                  # logs and planks
+LOGBACK*          relief 0.9
+LOGEDGE*          relief 0.9
+MINETRACK*        relief 0.7
+HUT_*             relief 0.6
+*CRATE*           relief 0.6
+BARREL*           relief 0.5
+LOCKTILE*         relief 0.7
+CHAIN_TILE*       relief 0.8
+RUNWAYTILE*       relief 0.4
+LATTICE*          relief 0.8
+RADGRILL*         relief 0.8
+*GRILL.TGA        relief 0.8
+MOUNTROADSIDE*    relief 0.7
+MINESIDE*         relief 0.6
 *LAVA*            liquid lava
 POWERSTORE_WATER* liquid slime  shallow 0.55 1 0.15  deep 0.05 0.45 0.1  sight 1.5
 *\ARCTIC\*        shallow 0.55 0.95 1  deep 0.05 0.45 0.75
@@ -152,8 +175,8 @@ static bool Matches(const char *pattern, const char *name)
 
 void cMaterialRules::AddLine(const std::string &line)
 {
-    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist", "wet", "sight", "foam" };
-    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1000.0f, 1.0f };
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist", "wet", "sight", "foam", "relief" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1000.0f, 1.0f, 1.0f };
     size_t at = 0;
     sRule rule = {};
     rule.shape = rule.liquid = rule.ground = -1;
@@ -251,7 +274,7 @@ sSurface cMaterialRules::Find(const char *texture) const
     for (const char *at = texture; *at; at++)
         if (*at == '\\' || *at == '/')
             name = at + 1;
-    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, PLAIN_SURFACE.sight, PLAIN_SURFACE.foam };
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, PLAIN_SURFACE.sight, PLAIN_SURFACE.foam, 0.0f };
     const sRule *shaped = 0;
     int liquid = LIQUID_NONE, ground = GROUND_HARD;
     const float *shallow = PLAIN_SURFACE.shallow, *deep = PLAIN_SURFACE.deep;
@@ -274,7 +297,7 @@ sSurface cMaterialRules::Find(const char *texture) const
     }
     return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], values[MIST], values[WET], Matches("*\\SHADOW\\*", texture),
              shaped ? shaped->shape : SHAPE_NONE, shaped ? shaped->bricks[0] : 0.0f, shaped ? shaped->bricks[1] : 0.0f, shaped ? shaped->bricks[2] : 0.0f, liquid, values[SIGHT] > 0.0f ? values[SIGHT] : PLAIN_SURFACE.sight,
-             values[FOAM], { shallow[0], shallow[1], shallow[2] }, { deep[0], deep[1], deep[2] }, ground };
+             values[FOAM], { shallow[0], shallow[1], shallow[2] }, { deep[0], deep[1], deep[2] }, ground, values[RELIEF] };
 }
 
 float GetRoughness(float power)

@@ -1,5 +1,6 @@
 // Water.cpp — cWaterSheet object-registry factory. PS2 twin Water.cpp. Backend base.
 
+#include "Splashes.h"
 #include "ObjectAt.h"
 #include "MinMax.h"
 #include "ActiveLights.h"   // cActiveLights (SetupLights 4th arg)
@@ -107,6 +108,7 @@ void cWaterSheet::InitialiseObject()
     m_renderGroup->SetNumVertices(m_lodCountB[0]);
     m_texture1 = gpRenderer->LoadTexture(m_init.m_texture.name, 0, -1, 1, 1);
     m_vertexBuffer->SetWater(m_texture1, &m_init.m_centre, m_width, m_length);     // port
+    gLiquids.AddSheet(this, m_texture1, m_init.m_centre, m_init.m_orientation, m_width, m_length);
     m_renderGroup->SetMaterial(m_material);
     m_renderGroup->m_textureBlends.Clear();
     m_renderGroup->m_textureBlends.AddBlend(0, m_texture1, 0, 3);
@@ -137,6 +139,7 @@ void cWaterSheet::InitialiseObject()
 // (@+0xbc..+0xc8, backward, vtable slot 0). Always run the cObject base teardown.
 void cWaterSheet::ShutDownObject()
 {
+    gLiquids.Remove(this);              // port
     if (!m_State.active) {
         gpRenderer->UnloadTexture(m_texture0, 1);
         gpRenderer->UnloadTexture(m_texture1, 1);

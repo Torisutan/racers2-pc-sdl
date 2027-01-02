@@ -158,6 +158,9 @@ struct cMenuManager : cObject {
     // the lines are the items 0 to 4, then 9 to 13, then 5.
     int        m_moreLines, m_moreDisabled[5];
     int        m_hasNewBounds;              // port: the same page again, but of another size
+    cTextString *m_preparing = nullptr;     // port: how far the renderer is with its shaders, at the bottom right
+    int        m_preparedPercent = 100;
+    void       ShowPreparing();
     int       &Disabled(int line) { return line < 5 ? m_optionDisabled[line] : m_moreDisabled[line - 5]; }
 
     cMenuManager(sInitMenuManager *init);    // 0x0041c310 (PS2 __ct__12cMenuManagerFP16sInitMenuManager 0x296580)

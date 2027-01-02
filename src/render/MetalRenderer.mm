@@ -394,6 +394,7 @@ private:
 
     // Of the modern one
     cSceneObjects &Objects() override { return m_objects; }
+    float GetPreparedPart() const override { return m_objects.GetPreparedPart(); }
     void MakeIcePattern() override;
     int  HasLampShadows() const override { return 0; }
     void TestLevel();
@@ -1240,7 +1241,7 @@ int cMetalRenderer::SetLoadingState(int state)
             // The first time on a computer macOS needs seconds to make them: rather behind the loading screen than in the race. Not before a
             // menu, which can be used at once, and not for long, as other players may wait
             if (state == 2 && m_loadedTerrain != cTerrain2::s_revision) {
-                m_objects.WaitForPrepared(4.0f);
+                m_objects.WaitForPrepared(15.0f);
                 m_loadedTerrain = cTerrain2::s_revision;
             }
         } else {

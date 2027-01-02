@@ -30,6 +30,10 @@ It plays together with beta.10 to beta.14 in a network, and with the server `ser
 - Water looks like in a cartoon with the modern renderer: turquoise and blue, round waves, lines of foam at the shore, a net of light on the ground. The rivers of Dino Island are real water now, and the slime on Mars is green
 - Bricks and studs of LEGO have real shapes with the modern renderer: smooth walls with a fine line between two bricks, studs that stand out and throw shadows. "Surface depth" under "Port" in the game options; by itself from the quality "high" on
 - Wheels leave ruts with the modern renderer, in snow, sand, mud, grass, gravel and dust and on Xalax, each in its own manner, and they are still there in the next lap. "Traces and splashes" under "Port" in the game options; by itself from the quality "high" on. Not on macOS yet
+- It splashes with the modern renderer: cars throw up drops and rings of foam in water, glowing lumps in lava and thick ones in the slime of Mars, and come out dripping. Dust flies behind the wheels. Belongs to "Traces and splashes" too
+- Smaller things that belong to it: puddles splash and wet tyres leave tracks, sliding tyres smoke, scraping bricks throw sparks, lights fly into portals, and the lightning and lasers of Xalax light what is near them
+- Rivers run, and tyres, planks and crates have some depth, with the modern renderer
+- **Fewer hitches after the first start.** The menu tells at the bottom right how far the shaders are ("Shader 63/100"). With "Modern" on macOS the first race waits until all are made, a few seconds and only once
 - **More to do in the lobby.** The host chooses another track under "Track" without opening a new game. Everybody takes another driver or car under "Garage" or builds one there, and drives it at once.
   Not once the host has started the race: then the last choice counts, and an unfinished car is kept in a free place of the garage
 - **A garage of its own for games over the network.** What you build there does not change your saved game, and the other way round. It begins as a copy of your garage

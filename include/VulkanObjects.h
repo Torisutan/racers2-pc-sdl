@@ -26,6 +26,7 @@ struct cVulkanObjects : cSceneObjects {
     // Making a pipeline takes up to 0.5 s if the driver has not kept it from an earlier start. So threads make those the game is known to use
     // (ModernLooks.h) from now on; what is needed earlier is made or waited for. `level`: of the picture, 1 to 4. After Start and SetPart
     void Prepare(int level);
+    float GetPreparedPart() const { return m_threads[0] ? (float)m_numPrepared / (float)m_prepared.size() : 1.0f; }
     void Draw(VkCommandBuffer commands, int width, int height, int over);       // while it is drawn into. `over`: only what lies over it
     void DrawShadows(VkCommandBuffer commands);         // while the image with the tiles is drawn into, all of them
 

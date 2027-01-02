@@ -110,6 +110,79 @@ void LightParticle(sObject object, sMaterial surface)
 }
 #endif
 
+#if !ONLY_DEPTH && !TERRAIN
+// A drop of a splash (sCardDrop in SceneObjects.cpp). It is only told where it started; where it is now follows from the time. Two corners are there twice, as with particles.
+// To the pixels go: `place` -1 to 1, `secondPlace` its upper end, `facing` the way to the eye, `gloss` and `sun` the light, `open` its age, and in shade.a whether it glows.
+const float FALLS = 24.0;
+void PlaceDrop(sObject object, sMaterial surface, sCamera camera)
+{
+    Points points = Points(object.points);
+    const uint first = uint(gl_VertexIndex) / 6 * object.size, corner = uint(clamp(gl_VertexIndex % 6 - 1, 0, 3));
+    const vec4 from = vec4(ReadVector(points, first), uintBitsToFloat(Word(points, first + 3))), speed = vec4(ReadVector(points, first + 4), uintBitsToFloat(Word(points, first + 7)));
+    const vec2 more = uintBitsToFloat(uvec2(Word(points, first + 8), Word(points, first + 9)));         // size, floor
+    const float age = camera.time - from.w;
+    isLit = Word(points, first + 11);          // what it is (eSplash), and for lights of a portal << 4 its picture
+    const uint kind = isLit & 15;
+    vec3 middle = from.xyz + speed.xyz * age, moves = speed.xyz;
+    if (kind == 4 || kind == 6)
+        middle = from.xyz;
+    if (kind == 0 || kind == 5) {
+        middle.y -= 0.5 * FALLS * age * age;
+        moves.y -= FALLS * age;
+    }
+    place = vec2(corner & 1, corner >> 1) * 2.0 - 1.0;
+    gloss = sun = vec3(0.0);
+    lamp = vec4(age / speed.w, fract(from.w * 7.31 + from.x), 0.0, 0.0);
+    lamp.zw = vec2(cos(lamp.y * 60.0), sin(lamp.y * 60.0));
+    open = age;
+    if (age < 0.0 || age > speed.w || middle.y < more.y) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        return;
+    }
+    const vec3 toEye = normalize(camera.eye - middle), across = moves - toEye * dot(moves, toEye);
+    const float fast = length(across);
+    secondPlace = fast > 0.1 ? across / fast : normalize(cross(toEye, vec3(1.0, 0.0, 0.01)));
+    facing = toEye;
+    const float size = more.x * smoothstep(speed.w, speed.w * 0.6, age) * smoothstep(1.0, 4.0, distance(camera.eye, middle));      // none fills the picture
+    seen = middle + (cross(secondPlace, toEye) * place.x + secondPlace * place.y * (kind == 5 ? 1.0 + min(fast * 0.5, 5.0) : 1.0 + min(fast * 0.05, 1.0))) * size;
+    if (kind == 2) {
+        const float wide = more.x * (0.35 + 0.65 * sqrt(lamp.x)) * smoothstep(1.0, 5.0, distance(camera.eye, middle));
+        secondPlace = normalize(vec3(0.0, 1.0, 0.0) - toEye * toEye.y + vec3(0.001, 0.0, 0.0));
+        seen = middle + (cross(secondPlace, toEye) * place.x + secondPlace * place.y) * wide;
+    }
+    if (kind == 1) {                               // flat on the surface, a little nearer, as rivers slope
+        secondPlace = vec3(0.0, 0.0, 1.0);
+        facing = vec3(0.0, 1.0, 0.0);
+        seen = middle + vec3(place.x, 0.0, place.y) * more.x + toEye * 0.12;
+    }
+    if (kind == 6) {
+        const vec3 side = normalize(cross(speed.xyz, vec3(0.0, 0.01, 1.0)));
+        seen = middle + (side * place.x + cross(side, speed.xyz) * place.y) * more.x + toEye * 0.06;
+    }
+    if (kind == 4) {                            // it stands where the portal is, and a little nearer
+        const vec3 side = normalize(cross(speed.xyz, vec3(0.0, 1.0, 0.01)));
+        seen = middle + (side * place.x + cross(side, speed.xyz) * place.y) * more.x + toEye * 0.2;
+    }
+    gl_Position = camera.toPicture * vec4(seen, 1.0);
+    gl_Position.xy += camera.jitter * gl_Position.w;
+    shade = unpackUnorm4x8(Word(points, first + 10)).bgra;
+    haze = GetHaze(surface.haze, seen - camera.eye, camera.haze, camera.horizon, 1.0);
+    vec3 toLight;
+    for (int i = 0; i < object.numLights; i++) {
+        const uint light = object.firstLight + uint(i);
+        float strength;
+        if (!Meet(light, middle, toLight, strength))
+            continue;
+        const vec3 bright = max(LIGHT(light).diffuse.rgb, 0.0);
+        if (LIGHT(light).position.w != 0.0)
+            gloss += ToLight(min(bright * strength, MOST));
+        else if (LIGHT(light).cone.w == 1.0)
+            sun = ToLight(min(bright, MOST));
+    }
+    gloss += SKY_LIGHT(camera, vec3(0.0, 1.0, 0.0), 1.0);
+}
+#endif
+
 #if ONLY_DEPTH
 void main()
 {
@@ -125,6 +198,21 @@ void main()
     sObject object = Objects(objects).all[gl_InstanceIndex];
     sMaterial surface = Materials(materials).all[object.material];
     sCamera camera = Cameras(cameras).all[object.camera];
+#if !TERRAIN
+    if (effect == DROPS) {
+        number = gl_InstanceIndex;
+        material = object.material;
+        gl_PointSize = 1.0;
+#if BOUND
+        toSun = skyAlways = skyX = skyY = skyZ = vec3(0.0);
+#endif
+        shade = vec4(0.0);
+        seen = facing = secondPlace = vec3(0.0);
+        haze = vec4(0.0, 0.0, 0.0, 1.0);
+        PlaceDrop(object, surface, camera);
+        return;
+    }
+#endif
     Points points = Points(object.points);
     uint first = uint(gl_VertexIndex) * object.size;
     vec3 position = ReadVector(points, first + object.position);

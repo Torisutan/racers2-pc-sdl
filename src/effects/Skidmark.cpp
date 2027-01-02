@@ -2,6 +2,7 @@
 
 #include "Skidmark.h"
 #include "GroundTraces.h"           // port
+#include "Splashes.h"
 #include "GameLoopTimeController.h"
 #include "SubFrame.h"
 #include "DebugHandling.h"   // Fatal
@@ -321,6 +322,7 @@ void cEffectSkidmarks::Reset()
     quadCount = 0;
     writeIndex = 0;
     gGroundTraces.Reset();                      // port
+    gSplashes.Reset();
     cVertexBuffer *buffer = rg->fc;
     int verts = quads * 4;
     for (int i = 0; i < quadCapacity; i++)      // port

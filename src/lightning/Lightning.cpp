@@ -1,6 +1,7 @@
 // Lightning.cpp — the segmented lightning effect and its object factory.
 
 #include "ObjectAt.h"
+#include "Splashes.h"     // port
 #include "FloatBits.h"
 #include "Lightning.h"
 #include "PortableMaths.h"
@@ -87,6 +88,7 @@ void cLightningThread::Shutdown()
 // 0x004fdc10, PAL 0x00371da0.
 void cLightning::ShutDownObject()
 {
+    gSplashes.RemoveBeam(this);     // port
     for (int i = descriptor.threadCount - 1; i >= 0; i--)
         threads[i].Shutdown();
     if (particles[1])
@@ -388,6 +390,7 @@ int cLightning::UpdateObject(float /*dt*/)
         if (cRandomWrapper::GetRandomWrapper()->GetNonCriticalRandFloat(1.0f) < descriptor.toggleChance)
             visible ^= 1;
     }
+    gSplashes.Beam(this, descriptor.start, descriptor.end, 0.45f, 0.6f, 1.0f, visible ? 1.0f : 0.0f, true);       // port
     return 0;
 }
 
