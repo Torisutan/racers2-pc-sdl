@@ -28,8 +28,8 @@ It plays together with beta.10 to beta.14 in a network, and with the server `ser
 - Portals are windows to their tracks with the modern renderer, with a glowing edge and lights that fly into them. The foyers now get reflections, real bricks and shaded corners like the tracks
 - Lava with the modern renderer: dark plates that drift and melt over glowing orange, with bubbles
 - Water looks like in a cartoon with the modern renderer: turquoise and blue, round waves, lines of foam at the shore, a net of light on the ground. The rivers of Dino Island are real water now, and the slime on Mars is green
-- Bricks and studs of LEGO have real shapes with the modern renderer: gaps with round edges, studs that stand out and throw shadows. "Surface depth" under "Port" in the game options; by itself from the quality "high" on
-- Wheels leave ruts in snow, sand, mud and grass with the modern renderer, and they are still there in the next lap. "Traces and splashes" under "Port" in the game options; by itself from the quality "high" on. Not on macOS yet
+- Bricks and studs of LEGO have real shapes with the modern renderer: smooth walls with a fine line between two bricks, studs that stand out and throw shadows. "Surface depth" under "Port" in the game options; by itself from the quality "high" on
+- Wheels leave ruts with the modern renderer, in snow, sand, mud, grass, gravel and dust and on Xalax, each in its own manner, and they are still there in the next lap. "Traces and splashes" under "Port" in the game options; by itself from the quality "high" on. Not on macOS yet
 - **More to do in the lobby.** The host chooses another track under "Track" without opening a new game. Everybody takes another driver or car under "Garage" or builds one there, and drives it at once.
   Not once the host has started the race: then the last choice counts, and an unfinished car is kept in a free place of the garage
 - **A garage of its own for games over the network.** What you build there does not change your saved game, and the other way round. It begins as a copy of your garage
