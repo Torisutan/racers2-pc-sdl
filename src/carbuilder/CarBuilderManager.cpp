@@ -634,6 +634,21 @@ void cCarBuilderManager::SaveCarToGarage(int slot)
     *rec = m_brickMgr->m_creation[0];
 }
 
+void cCarBuilderManager::KeepUnfinished()
+{
+    const int OWN_CAR = 4, FINISHED = 8;        // m_subState
+    if (!(m_subState & OWN_CAR) || (m_subState & FINISHED))
+        return;
+    if (m_state == 2)
+        m_brickMgr->DeactivateCurrentBrick();   // not placed yet, as when the player goes back
+    if (m_brickMgr->numActiveBricks < 2)        // the chassis alone
+        return;
+    m_brickMgr->CreateEscapeList();
+    m_brickMgr->StoreOutCarCreationData(0);
+    SaveCarToGarage(-1);
+    MyPrintf("The unfinished car of %d bricks is in the garage\n", m_brickMgr->m_creation[0].m_lead);
+}
+
 // cCarBuilderManager::GetStoredWheelModel(int)  (OG 0x00467ea0, 0x10 bytes)
 cModel* cCarBuilderManager::GetStoredWheelModel(int idx)
 {

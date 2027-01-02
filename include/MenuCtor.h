@@ -46,9 +46,11 @@
 enum eMenuType { eMenuType_unreconstructed };
 enum eMenuControllers { eMenuControllers_unreconstructed };
 
+#include "PortOptionTexts.h"
 const int MENU_RACE_OPTIONS = 0x31;      // port: a page after the last one of retail
 const int MENU_PORT = 0x32;              // port: what it adds, see PortOptions.h; behind it one page for each ePortPage
 const int MENU_PORT_PAGES = 0x33;
+const int MENU_GARAGE = MENU_PORT_PAGES + PORT_PAGES;      // port: "Garage", from the lobby
 
 // The front end's menu or the pause menu. Type from LR2.MAP (9eMenuMode), values from CreateMenuItems 0x0041c710; value names [inferred].
 enum eMenuMode {
@@ -155,6 +157,7 @@ struct cMenuManager : cObject {
     // Port: a page has room for five lines and the way back. One with more takes the texts of the box beside the menu, which it must not have then:
     // the lines are the items 0 to 4, then 9 to 13, then 5.
     int        m_moreLines, m_moreDisabled[5];
+    int        m_hasNewBounds;              // port: the same page again, but of another size
     int       &Disabled(int line) { return line < 5 ? m_optionDisabled[line] : m_moreDisabled[line - 5]; }
 
     cMenuManager(sInitMenuManager *init);    // 0x0041c310 (PS2 __ct__12cMenuManagerFP16sInitMenuManager 0x296580)
@@ -206,6 +209,10 @@ struct cMenuManager : cObject {
     void SetControlsActive(int p2);          // 0x00422f50
     void SetUpNetworkSessionsMenu();         // 0x00422d60
     void LeaveNetworkPage();                 // port
+    bool IsInLobby() const;                  // port: on its page, or on one that was opened from there
+    bool CloseLobbyPages();                  // port: back to the lobby without a choice; also out of a builder
+    void ChooseTrackInLobby();               // port
+    void FinishTrackInLobby();               // port
     void ShowNetworkNotice(eNetworkNotice notice);   // port
     void ShowRaceOption(int item, int flags);     // port
     void ChangeRaceOption(int step);              // port

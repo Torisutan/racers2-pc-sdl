@@ -484,7 +484,7 @@ int cMenuBox::GetNextMenuType(int &type, int &arg)
             type = 1;
     } else if ((next >= 0x23 && next <= 0x28) || next == 0x29) {
         type = 2;
-    } else if (next == 0x2b || next == 0x2d || next == 0x2e || next == 0x2f || next == 0x30 || (next >= MENU_RACE_OPTIONS && next < MENU_PORT_PAGES + PORT_PAGES)) {
+    } else if (next == 0x2b || next == 0x2d || next == 0x2e || next == 0x2f || next == 0x30 || (next >= MENU_RACE_OPTIONS && next <= MENU_GARAGE)) {
         type = 0;
     } else if (next == 0x2a) {
         type = 0;
@@ -775,7 +775,8 @@ void cMenuBox::Update(float dt)
 
     if (boxMode == eMenuBoxModeMenu) {
         int next = GetNextMenuType(pendingStyle, tabEnabledTarget);
-        if (next != cachedMenuType && gTheGameManager.m_menuMgr->m_selection != 0) {
+        if ((next != cachedMenuType || gTheGameManager.m_menuMgr->m_hasNewBounds != 0) && gTheGameManager.m_menuMgr->m_selection != 0) {
+            gTheGameManager.m_menuMgr->m_hasNewBounds = 0;      // port
             cachedMenuType = next;
             fadeMode = eMenuBoxFadeShrinkTab;
             timer = g_flt5611d0;

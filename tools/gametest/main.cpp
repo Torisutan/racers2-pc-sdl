@@ -1213,6 +1213,26 @@ static void TestLatePlayers(const std::string &game, const std::vector<cLobbyCom
         return areThere && fourth.Knows(host) && fourth.control.m_clientState == 4;
     }));
 
+    // A guest takes another car and figure, the host another track, and all others get them.
+    for (const int change : { 1, -1 }) {
+        third.number += change;
+        third.Use();
+        third.control.ShareMyself();
+        CHECK(UpdateLobby(all, [&] { return host.Knows(third) && second.Knows(third) && fourth.Knows(third); }) && third.Knows(third));
+    }
+    host.Use();
+    gpRaceData->m_leagueTrack[0] = 4;
+    host.control.ShareRace();
+    CHECK(UpdateLobby(all, [&] { return second.control.m_entryB[0] == 4 && third.control.m_entryB[0] == 4; }));
+    host.Use();
+    host.control.ShareRace();
+    CHECK(UpdateLobby(all, [&] { return second.control.m_entryB[0] == 1 && third.control.m_entryB[0] == 1; }));
+    second.Use();
+    second.control.m_clientState = 5;           // the host has started, so it is too late
+    CHECK(!second.control.CanChangeChoices());
+    second.control.m_clientState = 4;
+    CHECK(second.control.CanChangeChoices() && host.control.CanChangeChoices());
+
     const auto Prepare = [&] {
         for (cLobbyComputer *computer : all) {
             computer->Use();
@@ -1259,6 +1279,16 @@ static void TestLatePlayers(const std::string &game, const std::vector<cLobbyCom
     DoNotWaitLonger();
     CHECK(UpdateLobby({ &host }, [&] { return host.control.m_serverState == 2; }));
     CHECK(StaysAt({ &host }, 2) && host.network.IsServerReady() && !host.hasStarted && host.control.m_numPlayers == 1);
+    // A guest that had become the host looks for games again, and the list goes on.
+    host.Use();
+    host.control.StopServer();
+    CHECK(host.control.m_netMode == 1);
+    host.control.StartClient();
+    host.control.m_timer = -1.0f;
+    host.Update();
+    CHECK(host.control.m_netMode == 2 && host.control.m_timer > 0.0f);
+    host.control.RefreshServerList();
+    CHECK(host.control.m_clientState == 1 && host.control.m_numServers == 0);
     for (cLobbyComputer *computer : all) {
         computer->Use();
         if (computer == &host)

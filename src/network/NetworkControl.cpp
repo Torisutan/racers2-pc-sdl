@@ -224,8 +224,11 @@ void cNetworkControl::NeitherServerNorClient()
 // cNetworkControl::UpdateServerList()  (OG 0x00493990, 0x22 bytes)
 void cNetworkControl::UpdateServerList()
 {
+    const int before = m_numServers;
     m_numServers = 5;
     gpNetworkManager->GetSessions(m_serverList, m_numServers);
+    if (m_numServers != before)
+        MyPrintf("Network: %d games in the list\n", m_numServers);       // port
 }
 
 // cNetworkControl::ClearNetPlayerData()  (OG 0x004936d0, 0x6e bytes) — reset all 8 player records.
@@ -244,11 +247,19 @@ void cNetworkControl::ClearNetPlayerData()
 // the manager once. Transport-independent (the net-manager vcalls reach the dormant DirectPlay backend).
 int cNetworkControl::StartClient()
 {
+    m_netMode = 2;          // port: whoever took over from a host that has left, and then left as well, was still a host here, and the list stood still
     gpNetworkManager->EnumerateSessions();
     m_clientState = 1;
     m_timer = 5.0f;
     UpdateServerList();
     return 1;
+}
+
+// Port: forgets what is in the list and asks at once.
+void cNetworkControl::RefreshServerList()
+{
+    gpNetworkManager->CancelSessionEnumeration();
+    StartClient();
 }
 
 // cNetworkControl::StopServer()  (OG 0x004938b0, 0x38 bytes) — close the server, pump once, wipe the player

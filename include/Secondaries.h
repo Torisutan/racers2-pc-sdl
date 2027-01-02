@@ -127,6 +127,8 @@ struct cSecondaryManager : cObject {
     void OpenRaceMenu();                                       // port: this and the next two, the menu during a network race
     void CloseRaceMenu();                                      // at once, because the race goes on to something else
     bool IsRaceMenuOpen() const;
+    void TellLobby();                                          // port
+    bool CloseBuilders();                                      // port
     void StartCharacterBuilder(int a);                         // 0x00429730 (state 6)
     void StartCarBuilder(int a, int b);                        // 0x00429750 (state 7)
     int  GetButtonPressed(unsigned int mask);                  // 0x00429060 (any of 3 controllers hits mask?)

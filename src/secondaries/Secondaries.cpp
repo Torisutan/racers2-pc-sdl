@@ -259,6 +259,7 @@ cSecondaryManager::~cSecondaryManager()
 #include <string.h>   // strcat
 #include "File.h"
 #include "FileData.h"
+#include "NetworkGarage.h"
 
 
 #include "Pause.h"          // g_pauseMode
@@ -662,6 +663,7 @@ int cSecondaryManager::UpdateObject(float dt)
                 else
                     StartCarBuilder(gTheGameManager.m_menuMgr->GetActivePlayer(), gpRaceData->m_world);
             } else {
+                TellLobby();
                 RestartMenu();
             }
         }
@@ -687,6 +689,7 @@ int cSecondaryManager::UpdateObject(float dt)
                     m_state = 9;
                 }
             } else {
+                TellLobby();
                 RestartMenu();
             }
         } else if (result == 2) {
@@ -783,6 +786,31 @@ bool cSecondaryManager::IsRaceMenuOpen() const
 // state(+0x58) = 2, restart the menu manager (controllers = 0, menu = -1), put the background (+0x80) in mode 2
 // and switch the menu-box (+0x84) and circular selector (+0x88) on. Twin of StartMenu without the cheat-detector
 // reset. Body-confirmed == PS2 RestartMenu.
+// Port: what was built for a network game is driven at once.
+void cSecondaryManager::TellLobby()
+{
+    if (!gTheGameManager.m_menuMgr->IsInLobby())
+        return;
+    gTheGameManager.m_networkControl->ShareMyself();
+    NetworkGarage_Save();
+}
+
+// Port: the race begins. What is not finished is kept.
+bool cSecondaryManager::CloseBuilders()
+{
+    if (m_state == 6) {
+        m_charBuilder->End();
+    } else if (m_state == 7) {
+        m_carBuilder->KeepUnfinished();
+        m_carBuilder->End();
+    } else {
+        return false;
+    }
+    NetworkGarage_Save();
+    RestartMenu();
+    return true;
+}
+
 void cSecondaryManager::RestartMenu()
 {
     m_state = 2;
@@ -1050,6 +1078,7 @@ void cSecondaryManager::CopyDataToSaveToBuffer()
 {
     // The checksums are those of the bytes in the file, so saved games of the original and of all systems fit each other.
     static_assert(sizeof(sGameData) == 0x7fbc && sizeof(sStoryData) == 0x1e34, "the structures are those of the file");
+    const cSavedGameGarage garage;          // port
     sGameData *game = new sGameData(*gpGameData);
     game->ConvertFileNumbers();
     memcpy(LoadSaveDataBuffer, (const void *)game, sizeof(*game));
@@ -1095,6 +1124,7 @@ int cSecondaryManager::CopyLoadedDataFromBuffer()
     if (cFileReader(LoadSaveDataBuffer + 0x1fee, 4).Int() != sum1)             // buffer + 0x7fb8 -- GATE 2 (checksum 1)
         return 0;
 
+    NetworkGarage_Use(false);               // port
     memcpy((void *)gpGameData, LoadSaveDataBuffer, sizeof(*gpGameData));
     gpGameData->ConvertFileNumbers();
 

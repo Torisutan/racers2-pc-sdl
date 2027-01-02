@@ -224,6 +224,9 @@ without a league whatever happened to be in the league's tables. Here those are 
 - In names and chat, everything outside the letters 32 to 255 becomes a "?", and so does "~", which begins the code of a picture. In front of a
   chat line stands the name from the sender's record, whatever the line says.
 - What does not belong to the state of the game is left out.
+- "Track" (host) and "Garage" (everybody) in the lobby open the pages with which the choices were made first. The new data go to all others with the messages 2, 3 and 0x100. This is possible until the
+  host starts: each player answers the first message of the start, the host waits for these answers, and the server keeps the order, so all have the same cars when the race loads. Who is still on
+  such a page or in a builder then comes back to the lobby with the last choice. An unfinished car goes into a free place of the garage (`src/network/NetworkGarage.cpp`).
 - "Race options" in the lobby of the host: 0 to 15 computer drivers (at most 16 cars together with the players), their strength, the catch-up and the laps. The lobby shows them
   to everybody. A battle has none of them, and in a league each race has its own laps. Retail has no options for a network race.
 

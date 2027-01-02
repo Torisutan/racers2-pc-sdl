@@ -140,6 +140,7 @@ public:
     void GetMyDataFromGameManager();   // 0x00494b20 (PS2 0x305980)
     void NeitherServerNorClient();     // 0x00493970
     void UpdateServerList();           // 0x00493990
+    void RefreshServerList();          // port
     void ClearNetPlayerData();         // 0x004936d0
 // Broadcast this station's player name. 0x1c-byte message: type 4, the 20-byte sPlayerName, and a flag
 // that is set when a specific destination was given. First of three same-shape siblings
@@ -192,6 +193,10 @@ void BroadcastMyName(int dest);                           // 0x004940c0 (PS2 0x0
     int  CountComputers(int numPlayers) const;      // port: as many cars as the host wants to have besides
     void HandOverMyData();                          // port, a piece of ProcessClient
     bool ReceiveStart(struct sPacket_RaceStarting *packet);     // port
+    bool CanChangeChoices() const;                  // port: in the lobby, and nobody has started the race
+    void ShareMyself();                             // port: another car or figure
+    void ShareRace();                               // port: the host has chosen another track
+    void ShowChosenRace() const;                    // port: in the race data, where the menus have it
     void LeaveLobby();                              // port
     bool IsRaceOver() const;                        // port: this and all below; between the race and what the host chooses
     int  FindPresentRacers() const;                 // a bit for each racer whose player is still there

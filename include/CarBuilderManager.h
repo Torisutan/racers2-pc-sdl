@@ -64,6 +64,7 @@ struct cDirectionalLight;
 // twins use the same offsets. sizeof 0x27e4 = the Secondaries.cpp allocation. Names [inferred] unless noted.
 class cCarBuilderManager {
 public:
+    void KeepUnfinished();          // port: into a free place of the garage, when the race of a network game begins
     int           m_mode;                   // +0x0000 zeroed by the ctor
     int           m_world;                  // +0x0004 indexes FirstCarsPerWorld / the saved-car bank (-1 = none)
     int           m_state;                  // +0x0008 builder FSM state (GetState; End sets -1; GoBack sets 1)
