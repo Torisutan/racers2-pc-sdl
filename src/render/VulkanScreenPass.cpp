@@ -106,7 +106,8 @@ void cVulkanScreenPass::Draw(VkCommandBuffer commands, VkImageView to, int width
     colour.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
     colour.imageView = to;
     colour.imageLayout = VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL;
-    colour.loadOp = keep ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    // Everything is drawn over, and still a GeForce MX130 left squares of what the memory held before in the pictures of bloom.frag without this.
+    colour.loadOp = keep ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR;
     colour.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     const VkRect2D whole = { { 0, 0 }, { (uint32_t)width, (uint32_t)height } };
     const VkViewport viewport = { 0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f };
