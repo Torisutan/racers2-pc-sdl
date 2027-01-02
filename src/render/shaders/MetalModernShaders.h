@@ -1,5 +1,5 @@
 // Made by tools/shaders.py from the shaders in this folder. Do not change it by hand.
-// checksum: 514b5c30745b1fe536512fb6a1762697883614ae0a9765fb62fa745b6327ce85
+// checksum: 0258c32667f2f0a5a8f5d75439147639f60f5d42e4478a528621936acad9c231
 enum { METAL_PICTURES = 24, METAL_SHADOW_MAP = 48, METAL_COMPARE = 11 };
 enum eMetalTable { METAL_CAMERAS = 1, METAL_OBJECTS = 2, METAL_MATERIALS = 3, METAL_LIGHTS = 4, METAL_POINTS = 5, METAL_TILES = 6, METAL_MOVES = 7, METAL_MOVEMENTS = 8, METAL_EXPOSURES = 9, METAL_OLD_POINTS = 10 };
 
@@ -9253,7 +9253,7 @@ return fast::clamp(pixel * 0.5, float2(int2(_75.area[0], _75.area[1])) + float2(
 }
 
 static inline __attribute__((always_inline))
-float2 GetBend(constant Values& _75, thread float4& gl_FragCoord, thread const array<texture2d<float>, 24>& pictures, thread const array<sampler, 9>& samplers)
+float2 GetBend(constant Values& _75, thread float4& gl_FragCoord, thread const array<texture2d<float>, 24>& pictures, const device BoundExposures& boundExposures, thread const array<sampler, 9>& samplers)
 {
 float high = float(_75.area[3u]) * 2.0;
 float much = _75.under[3u] * 1.5;
@@ -9261,7 +9261,7 @@ bool _292 = _75.heat > 0.0;
 bool _298;
 if (_292)
 {
-_298 = _75.glow > 0.0;
+_298 = _75.glow == 0.0;
 }
 else
 {
@@ -9269,9 +9269,22 @@ _298 = _292;
 }
 if (_298)
 {
+float3 below = float3(0.0);
+for (int i = 1; i <= 3; i++)
+{
+below = fast::max(below, pictures[0].read(uint2(clamp(int2(gl_FragCoord.xy + float2(0.0, (high * 0.02500000037252902984619140625) * float(i))), int2(_75.area[0], _75.area[1]) * int2(2), ((int2(_75.area[0], _75.area[1]) + int2(_75.area[2], _75.area[3])) * int2(2)) - int2(2))), 0).xyz);
+}
+below *= boundExposures.values[_75.camera];
+much += ((_75.heat * smoothstep(0.1500000059604644775390625, 0.4000000059604644775390625, (below.x - (below.y * 0.800000011920928955078125)) - (below.z * 2.0))) * smoothstep(0.699999988079071044921875, 1.10000002384185791015625, below.x));
+}
+else
+{
+if (_75.heat > 0.0)
+{
 float2 param = gl_FragCoord.xy + float2(0.0, high * 0.0500000007450580596923828125);
-float3 below = pictures[1].sample(samplers[0], ToBloom(param, _75, pictures), level(0.0)).xyz * _75.glow;
-much += (_75.heat * smoothstep(0.0040000001899898052215576171875, 0.0500000007450580596923828125, (below.x - (below.y * 0.800000011920928955078125)) - (below.z * 2.0)));
+float3 below_1 = pictures[1].sample(samplers[0], ToBloom(param, _75, pictures), level(0.0)).xyz * _75.glow;
+much += (_75.heat * smoothstep(0.0040000001899898052215576171875, 0.0500000007450580596923828125, (below_1.x - (below_1.y * 0.800000011920928955078125)) - (below_1.z * 2.0)));
+}
 }
 float2 at = gl_FragCoord.xy / float2(high);
 return float2(sin(((at.y * 90.0) + (_75.time * 7.0)) + (sin((at.x * 40.0) + (_75.time * 2.0)) * 1.5)), 0.60000002384185791015625 * sin(((at.x * 70.0) + (at.y * 30.0)) + (_75.time * 5.0))) * ((much * high) * 0.002199999988079071044921875);
@@ -9342,19 +9355,19 @@ fragment main0_out main0(constant Values& _75 [[buffer(0)]], const device BoundE
 main0_out out = {};
 float3 seen = fast::max(pictures[0].read(uint2(int2(gl_FragCoord.xy)), 0).xyz, float3(0.0));
 float2 bend = float2(0.0);
-bool _413 = _75.camera >= 0;
-bool _422;
-if (_413)
+bool _497 = _75.camera >= 0;
+bool _506;
+if (_497)
 {
-_422 = (_75.heat + _75.under[3u]) > 0.0;
+_506 = (_75.heat + _75.under[3u]) > 0.0;
 }
 else
 {
-_422 = _413;
+_506 = _497;
 }
-if (_422)
+if (_506)
 {
-bend = GetBend(_75, gl_FragCoord, pictures, samplers);
+bend = GetBend(_75, gl_FragCoord, pictures, boundExposures, samplers);
 }
 if (dot(bend, bend) > 0.00999999977648258209228515625)
 {
@@ -9383,16 +9396,16 @@ seen = Compress(param_2, _75);
 }
 if (_75.peak > 1.0)
 {
-float _553;
+float _631;
 if (_75.camera >= 0)
 {
-_553 = _75.peak;
+_631 = _75.peak;
 }
 else
 {
-_553 = 1.0;
+_631 = 1.0;
 }
-float3 param_3 = fast::min(seen, float3(_553));
+float3 param_3 = fast::min(seen, float3(_631));
 out.colour = float4(ToSeenBeyond(param_3), 1.0);
 return out;
 }

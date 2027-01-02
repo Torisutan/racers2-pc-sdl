@@ -1479,8 +1479,11 @@ void cMetalRenderer::DrawModern()
             m_newWorld = 0;
             fixedAt = CmdLine_HasArg("/exposure") ? (float)std::max(CmdLine_GetArgInt("/exposure"), 1) / 100.0f : 0.0f;
         }
+        cSystemVector<sLiquidView> liquids;
+        for (size_t i = 0; i < m_views.size(); i++)
+            liquids.push_back(FindLiquidsAbout(i));
         m_objects.DrawPicture(Commands(), m_colour, m_depth, m_views, m_clearColour, step, fixedAt, m_worldViews.ice >= 0 ? (int)ICE : -1, m_sky,
-                              { m_worldViews, m_steadyViews, m_enclosedViews });
+                              { m_worldViews, m_steadyViews, m_enclosedViews, liquids });
         m_hasLast = HasSteady() && !m_steadyViews.empty();
         m_numPictures += m_hasLast ? 1u : 0u;
     }

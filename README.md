@@ -17,11 +17,11 @@ You need your own copy of the game. This repository contains no game data and no
 | ![Arctic](docs/images/arctic.jpg) | ![Xalax](docs/images/xalax.jpg) |
 | ![Two players on one screen](docs/images/two-players.jpg) | ![The main menu](docs/images/menu.jpg) |
 
-Pictures of the port with Vulkan and the best graphics. The game in them belongs to its owners.
+Pictures of the port with the modern renderer and the quality "high". The game in them belongs to its owners.
 
 ### The modern renderer
 
-A second renderer is being built that lights the same game anew: real shadows of sun and lamps, light from the sky, plastic that shines, darker corners, smooth edges.
+A second renderer is being built that lights the same game anew: real shadows of sun and lamps, light from the sky, plastic that shines, darker corners, smooth edges, water that splashes, and ruts that stay.
 It needs a graphics card with Vulkan 1.3, or macOS, where it has the levels low and middle so far, and only starts if it is chosen, in the menu under Game options, Port, Picture or with `/renderer modern` (`metalmodern` on macOS); the look of 2001 stays the default. The same moments with both:
 
 | As in 2001 (`/renderer vulkan`) | `/renderer modern` |

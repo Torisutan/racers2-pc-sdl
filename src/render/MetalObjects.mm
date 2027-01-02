@@ -880,7 +880,7 @@ void cMetalObjects::DrawObjects(int over, unsigned clear, const float (&first)[4
 }
 
 struct sMetalExposureValues { uint64_t exposures; uint32_t light, camera; int32_t area[4]; float step, fixedAt; };       // exposure.comp
-struct sMetalFinishValues { uint64_t exposures; uint32_t light; int32_t camera; float sharpness, glow; int32_t area[4]; uint32_t bloom; float peak, heat, time, under[4]; };      // finish.frag
+struct sMetalFinishValues { uint64_t exposures; uint32_t light; int32_t camera; float sharpness, glow; int32_t area[4]; uint32_t bloom; float peak; sLiquidView about; };      // finish.frag
 struct sMetalOcclusionValues { sScreenRays rays; int32_t area[4]; sPixelPlaces places; uint32_t depths, raw, movements[2]; int32_t camera; uint32_t before; };     // rays.glsl
 struct sMetalSteadyValues { uint32_t movements[2]; int32_t area[4], camera; uint32_t light, depth, moved, before; };      // steady.frag
 static_assert(sizeof(sMetalOcclusionValues) == 100 && sizeof(sMetalSteadyValues) == 44, "as in the shaders");
@@ -976,15 +976,16 @@ void cMetalObjects::MeasureLight(const cSystemVector<cRect> &views, float step, 
 }
 
 // From light to the finished picture. The pass is begun, and what lies over the picture follows in the same one.
-void cMetalObjects::FinishLight(const cSystemVector<cRect> &views)
+void cMetalObjects::FinishLight(const cSystemVector<cRect> &views, const cSystemVector<sLiquidView> &liquids)
 {
     [m_drawing setRenderPipelineState:m_finish];
     [m_drawing setDepthStencilState:m_noDepth];
     [m_drawing setViewport:{ 0.0, 0.0, (double)m_width, (double)m_height, 0.0, 1.0 }];
     [m_drawing setFragmentBuffer:m_exposures offset:0 atIndex:METAL_EXPOSURES];
     BindPicture(0, 0, m_seen);
-    const auto Part = [this](const cRect &area, int camera) {
-        const sMetalFinishValues values = { 0, 0, camera, m_options.steady ? 0.5f : 0.0f, 0.0f, {}, 0, 1.0f, 0.0f, 0.0f, {} };
+    const auto Part = [&](const cRect &area, int camera) {
+        const sLiquidView about = camera >= 0 && (size_t)camera < liquids.size() ? liquids[(size_t)camera] : sLiquidView {};
+        const sMetalFinishValues values = { 0, 0, camera, m_options.steady ? 0.5f : 0.0f, 0.0f, { area.x / 2, area.y / 2, area.w / 2, area.h / 2 }, 0, 1.0f, about };
         Push(m_drawing, values, false);
         DrawArea(area);
     };
@@ -1014,7 +1015,7 @@ void cMetalObjects::DrawPicture(id<MTLCommandBuffer> commands, id<MTLTexture> sh
     MeasureLight(views, step, fixedAt);
     m_to = shown;
     BeginPass(0, clearColour);
-    FinishLight(views);
+    FinishLight(views, cameras.liquids);
     DrawObjects(1, 0, clearColour);
     EndPass();
     Clear();

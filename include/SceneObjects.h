@@ -20,6 +20,13 @@
 // x and y of the first pixel of an image, from -1 to 1 on the picture, and from one to the next
 struct sPixelPlaces { float start[2], step[2]; };
 
+// What liquids do to the whole picture of a camera (finish.frag), only with sWorldViews::splashes
+struct sLiquidView {
+    float heat;                     // 0 to 1: the air shimmers over lava
+    float time;                     // of the game, in seconds
+    float under[4];                 // the colour of the liquid the camera is in, and how much of it
+};
+
 // What is known of the cameras that show a world.
 struct sWorldViews {
     int occlusion, solid;                           // the light that corners do not get (occlusion.frag), in the table of textures. -1 = there is none
