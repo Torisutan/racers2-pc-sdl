@@ -15,7 +15,7 @@ static const uint32_t NOTHING = 0xffffffffu;
 
 cSceneObjects::cSceneObjects()
     : m_numDrawn(0), m_numCommands(0), m_numShadows(0), m_mirrors(0), m_cardHasRays(0), m_rays(0), m_rayScene(0), m_rayTables(), m_only(EVERYTHING), m_shown(0), m_part(1.0f),
-      m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_water(0), m_ice(0), m_shapes(0), m_rain(0), m_particles(0), m_isMenu(0), m_raysMirror(0), m_probesNeedSky(0), m_picture(0),
+      m_smallPart(1.0f), m_terrainListCount(0), m_terrainNumber(0), m_portals(0), m_water(0), m_ice(0), m_shapes(0), m_rain(0), m_particles(0), m_isMenu(0), m_raysMirror(0), m_probesNeedSky(0), m_picture(0),
       m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0),
       m_movements(0), m_tiles(0)
 {
@@ -546,7 +546,7 @@ void cSceneObjects::SortDraws()
 }
 
 // sLook::effect, as in scene.glsl
-enum { PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4, LAVA = 5 };
+enum { PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4, LAVA = 5, PORTAL = 6 };
 
 static uint32_t At(int offset) { return (uint32_t)offset / 4; }
 
@@ -1020,6 +1020,15 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         AddDraw(item, over, object, look, order.buffer, order.first, count);
         return;
     }
+    if (m_portals && liquid == LIQUID_PORTAL && !over && buffer.m_isWater == 2 && GetRayCamera(item.camera) && !Adds(item.state)) {
+        look.effect = PORTAL;
+        look.shines = look.mirrors = look.rays = look.byLamp = 0;
+        m_materials[object.material].shape[0] = buffer.m_waterWidth * 0.5f;
+        m_materials[object.material].shape[1] = buffer.m_waterLength * 0.5f;
+        object.moved = AddMove(scene, item, model);
+        AddDraw(item, over, object, look, order.buffer, order.first, count);
+        return;
+    }
     if (m_ice && !over && GetRayCamera(item.camera) && !look.water && m_materials[object.material].clears[0] > IS_ICE)
         look.ice = 1;
     if (!over && GetRayCamera(item.camera) && !look.water && m_materials[object.material].heights[0] > 0.0f)
@@ -1363,6 +1372,7 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
     m_firstTile = sun.m_tiles.size();
     m_sun = &sun;
     m_water = m_mirrors && views.water;
+    m_portals = m_mirrors && views.portals;
     m_isMenu = views.isMenu;
     m_ice = views.ice >= 0;
     m_shapes = views.shapes && m_only == EVERYTHING && m_shown == 0;

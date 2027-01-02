@@ -212,6 +212,7 @@ layout(constant_id = 10) const bool water = false;
 #include "water.glsl"
 #if !TERRAIN
 #include "lava.glsl"
+#include "portal.glsl"
 #endif
 #include "wet.glsl"
 
@@ -420,6 +421,10 @@ void main()
     }
     if (effect == LAVA) {
         colour = vec4(GetLava() * haze.a + haze.rgb, surface.alpha);
+        return;
+    }
+    if (effect == PORTAL) {
+        colour = vec4(GetPortal() * haze.a + haze.rgb, 1.0);
         return;
     }
     if (effect == RAIN) {
