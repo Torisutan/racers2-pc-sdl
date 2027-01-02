@@ -391,6 +391,18 @@ void DrawDrop()
         return;
     }
     if (kind > 2) {
+        if (kind == 7) {
+            // Oil: its film is as thick as some waves of light, so its colour changes with the place and with the side one looks from.
+            const vec2 on = place / max(away, 0.001);
+            const float lumps = 0.82 + 0.13 * on.x * (4.0 * on.x * on.x - 3.0) * (1.0 - 0.6 * on.y);        // of three times the angle
+            const float cover = (1.0 - smoothstep(lumps * 0.6, lumps, away)) * 0.45 * (1.0 - abs(2.0 * lamp.x - 1.0));
+            if (cover <= 0.004)
+                discard;
+            const float thick = 2.2 * away + 0.5 * sin(seen.x * 2.1 + sin(seen.z * 1.7)) + 1.6 * abs(normalize(camera.eye - seen).y);
+            const vec3 film = 0.5 + 0.5 * cos(6.2831853 * (thick + vec3(0.0, 0.33, 0.67)));
+            colour = vec4(film * film * (gloss + sun * 0.5) * haze.a + haze.rgb, cover);
+            return;
+        }
         // Light of a portal, in the main colour of its picture, as in portal.glsl
         vec3 own = ToLinear(shade.rgb);
 #if !BOUND

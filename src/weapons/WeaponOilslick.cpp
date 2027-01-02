@@ -2,6 +2,8 @@
 
 #include "FloatToInt.h"   // FloatToInt (attested header inline)
 #include "WeaponOilslick.h"
+#include "Splashes.h"
+#include <algorithm>
 #include "MathsConstants.h"
 #include "MiniFigConstants.h"
 
@@ -171,6 +173,8 @@ int cWeaponOilslick::UpdateObject(float dt)
         f188 = 2;
         break;
     }
+    // port: only drawn, with the modern renderer. It gets smaller as the slick fades
+    gSplashes.Oil(m_position, m_normal, m_SplatSize * (timer > m_MaxOilTime - m_FadeDownTime ? std::max((m_MaxOilTime - timer) / m_FadeDownTime, 0.1f) : 1.0f));
     int count = gpRaceData->m_numRacers;
     for (int i = 0; i < count; i++) {
         cLegoRacer *racer = gpRaceData->m_racers[i];
