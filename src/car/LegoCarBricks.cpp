@@ -1,6 +1,7 @@
 // Lego Car Bricks.cpp - cLegoCarBrick. PS2 twin Lego Car Bricks.cpp / cLegoCarBrick. Backend base.
 
 #include "TextCase.h"
+#include "Splashes.h"     // port
 #include "LegoCarBricks.h"
 #include "PortableMaths.h"
 #include "ObjectControlWord.h"   // PS2 calls that constructor for DefaultBrick
@@ -749,6 +750,8 @@ void cLegoCarBrick::CollisionEffectCallBack(cCollisionInfo *info)
     other->GetSurfacePropsAtPos(p, a, 1.0f);
 
     gpLegoCollisionEffects->MakeCollisionDust(a, info->impulse.GetLength(), p.m_colour, p.m_magnitude);
+    if (p.m_magnitude < 0.1f)           // port: on hard ground and walls
+        gSplashes.Scrape(a, m_vel);
 }
 
 // PC 0x0043ff70. The car body calls this after storing its material override.

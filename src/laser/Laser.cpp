@@ -2,6 +2,7 @@
 // Found via tools/worklist.py; body-confirmed vs PS2 0x35c7c0.
 
 #include "Laser.h"
+#include "Splashes.h"     // port
 #include "FloatToInt.h"   // FloatToInt__Ff, the engine's round-to-nearest (PS2 inlines its +-0.49999)
 #include "MathsConstants.h"
 #include "TextureUV.h"
@@ -162,6 +163,7 @@ void *cLaserEffect::ScalarDeletingDtor(char flags)
 // @+0xc0 (the PC build deletes it unconditionally; op delete tolerates null).
 void cLaserEffect::ShutDownObject()
 {
+    gSplashes.RemoveBeam(this);     // port
     cObject::ShutDownObject();            // cObject::ShutDownObject 0x004a2fe0 (real base teardown)
     // `delete` through the polymorphic cWaveForm = null test + vtable slot 0 (scalar deleting dtor, flag 1).
     delete m_waveForm;
@@ -257,6 +259,7 @@ int cLaserEffect::UpdateObject(float dt)
                 alpha = 0xf;
         }
     }
+    gSplashes.Beam(this, m_start, m_end, (float)m_colour.r / 255.0f, (float)m_colour.g / 255.0f, (float)m_colour.b / 255.0f, m_decay == 0 ? (float)idx / 255.0f : 0.5f, false);     // port
     return 1;
 }
 

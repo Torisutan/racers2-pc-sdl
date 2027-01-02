@@ -340,6 +340,8 @@ struct cMultiFrameTexture *CreateMultiFrameTexture(const char *name, int flush);
     virtual void UseOptions(unsigned) {}
     // Before the keys for the next picture are read: waits for whatever would otherwise hold the game between them and the picture.
     virtual void WaitForTurn() {}
+    // How much is made of what it makes beside the game, so that nothing is missing in a race: 0 to 1
+    virtual float GetPreparedPart() const { return 1.0f; }
 
     // --- Renderer.cpp / Shadows.cpp ---
     int   InitialiseGeneric();                           // 0x004be0a0 (PS2 0x2f6f80)

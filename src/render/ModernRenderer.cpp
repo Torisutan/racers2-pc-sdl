@@ -1,6 +1,7 @@
 // ModernRenderer.cpp -- the renderer with modern light and materials ("/renderer modern"), docs/renderers/RASTER.md. Port only.
 // It draws each picture from its scene, when that is complete. So far with the materials and the light of 2001.
 #include "Camera.h"      // g_screenSize
+#include "Splashes.h"     // port
 #include "CmdLine.h"
 #include "PortOptions.h"
 #include "Log.h"
@@ -215,6 +216,7 @@ private:
     void DrawLens(VkCommandBuffer commands, int number);        // of m_lenses. -1 = m_fastest
     void MakeIcePattern() override;
     cSceneObjects &Objects() override { return m_objects; }
+    float GetPreparedPart() const override { return m_objects.GetPreparedPart(); }
     int  HasLampShadows() const override { return IsFine(); }
     int  MovesPixels() const override { return m_moved >= 0; }
     int  NeedsTerrainTextures() const override { return m_device.m_hasRays || HasSoftRays(); }
@@ -1149,11 +1151,25 @@ void cModernRenderer::FindTraces()
 
 void cModernRenderer::AddOwnLamps(cScene &scene)
 {
+    int number = MAX_LIGHTS + 1;                        // one more than "/testlamp"
+    if (!m_followsRays && IsFine())
+        for (const sBeam &beam : gSplashes.GetBeams()) {
+            if (beam.bright < 0.02f || number > MAX_LIGHTS + 12)
+                continue;
+            sLightSettings lamp = {};
+            lamp.type = LIGHT_POINT;
+            lamp.ambient = lamp.specular = sColour(0.0f, 0.0f, 0.0f, 0.0f);
+            lamp.diffuse = sColour(beam.red * beam.bright, beam.green * beam.bright, beam.blue * beam.bright, 1.0f);
+            lamp.position = Vector((beam.start.x + beam.end.x) * 0.5f, (beam.start.y + beam.end.y) * 0.5f, (beam.start.z + beam.end.z) * 0.5f);
+            const float x = beam.end.x - beam.start.x, y = beam.end.y - beam.start.y, z = beam.end.z - beam.start.z;
+            lamp.range = std::clamp(sqrtf(x * x + y * y + z * z) * 1.5f, 15.0f, 60.0f);
+            lamp.attenuation = 5.0f / lamp.range;
+            scene.AddLight(number++, lamp);
+        }
     // A path of light finds the lava itself, and so do the rays of the probes. A chip in the processor needs a sixth more time for it.
     if (m_followsRays || HasProbes() || CmdLine_HasArg("/nolava") || (!IsFine() && !CmdLine_HasArg("/lava")))
         return;
     FindLava();
-    int number = MAX_LIGHTS + 1;                        // one more than "/testlamp"
     for (const sLightSettings &lamp : m_lava)
         scene.AddLight(number++, lamp);
 }

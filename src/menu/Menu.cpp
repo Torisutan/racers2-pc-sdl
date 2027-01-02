@@ -874,6 +874,11 @@ void cMenuManager::FixUpFonts()
             tab->SetFont(*font);
         i++;
     } while (i < 0xe);
+    if (m_preparing) {                                      // port: the next page of a menu shows it again
+        m_preparing->SetFont(*fontA);
+        m_preparing->SetText((const unsigned short *)u"", m_preparing->props.styleFlags, 0.0f);
+        m_preparedPercent = 100;
+    }
 }
 
 // cMenuManager::ModeShutDown(eMenuMode)  (OG FUN_0041c680, 74B; PS2 cMenuManager::ModeShutDown(eMenuMode)
@@ -2347,11 +2352,30 @@ void cMenuManager::SetMenuClipWindow(const sPoint &mn, const sPoint &mx)
 // Named constants of this file: retail keeps each at an address of its own, plain numbers are shared. Names [inferred].
 static const float g_pt5_530284 = 0.5f;   // 0x00530284
 
+// Port. The word is the same in all languages of the game.
+void cMenuManager::ShowPreparing()
+{
+    cFont *const font = gTheGameManager.m_fontMgr ? gTheGameManager.m_fontMgr->m_fonts[2] : 0;
+    if (!m_preparing || !font)
+        return;
+    const int percent = m_depth > 0 ? (int)(gpRenderer->GetPreparedPart() * 100.0f) : 100;
+    if (percent == m_preparedPercent)
+        return;
+    m_preparedPercent = percent;
+    std::u16string text = u"Shader ";
+    for (const char digit : std::to_string(percent))
+        text += (char16_t)digit;
+    text += u"/100";            // the fonts have no percent sign
+    m_preparing->SetFont(*font);
+    m_preparing->SetText((const unsigned short *)(percent < 100 ? text.c_str() : u""), m_preparing->props.styleFlags, 0.0f);
+}
+
 // cMenuManager::UpdateMenu(float, eMenuControllers, sEdgeControlData *, cSecondaryControls *)  (OG 0x0041caf0, 0x605;
 // PS2 0x00297210) -- one frame of the menu for the controllers it belongs to: the yes/no question if there is one, else
 // moving, changing, choosing and cancelling with the pad or the mouse. Returns the action the menu asks for, 0 = none.
 int cMenuManager::UpdateMenu(float dt, int controllers, sEdgeControlData *control, cSecondaryControls *secondary)
 {
+    ShowPreparing();
     if (m_depth > 0 && controllers != m_stack[m_depth - 1].controller)
         return 0;
 

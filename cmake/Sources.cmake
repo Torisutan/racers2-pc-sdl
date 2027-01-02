@@ -209,6 +209,7 @@ set(LR2_SOURCES
     src/render/VulkanRays.cpp
     src/render/VulkanObjects.cpp
     src/render/GroundTraces.cpp
+    src/render/Splashes.cpp
     src/render/MaterialRules.cpp
     src/render/ScreenPace.cpp
     src/render/ScreenRays.cpp

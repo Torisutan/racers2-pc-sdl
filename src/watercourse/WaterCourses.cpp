@@ -1,5 +1,6 @@
 // Water Courses.cpp — cWaterCourse object-registry factory. PS2 twin Water Courses.cpp. Backend base.
 
+#include "Splashes.h"
 #include "ObjectAt.h"
 #include "WaterCourses.h"
 #include "SubFrame.h"
@@ -155,9 +156,16 @@ void cWaterCourse::InitialiseObject()
         step /= (float)(m_gridSize - 1);
         if (gridBuffer->Open(0, 0, 1, 0) == 1) {
             gridBuffer->SetVertex(0);
+            Vector before[2];       // port
             for (int row = 0; row < m_gridSize; row++) {
                 Vector edges[2];
                 GetCurveNormal(t, edges);
+                const Vector banks[2] = { Vector(edges[0].x + m_init.m_position.x, edges[0].y + m_init.m_position.y, edges[0].z + m_init.m_position.z),     // port
+                                          Vector(edges[1].x + m_init.m_position.x, edges[1].y + m_init.m_position.y, edges[1].z + m_init.m_position.z) };
+                if (row > 0)
+                    gLiquids.AddPiece(this, tex4a8, { before[0], before[1], banks[1], banks[0] });
+                before[0] = banks[0];
+                before[1] = banks[1];
                 Vector across = edges[1];
                 across -= edges[0];
                 across *= 1.0f / (float)(m_gridSize - 1);
@@ -176,7 +184,7 @@ void cWaterCourse::InitialiseObject()
         grid->m_size = m_gridSize;
         grid->f38 = 0;
         grid->CentreGeometry(m_init.m_position);
-        gridBuffer->SetWater(tex4a8, &grid->m_centre, grid->m_radius, grid->m_radius);      // port
+        gridBuffer->SetWater(tex4a8, &grid->m_centre, grid->m_radius, grid->m_radius, true);      // port
         grid->UpdateUVCoords(1, i, 0, m_init.m_textureWave * 0.05f, cTextureUV(0.0f, 0.0f));
     }
     rg494->SetVertexBuffer(records->m_vertexBuffer);
@@ -200,6 +208,7 @@ void cWaterCourse::Render()
 // record array (+0x498), then run the cObject base teardown.
 void cWaterCourse::ShutDownObject()
 {
+    gLiquids.Remove(this);              // port
     if (records != 0) {
         for (int i = m_init.count - 1; i >= 0; i--) {
             if (records[i].m_vertexBuffer != 0)

@@ -101,6 +101,7 @@ cLegoWheel::cLegoWheel(sInitWheel &init)
 
 
 #include "GroundTraces.h"   // port
+#include "Splashes.h"
 #include "Skidmark.h"   // cEffectSkidmarks::StartSkidmark / AddSkidmark
 #include "Overlay.h"    // cBGRA { unsigned char b, g, r, a }
 #include "Maths.h"      // Vector
@@ -173,6 +174,13 @@ int cLegoWheel::UpdatePhysics()
     if (m_i2ac > 0)
         --m_i2ac;
 
+    {                                           // port: for splashes, only looked at
+        cMobilePhysics *const whole = (cMobilePhysics *)m_objParent->m_physics;
+        Vector place = m_relPos;
+        place *= *whole->GetRotationMat();
+        place += *car->MobilePhysics()->GetPosition();
+        gSplashes.Move(this, place, whole->GetVel(), m_radius);
+    }
     if ((car->m_i1b4 & m_i238) == 0) {
         MoveTheWheel(m_restLength, 0.0f);
         m_contactOwner = 0;
@@ -305,6 +313,9 @@ int cLegoWheel::UpdatePhysics()
         gGroundTraces.Roll(this, contact, m_tyreMarks.width * 1.6f, m_f284);      // wider than the tyre: soft ground gives way
     else
         gGroundTraces.Lift(this);
+    const sPhysicalSurfaceProps &dusty = *car->m_surfaceProps;
+    gSplashes.Dust(this, contact, m_contactNormal, car->MobilePhysics()->GetVel(), m_radius, m_f284, dusty.m_magnitude,
+                   (unsigned)(dusty.m_colour.r << 16 | dusty.m_colour.g << 8 | dusty.m_colour.b), dusty.m_bit1 != 0);
     if (car->m_surfaceProps->m_bit1)
         m_tyreMarks.AddSkidding(contact, m_contactNormal, cBGRA(200, 200, 200, 32), m_f284);
     else

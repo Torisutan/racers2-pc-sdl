@@ -1,5 +1,6 @@
 // ModernScene.cpp -- what the modern renderers find out about a scene before they draw it. Port only.
 #include "ModernScene.h"
+#include "Splashes.h"
 #include "Camera.h"
 #include "CmdLine.h"
 #include "GameControl.h"
@@ -14,7 +15,7 @@
 
 cModernScene::cModernScene(int followsRays)
     : m_followsRays(followsRays), m_width(0), m_height(0), m_lavaNumber(~0u), m_sunWay(), m_sunLight(), m_rainBegan(0),
-      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, 0, -1, 0, 0, 0.0f, 0, 0, {}, {}, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
+      m_worldViews{ -1, -1, -1, -1, 0.0f, 0, 0, 0, -1, 0, 0, 0.0f, 0, 0, 0, {}, {}, 0, {}, {}, {}, {}, {} }, m_skyLight(cSkyLight::Nothing()), m_shadowSize(0), m_part(1.0f), m_hasLast(0), m_numPictures(0), m_sentTerrain(0),
       m_worldCamera(0), m_isFoyer(false), m_foyerCamera(0), m_foyerWaters(0), m_smallVersion(0)
 {
 }
@@ -394,6 +395,11 @@ void cModernScene::FindWeather()
     const int depth = PortOption_Get(OPTION_SURFACE_DEPTH);
     m_worldViews.shapes = !m_followsRays && !CmdLine_HasArg("/nosurfacedepth") && (depth == BY_QUALITY_ON || (depth == BY_QUALITY_AUTOMATIC && ShowsShapes()));
     m_worldViews.particles = !CmdLine_HasArg("/flatparticles");
+    // "/nosplashes", and with the ruts "/traces on" or "off"
+    const int traces = PortOption_Get(OPTION_TRACES);
+    m_worldViews.splashes = !m_followsRays && !CmdLine_HasArg("/nosplashes") && (traces == BY_QUALITY_ON || (traces == BY_QUALITY_AUTOMATIC && ShowsShapes()));
+    gSplashes.SetWanted(m_worldViews.splashes != 0);
+    gSplashes.SetRain(m_worldViews.rain != 0, m_worldViews.puddles);
     m_worldViews.time = InSubFramePerSecond((float)gStepNumber * cAtomPhysics::PhysicsDeltaTime, 1.0f);
     const int wasRaining = m_worldViews.rain;
     m_worldViews.rain = !m_followsRays && !CmdLine_HasArg("/norain") && IsRaining();

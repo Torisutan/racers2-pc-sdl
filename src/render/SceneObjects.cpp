@@ -1,5 +1,6 @@
 // SceneObjects.cpp -- the objects of a scene for the modern renderers (SceneObjects.h). Port only.
 #include "SceneObjects.h"
+#include "Splashes.h"
 #include "Lighting.h"
 #include "Times.h"
 #include "VertexBuffer.h"
@@ -450,7 +451,8 @@ uint32_t cSceneObjects::AddModelMaterial(const sSceneItem &item, const sSceneMod
     material.clears[0] = surface.clear;
     const int bumps = model.bumps >= 0 ? GetPicture(model.bumps, 0) : GetWhite();
     material.bumpPicture = bumps == GetWhite() ? (uint32_t)NOTHING : (uint32_t)bumps;
-    material.heights[0] = model.draw.combine == COMBINE_PLAIN && surface.bump > 0.0f && !(m_shapes && surface.shape == SHAPE_FLAT) ? bumps == GetWhite() ? surface.bump : 1.0f : 0.0f;
+    const float high = m_shapes ? std::max(surface.bump, surface.relief) : surface.bump;
+    material.heights[0] = model.draw.combine == COMBINE_PLAIN && high > 0.0f && !(m_shapes && surface.shape == SHAPE_FLAT) ? bumps == GetWhite() ? high : 1.0f : 0.0f;
     material.shape[0] = surface.columns;
     material.shape[1] = surface.rows;
     material.shape[2] = surface.start;
@@ -546,7 +548,7 @@ void cSceneObjects::SortDraws()
 }
 
 // sLook::effect, as in scene.glsl
-enum { PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4, LAVA = 5, PORTAL = 6 };
+enum { PARTICLES = 1, MARKS = 2, MIST = 3, RAIN = 4, LAVA = 5, PORTAL = 6, DROPS = 7 };
 
 static uint32_t At(int offset) { return (uint32_t)offset / 4; }
 
@@ -1006,6 +1008,7 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         }
         material.sight = surface.sight;
         material.foam = surface.foam;
+        material.shape[0] = buffer.m_isRiver ? 1.0f : 0.0f;
     }
     if (m_mirrors && !over && !IsSign(item) && GetRayCamera(item.camera) && model.draw.combine != 5 && m_materials[object.material].polish > 0.0f) {
         look.shines = look.mirrors = 1;
@@ -1124,6 +1127,84 @@ void cSceneObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int 
         }
         object.material = AddMaterial(material);
         AddDraw(item, over, object, look, place.buffer, (uint32_t)(place.offset / sizeof(unsigned int)) + (uint32_t)strip.first, (uint32_t)strip.numIndices);
+    }
+}
+
+struct sCardDrop { float from[3], born, speed[3], life, size, floor; uint32_t colour, kind; };        // PlaceDrop in object.vert
+
+static uint32_t MixColour(const float (&a)[3], const float (&b)[3], float part, bool glows)
+{
+    uint32_t all = glows ? 0u : 0xff000000u;
+    for (int i = 0; i < 3; i++)
+        all |= (uint32_t)((a[i] + (b[i] - a[i]) * part) * 255.0f + 0.5f) << (16 - 8 * i);
+    return all;
+}
+
+// Those that are in the air. Where they are is worked out on the graphics card.
+void cSceneObjects::AddDrops(const cScene &scene, int camera, float time)
+{
+    if (time > gSplashes.GetLastEnd())
+        return;
+    cSystemVector<sCardDrop> drops;
+    for (unsigned i = gSplashes.GetBegin(); i < gSplashes.GetEnd(); i++) {
+        const sSplashDrop &drop = gSplashes.Get(i);
+        if (time - drop.born > drop.life)
+            continue;
+        if (drop.texture < 0) {
+            drops.push_back({ { drop.from.x, drop.from.y, drop.from.z }, drop.born, { drop.speed.x, drop.speed.y, drop.speed.z }, drop.life, drop.size, drop.floor, 0xff000000u | drop.colour, (uint32_t)drop.kind });
+            continue;
+        }
+        const sSurface &surface = (*m_surfaces)[(size_t)drop.texture];
+        if ((surface.liquid == LIQUID_PORTAL) != (drop.kind >= SPLASH_SPARK))
+            continue;
+        if (drop.kind >= SPLASH_SPARK) {        // the shader finds its colour in the picture
+            const uint32_t kind = (uint32_t)drop.kind | ((uint32_t)GetPicture(drop.texture, 0) << 4);
+            drops.push_back({ { drop.from.x, drop.from.y, drop.from.z }, drop.born, { drop.speed.x, drop.speed.y, drop.speed.z }, drop.life, drop.size, drop.floor, 0xffa0c8ffu, kind });
+            continue;
+        }
+        const bool glows = surface.liquid == LIQUID_LAVA || (surface.liquid == LIQUID_NONE && surface.glow > 0.0f);
+        const bool isThick = glows || surface.liquid == LIQUID_SLIME;       // throws few large lumps in place of many small drops
+        if (isThick && drop.kind == SPLASH_DROP && i % 2 != 0) {
+            if (glows && i % 4 == 1)                // and lava smokes
+                drops.push_back({ { drop.from.x, drop.from.y + 0.3f, drop.from.z }, drop.born, { drop.speed.x * 0.25f, 1.5f + drop.speed.y * 0.15f, drop.speed.z * 0.25f }, std::min(drop.life, 1.6f),
+                                  drop.size * 9.0f, drop.floor, 0xff2c2522u, SPLASH_DUST });
+            continue;
+        }
+        static const float white[3] = { 1.0f, 1.0f, 1.0f };
+        drops.push_back({ { drop.from.x, drop.from.y, drop.from.z }, drop.born, { drop.speed.x, drop.speed.y, drop.speed.z }, drop.life, drop.size * (isThick && drop.kind == SPLASH_DROP ? 1.9f : 1.0f), drop.floor,
+                          surface.liquid == LIQUID_SLIME ? MixColour(surface.shallow, surface.deep, 0.3f, false) : MixColour(surface.shallow, white, 0.5f, glows), (uint32_t)drop.kind });
+    }
+    const uint64_t points = drops.empty() ? 0 : Send(drops);
+    if (points == 0)
+        return;
+    sSceneItem item = {};
+    item.kind = SCENE_FLAT;
+    item.layer = SCENE_PARTICLES;
+    item.camera = camera;
+    item.world = -1;
+    item.state.depthTest = item.state.colourWrite = item.state.blend = 1;
+    item.state.blendSource = BLEND_SOURCE_ALPHA;
+    item.state.blendThere = BLEND_NOT_SOURCE_ALPHA;
+    for (sSceneTexture &texture : item.textures)
+        texture.number = -1;
+    sCardMaterial material = {};
+    material.picture = (uint32_t)GetPicture(-1, 0);
+    material.haze = 1;
+    sCardObject object = {};
+    object.moved = object.normal = object.colour = object.place = NOTHING;
+    CopyRows(object.world, s_same);
+    object.size = sizeof(sCardDrop) / 4;
+    object.material = AddMaterial(material);
+    object.camera = (uint32_t)camera;
+    const sLightSet &set = m_lightSets[FindLights(scene, -1, camera, 0, false)];
+    object.firstLight = set.first;
+    object.numLights = set.count;
+    sLook look = {};
+    look.effect = DROPS;
+    for (size_t first = 0; first < drops.size(); first += MOST_STRIP / 6) {
+        const size_t count = std::min(drops.size() - first, (size_t)(MOST_STRIP / 6));
+        PutAddress(object.points, points + first * sizeof(sCardDrop));
+        AddDraw(item, 0, object, look, GetBuffer(m_strip), (uint32_t)(m_strip.offset / sizeof(unsigned short)), (uint32_t)(count * 6 - 2) * 3);
     }
 }
 
@@ -1462,7 +1543,21 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
     FindOver(scene);
     if ((m_rays || m_mirrors) && m_numRayCameras > 0)
         FindCoats(scene);
+    const bool splashes = views.splashes && m_only == EVERYTHING && m_shown == 0;
+    std::vector<size_t> dropsAfter(numCameras, scene.m_items.size());        // over the water, below what the game writes on the picture
+    for (size_t i = 0; splashes && i < scene.m_items.size(); i++) {
+        const sSceneItem &seen = scene.m_items[i];
+        if (seen.camera >= 0 && seen.layer <= SCENE_PARTICLES && GetRayCamera(seen.camera))
+            dropsAfter[(size_t)seen.camera] = i;
+    }
+    const auto addDropsAfter = [&](size_t number) {
+        const int camera = scene.m_items[number].camera;
+        if (splashes && camera >= 0 && dropsAfter[(size_t)camera] == number)
+            AddDrops(scene, camera, views.time);
+    };
     for (size_t i = 0; i < scene.m_items.size(); i++) {
+        if (i > 0)
+            addDropsAfter(i - 1);
         const sSceneItem &item = scene.m_items[i];
         if (item.layer == SCENE_UNSEEN ? (!m_throwsShadows && !(m_rays && m_numRayCameras > 0)) || item.kind != SCENE_MODEL : (m_throwsShadows || m_only != EVERYTHING) && IsOldShadow(scene, item, surfaces))
             continue;
@@ -1486,6 +1581,8 @@ void cSceneObjects::Add(const cScene &scene, const cSystemVector<sMatrix4> &toPi
             break;
         }
     }
+    if (!scene.m_items.empty())
+        addDropsAfter(scene.m_items.size() - 1);
     if (m_throwsShadows)
         AddTerrainCasters(scene);
     if (m_rays && m_numRayCameras > 0) {

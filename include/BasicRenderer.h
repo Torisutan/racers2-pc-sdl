@@ -29,6 +29,7 @@ struct cMemoryVertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     int      m_isWater;       // SetWater: 0 no, 1 yes, 2 and it is known where
     int      m_waterTexture;
     Vector   m_waterMiddle;
+    bool     m_isRiver = false;
     float    m_waterWidth, m_waterLength;
     static unsigned s_waters; // another number whenever there is more or less of it
 
@@ -46,7 +47,7 @@ struct cMemoryVertexBuffer : cVertexBuffer, cSourceVertexBuffer {
     void  SetDirectAccess(int /*value*/) override {}
     void  Optimise() override {}
     void *GetHardwareBuffer() override { return 0; }
-    void  SetWater(int texture, const Vector *middle, float width, float length) override;
+    void  SetWater(int texture, const Vector *middle, float width, float length, bool isRiver) override;
     int   GetFlags() override { return flags18; }
     int   GetVertexSize() override { return size10; }
     int   GetNumVertices() override { return field1a; }

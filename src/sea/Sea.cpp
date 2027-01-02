@@ -1,5 +1,6 @@
 // Sea.cpp - cSea and its object-registry factory.
 
+#include "Splashes.h"
 #include "ObjectAt.h"
 #include "FloatBits.h"
 #include <math.h>
@@ -86,6 +87,10 @@ void cSea::InitialiseObject()
 
     vertexBuffer = renderGroup->GetVertexBuffer();
     vertexBuffer->SetWater(tex1dc, 0, 0.0f, 0.0f);      // port
+    for (int i = 0; i < gridCount; i++) {               // where the ground is low enough, and around the world
+        const float x = buffer[i].pos.x, z = buffer[i].pos.z, right = x + buffer[i].size.x, front = z + buffer[i].size.z, y = initData.seaHeight;
+        gLiquids.AddPiece(this, tex1dc, { Vector(x, y, z), Vector(right, y, z), Vector(right, y, front), Vector(x, y, front) });
+    }
     indexBuffer = renderGroup->GetPrimitiveBuffer();
     colorOffsetInVertex = vertexBuffer->GetColourOffset() - vertexBuffer->GetVectorOffset();
     texcoordOffsetInVertex = vertexBuffer->GetTextureCoordsOffset() - vertexBuffer->GetVectorOffset();
@@ -104,6 +109,7 @@ void cSea::InitialiseObject()
 // (+0x1d8), free the owned buffer (+0x1b4), then run the cObject base teardown.
 void cSea::ShutDownObject()
 {
+    gLiquids.Remove(this);              // port
     cRenderGroup *rg = renderGroup;
     if (rg != 0) {
         rg->~cRenderGroup();
