@@ -279,7 +279,7 @@ protected:
         uint32_t       isClear, sun, blend;
         float          bias, polish, straight, polishes[4], clears[4], heights[4];
         uint32_t       bumpPicture;
-        float          shape[3];
+        float          shape[3], shallow[3], sight, deep[3], foam;
     };
     cSystemVector<char>            m_rayCameras;        // for each: GetRayCamera
     struct sCoat { size_t points, order; int count; };

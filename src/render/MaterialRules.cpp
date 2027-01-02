@@ -73,6 +73,16 @@ TRANS*            shape none
 FRONT_PIN*        shape none
 *TEMPLE_0*        shape flat                  # stones and leaves that are printed on LEGO
 TEMPLE_STONE*     shape flat
+*LAVA*            liquid lava
+POWERSTORE_WATER* liquid slime  shallow 0.55 1 0.15  deep 0.05 0.45 0.1  sight 1.5
+*\ARCTIC\*        shallow 0.55 0.95 1  deep 0.05 0.45 0.75
+*\ADVENTURERS\*   shallow 0.25 0.85 0.65  deep 0 0.45 0.7
+*PORTAL*          liquid portal               # a track seen in a surface of water that stands upright
+BOSS_TRACK*       liquid portal
+TRACK?.TGA        liquid portal
+TRACK??.TGA       liquid portal
+TRACK_??.TGA      liquid portal
+LOADING_XALAX*    liquid portal
 )";
 
 // One word, or what is between quotation marks. Empty = the line is at its end.
@@ -118,11 +128,11 @@ static bool Matches(const char *pattern, const char *name)
 
 void cMaterialRules::AddLine(const std::string &line)
 {
-    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist", "wet" };
-    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+    static const char *const names[NUM_VALUES] = { "roughness", "metal", "glow", "clear", "bump", "mist", "wet", "sight", "foam" };
+    static const float most[NUM_VALUES] = { 1.0f, 1.0f, 100.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1000.0f, 1.0f };
     size_t at = 0;
     sRule rule = {};
-    rule.shape = -1;
+    rule.shape = rule.liquid = -1;
     rule.pattern = ReadWord(line, at);
     if (rule.pattern.empty())
         return;
@@ -139,6 +149,22 @@ void cMaterialRules::AddLine(const std::string &line)
             }
             if (rule.shape == SHAPE_BRICK && rule.bricks[1] < 1.0f)
                 rule.bricks[1] = 1.0f;
+            continue;
+        }
+        const int colour = Matches("shallow", name.c_str()) ? 0 : Matches("deep", name.c_str()) ? 1 : -1;
+        if (colour >= 0) {
+            for (int i = 0; i < 3; i++) {
+                const float value = strtof(i == 0 ? number.c_str() : ReadWord(line, at).c_str(), 0);
+                rule.colours[colour][i] = value >= 0.0f && value <= 1.0f ? value : 0.0f;
+            }
+            rule.hasColour[colour] = true;
+            continue;
+        }
+        if (Matches("liquid", name.c_str())) {
+            static const char *const liquids[] = { "none", "water", "lava", "slime", "portal" };        // as in eLiquid
+            for (int i = 0; i < 5; i++)
+                if (Matches(liquids[i], number.c_str()))
+                    rule.liquid = i;
             continue;
         }
         for (size_t i = 0; i < NUM_VALUES; i++) {
@@ -194,8 +220,10 @@ sSurface cMaterialRules::Find(const char *texture) const
     for (const char *at = texture; *at; at++)
         if (*at == '\\' || *at == '/')
             name = at + 1;
-    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+    float values[NUM_VALUES] = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, PLAIN_SURFACE.sight, PLAIN_SURFACE.foam };
     const sRule *shaped = 0;
+    int liquid = LIQUID_NONE;
+    const float *shallow = PLAIN_SURFACE.shallow, *deep = PLAIN_SURFACE.deep;
     for (const sRule &rule : m_rules) {
         if (!Matches(rule.pattern.c_str(), rule.pattern.find('\\') == std::string::npos ? name : texture))
             continue;
@@ -204,9 +232,16 @@ sSurface cMaterialRules::Find(const char *texture) const
                 values[i] = rule.values[i];
         if (rule.shape >= 0)
             shaped = &rule;
+        if (rule.liquid >= 0)
+            liquid = rule.liquid;
+        if (rule.hasColour[0])
+            shallow = rule.colours[0];
+        if (rule.hasColour[1])
+            deep = rule.colours[1];
     }
     return { values[ROUGHNESS], values[METAL], values[GLOW], values[CLEAR], values[BUMP], values[MIST], values[WET], Matches("*\\SHADOW\\*", texture),
-             shaped ? shaped->shape : SHAPE_NONE, shaped ? shaped->bricks[0] : 0.0f, shaped ? shaped->bricks[1] : 0.0f, shaped ? shaped->bricks[2] : 0.0f };
+             shaped ? shaped->shape : SHAPE_NONE, shaped ? shaped->bricks[0] : 0.0f, shaped ? shaped->bricks[1] : 0.0f, shaped ? shaped->bricks[2] : 0.0f, liquid, values[SIGHT] > 0.0f ? values[SIGHT] : PLAIN_SURFACE.sight,
+             values[FOAM], { shallow[0], shallow[1], shallow[2] }, { deep[0], deep[1], deep[2] } };
 }
 
 float GetRoughness(float power)

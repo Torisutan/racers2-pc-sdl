@@ -18,16 +18,22 @@ struct sSurface {
     int   shape;                // eSurfaceShape, only for the modern renderer
     float columns, rows, start; // SHAPE_BRICK: so many bricks side by side (0 = without upright gaps) and above each other in the texture, and where the first
                                 // begins, as a part of a brick. In every second row it is 1 - that
+    int   liquid;               // eLiquid: what flows where the game has a surface of water. LIQUID_NONE = not said, so it is water, or lava if it glows
+    float sight, foam;          // of a liquid: through so much of it two thirds of what is below are gone, and 0 to 1, how much foam it has at its shore
+    float shallow[3], deep[3];  // its colour there, red, green and blue from 0 to 1 as on the screen
 };
+enum eLiquid { LIQUID_NONE, LIQUID_WATER, LIQUID_LAVA, LIQUID_SLIME, LIQUID_PORTAL };         // PORTAL: the pictures of tracks that one drives into, which ripple like water
 enum eSurfaceShape { SHAPE_NONE, SHAPE_BRICK, SHAPE_STUD, SHAPE_FLAT };       // FLAT: what is bright in the picture is only print, whatever `bump` says
 // What nothing is known of
-const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f };
+const sSurface PLAIN_SURFACE = { -1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, false, SHAPE_NONE, 0.0f, 0.0f, 0.0f, LIQUID_NONE, 4.0f, 1.0f, { 0.2f, 0.85f, 0.8f }, { 0.0f, 0.42f, 0.8f } };
 const float IS_ICE = 0.9f;      // `clear` of ice is more than that, of snow less
 
 // Lines like
 //     *TYRE*   roughness 0.9
 //     *LAVA*   roughness 1  glow 2
 //     *WALL*   shape brick 2 4 0.25         (columns, rows, start; the others are "stud", "flat" and "none")
+//     *LAKE*   liquid water                 (or "lava", "slime", "portal", "none")
+//     *LAKE*   shallow 0.2 0.8 0.7  deep 0 0.3 0.7  sight 4  foam 1
 // The first word is compared with the name of a texture without its folder: * stands for anything, ? for one character, big and small letters are the
 // same, and a name with spaces is written in quotation marks. A first word with a \ in it is compared with the folder as well. Each line counts for what it names; a later one wins. # begins a remark.
 struct cMaterialRules {
@@ -38,13 +44,16 @@ struct cMaterialRules {
     bool     IsEmpty() const { return m_rules.empty(); }
 
 private:
-    enum { ROUGHNESS, METAL, GLOW, CLEAR, BUMP, MIST, WET, NUM_VALUES };
+    enum { ROUGHNESS, METAL, GLOW, CLEAR, BUMP, MIST, WET, SIGHT, FOAM, NUM_VALUES };
     struct sRule {
         std::string pattern;
         float       values[NUM_VALUES];
         bool        given[NUM_VALUES];
         int         shape;              // -1 = not given
         float       bricks[3];
+        int         liquid;             // -1 = not given
+        float       colours[2][3];      // shallow, deep
+        bool        hasColour[2];
     };
     void AddLine(const std::string &line);
 

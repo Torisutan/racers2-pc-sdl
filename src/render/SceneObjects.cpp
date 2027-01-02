@@ -19,9 +19,11 @@ cSceneObjects::cSceneObjects()
       m_skyCamera(-1), m_flatNumber(0), m_rayFirst(), m_numRayCameras(0), m_firstUnsorted(0), m_throwsShadows(false), m_firstTile(0), m_sun(0), m_surfaces(0), m_before(0),
       m_movements(0), m_tiles(0)
 {
-    static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 276 && sizeof(sShaderLight) == 96 &&
+    static_assert(sizeof(sCardCamera) == 304 && sizeof(sCardObject) == 96 && sizeof(sCardMove) == 60 && sizeof(sCardMaterial) == 308 && sizeof(sShaderLight) == 96 &&
                   sizeof(sShadowTile) == 88, "as in scene.glsl");
 }
+
+static float ToLinear(float seen) { return seen <= 0.04045f ? seen / 12.92f : powf((seen + 0.055f) / 1.055f, 2.4f); }
 
 int cSceneObjects::StartTables(int mirrors, cRayScene *rays, int cardHasRays)
 {
@@ -980,10 +982,30 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         m_objects.push_back(object);
         return;
     }
-    // Lava glows. What a river adds on top of itself stays as it is.
-    if (m_water && !over && buffer.m_isWater && GetRayCamera(item.camera) && item.state.blend && !Adds(item.state) && m_materials[object.material].shines <= 0.0f) {
+    // Lava glows, and a portal shows its track.
+    const int liquid = item.textures[0].number >= 0 ? (*m_surfaces)[(size_t)item.textures[0].number].liquid : LIQUID_NONE;
+    sSceneItem added;
+    const sSceneItem *drawn = &item;
+    if (m_water && liquid != LIQUID_PORTAL && !over && buffer.m_isWater && GetRayCamera(item.camera) && item.state.blend && m_materials[object.material].shines == 0.0f) {
         look.water = 1;
         look.shines = 0;
+        const sSurface surface = item.textures[0].number >= 0 ? (*m_surfaces)[(size_t)item.textures[0].number] : PLAIN_SURFACE;
+        sCardMaterial &material = m_materials[object.material];
+        for (int i = 0; i < 3; i++) {
+            material.shallow[i] = ToLinear(surface.shallow[i]);
+            material.deep[i] = ToLinear(surface.deep[i]);
+        }
+        if (Adds(item.state)) {                 // the rivers of Dino Island, which were only light on their ground
+            added = item;
+            added.state.blendSource = BLEND_SOURCE_ALPHA;
+            added.state.blendThere = BLEND_NOT_SOURCE_ALPHA;
+            drawn = &added;
+            material.haze = GetHaze(added);
+            material.alpha = 1.0f;
+            material.material.ambient = material.material.diffuse = { 1.0f, 1.0f, 1.0f, 1.0f };     // it was dark, as light is added to light
+        }
+        material.sight = surface.sight;
+        material.foam = surface.foam;
     }
     if (m_mirrors && !over && !IsSign(item) && GetRayCamera(item.camera) && model.draw.combine != 5 && m_materials[object.material].polish > 0.0f) {
         look.shines = look.mirrors = 1;
@@ -1022,7 +1044,7 @@ void cSceneObjects::AddModel(const cScene &scene, const sSceneItem &item, int ov
         AddDraw(drops, over, object, look, order.buffer, order.first, count);
         return;
     }
-    AddDraw(item, over, object, look, order.buffer, order.first, count);
+    AddDraw(*drawn, over, object, look, order.buffer, order.first, count);
 }
 
 void cSceneObjects::AddTerrain(const cScene &scene, const sSceneItem &item, int over)

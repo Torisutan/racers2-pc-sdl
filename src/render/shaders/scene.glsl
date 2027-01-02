@@ -68,6 +68,10 @@ struct sMaterial {
     vec4   heights;             // the same: how high its bumps are (sSurface::bump)
     uint   bumpPicture;         // a normal map, in the table of textures. NOTHING = the texture itself says how high it is
     vec3   shape;               // of bricks (shape.glsl): how many of them lie side by side and above each other in the texture, and where the first begins
+    vec3   shallow;             // of a liquid: its colour where it is shallow and where it is deep, through how much of it two thirds of what is
+    float  sight;               // below are gone, and how much foam it has (sSurface)
+    vec3   deep;
+    float  foam;
 };
 struct sLight {
     vec4 position, direction, ambient, diffuse, specular, cone;         // see sShaderLight, but in the world. cone.w: 1 = it is the sun, 2 and more
