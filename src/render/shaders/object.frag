@@ -497,7 +497,7 @@ void main()
     else
         light.rgb += surface.shines;
     if (water && shown == 0) {
-        colour = GetWater(plain.rgb * light.rgb, surface.combine == 5 ? surface.alpha : plain.a * light.a, surface.combine != 5, isLit != 0 ? ToLight(gloss) : camera.horizon, ToLinear(vec3(0.75)) * (isLit != 0 ? light.rgb : vec3(1.0)));
+        colour = GetWater(plain.rgb, surface.combine == 5 ? surface.alpha : plain.a * light.a, surface.combine != 5, isLit != 0 ? ToLight(gloss) : camera.horizon, ToLinear(vec3(0.75)) * (isLit != 0 ? light.rgb : vec3(1.0)));
         colour.rgb = colour.rgb * haze.a + haze.rgb;
         return;
     }

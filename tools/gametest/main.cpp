@@ -2249,6 +2249,18 @@ static void TestMaterialRules()
     CHECK(found.columns == 3.0f && found.rows == 2.0f && found.start == 0.5f && found.metal == 1.0f);
     CHECK(shapes.Find("b").shape == SHAPE_BRICK && shapes.Find("b").rows == 1.0f && shapes.Find("c").columns == 2.0f && shapes.Find("c").rows == 1.0f);
     CHECK(shapes.Find("d").shape == SHAPE_NONE && shapes.Find("d").metal == 1.0f && shapes.Find("e").shape == SHAPE_NONE && shapes.Find("f").shape == SHAPE_NONE);
+    CHECK(own.Find("LAVA.TGA").liquid == LIQUID_LAVA && own.Find("POWERSTORE_WATER.TGA").liquid == LIQUID_SLIME && own.Find("LAKEBED.TGA").liquid == LIQUID_NONE);
+    for (const char *name : { "SANDY_PORTAL.TGA", "PORTAL3.TGA", "BOSS_TRACK.TGA", "TRACK_02.TGA", "TRACK4.TGA", "TRACK05.TGA", "LOADING_XALAX1.TGA" })
+        CHECK(own.Find(name).liquid == LIQUID_PORTAL);
+    CHECK(own.Find("TRACKS_GREY.TGA").liquid == LIQUID_NONE);
+    cMaterialRules liquids;
+    liquids.AddText("A liquid water glow 1\nB liquid portal\nB liquid none\nC liquid milk metal 1\nD liquid");
+    CHECK(liquids.Find("a").liquid == LIQUID_WATER && liquids.Find("a").glow == 1.0f && liquids.Find("b").liquid == LIQUID_NONE && liquids.Find("c").liquid == LIQUID_NONE);
+    liquids.AddText("E shallow 0.1 0.2 0.3 foam 0.5 deep 1 2 sight 0");
+    found = liquids.Find("e");
+    CHECK(found.shallow[0] == 0.1f && found.shallow[1] == 0.2f && found.shallow[2] == 0.3f && found.foam == 0.5f && found.deep[0] == 1.0f && found.deep[1] == 0.0f);
+    CHECK(found.sight == PLAIN_SURFACE.sight && liquids.Find("a").deep[2] == PLAIN_SURFACE.deep[2] && own.Find("POWERSTORE_WATER.TGA").shallow[1] == 1.0f);
+    CHECK(liquids.Find("c").metal == 1.0f && liquids.Find("d").liquid == LIQUID_NONE);
     cMaterialRules stars;
     stars.AddText("*A*B*C metal 1");
     CHECK(stars.Find("xaxbxbxc").metal == 1.0f && stars.Find("abcd").metal == 0.0f && stars.Find("acb").metal == 0.0f && stars.Find("ABC").metal == 1.0f);
